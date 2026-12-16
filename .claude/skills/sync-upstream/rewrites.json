@@ -88963,6 +88963,38 @@
         "tests/browser/table-freeze-pages.spec.ts"
       ],
       "note": "Strict lint (upstream 6646aa83): the command payload is Record<string, JsonValue | undefined>, the stored database and the page id are parsed with zod, body zoom is set without a cast, and the two raised test timeouts are dropped (anti-slop/no-flake-masking)."
+    },
+    {
+      "from": "integrations/n8n/eslint.config.mjs",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "tools/oxlint/n8n/index.ts",
+        "tools/oxlint/n8n/package-lint.ts",
+        ".oxlintrc.json"
+      ],
+      "note": "Deleted: the n8n node package lints with oxlint; @n8n/node-cli's ESLint rules are ported to the n8n jsPlugin (tools/oxlint/n8n) and its integrations/n8n overrides in .oxlintrc.json, the package.json rules to package-lint.ts."
+    },
+    {
+      "from": "integrations/n8n/package.json",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "integrations/n8n/package.json"
+      ],
+      "note": "lint and lint:fix run tools/oxlint/n8n/package-lint.ts and the repository's oxlint instead of n8n-node lint; the eslint devDependency is dropped (build and dev still use n8n-node)."
+    },
+    {
+      "from": "integrations/n8n/README.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "integrations/n8n/README.md"
+      ],
+      "note": "The lint line says it runs n8n's community node rules through oxlint from the repository root's install."
     }
   ]
 }

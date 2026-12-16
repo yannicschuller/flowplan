@@ -1,0 +1,8 @@
+{
+  "name": "n8n-nodes-probe2",
+  "n8n": {
+    "credentials": ["dist/credentials/CredA.credentials.js", "dist/credentials/CredB.credentials.js", "dist/credentials/CredC.credentials.js", "dist/credentials/Missing.credentials.js"],
+    "nodes": ["dist/nodes/A/A.node.js"]
+  },
+  "devDependencies": { "@scope/dev": "*" }
+}

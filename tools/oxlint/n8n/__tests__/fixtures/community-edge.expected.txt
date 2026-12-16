@@ -1,0 +1,183 @@
+credentials/CredA.credentials.ts:1:14 cred-class-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/CredA.credentials.ts:1:8 credential-test-required: Credential class "CredA" must have a test property or be tested by a node via testedBy
+credentials/CredA.credentials.ts:10:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:11:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:12:41 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [autofixable]
+credentials/CredA.credentials.ts:12:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:13:3 credential-password-field: Field 'secretName' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:13:43 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [autofixable]
+credentials/CredA.credentials.ts:13:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:14:3 credential-password-field: Field 'passwordHint' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:14:45 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [autofixable]
+credentials/CredA.credentials.ts:14:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:15:3 credential-password-field: Field 'certificate' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:15:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:16:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:17:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:18:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:19:3 credential-password-field: Field 'webhookSecretBool' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:19:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:2:2 cred-class-field-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/CredA.credentials.ts:20:3 credential-password-field: Field 'tokenType' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:20:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:21:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:22:3 credential-password-field: Field 'tokenNotice' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:23:3 credential-password-field: Field 'tokenCollection' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:23:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:24:3 credential-password-field: Field 'apikey' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:24:39 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [autofixable]
+credentials/CredA.credentials.ts:24:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:25:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:26:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:27:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:28:3 credential-password-field: Field 'privateKeyPem' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:28:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:29:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:3:2 cred-class-field-display-name-missing-api: Append 'API' [autofixable]
+credentials/CredA.credentials.ts:30:3 credential-password-field: Field 'authKey' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:30:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:31:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:32:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:33:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:34:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:35:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:36:3 credential-password-field: Field 'sessionToken' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:36:45 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [autofixable]
+credentials/CredA.credentials.ts:36:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:37:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:38:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:39:3 credential-unnecessary-password: Field 'apiUrlKeyless' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/CredA.credentials.ts:39:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:40:3 credential-unnecessary-password: Field 'email' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/CredA.credentials.ts:40:3 node-param-placeholder-missing-email: Add "placeholder: 'name@email.com'" [autofixable]
+credentials/CredA.credentials.ts:40:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:41:3 credential-unnecessary-password: Field 'pem' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/CredA.credentials.ts:41:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:42:3 credential-unnecessary-password: Field 'pin' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/CredA.credentials.ts:42:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:43:3 credential-unnecessary-password: Field 'signature' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/CredA.credentials.ts:43:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:44:3 credential-unnecessary-password: Field 'auth' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/CredA.credentials.ts:44:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:45:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:46:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:5:38 icon-validation: Icon file "missing.svg" does not exist
+credentials/CredA.credentials.ts:7:3 credential-password-field: Field 'secretKey' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/CredA.credentials.ts:7:42 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [autofixable]
+credentials/CredA.credentials.ts:7:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:8:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredA.credentials.ts:9:5 node-param-display-name-miscased: Change to title case [autofixable]
+credentials/CredB.credentials.ts:1:14 cred-class-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/CredB.credentials.ts:1:2 cred-filename-against-convention: Rename file to CredB1.credentials.ts [non-autofixable]
+credentials/CredB.credentials.ts:1:2 cred-filename-against-convention: Rename file to CredB2.credentials.ts [non-autofixable]
+credentials/CredB.credentials.ts:1:8 credential-test-required: Credential class "CredB1" must have a test property or be tested by a node via testedBy
+credentials/CredB.credentials.ts:10:2 cred-class-field-display-name-missing-api: Append 'API' [autofixable]
+credentials/CredB.credentials.ts:11:2 cred-class-field-documentation-url-not-http-url: Use an HTTP URL, e.g. `https://example.com/docs/auth` [non-autofixable]
+credentials/CredB.credentials.ts:2:2 cred-class-field-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/CredB.credentials.ts:3:2 cred-class-field-display-name-missing-api: Append 'API' [autofixable]
+credentials/CredB.credentials.ts:4:2 cred-class-field-documentation-url-not-http-url: Use an HTTP URL, e.g. `https://example.com/docs/auth` [non-autofixable]
+credentials/CredB.credentials.ts:8:14 cred-class-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/CredB.credentials.ts:8:8 credential-test-required: Credential class "CredB2" must have a test property or be tested by a node via testedBy
+credentials/CredB.credentials.ts:9:2 cred-class-field-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/CredC.credentials.ts:1:14 cred-class-name-missing-oauth2-suffix: Insert 'OAuth2' [non-autofixable]
+credentials/CredC.credentials.ts:1:14 cred-class-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/CredC.credentials.ts:1:14 cred-class-oauth2-naming: OAuth2 credential class name 'Google' must end with 'OAuth2Api'
+credentials/CredC.credentials.ts:1:2 cred-filename-against-convention: Rename file to BaseOnly.credentials.ts [non-autofixable]
+credentials/CredC.credentials.ts:1:2 cred-filename-against-convention: Rename file to Google.credentials.ts [non-autofixable]
+credentials/CredC.credentials.ts:1:2 cred-filename-against-convention: Rename file to GoogleOAuth2Api.credentials.ts [non-autofixable]
+credentials/CredC.credentials.ts:1:8 cred-class-field-icon-missing: Credential class is missing required `icon` property
+credentials/CredC.credentials.ts:1:8 icon-validation: Node/Credential class must have an icon property defined
+credentials/CredC.credentials.ts:10:16 cred-class-oauth2-naming: OAuth2 credential `displayName` field 'Google API' must contain 'OAuth2'
+credentials/CredC.credentials.ts:11:2 cred-class-field-documentation-url-not-http-url: Use an HTTP URL, e.g. `https://example.com/docs/auth` [non-autofixable]
+credentials/CredC.credentials.ts:11:21 credential-documentation-url: documentationUrl 'https://' must be a valid URL
+credentials/CredC.credentials.ts:12:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+credentials/CredC.credentials.ts:15:14 cred-class-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/CredC.credentials.ts:15:14 cred-class-oauth2-naming: OAuth2 credential class name 'BaseOnly' must end with 'OAuth2Api'
+credentials/CredC.credentials.ts:15:73 cred-class-field-documentation-url-missing: Add `documentationUrl` [autofixable]
+credentials/CredC.credentials.ts:16:2 cred-class-field-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/CredC.credentials.ts:16:9 cred-class-oauth2-naming: OAuth2 credential `name` field 'baseOnly' must contain 'OAuth2'
+credentials/CredC.credentials.ts:17:16 cred-class-oauth2-naming: OAuth2 credential `displayName` field 'Base Only' must contain 'OAuth2'
+credentials/CredC.credentials.ts:17:2 cred-class-field-display-name-missing-api: Append 'API' [autofixable]
+credentials/CredC.credentials.ts:18:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+credentials/CredC.credentials.ts:3:2 cred-class-field-name-missing-oauth2: Insert 'OAuth2' [non-autofixable]
+credentials/CredC.credentials.ts:3:2 cred-class-field-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/CredC.credentials.ts:3:9 cred-class-oauth2-naming: OAuth2 credential `name` field 'credC' must contain 'OAuth2'
+credentials/CredC.credentials.ts:4:16 cred-class-oauth2-naming: OAuth2 credential `displayName` field 'Cred C' must contain 'OAuth2'
+credentials/CredC.credentials.ts:4:2 cred-class-field-display-name-missing-api: Append 'API' [autofixable]
+credentials/CredC.credentials.ts:4:2 cred-class-field-display-name-missing-oauth2: Add 'OAuth2' [non-autofixable]
+credentials/CredC.credentials.ts:5:2 cred-class-field-documentation-url-not-http-url: Use an HTTP URL, e.g. `https://example.com/docs/auth` [non-autofixable]
+credentials/CredC.credentials.ts:5:21 credential-documentation-url: documentationUrl '//example.com' must be a valid URL
+credentials/CredC.credentials.ts:8:8 credential-test-required: Credential class "GoogleOAuth2Api" must have a test property or be tested by a node via testedBy
+credentials/CredC.credentials.ts:9:9 cred-class-oauth2-naming: OAuth2 credential `name` field 'googleApi' must contain 'OAuth2'
+credentials/Unlisted.credentials.ts:1:2 cred-filename-against-convention: Rename file to TestedApi.credentials.ts [non-autofixable]
+credentials/Unlisted.credentials.ts:1:51 cred-class-field-documentation-url-missing: Add `documentationUrl` [autofixable]
+credentials/Unlisted.credentials.ts:3:2 cred-class-field-display-name-missing-api: Append 'API' [autofixable]
+credentials/Unlisted.credentials.ts:4:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+nodes/A/A.node.ts:10:1 no-restricted-imports: Import of 'node:fs' is not allowed. n8n Cloud does not allow community nodes with dependencies.
+nodes/A/A.node.ts:112:28 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of `TriggerCloseError`. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/A/A.node.ts:113:28 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of `UserError`. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/A/A.node.ts:114:28 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of `OperationalError`. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/A/A.node.ts:115:28 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of `NodeSslError`. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/A/A.node.ts:115:34 node-execute-block-wrong-error-thrown: Use `NodeOperationError`, `NodeApiError`, `TriggerCloseError`, `UserError`, `OperationalError`, or `UnexpectedError` [non-autofixable]
+nodes/A/A.node.ts:118:38 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of `Error`. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/A/A.node.ts:118:44 node-execute-block-wrong-error-thrown: Use `NodeOperationError`, `NodeApiError`, `TriggerCloseError`, `UserError`, `OperationalError`, or `UnexpectedError` [non-autofixable]
+nodes/A/A.node.ts:121:14 missing-paired-item: Missing pairedItem on INodeExecutionData object. Add `pairedItem: { item: index }` to preserve item linking. See https://docs.n8n.io/integrations/creating-nodes/build/reference/paired-items/
+nodes/A/A.node.ts:134:8 node-usable-as-tool: Node class should have usableAsTool property. When in doubt, set it to true.
+nodes/A/A.node.ts:135:2 require-node-description-fields: Node class description is missing required `subtitle` property
+nodes/A/A.node.ts:138:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+nodes/A/A.node.ts:14:1 no-restricted-imports: Import of '@scope/other' is not allowed. n8n Cloud does not allow community nodes with dependencies.
+nodes/A/A.node.ts:148:60 no-silent-error-swallowing: Empty catch block in webhook lifecycle method `delete` silently swallows the error. Log the error or rethrow it so failures surface instead of being hidden.
+nodes/A/A.node.ts:159:8 icon-validation: Node/Credential class must have an icon property defined
+nodes/A/A.node.ts:166:12 missing-paired-item: Missing pairedItem on INodeExecutionData object. Add `pairedItem: { item: index }` to preserve item linking. See https://docs.n8n.io/integrations/creating-nodes/build/reference/paired-items/
+nodes/A/A.node.ts:18:20 no-restricted-imports: Dynamic import of 'axios' is not allowed. n8n Cloud does not allow community nodes with dependencies.
+nodes/A/A.node.ts:21:1 no-restricted-globals: Use of restricted global 'setInterval' is not allowed
+nodes/A/A.node.ts:22:1 no-restricted-globals: Use of restricted global 'clearTimeout' is not allowed. Use 'sleepWithAbort' from 'n8n-workflow' with an AbortSignal instead.
+nodes/A/A.node.ts:23:1 no-restricted-globals: Use of restricted global 'global' is not allowed
+nodes/A/A.node.ts:24:1 no-restricted-globals: Use of restricted global 'setImmediate' is not allowed
+nodes/A/A.node.ts:25:1 no-restricted-globals: Use of restricted global 'clearImmediate' is not allowed
+nodes/A/A.node.ts:26:11 no-restricted-globals: Use of restricted global '__filename' is not allowed
+nodes/A/A.node.ts:32:8 no-restricted-globals: Use of restricted global 'process' is not allowed
+nodes/A/A.node.ts:35:11 no-hardcoded-secrets: Possible hardcoded secret assigned to `apiKey1`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:36:11 no-hardcoded-secrets: Possible hardcoded secret assigned to `apiKey2`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:37:11 no-hardcoded-secrets: Possible hardcoded secret assigned to `apiKey3`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:38:11 no-hardcoded-secrets: Possible hardcoded secret assigned to `apiKey4`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:39:11 no-hardcoded-secrets: Possible hardcoded secret assigned to `apiKey5`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:44:14 no-hardcoded-secrets: Possible hardcoded secret assigned to `monkeyName`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:46:10 no-hardcoded-secrets: Possible hardcoded secret assigned to `passwd`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:47:11 no-hardcoded-secrets: Possible hardcoded secret assigned to `keyName`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:48:24 no-hardcoded-secrets: Possible hardcoded secret assigned to `tokenSecretAuthValue`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:49:11 no-hardcoded-secrets: Possible hardcoded secret assigned to `keyPath`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:50:10 no-hardcoded-secrets: Possible hardcoded secret assigned to `keyB64`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:51:11 no-hardcoded-secrets: Possible hardcoded secret assigned to `someKey`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:52:12 no-hardcoded-secrets: Possible hardcoded secret assigned to `otherKey`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:53:11 no-hardcoded-secrets: Possible hardcoded secret assigned to `uuidKey`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:57:22 no-hardcoded-secrets: Possible hardcoded secret assigned to `authToken`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:59:17 no-hardcoded-secrets: Possible hardcoded secret assigned to `secret`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/A/A.node.ts:64:8 node-usable-as-tool: Node class should have usableAsTool property. When in doubt, set it to true.
+nodes/A/A.node.ts:72:12 node-connection-type-literal: Use NodeConnectionTypes.Main from "n8n-workflow" instead of the string literal "main" in "inputs".
+nodes/A/A.node.ts:72:20 node-connection-type-literal: Use NodeConnectionTypes.AiLanguageModel from "n8n-workflow" instead of the string literal "ai_languageModel" in "inputs".
+nodes/A/A.node.ts:72:40 node-connection-type-literal: Use the NodeConnectionTypes enum from "n8n-workflow" instead of the string literal "foo_bar" in "inputs".
+nodes/A/A.node.ts:73:12 no-unsafe-connection-type-cast: Remove the `as unknown` cast on "outputs". It disables type checking, so a malformed connection declaration passes both TypeScript and lint.
+nodes/A/A.node.ts:74:103 no-credential-reuse: SECURITY: Node references credential "testedApi" which is not defined in this package. This creates a security risk as it attempts to reuse credentials from other packages. Nodes can only use credentials from the same package as listed in package.json n8n.credentials field.
+nodes/A/A.node.ts:74:103 valid-credential-references: Credential "testedApi" does not exist in this package. Check for typos or ensure the credential class is declared and listed in package.json.
+nodes/A/A.node.ts:74:19 node-class-description-credentials-name-unsuffixed: Suffix with `-Api` [autofixable]
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_agent" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_chain" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_document" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_embedding" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_memory" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_outputParser" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_reranker" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_retriever" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_textSplitter" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_tool" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:75:16 no-builder-hint-leakage: NodeConnectionType literal "ai_vectorStore" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/A/A.node.ts:77:80 no-emoji-in-options: Emoji characters are not allowed in "name" values. Found: 🚀.
+nodes/A/A.node.ts:78:4 node-param-operation-without-no-data-expression: Add 'noDataExpression: true' [autofixable]
+nodes/A/A.node.ts:84:26 no-builder-hint-leakage: Wire-format expression syntax leaks into builderHint. Use the expr() SDK helper instead.
+nodes/A/GenericFunctions.ts:5:3 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of re-throwing raw errors. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/A/NoImport.node.ts:1:2 node-dirname-against-convention: Rename node dir to NoImport [non-autofixable]
+nodes/A/NoImport.node.ts:1:8 node-usable-as-tool: Node class should have usableAsTool property. When in doubt, set it to true.
+nodes/A/NoImport.node.ts:10:13 node-connection-type-literal: Use NodeConnectionTypes.Main from "n8n-workflow" instead of the string literal "main" in "outputs".
+nodes/A/NoImport.node.ts:5:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+nodes/A/NoImport.node.ts:9:12 node-connection-type-literal: Use NodeConnectionTypes.Main from "n8n-workflow" instead of the string literal "main" in "inputs".

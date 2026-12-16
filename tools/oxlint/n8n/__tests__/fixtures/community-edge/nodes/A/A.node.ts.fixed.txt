@@ -1,0 +1,171 @@
+import type { INodeType, INodeTypeDescription, IRequestOptionsSimplified, IRequestOptionsSimplifiedAuth, IExecuteFunctions } from 'n8n-workflow';
+import { NodeConnectionType, deepCopy, jsonParse, NodeApiError, TriggerCloseError, UserError, OperationalError } from 'n8n-workflow';
+import _ from 'lodash';
+import moment from 'moment';
+import { DateTime } from 'luxon';
+import { z } from 'zod';
+import pLimit from 'p-limit';
+import { createHash } from 'crypto';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import x from 'n8n-workflow/dist/x';
+import dev from '@scope/dev';
+import devSub from '@scope/dev/sub';
+import other from '@scope/other';
+import fs = require('fs');
+export { a } from 'axios';
+
+const lazy = await import('axios');
+const lazyRel = await import('./rel');
+
+setInterval(() => {}, 1);
+clearTimeout(1);
+global.x = 1;
+setImmediate(() => {});
+clearImmediate(1);
+const f = __filename;
+function shadow(process: number) {
+	return process;
+}
+const obj = { process: 1 };
+obj.process;
+typeof process;
+
+const secrets = {
+	apiKey1: 'DEADBEEFDEADBEEFDEADBEEF',
+	apiKey2: 'abc123abc123abc123',
+	apiKey3: '12345678901234567',
+	apiKey4: 'abcdef1234567890',
+	apiKey5: 'abcdef12345678901',
+	apiKey6: 'changeme-1234567890abc',
+	apiKey7: 'xxxx-1234567890abcdef',
+	apiKey8: '<your-api-key-12345>',
+	apiKey9: '{{apiKey1234567890}}',
+	monkeyName: 'abc123abc123abc123',
+	authorization: 'Bearer abc123abc123abc123',
+	passwd: 'abc123abc123abc123',
+	keyName: `abc123abc123abc123`,
+	tokenSecretAuthValue: 'abc.def.ghi1234567890',
+	keyPath: 'path/to/abc123abc1234',
+	keyB64: 'YWJjMTIzYWJjMTIzYWJjMTIz+/=',
+	someKey: 'AAAAAAAAAAAAAAAAAAAA',
+	otherKey: '1111111111111111111111',
+	uuidKey: '123e4567-e89b-12d3-a456-426614174000',
+	example_token: 'example123456789012345',
+};
+class Holder {
+	private authToken = 'zzp_1a2B3c4D5e6F7g8H9i0J0k1L2m3N4o5P6q7R';
+	setup() {
+		this.secret = 'abc123abc123abc123';
+		const { apiKey = 'abc123abc123abc123' } = {};
+	}
+}
+
+export class A implements INodeType {
+	description: INodeTypeDescription = {
+		displayName: 'A',
+		name: 'a',
+		icon: { light: 'file:a.svg', dark: 'file:a.webp' },
+		subtitle: '',
+		group: ['transform'],
+		version: 1,
+		inputs: [NodeConnectionTypes.Main, NodeConnectionTypes.AiLanguageModel, 'foo_bar'],
+		outputs: ['main'] as unknown as NodeConnectionType[],
+		credentials: [{ name: 'credApi' }, { name: 'credB1' }, { name: 'credB2' }, { name: 'credC' }, { name: 'testedApi', testedBy: 'testIt' }],
+		builderHint: `use {{ $json.x }} or ai_agent, ai_tool, ai_embedding, ai_document, ai_textSplitter, ai_outputParser, ai_retriever, ai_vectorStore, ai_reranker, ai_chain, ai_memory, ai_mcpTool`,
+		properties: [
+			{ displayName: 'Resource', name: 'kind', type: 'options', options: [{ name: 'X 🚀', value: 'x', action: 'Do 🚀' }], default: 'x', description: '🚀 desc' },
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				options: [{ name: 'A', value: 'a' }, { name: 'B', value: 'b' }, { name: 'C', value: 'c' }, { name: 'D', value: 'd' }, { name: 'E', value: 'e' }],
+				default: 'a',
+				builderHint: { text: 'expression ={{ 1 }}' },
+			},
+		],
+		usableAsTool: true
+	};
+
+	async execute(this: IExecuteFunctions) {
+		const opts: IRequestOptionsSimplified = {};
+		const o2: IRequestOptionsSimplifiedAuth = {};
+		const t = NodeConnectionType.Main;
+		await foo.request({});
+		const { request } = this.helpers;
+		await this.helpers.requestWithAuthenticationPaginated.call(this, {});
+		await this.helpers.httpRequestWithAuthentication.call(this, 'x', {});
+		this.helpers.prepareBinaryData(Buffer.from(''));
+		this.getWorkflowDataProxy(0);
+		this.helpers.getBinaryStream('x');
+		this.helpers.getBinaryMetadata('x');
+		this.helpers.binaryToBuffer(x);
+		this.helpers.createDeferredPromise();
+		this.helpers.normalizeItems([]);
+		this.helpers.constructExecutionMetaData([], {});
+		this.getExecuteData();
+		this.evaluateExpression('x', 0);
+		this.helpers.httpRequestOAuth1();
+		this.helpers.httpRequestOAuth2();
+		this.helpers.getBinaryPath('x');
+		this.getTimezone();
+		this.helpers.assertBinaryData(0, 'x');
+		try { x(); } catch (e) { throw new TriggerCloseError(e); }
+		try { x(); } catch (e) { throw new UserError('x'); }
+		try { x(); } catch (e) { throw new OperationalError('x'); }
+		try { x(); } catch (e) { throw new NodeSslError(e); }
+		try { x(); } catch (e) { throw wrap(e); }
+		try { x(); } catch (e) { throw e.cause; }
+		try { x(); } catch ({ message }) { throw new Error(message); }
+		const r = { json: {}, ['pairedItem']: 1 };
+		const r2 = { 'json': {} };
+		const r3 = { json };
+		return [[r, r2, r3]];
+	}
+
+	methods = {
+		loadOptions: {
+			async getThings(this: IExecuteFunctions) {
+				return [{ json: {} }];
+			},
+		},
+	};
+}
+
+export class B implements INodeType {
+	description = {
+		displayName: 'B',
+		name: 'b',
+		icon: 'file:a.svg',
+		inputs: [],
+		outputs: [],
+		webhooks: [],
+		properties: [],
+		usableAsTool: true
+	};
+	webhookMethods = {
+		default: {
+			checkExists: async () => { try { return 1; } catch (e) { return null; } },
+			create: async () => { try { return 1; } catch (e) { return undefined; } },
+			delete: async function () { try { return 1; } catch (e) { /* comment */ } },
+		},
+	};
+}
+
+class NotNode {
+	async execute() {
+		return [{ json: {} }];
+	}
+}
+
+export class C extends Something implements INodeType {
+	description: INodeTypeDescription;
+	constructor() {
+		super();
+		this.description = { displayName: 'C', name: 'c', inputs: [], outputs: [], properties: [] };
+	}
+	async execute(this: IExecuteFunctions) {
+		return [[{ json: {} }]];
+	}
+}

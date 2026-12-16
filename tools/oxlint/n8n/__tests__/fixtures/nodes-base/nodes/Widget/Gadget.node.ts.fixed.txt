@@ -1,0 +1,189 @@
+import type { IDataObject, IExecuteFunctions, INodeExecutionData, INodeType, INodeTypeDescription } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
+
+export class Gadget implements INodeType {
+	description: INodeTypeDescription = {
+		displayName: 'Gadget',
+		name: 'someWidget',
+		icon: 'file:gadget.svg',
+		group: ['transform'],
+		version: 1,
+		description: 'Gadget node',
+		defaults: { name: 'Gadget' },
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
+		properties: [
+			{ displayName: 'color', name: 'bgColor', type: 'color', default: '' },
+			{ displayName: 'Missing', name: 'missing', type: 'number' 
+																																														default: 0,},
+			{ displayName: 'Some Thing', name: 'someThing', type: 'string', default: '' },
+			{ displayName: 'Flag', name: 'flag', type: 'boolean', default: false, description: 'Flag value' },
+			{
+				displayName: 'Additional Fields',
+				name: 'additionalFields',
+				type: 'collection',
+				default: {},
+				options: [
+,
+					{ displayName: 'Alpha', name: 'alpha', type: 'string', default: '' },
+					{ displayName: 'Beta', name: 'beta', type: 'string', default: '' },
+					{ displayName: 'Gamma', name: 'gamma', type: 'string', default: '' },
+					{ displayName: 'Delta', name: 'delta', type: 'string', default: '' },
+				],
+			},
+			{
+				displayName: 'Rules',
+				name: 'rules',
+				type: 'fixedCollection',
+				default: {},
+				options: [
+					{
+						displayName: 'Rule',
+						name: 'rule',
+						values: [
+							{ displayName: 'Zeta', name: 'zeta', type: 'string', default: '' },
+							{ displayName: 'Alpha', name: 'alpha', type: 'string', default: '' },
+							{ displayName: 'Beta', name: 'beta', type: 'string', default: '' },
+							{ displayName: 'Gamma', name: 'gamma', type: 'string', default: '' },
+							{ displayName: 'Delta', name: 'delta', type: 'string', default: '' },
+						],
+					},
+				],
+			},
+			{ displayName: 'Limit', name: 'limit', type: 'number', default: 50, typeOptions: { minValue: 1 }, description: 'Max number of results to return' },
+			{ displayName: 'Limit', name: 'limit', type: 'number',
+																																										description: 'Max number of results to return', default: 50 },
+			{
+				displayName: 'Tags',
+				name: 'tags',
+				type: 'multiOptions',
+				default: [],
+				options: [
+					{ name: 'Zed', value: 'z' },
+					{ name: 'Ann', value: 'a' },
+					{ name: 'Bob', value: 'b' },
+					{ name: 'Cid', value: 'c' },
+					{ name: 'Dan', value: 'd' },
+				],
+			},
+			{ displayName: 'Label Names or IDs', name: 'labelIds', type: 'multiOptions',
+																																														description: 'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>', typeOptions: { loadOptionsMethod: 'getLabels' }, default: [] },
+			{ displayName: 'Label Names or IDs', name: 'labels2', type: 'multiOptions', typeOptions: { loadOptionsMethod: 'getLabels' }, default: [], description: 'Pick labels. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.' },
+			{ displayName: 'Count', name: 'count', type: 'number', default: 0 },
+			{
+				displayName: 'Mode',
+				name: 'mode',
+				type: 'options',
+				default: 'z',
+				options: [
+					{ name: 'Zed', value: 'z' },
+					{ name: '[All]', value: 'all' },
+,
+					{ name: 'Dan', value: 'd' },
+				],
+			},
+			{ displayName: 'Plain', name: 'plain', type: 'options', default: '' },
+			{ displayName: 'Project Name or ID', name: 'projectId', type: 'options',
+																																																description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>', typeOptions: { loadOptionsMethod: 'getProjects' }, default: '' },
+			{ displayName: 'Team Name or ID', name: 'teamId', type: 'options', typeOptions: { loadOptionsMethod: 'getTeams' }, default: '', description: 'The team. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.' },
+			{ displayName: 'Simplify', name: 'simple', type: 'boolean',
+																																												description: 'Whether to return a simplified version of the response instead of the raw data', default: true },
+			{ displayName: 'Simplify', name: 'simple', type: 'boolean', default: true, description: 'Whether to return a simplified version of the response instead of the raw data' },
+			{ displayName: 'Text', name: 'text', type: 'string', default: '' },
+			{ displayName: 'IDs', name: 'ids', type: 'string', default: '', description: 'Comma-separated list of things' },
+,
+			{ displayName: 'Label', name: 'label', type: 'string', default: '', description: 'The name of the thing' },
+			{ displayName: 'Spaces', name: 'spaces', type: 'string', default: '', description: 'Too many spaces' },
+,
+			{ displayName: 'Break', name: 'break', type: 'string', default: '', description: 'First linesecond line' },
+			{ displayName: 'Lower', name: 'lower', type: 'string', default: '', description: 'Lowercase start' },
+			{ displayName: 'Ref', name: 'ref', type: 'string', default: '', description: 'The ID of the json at url' },
+			{ displayName: 'Two', name: 'two', type: 'string', default: '', description: 'First sentence. Second sentence.' },
+			{ displayName: 'Angle', name: 'angle', type: 'string', default: '', description: 'Use &lt;name&gt; here' },
+			{ displayName: 'Tick', name: 'tick', type: 'string', default: '', description: 'Plain text in backticks' },
+			{ displayName: 'Pad', name: 'pad', type: 'string', default: '', description: 'padded' },
+			{ displayName: 'Link', name: 'link', type: 'string', default: '', description: 'See <a href="https://example.com">docs</a>' },
+,
+			{ displayName: 'Ignore SSL Issues', name: 'allowUnauthorizedCerts', type: 'boolean',
+																																																																							description: 'Whether to connect even if SSL certificate validation is not possible', default: false },
+			{ displayName: 'Ignore SSL Issues', name: 'allowUnauthorizedCerts', type: 'boolean', default: false, description: 'Whether to connect even if SSL certificate validation is not possible' },
+			{ displayName: 'Return All', name: 'returnAll', type: 'boolean',
+																																																			description: 'Whether to return all results or only up to a given limit', default: false },
+			{ displayName: 'Return All', name: 'returnAll', type: 'boolean', default: false, description: 'Whether to return all results or only up to a given limit' },
+			{
+				displayName: 'Op',
+				name: 'op',
+				type: 'options',
+				default: 'upsert',
+				options: [
+					{ name: 'Create or Update', value: 'upsert', description: 'Create a new record, or update the current one if it already exists (upsert)' },
+					{ name: 'Get Many', value: 'getAll' },
+				],
+			},
+			{ displayName: 'Too Spaced', name: 'tooSpaced', type: 'string', default: '' },
+			{ displayName: 'User ID', name: 'userId', type: 'string', default: '' },
+			{ name: 'later', displayName: 'Later', type: 'string', default: '' },
+			{ displayName: 'Padded', name: 'padded', type: 'string', default: '' },
+			{ displayName: 'Update Fields', name: 'updateFields', type: 'collection', default: {}, options: [] },
+			{ displayName: 'Spaced', name: 'spaced', type: 'string', default: '' },
+			{ displayName: 'Hinted', name: 'hinted', type: 'string', default: '', hint: 'hint' },
+			{ displayName: 'Hint Link', name: 'hintLink', type: 'string', default: '', hint: 'See <a href="https://example.com">x</a>' },
+			{ displayName: 'Place', name: 'place', type: 'string', default: '', placeholder: 'Enter ID' },
+			{ displayName: 'Email', name: 'email', type: 'string',
+																																										placeholder: 'name@email.com', default: '' },
+,
+			{ displayName: 'API Key', name: 'apiKey', type: 'string',
+																																													typeOptions: { password: true }, default: '' },
+			{ displayName: 'Secret', name: 'secret', type: 'string', default: '', typeOptions: { rows: 2 } },
+		],
+		usableAsTool: true,
+	};
+
+	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+		for (let i = 0; i < 1; i++) {
+			const length = this.getInputData().length;
+			if (length > 1) throw new Error('bad');
+		}
+		return [];
+	}
+}
+
+export class Gizmo implements INodeType {
+	description = {} as INodeTypeDescription;
+
+	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+		const items = this.getInputData();
+		const total = items.length;
+		const returnData: IDataObject[] = [];
+		for (let i = 0; i < total; i++) {
+			try {
+				const resource = this.getNodeParameter('resource', i) as string;
+				const operation = this.getNodeParameter('operation', i) as string;
+				if (resource === 'user') {
+					if (operation === 'get') {
+						throw new NodeOperationError(this.getNode(), 'Missing');
+					} else if (operation === 'create') {
+						throw new NodeOperationError(this.getNode(), 'Missing', { description: 'x' });
+					}
+				}
+			} catch (error) {
+				throw error;
+			}
+		}
+		return [this.helpers.returnJsonArray(returnData)];
+	}
+}
+
+export class Doohickey implements INodeType {
+	description = {} as INodeTypeDescription;
+
+	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+		for (let i = 0; i < 1; i++) {
+			try {
+				this.getInputData();
+			} catch (error) {
+				throw error;
+			}
+		}
+	}
+}

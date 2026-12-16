@@ -1,0 +1,49 @@
+import type { INodeType, INodeTypeDescription } from 'n8n-workflow';
+
+export class ThingTrigger implements INodeType {
+	description: INodeTypeDescription = {
+		displayName: 'Thing',
+		name: 'thing',
+		icon: 'file:thing.png',
+		group: ['trigger'],
+		version: 1,
+		description: '',
+		defaults: {
+			name: 'Thing',
+			color: '#ff0000',
+		},
+		inputs: ['main'],
+		outputs: ['main'],
+		credentials: [
+			{
+				name: 'thingOAuth2',
+				required: true,
+			},
+		],
+		properties: [
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'options',
+				options: [
+					{ name: 'Users', value: 'user' },
+					{ name: 'Item', value: 'item' },
+				],
+				default: 'user',
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: false,
+				options: [
+					{ name: 'Get All', value: 'getAll', description: 'Get all items', action: 'Get all items' },
+					{ name: 'Create', value: 'create', action: 'create AN item' },
+					{ name: 'Delete', value: 'delete', description: 'Delete an item' },
+				],
+				default: 'getAll',
+				displayOptions: { show: { resource: ['contactList'] } },
+			},
+		],
+	};
+}

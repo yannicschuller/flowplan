@@ -1,0 +1,12 @@
+export class NoImport implements INodeType {
+	description: INodeTypeDescription = {
+		displayName: 'NoImport',
+		name: 'noImport',
+		icon: 'file:a.svg',
+		subtitle: 'x',
+		group: ['transform'],
+		version: 1,
+		inputs: ['main'],
+		outputs: ['main']
+	};
+}

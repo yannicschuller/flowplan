@@ -1,0 +1,80 @@
+import { NodeConnectionTypes, VersionedNodeType } from 'n8n-workflow';
+import type { IHookFunctions, INodeType, INodeTypeBaseDescription, INodeTypeDescription } from 'n8n-workflow';
+
+export class ProbeTrigger implements INodeType {
+	description: INodeTypeDescription = {
+		displayName: 'Probe Trigger',
+		name: 'probeTrigger',
+		group: ['trigger'],
+		version: 1,
+		usableAsTool: true,
+		inputs: [],
+		outputs: [NodeConnectionTypes.Main],
+		webhooks: [{ name: 'default', httpMethod: 'POST', path: 'webhook' }],
+		properties: [],
+	};
+
+	webhookMethods = {
+		default: {
+			async checkExists(this: IHookFunctions) {
+				try { return true; } catch (e) {}
+			},
+			async create(this: IHookFunctions) {
+				try { return true; } catch (e) { return false; }
+			},
+		},
+		other: {
+			async delete(this: IHookFunctions) {
+				try { return true; } catch (e) { return; }
+			},
+			async checkExists(this: IHookFunctions) {
+				try { return true; } catch (e) { this.logger.error('x'); return false; }
+			},
+			async create(this: IHookFunctions) {
+				try { return true; } catch (e) { return e.ok; }
+			},
+		},
+	};
+}
+
+export class WebhookOnly implements INodeType {
+	description: INodeTypeDescription = { displayName: 'W Trigger', name: 'wTrigger', group: ['trigger'], version: 1, inputs: [], outputs: [], webhooks: [{ name: 'default' }], properties: [] };
+}
+
+export class AiMemory implements INodeType {
+	description: INodeTypeDescription = { displayName: 'Mem Trigger', name: 'memTrigger', group: ['transform'], version: 1, inputs: [], outputs: [NodeConnectionTypes.AiMemory], usableAsTool: true, properties: [] };
+}
+
+export class NoTool implements INodeType {
+	description: INodeTypeDescription = {
+		displayName: 'NoTool Trigger',
+		name: 'noToolTrigger',
+		group: ['transform'],
+		version: 1,
+		icon: 'fa:x',
+		subtitle: 'x',
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
+		properties: [
+			{ displayName: 'Resource', name: 'resource', type: 'options',
+																																																noDataExpression: true, options: [], default: '' },
+			{ displayName: 'Operation', name: 'operation', type: 'options',
+																																																		noDataExpression: true, options: [{ name: 'A', value: 'a' }, { name: 'B', value: 'b' }, { name: 'C', value: 'c' }, { name: 'D', value: 'd' }, { name: 'E', value: 'e' }, { name: 'F', value: 'f' }], default: 'a' },
+		],
+		usableAsTool: true,
+	};
+}
+
+export class Versioned extends VersionedNodeType {
+	constructor() {
+		const baseDescription: INodeTypeBaseDescription = { displayName: 'V Trigger', name: 'vTrigger', group: ['transform'], description: 'x' };
+		super({}, baseDescription);
+	}
+}
+
+const descriptionVar: INodeTypeDescription = { displayName: 'Var Trigger', name: 'varTrigger', group: ['transform'], version: 1, inputs: [], outputs: ['main'], properties: [] };
+
+export class TwoTrigger implements INodeType {
+	description: INodeTypeDescription = { displayName: 'Two Trigger', name: 'twoTrigger', group: ['trigger'], version: 1, inputs: [], outputs: [NodeConnectionTypes.Main], properties: [] };
+	webhookMethods = { default: { checkExists: async () => true, create, delete: deleteFn } };
+}

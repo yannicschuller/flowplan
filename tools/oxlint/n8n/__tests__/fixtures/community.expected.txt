@@ -1,0 +1,148 @@
+credentials/ProbeApi.credentials.ts:12:3 credential-password-field: Field 'accessToken' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/ProbeApi.credentials.ts:12:55 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [autofixable]
+credentials/ProbeApi.credentials.ts:13:3 credential-password-field: Field 'clientSecret' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/ProbeApi.credentials.ts:13:73 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [non-autofixable]
+credentials/ProbeApi.credentials.ts:14:3 credential-password-field: Field 'password' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/ProbeApi.credentials.ts:14:64 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [non-autofixable]
+credentials/ProbeApi.credentials.ts:15:3 credential-password-field: Field 'privateCert' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/ProbeApi.credentials.ts:16:3 credential-unnecessary-password: Field 'baseUrl' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/ProbeApi.credentials.ts:17:3 credential-unnecessary-password: Field 'account' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/ProbeApi.credentials.ts:18:3 credential-unnecessary-password: Field 'region' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/ProbeApi.credentials.ts:20:3 credential-password-field: Field 'apiKeyNum' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/ProbeApi.credentials.ts:21:3 credential-password-field: Field 'passphrase' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/ProbeApi.credentials.ts:24:3 credential-password-field: Field 'privateKey' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/ProbeApi.credentials.ts:25:3 credential-unnecessary-password: Field 'host' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/ProbeApi.credentials.ts:26:3 credential-unnecessary-password: Field 'sessionId' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/ProbeApi.credentials.ts:27:3 credential-unnecessary-password: Field 'user' does not appear to be sensitive but uses 'typeOptions: { password: true }'. Remove it unless the field holds a secret
+credentials/ProbeApi.credentials.ts:3:8 credential-test-required: Credential class "ProbeApi" must have a test property or be tested by a node via testedBy
+credentials/ProbeApi.credentials.ts:6:2 cred-class-field-documentation-url-not-http-url: Use an HTTP URL, e.g. `https://example.com/docs/auth` [non-autofixable]
+credentials/ProbeApi.credentials.ts:6:21 credential-documentation-url: documentationUrl 'probe' must be a valid URL
+credentials/ProbeApi.credentials.ts:9:3 credential-password-field: Field 'apiKey' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/ProbeApi.credentials.ts:9:45 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [autofixable]
+credentials/ProbeOAuth2Api.credentials.ts:1:2 cred-filename-against-convention: Rename file to OtherCred.credentials.ts [non-autofixable]
+credentials/ProbeOAuth2Api.credentials.ts:1:2 cred-filename-against-convention: Rename file to ThirdApi.credentials.ts [non-autofixable]
+credentials/ProbeOAuth2Api.credentials.ts:12:14 cred-class-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/ProbeOAuth2Api.credentials.ts:12:8 credential-test-required: Credential class "OtherCred" must have a test property or be tested by a node via testedBy
+credentials/ProbeOAuth2Api.credentials.ts:13:2 cred-class-field-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/ProbeOAuth2Api.credentials.ts:14:2 cred-class-field-display-name-missing-api: Append 'API' [autofixable]
+credentials/ProbeOAuth2Api.credentials.ts:15:2 cred-class-field-documentation-url-not-http-url: Use an HTTP URL, e.g. `https://example.com/docs/auth` [non-autofixable]
+credentials/ProbeOAuth2Api.credentials.ts:15:21 credential-documentation-url: documentationUrl 'Other/Path' must be a valid URL
+credentials/ProbeOAuth2Api.credentials.ts:16:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+credentials/ProbeOAuth2Api.credentials.ts:16:9 icon-validation: Icon path "probe.svg" must use file: protocol and be a string
+credentials/ProbeOAuth2Api.credentials.ts:21:14 cred-class-oauth2-naming: OAuth2 credential class name 'ThirdApi' must end with 'OAuth2Api'
+credentials/ProbeOAuth2Api.credentials.ts:23:16 cred-class-oauth2-naming: OAuth2 credential `displayName` field 'Third' must contain 'OAuth2'
+credentials/ProbeOAuth2Api.credentials.ts:23:2 cred-class-field-display-name-missing-api: Append 'API' [autofixable]
+credentials/ProbeOAuth2Api.credentials.ts:24:2 cred-class-field-documentation-url-not-http-url: Use an HTTP URL, e.g. `https://example.com/docs/auth` [non-autofixable]
+credentials/ProbeOAuth2Api.credentials.ts:24:21 credential-documentation-url: documentationUrl 'my-api' must be a valid URL
+credentials/ProbeOAuth2Api.credentials.ts:25:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+credentials/ProbeOAuth2Api.credentials.ts:25:9 icon-validation: Icon file "probe.png" does not exist
+nodes/Probe/Probe.node.ts:1:1 no-restricted-imports: Import of 'child_process' is not allowed. n8n Cloud does not allow community nodes with dependencies.
+nodes/Probe/Probe.node.ts:100:22 no-deprecated-workflow-functions: 'requestOAuth1' is deprecated. Use 'httpRequestWithAuthentication' instead for better authentication support and consistency.
+nodes/Probe/Probe.node.ts:103:16 no-deprecated-workflow-functions: 'copyBinaryFile' is deprecated and should be removed or replaced with alternative implementation.
+nodes/Probe/Probe.node.ts:105:32 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of re-throwing raw errors. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/Probe/Probe.node.ts:106:32 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of `Error`. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/Probe/Probe.node.ts:106:38 node-execute-block-wrong-error-thrown: Use `NodeOperationError`, `NodeApiError`, `TriggerCloseError`, `UserError`, `OperationalError`, or `UnexpectedError` [non-autofixable]
+nodes/Probe/Probe.node.ts:107:41 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of re-throwing raw errors. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/Probe/Probe.node.ts:108:28 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of `TypeError`. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/Probe/Probe.node.ts:108:34 node-execute-block-wrong-error-thrown: Use `NodeOperationError`, `NodeApiError`, `TriggerCloseError`, `UserError`, `OperationalError`, or `UnexpectedError` [non-autofixable]
+nodes/Probe/Probe.node.ts:110:24 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of `Error`. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/Probe/Probe.node.ts:110:30 node-execute-block-wrong-error-thrown: Use `NodeOperationError`, `NodeApiError`, `TriggerCloseError`, `UserError`, `OperationalError`, or `UnexpectedError` [non-autofixable]
+nodes/Probe/Probe.node.ts:111:28 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of `ApplicationError`. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/Probe/Probe.node.ts:113:50 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of re-throwing raw errors. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/Probe/Probe.node.ts:12:13 no-restricted-imports: Require of 'child_process' is not allowed. n8n Cloud does not allow community nodes with dependencies.
+nodes/Probe/Probe.node.ts:120:9 no-http-request-with-manual-auth: Avoid calling 'this.helpers.httpRequest()' in a function that retrieves credentials via 'this.getCredentials()'. Use 'this.helpers.httpRequestWithAuthentication()' instead — it handles authentication internally and benefits from future n8n improvements like token refresh and audit logging.
+nodes/Probe/Probe.node.ts:13:13 no-restricted-imports: Require of 'request' is not allowed. n8n Cloud does not allow community nodes with dependencies.
+nodes/Probe/Probe.node.ts:15:16 no-hardcoded-secrets: Possible hardcoded secret assigned to `apiKey`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/Probe/Probe.node.ts:17:16 no-hardcoded-secrets: Possible hardcoded secret assigned to `clientSecret`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/Probe/Probe.node.ts:2:1 no-restricted-imports: Import of 'node:child_process' is not allowed. n8n Cloud does not allow community nodes with dependencies.
+nodes/Probe/Probe.node.ts:20:12 no-hardcoded-secrets: Possible hardcoded secret assigned to `password`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/Probe/Probe.node.ts:23:13 no-hardcoded-secrets: Possible hardcoded secret assigned to `secretHex`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/Probe/Probe.node.ts:26:15 no-hardcoded-secrets: Possible hardcoded secret assigned to `accessToken`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/Probe/Probe.node.ts:3:1 no-restricted-imports: Import of 'axios' is not allowed. n8n Cloud does not allow community nodes with dependencies.
+nodes/Probe/Probe.node.ts:30:9 no-hardcoded-secrets: Possible hardcoded secret assigned to `token`. Store secrets in credentials or environment variables instead of embedding them in source. If this is not a real secret, rename the variable or move the value out of source to silence this rule.
+nodes/Probe/Probe.node.ts:32:8 node-usable-as-tool: Node class should have usableAsTool property. When in doubt, set it to true.
+nodes/Probe/Probe.node.ts:33:2 require-node-description-fields: Node class description is missing required `subtitle` property
+nodes/Probe/Probe.node.ts:34:16 no-emoji-in-options: Emoji characters are not allowed in "displayName" values. Found: 🚀.
+nodes/Probe/Probe.node.ts:36:3 node-class-description-icon-not-svg: Try to use an SVG icon. Icon sources: https://vecta.io/symbols | https://github.com/gilbarbara/logos [non-autofixable]
+nodes/Probe/Probe.node.ts:36:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+nodes/Probe/Probe.node.ts:41:11 no-unsafe-connection-type-cast: Remove the `as never` cast on "inputs". It disables type checking, so a malformed connection declaration passes both TypeScript and lint.
+nodes/Probe/Probe.node.ts:42:39 node-connection-type-literal: Use NodeConnectionTypes.AiTool from "n8n-workflow" instead of the string literal "ai_tool" in "outputs".
+nodes/Probe/Probe.node.ts:43:63 no-credential-reuse: SECURITY: Node references credential "missingApi" which is not defined in this package. This creates a security risk as it attempts to reuse credentials from other packages. Nodes can only use credentials from the same package as listed in package.json n8n.credentials field.
+nodes/Probe/Probe.node.ts:43:63 valid-credential-references: Credential "missingApi" does not exist in this package. Check for typos or ensure the credential class is declared and listed in package.json.
+nodes/Probe/Probe.node.ts:44:27 no-builder-hint-leakage: NodeConnectionType literal "ai_languageModel" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/Probe/Probe.node.ts:44:27 no-builder-hint-leakage: Wire-format expression syntax leaks into builderHint. Use the expr() SDK helper instead.
+nodes/Probe/Probe.node.ts:46:4 resource-operation-pattern: Node has 6 operations without resources. Use resources to organize operations when there are more than 5 operations.
+nodes/Probe/Probe.node.ts:6:1 no-restricted-imports: Import of 'fs' is not allowed. n8n Cloud does not allow community nodes with dependencies.
+nodes/Probe/Probe.node.ts:60:18 no-builder-hint-leakage: NodeConnectionType literal "ai_memory" leaks wire format into builderHint. Refer to the SDK helper instead (e.g. languageModel(), tool(), memory()).
+nodes/Probe/Probe.node.ts:63:18 no-emoji-in-options: Emoji characters are not allowed in "displayName" values. Found: ✅.
+nodes/Probe/Probe.node.ts:67:14 no-emoji-in-options: Emoji characters are not allowed in "name" values. Found: ✅.
+nodes/Probe/Probe.node.ts:69:14 no-emoji-in-options: Emoji characters are not allowed in "name" values. Found: 🇺 🇸.
+nodes/Probe/Probe.node.ts:7:1 no-restricted-imports: Import of 'some-types' is not allowed. n8n Cloud does not allow community nodes with dependencies.
+nodes/Probe/Probe.node.ts:78:36 missing-paired-item: Missing pairedItem on INodeExecutionData object. Add `pairedItem: { item: index }` to preserve item linking. See https://docs.n8n.io/integrations/creating-nodes/build/reference/paired-items/
+nodes/Probe/Probe.node.ts:80:19 missing-paired-item: Missing pairedItem on INodeExecutionData object. Add `pairedItem: { item: index }` to preserve item linking. See https://docs.n8n.io/integrations/creating-nodes/build/reference/paired-items/
+nodes/Probe/Probe.node.ts:82:26 missing-paired-item: Missing pairedItem on INodeExecutionData object. Add `pairedItem: { item: index }` to preserve item linking. See https://docs.n8n.io/integrations/creating-nodes/build/reference/paired-items/
+nodes/Probe/Probe.node.ts:84:3 no-restricted-globals: Use of restricted global 'setTimeout' is not allowed. Use the 'sleep' helper from 'n8n-workflow' instead.
+nodes/Probe/Probe.node.ts:85:15 no-restricted-globals: Use of restricted global 'process' is not allowed
+nodes/Probe/Probe.node.ts:86:13 no-restricted-globals: Use of restricted global 'globalThis' is not allowed
+nodes/Probe/Probe.node.ts:87:13 no-restricted-globals: Use of restricted global '__dirname' is not allowed
+nodes/Probe/Probe.node.ts:88:3 no-dangerous-functions: Use of `eval` is not allowed. It executes arbitrary code and is a common source of remote code execution vulnerabilities.
+nodes/Probe/Probe.node.ts:89:3 no-dangerous-functions: Use of the `Function` constructor is not allowed. Like `eval`, it executes arbitrary code from strings.
+nodes/Probe/Probe.node.ts:9:67 no-deprecated-workflow-functions: 'IRequestOptions' is deprecated. Use 'IHttpRequestOptions' instead.
+nodes/Probe/Probe.node.ts:90:3 no-dangerous-functions: Use of the `Function` constructor is not allowed. Like `eval`, it executes arbitrary code from strings.
+nodes/Probe/Probe.node.ts:91:3 no-dangerous-functions: Use of `exec` from `child_process` is not allowed. Spawning OS processes is not permitted in community nodes and can lead to command injection.
+nodes/Probe/Probe.node.ts:92:3 no-dangerous-functions: Use of `spawn` from `child_process` is not allowed. Spawning OS processes is not permitted in community nodes and can lead to command injection.
+nodes/Probe/Probe.node.ts:93:3 no-dangerous-functions: Use of `execSync` from `child_process` is not allowed. Spawning OS processes is not permitted in community nodes and can lead to command injection.
+nodes/Probe/Probe.node.ts:94:3 no-dangerous-functions: Use of `fork` from `child_process` is not allowed. Spawning OS processes is not permitted in community nodes and can lead to command injection.
+nodes/Probe/Probe.node.ts:96:15 no-deprecated-workflow-functions: 'IRequestOptions' is deprecated. Use 'IHttpRequestOptions' instead.
+nodes/Probe/Probe.node.ts:97:22 no-deprecated-workflow-functions: 'request' is deprecated. Use 'httpRequest' instead for better authentication support and consistency.
+nodes/Probe/Probe.node.ts:98:22 no-deprecated-workflow-functions: 'requestWithAuthentication' is deprecated. Use 'httpRequestWithAuthentication' instead for better authentication support and consistency.
+nodes/Probe/Probe.node.ts:99:22 no-deprecated-workflow-functions: 'requestOAuth2' is deprecated. Use 'httpRequestWithAuthentication' instead for better authentication support and consistency.
+nodes/ProbeTrigger/ProbeTrigger.node.ts:1:2 node-filename-against-convention: Rename file to Mem.node.ts [non-autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:1:2 node-filename-against-convention: Rename file to NoTool.node.ts [non-autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:1:2 node-filename-against-convention: Rename file to Probe.node.ts [non-autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:1:2 node-filename-against-convention: Rename file to TwoTrigger.node.ts [non-autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:1:2 node-filename-against-convention: Rename file to V.node.ts [non-autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:1:2 node-filename-against-convention: Rename file to Var.node.ts [non-autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:1:2 node-filename-against-convention: Rename file to W.node.ts [non-autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:10:3 node-usable-as-tool: Trigger nodes must not set usableAsTool: true. Trigger nodes cannot be invoked as AI tools and doing so pollutes the tool picker. Remove this property.
+nodes/ProbeTrigger/ProbeTrigger.node.ts:11:11 trigger-node-conventions: Trigger node `description.inputs` must be an empty array `[]`
+nodes/ProbeTrigger/ProbeTrigger.node.ts:11:12 node-connection-type-literal: Use NodeConnectionTypes.Main from "n8n-workflow" instead of the string literal "main" in "inputs".
+nodes/ProbeTrigger/ProbeTrigger.node.ts:11:3 node-class-description-inputs-wrong-trigger-node: Replace with '[]' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:12:13 node-connection-type-literal: Use NodeConnectionTypes.Main from "n8n-workflow" instead of the string literal "main" in "outputs".
+nodes/ProbeTrigger/ProbeTrigger.node.ts:18:3 webhook-lifecycle-complete: Webhook trigger lifecycle is incomplete. `webhookMethods.default` is missing: `delete`. All of `checkExists`, `create`, and `delete` must be implemented.
+nodes/ProbeTrigger/ProbeTrigger.node.ts:20:36 no-silent-error-swallowing: Empty catch block in webhook lifecycle method `checkExists` silently swallows the error. Log the error or rethrow it so failures surface instead of being hidden.
+nodes/ProbeTrigger/ProbeTrigger.node.ts:23:38 no-silent-error-swallowing: Catch block in webhook lifecycle method `create` swallows the error and only returns without logging. Log the error (or rethrow) so failures surface instead of being hidden.
+nodes/ProbeTrigger/ProbeTrigger.node.ts:28:38 no-silent-error-swallowing: Catch block in webhook lifecycle method `delete` swallows the error and only returns without logging. Log the error (or rethrow) so failures surface instead of being hidden.
+nodes/ProbeTrigger/ProbeTrigger.node.ts:4:8 icon-validation: Node/Credential class must have an icon property defined
+nodes/ProbeTrigger/ProbeTrigger.node.ts:40:14 webhook-lifecycle-complete: Webhook trigger node is missing the `webhookMethods` property. Implement `checkExists`, `create`, and `delete` to register, verify, and clean up the webhook on the third-party service.
+nodes/ProbeTrigger/ProbeTrigger.node.ts:40:8 icon-validation: Node/Credential class must have an icon property defined
+nodes/ProbeTrigger/ProbeTrigger.node.ts:41:2 require-node-description-fields: Node class description is missing required properties: `icon`, `subtitle`
+nodes/ProbeTrigger/ProbeTrigger.node.ts:41:40 node-class-description-display-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:41:58 node-class-description-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:44:8 icon-validation: Node/Credential class must have an icon property defined
+nodes/ProbeTrigger/ProbeTrigger.node.ts:45:160 node-usable-as-tool: AI-only nodes (non-main output, no inputs) must not set usableAsTool: true. These nodes are only usable through their AI connection type, not as a generic tool, and doing so pollutes the tool picker. Remove this property.
+nodes/ProbeTrigger/ProbeTrigger.node.ts:45:2 require-node-description-fields: Node class description is missing required properties: `icon`, `subtitle`
+nodes/ProbeTrigger/ProbeTrigger.node.ts:45:40 node-class-description-display-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:45:60 node-class-description-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:48:8 node-usable-as-tool: Node class should have usableAsTool property. When in doubt, set it to true.
+nodes/ProbeTrigger/ProbeTrigger.node.ts:5:2 require-node-description-fields: Node class description is missing required properties: `icon`, `subtitle`
+nodes/ProbeTrigger/ProbeTrigger.node.ts:50:3 node-class-description-display-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:51:3 node-class-description-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:54:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+nodes/ProbeTrigger/ProbeTrigger.node.ts:54:9 icon-validation: Icon path "fa:x" must use file: protocol and be a string
+nodes/ProbeTrigger/ProbeTrigger.node.ts:59:4 node-param-resource-without-no-data-expression: Add 'noDataExpression: true' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:6:16 trigger-node-conventions: Trigger node `description.displayName` 'Probe' must contain 'Trigger'
+nodes/ProbeTrigger/ProbeTrigger.node.ts:6:3 node-class-description-display-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:60:241 node-param-default-wrong-for-options: Set one of a or b or c or d or e or f as default [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:60:4 node-param-operation-without-no-data-expression: Add 'noDataExpression: true' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:67:55 node-class-description-display-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:67:73 node-class-description-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:7:3 node-class-description-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:7:9 trigger-node-conventions: Trigger node `description.name` 'probe' must end with 'Trigger'
+nodes/ProbeTrigger/ProbeTrigger.node.ts:72:115 node-class-description-inputs-wrong-trigger-node: Replace with '[]' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:72:48 node-class-description-display-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:72:68 node-class-description-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/ProbeTrigger/ProbeTrigger.node.ts:74:8 icon-validation: Node/Credential class must have an icon property defined
+nodes/ProbeTrigger/ProbeTrigger.node.ts:75:142 node-connection-type-literal: Use NodeConnectionTypes.Main from "n8n-workflow" instead of the string literal "main" in "outputs".
+nodes/ProbeTrigger/ProbeTrigger.node.ts:75:2 require-node-description-fields: Node class description is missing required properties: `icon`, `subtitle`
+nodes/ProbeTrigger/ProbeTrigger.node.ts:76:21 webhook-lifecycle-complete: Webhook trigger lifecycle is incomplete. `webhookMethods.default` is missing: `create`, `delete`. All of `checkExists`, `create`, and `delete` must be implemented.

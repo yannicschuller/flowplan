@@ -28,8 +28,8 @@
     "build": "n8n-node build",
     "build:watch": "tsc --watch",
     "dev": "n8n-node dev",
-    "lint": "n8n-node lint",
-    "lint:fix": "n8n-node lint --fix",
+    "lint": "node ../../tools/oxlint/n8n/package-lint.ts . && node ../../node_modules/oxlint/bin/oxlint -c ../../.oxlintrc.json .",
+    "lint:fix": "node ../../tools/oxlint/n8n/package-lint.ts . && node ../../node_modules/oxlint/bin/oxlint -c ../../.oxlintrc.json --fix .",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
     "prepublishOnly": "pnpm run lint && pnpm run build && pnpm test"
@@ -51,7 +51,6 @@
   },
   "devDependencies": {
     "@n8n/node-cli": "0.52.6",
-    "eslint": "9.32.0",
     "prettier": "3.6.2",
     "typescript": "5.9.2"
   },

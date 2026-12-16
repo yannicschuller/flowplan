@@ -116,7 +116,7 @@ return [{ json: $json.body }];
 cd integrations/n8n
 pnpm install
 pnpm run build      # TypeScript → dist/, icons copied
-pnpm run lint       # n8n's rules for community nodes
+pnpm run lint       # n8n's rules for community nodes (oxlint, from the repository root's install)
 pnpm test           # tests against dist/
 pnpm run dev        # starts n8n with the nodes linked, for trying them out
 npm publish        # runs lint, build and tests first (prepublishOnly)

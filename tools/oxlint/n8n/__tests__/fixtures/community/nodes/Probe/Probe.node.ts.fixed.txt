@@ -1,0 +1,138 @@
+import { exec, spawn as sp } from 'child_process';
+import * as cp from 'node:child_process';
+import axios from 'axios';
+import lodashGet from 'lodash/get';
+import { describe } from 'vitest';
+import fs from 'fs';
+import type { Foo } from 'some-types';
+import { NodeConnectionTypes, NodeApiError } from 'n8n-workflow';
+import type { IExecuteFunctions, INodeType, INodeTypeDescription, IRequestOptions } from 'n8n-workflow';
+import { helper } from './helper';
+export * from 'some-lib';
+const cp2 = require('child_process');
+const req = require('request');
+
+const apiKey = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0';
+const config = {
+	clientSecret: 'zk-1a2B3c4D5e6F7g8H9i0J-kLmNoP',
+	authorization: 'abcdefghijklmnopqrstuvwxyz',
+	myToken: 'your-api-key-here-xxxxxxxxx',
+	password: 'Password1234567890',
+	keyName: 'some words with spaces here',
+	authUrl: 'https://example.com/oauth/authorize',
+	secretHex: 'deadbeefdeadbeefdeadbeef',
+	tokenShort: 'abc123',
+	apiKeyExample: 'example-1234567890abcdef',
+	accessToken: 'ZXhhbXBsZXRva2VuMTIzNDU2Nzg5MA==',
+	tokenWords: 'thisIsJustALongIdentifierName',
+};
+let token: string;
+token = 'zzp_1a2B3c4D5e6F7g8H9i0J0k1L2m3N4o5P6q7R';
+
+export class Probe implements INodeType {
+	description: INodeTypeDescription = {
+		displayName: '🚀 Probe',
+		name: 'probe',
+		icon: 'file:probe.gif',
+		group: ['transform'],
+		version: 1,
+		description: 'Probe',
+		defaults: { name: 'Probe' },
+		inputs: ['main'] as never,
+		outputs: [NodeConnectionTypes.Main, NodeConnectionTypes.AiTool],
+		credentials: [{ name: 'probeApi', required: true }, { name: 'missingApi', required: true }, { name: 'probeOAuth2Api' }],
+		builderHint: { message: 'Use ={{ $json.x }} and ai_languageModel', inputs: { ai_tool: 'x' } },
+		properties: [
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{ name: 'A', value: 'a' },
+					{ name: 'B', value: 'b' },
+					{ name: 'C', value: 'c' },
+					{ name: 'D', value: 'd' },
+					{ name: 'E', value: 'e' },
+					{ name: 'F', value: 'f' },
+				],
+				default: 'a',
+				builderHint: 'connect ai_memory',
+			},
+			{
+				displayName: 'Mode ✅',
+				name: 'mode',
+				type: 'options',
+				options: [
+					{ name: '✅ Create', value: 'c', description: '🚀 desc' },
+					{ name: 'Café 日本語', value: 'd' },
+					{ name: 'Flag 🇺🇸', value: 'e' },
+				],
+				default: 'c',
+			},
+		],
+		usableAsTool: true,
+	};
+
+	async execute(this: IExecuteFunctions) {
+		const items = this.getInputData();
+		const out = items.map((item) => ({ json: item.json }));
+		const returnData = [];
+		returnData.push({ json: { result: true } });
+		returnData.push({ json: { result: true }, pairedItem: { item: 0 } });
+		const nested = { data: { json: 1 } };
+		const spread = { ...items[0], json: {} };
+		setTimeout(() => {}, 1);
+		const pid = process.pid;
+		const g = globalThis;
+		const d = __dirname;
+		eval('1');
+		new Function('return 1');
+		Function('x');
+		exec('ls');
+		sp('ls');
+		cp.execSync('ls');
+		cp2.fork('x');
+		/abc/.exec('abc');
+		const opts: IRequestOptions = { url: '' };
+		await this.helpers.request({ url: '' });
+		await this.helpers.requestWithAuthentication.call(this, 'probeApi', {});
+		await this.helpers.requestOAuth2.call(this, 'x', {});
+		await this.helpers.requestOAuth1.call(this, 'x', {});
+		this.prepareOutputData([]);
+		this.helpers.getBinaryDataBuffer(0, 'data');
+		this.helpers.copyBinaryFile();
+		this.helpers.returnJsonArray([]);
+		try { x(); } catch (error) { throw error; }
+		try { x(); } catch (error) { throw new Error('x'); }
+		try { x(); } catch (error) { if (a) { throw error; } throw new NodeApiError(this.getNode(), error); }
+		try { x(); } catch (e) { throw new TypeError('t'); }
+		try { x(); } catch (e) { const err = new Error('y'); throw err; }
+		try { x(); } catch { throw new Error('z'); }
+		try { x(); } catch (e) { throw new ApplicationError('z'); }
+		try { x(); } catch (e) { throw new NodeOperationError(this.getNode(), e); }
+		try { x(); } catch (e) { items.forEach(() => { throw e; }); }
+		return [out, returnData];
+	}
+}
+
+async function apiRequest(this: IExecuteFunctions) {
+	const credentials = await this.getCredentials('probeApi');
+	return this.helpers.httpRequest({ url: '', headers: { Authorization: credentials.apiKey as string } });
+}
+
+async function apiRequest2(this: IExecuteFunctions) {
+	await this.getCredentials('probeApi');
+	const inner = async () => this.helpers.httpRequest({ url: '' });
+	return inner;
+}
+
+const third = async function (this: IExecuteFunctions) {
+	await this.getCredentials('x');
+	return await this.helpers.httpRequest.call(this, {});
+};
+
+function noThis(ctx: IExecuteFunctions) {
+	ctx.getCredentials('x');
+	return ctx.helpers.httpRequest({});
+}

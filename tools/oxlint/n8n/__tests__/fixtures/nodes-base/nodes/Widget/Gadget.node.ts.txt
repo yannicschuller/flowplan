@@ -1,0 +1,181 @@
+import type { IDataObject, IExecuteFunctions, INodeExecutionData, INodeType, INodeTypeDescription } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
+
+export class Gadget implements INodeType {
+	description: INodeTypeDescription = {
+		displayName: 'Gadget',
+		name: 'some widget',
+		icon: 'file:gadget.svg',
+		group: ['transform'],
+		version: 1,
+		description: 'Gadget node',
+		defaults: { name: 'Gadget' },
+		inputs: ['main'],
+		outputs: ['main'],
+		properties: [
+			{ displayName: 'color', name: 'bgColor', type: 'string', default: '' },
+			{ displayName: 'Missing', name: 'missing', type: 'number' },
+			{ displayName: 'some thing', name: 'someThing', type: 'string', default: '' },
+			{ displayName: 'Flag', name: 'flag', type: 'boolean', default: 'yes', description: 'Flag value' },
+			{
+				displayName: 'Additional Fields',
+				name: 'additionalFields',
+				type: 'collection',
+				default: 'x',
+				options: [
+					{ displayName: 'Zeta', name: 'zeta', type: 'string', default: '', required: true },
+					{ displayName: 'Alpha', name: 'alpha', type: 'string', default: '' },
+					{ displayName: 'Beta', name: 'beta', type: 'string', default: '' },
+					{ displayName: 'Gamma', name: 'gamma', type: 'string', default: '' },
+					{ displayName: 'Delta', name: 'delta', type: 'string', default: '' },
+				],
+			},
+			{
+				displayName: 'Rules',
+				name: 'rules',
+				type: 'fixedCollection',
+				default: 1,
+				options: [
+					{
+						displayName: 'Rule',
+						name: 'rule',
+						values: [
+							{ displayName: 'Zeta', name: 'zeta', type: 'string', default: '' },
+							{ displayName: 'Alpha', name: 'alpha', type: 'string', default: '' },
+							{ displayName: 'Beta', name: 'beta', type: 'string', default: '' },
+							{ displayName: 'Gamma', name: 'gamma', type: 'string', default: '' },
+							{ displayName: 'Delta', name: 'delta', type: 'string', default: '' },
+						],
+					},
+				],
+			},
+			{ displayName: 'Limit', name: 'limit', type: 'number', default: 10, typeOptions: { minValue: 0 }, description: 'How many' },
+			{ displayName: 'Limit', name: 'limit', type: 'number', default: 50 },
+			{
+				displayName: 'Tags',
+				name: 'tags',
+				type: 'multiOptions',
+				default: 'a',
+				options: [
+					{ name: 'Zed', value: 'z' },
+					{ name: 'Ann', value: 'a' },
+					{ name: 'Bob', value: 'b' },
+					{ name: 'Cid', value: 'c' },
+					{ name: 'Dan', value: 'd' },
+				],
+			},
+			{ displayName: 'Labels', name: 'labelIds', type: 'multiOptions', typeOptions: { loadOptionsMethod: 'getLabels' }, default: [] },
+			{ displayName: 'Label Names or IDs', name: 'labels2', type: 'multiOptions', typeOptions: { loadOptionsMethod: 'getLabels' }, default: [], description: 'Pick labels' },
+			{ displayName: 'Count', name: 'count', type: 'number', default: '5' },
+			{
+				displayName: 'Mode',
+				name: 'mode',
+				type: 'options',
+				default: 'nope',
+				options: [
+					{ name: 'Zed', value: 'z' },
+					{ name: 'All *', value: 'all' },
+					{ name: 'Bob', value: 'b', description: 'Bob' },
+					{ name: 'Bob', value: 'c' },
+					{ name: 'Dan', value: 'd' },
+					{ name: 'Eve', value: 'd' },
+				],
+			},
+			{ displayName: 'Plain', name: 'plain', type: 'options', default: 'x' },
+			{ displayName: 'Project', name: 'projectId', type: 'options', typeOptions: { loadOptionsMethod: 'getProjects' }, default: '' },
+			{ displayName: 'Team Name or ID', name: 'teamId', type: 'options', typeOptions: { loadOptionsMethod: 'getTeams' }, default: '', description: 'The team' },
+			{ displayName: 'Simple', name: 'simple', type: 'boolean', default: false },
+			{ displayName: 'Simplify', name: 'simple', type: 'boolean', default: true, description: 'Simplify it' },
+			{ displayName: 'Text', name: 'text', type: 'string', default: 3 },
+			{ displayName: 'Ids', name: 'ids', type: 'string', default: '', description: 'Comma separated list of things' },
+			{ displayName: 'Empty', name: 'empty', type: 'string', default: '', description: '' },
+			{ displayName: 'Label', name: 'label', type: 'string', default: '', description: 'The name of the thing.' },
+			{ displayName: 'Spaces', name: 'spaces', type: 'string', default: '', description: 'Too  many spaces' },
+			{ displayName: 'Title', name: 'title', type: 'string', default: '', description: 'The title.' },
+			{ displayName: 'Break', name: 'break', type: 'string', default: '', description: 'First line<br>second line' },
+			{ displayName: 'Lower', name: 'lower', type: 'string', default: '', description: 'lowercase start' },
+			{ displayName: 'Ref', name: 'ref', type: 'string', default: '', description: 'The id of the json at url' },
+			{ displayName: 'Two', name: 'two', type: 'string', default: '', description: 'First sentence. Second sentence' },
+			{ displayName: 'Angle', name: 'angle', type: 'string', default: '', description: 'Use <name> here' },
+			{ displayName: 'Tick', name: 'tick', type: 'string', default: '', description: `Plain text in backticks` },
+			{ displayName: 'Pad', name: 'pad', type: 'string', default: '', description: ' padded ' },
+			{ displayName: 'Link', name: 'link', type: 'string', default: '', description: 'See <a href="example.com">docs</a>' },
+			{ displayName: 'Weak', name: 'weak', type: 'string', default: '', description: 'Resource to consume' },
+			{ displayName: 'Ignore SSL Issues', name: 'allowUnauthorizedCerts', type: 'boolean', default: false },
+			{ displayName: 'Ignore SSL Issues', name: 'allowUnauthorizedCerts', type: 'boolean', default: false, description: 'Whether to ignore' },
+			{ displayName: 'Return All', name: 'returnAll', type: 'boolean', default: false },
+			{ displayName: 'Return All', name: 'returnAll', type: 'boolean', default: false, description: 'Whether to return all' },
+			{
+				displayName: 'Op',
+				name: 'op',
+				type: 'options',
+				default: 'upsert',
+				options: [
+					{ name: 'Upsert', value: 'upsert', description: 'Upsert it' },
+					{ name: 'Get All', value: 'getAll' },
+				],
+			},
+			{ displayName: 'Too  Spaced', name: 'tooSpaced', type: 'string', default: '' },
+			{ displayName: 'User Id', name: 'userId', type: 'string', default: '' },
+			{ name: 'later', displayName: 'Later', type: 'string', default: '' },
+			{ displayName: ' Padded ', name: 'padded', type: 'string', default: '' },
+			{ displayName: 'Fields', name: 'updateFields', type: 'collection', default: {}, options: [] },
+			{ displayName: 'Spaced', name: ' spaced ', type: 'string', default: '' },
+			{ displayName: 'Hinted', name: 'hinted', type: 'string', default: '', hint: ' hint ' },
+			{ displayName: 'Hint Link', name: 'hintLink', type: 'string', default: '', hint: 'See <a href="example.com">x</a>' },
+			{ displayName: 'Place', name: 'place', type: 'string', default: '', placeholder: 'Enter id' },
+			{ displayName: 'Email', name: 'email', type: 'string', default: '' },
+			{ displayName: 'Opt', name: 'opt', type: 'string', default: '', required: false },
+			{ displayName: 'API Key', name: 'apiKey', type: 'string', default: '' },
+			{ displayName: 'Secret', name: 'secret', type: 'string', default: '', typeOptions: { rows: 2 } },
+		],
+	};
+
+	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+		for (let i = 0; i < 1; i++) {
+			const length = this.getInputData().length;
+			if (length > 1) throw new Error('bad');
+		}
+		return [];
+	}
+}
+
+export class Gizmo implements INodeType {
+	description = {} as INodeTypeDescription;
+
+	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+		const items = this.getInputData();
+		const total = items.length as unknown as number;
+		const returnData: IDataObject[] = [];
+		for (let i = 0; i < total; i++) {
+			try {
+				const resource = this.getNodeParameter('resource', i) as string;
+				const operation = this.getNodeParameter('operation', i) as string;
+				if (resource === 'user') {
+					if (operation === 'get') {
+						throw new NodeOperationError(this.getNode(), 'Missing');
+					} else if (operation === 'create') {
+						throw new NodeOperationError(this.getNode(), 'Missing', { description: 'x' });
+					}
+				}
+			} catch (error) {
+				throw error;
+			}
+		}
+		return [this.helpers.returnJsonArray(returnData)];
+	}
+}
+
+export class Doohickey implements INodeType {
+	description = {} as INodeTypeDescription;
+
+	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+		for (let i = 0; i < 1; i++) {
+			try {
+				this.getInputData();
+			} catch (error) {
+				throw error;
+			}
+		}
+	}
+}
