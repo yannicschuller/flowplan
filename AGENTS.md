@@ -11,6 +11,7 @@ A fork of `yannicschuller/flowplan` whose sources moved from `lib/` and `compone
   - declarations re-implemented → `.claude/skills/sync-upstream/rewrites.json`
   - an upstream test file changed or deleted → `.claude/skills/sync-upstream/rewrites.json` (`from` = the test file, `note` = why), then `node .claude/skills/sync-upstream/upstream-tests.mjs --accept <file>`; `tests/upstream-tests.test.ts` fails without them
 - Bringing in upstream changes: the `sync-upstream` skill (`.claude/skills/sync-upstream/SKILL.md`).
+- Upstream bug reports checked or fixed in the fork: `docs/upstream-issue-fixes.md`. Check it before working on an upstream issue; add a row in the commit that fixes or verifies one.
 - Package manager: pnpm. `package-lock.json` stays deleted.
 
 ## Application runtime

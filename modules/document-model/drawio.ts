@@ -110,6 +110,10 @@ export function drawioEditorUrl(config: DrawioConfig, options: { ui?: string; da
     saveAndExit: "1",
     noSaveBtn: "1",
     noExitBtn: "0",
+    // draw.io clears its "modified" flag as soon as it posts "save". When
+    // Flowplan then refuses the save (diagram changed meanwhile, too large),
+    // draw.io's own Exit would close without asking and lose the edits (#890).
+    keepmodified: "1",
     libraries: "1",
     ...(!!config.bundled && BUNDLED_DRAWIO_PARAMS),
   });
