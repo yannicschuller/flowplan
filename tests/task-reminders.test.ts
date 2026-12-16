@@ -82,8 +82,9 @@ test("quick add: '!' sets a reminder at the due time with the task's text as its
   // Without a date the "!" stays text and nothing is set.
   const plain = (await command(anna, { action: "task.add", workspaceId: wid, text: "Ohne Datum !", today, locale: "de" })) as { reminder?: unknown };
   assert.equal(plain.reminder, undefined);
-  // A moment already past: no reminder, the answer says so.
-  const past = (await command(anna, { action: "task.add", workspaceId: wid, text: "Früher heute 00:01 !", today, locale: "de", zone: "UTC" })) as { reminder?: unknown };
+  // A moment already past: no reminder, the answer says so. Yesterday, not
+  // "today 00:01", which is still ahead in the first minute after midnight.
+  const past = (await command(anna, { action: "task.add", workspaceId: wid, text: `Früher ${day(-1)} 00:01 !`, today, locale: "de", zone: "UTC" })) as { reminder?: unknown };
   assert.equal(past.reminder, null);
 });
 
