@@ -240,6 +240,12 @@ test("a change in a large database's table never shows the old value again", asy
     };
     frame();
   }, id);
+  // A window takes a while in a really large database (a search over
+  // 65,000 records): the next one answers only after the save is done.
+  await page.route(`**/api/pages/${db.id}/rows?*`, async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
   const reloaded = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${db.id}/rows` && r.request().method() === "GET");
   await row.locator("td").nth(2).click();
   await expect(row.getByRole("spinbutton", { name: "Menge" })).toBeFocused();
