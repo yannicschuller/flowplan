@@ -1,5 +1,5 @@
 {
   "section": "security",
-  "de": "SCIM verknüpft ein bestehendes Konto nur noch über eine bestätigte E-Mail-Adresse, wie Einladungen und LDAP.",
-  "en": "SCIM links an existing account only by a confirmed e-mail address, as invitations and LDAP do."
+  "de": "SCIM verknüpft ein bestehendes Konto nur noch über eine bestätigte E-Mail-Adresse, wie Einladungen und LDAP. Die Adressen bestehender Admins mit E-Mail und Passwort gelten als bestätigt.",
+  "en": "SCIM links an existing account only by a confirmed e-mail address, as invitations and LDAP do. The addresses of existing admins with e-mail and password count as confirmed."
 }

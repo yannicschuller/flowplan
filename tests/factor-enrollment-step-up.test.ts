@@ -229,3 +229,50 @@ test("SCIM links no self-registered account whose address nobody proved", async 
     await saveInstanceSettings(before);
   }
 });
+
+test("data step admin-email-verified-206: administrators from before stay linkable, self-registered accounts do not", async () => {
+  const { dataSteps, ADMIN_EMAIL_VERIFIED_STEP } = await import("../lib/data-steps");
+  // The flags an account had before: confirmed only in local_accounts.
+  const before = async (name: string, admin: boolean) => {
+    const uid = id();
+    const email = `${name.toLowerCase()}-${uid.slice(0, 6)}@example.test`;
+    await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,0)", uid, `local:${uid}`, name, email);
+    await run(
+      "INSERT INTO local_accounts(user_id,email,password_hash,is_admin,email_verified,verify_required,created_at) VALUES(?,?,?,?,1,0,?)",
+      uid,
+      email,
+      "x",
+      admin ? 1 : 0,
+      Date.now(),
+    );
+    return { uid, email };
+  };
+  const oldAdmin = await before("OldAdmin", true);
+  const selfSigned = await before("SelfSigned", false);
+  const { token } = await createScimToken(setupAdmin, "IdP 206");
+  const link = async (email: string) => {
+    const r = await handleScim({
+      method: "POST",
+      path: ["Users"],
+      query: new URLSearchParams(),
+      authorization: `Bearer ${token}`,
+      body: JSON.stringify({
+        schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
+        userName: email,
+        externalId: `ext-${email}`,
+        emails: [{ primary: true, value: email }],
+        "urn:ietf:params:scim:schemas:extension:flowplan:2.0:User": { linkExisting: true },
+      }),
+    });
+    return { status: r.status, body: r.body as Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+  assert.equal((await link(oldAdmin.email)).status, 404, "before the step");
+  const step = dataSteps().find((s) => s.name === ADMIN_EMAIL_VERIFIED_STEP)!;
+  await step.run();
+  await step.run();
+  const linked = await link(oldAdmin.email);
+  assert.equal(linked.status, 201);
+  assert.equal((await one<{ user_id: string }>("SELECT user_id FROM scim_users WHERE id=?", linked.body.id))?.user_id, oldAdmin.uid);
+  assert.equal((await link(selfSigned.email)).status, 404);
+  assert.equal((await one<{ email_verified: number }>("SELECT email_verified FROM users WHERE id=?", selfSigned.uid))?.email_verified, 0);
+});
