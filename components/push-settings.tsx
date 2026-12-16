@@ -9,6 +9,7 @@ import { api } from "./ui";
 import { desktopApp, inDesktopApp, nativeApp, useInFlowplanApp } from "@/lib/native-app";
 import { SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
 import PushTest, { type ThisBrowser } from "./push-test";
+import DesktopNotificationTest from "./desktop-notification-test";
 export default function PushSettings({ group = false }: { group?: boolean }) {
   const t = useT();
   // Inside the apps Safari's way to the Home Screen does not apply.
@@ -174,6 +175,9 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
     </button>
   ) : null;
   const primary = primaryButton ? <div className="push-actions">{primaryButton}</div> : null;
+  // The desktop app's own test (flowplan#1241): older apps have none.
+  const desktopTest = desktop && desktop !== "old" ? desktop.notifications?.test : undefined;
+  const desktopOs = desktop && desktop !== "old" ? desktop.os : undefined;
   if (group) {
     return (
       <SettingGroup
@@ -243,12 +247,26 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
             </button>
           </SettingRow>
         )}
+        {desktopTest && (
+          <SettingRow
+            wide
+            anchor="desktop-notification-test"
+            label={t("Auf diesem Computer", "On this computer")}
+            description={t("Zeigt eine Mitteilung des Systems direkt hier, so wie neue Benachrichtigungen erscheinen.", "Shows a system notification right here, the way new notifications appear.")}
+          >
+            <DesktopNotificationTest test={desktopTest} os={desktopOs} />
+          </SettingRow>
+        )}
         {desktop !== "old" && (
           <SettingRow
             wide
             anchor="push-test"
             label={t("Testbenachrichtigung", "Test notification")}
-            description={t("Prüft, ob Benachrichtigungen auf deinen Geräten ankommen, und zeigt pro Gerät, was passiert ist.", "Checks whether notifications reach your devices and shows what happened for each one.")}
+            description={
+              desktop
+                ? t("Prüft, ob Benachrichtigungen auf deinen Handys, Tablets und in Browsern ankommen. Die Desktop-App erreicht dieser Test nicht: Sie holt Benachrichtigungen selbst ab.", "Checks whether notifications reach your phones, tablets and browsers. This test does not reach the desktop app: it fetches notifications itself.")
+                : t("Prüft, ob Benachrichtigungen auf deinen Geräten ankommen, und zeigt pro Gerät, was passiert ist.", "Checks whether notifications reach your devices and shows what happened for each one.")
+            }
           >
             <PushTest thisBrowser={thisBrowser} />
           </SettingRow>
@@ -322,6 +340,7 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
               {desktopOn ? t("Mitteilungen ausschalten", "Turn off notifications") : t("Mitteilungen einschalten", "Turn on notifications")}
             </button>
           </div>
+          {desktopTest && <DesktopNotificationTest test={desktopTest} os={desktopOs} />}
         </>
       ) : app ? (
         <>

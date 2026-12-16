@@ -190,8 +190,9 @@ export type QueryLabels = {
   me?: string | null;
   // The search only in this property (#1171): its text and the names it
   // shows, not the record's text or other properties. Unset: every
-  // property but those left out of the search (Field.searchable false),
-  // the cells of no property and the record's text.
+  // property but those left out of the search (Field.searchable false)
+  // and the record's text – never cells of no property (a removed
+  // property's values).
   searchIn?: string;
 };
 const personTypes = new Set<Field["type"]>(["person", "created_by", "updated_by"]);
@@ -428,6 +429,7 @@ export function queryRows<T extends Row>(
   const scope = labels.searchIn || "";
   const scoped = !!scope && fields.some((f) => f.id === scope);
   const unsearched = new Set(fields.filter((f) => f.searchable === false).map((f) => f.id));
+  const known = new Set(fields.map((f) => f.id));
   if (cache) {
     // Left out (a new {} on every call) counts as the same.
     const empty = (o: object) => (Object.keys(o).length ? o : null);
@@ -453,7 +455,7 @@ export function queryRows<T extends Row>(
     }
     if (r.preview) parts.push(r.preview.text.toLowerCase());
     for (const [id, v] of Object.entries(cells)) {
-      if (unsearched.has(id)) continue;
+      if (unsearched.has(id) || !known.has(id)) continue;
       parts.push(textOf(id, v).toLowerCase());
       const label = labelOf(id, v);
       if (label) parts.push(label.toLowerCase());

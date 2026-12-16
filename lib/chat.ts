@@ -65,6 +65,7 @@ import { notificationOn } from "./notification-kinds";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationExcerpt, notificationFields } from "./notification-fields";
 import { chatsChanged } from "./workspace-live";
 import { announcesCall, channelRules, effectiveRetention, mayAlsoChannel, mayMentionChannel, mayPostTop, mayReply, mayStartCall, retentionAllowed, slowWait, SNOOZE_MAX_MS, CALL_RULES, MENTION_RULES, POST_RULES, SLOW_MODE_MAX, SLOW_MODE_MIN, type ChannelRules, type Standing } from "./chat-rules";
+import { cardsPlainText, storedCards, type WebhookCard } from "./chat-webhook-format";
 import type { Identity, Page, Role, Space } from "./types";
 
 // ---- Limits ----
@@ -199,6 +200,12 @@ export type ChatMessageRow = {
   // where from, and the writer's name when they have no account here.
   import_key?: string | null;
   import_author?: string | null;
+  // Schema 207: posted by an incoming webhook (lib/chat-webhooks.ts) – its
+  // id, the name and emoji it showed, Slack's attachments as cards.
+  webhook_id?: string | null;
+  webhook_name?: string | null;
+  webhook_icon?: string | null;
+  webhook_cards?: string | null;
 };
 export type NotifyLevel = "all" | "mentions" | "muted";
 
@@ -813,6 +820,38 @@ export async function sendMessage(user: Identity, input: unknown, options: { sch
   return { message: await messageView(user, channel, access, message) };
 }
 
+// A message of an incoming webhook (#1234, lib/chat-webhooks.ts): no
+// author – the webhook's name and emoji instead –, no mentions (its text is
+// neutralised, lib/chat-webhook-format.ts) and none of the channel's rules
+// for people (a channel admin made the webhook; its own rate limit holds).
+// It notifies who wants every message of the channel, as any message does.
+export async function postWebhookMessage(
+  channel: ChatChannel,
+  post: { webhookId: string; name: string; icon: string | null; text: string; cards: WebhookCard[]; summary: string },
+  now = Date.now(),
+) {
+  await run("UPDATE chat_channels SET last_seq=last_seq+1,last_message_at=? WHERE id=?", now, channel.id);
+  const seq = Number((await one<{ last_seq: number }>("SELECT last_seq FROM chat_channels WHERE id=?", channel.id))!.last_seq);
+  const messageId = id();
+  await run(
+    "INSERT INTO chat_messages(id,channel_id,seq,author_id,thread_id,also_channel,text,cipher,mentions,created_at,webhook_id,webhook_name,webhook_icon,webhook_cards) VALUES(?,?,?,NULL,NULL,0,?,NULL,NULL,?,?,?,?,?)",
+    messageId,
+    channel.id,
+    seq,
+    post.text,
+    now,
+    post.webhookId,
+    post.name,
+    post.icon,
+    post.cards.length ? JSON.stringify(post.cards) : null,
+  );
+  await (await import("./comms-stats")).noteChatMessage(channel.last_message_at, now).catch(() => {});
+  const message = (await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=?", messageId))!;
+  await notifyMessage({ id: "", name: post.name } as Identity, channel, message, { people: [], channel: false }, { excerpt: post.summary });
+  chatsChanged([channel.id]);
+  return messageId;
+}
+
 // Own messages stay editable for good; an edit notifies only who it newly
 // mentions.
 export async function editMessage(user: Identity, input: unknown) {
@@ -841,7 +880,8 @@ export async function deleteMessage(user: Identity, input: unknown) {
   const { message, channel, access } = await requireMessage(user, b.messageId);
   if (message.deleted_at) return { ok: true };
   const own = message.author_id === user.id && user.apiScope !== "read";
-  if (!own && !access.admin) fail(403, CHAT_TEXTS.noDelete);
+  // A webhook's message (lib/chat-webhooks.ts): also channel admins, who manage the webhooks.
+  if (!own && !access.admin && !(message.webhook_id && access.channelAdmin)) fail(403, CHAT_TEXTS.noDelete);
   // Files uploaded into the conversation go with their message (lib/chat-files.ts).
   await (await import("./chat-files")).purgeChatFilesOfMessages([message.id]);
   await run("UPDATE chat_messages SET text=NULL,cipher=NULL,mentions=NULL,deleted_at=? WHERE id=?", Date.now(), message.id);
@@ -993,9 +1033,9 @@ async function notifyMessage(
   channel: ChatChannel,
   message: ChatMessageRow,
   mentions: { people: string[]; channel: boolean },
-  options: { parent?: ChatMessageRow; edit?: boolean; call?: boolean },
+  options: { parent?: ChatMessageRow; edit?: boolean; call?: boolean; excerpt?: string },
 ) {
-  const excerpt = message.text ? await plainExcerpt(message.text) : null;
+  const excerpt = options.excerpt !== undefined ? notificationExcerpt(options.excerpt) : message.text ? await plainExcerpt(message.text) : null;
   const label = await channelLabel(channel);
   // End-to-end encrypted: the notification says no more than that there is
   // a new message (no channel, no thread, no text).
@@ -1075,6 +1115,9 @@ export type ChatMessageView = {
   // Imported from Slack (lib/chat-slack-import.ts) by a writer without an
   // account here: their name there (author is null).
   importedAuthor?: string;
+  // Posted by an incoming webhook (#1234, lib/chat-webhooks.ts; author is
+  // null): the name and emoji it showed, and Slack's attachments as cards.
+  webhook?: { name: string; icon: string | null; cards: WebhookCard[] };
 };
 
 async function reactionsOf(user: Identity, ids: string[]) {
@@ -1142,9 +1185,10 @@ async function messageViews(user: Identity, channel: ChatChannel, access: ChatAc
         .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}`, ...(clips.has(f.id) ? { clip: true as const } : {}) })),
       links: shownLinks,
       mayEdit: mine && !m.deleted_at && access.post,
-      mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin),
+      mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin || (!!m.webhook_id && access.channelAdmin)),
       ...(m.call_id && !m.deleted_at ? { callId: m.call_id } : {}),
       ...(!m.author_id && m.import_author ? { importedAuthor: m.import_author } : {}),
+      ...(m.webhook_name ? { webhook: { name: m.webhook_name, icon: m.webhook_icon ?? null, cards: m.deleted_at ? [] : storedCards(m.webhook_cards) } } : {}),
     });
   }
   return out;
@@ -1366,8 +1410,8 @@ export async function unreadConversations(user: Identity, now = Date.now()): Pro
         members: channel.kind === "direct" ? (await memberList(channel.id)).filter((m) => m.id !== user.id).map((m) => m.name) : [],
         encrypted: access.encrypted,
         count,
-        sender: newest ? newest.author_name || newest.import_author || null : null,
-        text: !secret && newest?.text ? await plainExcerpt(newest.text) : null,
+        sender: newest ? newest.author_name || newest.import_author || newest.webhook_name || null : null,
+        text: !secret && newest ? (newest.text ? await plainExcerpt(newest.text) : newest.webhook_cards ? notificationExcerpt(cardsPlainText(storedCards(newest.webhook_cards))) : null) : null,
         at: Number(newest?.created_at ?? channel.last_message_at ?? 0),
       });
     }
@@ -1435,7 +1479,7 @@ export async function searchChat(user: Identity, workspaceId: string, query: str
   if (!conversations.length) return { results: [] };
   const rows = await all<ChatMessageRow>(
     // The text, or the transcript of a video clip it carries (lib/clips.ts).
-    `SELECT m.* FROM chat_messages m WHERE m.channel_id IN ${sql.jsonValues()} AND m.deleted_at IS NULL AND m.text IS NOT NULL AND ((${words.map(() => `${sql.instr("lower(m.text)", "lower(?)")}>0`).join(" AND ")}) OR EXISTS(SELECT 1 FROM chat_attachments a JOIN video_clips v ON v.file_id=a.file_id JOIN file_texts t ON t.file_id=a.file_id WHERE a.message_id=m.id AND ${words.map(() => `${sql.instr("lower(t.text)", "lower(?)")}>0`).join(" AND ")})) ORDER BY m.created_at DESC,m.id LIMIT ?`,
+    `SELECT m.* FROM chat_messages m WHERE m.channel_id IN ${sql.jsonValues()} AND m.deleted_at IS NULL AND m.text IS NOT NULL AND ((${words.map(() => `${sql.instr("lower(m.text || ' ' || COALESCE(m.webhook_cards,''))", "lower(?)")}>0`).join(" AND ")}) OR EXISTS(SELECT 1 FROM chat_attachments a JOIN video_clips v ON v.file_id=a.file_id JOIN file_texts t ON t.file_id=a.file_id WHERE a.message_id=m.id AND ${words.map(() => `${sql.instr("lower(t.text)", "lower(?)")}>0`).join(" AND ")})) ORDER BY m.created_at DESC,m.id LIMIT ?`,
     JSON.stringify(conversations.map((c) => c.id)),
     ...words,
     ...words,
@@ -1445,7 +1489,7 @@ export async function searchChat(user: Identity, workspaceId: string, query: str
   const results = [];
   for (const row of rows) {
     const channel = byId.get(row.channel_id)!;
-    const name = (await one<{ name: string }>("SELECT name FROM users WHERE id=?", row.author_id))?.name ?? null;
+    const name = (await one<{ name: string }>("SELECT name FROM users WHERE id=?", row.author_id))?.name ?? row.import_author ?? row.webhook_name ?? null;
     results.push({
       messageId: row.id,
       channelId: channel.id,
@@ -1456,7 +1500,7 @@ export async function searchChat(user: Identity, workspaceId: string, query: str
       general: !!channel.general,
       author: name,
       createdAt: Number(row.created_at),
-      snippet: await plainExcerpt(row.text || ""),
+      snippet: (row.text ? await plainExcerpt(row.text) : notificationExcerpt(cardsPlainText(storedCards(row.webhook_cards)))) ?? "",
     });
   }
   return { results };
@@ -1628,7 +1672,7 @@ export async function chatArchive(user: Identity, workspaceId: string) {
     const access = await chatAccess(user, channel);
     if (!access.read || access.encrypted) continue;
     const messages = await all<ChatMessageRow & { author: string | null }>(
-      "SELECT m.*,COALESCE(u.name,m.import_author) author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.seq",
+      "SELECT m.*,COALESCE(u.name,m.import_author,m.webhook_name) author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.seq",
       channel.id,
     );
     const files = await (await import("./chat-files")).chatArchiveFiles(messages.map((m) => m.id));
@@ -1643,7 +1687,7 @@ export async function chatArchive(user: Identity, workspaceId: string) {
       messages: messages.map((m) => ({
         id: m.id,
         author: m.author,
-        text: m.text,
+        text: m.webhook_cards ? [m.text, cardsPlainText(storedCards(m.webhook_cards))].filter(Boolean).join("\n\n") : m.text,
         threadId: m.thread_id,
         alsoChannel: !!m.also_channel,
         createdAt: new Date(Number(m.created_at)).toISOString(),
@@ -1711,6 +1755,10 @@ export const CHAT_ACTIONS = [
   // lib/chat-typing.ts (schema 183).
   "chat.typing",
   "chat.showTyping",
+  // lib/chat-webhooks.ts (schema 207).
+  "chat.webhook.create",
+  "chat.webhook.regenerate",
+  "chat.webhook.revoke",
 ] as const;
 export type ChatAction = (typeof CHAT_ACTIONS)[number];
 export const isChatAction = (action: string): action is ChatAction => (CHAT_ACTIONS as readonly string[]).includes(action);
@@ -1774,5 +1822,11 @@ export async function chatCommand(user: Identity, action: ChatAction, b: Record<
       return await (await import("./chat-typing")).setTyping(user, b);
     case "chat.showTyping":
       return await (await import("./chat-typing")).setTypingShown(user, b);
+    case "chat.webhook.create":
+      return await (await import("./chat-webhooks")).createWebhook(user, b);
+    case "chat.webhook.regenerate":
+      return await (await import("./chat-webhooks")).regenerateWebhook(user, b);
+    case "chat.webhook.revoke":
+      return await (await import("./chat-webhooks")).revokeWebhook(user, b);
   }
 }

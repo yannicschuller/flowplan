@@ -300,6 +300,7 @@ import {
   templateSpaceRefs,
 } from "./page-templates";
 import { formSettings, saveFormSubmission } from "./forms";
+import { dropCells, holdsValues, restoreRemovedValues } from "./removed-field-values";
 import { withBlockedAnswers } from "./form-protection";
 import { formConfigSchema } from "./form-settings";
 import { cleanFormConfigTexts } from "./form-text";
@@ -3466,7 +3467,7 @@ async function runCommand(
         break;
       }
       case "database.update": {
-        await autoDatabaseSnapshot(user, await write());
+        const versionKept = await autoDatabaseSnapshot(user, await write());
         const d = await database(pid());
         if (b.version !== d.version)
           throw new HttpError(
@@ -3524,6 +3525,11 @@ async function runCommand(
           deletedFields = new Set(
             d.fields.filter((f) => !currentFields.has(f.id)).map((f) => f.id),
           );
+        // A removed property's values leave the records with it (its read
+        // rule goes too, lib/removed-field-values.ts): the database as it
+        // was stays a version first.
+        if (!versionKept && (await holdsValues(pid(), [...deletedFields])))
+          await databaseSnapshot(user, await write());
         // Conditions on properties hidden from this person: the ones a view
         // already had stay (they are its owner's), new ones are left out –
         // the person cannot see what they would select, and every read
@@ -3693,6 +3699,10 @@ async function runCommand(
           JSON.stringify(views),
           pid(),
         );
+        await dropCells(pid(), (key) => deletedFields.has(key), [...deletedFields]);
+        // "Rückgängig" of a removal (lib/undo.ts): the values come back
+        // from the version kept above.
+        if (b.restoreValues === true) await restoreRemovedValues(pid(), d.fields, fields);
         await forgetAiFields(pid(), aiChanges.removed);
         await configureRelation(user, pid(), d.version, b.relation);
         break;
@@ -5593,6 +5603,9 @@ async function runCommand(
       case "chat.quiet":
       case "chat.typing":
       case "chat.showTyping":
+      case "chat.webhook.create":
+      case "chat.webhook.regenerate":
+      case "chat.webhook.revoke":
         if (!isChatAction(action)) throw new HttpError(400, "Unbekannte Aktion.");
         result = await chatCommand(user, action, b);
         break;

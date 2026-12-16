@@ -20,6 +20,7 @@ import { all, audit, one, run, sql } from "./db";
 import { HttpError } from "./auth";
 import { CHAT_LIMITS, CHAT_TEXTS, chatAccess, readableText, readers, requireChannel, type ChatChannel, type ChatMessageRow } from "./chat";
 import { canManageSpace } from "./workspace-lifecycle";
+import { cardsPlainText, storedCards } from "./chat-webhook-format";
 import { requireModuleIn } from "./workspace-modules";
 import { chatsChanged } from "./workspace-live";
 import type { Identity, Space } from "./types";
@@ -118,7 +119,7 @@ export async function exportChannel(user: Identity, channelId: unknown, format: 
   if (access.encrypted || channel.name_cipher) fail(409, CHAT_TEXTS.exportEncrypted);
   const rows = (
     await all<ChatMessageRow & { author: string | null }>(
-      "SELECT m.*,COALESCE(u.name,m.import_author) author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL AND m.cipher IS NULL ORDER BY m.seq DESC LIMIT ?",
+      "SELECT m.*,COALESCE(u.name,m.import_author,m.webhook_name) author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL AND m.cipher IS NULL ORDER BY m.seq DESC LIMIT ?",
       channel.id,
       EXPORT_MAX + 1,
     )
@@ -145,7 +146,8 @@ export async function exportChannel(user: Identity, channelId: unknown, format: 
       seq: Number(m.seq),
       author: m.author ?? null,
       authorId: m.author_id,
-      text: m.text ? await readableText(user, channel.workspace_id, m.text) : "",
+      // A webhook's cards (lib/chat-webhook-format.ts) as plain text after it.
+      text: [m.text ? await readableText(user, channel.workspace_id, m.text) : "", cardsPlainText(storedCards(m.webhook_cards))].filter(Boolean).join("\n\n"),
       createdAt: iso(Number(m.created_at)),
       ...(m.edited_at ? { editedAt: iso(Number(m.edited_at)) } : {}),
       threadId: m.thread_id,

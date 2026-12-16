@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 206;
+export const SCHEMA_VERSION = 207;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1999,6 +1999,10 @@ function migrate(d: DatabaseSync) {
   // administrators with e-mail and password from before get it in the data
   // step admin-email-verified-206 (lib/data-steps.ts, on both databases).
   // No table changes, so no new number.
+  // Schema 207 – incoming webhooks of chat channels (#1234,
+  // lib/chat-webhooks.ts): chat_webhooks and the webhook columns of
+  // chat_messages.
+  migrateChatWebhooks(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2277,6 +2281,24 @@ export function migrateChatExtras(d: DatabaseSync) {
 // the name of an imported writer who has no account here (author_id NULL).
 // users.chat_typing – 0: this person's typing is not shown to the others
 // (lib/chat-typing.ts; NULL: shown).
+// Schema 207 – incoming webhooks of chat channels (#1234,
+// lib/chat-webhooks.ts, Slack-compatible): chat_webhooks – one per address
+// a channel admin made, with its name, the SHA-256 of its secret token (the
+// token itself is shown once) and its last four characters, who made it,
+// when it was made, regenerated and last used; gone with its channel.
+// chat_messages.webhook_id – the webhook that posted the message (no
+// reference: the message stays when the webhook is revoked), webhook_name
+// and webhook_icon – the name and emoji it showed (the author is the
+// webhook, never a person), webhook_cards – Slack's legacy attachments as
+// JSON cards (lib/chat-webhook-format.ts). An older version would not know
+// the table, hence the number.
+export function migrateChatWebhooks(d: DatabaseSync) {
+  const messages = (d.prepare("PRAGMA table_info(chat_messages)").all() as { name: string }[]).map((c) => c.name);
+  for (const name of ["webhook_id", "webhook_name", "webhook_icon", "webhook_cards"])
+    if (!messages.includes(name)) d.exec(`ALTER TABLE chat_messages ADD COLUMN ${name} TEXT`);
+  d.exec(`CREATE TABLE IF NOT EXISTS chat_webhooks(id TEXT PRIMARY KEY,channel_id TEXT NOT NULL REFERENCES chat_channels(id) ON DELETE CASCADE,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,token_hint TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,rotated_at INTEGER,last_used_at INTEGER);
+    CREATE INDEX IF NOT EXISTS chat_webhooks_channel ON chat_webhooks(channel_id);`);
+}
 export function migrateChatImport(d: DatabaseSync) {
   const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
   if (!cols("chat_channels").includes("import_key")) d.exec("ALTER TABLE chat_channels ADD COLUMN import_key TEXT");

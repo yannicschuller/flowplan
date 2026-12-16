@@ -6,6 +6,12 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Incoming chat webhooks (#1234, lib/chat-webhooks.ts).
+  "Eingehende Webhooks verwalten nur Kanal-Admins.": "Only channel admins manage incoming webhooks.",
+  "Eingehende Webhooks gibt es nur in Kanälen.": "Incoming webhooks exist only in channels.",
+  "In verschlüsselten Bereichen gibt es keine eingehenden Webhooks: Der Server kann dort nichts schreiben.": "Encrypted spaces have no incoming webhooks: the server can't write there.",
+  "Diesen Webhook gibt es nicht (mehr).": "This webhook doesn't exist (any more).",
+  "Ein Kanal hat höchstens 20 eingehende Webhooks.": "A channel has at most 20 incoming webhooks.",
   // "PDF erzeugen" and POST /api/pdf-files (#1207, lib/workflows/nodes/pdf.ts, lib/pdf-files.ts).
   "Keine Datenbank gewählt.": "No database chosen.",
   "Keine Ansicht gewählt.": "No view chosen.",

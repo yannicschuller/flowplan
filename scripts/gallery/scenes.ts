@@ -576,6 +576,64 @@ const pages: Scene[] = [
       await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
     },
   },
+  // Incoming webhooks (#1234, lib/chat-webhooks.ts): the channel settings'
+  // "Webhooks" section with one webhook in the list.
+  {
+    id: "chat-channel-webhooks",
+    group: "Dialogs",
+    title: "Chat – channel settings (incoming webhooks)",
+    covers: ["components/chat/channel-settings.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const known = list.channels.find((c: { name: string | null }) => c.name === "monitoring") as { id: string } | undefined;
+      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "monitoring", topic: "Alarme und Deployments" })) as { id: string });
+      const hooks = await (await ctx.api.get(`/api/chat/webhooks?channel=${channel.id}`)).json();
+      if (!hooks.webhooks.length) await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" });
+      await ctx.open(`#chat/${channel.id}`);
+      await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("tab", { name: /Webhooks/ }).click();
+    },
+  },
+  // A webhook's message in the channel: name, badge, text and a card with
+  // a coloured stripe and fields (Slack's attachments).
+  {
+    id: "chat-webhook-message",
+    group: "Pages",
+    title: "Chat – a message of an incoming webhook",
+    covers: ["components/chat/chat-message.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const known = list.channels.find((c: { name: string | null }) => c.name === "alarme") as { id: string; lastSeq: number } | undefined;
+      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "alarme" })) as { id: string; lastSeq?: number });
+      if (!channel.lastSeq) {
+        const made = (await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" })) as { url: string };
+        const token = made.url.split("/").pop();
+        await ctx.api.post(`/api/chat/webhooks/${token}`, {
+          headers: { "Content-Type": "application/json" },
+          data: {
+            text: "*Deploy* von `web` fertig: <https://ci.example.org/runs/42|Lauf 42> :white_check_mark:",
+            attachments: [
+              {
+                color: "danger",
+                title: "[FIRING:1] Festplatte fast voll",
+                title_link: "https://alerts.example.org/",
+                text: "Auf `db-1` sind nur noch 3 % frei.",
+                fields: [
+                  { title: "Schwere", value: "critical", short: true },
+                  { title: "Instanz", value: "db-1:9100", short: true },
+                ],
+                footer: "Prometheus",
+              },
+            ],
+          },
+        });
+      }
+      await ctx.open(`#chat/${channel.id}`);
+    },
+  },
   // A channel's call (#952): the card below the header's call button.
   {
     id: "chat-call-announce",

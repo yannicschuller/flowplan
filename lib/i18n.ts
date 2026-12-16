@@ -19,6 +19,7 @@ export const LANGUAGES = {
   de: { name: "Deutsch", tag: "de-DE", flag: "🇩🇪" },
   en: { name: "English", tag: "en-GB", flag: "🇬🇧" },
   "en-US": { name: "English (US)", tag: "en-US", flag: "🇺🇸" },
+  es: { name: "Español", tag: "es-ES", flag: "🇪🇸" },
   fr: { name: "Français", tag: "fr-FR", flag: "🇫🇷" },
   pl: { name: "Polski", tag: "pl-PL", flag: "🇵🇱" },
   pt: { name: "Português", tag: "pt-PT", flag: "🇵🇹" },
