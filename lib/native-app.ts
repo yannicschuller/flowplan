@@ -145,6 +145,11 @@ type FlowplanDesktop = {
     check: (word: string) => { misspelled: boolean; suggestions: string[] };
     addWord: (word: string) => Promise<boolean>;
   };
+  // Cut, copy and paste as the app's own commands on this page (desktop
+  // newer than 1.5.0): the text menu's right-click row – paste gets the real
+  // clipboard, HTML and images too. Only right after the person's click;
+  // true when it ran (lib/text-menu-clipboard.ts).
+  edit?: import("./text-menu-clipboard").DesktopEdit;
   // A page of this instance in a window of its own (desktop 1.1 and newer).
   openWindow?: (url: string) => void;
   // Back and forward (#125, lib/history-nav.ts): the page reports whether

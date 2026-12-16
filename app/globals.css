@@ -25384,6 +25384,16 @@ h3 .block-reactions {
   background: var(--hover);
   color: var(--text);
 }
+/* Cut, copy and paste on right click: a part of them can be unavailable
+   (nothing selected, a read-only page, no clipboard to read). */
+.text-menu-clipboard button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.text-menu-clipboard button[aria-disabled="true"]:hover {
+  background: none;
+  color: var(--secondary);
+}
 .text-menu-format button.active {
   color: var(--blue);
   background: var(--blue-light);

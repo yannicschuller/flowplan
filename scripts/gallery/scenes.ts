@@ -1452,6 +1452,19 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    id: "text-menu-context",
+    group: "Documents & editor",
+    title: "Text menu on right click (cut, copy, paste)",
+    devices: ["desktop"],
+    covers: ["components/text-menu.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await selectText(page, "We ship the new version in the autumn.");
+      await editor(page).getByText("We ship the new version in the autumn.", { exact: true }).first().click({ button: "right" });
+      await page.locator(".text-menu.context").getByRole("group", { name: "Clipboard" }).waitFor();
+    },
+  },
+  {
     id: "mention-picker",
     group: "Documents & editor",
     title: "Mention picker (@)",
