@@ -47,3 +47,24 @@ export function stickyHeadOffset(input: {
   if (!(passed > 0)) return 0;
   return Math.min(passed, max);
 }
+
+/**
+ * The header's offset as a function of the scroll offset S, for a
+ * scroll-driven animation (#1180, like the footer's, lib/sticky-foot.ts
+ * stickyFootRange()): 0 up to `start`, then one pixel per pixel scrolled, at
+ * most `lift` from `end` on – stickyHeadOffset() at every S while the layout
+ * and the line stay as measured at `scrollTop`. Null when it never moves.
+ */
+export function stickyHeadRange(input: { scrollTop: number; headTop: number; headHeight: number; bodyEnd: number; line: number }): { start: number; end: number; lift: number } | null {
+  const { scrollTop, headTop, headHeight, bodyEnd, line } = input;
+  const lift = bodyEnd - headTop - headHeight;
+  if (!(lift > 0)) return null;
+  const start = scrollTop + headTop - line;
+  return { start, end: start + lift, lift };
+}
+
+/** The offset at scroll offset `scrollTop` (0 or more), see stickyHeadRange. */
+export function headOffsetAt(range: { start: number; lift: number } | null, scrollTop: number): number {
+  if (!range) return 0;
+  return Math.min(range.lift, Math.max(0, scrollTop - range.start));
+}

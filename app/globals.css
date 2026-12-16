@@ -36369,8 +36369,30 @@ td.ai-filled {
     8px 0 12px -8px #00000040,
     0 6px 8px -6px #00000030;
 }
+/* Where the browser has scroll-driven animations the header moves with the
+   scroll of the pane itself (#1180, lib/sticky-head.ts stickyHeadRange(),
+   components/sticky-timeline.ts): in the same frame as the rows. */
+.configurable-table thead[data-sticky-scroll] th {
+  z-index: 3;
+  animation: sticky-head-drop linear forwards;
+  animation-timeline: --sticky-table-scroll;
+  animation-range: var(--sticky-head-start, 0px) var(--sticky-head-end, 0px);
+}
+.configurable-table thead[data-sticky-scroll] th.sticky-col {
+  z-index: 4;
+}
+@keyframes sticky-head-drop {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(var(--sticky-head-lift, 0px));
+  }
+}
 @media print {
-  .configurable-table thead[data-stuck] th {
+  .configurable-table thead[data-stuck] th,
+  .configurable-table thead[data-sticky-scroll] th {
+    animation: none;
     transform: none;
     box-shadow: none;
   }
@@ -36396,8 +36418,47 @@ td.ai-filled {
     inset 0 1px 0 var(--border),
     0 -6px 8px -6px #00000030;
 }
+/* Where the browser has scroll-driven animations the footer and the
+   stand-in scrollbar move with the scroll of the pane itself (#1180,
+   lib/sticky-foot.ts stickyFootRange()): an animation on the pane's scroll
+   timeline, named on it through [data-sticky-table-scroll], over the range of
+   scroll offsets the script measured. The browser moves them in the same
+   frame as the rows, never a frame later. Past the range the animation has
+   no effect (no transform: the footer after the last row). */
+[data-sticky-table-scroll] {
+  scroll-timeline: --sticky-table-scroll block;
+}
+.configurable-table tfoot[data-sticky-scroll] td {
+  position: relative;
+  z-index: 3;
+  will-change: transform;
+  animation: sticky-foot-rise linear backwards;
+  animation-timeline: --sticky-table-scroll;
+  animation-range: var(--sticky-foot-start, 0px) var(--sticky-foot-end, 0px);
+}
+@keyframes sticky-foot-rise {
+  from {
+    transform: translateY(calc(-1 * var(--sticky-foot-lift, 0px)));
+  }
+  to {
+    transform: none;
+  }
+}
+.table-hscroll[data-sticky-scroll] {
+  animation: sticky-bar-rise linear backwards;
+  animation-timeline: --sticky-table-scroll;
+  animation-range: var(--sticky-bar-start, 0px) var(--sticky-bar-end, 0px);
+}
+@keyframes sticky-bar-rise {
+  from {
+    transform: translateY(calc(-1 * var(--sticky-bar-lift, 0px)));
+  }
+  to {
+    transform: none;
+  }
+}
 /* The calculations below frozen columns stay with them (#1174). */
-.configurable-table tfoot[data-stuck] td.sticky-col {
+.configurable-table tfoot:is([data-stuck], [data-sticky-scroll]) td.sticky-col {
   position: sticky;
   z-index: 4;
 }
@@ -36430,7 +36491,9 @@ td.ai-filled {
   height: 1px;
 }
 @media print {
-  .configurable-table tfoot[data-stuck] td {
+  .configurable-table tfoot[data-stuck] td,
+  .configurable-table tfoot[data-sticky-scroll] td {
+    animation: none;
     transform: none;
     box-shadow: none;
   }
