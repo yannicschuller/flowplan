@@ -159,6 +159,8 @@ node --import tsx --import ./tests/helpers/cleanup.mjs --test "${(u)touched[@]}"
 | `unchecked` | A new `rewrites.json` entry: check the note, then accept it. |
 | `stale`, `gone` | The file is upstream's again, or upstream dropped it: remove the `rewrites.json` entry (`--write` drops the acceptance of a dropped file). |
 
+Lint is part of the sync (owner, 2026-12-16): the merge's follow-ups fix the lint problems upstream's code brings, so no strict rule ends with more errors than before the sync. Count before the merge (on the fork's HEAD) and after, per rule: `pnpm exec oxlint --type-aware --config oxlint.strict.mjs -f json` (severity `error`). For every rule whose count rose, fix the new hits in upstream's code the way the fork's sweeps did (zod for outside and stored data, `instanceof` for the DOM, typed declarations; never a disable comment, `any`, `as T` or a guard that does not check), record each changed upstream file (`rewrites.json`, `--accept` for tests) and commit them as `fix(lint): …` follow-ups. `pnpm lint` must end at 0 errors. A hit that cannot be fixed without changing behaviour stays and goes into the report with file:line and why.
+
 A browser spec the merge brings with a `test.setTimeout` (or `test.slow`) fails `anti-slop/no-flake-masking`: drop the line when the test runs well inside the default minute on CI, else split it or wait on its event; record and accept the file as above.
 
 Accept: `node .claude/skills/sync-upstream/upstream-tests.mjs --accept <test file>…` stores the upstream and fork blobs the note was checked against; commit `upstream-tests.json` with the note.
@@ -202,6 +204,7 @@ Read upstream's change per module in fork paths: `git diff upstream-moved~1 upst
 - New modules and mappings (step 2 commit).
 - Lockfile: added packages.
 - Verify suite: pass/fail per command; failures sorted into layout / missed port / upstream / known flake.
+- Strict lint: error count per rule before → after; every hit left in upstream code, with why.
 - Baseline: before → after (runtime, type-only) and the added entries by cause.
 - Open questions for the owner.
 
