@@ -51,6 +51,7 @@ import { aiSummary, storageSummary } from "@/lib/limits-summary";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { QuotaStatus } from "@/lib/ai/quota-shared";
 import { searchSettings, settingsHash, type SettingsSearchResult, type Text } from "@/lib/settings-sections";
+import { openDesktopSettings, useDesktopSettings } from "@/lib/desktop-settings";
 import { sectionVisible, withinLevel, type SettingsLevel } from "@/lib/settings-level";
 import type { ThemeChoice } from "@/lib/theme";
 import type { Bootstrap } from "@/lib/types";
@@ -92,7 +93,8 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
   const t = useT();
   const [query, setQuery] = useState("");
   const levelName = useLevelName();
-  const results = useMemo(() => (query.trim() ? searchSettings(searchable, query, tx) : null), [query, searchable, tx]);
+  const desktop = useDesktopSettings();
+  const results = useMemo(() => (query.trim() ? searchSettings(searchable, query, tx, { desktop }) : null), [query, searchable, tx, desktop]);
   // #settings/instance (the old #admin): the instance's overview, a page of
   // its own (the sidebar's "Übersicht" under "Instanz", #832).
   if (atInstance && admin)
@@ -117,6 +119,8 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
   const shown = (id: string) => searchable.find((s) => s.area === "settings" && s.id === id && sectionVisible(s, level.value));
   const above = (l: SettingsLevel | undefined) => (l && !withinLevel(l, level.value) ? l : undefined);
   const resultSummary = (r: SettingsSearchResult<SectionDef>): TileSummary | undefined => {
+    // A setting of the desktop app itself (flowplan#1191): opens its own settings window.
+    if (r.entry?.desktop) return { line: t("Desktop-App", "Desktop app") };
     if (r.section.area === "admin")
       return { line: r.entry ? t(`Instanz › ${tx(r.section.title)}`, `Instance › ${tx(r.section.title)}`) : t("Instanz", "Instance"), badge: t("Instanz", "Instance"), tone: "off" };
     const high = above(r.level);
@@ -147,6 +151,7 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
           aria-label={t("Einstellung suchen", "Search settings")}
           onKeyDown={(e) => {
             if (e.key === "Enter" && results?.[0]) {
+              if (results[0].entry?.desktop && openDesktopSettings(results[0].entry.desktop)) return;
               markOpenedFromHome();
               location.hash = settingsHash({ area: results[0].section.area, section: results[0].section.id, anchor: results[0].anchor });
             }
@@ -161,7 +166,14 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
           <ul className="settings-tiles list">
             {results.map((r, i) => (
               <li key={`${r.section.area}-${r.section.id}-${i}`}>
-                <Tile section={r.section} summary={resultSummary(r)} title={r.entry ? tx(r.entry.title) : tx(r.section.title)} anchor={r.anchor} level={r.section.area === "settings" ? above(r.level) : undefined} />
+                <Tile
+                  section={r.section}
+                  summary={resultSummary(r)}
+                  title={r.entry ? tx(r.entry.title) : tx(r.section.title)}
+                  anchor={r.anchor}
+                  level={r.section.area === "settings" ? above(r.level) : undefined}
+                  onOpen={r.entry?.desktop ? (e) => openDesktopSettings(r.entry?.desktop) && e.preventDefault() : undefined}
+                />
               </li>
             ))}
           </ul>
