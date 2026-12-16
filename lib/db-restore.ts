@@ -90,6 +90,8 @@ export async function restorePgDump(path: string, previous: string) {
 async function afterDumpRestore() {
   await ensurePostgresSchema(db, pgSchemaJson());
   await run("DELETE FROM search_state");
+  // The cells' search (#1170) is built anew from the restored records.
+  await run("DELETE FROM cell_search");
 }
 
 export async function loadSqliteFile(path: string) {
@@ -97,7 +99,7 @@ export async function loadSqliteFile(path: string) {
   const file = new DatabaseSync(path);
   try {
     migrateFile(file);
-    const tables = schema.tables.filter((t) => t.name !== "search_index");
+    const tables = schema.tables.filter((t) => t.name !== "search_index" && t.name !== "cell_search");
     const names = tables.map((t) => quoteIdent(t.name));
     await transaction(async () => {
       await untimed();
@@ -144,6 +146,7 @@ export async function loadSqliteFile(path: string) {
       // table (lib/ai/vector-store.ts, filled in at the next opening).
       await run("DELETE FROM search_index");
       await run("DELETE FROM search_state");
+      await run("DELETE FROM cell_search");
       if (await one("SELECT to_regclass('ai_embedding_vectors') t WHERE to_regclass('ai_embedding_vectors') IS NOT NULL")) await run("TRUNCATE ai_embedding_vectors");
     });
   } finally {

@@ -673,6 +673,7 @@ export type Field = {
   };
   required?: boolean;
   linkDisplay?: "icon";
+  searchable?: boolean;
 };
 
 /** A view of a database (table, board, calendar, …). */
@@ -4497,6 +4498,7 @@ export type CommandDatabaseUpdate = {
     };
     required?: boolean;
     linkDisplay?: "icon";
+    searchable?: boolean;
   })[];
   views?: ({
     id: string;
@@ -7267,7 +7269,7 @@ export class FlowplanClient {
   }
 
   /** Records of a database view, in windows — Since 0.14.1. The records a view shows – its filters, sorts and saved order and the search `q` applied on the server, exactly as the view does – from `offset`, at most `limit` (up to 1,000) at a time, slim as with `GET /api/pages/{pageId}?rows=slim` (computed properties such as formulas and rollups are not sent: compute them or read them through `getPage`). `total` counts every record of the view. The first window of a table view also carries `summaries`: the footer's calculations over every record of the view (a table view with `pageSize`, since 0.14.4: every window). `all=1` gives every record you may see (no view needed); `select=ids` the IDs and versions of the view's records (at most 501 – one more than a bulk change takes); `row` that one record (if you may see it); `format=csv` the view's records as CSV, with the columns `columns` (property IDs, comma-separated; hidden properties are left out). Records and properties hidden from you are never part of any answer. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/rows) */
-  async listRows(pageId: string, query?: { view?: string; q?: string; offset?: number; limit?: number; all?: "1"; select?: "ids"; row?: string; format?: "csv"; columns?: string }, options?: RequestOptions): Promise<{
+  async listRows(pageId: string, query?: { view?: string; q?: string; in?: string; offset?: number; limit?: number; all?: "1"; select?: "ids"; row?: string; format?: "csv"; columns?: string }, options?: RequestOptions): Promise<{
     total: number;
     offset?: number;
     rows?: Record<string, unknown>[];

@@ -32,7 +32,8 @@ export async function snapshotDatabase(path: string) {
       await untimed();
       for (const t of schema.tables) {
         // The search index is rebuilt from the data (search_state below).
-        if (t.name === "search_index" || !sqliteTables.has(t.name)) continue;
+        // So is the cells' search (#1170, lib/cell-search.ts), with its state.
+        if (t.name === "search_index" || t.name === "cell_search" || !sqliteTables.has(t.name)) continue;
         const cols = t.columns.map((c) => c.name);
         const insert = file.prepare(`INSERT INTO "${t.name}"(${cols.map((c) => `"${c}"`).join(",")}) VALUES(${cols.map(() => "?").join(",")})`);
         const key = t.primaryKey.length ? t.primaryKey : cols;

@@ -44,6 +44,8 @@ Ab 10.000 Einträgen (denen, die eine Person sehen darf) laden Tabellen und List
 
 Gemessen mit 70.000 Einträgen mit 12 Eigenschaften (SQLite): Das Öffnen einer Tabelle überträgt etwa 14 KB (komprimiert) statt etwa 4 MB, jede weiteren 200 Einträge brauchen auf dem Server etwa 30 ms, und eine Änderung erreicht die anderen Tabs mit etwa 1,5 KB statt der ganzen Datenbank.
 
+{since=0.15.0} Die Suche in einer großen Datenbank liest einen Index der Zellen statt aller Einträge: Mit 65.000 Einträgen findet sie eine Auftragsnummer auf dem Server in unter 100 ms statt in 2–3 Sekunden (SQLite und PostgreSQL). Der Index entsteht bei der ersten Suche oder vorher im Hintergrund und folgt danach jeder Änderung; siehe [In einer Datenbank suchen](/search-and-notifications#in-einer-datenbank-suchen).
+
 ### Große Importe wiederholen {since=0.15.0}
 
 Wer einen großen Import wiederholt – etwa eine Bestellübersicht mit 60.000 Zeilen, die erst ausprobiert wird –, nimmt die Wege in dieser Reihenfolge:

@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Große Datenbanken: Die Suche nutzt einen eigenen Index der Zellen und antwortet auch in 65.000 Einträgen in Bruchteilen einer Sekunde. Pro Eigenschaft lässt sich „In Suche einbeziehen“ ausschalten.",
+  "en": "Large databases: the search uses an index of their cells and answers within a fraction of a second, even in 65,000 records. “Include in search” can be switched off per property.",
+  "fr": "Grandes bases de données : la recherche utilise un index de leurs cellules et répond en une fraction de seconde, même parmi 65 000 entrées. « Inclure dans la recherche » se désactive par propriété.",
+  "zh": "大型数据库：搜索使用单元格索引，即使在 65,000 条记录中也能在不到一秒内给出结果。可按属性关闭“包含在搜索中”。",
+  "issues": [
+    1170
+  ]
+}

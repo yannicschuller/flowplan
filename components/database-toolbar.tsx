@@ -65,6 +65,9 @@ export function DatabaseToolbarChips({
   onConfigure,
   query,
   onQuery,
+  searchIn = "",
+  onSearchIn,
+  searchFocus = 0,
   groupOpen,
   onGroupOpenChange,
   me,
@@ -83,6 +86,11 @@ export function DatabaseToolbarChips({
   onConfigure: () => void;
   query: string;
   onQuery: (query: string) => void;
+  // The one column searched (#1171, "" all of them) and its choice.
+  searchIn?: string;
+  onSearchIn?: (fieldId: string) => void;
+  // Raised to open and focus the search field (⌘F / Ctrl+F, #1171).
+  searchFocus?: number;
   // The Group chip opened from elsewhere (a board's hint, #933).
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
@@ -188,7 +196,7 @@ export function DatabaseToolbarChips({
           )}
         </ChipPopover>
       )}
-      {!study && <SearchChip query={query} onQuery={onQuery} />}
+      {!study && <SearchChip query={query} onQuery={onQuery} fields={fields} searchIn={searchIn} onSearchIn={onSearchIn} focusRequest={searchFocus} />}
       <button
         type="button"
         className="toolbar-chip toolbar-chip-icon"
@@ -785,31 +793,85 @@ function PropertiesChipBody({
   );
 }
 
-// Search within the view: a chip that turns into the search field.
+// The column the search looks in (#1171): all of them, or one.
+export function SearchScope({
+  fields,
+  value,
+  onChange,
+  className = "",
+}: {
+  fields: Pick<Field, "id" | "name">[];
+  value: string;
+  onChange: (fieldId: string) => void;
+  className?: string;
+}) {
+  const t = useT();
+  return (
+    <Select
+      className={`search-scope ${className}`.trim()}
+      aria-label={t("Suchen in", "Search in")}
+      title={t("Suchen in", "Search in")}
+      value={fields.some((f) => f.id === value) ? value : ""}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">{t("Alle Spalten", "All columns")}</option>
+      {fields.map((f) => (
+        <option key={f.id} value={f.id}>
+          {f.name || t("Ohne Namen", "Unnamed")}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+// Search within the view: a chip that turns into the search field, with
+// the column to search in (#1171) when `onSearchIn` is given.
 // `startOpen`: shown as the field right away and focused, `onFold` when it
-// folds back (a compact linked database's search, #852).
+// folds back (a compact linked database's search, #852). `focusRequest`:
+// each new value opens the field and focuses it (⌘F / Ctrl+F).
 export function SearchChip({
   query,
   onQuery,
   startOpen = false,
   onFold,
+  fields = [],
+  searchIn = "",
+  onSearchIn,
+  focusRequest = 0,
 }: {
   query: string;
   onQuery: (query: string) => void;
   startOpen?: boolean;
   onFold?: () => void;
+  fields?: Pick<Field, "id" | "name">[];
+  searchIn?: string;
+  onSearchIn?: (fieldId: string) => void;
+  focusRequest?: number;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(!!query || startOpen);
+  const scope = onSearchIn ? fields.find((f) => f.id === searchIn) : undefined;
+  const [open, setOpen] = useState(!!query || startOpen || !!scope);
   const fold = () => {
     setOpen(false);
     onFold?.();
   };
   const input = useRef<HTMLInputElement>(null);
-  const expanded = open || !!query;
+  const box = useRef<HTMLDivElement>(null);
+  // Focus within the chip (the field or the column choice) keeps it open.
+  const inside = (el: EventTarget | null) => el instanceof Node && !!box.current?.contains(el);
+  const expanded = open || !!query || !!scope;
   useEffect(() => {
     if (open) input.current?.focus();
   }, [open]);
+  useEffect(() => {
+    if (!focusRequest) return;
+    setOpen(true);
+    const frame = requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.select();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest]);
   // An empty field folds back into the chip when it loses focus. When a
   // press elsewhere took the focus, it folds only once the press is over:
   // on a narrow screen the open field takes a row of the toolbar, and
@@ -828,7 +890,7 @@ export function SearchChip({
       foldAfterPress.current = false;
       // After the click that belongs to this press.
       setTimeout(() => {
-        if (document.activeElement !== input.current && !input.current?.value) fold();
+        if (!inside(document.activeElement) && !input.current?.value) fold();
       });
     };
     document.addEventListener("pointerdown", down, true);
@@ -839,6 +901,8 @@ export function SearchChip({
       document.removeEventListener("pointerup", up, true);
       document.removeEventListener("pointercancel", up, true);
     };
+    // `inside` and `fold` read refs and setters only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expanded]);
   if (!expanded)
     return (
@@ -847,25 +911,42 @@ export function SearchChip({
         <span className="toolbar-chip-text">{t("Suchen", "Search")}</span>
       </button>
     );
+  const blur = (e: React.FocusEvent) => {
+    if (query || scope || inside(e.relatedTarget)) return;
+    if (pressing.current) foldAfterPress.current = true;
+    else fold();
+  };
   return (
-    <div className={`toolbar-chip toolbar-chip-search${query ? " active" : ""}`}>
+    <div ref={box} className={`toolbar-chip toolbar-chip-search${query ? " active" : ""}${onSearchIn ? " scoped" : ""}`} onBlur={blur}>
       <MagnifyingGlass size={15} />
+      {onSearchIn && (
+        <SearchScope
+          fields={fields}
+          value={searchIn}
+          onChange={(id) => {
+            onSearchIn(id);
+            input.current?.focus();
+          }}
+        />
+      )}
       <input
         ref={input}
-        aria-label={t("Datenbank durchsuchen", "Search database")}
-        placeholder={t("Suchen …", "Search …")}
+        aria-label={scope ? t(`In „${scope.name}“ suchen`, `Search in “${scope.name}”`) : t("Datenbank durchsuchen", "Search database")}
+        placeholder={scope ? t(`In „${scope.name}“ …`, `In “${scope.name}” …`) : t("Suchen …", "Search …")}
         value={query}
         onChange={(e) => onQuery(e.target.value)}
-        onBlur={() => {
-          if (query) return;
-          if (pressing.current) foldAfterPress.current = true;
-          else fold();
-        }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
-            onQuery("");
+            // A first Escape empties the field, a second one (or an empty
+            // field) folds it and leaves the column choice.
+            if (query) {
+              onQuery("");
+              return;
+            }
+            onSearchIn?.("");
             fold();
+            input.current?.blur();
           }
         }}
       />
