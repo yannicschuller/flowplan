@@ -169,10 +169,10 @@ export type PlaceholderFormat = {
   // Language tag for dates and numbers (de-DE, en-GB …).
   tag: string;
   zone: string;
-  person?: (id: string) => string;
+  person?: (id: string) => string | null;
   // Titles of related records (those the person may see).
-  relation?: (field: Field, ids: string[]) => string[];
-  file?: (url: string) => string;
+  relation?: (field: Field, ids: string[]) => string[] | null;
+  file?: (url: string) => string | null;
 };
 
 // A date (or date and time) in the reader's language and the property's
@@ -217,7 +217,7 @@ export function placeholderValue(field: Field, value: Row["cells"][string], fmt:
         .filter(Boolean)
         .join(", ");
     case "relation":
-      return fmt.relation ? fmt.relation(field, list(value).map(String)).join(", ") : "";
+      return fmt.relation?.(field, list(value).map(String))?.join(", ") ?? "";
     case "date":
     case "created_at":
     case "updated_at":

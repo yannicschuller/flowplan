@@ -26,8 +26,9 @@ const asInstant = (field: Field, value: Row["cells"][string]) =>
   isTimestampType(field.type) ? sqlTimestampToIso(value) : value;
 // The types computedCells works out (the others are the stored value).
 const RESOLVED_TYPES = new Set<string>(["created_at", "updated_at", "created_by", "updated_by", "id", "progress", "rollup", "formula"]);
+type CellSource = Pick<Row, "cells"> & Partial<Row>;
 export function computedCells(
-  row: Row,
+  row: CellSource,
   fields: Field[],
   related: Record<string, Row[]> = {},
   schemas: Record<string, Field[]> = {},
@@ -36,7 +37,7 @@ export function computedCells(
   return computedCellsDetailed(row, fields, related, schemas, now).cells;
 }
 export function computedCellsDetailed(
-  row: Row,
+  row: CellSource,
   fields: Field[],
   related: Record<string, Row[]> = {},
   schemas: Record<string, Field[]> = {},
@@ -46,7 +47,7 @@ export function computedCellsDetailed(
   const diagnostics: Record<string, FormulaDiagnostic> = {};
   let evaluations = 0;
   function resolve(
-    record: Row,
+    record: CellSource,
     properties: Field[],
     field: Field,
     trail: Set<string>,
@@ -63,7 +64,9 @@ export function computedCellsDetailed(
       value = record[field.type];
     if (field.type === "id") value = ticketId(field, record.number);
     if (field.type === "progress")
-      value = subtaskProgress(record, field, related[record.page_id] || []);
+      value = record.id !== undefined && record.page_id !== undefined
+        ? subtaskProgress({ id: record.id }, field, related[record.page_id] || [])
+        : null;
     if (field.type === "rollup") {
       const relation = properties.find(
         (f) => f.id === field.relationField && f.type === "relation",

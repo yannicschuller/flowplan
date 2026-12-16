@@ -82830,6 +82830,37 @@
         "modules/contacts/contacts-ldap-settings.ts"
       ],
       "note": "The fork updates contacts-ldap-settings to validate values before consuming them."
+    },
+    {
+      "from": "modules/database-model/database.ts",
+      "names": [
+        "CellSource",
+        "computedCells",
+        "computedCellsDetailed"
+      ],
+      "to": [
+        "modules/database-model/database.ts"
+      ],
+      "note": "The fork updates database to check declared types at their source."
+    },
+    {
+      "from": "modules/database-model/sort-by.ts",
+      "names": [],
+      "to": [
+        "modules/database-model/sort-by.ts"
+      ],
+      "note": "The fork updates sort-by to check declared types at their source."
+    },
+    {
+      "from": "modules/database-model/record-placeholders.ts",
+      "names": [
+        "PlaceholderFormat",
+        "placeholderValue"
+      ],
+      "to": [
+        "modules/database-model/record-placeholders.ts"
+      ],
+      "note": "The fork updates record-placeholders to check declared types at their source."
     }
   ]
 }

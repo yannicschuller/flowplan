@@ -4,20 +4,20 @@
 // options; sorts from before the change were given `by: "name"` once (data
 // step sort-by-name-204, modules/api/data-steps.ts), so existing views keep their
 // order until someone switches it in the sort menu. Client-safe.
-import type { Field, View } from "@/modules/shared/types";
+import type { View } from "@/modules/shared/types";
 
 export type SortBy = "options" | "name";
 type Sort = View["sorts"][number];
 
 // Properties whose sorts offer the choice (a status is a select).
-export const hasSortByChoice = (field: Pick<Field, "type"> | undefined): boolean =>
+export const hasSortByChoice = (field: { type: string } | undefined): boolean =>
   !!field && (field.type === "select" || field.type === "multiselect");
 
 export const sortByOf = (sort: Pick<Sort, "by">): SortBy => (sort.by === "name" ? "name" : "options");
 
 // The sorts of views from before #1105 with `by: "name"` on every sort by a
 // select or multi-select that has no `by` yet; null when nothing changes.
-export function keepNameOrder<V extends Pick<View, "sorts">>(views: V[], fields: Pick<Field, "id" | "type">[]): V[] | null {
+export function keepNameOrder<V extends { sorts?: { field: string; by?: string }[] }>(views: V[], fields: { id: string; type: string }[]): V[] | null {
   const choice = new Set(fields.filter(hasSortByChoice).map((f) => f.id));
   let changed = false;
   const next = views.map((v) => {
