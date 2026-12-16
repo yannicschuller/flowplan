@@ -2,7 +2,7 @@
 // far the header cells move down, and the line they stick to.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stickLine, stickyHeadOffset } from "../lib/sticky-head";
+import { headOffsetAt, stickLine, stickyHeadOffset, stickyHeadRange } from "../lib/sticky-head";
 
 const offset = (headTop: number, line = 0, bodyEnd = headTop + 2000, headHeight = 36) =>
   stickyHeadOffset({ headTop, headHeight, bodyEnd, line });
@@ -43,4 +43,27 @@ test("the line: the scroller's top, below the bars stuck there, one under the ot
   // A bar further down the page (not stuck) and one scrolled out above.
   assert.equal(stickLine(0, [{ top: 300, bottom: 340 }]), 0);
   assert.equal(stickLine(0, [{ top: -60, bottom: -10 }]), 0);
+});
+
+// #1180: the offset as a scroll-driven animation equals the per-frame one at
+// every scroll offset of the pane, wherever it was measured.
+test("the scroll-driven offset equals the per-frame offset at every scroll offset", () => {
+  // Layout positions (scrolled by 0): the header row and where the rows end.
+  for (const [headTop, bodyEnd, line] of [
+    [300, 300 + 36 + 65_000 * 45, 0],
+    [520, 9561, 56],
+    [1800, 2100, 12],
+  ]) {
+    for (const at of [0, 333, 2500]) {
+      const range = stickyHeadRange({ scrollTop: at, headTop: headTop - at, headHeight: 36, bodyEnd: bodyEnd - at, line });
+      assert.ok(range);
+      for (let s = 0; s < 14_000; s += 13) {
+        const want = stickyHeadOffset({ headTop: headTop - s, headHeight: 36, bodyEnd: bodyEnd - s, line });
+        assert.ok(Math.abs(headOffsetAt(range, s) - want) < 1e-6, `measured at ${at}, scrolled to ${s}`);
+      }
+    }
+  }
+  // Rows ending right below the header: it never moves.
+  assert.equal(stickyHeadRange({ scrollTop: 0, headTop: 100, headHeight: 36, bodyEnd: 136, line: 0 }), null);
+  assert.equal(headOffsetAt(null, 500), 0);
 });
