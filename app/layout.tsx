@@ -49,6 +49,7 @@ import "./onboarding-migrate.css";
 import "./study.css";
 import "./ai-quota.css";
 import "./settings-usage.css";
+import "./settings-sharing.css";
 import "./settings-screen.css";
 import "./feature-cards.css";
 import "./feature-assistant.css";

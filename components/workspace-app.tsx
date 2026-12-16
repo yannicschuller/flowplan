@@ -2595,6 +2595,15 @@ export default function WorkspaceApp({
           notifyError(t("Dieser Seitenlink ist ungültig.", "This page link is invalid."));
           return;
         }
+        // "Teilen-Dialog öffnen" (#1232, Settings → Freigaben): the page,
+        // then its share dialog; the parameter leaves the address.
+        if (target.share) {
+          const plain = { pageId: target.pageId };
+          window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}${pageLocationHash(plain)}`);
+          const opened = currentId.current !== target.pageId || screenRef.current !== "page" ? openPage(target.pageId, plain, keepNav) : Promise.resolve();
+          void opened.then(() => setShare(true), () => {});
+          return;
+        }
         if (currentId.current !== target.pageId || screenRef.current !== "page")
           void openPage(target.pageId, target, keepNav);
         // A block link (#88): scroll to the block, which flashes; the block

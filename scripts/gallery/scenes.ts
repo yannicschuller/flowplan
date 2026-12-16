@@ -33,6 +33,18 @@ async function documentReady(page: Page) {
   await loaded(page);
 }
 
+// The shares of "Partner handbook" (Settings → Freigaben, #1232), made once.
+async function sharingExample(ctx: SceneContext) {
+  const title = "Partner handbook";
+  const listed = (await (await ctx.api.get("/api/sharing")).json()) as { rows?: { title: string }[] };
+  if (listed.rows?.some((r) => r.title === title)) return;
+  const pageId = await ctx.fixture({ title });
+  const day = 86_400_000;
+  await ctx.command({ action: "share.create", pageId, name: "Agency", role: "editor", password: "gallery-example-password" });
+  await ctx.command({ action: "share.create", pageId, name: "Review until spring", role: "viewer", expiresAt: Math.max(Date.UTC(2027, 3, 30), Date.now() + 30 * day) });
+  await ctx.command({ action: "page.share", pageId, email: "partner@example.test", role: "viewer" });
+}
+
 // A flashcard deck of its own (Front/Back) with a study view.
 async function studyDeck(ctx: SceneContext, title: string, settings: Record<string, unknown> = {}) {
   const db = await ctx.fixture({ kind: "database", title });
@@ -2313,6 +2325,31 @@ const databaseScenes: Scene[] = [
       await record.waitFor();
       await record.locator(".record-comment-kind").waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
+  // Settings → Freigaben (#1232): the seeded publications, link and form,
+  // plus a page with a protected edit link, a viewer link with an end date
+  // and an open invitation – seeded once, every variant reuses it.
+  {
+    id: "sharing-overview",
+    group: "Settings",
+    title: "Sharing – everything you shared",
+    covers: ["components/settings/user/sharing.tsx", "app/settings-sharing.css"],
+    steps: async (page, ctx) => {
+      await sharingExample(ctx);
+      await ctx.open("#settings/sharing");
+      await page.locator(".sharing-row").first().waitFor();
+    },
+  },
+  {
+    id: "sharing-overview-all",
+    group: "Settings",
+    title: "Sharing – everyone's (administrators)",
+    covers: ["components/settings/user/sharing.tsx"],
+    steps: async (page, ctx) => {
+      await sharingExample(ctx);
+      await ctx.open("#settings/sharing/all");
+      await page.locator(".sharing-row").first().waitFor();
     },
   },
   {

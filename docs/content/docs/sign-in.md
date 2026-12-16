@@ -79,7 +79,7 @@ Bei der Anmeldung fragt Flowplan nach dem Passwort nach dem Code aus der App (od
 **Einstellungen → Sicherheitscheck** (`/#settings/security`) zeigt jeder Person, wie gut ihr Konto geschützt ist – zugeschnitten auf die Art der Anmeldung:
 
 - **Der Check:** zweiter Faktor, Passkey und übrige Wiederherstellungscodes (bei E-Mail-Konten), bestätigte E-Mail-Adresse, Geräte, die seit über einem Monat ungenutzt sind, API-Tokens ohne Ablauf oder seit drei Monaten ungenutzt, Links zum Bearbeiten ohne Passwort und Ablaufdatum, ob Sicherheitshinweise per Push oder E-Mail ankommen, und fehlgeschlagene Anmeldungen am eigenen Konto. Offene Punkte stehen oben, jeweils mit dem Weg zur Lösung. Bei SSO und LDAP verweist er auf den Anbieter bzw. das Verzeichnis.
-- **Was du geteilt hast:** eigene Freigabelinks (mit Recht und Schutz), öffentliche Seiten, die du angelegt hast, und Personen oder offene Einladungen mit eigenem Zugriff auf deine Seiten – jeweils direkt zu löschen, zu beenden oder zu entziehen.
+- **Was du geteilt hast:** wie viele Freigabelinks (Bearbeiten-Links ohne Schutz eigens genannt), öffentliche Seiten, Personen mit Zugriff und offene Einladungen du hast. **Alle Freigaben** führt zu [Einstellungen → Freigaben](/sharing#alles-geteilte-im-ueberblick), wo du jede einzeln änderst, beendest oder entziehst. {since=0.15.0}
 - **Anmeldungen & Änderungen** der letzten 30 Tage mit Gerät und Netz, auch fehlgeschlagene Versuche mit deiner Adresse.
 - **Tipps**, passend zum Konto.
 

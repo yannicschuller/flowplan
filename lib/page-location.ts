@@ -25,15 +25,19 @@ export type PageLocation = {
   // A database opened with its issue sync settings ("&issueSync=1", #1184:
   // from "schon mit … verbunden"). Only alone; the database removes it.
   issueSync?: boolean;
+  // A page opened with its share dialog ("&share=1", #1232: Settings →
+  // Freigaben's "Teilen-Dialog öffnen"). Only alone; the page removes it
+  // once open.
+  share?: boolean;
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parsePageLocation(hash: string): PageLocation | null {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   if (
-    [...params.keys()].some((key) => !["page", "row", "thread", "item", "block", "full", "view", "study", "edit", "properties", "issueSync"].includes(key))
+    [...params.keys()].some((key) => !["page", "row", "thread", "item", "block", "full", "view", "study", "edit", "properties", "issueSync", "share"].includes(key))
   )
     return null;
-  if (["page", "row", "thread", "item", "block", "full", "view", "study", "edit", "properties", "issueSync"].some((key) => params.getAll(key).length > 1))
+  if (["page", "row", "thread", "item", "block", "full", "view", "study", "edit", "properties", "issueSync", "share"].some((key) => params.getAll(key).length > 1))
     return null;
   const pageId = params.get("page"),
     rowId = params.get("row"),
@@ -45,7 +49,8 @@ export function parsePageLocation(hash: string): PageLocation | null {
     study = params.get("study"),
     edit = params.get("edit"),
     properties = params.get("properties"),
-    issueSync = params.get("issueSync");
+    issueSync = params.get("issueSync"),
+    share = params.get("share");
   if (
     !pageId ||
     !uuid.test(pageId) ||
@@ -58,7 +63,8 @@ export function parsePageLocation(hash: string): PageLocation | null {
     (study !== null && (study !== "1" || viewId === null)) ||
     (edit !== null && (edit !== "1" || [rowId, threadId, itemId, blockId, viewId].some((v) => v !== null))) ||
     (properties !== null && (properties !== "1" || [rowId, threadId, itemId, blockId, viewId, edit].some((v) => v !== null))) ||
-    (issueSync !== null && (issueSync !== "1" || [rowId, threadId, itemId, blockId, viewId, edit, properties].some((v) => v !== null)))
+    (issueSync !== null && (issueSync !== "1" || [rowId, threadId, itemId, blockId, viewId, edit, properties].some((v) => v !== null))) ||
+    (share !== null && (share !== "1" || [rowId, threadId, itemId, blockId, viewId, edit, properties, issueSync].some((v) => v !== null)))
   )
     return null;
   return {
@@ -73,6 +79,7 @@ export function parsePageLocation(hash: string): PageLocation | null {
     ...(edit ? { edit: true } : {}),
     ...(properties ? { properties: true } : {}),
     ...(issueSync ? { issueSync: true } : {}),
+    ...(share ? { share: true } : {}),
   };
 }
 export function pageLocationHash(target: PageLocation): string {
@@ -89,6 +96,7 @@ export function pageLocationHash(target: PageLocation): string {
   if (target.edit && [...params].length === 1) params.set("edit", "1");
   if (target.properties && [...params].length === 1) params.set("properties", "1");
   if (target.issueSync && [...params].length === 1) params.set("issueSync", "1");
+  if (target.share && [...params].length === 1) params.set("share", "1");
   const hash = `#${params}`;
   return parsePageLocation(hash) ? hash : "#inbox";
 }
