@@ -1669,7 +1669,8 @@
         "pl": "Do czego używasz K-Note?",
         "pt": "Para que usa o K-Note?",
         "zh": "你用 K-Note 做什么？",
-        "ru": "Для чего вы используете K-Note?"
+        "ru": "Для чего вы используете K-Note?",
+        "es": "¿Para qué usas K-Note?"
       },
       "answers": [
         {
@@ -1806,7 +1807,8 @@
             "pl": "Na czacie K-Note",
             "pt": "No chat do K-Note",
             "zh": "在 K-Note 的聊天中",
-            "ru": "В чате K-Note"
+            "ru": "В чате K-Note",
+            "es": "En el chat de K-Note"
           }
         },
         {
@@ -2116,7 +2118,8 @@
         "pl": "Czy K-Note ma wykonywać za ciebie procesy?",
         "pt": "O K-Note deve executar rotinas por si?",
         "zh": "要让 K-Note 为你执行流程吗？",
-        "ru": "Должен ли K-Note выполнять процессы за вас?"
+        "ru": "Должен ли K-Note выполнять процессы за вас?",
+        "es": "¿Quieres que K-Note haga rutinas por ti?"
       },
       "answers": [
         {
