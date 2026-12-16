@@ -129,7 +129,7 @@ export async function saveContactsLdapSettings(user: Identity, input: Parameters
 }
 
 export type SyncResult = { at: number; ok: boolean; created: number; updated: number; missing: number; back: number; error?: string };
-export const storedSyncResult = (raw: string | null | undefined, pageId: string) => (parseStored(raw, `the last sync result of ${pageId}`) as SyncResult | undefined) ?? null;
+export const storedSyncResult = (raw: string | null | undefined, pageId: string) => z.object({ at: z.number(), ok: z.boolean(), created: z.number(), updated: z.number(), missing: z.number(), back: z.number(), error: z.string().optional() }).safeParse(parseStored(raw, `the last sync result of ${pageId}`)).data ?? null;
 
 export async function contactsLdapStatus() {
   const settings = await contactsLdapSettings();

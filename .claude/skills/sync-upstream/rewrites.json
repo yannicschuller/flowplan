@@ -82820,6 +82820,16 @@
         "modules/comments/ui/thread-feed.ts"
       ],
       "note": "The fork updates thread-feed to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/contacts/contacts-ldap-settings.ts",
+      "names": [
+        "storedSyncResult"
+      ],
+      "to": [
+        "modules/contacts/contacts-ldap-settings.ts"
+      ],
+      "note": "The fork updates contacts-ldap-settings to validate values before consuming them."
     }
   ]
 }
