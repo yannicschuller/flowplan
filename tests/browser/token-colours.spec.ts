@@ -176,8 +176,8 @@ test("the survey keeps its colour on hover; form radios keep their size (#715)",
     await animationsDone(page.locator("#s-survey"));
     const hovered = parse(await styleOf(page, "s-survey", "background-color")).rgb;
     // Green, not the app's accent.
-    expect(hovered[1], `${theme} ${hovered}`).toBeGreaterThan(hovered[2]);
-    expect(hovered[1], `${theme} ${hovered}`).toBeGreaterThan(hovered[0]);
+    expect(hovered[1], `${theme} ${hovered.join(",")}`).toBeGreaterThan(hovered[2]);
+    expect(hovered[1], `${theme} ${hovered.join(",")}`).toBeGreaterThan(hovered[0]);
     expect(await styleOf(page, "s-survey", "background-color")).not.toBe(await tokenColour(page, "--accent-strong"));
   }
   const radio = await page.locator("#s-radio").boundingBox();

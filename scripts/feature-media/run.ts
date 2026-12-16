@@ -126,7 +126,7 @@ async function main() {
         const base = await seedAccount(api, origin, ACCOUNT, { language: lang });
         const command = async (data: Record<string, JsonValue | undefined>) => {
           const response = await api.post("/api/command", { headers: { origin }, data });
-          if (!response.ok()) throw new Error(`${data.action}: ${response.status()} ${(await response.text()).slice(0, 300)}`);
+          if (!response.ok()) throw new Error(`${String(data.action)}: ${response.status()} ${(await response.text()).slice(0, 300)}`);
           return response.json();
         };
         await Promise.allSettled([command({ action: "profile.settingsLevel", level: "expert" })]);

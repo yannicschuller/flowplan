@@ -162,7 +162,7 @@ test("the fit stays inside the bounds, also for a log that pushes out of them", 
   const remembered: TrainingCard[] = Array.from({ length: 400 }, () => ({ t: [0, 300, 900, 3000], r: [4, 4, 4, 4] }));
   for (const cards of [forgotten, remembered]) {
     const { weights } = optimize(cards);
-    weights.forEach((w, i) => assert.ok(w >= WEIGHT_BOUNDS[i][0] && w <= WEIGHT_BOUNDS[i][1], `w${i} = ${w} in ${WEIGHT_BOUNDS[i]}`));
+    weights.forEach((w, i) => assert.ok(w >= WEIGHT_BOUNDS[i][0] && w <= WEIGHT_BOUNDS[i][1], `w${i} = ${w} in ${WEIGHT_BOUNDS[i].join(",")}`));
   }
   // A start outside the bounds is clamped first.
   const { weights } = optimize(syntheticLog(TRUE_WEIGHTS, 100, 4), { start: DEFAULT_WEIGHTS.map((w, i) => (i === 4 ? 50 : w)) });

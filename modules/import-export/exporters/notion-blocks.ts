@@ -217,7 +217,7 @@ export function richText(nodes: PmNode[] | undefined, ctx: BlockContext): RichTe
         push(` (${String(node.attrs?.note || "")})`, { italic: true }, null);
         break;
       case "citation":
-        push(String(node.attrs?.key ? `[@${node.attrs.key}]` : ""), undefined, null);
+        push(String(node.attrs?.key ? `[@${String(node.attrs.key)}]` : ""), undefined, null);
         break;
       default:
         // Inline nodes of their own (cloze and the like) keep their text.

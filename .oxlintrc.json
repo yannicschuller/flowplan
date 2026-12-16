@@ -490,6 +490,7 @@
     "typescript/no-implied-eval": "error",
     "typescript/no-meaningless-void-operator": "error",
     "typescript/await-thenable": "error",
+    "typescript/restrict-template-expressions": "error",
     "typescript/no-useless-empty-export": "error",
     "eslint/no-unused-vars": "error",
     "eslint/no-empty-pattern": "error",

@@ -59,7 +59,7 @@ for (const [shot, list] of Object.entries(TARGETS)) {
       q -= 4;
     }
     writeFileSync(dest, buf);
-    report.push(`${repo.toLowerCase()} ${path}  ${before ?? "new"} → ${buf.length} (q${q})`);
+    report.push(`${repo.toLowerCase()} ${String(path)}  ${before ?? "new"} → ${buf.length} (q${q})`);
   }
 }
 // The clips.

@@ -13,7 +13,7 @@ import { z } from "zod";
 function leafText(node: PMNode) {
   if (node.type.name === "hardBreak") return "\n";
   const attrs: Record<string, JsonValue | undefined> = node.attrs;
-  if (node.type.name === "mention" && attrs.label) return `@${attrs.label}`;
+  if (node.type.name === "mention" && attrs.label) return `@${String(attrs.label)}`;
   for (const key of ["label", "title", "expression"])
     {
       const text = z.string().safeParse(attrs[key]).data;

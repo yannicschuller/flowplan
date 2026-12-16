@@ -91,7 +91,7 @@ test("the English template catalog matches the German one", async () => {
     for (const row of en.rows || [])
       for (const [field, value] of Object.entries(row.cells)) {
         const options = en.fields?.find((f) => f.id === field)?.options;
-        if (options) for (const v of [value].flat()) assert.ok(options.includes(v as string), `${key}.${field}: ${v}`);
+        if (options) for (const v of [value].flat()) assert.ok(options.includes(v as string), `${key}.${field}: ${String(v)}`);
       }
     for (const f of en.fields || [])
       for (const [, name] of (f.formula || "").matchAll(/prop\("([^"]+)"\)/g))

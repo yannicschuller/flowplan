@@ -81262,6 +81262,116 @@
         "tests/properties-file-names.test.ts"
       ],
       "note": "eslint/no-control-regex: CONTROL is /\\p{Cc}/u (the same C0, DEL and C1) and the zip names drop NUL with replaceAll."
+    },
+    {
+      "from": "modules/documents/table-read.ts",
+      "names": [
+        "leafText"
+      ],
+      "to": [
+        "modules/documents/table-read.ts"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "scripts/feature-media/run.ts",
+      "names": [
+        "main"
+      ],
+      "to": [
+        "scripts/feature-media/run.ts"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "scripts/feature-media/demos.ts",
+      "names": [
+        "colleague"
+      ],
+      "to": [
+        "scripts/feature-media/demos.ts"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "scripts/gallery/seed.ts",
+      "names": [
+        "commandFor"
+      ],
+      "to": [
+        "scripts/gallery/seed.ts"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "scripts/regen.mjs",
+      "names": [
+        "main"
+      ],
+      "to": [
+        "scripts/regen.mjs"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "scripts/site-media/publish.mjs",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/site-media/publish.mjs"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "scripts/check-fast.mjs",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/check-fast.mjs"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "tests/clock.test.ts",
+      "names": [],
+      "to": [
+        "tests/clock.test.ts"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "tests/content-locale.test.ts",
+      "names": [],
+      "to": [
+        "tests/content-locale.test.ts"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "tests/fsrs-optimize.test.ts",
+      "names": [],
+      "to": [
+        "tests/fsrs-optimize.test.ts"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "tests/browser/sidebar-tap-steady.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tap-steady.spec.ts"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "tests/browser/token-colours.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/token-colours.spec.ts"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
     }
   ]
 }

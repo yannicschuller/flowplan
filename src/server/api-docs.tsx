@@ -196,7 +196,7 @@ async function ApiDocs() {
                       <table className="api-params">
                         <tbody>
                           {params.map((prm) => (
-                            <tr key={`${prm.in}-${prm.name}`}>
+                            <tr key={`${String(prm.in)}-${String(prm.name)}`}>
                               <td>
                                 <code>{String(prm.name)}</code>
                               </td>

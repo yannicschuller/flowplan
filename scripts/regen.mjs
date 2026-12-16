@@ -87,8 +87,8 @@ function main() {
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     if (result.status !== 0) {
       failed.push(name);
-      console.error(`✗ ${name} (${seconds} s)\n${result.stdout}${result.stderr}`);
-    } else console.log(`✓ ${name} (${seconds} s)`);
+      console.error(`✗ ${String(name)} (${seconds} s)\n${result.stdout}${result.stderr}`);
+    } else console.log(`✓ ${String(name)} (${seconds} s)`);
   }
   const after = snapshot(outputs);
   const changed = changedBetween(before, after);
