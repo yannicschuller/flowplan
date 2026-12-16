@@ -81,10 +81,13 @@ test("#1172 #1173 #1174: frozen columns stay editable, pages turn, the footer is
   // A frozen cell is edited in place.
   const cell = table.locator("tbody tr[data-row-id]").first().getByRole("gridcell").filter({ hasText: "Kunde 1" });
   await cell.click();
-  const input = cell.locator("input, textarea").first();
+  // A text cell edits in the formatted-text editor (a textbox named after
+  // its column), not in an <input>.
+  const input = page.getByRole("textbox", { name: "Kunde" });
   await expect(input).toBeFocused();
-  await input.fill("Kunde Eins");
-  await input.press("Enter");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Kunde Eins");
+  await page.keyboard.press("Enter");
   await expect(table.locator("tbody tr[data-row-id]").first()).toContainText("Kunde Eins");
   await scroller.evaluate((el) => el.scrollTo({ left: 0 }));
 
@@ -141,9 +144,13 @@ test("#1172 #1173 on a phone: only the first frozen column stays, the pager fits
   const title = () => table.locator("th[data-field-id=title]").boundingBox();
   const customer = () => table.locator("th[data-field-id=customer]").boundingBox();
   const [t0, c0] = [(await title())!, (await customer())!];
-  await page.locator(".data-table-scroll").evaluate((el) => el.scrollBy({ left: 300 }));
+  const scroller = page.locator(".data-table-scroll");
+  await scroller.evaluate((el) => el.scrollBy({ left: 300 }));
   await page.waitForTimeout(200);
-  expect(Math.abs((await title())!.x - t0.x)).toBeLessThan(1.5);
+  // The selection column scrolls away on phones; the title stays at the
+  // table's left edge.
+  expect(Math.abs((await title())!.x - (await scroller.boundingBox())!.x)).toBeLessThan(1.5);
+  expect(t0.x).toBeGreaterThan((await scroller.boundingBox())!.x);
   expect((await customer())!.x).toBeLessThan(c0.x - 100);
   if (process.env.SHOTS) {
     await page.screenshot({ path: `${process.env.SHOTS}/phone-light-frozen-pages.png` });

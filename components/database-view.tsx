@@ -12,7 +12,7 @@ import { safeCollisionPadding } from "./safe-area";
 import { serverMessage } from "@/lib/server-message";
 import { setPageModeOverride } from "@/lib/read-mode";
 import { useOpenMode } from "@/lib/page-mode-client";
-import { pinnedColumnLefts, pinnedColumnWidth, SELECTION_COLUMN, tableWidth } from "@/lib/pinned-column";
+import { pinnedColumnLefts, pinnedColumnWidth, SELECTION_COLUMN, stickyLeft, tableWidth } from "@/lib/pinned-column";
 import { frozenFirst, frozenIds, toggleFrozen } from "@/lib/frozen-columns";
 import { clampPage, PAGE_SIZES, pageSizeOf } from "@/lib/table-pages";
 import { defaultColumnWidth } from "@/lib/column-widths";
@@ -145,6 +145,7 @@ import {
   Fragment,
   lazy,
   Suspense,
+  type CSSProperties,
   type ReactNode,
   useCallback,
   useMemo,
@@ -1174,13 +1175,15 @@ function DatabaseViewBody({
   // (wider on touch screens: --selection-column). On phones the selection
   // column scrolls away, the first frozen column is at most about 40 % of the
   // table wide (lib/pinned-column.ts, #98) and further ones scroll
-  // (.sticky-col-more, app/globals.css).
+  // (.sticky-col-more, app/globals.css). Where each sticks is a custom
+  // property (--sticky-left), not `left` itself: on phones the further ones
+  // are positioned without an offset (a stuck header moved them sideways).
   const frozenCount = frozenColumns.length;
   const stickyCell = (field: Field, index: number) =>
     index < frozenCount
       ? {
           className: `sticky-col ${index ? "sticky-col-more" : "sticky-col-lead"}${index === frozenCount - 1 ? " sticky-col-end" : ""}`,
-          style: { left: frozenLefts[index] },
+          style: { "--sticky-left": stickyLeft(frozenLefts[index]) } as CSSProperties,
         }
       : { className: "", style: undefined };
   const formulaFields = fields.some((f) => f.id === fieldDraft.id)

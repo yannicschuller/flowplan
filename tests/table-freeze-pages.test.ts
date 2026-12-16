@@ -11,7 +11,7 @@ import { join } from "node:path";
 import type { Field, Identity, View } from "../lib/types";
 import { frozenFirst, frozenIds, toggleFrozen } from "../lib/frozen-columns";
 import { clampPage, pageCount, pageRange, pageSizeOf } from "../lib/table-pages";
-import { pinnedColumnLefts, tableWidth } from "../lib/pinned-column";
+import { pinnedColumnLefts, stickyLeft, tableWidth } from "../lib/pinned-column";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-table-freeze-pages-"));
 const { run, id } = await import("../lib/db");
@@ -63,6 +63,8 @@ test("frozen columns stick next to each other; only the first is capped on phone
     "calc(var(--pinned-column-left, var(--selection-column, 76px)) + min(280px, var(--pinned-column-max, 280px)) + 120px)",
   ]);
   assert.deepEqual(pinnedColumnLefts([200, 100], false), [0, "calc(min(200px, var(--pinned-column-max, 200px)))"]);
+  // Written as --sticky-left: a length, also for the first column of a read-only table.
+  assert.deepEqual(pinnedColumnLefts([200, 100], false).map(stickyLeft), ["0px", "calc(min(200px, var(--pinned-column-max, 200px)))"]);
   // Nothing frozen: no column is capped.
   assert.equal(tableWidth([280, 180], false, false), "calc(460px)");
   assert.equal(tableWidth([280, 180], false), "calc(180px + min(280px, var(--pinned-column-max, 280px)))");

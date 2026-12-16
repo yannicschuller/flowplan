@@ -54,3 +54,8 @@ export function pinnedColumnLefts(widths: number[], editable: boolean): (string 
     return `calc(${parts.join(" + ")})`;
   });
 }
+
+/** An offset of pinnedColumnLefts as a CSS length (for --sticky-left). */
+export function stickyLeft(left: string | number): string {
+  return typeof left === "number" ? `${left}px` : left;
+}
