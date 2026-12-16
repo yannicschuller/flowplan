@@ -36,8 +36,10 @@ test("a calculation's result is copied with the button at the end of its row; th
   await expect(row).toContainText("y² − 16y + 64");
   const copy = menu.getByRole("menuitem", { name: "Ergebnis kopieren" });
   await expect(copy).toHaveCount(1);
-  // Measured once the opening animation (a scale) has ended.
-  await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  // Measured once the opening animation (a scale) has ended. Only animations
+  // on the document's clock: the menu also has a scroll-driven one that
+  // moves it with the text (lib/scroll-follow.ts) and never finishes.
+  await menu.evaluate((el) => Promise.all(el.getAnimations().filter((a) => a.timeline === document.timeline).map((a) => a.finished)));
   const box = (await copy.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(phone ? 44 : 32);
   expect(box.height).toBeGreaterThanOrEqual(phone ? 44 : 32);

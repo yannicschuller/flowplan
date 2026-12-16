@@ -351,6 +351,12 @@ export type View = {
   sidePanel?: import("./side-panel").SidePanelPlace;
   // Table: cells wrap to show their whole content (#638); unset is one line.
   wrapCells?: boolean;
+  // Table: the frozen columns, kept at the left (#1172, lib/frozen-columns.ts);
+  // unset freezes the first visible column, [] none.
+  frozenFields?: string[];
+  // Table: pages of this many records instead of loading while scrolling
+  // (#1173, lib/table-pages.ts); unset is scrolling.
+  pageSize?: 20 | 50 | 100 | 200;
   // Table: a mark in the title cell of records with content (#1096,
   // "Inhaltshinweis anzeigen"); unset is on, false turns it off.
   contentMark?: boolean;

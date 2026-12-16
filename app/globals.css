@@ -3577,9 +3577,18 @@ tr:hover .row-open,
   min-width: 35px;
 }
 .data-table tfoot td {
+  height: auto;
   border: 0;
   padding: 0;
   cursor: auto;
+}
+/* Touch screens keep a finger's height per footer line (#1174): the touch
+   areas of "Neue Zeile" and the calculations reach out of them to 44 px
+   (app/mobile-ux.css), inside the cell that would clip them. */
+@media (pointer: coarse) {
+  .data-table tfoot td {
+    height: 44px;
+  }
 }
 .new-record {
   width: 100%;
@@ -3589,35 +3598,96 @@ tr:hover .row-open,
   padding: 10px 12px;
 }
 /* Below the table the hover is only as wide as the label (#606); the board's
-   "+ New" keeps the column's width. */
+   "+ New" keeps the column's width. The footer is compact (#1174): "Neue
+   Zeile" (and the pages) in one line, the count and the calculations in
+   one more, each below its column. */
 .data-table tfoot .new-record {
   width: auto;
+  padding: 6px 12px;
+}
+.table-footer-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
 }
 .record-count {
-  display: block;
+  flex: none;
+  padding-inline: 12px 4px;
   color: var(--muted);
   font-size: 11px;
-  margin-top: 18px;
+  white-space: nowrap;
 }
 .column-calculations td {
-  vertical-align: top;
-  border-top: 1px solid var(--border);
+  /* The line above the calculations and a pixel of background below them
+     are the cells' own (#1174): a collapsed border between the footer's two
+     lines put them half a pixel off whole pixels, and moved up over the
+     rows (a stuck footer) a hairline of the rows below showed under them.
+     Shadows on frozen cells add --foot-lines to their own. */
+  --foot-lines: inset 0 1px 0 var(--border), 0 1px 0 var(--bg);
+  vertical-align: middle;
+  border-top: 0;
+  box-shadow: var(--foot-lines);
   padding: 0 !important;
+  white-space: nowrap;
+}
+.column-calculation-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 .column-calculation {
   max-width: 100%;
-  min-height: 32px;
-  margin: 6px 4px;
-  padding: 6px 8px;
+  min-width: 0;
+  min-height: 26px;
+  margin: 1px 2px;
+  padding: 3px 8px;
   text-align: left;
   font-size: 11px;
   color: var(--muted);
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+/* One line, cut short with an ellipsis; the button itself does not clip
+   (its touch area reaches out of it, app/mobile-ux.css). */
+.column-calculation > :not(.sr-only) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .column-calculation:hover {
   background: var(--hover);
   color: var(--text);
+}
+/* "Berechnen" where nothing is calculated: on pointing at the footer (or
+   with the keyboard); touch screens show it all the time. */
+@media (hover: hover) {
+  .column-calculation-empty:not(:focus-visible) {
+    opacity: 0;
+  }
+  .column-calculations:hover .column-calculation-empty {
+    opacity: 1;
+  }
+}
+/* The pages of a table (#1173): right in the footer's line. */
+.table-pager {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding-inline-end: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.table-pager .icon-button {
+  width: 26px;
+  height: 26px;
+}
+.table-pager-range {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+.table-pager[aria-busy] .table-pager-range {
+  opacity: 0.6;
 }
 .column-calculation strong {
   font-weight: 500;
@@ -13711,6 +13781,18 @@ details[data-heading] > summary {
   width: 260px;
   max-width: calc(100vw - 16px);
   max-height: min(70dvh, 520px);
+}
+/* Placed by script (components/block-menu.tsx); it moves with the document
+   while it scrolls (#1187, lib/scroll-follow.ts). */
+.block-menu {
+  position: fixed;
+  left: var(--float-x, -9999px);
+  top: var(--float-y, 0px);
+}
+/* A level opened below its entry (#253) scrolls in the room left there
+   (over .dropdown's own limit). */
+.block-menu.block-menu-flyout[style*="--float-max-height"] {
+  max-height: var(--float-max-height);
 }
 .block-menu-items {
   display: grid;
@@ -25176,6 +25258,12 @@ h3 .block-reactions {
 /* Text menu (components/text-menu.tsx): after selecting or on right click. */
 .text-menu {
   position: fixed;
+  left: var(--float-x, -9999px);
+  top: var(--float-y, 0px);
+  /* Its natural width wherever it is placed (a containing block narrower
+     than the menu would wrap it), never wider than the screen. */
+  width: max-content;
+  max-width: calc(100vw - 16px);
   z-index: 80;
   display: flex;
   flex-direction: column;
@@ -25211,6 +25299,11 @@ h3 .block-reactions {
 .text-menu.context.touch.below {
   transform-origin: top center;
 }
+/* Hidden while its selection is out of view (#1186). */
+.text-menu[data-out] {
+  visibility: hidden;
+}
+
 .text-menu-reactions,
 .text-menu-format {
   display: flex;
@@ -36203,12 +36296,37 @@ td.ai-filled {
   margin: 8px 0 4px;
   font-size: var(--text-md);
 }
-/* Pinned first column: the selection cell and the title stay while the
-   table scrolls sideways; a shadow marks the edge once it has scrolled. */
+/* Pinned (frozen) columns: the selection cell and the frozen columns – the
+   title unless the view freezes others (#1172) – stay while the table
+   scrolls sideways; a shadow marks the edge of the last one once it has
+   scrolled. A frozen cell being edited lies above its neighbours, so its
+   editor's list is not covered by the frozen cells of the next rows. */
 .configurable-table .sticky-col {
   position: sticky;
+  left: var(--sticky-left, 0px);
   z-index: 2;
   background: var(--bg);
+}
+.configurable-table td.sticky-col:focus-within {
+  z-index: 3;
+}
+/* Between two frozen columns (#1172) the line is the left one's own: a
+   collapsed border stays where the table drew it and scrolls away, and the
+   gap it leaves between the stuck cells showed what scrolled under them
+   (a coloured sliver of a Status pill). */
+.configurable-table tbody td:is(.sticky-col-lead, .sticky-col-more):not(.sticky-col-end) {
+  border-right: 0;
+  box-shadow: inset -1px 0 0 var(--border);
+}
+.configurable-table tbody tr.order-drop-before > td:is(.sticky-col-lead, .sticky-col-more):not(.sticky-col-end) {
+  box-shadow:
+    inset 0 3px var(--blue),
+    inset -1px 0 0 var(--border);
+}
+.configurable-table tbody tr.order-drop-after > td:is(.sticky-col-lead, .sticky-col-more):not(.sticky-col-end) {
+  box-shadow:
+    inset 0 -3px var(--blue),
+    inset -1px 0 0 var(--border);
 }
 .configurable-table thead .sticky-col {
   z-index: 3;
@@ -36223,7 +36341,8 @@ td.ai-filled {
 .data-table-scroll.scrolled-x .sticky-col-end {
   box-shadow:
     inset -1px 0 0 var(--border),
-    8px 0 12px -8px #00000040;
+    8px 0 12px -8px #00000040,
+    var(--foot-lines, 0 0 #0000);
 }
 /* Sticky header row (#287): while the table's top has scrolled past the
    top of its pane, the header cells move down with it (--sticky-head-y,
@@ -36276,6 +36395,11 @@ td.ai-filled {
   box-shadow:
     inset 0 1px 0 var(--border),
     0 -6px 8px -6px #00000030;
+}
+/* The calculations below frozen columns stay with them (#1174). */
+.configurable-table tfoot[data-stuck] td.sticky-col {
+  position: sticky;
+  z-index: 4;
 }
 /* A row reached with the keyboard scrolls into view above the stuck footer. */
 .configurable-table tbody tr {
@@ -36340,10 +36464,29 @@ td.ai-filled {
   .configurable-table thead[data-stuck] .selection-cell.sticky-col {
     position: relative;
   }
-  .configurable-table td.sticky-col-end,
-  .configurable-table th.sticky-col-end {
+  .configurable-table td.sticky-col-lead,
+  .configurable-table th.sticky-col-lead {
     min-width: 0;
     max-width: var(--pinned-column-max);
+  }
+  /* Further frozen columns (#1172) scroll: two or more pinned columns left
+     no room for the rest; the first one keeps the edge's shadow. */
+  .configurable-table .sticky-col-more {
+    position: static;
+    left: auto;
+  }
+  .configurable-table :is(thead[data-stuck], tfoot[data-stuck]) .sticky-col-more {
+    position: relative;
+  }
+  .data-table-scroll.scrolled-x .configurable-table td.sticky-col-lead,
+  .data-table-scroll.scrolled-x .configurable-table th.sticky-col-lead {
+    box-shadow:
+      inset -1px 0 0 var(--border),
+      8px 0 12px -8px #00000040,
+      var(--foot-lines, 0 0 #0000);
+  }
+  .data-table-scroll.scrolled-x .sticky-col-more.sticky-col-end {
+    box-shadow: var(--foot-lines, none);
   }
 }
 /* Very narrow screens (below 380 px): nothing stays pinned – even 40 %
@@ -36352,14 +36495,18 @@ td.ai-filled {
 @media (max-width: 379.98px) {
   .configurable-table .sticky-col {
     position: static;
+    left: auto;
   }
   .configurable-table thead[data-stuck] .sticky-col {
     position: relative;
   }
-  .data-table-scroll.scrolled-x .sticky-col-end {
-    box-shadow: none;
+  .data-table-scroll.scrolled-x .configurable-table :is(td, th):is(.sticky-col-end, .sticky-col-lead) {
+    box-shadow: var(--foot-lines, none);
   }
-  .data-table-scroll.scrolled-x .configurable-table thead[data-stuck] th.sticky-col-end {
+  .data-table-scroll.scrolled-x .configurable-table tbody td.sticky-col-lead:not(.sticky-col-end) {
+    box-shadow: inset -1px 0 0 var(--border);
+  }
+  .data-table-scroll.scrolled-x .configurable-table thead[data-stuck] th:is(.sticky-col-end, .sticky-col-lead) {
     box-shadow:
       inset 0 -1px 0 var(--border),
       inset 0 1px 0 var(--border),
@@ -41960,6 +42107,13 @@ label.ws-search input {
   --hole-left: 0px;
   --hole-right: 0px;
 }
+/* The panels move together with the page while it scrolls (#1189): a
+   window-sized frame that holds them (it is moved, so it is their frame). */
+.ink-shield-panels {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
 .ink-shield-panel {
   position: fixed;
   pointer-events: auto;
@@ -41971,17 +42125,19 @@ label.ws-search input {
   overscroll-behavior: contain;
   background: color-mix(in srgb, var(--text) 5%, transparent);
 }
+/* Top and bottom reach far past the window: moved with the page they
+   still cover it up to the hole. */
 .ink-shield-panel.is-top {
-  top: 0;
+  bottom: calc(100% - var(--hole-top));
   left: 0;
   right: 0;
-  height: var(--hole-top);
+  height: 400vh;
 }
 .ink-shield-panel.is-bottom {
   top: var(--hole-bottom);
   left: 0;
   right: 0;
-  bottom: 0;
+  height: 400vh;
 }
 .ink-shield-panel.is-left,
 .ink-shield-panel.is-right {

@@ -11,6 +11,7 @@ import { loadEmojiEntries, type EmojiEntry } from "@/lib/emoji-data";
 import { exactEmoji, rankEmojis, readEmojiRecents, readEmojiTone, rememberEmoji } from "@/lib/emoji-rank";
 import type { EmojiTrigger } from "@/lib/emoji-trigger";
 import { placeAtCaret } from "@/lib/caret-popover";
+import { followScroll, stopFollowing } from "@/lib/scroll-follow";
 import { popoverArea } from "./slash-menu";
 import type { EmojiSuggestController } from "./emoji-suggest";
 
@@ -108,7 +109,13 @@ export default function EmojiSuggestMenu({
     const place = placeAtCaret(caret, el.offsetHeight, popoverArea(el), { max: 120 });
     el.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - el.offsetWidth - 8))}px`;
     el.style.top = `${place.top}px`;
+    // From there it moves with the text while the page scrolls (#1189).
+    followScroll(el, view.dom);
   });
+  useLayoutEffect(() => {
+    const el = box.current;
+    return () => stopFollowing(el);
+  }, [items.length]);
   if (!items.length) return null;
   const selected = items[chosen];
   return createPortal(

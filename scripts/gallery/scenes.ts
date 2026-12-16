@@ -1734,6 +1734,33 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Print QR labels");
     },
   },
+  // A database's PDF templates (#1206): list, Typst source, preview.
+  {
+    id: "database-pdf-templates",
+    group: "Databases",
+    title: "PDF templates",
+    covers: ["components/pdf-template-editor.tsx"],
+    path: dbPath,
+    steps: async (page) => {
+      await button(page, "Export").click();
+      await menu(page).getByRole("menuitem", { name: "PDF templates …", exact: true }).click();
+      await waitDialog(page, "PDF templates");
+      // The preview of the starter template with sample data.
+      await page.locator(".pdf-template-page").first().waitFor({ timeout: 20_000 }).catch(() => {});
+    },
+  },
+  // "Download PDF" of a view's records with the template choice (#1205, #1206).
+  {
+    id: "database-pdf-download",
+    group: "Databases",
+    title: "Download PDF (view)",
+    path: dbPath,
+    steps: async (page) => {
+      await button(page, "Export").click();
+      await menu(page).getByRole("menuitem", { name: "PDF (current view)", exact: true }).click();
+      await waitDialog(page, "Download PDF");
+    },
+  },
   // The chart view's settings in two groups, Data and Appearance.
   {
     id: "database-chart-settings",
@@ -2459,6 +2486,34 @@ const databaseScenes: Scene[] = [
         await ctx.command({ action: "row.create", pageId: db, cells });
       await ctx.open(`#page=${db}`);
       await page.locator(".data-table.wrap-cells tbody tr").nth(2).waitFor();
+    },
+  },
+  // Several frozen columns (#1172) and pages (#1173) of a wide table with
+  // its compact footer (#1174), scrolled sideways by the Status column: it
+  // has gone under the frozen ones, Amount comes right after them.
+  {
+    id: "database-table-frozen-pages",
+    group: "Databases",
+    title: "Table with frozen columns and pages",
+    covers: ["components/table-pager.tsx"],
+    steps: async (page, ctx) => {
+      await frozenTable(page, ctx);
+      await page.locator(".data-table-scroll").evaluate((el) => {
+        el.scrollLeft = el.querySelector("th[data-field-id=status]")?.getBoundingClientRect().width ?? 180;
+      });
+      await page.waitForTimeout(200);
+    },
+  },
+  {
+    id: "database-column-freeze-menu",
+    group: "Databases",
+    title: "Column header menu with “Freeze column”",
+    devices: ["desktop"],
+    covers: ["components/column-header-menu.tsx"],
+    steps: async (page, ctx) => {
+      await frozenTable(page, ctx);
+      await page.locator(".configurable-table th[data-field-id=status]").click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Freeze column" }).waitFor();
     },
   },
   {
@@ -3779,6 +3834,55 @@ const mobileScenes: Scene[] = [
   },
 ];
 
+// An order overview with ticket, order number and customer frozen, in pages
+// of 20 (#1172, #1173); phones see the table, not cards.
+async function frozenTable(page: Page, ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Orders" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  const title = database.fields[0].id as string;
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { ...database.fields[0], name: "Ticket" },
+      { id: "order", name: "Order no.", type: "text" },
+      { id: "customer", name: "Customer", type: "text" },
+      { id: "status", name: "Status", type: "select", options: ["New", "Shipped", "Returned"], optionColors: { New: "blue", Shipped: "green", Returned: "orange" } },
+      { id: "amount", name: "Amount", type: "number" },
+      { id: "city", name: "City", type: "text" },
+      { id: "phone", name: "Phone", type: "text" },
+      { id: "notes", name: "Notes", type: "text" },
+    ],
+    views: [
+      {
+        id: "table",
+        name: "All orders",
+        type: "table",
+        filters: [],
+        sorts: [],
+        default: true,
+        frozenFields: [title, "order", "customer"],
+        pageSize: 20,
+        calculations: { amount: "sum" },
+        columnWidths: { [title]: 120, order: 120, customer: 170 },
+      },
+    ],
+  });
+  const cities = ["Berlin", "Hamburg", "Munich", "Cologne", "Leipzig"];
+  const people = ["Anna Becker", "Jonas Weber", "Mia Schulz", "Lukas Fischer", "Lea Wagner", "Paul Hoffmann"];
+  for (let i = 1; i <= 45; i++)
+    await ctx.command({
+      action: "row.create",
+      pageId: db,
+      cells: { [title]: `T-${4100 + i}`, order: `A-${20260 + i * 7}`, customer: people[i % people.length], status: ["New", "Shipped", "Returned"][i % 3], amount: 40 + ((i * 37) % 260), city: cities[i % cities.length], phone: `+49 30 ${1000 + i * 13}`, notes: i % 4 ? "" : "Call back after delivery" },
+    });
+  // Before the app loads (the page is still about:blank here, where
+  // localStorage throws and the scene ended with an empty screenshot).
+  if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
+  await ctx.open(`#page=${db}`);
+  await page.locator(".table-pager").waitFor();
+}
 // A task database of its own for the phone scenes (#992), opened as cards.
 async function phoneDatabase(page: Page, ctx: SceneContext, view: Record<string, unknown> = {}) {
   const db = await ctx.fixture({ kind: "database", title: "Launch plan" });

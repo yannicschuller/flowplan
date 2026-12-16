@@ -22,6 +22,10 @@ export type RowWindowInfo = {
   query: string;
   // Every record of the database, not a window (a view that needs them all).
   all: boolean;
+  // A table in pages (#1173): where the page starts and its size; unset,
+  // a window from the top that grows while scrolling.
+  offset?: number;
+  size?: number;
   total: number;
   summaries?: Record<string, unknown>;
   cursor: string;

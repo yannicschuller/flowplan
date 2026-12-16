@@ -87,7 +87,7 @@ Details: [Instanz umziehen](/move-instance).
 | Variable | Standard | Bedeutung |
 | --- | --- | --- |
 | `PUBLIC_PAGES_URL` | *leer* | Optional: eine zweite Adresse für öffentliche Seiten, z. B. `https://share.example.org` – veröffentlichte Seiten, Links aus dem Reiter **Links**, öffentliche Formulare und **Inhalt melden**. `APP_URL` bleibt die Adresse der App. |
-| `APP_ALIASES` | *leer* | Optional: weitere Adressen, unter denen die ganze App erreichbar ist, durch Kommas getrennt, z. B. `https://team-a.example.org,https://team-b.example.org` – für [Domain-Profile](/workspace-appearance#branding-der-instanz). Änderungen nimmt Flowplan von dort nur an, wenn sie an genau diese Adresse gehen; Passkeys und SSO funktionieren nur an `APP_URL`, Links in E-Mails führen zu `APP_URL`. {since=0.14.4} |
+| `APP_ALIASES` | *leer* | Optional: weitere Adressen, unter denen die ganze App erreichbar ist, durch Kommas getrennt, z. B. `https://team-a.example.org,https://team-b.example.org` – für [Domain-Profile](/workspace-appearance#branding-der-instanz). Änderungen nimmt Flowplan von dort nur an, wenn sie an genau diese Adresse gehen; Passkeys und SSO funktionieren nur an `APP_URL`, Links in E-Mails führen zu `APP_URL`. {since=0.15.0} |
 
 Stellt jemand eine Phishing-Seite auf eine öffentliche Seite, sperren Browser und Filter den Host, auf dem sie liegt. Mit einer eigenen Adresse für öffentliche Seiten ist das dieser Host – nicht die App, in der sich deine Leute anmelden. Beide Adressen erreichen denselben Container; Flowplan unterscheidet sie am Hostnamen. Ist sie gesetzt:
 

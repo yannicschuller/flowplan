@@ -68,7 +68,7 @@ Was ein Chip übernimmt, verschwindet aus dem Titel. Ein **×** am Chip lässt d
 | Schlagwort | `#kunde` | Option einer Mehrfachauswahl (zuerst „Tags“), wenn es sie gibt |
 | Überschrift | `#routinen`, `#morgen-routine` | in eine Seite oder ein Journal: ans Ende des Abschnitts dieser Überschrift (**Unter: Routinen**), Groß-/Kleinschreibung und Akzente egal, Leerzeichen als `-`; sonst Text {since=0.14.3} |
 | Person | `@anna` | Personen-Eigenschaft (zuerst „Zuständig“) – Vorname, Name ohne Leerzeichen oder E-Mail-Name, wenn genau eine Person passt |
-| Erinnerung | `!`, `!30m`, `!1h`, `!1d` | Erinnerung zur Fälligkeit einer Aufgabe oder so lange vorher {since=0.14.3}; in eine Datenbank auch ohne „Als Aufgabe“ an der Datumseigenschaft, wie **Erinnerung (Start)** im Eintrag {since=0.14.4} |
+| Erinnerung | `!`, `!30m`, `!1h`, `!1d` | Erinnerung zur Fälligkeit einer Aufgabe oder so lange vorher {since=0.14.3}; in eine Datenbank auch ohne „Als Aufgabe“ an der Datumseigenschaft, wie **Erinnerung (Start)** im Eintrag {since=0.15.0} |
 | Priorität | `!hoch`, `!dringend`, `!niedrig` · `!high`, `!urgent`, `!low` · `!haute`, `!basse` · `!1`–`!4`, `!!!`, `!!` | Option einer Auswahl „Priorität“ (oder mit Prioritäts-Optionen) |
 | Verknüpfter Eintrag | `>094 - Højkant`, `>Højkant`, `>Projekt: 094 - Højkant` | ein Eintrag einer Relation, den du lesen darfst {since=0.13.0} |
 

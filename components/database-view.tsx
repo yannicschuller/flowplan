@@ -12,7 +12,9 @@ import { safeCollisionPadding } from "./safe-area";
 import { serverMessage } from "@/lib/server-message";
 import { setPageModeOverride } from "@/lib/read-mode";
 import { useOpenMode } from "@/lib/page-mode-client";
-import { pinnedColumnLeft, pinnedColumnWidth, SELECTION_COLUMN, tableWidth } from "@/lib/pinned-column";
+import { pinnedColumnLefts, pinnedColumnWidth, SELECTION_COLUMN, stickyLeft, tableWidth } from "@/lib/pinned-column";
+import { frozenFirst, frozenIds, toggleFrozen } from "@/lib/frozen-columns";
+import { clampPage, PAGE_SIZES, pageSizeOf } from "@/lib/table-pages";
 import { defaultColumnWidth } from "@/lib/column-widths";
 import { formulaHref, isLinkField, LINK_FORMAT, linkIconHref, linkIconOffered, showsLinkIcon, type LinkFieldType } from "@/lib/cell-links";
 import { isEmptyValue } from "@/lib/empty-value";
@@ -143,6 +145,7 @@ import {
   Fragment,
   lazy,
   Suspense,
+  type CSSProperties,
   type ReactNode,
   useCallback,
   useMemo,
@@ -216,6 +219,7 @@ import { CellPopover } from "./cell-popover";
 import { InlineCellEditor } from "./inline-cell-editor";
 import { useTableScrollWidth } from "./table-scroll-width";
 import { useStickyTableFoot } from "./sticky-table-foot";
+import { TablePager } from "./table-pager";
 import { isMultiPerson, personIds, recordsWithSeveralPeople } from "@/lib/person-values";
 import { FieldAccessEditor, FieldLock } from "./field-access-editor";
 import { FieldDefaultEditor } from "./field-default-editor";
@@ -270,6 +274,7 @@ import {
   ArrowsDownUp,
   MagnifyingGlass,
   Repeat,
+  PushPin,
 } from "@phosphor-icons/react";
 import { RecordShareDialog } from "./record-share-dialog";
 import { RecordSubPages } from "./record-sub-pages";
@@ -336,6 +341,8 @@ const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: f
 // "Titel mit KI vorschlagen" for a record (#805), below its title.
 const AiTitleSuggest = dynamic(() => loadView(() => import("./ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 const QrLabelsDialog = dynamic(() => loadView(() => import("./qr-labels")), { ssr: false });
+// The database's PDF templates (#1206), loaded when opened.
+const PdfTemplateEditor = dynamic(() => loadView(() => import("./pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor }))), { ssr: false });
 import { cellText, computedCells, createQueryCache, queryRows } from "@/lib/database";
 import { useAppliedSearch } from "./use-applied-search";
 import { parseTitleInput, titleDisplayText, titleEditText, titleMode, titlePlaceholder } from "@/lib/title-input";
@@ -367,7 +374,10 @@ import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
 import { useRowWindow, type RowsUpdate } from "./row-window";
 import type { RowWindowInfo } from "./page-rows";
-import { downloadExport } from "./export-download";
+import { downloadExport, downloadPdf } from "./export-download";
+import { requestPrint } from "./print-dialog";
+import { exportName } from "@/lib/export-name";
+import { PDF_MAX_RECORDS } from "@/lib/print-options";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 // The options of a select in the property settings, with their colours
@@ -907,6 +917,7 @@ function DatabaseViewBody({
   // selection), or the view's when none are given (#448).
   const [recordQr, setRecordQr] = useState<{ id: string; title: string } | null>(null);
   const [qrLabels, setQrLabels] = useState<{ rowIds: string[] | null } | null>(null);
+  const [pdfTemplates, setPdfTemplates] = useState(false);
   // "Vorlage anwenden" on an existing record (components/apply-template.tsx);
   // a template opened for editing (its draft record and the template).
   const [applyTo, setApplyTo] = useState<string | null>(null);
@@ -1096,7 +1107,10 @@ function DatabaseViewBody({
     }),
     // The title stays shown (#710), also in views stored with it hidden.
     hiddenFields = viewHiddenFields(view, fields),
-    visibleFields = orderedFields.filter((f) => !hiddenFields.includes(f.id));
+    shownFields = orderedFields.filter((f) => !hiddenFields.includes(f.id)),
+    // A table's frozen columns (#1172, lib/frozen-columns.ts): first, in order.
+    frozenColumns = view.type === "table" ? frozenIds(view, shownFields.map((f) => f.id)) : [],
+    visibleFields = frozenFirst(shownFields, frozenColumns);
   // How records open: as chosen in the right-click menu ("In der Mitte /
   // Daneben / Ganz öffnen", #859) or in the open record's head, until it
   // closes; else the person's "Seiten öffnen" (lib/page-open-pref.ts) – its
@@ -1155,15 +1169,22 @@ function DatabaseViewBody({
   // layout says, never on phones or in the side panel; the record's width
   // decides the rest (watchRecordWidth, app/globals.css).
   const [sideFolded, setSideFolded] = useSideColumnFolded(page.id);
-  // The first column (and the selection cell before it) stays in place while
-  // the table scrolls sideways.
-  // Next to the selection column (wider on touch screens: --selection-column);
-  // on phones the selection column scrolls away and the pinned column is at
-  // most about 40 % of the table wide (lib/pinned-column.ts, #98).
-  const stickyOffset = pinnedColumnLeft(editable);
+  // The frozen columns (the first one unless the view chose others, #1172)
+  // and the selection cell before them stay in place while the table scrolls
+  // sideways, each right of the ones before it, next to the selection column
+  // (wider on touch screens: --selection-column). On phones the selection
+  // column scrolls away, the first frozen column is at most about 40 % of the
+  // table wide (lib/pinned-column.ts, #98) and further ones scroll
+  // (.sticky-col-more, app/globals.css). Where each sticks is a custom
+  // property (--sticky-left), not `left` itself: on phones the further ones
+  // are positioned without an offset (a stuck header moved them sideways).
+  const frozenCount = frozenColumns.length;
   const stickyCell = (field: Field, index: number) =>
-    index === 0
-      ? { className: "sticky-col sticky-col-end", style: { left: stickyOffset } }
+    index < frozenCount
+      ? {
+          className: `sticky-col ${index ? "sticky-col-more" : "sticky-col-lead"}${index === frozenCount - 1 ? " sticky-col-end" : ""}`,
+          style: { "--sticky-left": stickyLeft(frozenLefts[index]) } as CSSProperties,
+        }
       : { className: "", style: undefined };
   const formulaFields = fields.some((f) => f.id === fieldDraft.id)
     ? fields.map((f) => (f.id === fieldDraft.id ? fieldDraft : f))
@@ -1217,6 +1238,12 @@ function DatabaseViewBody({
       : view.columnWidths?.[field.id] ||
           // A date column as wide as its format needs (#523).
           defaultColumnWidth(field, field.id === fields[0].id);
+  }
+  const frozenLefts = pinnedColumnLefts(visibleFields.slice(0, frozenCount).map(columnWidth), editable);
+  // "Spalte fixieren / Fixierung lösen" (#1172): stored with the order the
+  // table then shows.
+  function freezeColumn(id: string) {
+    void updateView(toggleFrozen(view, id, shownFields.map((f) => f.id), orderedFields.map((f) => f.id)));
   }
   // "Fit width to content" (#796): measured in the rows on screen, saved
   // like a drag.
@@ -1333,6 +1360,21 @@ function DatabaseViewBody({
     hasRelativeFilters(effectiveFilterGroup(view)) ||
       hasClockFormulas(fields, data.relatedSchemas),
   );
+  // Databases on phones (#992, components/database-phone.tsx): a table view
+  // of the database opened as the page shows its records as cards, unless
+  // "Tabelle" was chosen for it on this device. Desktop: never.
+  const phoneLayout = useMedia(PHONE_MEDIA);
+  const [phoneTables, setPhoneTable] = usePhoneTables();
+  const phoneTableView = phoneLayout && view.type === "table" && routeNavigation && !compact && !record;
+  const phoneCards = phoneTableView && !showsPhoneTable(phoneTables, view.id);
+  // "Seiten" (#1173): the table (not grouped, not the phone's cards) in
+  // pages; back to the first one whenever what it shows changes – the view,
+  // the search, filters, sorting or the page size.
+  const pageSize = phoneCards || groupingField(fields, view) ? null : pageSizeOf(view);
+  const [pageState, setPageState] = useState({ key: "", page: 0 });
+  const pageKey = JSON.stringify([view.id, appliedQuery, view.filters, view.filterGroup, view.sorts, view.tree, pageSize]);
+  const pageIndex = pageState.key === pageKey ? pageState.page : 0;
+  const goToPage = (next: number) => setPageState({ key: pageKey, page: Math.max(0, next) });
   // A large database (#383): the table and list views show windows loaded
   // from the server; the other views (and grouped ones) every record
   // (components/row-window.ts).
@@ -1348,10 +1390,11 @@ function DatabaseViewBody({
     loaded: data.rows.length,
     rowId,
     onRows,
+    page: pageSize ? { offset: pageIndex * pageSize, size: pageSize } : null,
   });
   // Drawn in steps of ROW_STEP; a window is drawn whole (the next one
-  // loads on scrolling).
-  const rowLimit = paging.window ? Number.MAX_SAFE_INTEGER : rowSteps;
+  // loads on scrolling), a page too.
+  const rowLimit = paging.window || pageSize ? Number.MAX_SAFE_INTEGER : rowSteps;
   const shown = useMemo(
     () =>
       !paging.ready ? [] : queryRows(
@@ -1369,6 +1412,21 @@ function DatabaseViewBody({
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
+  // The page shown (#1173): kept inside the pages there are (records went
+  // away); a window holds exactly its page, else it is cut from the rest.
+  const pageNow = pageSize ? clampPage(pageIndex, shownCount, pageSize) : 0;
+  useEffect(() => {
+    if (pageSize && pageNow !== pageIndex && paging.ready) setPageState({ key: pageKey, page: pageNow });
+  }, [pageSize, pageNow, pageIndex, pageKey, paging.ready]);
+  function onPage<T>(list: T[]): T[] {
+    return !pageSize || paging.window ? list : list.slice(pageNow * pageSize, (pageNow + 1) * pageSize);
+  }
+  // Another page: its first rows in view (the footer sticks to the bottom).
+  function turnPage(next: number) {
+    goToPage(next);
+    const table = boardRef.current?.querySelector("table.configurable-table");
+    if (table && table.getBoundingClientRect().top < 0) table.scrollIntoView({ block: "start" });
+  }
   // How the event settings' preview names people, related records and sprints (#844).
   const eventLabels = useMemo(
     () => ({
@@ -1966,13 +2024,6 @@ function DatabaseViewBody({
   );
   const subCollapsed = (group: string, subgroup: string) =>
     collapsed(subgroupCollapseKey(group, subgroup));
-  // Databases on phones (#992, components/database-phone.tsx): a table view
-  // of the database opened as the page shows its records as cards, unless
-  // "Tabelle" was chosen for it on this device. Desktop: never.
-  const phoneLayout = useMedia(PHONE_MEDIA);
-  const [phoneTables, setPhoneTable] = usePhoneTables();
-  const phoneTableView = phoneLayout && view.type === "table" && routeNavigation && !compact && !record;
-  const phoneCards = phoneTableView && !showsPhoneTable(phoneTables, view.id);
   // A view's menu: at the pointer, on phones as a sheet. A finger held on
   // a tab opens it too (touch screens send no right-click).
   const openViewMenu = (id: string, at: { x: number; y: number }) => viewEditable && setViewMenu({ ...at, id, sheet: phoneLayout });
@@ -4965,6 +5016,29 @@ function DatabaseViewBody({
             title={page.title}
             onError={onError}
             onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
+            // A PDF file from the server (#1205): the selected records, else
+            // the view's – in the order shown when every record is loaded
+            // (also grouped), else filtered, sorted and searched on the server.
+            selected={selection.size}
+            onPdfTemplates={editable && data.sourceVersion === undefined && data.role !== "viewer" ? () => setPdfTemplates(true) : undefined}
+            onPdf={
+              data.sourceVersion === undefined
+                ? () => {
+                    const shownIds = viewOrder(selection.size ? selection : undefined).map((r) => r.id);
+                    const target = selection.size
+                      ? { pageId: page.id, rowIds: data.rowsPaged ? [...selection.keys()] : shownIds }
+                      : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
+                        ? { pageId: page.id, rowIds: shownIds }
+                        : { pageId: page.id, viewId: view.id, query: appliedQuery };
+                    requestPrint({
+                      kind: "book",
+                      download: true,
+                      templates: { workspaceId: page.workspace_id, databaseId: page.id },
+                      run: (options, templateId) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId),
+                    });
+                  }
+                : undefined
+            }
             // The records' content as a column (#1096): read by the server
             // with the reader's rights – not in an embedded view, whose
             // views the source database does not have.
@@ -5479,7 +5553,7 @@ function DatabaseViewBody({
               // The selection column is wider on touch screens
               // (--selection-column, app/mobile-ux.css); the pinned first
               // column narrower on phones (lib/pinned-column.ts).
-              width: tableWidth(visibleFields.map(columnWidth), editable),
+              width: tableWidth(visibleFields.map(columnWidth), editable, frozenCount > 0),
             }}
           >
             <colgroup>
@@ -5488,7 +5562,7 @@ function DatabaseViewBody({
                 <col
                   key={f.id}
                   style={{
-                    width: index === 0 ? pinnedColumnWidth(columnWidth(f)) : columnWidth(f),
+                    width: index === 0 && frozenCount ? pinnedColumnWidth(columnWidth(f)) : columnWidth(f),
                   }}
                 />
               ))}
@@ -5601,7 +5675,7 @@ function DatabaseViewBody({
                             e.currentTarget.closest("th")?.getBoundingClientRect().width || 0,
                           );
                           const startWidth =
-                            index === 0 && shown >= 80
+                            index === 0 && frozenCount && shown >= 80
                               ? Math.min(columnWidth(f), shown)
                               : columnWidth(f);
                           setResize({
@@ -5717,10 +5791,10 @@ function DatabaseViewBody({
             ) : (
               <tbody>
                 {treeParent
-                  ? treeOrder(shown, treeParent, treeCollapsed)
+                  ? onPage(treeOrder(shown, treeParent, treeCollapsed))
                       .slice(0, rowLimit)
                       .map((x) => tableRow(x.row, undefined, { depth: x.depth, children: x.children }))
-                  : shown.slice(0, rowLimit).map((r) => tableRow(r))}
+                  : onPage(shown).slice(0, rowLimit).map((r) => tableRow(r))}
                 {shown.length > rowLimit && (
                   <MoreRows
                     table
@@ -5730,7 +5804,7 @@ function DatabaseViewBody({
                     onMore={() => setRowLimit((l) => l + ROW_STEP)}
                   />
                 )}
-                {paging.window && shownCount > data.rows.length && (
+                {paging.window && !pageSize && shownCount > data.rows.length && (
                   <MoreRows
                     table
                     auto
@@ -5742,26 +5816,28 @@ function DatabaseViewBody({
               </tbody>
             )}
 
+            {/* The footer (#1174): "Neue Zeile" (and the pages, #1173) in one
+                line, the count and the calculations in one more, below their
+                columns. */}
             <tfoot>
-              <tr className="table-footer-row">
-                <td colSpan={visibleFields.length + (editable ? 2 : 0)}>
-                  <div className="table-footer-bar">
-                    {editable && (
-                      <button className="new-record" onClick={() => createRow()}>
-                        <Plus size={15} />
-                        {t("Neue Zeile", "New row")}
-                      </button>
-                    )}
-                    {/* With no records the empty state below says so (#606). */}
-                    {shown.length > 0 && (
-                      <span className="record-count">{shownCount} {t("Einträge", "records")}</span>
-                    )}
-                  </div>
-                </td>
-              </tr>
+              {(editable || (pageSize && shownCount > 0)) && (
+                <tr className="table-footer-row">
+                  <td colSpan={visibleFields.length + (editable ? 2 : 0)}>
+                    <div className="table-footer-bar">
+                      {editable && (
+                        <button className="new-record" onClick={() => createRow()}>
+                          <Plus size={15} />
+                          {t("Neue Zeile", "New row")}
+                        </button>
+                      )}
+                      {!!pageSize && shownCount > 0 && <TablePager page={pageNow} size={pageSize} total={shownCount} busy={paging.busy} onPage={turnPage} />}
+                    </div>
+                  </td>
+                </tr>
+              )}
               <tr className="table-count column-calculations">
-                {editable && <td />}
-                {visibleFields.map((f) => {
+                {editable && <td className="selection-cell sticky-col" style={{ left: 0 }} />}
+                {visibleFields.map((f, index) => {
                   // A window: over every record of the view, from the server.
                   const summary = paging.window
                     ? ((paging.summaries?.[f.id] as ReturnType<typeof columnSummary> | undefined) ?? null)
@@ -5771,33 +5847,43 @@ function DatabaseViewBody({
                         calculationFor(view.calculations, f.id),
                       );
                   return (
-                    <td key={f.id}>
-                      <button
-                        className="column-calculation"
-                        disabled={schemaBusy}
-                        onClick={() =>
-                          setCalculationEdit({
-                            field: f,
-                            viewId: view.id,
-                            version: data.database.version,
-                            choice: calculationFor(view.calculations, f.id),
-                          })
-                        }
-                      >
-                        {summary ? (
-                          <>
-                            <span>{f.name}: </span>
-                            <strong>{summaryText(summary, f, t)}</strong>
-                          </>
-                        ) : (
-                          // The name says which column: "Status: Berechnen"
-                          // – it contains the visible text (WCAG 2.5.3).
-                          <>
-                            <span className="sr-only">{f.name}: </span>
-                            <span>{t("Berechnen", "Calculate")}</span>
-                          </>
+                    <td key={f.id} className={stickyCell(f, index).className || undefined} style={stickyCell(f, index).style}>
+                      <div className="column-calculation-cell">
+                        {/* The count below the first column; with pages the
+                            pager says it. With no records the empty state
+                            below says so (#606). */}
+                        {index === 0 && !pageSize && shown.length > 0 && (
+                          <span className="record-count">{shownCount.toLocaleString(LOCALE_TAG)} {t("Einträge", "records")}</span>
                         )}
-                      </button>
+                        <button
+                          className={`column-calculation${summary ? "" : " column-calculation-empty"}`}
+                          title={summary ? `${f.name}: ${summaryText(summary, f, t)}` : undefined}
+                          disabled={schemaBusy}
+                          onClick={() =>
+                            setCalculationEdit({
+                              field: f,
+                              viewId: view.id,
+                              version: data.database.version,
+                              choice: calculationFor(view.calculations, f.id),
+                            })
+                          }
+                        >
+                          {summary ? (
+                            // Below its column the name is only read out.
+                            <>
+                              <span className="sr-only">{f.name}: </span>
+                              <strong>{summaryText(summary, f, t)}</strong>
+                            </>
+                          ) : (
+                            // The name says which column: "Status: Berechnen"
+                            // – it contains the visible text (WCAG 2.5.3).
+                            <>
+                              <span className="sr-only">{f.name}: </span>
+                              <span>{t("Berechnen", "Calculate")}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </td>
                   );
                 })}
@@ -6830,6 +6916,24 @@ function DatabaseViewBody({
                       />
                     )}
                     {view.type === "table" && (
+                      // "Seiten" (#1173): pages instead of loading while scrolling.
+                      <SettingsRow label={t("Seiten", "Pages")}>
+                        <Select
+                          aria-label={t("Seiten", "Pages")}
+                          disabled={!viewEditable}
+                          value={String(view.pageSize || "")}
+                          onChange={(e) => updateView({ pageSize: (Number(e.target.value) || undefined) as View["pageSize"] })}
+                        >
+                          <option value="">{t("Beim Scrollen laden", "Load while scrolling")}</option>
+                          {PAGE_SIZES.map((n) => (
+                            <option key={n} value={n}>
+                              {t(`${n} Einträge pro Seite`, `${n} records per page`)}
+                            </option>
+                          ))}
+                        </Select>
+                      </SettingsRow>
+                    )}
+                    {view.type === "table" && (
                       // #1096: on unless turned off.
                       <SettingsToggle
                         label={t("Inhaltshinweis anzeigen", "Show content mark")}
@@ -7070,6 +7174,20 @@ function DatabaseViewBody({
                             }}
                           >
                             <PencilSimple size={15} aria-hidden="true" />
+                          </button>
+                        )}
+                        {view.type === "table" && !hiddenFields.includes(f.id) && (
+                          // "Spalte fixieren" (#1172): kept at the left.
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={t(`${f.name} fixieren`, `Freeze ${f.name}`)}
+                            aria-pressed={frozenColumns.includes(f.id)}
+                            title={frozenColumns.includes(f.id) ? t("Fixierung lösen", "Unfreeze column") : t("Spalte fixieren", "Freeze column")}
+                            disabled={!viewEditable}
+                            onClick={() => freezeColumn(f.id)}
+                          >
+                            {frozenColumns.includes(f.id) ? <PushPin size={15} weight="fill" aria-hidden="true" /> : <PushPin size={15} aria-hidden="true" />}
                           </button>
                         )}
                         {view.type === "table" && (
@@ -9135,6 +9253,8 @@ function DatabaseViewBody({
                 onSort={(direction) => void updateView({ sorts: sortByColumn(view.sorts, f.id, direction) })}
                 onHide={() => void updateView({ hiddenFields: [...hiddenFields, f.id] })}
                 onFit={(all) => void fitColumns(all ? visibleFields.map((x) => x.id) : [f.id])}
+                frozen={frozenColumns.includes(f.id)}
+                onFreeze={() => freezeColumn(f.id)}
                 onClose={() => setHeaderMenu(null)}
               />
             </Suspense>
@@ -9179,6 +9299,14 @@ function DatabaseViewBody({
           rowId={recordQr.id}
           title={recordQr.title}
           onClose={() => setRecordQr(null)}
+        />
+      )}
+      {pdfTemplates && (
+        <PdfTemplateEditor
+          workspaceId={page.workspace_id}
+          databaseId={page.id}
+          records={viewOrder().slice(0, 50).map((r) => ({ id: r.id, title: cellText(r.cells[fields[0]?.id || "title"]) }))}
+          onClose={() => setPdfTemplates(false)}
         />
       )}
       {qrLabels && (
