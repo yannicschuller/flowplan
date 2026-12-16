@@ -8,7 +8,7 @@
 // modules/platform/db.ts catch what a forgotten code path might still try.
 import { z } from "zod";
 import { and, asc, count as countRows, eq, gt, inArray, lte, sql } from "drizzle-orm";
-import { all, audit, one, nowText, lockMembership } from "@/modules/platform/db";
+import { all, audit, one, nowText, lockFor, lockMembership } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { e2eeIdentitiesTable } from "@/modules/auth/db-schema/e2ee-identities";
 import { e2eeSnapshotsTable } from "@/modules/auth/db-schema/e2ee-snapshots";
@@ -220,6 +220,10 @@ async function requireIdentity(userId: string) {
 async function heldVersions(spaceId: string, userId: string) {
   return (await myKeys(spaceId, userId)).map((r) => r.key_version);
 }
+// Removing a member and merging accounts (modules/auth/account-merge.ts) take
+// turns before they count who still holds a space's current key: neither
+// drops the last copy.
+export const lockKeyHolders = () => lockFor("e2ee:key-holders");
 async function holders(spaceId: string, version: number) {
   return (await orm.select({ user_id: sk.user_id }).from(sk).where(and(eq(sk.space_id, spaceId), eq(sk.key_version, version)))).map((r) => r.user_id);
 }
@@ -467,10 +471,15 @@ export async function e2eeCommand(user: Identity, action: string, b: Parameters<
     // (e2ee.rotate, done right away by the remover's browser).
     case "e2ee.member.remove": {
       const data = z.object({ spaceId: uuid, userId: uuid }).parse(b);
+      // First: owner and key version as left by a merge that held the lock.
+      await lockKeyHolders();
       const space = await requireEncryptedSpace(user, data.spaceId);
       if (data.userId !== user.id && !(await canManageSpace(user, space)))
         throw new HttpError(403, "Nur Bereichs- oder Arbeitsbereichseigentümer dürfen Mitglieder entfernen.");
       if (data.userId === space.owner_id) throw new HttpError(409, "Die Eigentümerin oder der Eigentümer des Bereichs bleibt Mitglied.");
+      const current = await holders(space.id, space.key_version!);
+      if (current.includes(data.userId) && current.every((uid) => uid === data.userId))
+        throw new HttpError(409, "Nur diese Person hat den Schlüssel des Bereichs – ohne sie ließe er sich nie mehr öffnen.");
       const g = grantsTable;
       await orm.delete(g).where(and(eq(g.resource_id, space.id), eq(g.user_id, data.userId), eq(g.group_id, "")));
       await orm.delete(sk).where(and(eq(sk.space_id, space.id), eq(sk.user_id, data.userId)));

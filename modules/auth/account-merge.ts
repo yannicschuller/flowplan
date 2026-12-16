@@ -38,6 +38,7 @@ import { userTotpTable } from "@/modules/auth/db-schema/user-totp";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-guests";
 import { HttpError } from "@/modules/platform/http-error";
+import { lockKeyHolders } from "./e2ee-server";
 import { securityEvent } from "./security-events";
 import { openSecret, sealSecret } from "@/modules/platform/secret-box";
 import { userAiKeyAad } from "@/modules/platform/sealed-values";
@@ -519,6 +520,28 @@ async function mergeMemberships(from: string, to: string) {
   }
 }
 
+// End-to-end encryption: a space key is sealed for one account (its id is
+// in the key's context, modules/auth/e2ee.ts spaceKeyContext), so the source's
+// keys open for nobody else and go with it; the target is shared the space
+// again by another holder. A space only the source holds the current key of
+// could never be opened again: the merge is refused. Merges and member
+// removals take turns (lockKeyHolders), so two of them cannot each count the
+// other's account as the remaining holder.
+async function refuseLastKeyHolder(from: string) {
+  await lockKeyHolders();
+  // Kept raw: a correlated NOT EXISTS over the same table.
+  const lost = await one<{ name: string }>(
+    "SELECT s.name FROM spaces s JOIN e2ee_space_keys k ON k.space_id=s.id AND k.key_version=s.key_version AND k.user_id=? WHERE s.encrypted=1 AND NOT EXISTS(SELECT 1 FROM e2ee_space_keys o WHERE o.space_id=s.id AND o.key_version=s.key_version AND o.user_id<>?) LIMIT 1",
+    from,
+    from,
+  );
+  if (lost)
+    throw new HttpError(
+      409,
+      `Nur das zusammenzuführende Konto hat den Schlüssel des verschlüsselten Bereichs „${lost.name}“. Gib den Bereich zuerst dem Zielkonto frei, sonst ließe er sich nie mehr öffnen.`,
+    );
+}
+
 // One row per account: the source's moves only into an empty place.
 async function mergeSingles(from: string, to: string) {
   // Kept raw: the table is a parameter (a list of names below too).
@@ -632,6 +655,7 @@ export async function mergeAccounts(admin: Identity, sourceId: string, targetId:
   const preview = await mergePreview(admin, sourceId, targetId);
   const from = sourceId,
     to = targetId;
+  await refuseLastKeyHolder(from);
   await mergeMemberships(from, to);
   await mergeSingles(from, to);
   const publish = await mergeContent(from, to, hooks);
