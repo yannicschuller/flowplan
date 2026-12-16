@@ -851,6 +851,8 @@ export type View = {
   recordOpen?: "center" | "side" | "full";
   sidePanel?: "beside" | "over";
   wrapCells?: boolean;
+  frozenFields?: string[];
+  pageSize?: 20 | 50 | 100 | 200;
   contentMark?: boolean;
   tintColumns?: boolean;
   phoneFields?: string[];
@@ -4657,6 +4659,8 @@ export type CommandDatabaseUpdate = {
     recordOpen?: "center" | "side" | "full";
     sidePanel?: "beside" | "over";
     wrapCells?: boolean;
+    frozenFields?: string[];
+    pageSize?: 20 | 50 | 100 | 200;
     contentMark?: boolean;
     tintColumns?: boolean;
     phoneFields?: string[];
@@ -7213,7 +7217,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/pages/${encodeURIComponent(pageId)}/import-markdown`, { form, idempotent: true }, options);
   }
 
-  /** Records of a database view, in windows — Since 0.14.1. The records a view shows – its filters, sorts and saved order and the search `q` applied on the server, exactly as the view does – from `offset`, at most `limit` (up to 1,000) at a time, slim as with `GET /api/pages/{pageId}?rows=slim` (computed properties such as formulas and rollups are not sent: compute them or read them through `getPage`). `total` counts every record of the view. The first window of a table view also carries `summaries`: the footer's calculations over every record of the view. `all=1` gives every record you may see (no view needed); `select=ids` the IDs and versions of the view's records (at most 501 – one more than a bulk change takes); `row` that one record (if you may see it); `format=csv` the view's records as CSV, with the columns `columns` (property IDs, comma-separated; hidden properties are left out). Records and properties hidden from you are never part of any answer. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/rows) */
+  /** Records of a database view, in windows — Since 0.14.1. The records a view shows – its filters, sorts and saved order and the search `q` applied on the server, exactly as the view does – from `offset`, at most `limit` (up to 1,000) at a time, slim as with `GET /api/pages/{pageId}?rows=slim` (computed properties such as formulas and rollups are not sent: compute them or read them through `getPage`). `total` counts every record of the view. The first window of a table view also carries `summaries`: the footer's calculations over every record of the view (a table view with `pageSize`, since 0.14.4: every window). `all=1` gives every record you may see (no view needed); `select=ids` the IDs and versions of the view's records (at most 501 – one more than a bulk change takes); `row` that one record (if you may see it); `format=csv` the view's records as CSV, with the columns `columns` (property IDs, comma-separated; hidden properties are left out). Records and properties hidden from you are never part of any answer. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/rows) */
   async listRows(pageId: string, query?: { view?: string; q?: string; offset?: number; limit?: number; all?: "1"; select?: "ids"; row?: string; format?: "csv"; columns?: string }, options?: RequestOptions): Promise<{
     total: number;
     offset?: number;

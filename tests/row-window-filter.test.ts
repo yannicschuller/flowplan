@@ -62,17 +62,35 @@ test("a window loaded for other filters, sorts or footer is not the view's", () 
   const cursor = "12.abcdefghijklmnop";
   const loaded = { viewId: "all", query: "", all: false, total: COUNT, cursor, spec, version: 4 };
   const want = { viewId: "all", query: "", all: false, spec, version: 4 };
-  assert.deepEqual(windowState(loaded, want, cursor), { current: true, fresh: true });
+  assert.deepEqual(windowState(loaded, want, cursor), { sameView: true, current: true, usable: true, fresh: true });
   // The filter changed: the window is not shown, the view loads its result.
-  assert.deepEqual(windowState(loaded, { ...want, spec: windowSpec(filtered) }, cursor), { current: false, fresh: false });
+  assert.deepEqual(windowState(loaded, { ...want, spec: windowSpec(filtered) }, cursor), { sameView: false, current: false, usable: false, fresh: false });
   // The database's new version (the view stored): loaded anew, shown meanwhile.
-  assert.deepEqual(windowState(loaded, { ...want, version: 5 }, cursor), { current: true, fresh: false });
+  assert.deepEqual(windowState(loaded, { ...want, version: 5 }, cursor), { sameView: true, current: true, usable: true, fresh: false });
   // The records changed: as before.
-  assert.deepEqual(windowState(loaded, want, "13.abcdefghijklmnop"), { current: true, fresh: false });
+  assert.deepEqual(windowState(loaded, want, "13.abcdefghijklmnop"), { sameView: true, current: true, usable: true, fresh: false });
   // Every record (the other views): the filter is the browser's.
   const every = { viewId: "", query: "", all: true, total: COUNT, cursor, spec: "", version: 0 };
-  assert.deepEqual(windowState(every, { viewId: "", query: "", all: true, spec: "", version: 0 }, cursor), { current: true, fresh: true });
+  assert.deepEqual(windowState(every, { viewId: "", query: "", all: true, spec: "", version: 0 }, cursor), { sameView: true, current: true, usable: true, fresh: true });
   // A window kept from before this version (no print): loaded anew.
   const { spec: _s, version: _v, ...old } = loaded;
   assert.equal(windowState(old, want, cursor).current, false);
+});
+
+test("a table in pages: another page of the view stays shown, a page for other filters never", () => {
+  const cursor = "12.abcdefghijklmnop";
+  const spec = windowSpec(base);
+  const want = { viewId: "all", query: "", all: false, spec, version: 4, offset: 50, size: 50 };
+  const loaded = { ...want, total: COUNT, cursor };
+  assert.deepEqual(windowState(loaded, want, cursor), { sameView: true, current: true, usable: true, fresh: true });
+  // The next page: loaded, the one shown stays until it arrives.
+  assert.deepEqual(windowState(loaded, { ...want, offset: 100 }, cursor), { sameView: true, current: false, usable: true, fresh: false });
+  // The filter changed: no page of the old result is shown, not even this one.
+  for (const offset of [50, 0]) assert.deepEqual(windowState(loaded, { ...want, spec: windowSpec(filtered), offset }, cursor), { sameView: false, current: false, usable: false, fresh: false });
+  // The view stored anew: the same page loaded again, shown meanwhile.
+  assert.deepEqual(windowState(loaded, { ...want, version: 5 }, cursor), { sameView: true, current: true, usable: true, fresh: false });
+  // A growing window is not a page, nor the other way round.
+  const { offset: _o, size: _z, ...window } = want;
+  assert.equal(windowState({ ...window, total: COUNT, cursor }, want, cursor).current, false);
+  assert.equal(windowState(loaded, window, cursor).usable, false);
 });

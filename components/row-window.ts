@@ -4,9 +4,9 @@
 // view loads them itself into the page's data –
 //   - the table and list views (not grouped): a window of what the view
 //     shows, filtered, sorted and searched on the server; scrolling loads
-//     the next one. The number of records, the footer's calculations,
-//     "select all" and the CSV export come from the server, for every
-//     record of the view.
+//     the next one; a table in pages (#1173) exactly its page. The number
+//     of records, the footer's calculations, "select all" and the CSV
+//     export come from the server, for every record of the view.
 //   - every other view (board, calendar, timeline, gallery, chart, feed,
 //     grouped tables and lists …): every record, slim, once; later only
 //     what changed (the page's delta, lib/row-delta.ts).
@@ -67,6 +67,7 @@ export function useRowWindow({
   loaded,
   rowId,
   onRows,
+  page,
 }: {
   pageId: string;
   // The page's answer had no records (rowsPaged); without onRows the view
@@ -89,6 +90,8 @@ export function useRowWindow({
   // The open record: loaded on its own when it is not in the window.
   rowId: string | null;
   onRows?: (update: RowsUpdate) => void;
+  // A table in pages (#1173): the page to load instead of a growing window.
+  page?: { offset: number; size: number } | null;
 }) {
   const active = paged && !!onRows;
   const [search, setSearch] = useState(query);
@@ -96,9 +99,18 @@ export function useRowWindow({
     const timer = setTimeout(() => setSearch(query), query ? QUERY_PAUSE_MS : 0);
     return () => clearTimeout(timer);
   }, [query]);
-  const want: WindowWant = { viewId: all ? "" : viewId, query: all ? "" : search, all, spec: all ? "" : spec, version: all ? 0 : version };
-  // Up to date: loaded for this view since the page's records last changed.
-  const { current, fresh } = windowState(info, want, cursor);
+  const onePage = !all && page ? page : null;
+  const want: WindowWant = {
+    viewId: all ? "" : viewId,
+    query: all ? "" : search,
+    all,
+    spec: all ? "" : spec,
+    version: all ? 0 : version,
+    ...(onePage ? { offset: onePage.offset, size: onePage.size } : {}),
+  };
+  // Up to date: loaded for this view (and page) since the page's records
+  // last changed; another page of the same view stays until it arrives.
+  const { sameView, current, usable, fresh } = windowState(info, want, cursor);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
@@ -123,9 +135,10 @@ export function useRowWindow({
   );
   useEffect(() => {
     if (!active || fresh) return;
-    // The view changed: loaded once the server has it.
-    if (settling && !current) return;
-    const key = `${cursor}|${want.viewId}|${want.query}|${want.all}|${want.spec}|${want.version}`;
+    // The view changed: loaded once the server has it (another page of
+    // the same view need not wait).
+    if (settling && !sameView) return;
+    const key = `${cursor}|${want.viewId}|${want.query}|${want.all}|${want.spec}|${want.version}|${want.offset ?? ""}|${want.size ?? ""}`;
     if (asked.current === key) return;
     asked.current = key;
     const run = ++generation.current;
@@ -146,6 +159,11 @@ export function useRowWindow({
         }
         const answer = await api<Answer>(windowUrl(pageId, { all: true }));
         return () => ({ rows: expandRows(answer.rows, pageId, role), info: { ...want, total: answer.total, cursor: answer.cursor } });
+      }
+      // A page: exactly its records (#1173).
+      if (want.offset !== undefined) {
+        const answer = await api<Answer>(windowUrl(pageId, { view: want.viewId, query: want.query, offset: want.offset, limit: want.size }));
+        return () => ({ rows: expandRows(answer.rows, pageId, role), info: { ...want, total: answer.total, cursor: answer.cursor, ...(answer.summaries ? { summaries: answer.summaries } : {}) } });
       }
       // A window: as many records as were shown (a refresh), else the first.
       const keep = again ? Math.min(REFRESH_MAX, Math.max(WINDOW_STEP, loadedRef.current)) : WINDOW_STEP;
@@ -175,14 +193,14 @@ export function useRowWindow({
       });
     // `want` is spelled out in the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, fresh, cursor, pageId, want.viewId, want.query, want.all, want.spec, want.version, current, settling, role]);
+  }, [active, fresh, cursor, pageId, want.viewId, want.query, want.all, want.spec, want.version, want.offset, want.size, current, sameView, settling, role]);
   // The next window, appended (records already there are not repeated).
   const more = useRef(false);
   const loadMore = useCallback(async () => {
     const shown = infoRef.current;
     // Never more of a window loaded for other filters or sorts: the next one
-    // is of the view's new result, from its start.
-    if (!active || !shown || shown.all || more.current || loadedRef.current >= shown.total || (shown.spec ?? "") !== specRef.current) return;
+    // is of the view's new result, from its start. A page never grows.
+    if (!active || !shown || shown.all || shown.offset !== undefined || more.current || loadedRef.current >= shown.total || (shown.spec ?? "") !== specRef.current) return;
     more.current = true;
     try {
       const answer = await api<Answer>(windowUrl(pageId, { view: shown.viewId, query: shown.query, offset: loadedRef.current, limit: WINDOW_STEP }));
@@ -223,11 +241,11 @@ export function useRowWindow({
     active,
     // The view shows a window (not every record).
     window: active && !all,
-    ready: !active || current,
+    ready: !active || usable,
     busy,
     failed,
-    total: active && current ? info!.total : null,
-    summaries: active && current && !all ? info!.summaries : undefined,
+    total: active && usable ? info!.total : null,
+    summaries: active && usable && !all ? info!.summaries : undefined,
     loadMore,
     selectAll,
     csvUrl,

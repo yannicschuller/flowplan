@@ -22,6 +22,10 @@ export type RowWindowInfo = {
   query: string;
   // Every record of the database, not a window (a view that needs them all).
   all: boolean;
+  // A table in pages (#1173): where the page starts and its size; unset,
+  // a window from the top that grows while scrolling.
+  offset?: number;
+  size?: number;
   total: number;
   summaries?: Record<string, unknown>;
   cursor: string;
@@ -45,14 +49,19 @@ export function windowSpec(view: Pick<View, "type" | "filters" | "filterGroup" |
   }
   return `${text.length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
 }
-export type WindowWant = { viewId: string; query: string; all: boolean; spec: string; version: number };
-// Whether the loaded records are the view's (`current`: shown as they are)
-// and up to date (`fresh`: nothing to load anew) – for the records'
-// cursor and the database's version now.
+// `offset`/`size`: the page of a table in pages (#1173), unset for a window.
+export type WindowWant = { viewId: string; query: string; all: boolean; spec: string; version: number; offset?: number; size?: number };
+// Whether the loaded records are of the view as it is (`sameView`: its
+// filters, sorts and search), exactly what it asks for (`current`: the
+// same page too), shown meanwhile (`usable`: another page of the same view
+// stays until the new one arrives) and up to date (`fresh`: nothing to load
+// anew) – for the records' cursor and the database's version now.
 export function windowState(info: RowWindowInfo | undefined, want: WindowWant, cursor: string | undefined) {
-  const current = !!info && info.viewId === want.viewId && info.query === want.query && info.all === want.all && (info.spec ?? "") === want.spec;
+  const sameView = !!info && info.viewId === want.viewId && info.query === want.query && info.all === want.all && (info.spec ?? "") === want.spec;
+  const current = sameView && info!.offset === want.offset && info!.size === want.size;
+  const usable = current || (sameView && want.offset !== undefined);
   const fresh = current && printOf(info!.cursor) === printOf(cursor) && seqOf(info!.cursor) >= seqOf(cursor) && (info!.version ?? 0) >= want.version;
-  return { current, fresh };
+  return { sameView, current, usable, fresh };
 }
 const seqOf = (cursor: string | undefined) => Number(/^(\d+)\./.exec(cursor || "")?.[1] ?? -1);
 // What the person may see (the cursor's print, lib/row-delta.ts).
