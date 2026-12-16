@@ -16,12 +16,12 @@ const fields: Field[] = [
   { id: "title", name: "Bestellung", type: "text" },
   { id: "customer", name: "Kunde", type: "text" },
   { id: "amount", name: "Betrag", type: "number" },
-] as Field[];
-const base: View = { id: "all", name: "Alle", type: "table", filters: [], sorts: [] } as unknown as View;
+];
+const base: View = { id: "all", name: "Alle", type: "table", filters: [], sorts: [] };
 const filtered: View = {
   ...base,
   filterGroup: { kind: "group", join: "and", rules: [{ kind: "condition", field: "customer", op: "contains", value: "Müller" }] },
-} as View;
+};
 
 // 65,000 orders; every 186th for a "Müller" (350 of them), one of them
 // among the first 200 – the first window.
@@ -31,8 +31,12 @@ const records: Row[] = Array.from({ length: COUNT }, (_, i) => ({
   page_id: "p",
   position: i,
   version: 1,
+  created_at: "",
+  updated_at: "",
+  created_by: "",
+  updated_by: "",
   cells: { title: `Bestellung ${i}`, customer: i % 186 === 50 ? `Hans Müller ${i}` : `Kunde ${i}`, amount: i % 100 },
-})) as unknown as Row[];
+}));
 const WINDOW = 200;
 
 test("a window filtered in the browser shows a fraction of the view's records", () => {
@@ -50,12 +54,13 @@ test("a window loaded for other filters, sorts or footer is not the view's", () 
   assert.equal(windowSpec({ ...base }), spec, "the same view, the same print");
   assert.notEqual(windowSpec(filtered), spec, "a filter");
   assert.notEqual(windowSpec({ ...filtered, filterGroup: { ...filtered.filterGroup!, rules: [{ kind: "condition", field: "customer", op: "contains", value: "Meier" }] } }), windowSpec(filtered), "another value");
-  assert.notEqual(windowSpec({ ...base, filters: [{ field: "amount", op: "gt", value: "5" }] } as View), spec, "a simple filter");
+  assert.notEqual(windowSpec({ ...base, filters: [{ field: "amount", op: "gt", value: "5" }] }), spec, "a simple filter");
   assert.notEqual(windowSpec({ ...base, sorts: [{ field: "amount", direction: "desc" }] }), spec, "a sort");
   assert.notEqual(windowSpec({ ...base, rowOrder: records.slice(0, 5000).map((r) => r.id) }), spec, "a manual order");
-  assert.notEqual(windowSpec({ ...base, calculations: { amount: "average" } } as View), spec, "the footer");
+  assert.notEqual(windowSpec({ ...base, calculations: { amount: "average" } }), spec, "the footer");
   // What the server does not read: no new window.
-  assert.equal(windowSpec({ ...base, name: "Umbenannt", fieldOrder: ["amount", "title"] } as View), spec);
+  const renamed: View = { ...base, name: "Umbenannt", fieldOrder: ["amount", "title"] };
+  assert.equal(windowSpec(renamed), spec);
   // A manual order of every record still gives a short print.
   assert.ok(windowSpec({ ...base, rowOrder: records.map((r) => r.id) }).length < 40);
 

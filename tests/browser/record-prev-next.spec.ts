@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Issue #1200: an open record steps to the record before or after it in
 // the view's order – its sort and filter – with the arrows at its top and
@@ -11,7 +12,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page, tag: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -47,7 +48,6 @@ async function setup(page: Page, tag: string) {
 
 test("an open record steps through the view's order and goes back to the page it came from", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The desktop arrows; phones have their own pager (database-phone.spec.ts).");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const tag = `${Date.now()}`;

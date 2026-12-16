@@ -89669,6 +89669,140 @@
         "modules/ui/desktop-settings.ts"
       ],
       "note": "Lint: the window is read through a typed declaration and the opener is checked with instanceof Function instead of casts and typeof."
+    },
+    {
+      "from": "modules/databases/cell-search.ts",
+      "names": [
+        "State",
+        "fieldKeys",
+        "COLUMN_TYPES",
+        "rowEntries",
+        "RESERVED",
+        "clean",
+        "readState",
+        "runtime",
+        "sync",
+        "currentKeys",
+        "indexedPages",
+        "searchCells",
+        "cellValues"
+      ],
+      "to": [
+        "modules/databases/cell-search.ts"
+      ],
+      "note": "Lint: stored state, cells, fields and entry names are parsed with zod (storedState, storedCells, storedFieldsSchema, z.array) instead of `as`; a record's column cell is read through columnOf() and its text through searchText() (no typeof, no unknown binding); the reserved characters are checked and replaced with string methods instead of control-character regexes; fieldKeys infers its return type."
+    },
+    {
+      "from": "modules/databases/ui/field-search.tsx",
+      "names": [
+        "FieldSearchEditor"
+      ],
+      "to": [
+        "modules/databases/ui/field-search.tsx"
+      ],
+      "note": "Lint: the switch toggle gets aria-checked, as field-required.tsx does."
+    },
+    {
+      "from": "modules/databases/ui/record-pager.tsx",
+      "names": [
+        "RecordPager"
+      ],
+      "to": [
+        "modules/databases/ui/record-pager.tsx"
+      ],
+      "note": "Lint: the keydown listener is useDocumentListener (an effect event reads the current callbacks) instead of a ref written during render and a raw useEffect."
+    },
+    {
+      "from": "modules/screens/ui/database-view.tsx",
+      "names": [
+        "DatabaseViewBody"
+      ],
+      "to": [
+        "modules/screens/ui/database-view.tsx"
+      ],
+      "note": "Lint: the record's last place in the view's order and the pending \"next\" after a window load are state set while rendering instead of refs; the step to the loaded next record runs in a frame useSubscription cancels; the searchIn label and the import's contents are added without an empty-object spread; the rows.import.match answer is parsed with the matchAnswer zod schema."
+    },
+    {
+      "from": "modules/ui/expand-viewer.ts",
+      "names": [
+        "imageViewOf",
+        "viewedContent"
+      ],
+      "to": [
+        "modules/ui/expand-viewer.ts"
+      ],
+      "note": "Lint: the return types are inferred instead of written as anonymous object types."
+    },
+    {
+      "from": "scripts/bench-database-search.ts",
+      "names": [
+        "ana",
+        "pid",
+        "fields",
+        "views",
+        "time",
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/bench-database-search.ts"
+      ],
+      "note": "Lint: the identity, fields and views are typed with annotations and satisfies, the created page's id is parsed with zod, and time() takes a function answering the found count instead of returning unknown."
+    },
+    {
+      "from": "tests/browser/database-quick-search.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-quick-search.spec.ts"
+      ],
+      "note": "Strict lint: commands take JsonValue data, the database id is parsed with zod, and the tests run in the default timeout instead of test.setTimeout(120_000)."
+    },
+    {
+      "from": "tests/browser/database-windows.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-windows.spec.ts"
+      ],
+      "note": "Strict lint: the seen cell texts live on a declared Window property instead of `as unknown as`; the slow window is held by a gate until the save answered and the cell shows the change, instead of a fixed 1500 ms delay."
+    },
+    {
+      "from": "tests/browser/record-prev-next.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-prev-next.spec.ts"
+      ],
+      "note": "Strict lint: commands take JsonValue data and the test runs in the default timeout instead of test.setTimeout(120_000)."
+    },
+    {
+      "from": "tests/cell-search.test.ts",
+      "names": [],
+      "to": [
+        "tests/cell-search.test.ts"
+      ],
+      "note": "Strict lint: identities, fields and views use satisfies or contextual types, stored fields parse with storedFieldsSchema, created ids with createdResult, cells are Row[\"cells\"], windows are narrowed with assert.ok(\"rows\" in answer), no empty-object spread."
+    },
+    {
+      "from": "tests/expand-viewer-view-1139.test.ts",
+      "names": [],
+      "to": [
+        "tests/expand-viewer-view-1139.test.ts"
+      ],
+      "note": "Strict lint: the DOM is installed with installDom (tests/helpers/dom-window.ts, now with HTMLImageElement, CustomEvent and DOMRect) instead of Object.assign on globalThis; images and the root are narrowed with instanceof, rects are real DOMRects."
+    },
+    {
+      "from": "tests/row-window-filter.test.ts",
+      "names": [],
+      "to": [
+        "tests/row-window-filter.test.ts"
+      ],
+      "note": "Strict lint: fields, views and records are complete typed values (records with created/updated columns) instead of `as` casts; the renamed view is a View variable."
+    },
+    {
+      "from": "tests/row-window-keep.test.ts",
+      "names": [],
+      "to": [
+        "tests/row-window-keep.test.ts"
+      ],
+      "note": "Strict lint: records are complete Rows, empty row lists are typed variables, cells are read without casts and rowsWindow is narrowed with `in`."
     }
   ]
 }

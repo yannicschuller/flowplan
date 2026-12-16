@@ -10,6 +10,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Field, Identity, View } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-bench-search-"));
 const ROWS = Number(process.argv[2] || 65_000);
@@ -21,10 +22,10 @@ const { searchWorkspace, drainSearchIndex } = await import("../modules/search/se
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ana", "ana@example.test");
-const ana = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const ana: Identity = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(ana.id, "Bench");
 const space = (await bootstrap(ana, wid)).spaces[0].id;
-const pid = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufträge", kind: "database" })) as { id: string }).id;
+const pid = z.object({ id: z.string() }).parse(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufträge", kind: "database" })).id;
 const fields = [
   { id: "title", name: "Kunde", type: "text" },
   { id: "order", name: "Auftragsnummer", type: "text" },
@@ -34,8 +35,8 @@ const fields = [
   { id: "date", name: "Datum", type: "date" },
   { id: "owner", name: "Zuständig", type: "person" },
   { id: "gross", name: "Brutto", type: "formula", formula: "Betrag * 1.19" },
-] as Field[];
-const views = [{ id: "all", name: "Alle", type: "table", filters: [], sorts: [] }] as unknown as View[];
+] satisfies Field[];
+const views = [{ id: "all", name: "Alle", type: "table", filters: [], sorts: [] }] satisfies View[];
 await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pid);
 const names = ["Müller", "Schmidt", "Schneider", "Fischer", "Weber", "Meyer", "Wagner", "Becker", "Schulz", "Hoffmann", "Koch", "Richter", "Klein", "Wolf", "Schröder"];
 const first = ["Anna", "Ben", "Clara", "David", "Eva", "Felix", "Greta", "Hannes", "Ida", "Jonas"];
@@ -66,15 +67,15 @@ for (let start = 0; start < ROWS; start += 5000)
   });
 console.log(`${ROWS} records written in ${Math.round(performance.now() - t)} ms`);
 
-async function time(label: string, fn: () => Promise<unknown>, times = 3) {
+// `fn` answers how many records it found.
+async function time(label: string, fn: () => Promise<number>, times = 3) {
   const ms: number[] = [];
-  let answer: unknown;
+  let total = 0;
   for (let i = 0; i < times; i++) {
     const s = performance.now();
-    answer = await fn();
+    total = await fn();
     ms.push(performance.now() - s);
   }
-  const total = (answer as { total?: number; length?: number }).total ?? (answer as unknown[]).length;
   console.log(`${label.padEnd(44)} ${ms.map((m) => `${Math.round(m)}`.padStart(6)).join(" ")} ms   (${total} found)`);
 }
 const order = `A-${100000 + Math.floor(ROWS * 0.9)}`;
@@ -82,10 +83,10 @@ const { syncCellSearch } = await import("../modules/databases/cell-search");
 t = performance.now();
 await syncCellSearch(pid);
 console.log(`cell index built in ${Math.round(performance.now() - t)} ms`);
-await time("view: no search (first window)", () => windowRows(ana, pid, { view: "all", offset: 0, limit: 200 }));
-for (const q of ["Zebrafink", "Müller", order, "Ber", "kö", "x"]) await time(`view: "${q}"`, () => windowRows(ana, pid, { view: "all", query: q, offset: 0, limit: 200 }));
+await time("view: no search (first window)", async () => (await windowRows(ana, pid, { view: "all", offset: 0, limit: 200 })).total);
+for (const q of ["Zebrafink", "Müller", order, "Ber", "kö", "x"]) await time(`view: "${q}"`, async () => (await windowRows(ana, pid, { view: "all", query: q, offset: 0, limit: 200 })).total);
 t = performance.now();
 await drainSearchIndex();
 console.log(`global index built in ${Math.round(performance.now() - t)} ms`);
-for (const q of ["Zebrafink", "Müller", order]) await time(`global: "${q}"`, () => searchWorkspace(ana, wid, q));
+for (const q of ["Zebrafink", "Müller", order]) await time(`global: "${q}"`, async () => (await searchWorkspace(ana, wid, q)).length);
 process.exit(0);

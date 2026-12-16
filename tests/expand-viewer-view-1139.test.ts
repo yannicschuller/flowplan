@@ -4,9 +4,9 @@
 // and the file's placement in the frame, the same as in the page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Window } from "happy-dom";
 import { fitView, imageItem, imageViewOf, viewedContent, viewAttributesOf } from "../modules/ui/expand-viewer";
 import { PLAIN_VIEW, viewPlacement } from "../modules/files/image-view";
+import { installDom } from "./helpers/dom-window";
 
 test("the view: from the attributes, else from the address's fragment", () => {
   assert.deepEqual(imageViewOf("/api/files/a", { rotate: "90", crop: null, flip: null }), {
@@ -75,17 +75,8 @@ test("the placement in the frame is the page's", () => {
   assert.equal(viewedContent(natural, view).placement.sx, -1);
 });
 
-test("a document's image opens with the view it has in the page", async () => {
-  const win = new Window({ url: "https://flowplan.test/" });
-  Object.assign(globalThis, {
-    window: win,
-    document: win.document,
-    HTMLElement: win.HTMLElement,
-    HTMLImageElement: win.HTMLImageElement,
-    Element: win.Element,
-    Node: win.Node,
-    CustomEvent: win.CustomEvent,
-  });
+test("a document's image opens with the view it has in the page", async (t) => {
+  installDom(t, ["HTMLImageElement", "CustomEvent", "DOMRect"]);
   const { collectExpandItems, expandableImage } = await import("../modules/ui/expand-items");
   const { showImageViews } = await import("../modules/files/image-view-dom");
   document.body.innerHTML = `
@@ -94,27 +85,33 @@ test("a document's image opens with the view it has in the page", async () => {
       <img id="p" src="/api/files/p" alt="">
       <img id="s" src="/api/files/s" alt="" data-crop="0,0,0.5,0.5">
     </div>`;
+  const imageById = (id: string) => {
+    const img = document.getElementById(id);
+    assert.ok(img instanceof HTMLImageElement, `image ${id}`);
+    return img;
+  };
   const size = (id: string, natural: [number, number], shown: [number, number]) => {
-    const img = document.getElementById(id) as unknown as HTMLImageElement;
+    const img = imageById(id);
     Object.defineProperty(img, "naturalWidth", { value: natural[0] });
     Object.defineProperty(img, "naturalHeight", { value: natural[1] });
     Object.defineProperty(img, "complete", { value: true });
-    img.getBoundingClientRect = () => ({ width: shown[0], height: shown[1] }) as DOMRect;
+    img.getBoundingClientRect = () => new DOMRect(0, 0, shown[0], shown[1]);
   };
   size("t", [4000, 3000], [300, 400]);
   size("p", [800, 600], [400, 300]);
   // 300 × 200 cut to 150 × 100 and shown at that size: nothing to gain.
   size("s", [300, 200], [150, 100]);
-  const root = document.querySelector(".document-editor") as HTMLElement;
+  const root = document.querySelector(".document-editor");
+  assert.ok(root instanceof HTMLElement);
   // Read-only pages box the images with a view (modules/documents/document-html.ts).
   showImageViews(root);
   for (const id of ["t", "s"]) {
     const box = document.getElementById(id)!.parentElement!;
     assert.ok(box.classList.contains("fp-view"));
-    box.getBoundingClientRect = () => (id === "t" ? { width: 300, height: 400 } : { width: 150, height: 100 }) as DOMRect;
+    box.getBoundingClientRect = () => (id === "t" ? new DOMRect(0, 0, 300, 400) : new DOMRect(0, 0, 150, 100));
   }
   assert.deepEqual(viewAttributesOf(document.getElementById("t")!), { crop: null, rotate: "90", flip: "h" });
-  assert.equal(expandableImage(document.getElementById("s") as unknown as HTMLImageElement), false, "a small crop at its natural size");
+  assert.equal(expandableImage(imageById("s")), false, "a small crop at its natural size");
   const { items } = collectExpandItems(root);
   assert.deepEqual(items, [
     { kind: "image", src: "/api/files/t", alt: "quer.jpg", title: "quer.jpg", view: { crop: null, rotate: 90, flipH: true, flipV: false } },

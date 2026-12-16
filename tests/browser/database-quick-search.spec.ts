@@ -4,7 +4,9 @@
 // from the server (#1170) – in all columns or in the one chosen; Escape
 // empties the field and keeps it, a second one folds it. On a phone the
 // search sheet has the same column choice.
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { searchView } from "./database-controls";
@@ -19,7 +21,7 @@ test.afterEach(() => {
 async function fixture(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -43,13 +45,12 @@ async function fixture(page: Page) {
     pageId: db.id,
     rows: Array.from({ length: 260 }, (_, i) => ({ title: `Kunde ${i}`, order: `B-${1000 + i}`, note: i === 7 ? "Rückruf zu B-1250" : "" })),
   });
-  return db.id as string;
+  return z.string().parse(db.id);
 }
 const tableRows = (page: Page) => page.locator(".data-table tbody tr:not(.more-rows-row)");
 
 test("the view's quick search: shortcut, one column or all, Escape", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The phone's search sheet is checked below.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // Windows from the server where the hook is there (the search over every
@@ -91,7 +92,6 @@ test("the view's quick search: shortcut, one column or all, Escape", async ({ pa
 
 test("the phone's search sheet has the column choice", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The phone's layout.");
-  test.setTimeout(120_000);
   const db = await fixture(page);
   await page.goto(`/#page=${db}`);
   await expect(page.locator(".phone-tool").first()).toBeVisible();

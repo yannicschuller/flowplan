@@ -12,6 +12,13 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openAdvancedFilter, searchView, viewTabs } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
+import { gate } from "./frame-signals";
+
+declare global {
+  interface Window {
+    seenCellTexts?: string[];
+  }
+}
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const dataDir = process.env.FLOWPLAN_DATA_DIR;
@@ -230,7 +237,7 @@ test("a change in a large database's table never shows the old value again", asy
   // Every value the cell shows from now on, also between two frames.
   await page.evaluate((rowId) => {
     const seen: string[] = [];
-    (window as unknown as { seen: string[] }).seen = seen;
+    window.seenCellTexts = seen;
     const note = () => {
       const td = document.querySelector(`.data-table tbody tr[data-row-id="${rowId}"] td:nth-child(3)`);
       const text = td?.querySelector("input") ? null : (td?.textContent ?? "").trim();
@@ -245,20 +252,26 @@ test("a change in a large database's table never shows the old value again", asy
   }, id);
   // A window takes a while in a really large database (a search over
   // 65,000 records): the next one answers only after the save is done.
+  const slowWindow = gate();
   await page.route(`**/api/pages/${db.id}/rows?*`, async (route) => {
-    await new Promise((done) => setTimeout(done, 1500));
+    await slowWindow.held;
     await route.continue();
   });
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/command") && r.request().postDataJSON()?.action === "row.update");
   const reloaded = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${db.id}/rows` && r.request().method() === "GET");
   await row.locator("td").nth(2).click();
   await expect(row.getByRole("spinbutton", { name: "Menge" })).toBeFocused();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("0");
   await page.keyboard.press("Tab");
+  // Saved, the window not loaded yet: the cell shows the change.
+  await saved;
+  await expect(row.locator("td").nth(2)).toHaveText("0");
+  slowWindow.release();
   // The window loads anew for the change (#383) …
   await reloaded;
   await expect(row.locator("td").nth(2)).toHaveText("0");
   await page.waitForTimeout(500);
   // … and the cell went from 1 to 0 once, never back.
-  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(["1", "0"]);
+  expect(await page.evaluate(() => window.seenCellTexts)).toEqual(["1", "0"]);
 });
