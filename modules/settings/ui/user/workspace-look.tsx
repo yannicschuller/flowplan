@@ -5,6 +5,7 @@
 // it (each person may choose Flowplan's own look or their own colours in
 // Darstellung & Sprache, #796; the pickers are shared: ./look-pickers.tsx).
 // No custom CSS: modules/appearance/workspace-theme.ts says why.
+import { errorText } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useCallback, useRef, useState, type CSSProperties } from "react";
@@ -45,7 +46,7 @@ const DEFAULT_COLOURS = {
   dark: { text: "#f0efed", muted: "#a39f99", blue: "#62aef0", blueLight: "#22394e", onAccent: "#202020" },
 } satisfies Record<Mode, { text: string; muted: string; blue: string; blueLight: string; onAccent: string }>;
 
-type PreviewStyle = CSSProperties & { [property: `--${string}`]: string | null };
+type PreviewStyle = CSSProperties;
 const swatchStyle = (colour: string): PreviewStyle => ({ "--swatch": colour });
 const savedLook = z.object({
   theme: workspaceThemeSchema.nullable(),
@@ -314,9 +315,9 @@ function LookPreview({ theme, fonts, mode, label }: { theme: WorkspaceTheme; fon
     "--blue": vars["--blue"] ?? base.blue,
     "--blue-light": vars["--blue-light"] ?? base.blueLight,
     "--on-accent": vars["--on-accent"] ?? base.onAccent,
-    "--font-ui": vars["--font-ui"] ?? fontStack("ui", DEFAULT_FONTS.ui),
-    "--font-display": vars["--font-display"] ?? fontStack("display", DEFAULT_FONTS.display),
-    "--font-mono": vars["--font-mono"] ?? fontStack("mono", DEFAULT_FONTS.mono),
+    "--font-ui": vars["--font-ui"] ?? fontStack("ui", DEFAULT_FONTS.ui) ?? undefined,
+    "--font-display": vars["--font-display"] ?? fontStack("display", DEFAULT_FONTS.display) ?? undefined,
+    "--font-mono": vars["--font-mono"] ?? fontStack("mono", DEFAULT_FONTS.mono) ?? undefined,
     fontFeatureSettings: vars["--font-ui"] ? "normal" : undefined,
     colorScheme: mode,
   };
@@ -454,14 +455,14 @@ function WorkspaceBranding({ workspaceId, owner }: { workspaceId: string; owner:
     try {
       await done(brandAssetsAnswer.parse(await uploadBrandFile({ workspaceId }, slot, file, t("Hochladen fehlgeschlagen.", "Upload failed."))));
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorText(e));
     }
   };
   const remove = (slot: "logo" | "icon") => async () => {
     try {
       await done(brandAssetsAnswer.parse(await mutate({ action: "workspace.branding.remove", workspaceId, slot })));
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorText(e));
     }
   };
   return (

@@ -5,6 +5,8 @@
 // profiles: logo, icon, sign-in background). The upload goes to
 // POST /api/branding/upload; the server checks the type by the bytes,
 // cleans SVGs and draws the icon sizes.
+import { storedObject } from "@/modules/shared/stored-object";
+import { z } from "zod";
 import { useRef, useState } from "react";
 import { Trash, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -27,8 +29,8 @@ export async function uploadBrandFile(target: { workspaceId: string } | { brandi
   form.append("file", file);
   const response = await fetch("/api/branding/upload", { method: "POST", body: form, headers: idempotencyHeaders() });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || failed);
-  return body as unknown;
+  if (!response.ok) throw new Error(z.object({ error: z.string() }).safeParse(body).data?.error || failed);
+  return storedObject.parse(body);
 }
 
 export function BrandAssetRow({

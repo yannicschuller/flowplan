@@ -84533,6 +84533,46 @@
         "modules/screens/ui/encrypted-page.tsx"
       ],
       "note": "The fork updates encrypted-page to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/settings/ui/admin/branding.tsx",
+      "names": [
+        "settingsSchema",
+        "brandView",
+        "adminBranding",
+        "Settings",
+        "View",
+        "AdminBranding",
+        "BrandingSettings",
+        "BrandingEditor",
+        "BrandingTexts"
+      ],
+      "to": [
+        "modules/settings/ui/admin/branding.tsx"
+      ],
+      "note": "The fork updates branding to validate values before consuming them."
+    },
+    {
+      "from": "modules/settings/ui/brand-assets.tsx",
+      "names": [
+        "uploadBrandFile"
+      ],
+      "to": [
+        "modules/settings/ui/brand-assets.tsx"
+      ],
+      "note": "The fork updates brand-assets to validate values before consuming them."
+    },
+    {
+      "from": "modules/settings/ui/user/workspace-look.tsx",
+      "names": [
+        "PreviewStyle",
+        "LookPreview",
+        "WorkspaceBranding"
+      ],
+      "to": [
+        "modules/settings/ui/user/workspace-look.tsx"
+      ],
+      "note": "The fork updates workspace-look to use inferred types and checked values at the assertion sites."
     }
   ]
 }

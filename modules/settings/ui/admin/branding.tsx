@@ -9,6 +9,8 @@
 //                 texts, and the workspace the app opens in on that host
 // Branding never changes permissions or sign-in; "Mit Flowplan" stays on
 // shared pages. Every change is in the audit log.
+import { z } from "zod";
+import { errorText } from "@/modules/platform/error-message";
 import { useId, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Plus, Trash } from "@phosphor-icons/react";
@@ -22,9 +24,21 @@ import { useAdmin } from "../admin-context";
 import { BrandAssetRow, uploadBrandFile, type BrandSlot } from "../brand-assets";
 import type { JsonValue } from "@/modules/shared/json-value";
 
-type Settings = { name?: string; appName?: string; shortName?: string; accent?: string | null; workspaceId?: string | null };
-type View = { id: string; host: string | null; settings: Settings; assets: Partial<Record<BrandSlot, string>> };
-type AdminBranding = { instance: View; profiles: View[]; hosts: { host: string; profile: string | null }[]; unused: string[] };
+const settingsSchema = z.object({
+  name: z.string().optional(), appName: z.string().optional(), shortName: z.string().optional(),
+  accent: z.string().nullable().optional(), workspaceId: z.string().nullable().optional(),
+});
+const brandView = z.object({
+  id: z.string(), host: z.string().nullable(), settings: settingsSchema,
+  assets: z.partialRecord(z.enum(["logo", "icon", "background"]), z.string()),
+});
+const adminBranding = z.object({
+  instance: brandView, profiles: z.array(brandView),
+  hosts: z.array(z.object({ host: z.string(), profile: z.string().nullable() })), unused: z.array(z.string()),
+});
+type Settings = z.infer<typeof settingsSchema>;
+type View = z.infer<typeof brandView>;
+type AdminBranding = z.infer<typeof adminBranding>;
 type Command = Record<string, JsonValue | undefined>;
 const loadBranding = () => api<AdminBranding>("/api/command", { action: "admin.branding" });
 
@@ -37,7 +51,7 @@ export default function BrandingSettings() {
       setView(await api<AdminBranding>("/api/command", body));
       return true;
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorText(e));
       return false;
     }
   };
@@ -154,9 +168,9 @@ function BrandingEditor({
   const profile = view.id !== "instance";
   const upload = (slot: BrandSlot) => async (file: File) => {
     try {
-      onView((await uploadBrandFile({ brandingId: view.id }, slot, file, t("Hochladen fehlgeschlagen.", "Upload failed."))) as AdminBranding);
+      onView(adminBranding.parse(await uploadBrandFile({ brandingId: view.id }, slot, file, t("Hochladen fehlgeschlagen.", "Upload failed."))));
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorText(e));
     }
   };
   const remove = (slot: BrandSlot) => async () => {
@@ -272,7 +286,7 @@ function BrandingTexts({ view, onCall, workspaces }: { view: View; onCall: (body
         <div className="branding-save">
           {dirty && (
             <>
-              <button type="button" className="button" onClick={() => setDraft(JSON.parse(stored) as Settings)} disabled={status.state === "saving"}>
+              <button type="button" className="button" onClick={() => setDraft(view.settings)} disabled={status.state === "saving"}>
                 {t("Verwerfen", "Discard")}
               </button>
               <button type="button" className="button primary" onClick={save} disabled={status.state === "saving"}>
