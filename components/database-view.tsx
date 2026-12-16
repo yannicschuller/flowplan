@@ -381,7 +381,7 @@ import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
 import { useRowWindow, type RowsUpdate } from "./row-window";
-import type { RowWindowInfo } from "./page-rows";
+import { windowSpec, type RowWindowInfo } from "./page-rows";
 import { downloadExport, downloadPdf } from "./export-download";
 import { requestPrint } from "./print-dialog";
 import { exportName } from "@/lib/export-name";
@@ -1395,6 +1395,7 @@ function DatabaseViewBody({
   // A large database (#383): the table and list views show windows loaded
   // from the server; the other views (and grouped ones) every record
   // (components/row-window.ts).
+  const viewSpec = useMemo(() => windowSpec(view), [view]);
   const paging = useRowWindow({
     pageId: page.id,
     paged: !!data.rowsPaged,
@@ -1404,6 +1405,11 @@ function DatabaseViewBody({
     query: appliedQuery,
     searchIn: searchField,
     all: !["table", "list"].includes(view.type) || !!groupingField(fields, view),
+    // A changed filter, sort or order loads the view's new result from the
+    // server, never filters the window it has (#1169).
+    spec: viewSpec,
+    version: data.database.version,
+    settling: schemaBusy,
     info: data.rowsWindow,
     loaded: data.rows.length,
     rowId,
