@@ -357,6 +357,7 @@ const linesCache = new Map();
 // diff: one item's hunks (headers kept); baseText: the upstream file at the range start;
 // destinations: [{ file, text }]; fallback: () => [{ file, text }], read only when nothing is found.
 // → [{ hunk: "-a,b +c,d", at: [{ file, line }], in: "destinations" | "fallback" | null }]
+/** @param {string} diff @param {string} baseText @param {{ file: string, text: string }[]} destinations @param {() => { file: string, text: string }[]} [fallback] */
 export function locateHunks(diff, baseText, destinations, fallback = () => []) {
   const base = baseText.split("\n");
   const indexOf = (files) => {
@@ -477,7 +478,7 @@ export function portList({ from, to = "upstream/main", repo = process.cwd(), imp
   from = git(["rev-parse", "--verify", `${from ?? lastReviewed(top)}^{commit}`], top).trim();
   to = git(["rev-parse", "--verify", `${to}^{commit}`], top).trim();
   const commits = Number(git(["rev-list", "--count", `${from}..${to}`], top).trim());
-  const report = { from, to, commits, counts: Object.fromEntries(CATEGORIES.map((c) => [c, 0])), items: [] };
+  const report = { from, to, commits, counts: Object.fromEntries(CATEGORIES.map((c) => [c, 0])), items: /** @type {any[]} */ ([]) };
   if (!commits) return report;
   // Missing records must not turn manual ports into automatic merges.
   const conf = (name) => JSON.parse(readFileSync(path.join(top, ".claude/skills/sync-upstream", name), "utf8"));
