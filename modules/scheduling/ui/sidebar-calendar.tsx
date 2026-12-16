@@ -9,6 +9,7 @@
 // the meetings screen's list (GET /api/scheduling/meetings, #953). Shown
 // again after a while, it asks once more. A day of the month can be
 // picked: its events and meetings show instead of today's.
+import { z } from "zod";
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CalendarBlank, CalendarCheck, CaretLeft, CaretRight, PhoneCall } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -131,7 +132,7 @@ export default function SidebarCalendar({
     if (!visible || !meetings) return () => {};
     let soon = 0;
     const changed = (e: Event) => {
-      const keys = (e as CustomEvent<string[] | null>).detail;
+      const keys = e instanceof CustomEvent ? z.array(z.string()).safeParse(e.detail).data : undefined;
       if (keys && !keys.some((k) => k.startsWith("meeting:"))) return;
       window.clearTimeout(soon);
       soon = window.setTimeout(() => load().catch(reportError), 1000);

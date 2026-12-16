@@ -84502,6 +84502,16 @@
         "modules/publishing/branding.ts"
       ],
       "note": "The fork updates branding to validate values before consuming them."
+    },
+    {
+      "from": "modules/scheduling/ui/sidebar-calendar.tsx",
+      "names": [
+        "SidebarCalendar"
+      ],
+      "to": [
+        "modules/scheduling/ui/sidebar-calendar.tsx"
+      ],
+      "note": "The fork updates sidebar-calendar to narrow DOM elements and event targets and validate values before consuming them."
     }
   ]
 }
