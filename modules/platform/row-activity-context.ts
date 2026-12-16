@@ -19,7 +19,8 @@ export type ActivityVia =
   | { k: "tickets" };
 type Scope = { via: ActivityVia; by?: string | null };
 
-const store = ((globalThis as { flowplanRowActivity?: AsyncLocalStorage<Scope> }).flowplanRowActivity ??= new AsyncLocalStorage<Scope>());
+const host: typeof globalThis & { flowplanRowActivity?: AsyncLocalStorage<Scope>; flowplanWorkflowRun?: AsyncLocalStorage<Run> } = globalThis;
+const store = (host.flowplanRowActivity ??= new AsyncLocalStorage<Scope>());
 // `by`: the account the change counts for (an automation acts as its owner);
 // undefined keeps the one the record write names.
 export const withRowActivity = <T>(via: ActivityVia, fn: () => T, by?: string | null): T => store.run({ via, by }, fn);
@@ -30,7 +31,7 @@ type Run = { pageId: string; mode: string };
 export function activityScope(): Scope | undefined {
   const own = store.getStore();
   if (own) return own;
-  const run = (globalThis as { flowplanWorkflowRun?: AsyncLocalStorage<Run> }).flowplanWorkflowRun?.getStore();
+  const run = host.flowplanWorkflowRun?.getStore();
   return run ? { via: { k: "automation", workflow: run.pageId } } : undefined;
 }
 // Statements that write records (and so fire the triggers).

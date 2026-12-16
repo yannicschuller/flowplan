@@ -81310,6 +81310,54 @@
         "modules/shared/workspace-look.ts"
       ],
       "note": "The fork updates workspace-look to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/platform/db.ts",
+      "names": [
+        "migrate",
+        "migrateCommentRemoved",
+        "migrateSidebarTabsPref",
+        "migrateSidebarTabLayout",
+        "migrateRequesterMail",
+        "migrateRequesterKnown",
+        "migrateFileCreditLicense"
+      ],
+      "to": [
+        "modules/platform/db.ts"
+      ],
+      "note": "The fork updates db to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/platform/idempotency.ts",
+      "names": [
+        "idempotencyPrincipal"
+      ],
+      "to": [
+        "modules/platform/idempotency.ts"
+      ],
+      "note": "The fork updates idempotency to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/platform/row-activity-context.ts",
+      "names": [
+        "host",
+        "store",
+        "activityScope"
+      ],
+      "to": [
+        "modules/platform/row-activity-context.ts"
+      ],
+      "note": "The fork updates row-activity-context to check declared types at their source."
+    },
+    {
+      "from": "modules/platform/sharp-module.ts",
+      "names": [
+        "setUpSharp"
+      ],
+      "to": [
+        "modules/platform/sharp-module.ts"
+      ],
+      "note": "The fork updates sharp-module to use inferred types and checked values at the assertion sites."
     }
   ]
 }

@@ -8,7 +8,7 @@
 type Sharp = (typeof import("sharp"))["default"];
 let loaded: Promise<Sharp | null> | null = null;
 
-export function setUpSharp(sharp: Pick<Sharp, "cache" | "concurrency">) {
+export function setUpSharp(sharp: { cache(enabled: false): void; concurrency(threads: number): void }) {
   try {
     sharp.cache(false);
     sharp.concurrency(1);

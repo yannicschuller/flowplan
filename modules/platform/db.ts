@@ -1325,7 +1325,7 @@ function migrate(d: DatabaseSync) {
   // modules/shared/google-embeds-pref.ts): users.google_embeds, NULL = the default
   // (show the card first), 0 = off, 1 = on. An older version ignores the
   // column, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "google_embeds"))
+  if (!(d.prepare("PRAGMA table_info(users)").all()).some((c) => c.name === "google_embeds"))
     d.exec("ALTER TABLE users ADD COLUMN google_embeds INTEGER");
   // "Formatierungsleiste" per person (#235, modules/shared/toolbar-pref.ts):
   // users.formatting_toolbar, NULL = the default ('show'), or 'hide'. An
@@ -2910,7 +2910,7 @@ function migrateCommentEdits(d: DatabaseSync) {
 // comment. An older version would let authors edit such comments again
 // and show a removed one as empty, hence the number.
 function migrateCommentRemoved(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).map((c) => c.name);
+  const columns = (d.prepare("PRAGMA table_info(comments)").all()).map((c) => c.name);
   if (!columns.includes("removed_by")) d.exec("ALTER TABLE comments ADD COLUMN removed_by TEXT");
   if (!columns.includes("removed_at")) d.exec("ALTER TABLE comments ADD COLUMN removed_at TEXT");
   if (!columns.includes("locked_at")) d.exec("ALTER TABLE comments ADD COLUMN locked_at TEXT");
@@ -3517,14 +3517,14 @@ export function migratePageOpenPref(d: DatabaseSync) {
 // users.sidebar_tabs (#1082, modules/shared/sidebar-tabs-pref.ts): NULL = the default
 // (tabs), 0 = off, 1 = on. Only the interface reads it.
 export function migrateSidebarTabsPref(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "sidebar_tabs"))
+  if (!(d.prepare("PRAGMA table_info(users)").all()).some((c) => c.name === "sidebar_tabs"))
     d.exec("ALTER TABLE users ADD COLUMN sidebar_tabs INTEGER");
 }
 // users.sidebar_tab_layout (#1082, modules/chat/sidebar-tabs.ts): the tabs' order
 // and the hidden ones as "pages,chat,-calendar,…"; NULL = the default.
 // Only the interface reads it.
 export function migrateSidebarTabLayout(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "sidebar_tab_layout"))
+  if (!(d.prepare("PRAGMA table_info(users)").all()).some((c) => c.name === "sidebar_tab_layout"))
     d.exec("ALTER TABLE users ADD COLUMN sidebar_tab_layout TEXT");
 }
 // page_reminders.paused_at (#1025, modules/notifications/page-reminders.ts): when the worker
@@ -3596,7 +3596,7 @@ export function migrateRowActivity(d: DatabaseSync) {
 // An older version would ignore the kinds (a received answer has no
 // author) and send replies without their threading, hence the number.
 export function migrateRequesterMail(d: DatabaseSync) {
-  const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all()).map((c) => c.name);
   const add = (table: string, wanted: [string, string][]) => {
     const have = columns(table);
     for (const [name, type] of wanted) if (!have.includes(name)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
@@ -3631,7 +3631,7 @@ export function migrateRequesterMail(d: DatabaseSync) {
 //   known (ongoing threads keep working).
 // An older version would send replies to any address, hence the number.
 export function migrateRequesterKnown(d: DatabaseSync) {
-  const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all()).map((c) => c.name);
   if (!columns("inbound_addresses").includes("replies_unknown")) d.exec("ALTER TABLE inbound_addresses ADD COLUMN replies_unknown INTEGER NOT NULL DEFAULT 0");
   if (!columns("requester_mails").includes("recipients")) d.exec("ALTER TABLE requester_mails ADD COLUMN recipients INTEGER");
   d.exec(`CREATE TABLE IF NOT EXISTS requester_known(row_id TEXT NOT NULL,page_id TEXT NOT NULL,address_id TEXT,hash TEXT NOT NULL,source TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(row_id,hash,source));
@@ -3659,7 +3659,7 @@ export function migratePageRecordOrigins(d: DatabaseSync) {
 // ("CC BY 2.0") and the licence's deed – what its licence asks to show.
 // Empty for Pexels and Pixabay.
 export function migrateFileCreditLicense(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(file_credits)").all() as { name: string }[]).map((c) => c.name);
+  const columns = (d.prepare("PRAGMA table_info(file_credits)").all()).map((c) => c.name);
   if (!columns.includes("title")) d.exec("ALTER TABLE file_credits ADD COLUMN title TEXT NOT NULL DEFAULT ''");
   if (!columns.includes("license")) d.exec("ALTER TABLE file_credits ADD COLUMN license TEXT NOT NULL DEFAULT ''");
   if (!columns.includes("license_url")) d.exec("ALTER TABLE file_credits ADD COLUMN license_url TEXT NOT NULL DEFAULT ''");

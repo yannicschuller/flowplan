@@ -117,7 +117,7 @@ export async function idempotencyPrincipal(req: Request): Promise<Principal | nu
       .where(and(eq(sessionsTable.token, sha256(token)), gt(sessionsTable.expires, Date.now())))
       .limit(1);
     // (A session row always names its person; the column allows NULL.)
-    return session ? { scope: `u:${session.user_id}`, userId: session.user_id as string } : null;
+    return session?.user_id ? { scope: `u:${session.user_id}`, userId: session.user_id } : null;
   }
   return null;
 }
