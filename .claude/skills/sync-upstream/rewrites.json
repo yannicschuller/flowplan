@@ -89421,6 +89421,46 @@
         "modules/platform/command-runner.ts"
       ],
       "note": "Commands run through registeredCommandRunner() (modules/platform/command-runner.ts) instead of importing modules/api/api.ts (an upward edge); the Files property links of the row are read with the zod schema fileLinks instead of a cast and typeof filter."
+    },
+    {
+      "from": "modules/workflows/nodes/pdf.ts",
+      "names": [
+        "(module scope)",
+        "pdfFiles",
+        "Config",
+        "stepError",
+        "targetOf",
+        "printOptions",
+        "pdfCreate"
+      ],
+      "to": [
+        "modules/workflows/nodes/pdf.ts",
+        "modules/workflows/pdf-port.ts",
+        "modules/import-export/workflow-pdf.ts"
+      ],
+      "note": "workflows may not import import-export (it imports workflows back): the print presets, the template check, the target check, the file name and making plus storing the PDF come through workflowPdfPort() (modules/workflows/pdf-port.ts), which modules/import-export/workflow-pdf.ts registers. The settings are parsed with the zod schema pdfConfig instead of a cast, and the export refusals become step errors in asStep(work) instead of stepError(error: unknown)."
+    },
+    {
+      "from": "modules/workflows/actions.ts",
+      "names": [
+        "workflowResources"
+      ],
+      "to": [
+        "modules/workflows/actions.ts",
+        "modules/import-export/workflow-pdf.ts"
+      ],
+      "note": "The PDF templates and print presets of the workspace come from workflowPdfPort().resources (modules/workflows/pdf-port.ts; the query on pdf_templates is in modules/import-export/workflow-pdf.ts, its owner)."
+    },
+    {
+      "from": "modules/workflows/validate.ts",
+      "names": [
+        "validateGraph"
+      ],
+      "to": [
+        "modules/workflows/validate.ts",
+        "modules/import-export/workflow-pdf.ts"
+      ],
+      "note": "PDF erzeugen: the template comes from workflowPdfPort().template (pdf_templates belongs to import-export), the view check is the helper hasView (query builder, views read with zod), and the target pages are narrowed with isConfigText."
     }
   ]
 }

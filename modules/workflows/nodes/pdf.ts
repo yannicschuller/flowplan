@@ -1,7 +1,7 @@
 // "PDF erzeugen" / "Generate PDF" (#1207, part 3 of #1203): the PDF of
 // "Download PDF" – the standard layout with a print preset of the
 // workspace, or a PDF template – made without anybody clicking, and stored
-// as a file (modules/import-export/pdf-files.ts):
+// as a file (modules/import-export/pdf-files.ts, through ../pdf-port.ts):
 //
 //   - Source: a record (the triggering one, or one of an earlier step), a
 //     page (with its sub-pages if asked), the records of an earlier step
@@ -26,13 +26,12 @@
 // seconds; the file is stored and attached in one transaction afterwards.
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
+import { z } from "zod";
 import { all, one } from "@/modules/platform/db";
 import { allow } from "@/modules/platform/action-limits";
-import type { PdfTarget } from "@/modules/import-export/pdf-files";
-import { workspacePrintPresets } from "@/modules/import-export/print-settings";
 import { DEFAULT_PRINT_OPTIONS, PDF_MAX_RECORDS, type PrintOptions } from "@/modules/shared/print-options";
-import type { NativePdfSelection } from "@/modules/import-export/export-native-pdf";
 import type { Page } from "@/modules/shared/types";
+import { workflowPdfPort, type WorkflowPdfSelection, type WorkflowPdfTarget } from "../pdf-port";
 import { renderText, renderValue } from "../placeholders";
 import { workflowLimits } from "@/modules/platform/limits";
 import { refId } from "./data";
@@ -40,28 +39,25 @@ import { databasePage, targetRecord } from "./records";
 import { targetPage } from "./pages";
 import { dryRun, SAMPLE_TEXT, StepError, type NodeImpl, type NodeRun } from "./types";
 
-// The export modules are loaded on first use: they reach far (the export
-// content, the worker pool, modules/api/api.ts) and this module is loaded with the
-// engine, early.
-const pdfFiles = () => import("@/modules/import-export/pdf-files");
-
-type Config = {
-  source: "record" | "page" | "records" | "view";
-  record: string;
-  page: string;
-  children: boolean;
-  records: string;
-  database?: string;
-  view: string;
-  template: string;
-  preset: string;
-  save: "record" | "page" | "workflow";
-  field: string;
-  targetPage: string;
-  replace: boolean;
-  fileName: string;
-};
-type Source = { selection: NativePdfSelection; root: Page; rowId: string | null };
+// The node's settings (modules/workflows/catalog.ts, "action.pdf.create").
+const pdfConfig = z.object({
+  source: z.enum(["record", "page", "records", "view"]).default("record"),
+  record: z.string().default(""),
+  page: z.string().default(""),
+  children: z.boolean().default(false),
+  records: z.string().default(""),
+  database: z.string().optional(),
+  view: z.string().default(""),
+  template: z.string().default(""),
+  preset: z.string().default(""),
+  save: z.enum(["record", "page", "workflow"]).default("record"),
+  field: z.string().default(""),
+  targetPage: z.string().default(""),
+  replace: z.boolean().default(false),
+  fileName: z.string().default(""),
+});
+type Config = z.infer<typeof pdfConfig>;
+type Source = { selection: WorkflowPdfSelection; root: Page; rowId: string | null };
 
 const HOUR = 3_600_000;
 export const PDF_LIMIT_KEY = (workspaceId: string) => `workflow-pdf:${workspaceId}`;
@@ -99,7 +95,7 @@ async function sourceOf(ctx: NodeRun, c: Config): Promise<Source> {
 }
 
 // Where the file goes.
-async function targetOf(ctx: NodeRun, c: Config, source: Source): Promise<PdfTarget> {
+async function targetOf(ctx: NodeRun, c: Config, source: Source): Promise<WorkflowPdfTarget> {
   if (c.save === "record") {
     if (!source.rowId) throw new StepError("In eine Dateien-Eigenschaft lässt sich nur das PDF eines Eintrags legen.", "validation");
     // The record's database again, writable this time.
@@ -119,7 +115,7 @@ async function targetOf(ctx: NodeRun, c: Config, source: Source): Promise<PdfTar
 // The print options of the standard layout: a preset of the workspace, its
 // default preset, else the defaults.
 async function printOptions(ctx: NodeRun, presetId: string): Promise<PrintOptions> {
-  const { presets, defaultId } = await workspacePrintPresets(ctx.run.workspaceId);
+  const { presets, defaultId } = await workflowPdfPort().printPresets(ctx.run.workspaceId);
   const wanted = presetId || defaultId;
   const preset = wanted ? presets.find((p) => p.id === wanted) : undefined;
   if (presetId && !preset) ctx.warn("Die gewählte Druckvorlage gibt es nicht mehr; das PDF nutzt die Standardoptionen.");
@@ -127,54 +123,54 @@ async function printOptions(ctx: NodeRun, presetId: string): Promise<PrintOption
 }
 
 // The export's refusals as step errors: a full queue is tried again later.
-function stepError(error: unknown): never {
-  if (error instanceof StepError) throw error;
-  if (error instanceof HttpError) {
-    if (error.status === 429 || error.status === 503) throw new StepError(error.message, "transient", 60_000);
-    if (error.status === 413) throw new StepError(error.message, "limit");
-    if (error.status === 403 || error.status === 423) throw new StepError(error.message, "permission");
-    if (error.status < 500) throw new StepError(error.message, "validation");
+async function asStep<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof StepError) throw error;
+    if (error instanceof HttpError) {
+      if (error.status === 429 || error.status === 503) throw new StepError(error.message, "transient", 60_000);
+      if (error.status === 413) throw new StepError(error.message, "limit");
+      if (error.status === 403 || error.status === 423) throw new StepError(error.message, "permission");
+      if (error.status < 500) throw new StepError(error.message, "validation");
+    }
+    throw error;
   }
-  throw error;
 }
 
 export const pdfCreate: NodeImpl = async (ctx) => {
-  const c = ctx.config as Config;
+  const c = pdfConfig.parse(ctx.config);
   if (!ctx.runner) throw new StepError("Keine ausführende Person.", "permission");
   const runner = ctx.runner;
   const source = await sourceOf(ctx, c);
   const target = await targetOf(ctx, c, source);
   const templateId = c.template.trim() || null;
   if (templateId) {
-    const template = await one<{ workspace_id: string; updated_by: string | null; updated_at: number }>("SELECT workspace_id,updated_by,updated_at FROM pdf_templates WHERE id=?", templateId);
-    if (!template || template.workspace_id !== ctx.run.workspaceId) throw new StepError("Die PDF-Vorlage gibt es nicht (mehr).", "validation");
+    const template = await workflowPdfPort().template(templateId);
+    if (!template || template.workspaceId !== ctx.run.workspaceId) throw new StepError("Die PDF-Vorlage gibt es nicht (mehr).", "validation");
     // What runs in the runner's name changes only with an activation
     // (docs/specs/workflows.md §9.1): a template someone else changed since
     // the runner activated the workflow is not compiled over their data.
-    if (ctx.run.mode === "live" && template.updated_by !== runner.id) {
+    if (ctx.run.mode === "live" && template.updatedBy !== runner.id) {
       const approved = await one<{ runner_id: string | null; activated_at: number | null; version_at: number | null }>(
         "SELECT w.runner_id,w.activated_at,v.activated_at version_at FROM workflow_runs r JOIN workflows w ON w.page_id=r.page_id LEFT JOIN workflow_versions v ON v.id=r.version_id WHERE r.id=?",
         ctx.run.id,
       );
       const since = approved ? (approved.runner_id === runner.id ? approved.activated_at : approved.version_at) : null;
-      if (!since || template.updated_at > since)
+      if (!since || template.updatedAt > since)
         throw new StepError("Die PDF-Vorlage wurde nach dem Aktivieren von jemand anderem geändert. Bitte prüfen und den Workflow neu aktivieren.", "permission");
     }
   }
   const print = templateId ? DEFAULT_PRINT_OPTIONS : await printOptions(ctx, c.preset);
   const fileName = renderText(c.fileName || "", ctx.scope).replace(/\s+/g, " ").trim().slice(0, 200);
-  const { checkPdfTarget, makePdf, pdfFileName, storePdf } = await pdfFiles();
-  try {
-    // The target before anything is made: a refusal costs no compiling.
-    await checkPdfTarget(runner, target);
-  } catch (error) {
-    stepError(error);
-  }
+  const port = workflowPdfPort();
+  // The target before anything is made: a refusal costs no compiling.
+  await asStep(() => port.checkTarget(runner, target));
   if (dryRun(ctx))
     return {
       port: "out",
       output: {
-        wouldCreate: { source: source.selection, template: templateId, save: c.save, target: target.pageId, row: target.rowId ?? null, field: target.fieldId ?? null, fileName: fileName ? pdfFileName(fileName, "") : null },
+        wouldCreate: { source: source.selection, template: templateId, save: c.save, target: target.pageId, row: target.rowId ?? null, field: target.fieldId ?? null, fileName: fileName ? port.fileName(fileName, "") : null },
         file: null,
         pages: 0,
       },
@@ -185,19 +181,14 @@ export const pdfCreate: NodeImpl = async (ctx) => {
       limits.pdfsPerHour ? `Höchstens ${limits.pdfsPerHour} PDFs je Arbeitsbereich und Stunde aus Workflows.` : "PDFs aus Workflows sind auf dieser Instanz abgeschaltet.",
       "limit",
     );
-  try {
-    // The export queue counts the workspace's workflow PDFs as one owner
-    // (modules/platform/worker-pool.ts MAX_PER_OWNER): beyond that the step waits.
-    const pdf = await makePdf(runner, { selection: source.selection, print, templateId }, { owner: PDF_LIMIT_KEY(ctx.run.workspaceId) });
-    const stored = await storePdf(runner, pdf, target, fileName || null);
-    return {
-      port: "out",
-      output: {
-        file: { id: stored.id, name: stored.name, url: stored.url, link: `${appUrl().replace(/\/$/, "")}${stored.url}`, size: stored.size, mime: stored.mime },
-        pages: stored.pages,
-      },
-    };
-  } catch (error) {
-    stepError(error);
-  }
+  // The export queue counts the workspace's workflow PDFs as one owner
+  // (modules/platform/worker-pool.ts MAX_PER_OWNER): beyond that the step waits.
+  const stored = await asStep(() => port.create(runner, { selection: source.selection, print, templateId }, target, fileName || null, { owner: PDF_LIMIT_KEY(ctx.run.workspaceId) }));
+  return {
+    port: "out",
+    output: {
+      file: { id: stored.id, name: stored.name, url: stored.url, link: `${appUrl().replace(/\/$/, "")}${stored.url}`, size: stored.size, mime: stored.mime },
+      pages: stored.pages,
+    },
+  };
 };
