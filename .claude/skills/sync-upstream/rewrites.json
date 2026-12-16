@@ -1528,7 +1528,7 @@
       "to": [
         "tests/mobile-widgets.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 13642d217 refactor(mobile): widgets, widget actions and quick capture use the Drizzle query builder. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check View[] values without casts. Use guarded spreads to include the row ID, index and key in task completion requests, keeping index zero. Read the widget error status after the assertion that narrows the result to ok=false. Validate widget and route responses with Zod and keep the original payload for permission, ordering and byte checks. Cover malformed task items, clipping without mutation and habit cells with unknown or restricted keys."
+      "note": "Fork-added tests or assertions (upstream's stay): 13642d217 refactor(mobile): widgets, widget actions and quick capture use the Drizzle query builder. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check View[] values without casts. Use guarded spreads to include the row ID, index and key in task completion requests, keeping index zero. Read the widget error status after the assertion that narrows the result to ok=false. Validate widget and route responses with Zod and keep the original payload for permission, ordering and byte checks. Cover malformed task items, clipping without mutation and habit cells with unknown or restricted keys. #1156 (timer instead of the meeting now): the fork types the meeting widget, so the assertions read now?.title and next?.title."
     },
     {
       "from": "tests/move-page-dialog-record.test.ts",
@@ -81056,6 +81056,47 @@
         "modules/databases/row-activity.ts"
       ],
       "note": "no-shape-in-symbol-names: the cut value in boundValue is named clipped instead of shaped."
+    },
+    {
+      "from": "modules/import-export/export-content.ts",
+      "names": [
+        "propertyValue"
+      ],
+      "to": [
+        "modules/import-export/export-content.ts"
+      ],
+      "note": "Drizzle: the file name read of propertyValue (#1206) is the query builder over filesTable, like propertyText's. Its value is a Row cell (Row[\"cells\"][string], anti-slop/no-unknown-parameters) and it returns JsonValue; created and edited times are ISO text only for text cells (isCellText), else null; the checklist items are read without a type assertion. collect's record times are sqlTimestampToIso of the string columns without `as string | null`."
+    },
+    {
+      "from": "modules/import-export/ui/print-dialog.tsx",
+      "names": [
+        "PrintDialog",
+        "Command"
+      ],
+      "to": [
+        "modules/import-export/ui/print-dialog.tsx"
+      ],
+      "note": "PDF templates (#1206): pdfTemplate.list is a PrintCommand of the typed Command; its answer is read with the zod schema pdfTemplateList (no `as Promise<…>`). The list loads in a useSubscription keyed by the database and workspace id, the command call is a useEffectEvent (no raw useEffect, no exhaustive-deps disable). runPrint passes the chosen template id to request.run. The template field carries print-field's utilities (display-grid gap-fixed-4 m-[0] min-w-[0])."
+    },
+    {
+      "from": "app/api/pdf-templates/preview/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/pdf-templates/preview/handler.ts"
+      ],
+      "note": "Reads its body with jsonBody(req, max, input): the fork's jsonBody parses with the route's zod schema (as app/api/export/pdf-file/handler.ts)."
+    },
+    {
+      "from": "modules/api/api.ts",
+      "names": [
+        "runCommand"
+      ],
+      "to": [
+        "modules/api/api.ts"
+      ],
+      "note": "pdfTemplate.get checks its ids with isText instead of typeof (anti-slop/no-runtime-typeof)."
     }
   ]
 }

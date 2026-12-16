@@ -509,10 +509,13 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     title: { de: "Druckvorlagen", en: "Print presets" },
     description: { de: "Einstellungen für Drucken und PDF, die alle im Arbeitsbereich wählen können.", en: "Print and PDF settings that everyone in the workspace can pick." },
     keywords: {
-      de: "drucken pdf druckvorlage vorlage seitenzahlen titelbild tags eigenschaften inhaltsverzeichnis titelseite schrift links papier a4 letter",
-      en: "print pdf print preset preset page numbers cover tags properties table of contents title page font links paper a4 letter",
+      de: "drucken pdf druckvorlage vorlage seitenzahlen titelbild tags eigenschaften inhaltsverzeichnis titelseite schrift links papier a4 letter pdf-vorlage typst",
+      en: "print pdf print preset preset page numbers cover tags properties table of contents title page font links paper a4 letter pdf template typst",
     },
-    entries: [{ title: { de: "Standardvorlage", en: "Default preset" }, anchor: "workspace-print-presets" }],
+    entries: [
+      { title: { de: "Standardvorlage", en: "Default preset" }, anchor: "workspace-print-presets" },
+      { title: { de: "PDF-Vorlagen", en: "PDF templates" }, anchor: "workspace-pdf-templates" },
+    ],
   },
   {
     id: "print",

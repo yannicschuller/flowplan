@@ -63,6 +63,7 @@ import { importLinkRules, linkRulesImport, linkRulesInput, saveWorkspaceLinkRule
 import { importNavigation, saveWorkspaceNavigation, workspaceNavigation } from "@/modules/workspaces/workspace-navigation-server";
 import { spacesAsShown } from "@/modules/workspaces/workspace-navigation";
 import { importPrintPresets, saveWorkspacePrintPresets, setUserPrintSettings, userPrintSettings, workspacePrintPresets } from "@/modules/import-export/print-settings";
+import { deletePdfTemplate, listPdfTemplates, savePdfTemplate, starterSource, usablePdfTemplate } from "@/modules/import-export/pdf-templates";
 import { requireDocumentSize } from "@/modules/document-model/document-size";
 import { patchStillApplies } from "@/modules/databases/row-patch";
 import { bannersFor } from "@/modules/admin/banners-for";
@@ -1374,6 +1375,22 @@ async function runCommand(
       // keeps their last choice and their own presets.
       case "workspace.printPresets":
         result = await saveWorkspacePrintPresets(user, wid(), { presets: b.presets, defaultId: b.defaultId });
+        break;
+      // PDF templates (#1206, modules/import-export/pdf-templates.ts): the workspace's and a
+      // database's; owners and the database's editors change them.
+      case "pdfTemplate.list":
+        result = { templates: await listPdfTemplates(user, { workspaceId: b.workspaceId, databaseId: b.databaseId, full: b.full === true }), starter: starterSource() };
+        break;
+      case "pdfTemplate.get":
+        // Ids as plain strings: String() of a deeply nested array overflows the stack.
+        if (!isText(b.id) || (b.databaseId != null && !isText(b.databaseId))) throw new HttpError(400, "Ungültige Anfrage.");
+        result = await usablePdfTemplate(user, b.id, b.databaseId || undefined);
+        break;
+      case "pdfTemplate.save":
+        result = await savePdfTemplate(user, b.template);
+        break;
+      case "pdfTemplate.delete":
+        result = await deletePdfTemplate(user, { id: b.id });
         break;
       case "profile.print":
         result = await setUserPrintSettings(user, { options: b.options, presets: b.presets });

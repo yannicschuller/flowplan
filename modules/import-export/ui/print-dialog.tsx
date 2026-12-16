@@ -9,7 +9,7 @@
 // requestPrint() opens it from anywhere. With `download` it is the dialog
 // of "PDF herunterladen" (#1205): the same options and presets, for the PDF
 // file the server makes (modules/import-export/ui/export-download.ts downloadPdf).
-import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffectEvent, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Buildings, DownloadSimple, FloppyDisk, PencilSimple, Printer, Star, Trash } from "@phosphor-icons/react";
 import { z } from "zod";
 import { isOneOf } from "@/modules/shared/is-one-of";
@@ -40,11 +40,19 @@ import {
 type Say = (de: string, en: string) => string;
 // `download`: the PDF file (#1205) instead of the browser's print dialog;
 // `kind` "book" then also stands for several records, each a chapter.
-export type PrintRequest = { kind: PrintContext; download?: boolean; run: (options: PrintOptions) => void | Promise<void> };
+// `templates` (#1206): where the PDF templates to offer come from – the
+// workspace's, and a database's own; the chosen one reaches `run`.
+export type PrintRequest = {
+  kind: PrintContext;
+  download?: boolean;
+  templates?: { workspaceId?: string; databaseId?: string };
+  run: (options: PrintOptions, templateId?: string) => void | Promise<void>;
+};
 type PrintCommand =
   | { action: "profile.print"; options: PrintOptions }
   | { action: "profile.print"; presets: PrintPreset[] }
-  | { action: "workspace.printPresets"; workspaceId: string; presets: PrintPreset[]; defaultId: string | null };
+  | { action: "workspace.printPresets"; workspaceId: string; presets: PrintPreset[]; defaultId: string | null }
+  | { action: "pdfTemplate.list"; workspaceId?: string; databaseId?: string };
 type Command<Result> = (body: PrintCommand) => Promise<Result>;
 
 // ---- Opening it from anywhere ----
@@ -53,8 +61,8 @@ let pending: PrintRequest | null = null;
 let hostMounted = 0;
 let lastKnown: PrintOptions = { ...DEFAULT_PRINT_OPTIONS };
 const listeners = new Set<() => void>();
-async function runPrint(request: PrintRequest, options: PrintOptions) {
-  await request.run(options);
+async function runPrint(request: PrintRequest, options: PrintOptions, templateId?: string) {
+  await request.run(options, templateId);
 }
 const emit = () => listeners.forEach((listener) => listener());
 const subscribe = (listener: () => void) => {
@@ -189,6 +197,9 @@ const savedUser = z.object({ presets: savedPresets });
 const savedWorkspace = z.looseObject({ presets: savedPresets, defaultId: z.string().nullable() });
 
 // Saves a whole list: the person's own or the workspace's.
+// The PDF templates (#1206) the file can use instead of the standard layout.
+const pdfTemplateList = z.object({ templates: z.array(z.object({ id: z.string(), name: z.string(), isDefault: z.boolean(), databaseId: z.string().nullable() })) });
+type PdfTemplateChoice = z.infer<typeof pdfTemplateList>["templates"][number];
 export async function savePresets<Result>(command: Command<Result>, workspaceId: string, scope: Scope, presets: PrintPreset[], defaultId?: string | null) {
   if (scope === "user") return savedUser.parse(await command({ action: "profile.print", presets })).presets;
   return savedWorkspace.parse(await command({ action: "workspace.printPresets", workspaceId, presets, defaultId: defaultId ?? null }));
@@ -310,6 +321,31 @@ function PrintDialog<Result>({
   const [busy, setBusy] = useState(false);
   // The PDF file: its error stays in the dialog.
   const [error, setError] = useState("");
+  // PDF templates (#1206) for the file: the scope's, the database's
+  // default chosen; "" is the standard layout with the options below.
+  const [templates, setTemplates] = useState<PdfTemplateChoice[]>([]);
+  const [template, setTemplate] = useState("");
+  const scope = request.download ? request.templates : undefined;
+  const databaseId = scope?.databaseId,
+    templateWorkspaceId = scope?.workspaceId;
+  const listTemplates = useEffectEvent(async () =>
+    pdfTemplateList.parse(await command({ action: "pdfTemplate.list", ...(databaseId ? { databaseId } : { workspaceId: templateWorkspaceId }) })).templates,
+  );
+  useSubscription(() => {
+    if (!databaseId && !templateWorkspaceId) return () => {};
+    let alive = true;
+    listTemplates()
+      .then((list) => {
+        if (!alive) return;
+        setTemplates(list);
+        const preferred = list.find((entry) => entry.isDefault && entry.databaseId);
+        if (preferred) setTemplate(preferred.id);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [databaseId, templateWorkspaceId]);
   const all = [
     ...mine.presets.map((preset) => ({ scope: "user" as const, preset })),
     ...shared.presets.map((preset) => ({ scope: "workspace" as const, preset })),
@@ -363,7 +399,7 @@ function PrintDialog<Result>({
       // The dialog stays while the server makes the file.
       setBusy(true);
       setError("");
-      runPrint(request, last)
+      runPrint(request, last, template || undefined)
         .then(close)
         .catch((e) => setError(e instanceof Error ? e.message : String(e)))
         .finally(() => setBusy(false));
@@ -387,6 +423,21 @@ function PrintDialog<Result>({
           if (!naming) print();
         }}
       >
+        {templates.length > 0 && (
+          <label className="print-field print-template display-grid gap-fixed-4 m-[0] min-w-[0]">
+            <span>{t("PDF-Vorlage", "PDF template")}</span>
+            <Select value={template} onChange={(e) => setTemplate(e.target.value)}>
+              <option value="">{t("Standardlayout", "Standard layout")}</option>
+              {templates.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {`${entry.name}${entry.isDefault ? ` · ${t("Standard", "Default")}` : ""}`}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+        {template && <p className="muted small">{t("Die Vorlage bestimmt das Layout; die Druckoptionen gelten nur für das Standardlayout.", "The template sets the layout; the print options apply to the standard layout only.")}</p>}
+        {!template && (
         <div className="print-presets">
           <label className="print-field display-grid gap-fixed-4 m-[0] min-w-[0]">
             <span>{t("Druckvorlage", "Print preset")}</span>
@@ -463,7 +514,8 @@ function PrintDialog<Result>({
             />
           )}
         </div>
-        <PrintOptionsForm options={options} onChange={setOptions} kind={request.kind} file={request.download} />
+        )}
+        {!template && <PrintOptionsForm options={options} onChange={setOptions} kind={request.kind} file={request.download} />}
         {error && (
           <p role="alert" className="math-validation text-danger wrap-anywhere text-md">
             {error}

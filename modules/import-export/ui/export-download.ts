@@ -34,11 +34,12 @@ async function saveAnswer(response: Response, fallbackName: string) {
 export type PdfTarget =
   | { pageId: string; children?: boolean; rowId?: string; rowIds?: string[]; viewId?: string; query?: string }
   | { spaceId: string };
-export async function downloadPdf(target: PdfTarget, options: PrintOptions, fallbackName: string) {
+// `templateId`: a PDF template (#1206) instead of the standard layout.
+export async function downloadPdf(target: PdfTarget, options: PrintOptions, fallbackName: string, templateId?: string | null) {
   const response = await fetchExport("/api/export/pdf-file", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...target, print: options }),
+    body: JSON.stringify({ ...target, print: options, ...(templateId ? { templateId } : {}) }),
   });
   await saveAnswer(response, fallbackName);
 }

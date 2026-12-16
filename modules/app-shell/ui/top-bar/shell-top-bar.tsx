@@ -517,8 +517,14 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                       <PageMenu.Item
                         className="dropdown-item"
                         onSelect={() => {
-                          const { id, title } = data.page;
-                          requestPrint({ kind: "page", download: true, run: (options) => downloadPdf({ pageId: id }, options, `${exportName(title)}.pdf`) });
+                          const { id, title, kind, workspace_id } = data.page;
+                          requestPrint({
+                            kind: "page",
+                            download: true,
+                            // The PDF templates (#1206) of the workspace, of a database also its own.
+                            templates: kind === "database" ? { databaseId: id } : { workspaceId: workspace_id },
+                            run: (options, templateId) => downloadPdf({ pageId: id }, options, `${exportName(title)}.pdf`, templateId),
+                          });
                         }}
                       >
                         <FilePdf />
