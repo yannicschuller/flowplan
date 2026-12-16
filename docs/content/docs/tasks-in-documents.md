@@ -61,7 +61,7 @@ Flowplan merkt sich die Filter auf diesem Gerät. Datenbank-Auswahl, Suche und *
 
 **Mehrere auf einmal:** {since=0.14.0} ++Strg/⌘++-Klick wählt Aufgaben aus, ++Umschalt++-Klick einen Bereich; auf dem Handy **Auswählen** im Menü einer Aufgabe. Die Leiste darunter setzt die Fälligkeit, hakt ab, weist zu, verschiebt oder löscht alle; ziehst du eine, wandern alle mit. Gesperrtes wird übersprungen; **Rückgängig** nimmt alles zurück.
 
-**Zuweisen:** {since=0.14.3} **Zuweisen …** im Menü gibt eine Aufgabe anderen; zur Wahl stehen nur, die sie sehen dürfen. Die Gewählten ersetzen die bisherigen und werden wie im Editor benachrichtigt. Einträge setzen ihre erste Personen-Eigenschaft, mehrere nur mit [Mehrere Personen](/database-properties#mehrere-personen). Gibst du eine Aufgabe ab, verschwindet sie aus der Liste; **Rückgängig** holt sie zurück. Bei Einträgen öffnet auch ein Klick auf die Personen in der Zeile **Zuweisen …**, wenn du sie ändern darfst. {since=0.14.4}
+**Zuweisen:** {since=0.14.3} **Zuweisen …** im Menü gibt eine Aufgabe anderen; zur Wahl stehen nur, die sie sehen dürfen. Die Gewählten ersetzen die bisherigen und werden wie im Editor benachrichtigt. Einträge setzen ihre erste Personen-Eigenschaft, mehrere nur mit [Mehrere Personen](/database-properties#mehrere-personen). Gibst du eine Aufgabe ab, verschwindet sie aus der Liste; **Rückgängig** holt sie zurück. Bei Einträgen öffnet auch ein Klick auf die Personen in der Zeile **Zuweisen …**, wenn du sie ändern darfst. {since=0.15.0}
 
 **Zu früh abgehakt?** {since=0.14.1} **Rückgängig** oder ++⌘ Z++ (++Strg Z++) holt die zuletzt abgehakte Aufgabe zurück, nochmal die davor – Einträge mit ihrem alten Status. Nicht beim Tippen.
 

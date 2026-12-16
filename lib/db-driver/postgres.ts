@@ -281,13 +281,25 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
   }
   async function query(sql: string, params: Param[]) {
     const s = statement(sql);
-    if (noteWriteOf(sql, params)) {
-      const scope = scopeNow();
-      if (scope?.backend === "postgres") (scope.root as PgScope).wrote = true;
-    }
+    const scope = scopeNow();
+    const writes = noteWriteOf(sql, params);
+    if (writes && scope) (scope.root as PgScope).wrote = true;
     // A schema change (ALTER/CREATE/DROP) outdates what was prepared before
     // (`SELECT *` keeps its columns): later statements are prepared anew.
     if (SCHEMA_CHANGE.test(sql)) prepared.clear();
+    try {
+      return await sendPrepared(s, sql, params);
+    } finally {
+      // Outside a transaction the statement commits when it is done; other
+      // connections see its rows only now. A read on another connection
+      // while it ran (a memoized read, the workspace live signal's version
+      // check, lib/workspace-live.ts) saw the old rows under the write
+      // generation noted above and would keep them: noted again, as a
+      // transaction's COMMIT is (noteCommitted()).
+      if (writes && !scope) noteCommitted();
+    }
+  }
+  async function sendPrepared(s: ReturnType<typeof statement>, sql: string, params: Param[]) {
     try {
       return await send({ name: s.name, text: s.text, values: params.map(value) }, sql);
     } catch (error) {

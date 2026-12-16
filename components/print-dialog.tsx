@@ -6,9 +6,11 @@
 // with the print presets: the person's own and the workspace's (owners
 // define those, everyone uses them). The last choice is remembered on the
 // server (lib/print-settings.ts). Mounted once by the workspace shell;
-// requestPrint() opens it from anywhere.
+// requestPrint() opens it from anywhere. With `download` it is the dialog
+// of "PDF herunterladen" (#1205): the same options and presets, for the PDF
+// file the server makes (components/export-download.ts downloadPdf).
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Buildings, FloppyDisk, PencilSimple, Printer, Star, Trash } from "@phosphor-icons/react";
+import { Buildings, DownloadSimple, FloppyDisk, PencilSimple, Printer, Star, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { Modal, reportError } from "./ui";
@@ -27,7 +29,16 @@ import {
 } from "@/lib/print-options";
 
 type Say = (de: string, en: string) => string;
-export type PrintRequest = { kind: PrintContext; run: (options: PrintOptions) => void | Promise<void> };
+// `download`: the PDF file (#1205) instead of the browser's print dialog;
+// `kind` "book" then also stands for several records, each a chapter.
+// `templates` (#1206): where the PDF templates to offer come from – the
+// workspace's, and a database's own; the chosen one reaches `run`.
+export type PrintRequest = {
+  kind: PrintContext;
+  download?: boolean;
+  templates?: { workspaceId?: string; databaseId?: string };
+  run: (options: PrintOptions, templateId?: string) => void | Promise<void>;
+};
 type Command = (body: Record<string, unknown>) => Promise<unknown>;
 
 // ---- Opening it from anywhere ----
@@ -71,10 +82,12 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 }
 
 // The switches and choices. `kind`: which apply ("all" in the settings).
-export function PrintOptionsForm({ options, onChange, kind }: { options: PrintOptions; onChange: (next: PrintOptions) => void; kind: PrintContext | "all" }) {
+// `file`: for the PDF file (#1205), which has no icons (they are emoji or
+// symbols of the app) and shows tags and properties in every chapter.
+export function PrintOptionsForm({ options, onChange, kind, file }: { options: PrintOptions; onChange: (next: PrintOptions) => void; kind: PrintContext | "all"; file?: boolean }) {
   const t = useT();
   const set = <K extends keyof PrintOptions>(key: K) => (value: PrintOptions[K]) => onChange({ ...options, [key]: value });
-  const page = kind !== "book",
+  const page = kind !== "book" || !!file,
     book = kind !== "page";
   const fonts = (
     <>
@@ -88,7 +101,7 @@ export function PrintOptionsForm({ options, onChange, kind }: { options: PrintOp
     <div className="print-options-form">
       <SettingsGroup className="print-section" title={t("Inhalt", "Content")}>
         <Check label={t("Titelbild", "Cover image")} checked={options.cover} onChange={set("cover")} />
-        {page && <Check label={t("Icon", "Icon")} checked={options.icon} onChange={set("icon")} />}
+        {page && !file && <Check label={t("Icon", "Icon")} checked={options.icon} onChange={set("icon")} />}
         {page && <Check label={t("Tags", "Tags")} checked={options.tags} onChange={set("tags")} />}
         {page && <Check label={t("Eigenschaften", "Properties")} checked={options.properties} onChange={set("properties")} />}
         {book && <Check label={t("Titelseite", "Title page")} checked={options.titlePage} onChange={set("titlePage")} />}
@@ -236,7 +249,7 @@ export function PrintDialogHost({
   if (!request) return null;
   return (
     <PrintDialog
-      key={String(request.kind)}
+      key={`${request.kind}${request.download ? "-file" : ""}`}
       request={request}
       mine={mine}
       shared={shared}
@@ -273,6 +286,28 @@ function PrintDialog({
   const [naming, setNaming] = useState<null | { mode: "new" } | { mode: "rename"; scope: Scope; id: string }>(null);
   const [saveScope, setSaveScope] = useState<Scope>("user");
   const [busy, setBusy] = useState(false);
+  // The PDF file: its error stays in the dialog.
+  const [error, setError] = useState("");
+  // PDF templates (#1206) for the file: the scope's, the database's
+  // default chosen; "" is the standard layout with the options below.
+  const [templates, setTemplates] = useState<{ id: string; name: string; isDefault: boolean; databaseId: string | null }[]>([]);
+  const [template, setTemplate] = useState("");
+  const scope = request.download ? request.templates : undefined;
+  useEffect(() => {
+    if (!scope) return;
+    let alive = true;
+    void (command({ action: "pdfTemplate.list", ...(scope.databaseId ? { databaseId: scope.databaseId } : { workspaceId: scope.workspaceId }) }) as Promise<{ templates: { id: string; name: string; isDefault: boolean; databaseId: string | null }[] }>)
+      .then((result) => {
+        if (!alive) return;
+        setTemplates(result.templates);
+        const preferred = result.templates.find((entry) => entry.isDefault && entry.databaseId);
+        if (preferred) setTemplate(preferred.id);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [scope?.databaseId, scope?.workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = [
     ...mine.presets.map((preset) => ({ scope: "user" as const, preset })),
     ...shared.presets.map((preset) => ({ scope: "workspace" as const, preset })),
@@ -316,15 +351,31 @@ function PrintDialog({
     if (await store(scope, listOf(scope).filter((p) => p.id !== presetId), scope === "workspace" && shared.defaultId !== presetId ? shared.defaultId : null)) setChosen("");
   }
   function print() {
-    close();
     // The last choice, for the next time and other devices.
     const last = options;
     onMine({ ...mine, last });
     void command({ action: "profile.print", options: last }).catch(() => {});
+    if (request.download) {
+      // The dialog stays while the server makes the file.
+      setBusy(true);
+      setError("");
+      void Promise.resolve(request.run(last, template || undefined))
+        .then(close)
+        .catch((e) => setError(e instanceof Error ? e.message : String(e)))
+        .finally(() => setBusy(false));
+      return;
+    }
+    close();
     void Promise.resolve(request.run(last)).catch(fail);
   }
   return (
-    <Modal open onClose={close} title={request.kind === "book" ? t("Drucken / PDF mit Unterseiten", "Print / PDF with sub-pages") : t("Drucken / PDF", "Print / PDF")} className="print-dialog" sheet>
+    <Modal
+      open
+      onClose={() => !(busy && request.download) && close()}
+      title={request.download ? t("PDF herunterladen", "Download PDF") : request.kind === "book" ? t("Drucken / PDF mit Unterseiten", "Print / PDF with sub-pages") : t("Drucken / PDF", "Print / PDF")}
+      className="print-dialog"
+      sheet
+    >
       <form
         className="print-dialog-form"
         onSubmit={(e) => {
@@ -332,6 +383,21 @@ function PrintDialog({
           if (!naming) print();
         }}
       >
+        {templates.length > 0 && (
+          <label className="print-field print-template">
+            <span>{t("PDF-Vorlage", "PDF template")}</span>
+            <Select value={template} onChange={(e) => setTemplate(e.target.value)}>
+              <option value="">{t("Standardlayout", "Standard layout")}</option>
+              {templates.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {`${entry.name}${entry.isDefault ? ` · ${t("Standard", "Default")}` : ""}`}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+        {template && <p className="muted small">{t("Die Vorlage bestimmt das Layout; die Druckoptionen gelten nur für das Standardlayout.", "The template sets the layout; the print options apply to the standard layout only.")}</p>}
+        {!template && (
         <div className="print-presets">
           <label className="print-field">
             <span>{t("Druckvorlage", "Print preset")}</span>
@@ -405,14 +471,26 @@ function PrintDialog({
             />
           )}
         </div>
-        <PrintOptionsForm options={options} onChange={setOptions} kind={request.kind} />
+        )}
+        {!template && <PrintOptionsForm options={options} onChange={setOptions} kind={request.kind} file={request.download} />}
+        {error && (
+          <p role="alert" className="math-validation">
+            {error}
+          </p>
+        )}
         <div className="modal-actions">
-          <button type="button" className="button" onClick={close}>
+          <button type="button" className="button" disabled={busy && request.download} onClick={close}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={busy}>
-            <Printer size={16} aria-hidden /> {t("Drucken", "Print")}
-          </button>
+          {request.download ? (
+            <button className="button primary" disabled={busy} aria-busy={busy || undefined}>
+              <DownloadSimple size={16} aria-hidden /> {busy ? t("PDF wird erstellt …", "Creating PDF …") : t("PDF herunterladen", "Download PDF")}
+            </button>
+          ) : (
+            <button className="button primary" disabled={busy}>
+              <Printer size={16} aria-hidden /> {t("Drucken", "Print")}
+            </button>
+          )}
         </div>
       </form>
     </Modal>

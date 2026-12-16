@@ -753,6 +753,20 @@ test("calendar and meeting now: events of the chosen views, the meeting note on 
   assert.equal(again.existing, true);
   // A viewer cannot create one.
   await assert.rejects(act(V, { action: "meeting.note", pageId: cal, rowId: meeting.now.rowId, date: meeting.now.date, start: meeting.now.start }), (e: { status: number }) => e.status === 404);
+
+  // #1156: while the person's timer runs on the entry, the timer takes its
+  // place – no second Live Activity / ongoing notification for it. Someone
+  // else's timer and a stopped one change nothing; "next" stays.
+  const timer = id();
+  await run(`INSERT INTO time_entries(id,page_id,row_id,field_id,user_id,start,"end") VALUES(?,?,?,?,?,?,NULL)`, id(), cal, meeting.now.rowId, "spent", E.id, MID - 60_000);
+  assert.equal((await one_(O, "meeting", { sources }, MID)).now.title, "Standup");
+  await run(`INSERT INTO time_entries(id,page_id,row_id,field_id,user_id,start,"end") VALUES(?,?,?,?,?,?,NULL)`, timer, cal, meeting.now.rowId, "spent", O.id, MID - 60_000);
+  const timing = await one_(O, "meeting", { sources }, MID);
+  assert.equal(timing.now, null);
+  assert.equal(timing.next.title, "Review");
+  await run(`UPDATE time_entries SET "end"=? WHERE id=?`, MID, timer);
+  assert.equal((await one_(O, "meeting", { sources }, MID)).now.title, "Standup");
+  await run("DELETE FROM time_entries WHERE row_id=?", meeting.now.rowId);
 });
 
 test("meetingLike: timed entries within one day of the person's time zone (#1124)", () => {
@@ -915,7 +929,9 @@ test("answers stay small: at most 10 items and 2 KB per widget (4 KB for the tas
   assert.ok(bytes(capped) <= W.MAX_WIDGET_BYTES);
   assert.equal(capped.truncated, true);
   // Every kind answers within the limit for this busy account.
-  const all_ = await widgets(O, W.widgetKinds.filter((k) => !["incident", "counter", "forms", "metric", "deadline"].includes(k)).map((kind) => ({ kind, config: {} })));
+  // (In requests of at most 16 widgets: there are more kinds than that.)
+  const kinds = W.widgetKinds.filter((k) => !["incident", "status", "cockpit", "counter", "forms", "metric", "deadline"].includes(k)).map((kind) => ({ kind, config: {} }));
+  const all_ = [...(await widgets(O, kinds.slice(0, W.MAX_WIDGETS))), ...(await widgets(O, kinds.slice(W.MAX_WIDGETS)))];
   for (const w of all_) {
     assert.equal(w.ok, true, `${w.kind}: ${w.error}`);
     assert.ok(bytes(w.data) <= (w.kind === "tasks" || w.kind === "pinned" ? W.LIST_WIDGET_BYTES : W.MAX_WIDGET_BYTES), `${w.kind}: ${bytes(w.data)}`);

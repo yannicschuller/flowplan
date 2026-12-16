@@ -341,6 +341,8 @@ import { PageGraph } from "./page-graph";
 import { QuickCapture } from "./quick-capture";
 import { printPage } from "./print-page";
 import { PrintDialogHost, requestPrint } from "./print-dialog";
+import { downloadPdf } from "./export-download";
+import { exportName } from "@/lib/export-name";
 import type { FileFieldOptions, PagesMoved } from "./page-to-record";
 import {
   databaseChoicePayload,
@@ -378,7 +380,7 @@ import { templateCategories, templateKindLabel } from "@/lib/template-categories
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
-import { Archive, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { Archive, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, FilePdf, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
 import { knownConversation as knownChat } from "./chat/chat-store";
 import { useActivityReport } from "./activity-report";
@@ -7596,6 +7598,25 @@ export default function WorkspaceApp({
                         >
                           <FileText />
                           {t("Drucken / PDF", "Print / PDF")}
+                        </PageMenu.Item>
+                      )}
+                      {/* A real PDF file from the server (#1205), with the same options. */}
+                      {!data.encrypted && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          onSelect={() => {
+                            const { id, title, kind, workspace_id } = data.page;
+                            requestPrint({
+                              kind: "page",
+                              download: true,
+                              // The PDF templates (#1206) of the workspace, of a database also its own.
+                              templates: kind === "database" ? { databaseId: id } : { workspaceId: workspace_id },
+                              run: (options, templateId) => downloadPdf({ pageId: id }, options, `${exportName(title)}.pdf`, templateId),
+                            });
+                          }}
+                        >
+                          <FilePdf />
+                          {t("PDF herunterladen", "Download PDF")}
                         </PageMenu.Item>
                       )}
                       <PageMenu.Item className="dropdown-item" onSelect={() => setPageQr(true)}>
