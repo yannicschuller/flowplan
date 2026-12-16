@@ -28,7 +28,7 @@ Anmerkungen auf einer PDF gehören zu ihrer Datei: Hat in einer Gruppe eine Date
 
 Lädst du eine Datei hoch, die es im Arbeitsbereich mit gleichem Namen und Inhalt schon gibt und die du lesen kannst, wird sie nicht ein zweites Mal gespeichert: Die vorhandene Datei wird verwendet. Anhänge von Kommentaren und PDFs (wegen ihrer Anmerkungen) werden immer eigens gespeichert.
 
-## Dateien umbenennen {since=0.14.4}
+## Dateien umbenennen {since=0.15.0}
 
 Gib einer hochgeladenen Datei einen besseren Namen – aus `scan-0042.pdf` wird etwa **Buchungsbestätigung.pdf** –, ohne sie herunter- und wieder hochzuladen. **Umbenennen** findest du hier:
 

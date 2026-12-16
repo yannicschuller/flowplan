@@ -1523,14 +1523,6 @@
       "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the optional push token. Type focus requests, check raw page and focus replies and match the same two snippet control characters."
     },
     {
-      "from": "tests/mobile-widgets.test.ts",
-      "names": [],
-      "to": [
-        "tests/mobile-widgets.test.ts"
-      ],
-      "note": "Fork-added tests or assertions (upstream's stay): 13642d217 refactor(mobile): widgets, widget actions and quick capture use the Drizzle query builder. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check View[] values without casts. Use guarded spreads to include the row ID, index and key in task completion requests, keeping index zero. Read the widget error status after the assertion that narrows the result to ok=false. Validate widget and route responses with Zod and keep the original payload for permission, ordering and byte checks. Cover malformed task items, clipping without mutation and habit cells with unknown or restricted keys."
-    },
-    {
       "from": "tests/move-page-dialog-record.test.ts",
       "names": [],
       "to": [
@@ -88456,6 +88448,141 @@
         "tests/browser/toolbar-layout.spec.ts"
       ],
       "note": "Parse saved toolbar entries with the shared layout schema so grouped buttons survive, and only compare block names when checking reset."
+    },
+    {
+      "from": "tests/mobile-widgets.test.ts",
+      "names": [],
+      "to": [
+        "tests/mobile-widgets.test.ts"
+      ],
+      "note": "Fork-added tests or assertions (upstream's stay): 13642d217 refactor(mobile): widgets, widget actions and quick capture use the Drizzle query builder. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check View[] values without casts. Use guarded spreads to include the row ID, index and key in task completion requests, keeping index zero. Read the widget error status after the assertion that narrows the result to ok=false. Validate widget and route responses with Zod and keep the original payload for permission, ordering and byte checks. Cover malformed task items, clipping without mutation and habit cells with unknown or restricted keys. #1156 (timer instead of the meeting now): the fork types the meeting widget, so the assertions read now?.title and next?.title."
+    },
+    {
+      "from": "modules/import-export/export-content.ts",
+      "names": [
+        "propertyValue"
+      ],
+      "to": [
+        "modules/import-export/export-content.ts"
+      ],
+      "note": "Drizzle: the file name read of propertyValue (#1206) is the query builder over filesTable, like propertyText's. Its value is a Row cell (Row[\"cells\"][string], anti-slop/no-unknown-parameters) and it returns JsonValue; created and edited times are ISO text only for text cells (isCellText), else null; the checklist items are read without a type assertion. collect's record times are sqlTimestampToIso of the string columns without `as string | null`."
+    },
+    {
+      "from": "modules/import-export/ui/print-dialog.tsx",
+      "names": [
+        "PrintDialog",
+        "Command"
+      ],
+      "to": [
+        "modules/import-export/ui/print-dialog.tsx"
+      ],
+      "note": "PDF templates (#1206): pdfTemplate.list is a PrintCommand of the typed Command; its answer is read with the zod schema pdfTemplateList (no `as Promise<…>`). The list loads in a useSubscription keyed by the database and workspace id, the command call is a useEffectEvent (no raw useEffect, no exhaustive-deps disable). runPrint passes the chosen template id to request.run. The template field carries print-field's utilities (display-grid gap-fixed-4 m-[0] min-w-[0])."
+    },
+    {
+      "from": "app/api/pdf-templates/preview/handler.ts",
+      "names": [
+        "POST",
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/api/pdf-templates/preview/handler.ts"
+      ],
+      "note": "Reads its body with jsonBody(req, max, input): the fork's jsonBody parses with the route's zod schema (as app/api/export/pdf-file/handler.ts). The Next route segment options runtime and dynamic are dropped: the fork serves every handler from app/api/[...path]/route.ts (tests/api-routes.test.ts)."
+    },
+    {
+      "from": "modules/api/api.ts",
+      "names": [
+        "runCommand"
+      ],
+      "to": [
+        "modules/api/api.ts"
+      ],
+      "note": "pdfTemplate.get checks its ids with isText instead of typeof (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/import-export/pdf-templates.ts",
+      "names": [
+        "Row",
+        "listPdfTemplates",
+        "usablePdfTemplate",
+        "savePdfTemplate",
+        "deletePdfTemplate"
+      ],
+      "to": [
+        "modules/import-export/pdf-templates.ts"
+      ],
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over pdfTemplatesTable (modules/import-export/db-schema/pdf-templates.ts, owned by import-export); Row is its $inferSelect, the single-row reads go through templateRow and storedTemplate (a row just written read back, 404 if gone instead of a non-null assertion); version=version+1 stays in sql``. Nothing stays raw. Port an upstream SQL change into the query; the column names are the SQL's. savePdfTemplate takes the parse input of saveSchema (anti-slop/no-unknown-parameters); a guest's root page that cannot be opened is null only for an HttpError, other errors propagate (anti-slop/no-empty-catch-handler)."
+    },
+    {
+      "from": "modules/import-export/pdf-template-render.ts",
+      "names": [
+        "logoFile",
+        "limitError",
+        "sampleValue",
+        "sampleData",
+        "previewTemplate"
+      ],
+      "to": [
+        "modules/import-export/pdf-template-render.ts"
+      ],
+      "note": "Fork lint: a failed read of the workspace logo is logged (console.warn) instead of an empty catch; limitError's parameter is named cause; sampleValue and sampleData keep their inferred results (anti-slop/no-known-value-widening): the sample fields and the data use satisfies Field[] / TemplateData instead of `as Field[]` and a return annotation, a select's first option is field.options?.[0] without a cast; previewTemplate's unused job parameter is _job (upstream does not use it either)."
+    },
+    {
+      "from": "modules/import-export/ui/pdf-template-editor.tsx",
+      "names": [
+        "PdfTemplateEditor"
+      ],
+      "to": [
+        "modules/import-export/ui/pdf-template-editor.tsx"
+      ],
+      "note": "Fork effect rules (anti-slop/effect-hooks-only, no-removable-effect, react/set-state-in-effect): the first load and the preview run through useAbortableTask (modules/ui/ui/use-abortable-task.ts). The preview task (700 ms delay) is keyed by the draft source and logo, the sample, the workspace and the database (t is no longer a dependency), builds a PreviewRequest (rowId only when a record is chosen, no conditional empty spread) and passes its AbortSignal to fetch, so a newer draft aborts the older preview; the results land in onSuccess and onError. A refused preview body is read with the zod schema previewFailure instead of a cast; a page that cannot be drawn is logged. save() and remove() are called with .catch(reportError) and the canvas ref is a block (anti-slop/no-void)."
+    },
+    {
+      "from": "modules/import-export/ui/export-download.ts",
+      "names": [
+        "downloadPdf"
+      ],
+      "to": [
+        "modules/import-export/ui/export-download.ts"
+      ],
+      "note": "The template id joins the body as a guarded spread ...(!!templateId && { templateId }) (anti-slop/no-conditional-empty-object-spread)."
+    },
+    {
+      "from": "modules/platform/workers/typst-child.mjs",
+      "names": [
+        "compile"
+      ],
+      "to": [
+        "modules/platform/workers/typst-child.mjs"
+      ],
+      "note": "The library a PDF template imports is found with path.endsWith(\".typ\") (unicorn/prefer-string-starts-ends-with)."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "databaseScenes"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "The PDF templates scene logs a preview that did not draw instead of an empty catch (anti-slop/no-empty-catch-handler)."
+    },
+    {
+      "from": "tests/pdf-templates.test.ts",
+      "names": [],
+      "to": [
+        "tests/pdf-templates.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Fork lint: the rejected previews are caught as .catch((cause) => cause) instead of (e: unknown) => e (anti-slop/no-unknown-parameters); the assertions are upstream's."
+    },
+    {
+      "from": "tests/browser/pdf-templates.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/pdf-templates.spec.ts"
+      ],
+      "note": "anti-slop/no-flake-masking: test.setTimeout(150_000) dropped. The welcome dialog is closed with the fork's if (await welcome.waitFor(…).then(() => true, () => false)) instead of an empty rejection handler (anti-slop/no-empty-catch-handler)."
     }
   ]
 }

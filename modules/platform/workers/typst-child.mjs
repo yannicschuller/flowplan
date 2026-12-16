@@ -97,15 +97,22 @@ async function compile({ main, files, images }) {
   typst.resetShadow();
   try {
     for (const [path, bytes] of files || []) typst.mapShadow(path, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+    // The line may also be in a library the document imports (a PDF
+    // template's /flowplan.typ, #1206).
+    const library = (files || []).find(([path, bytes]) => path.endsWith(".typ") && Buffer.from(bytes).includes(BROKEN));
     const broken = [];
-    if (Array.isArray(images) && main.includes(BROKEN))
+    if (Array.isArray(images) && (main.includes(BROKEN) || library))
       for (const path of images) {
         typst.addSource("/check.typ", `#image(${JSON.stringify(String(path))})`);
         // An image Typst cannot read fails the check: it is listed as broken.
         const check = await typst.compile({ mainFilePath: "/check.typ", format: 1, diagnostics: "full" }).catch((error) => ({ result: null, error }));
         if (!check?.result) broken.push(String(path));
       }
-    if (broken.length) main = main.replace(BROKEN, `#let fp-broken = (${broken.map((path) => JSON.stringify(path)).join(", ")},)`);
+    if (broken.length) {
+      const list = `#let fp-broken = (${broken.map((path) => JSON.stringify(path)).join(", ")},)`;
+      main = main.replace(BROKEN, list);
+      if (library) typst.mapShadow(library[0], new TextEncoder().encode(Buffer.from(library[1]).toString("utf8").replace(BROKEN, list)));
+    }
     typst.addSource("/main.typ", main);
     // 1: CompileFormatEnum.pdf.
     const result = await typst.compile({ mainFilePath: "/main.typ", format: 1, diagnostics: "full" });

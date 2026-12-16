@@ -55,10 +55,11 @@ const LANGUAGES = new Set(["de", "en", "fr", "pl", "pt", "ru", "zh"]);
 // Pictures the compiler draws.
 const TYPST_IMAGES = new Set(["png", "jpg", "gif", "webp", "svg"]);
 
-// The settings and helpers every document starts with. `book`: several
-// pages or records, where links show their address by default (as in the
-// combined print view).
-export function typstPreamble(options: PrintOptions, title: string, author: string, book = false) {
+// The set and show rules of the standard look, without "#" (a document
+// starts each with "#", the template library puts them in a function).
+// `book`: several pages or records, where links show their address by
+// default (as in the combined print view).
+export function typstRules(options: PrintOptions, title: string, author: string, book = false) {
   const scale = TITLE_SCALE[options.titleSize];
   const pt = (size: number) => `${Math.round(size * scale * 10) / 10}pt`;
   const body = family(options.bodyFont, "body"),
@@ -77,45 +78,55 @@ export function typstPreamble(options: PrintOptions, title: string, author: stri
             ? 'if type(it.dest) == str and it.dest.starts-with("http") { it + text(size: 0.8em, fill: luma(102))[ (#it.dest)] } else { it }'
             : 'text(fill: rgb("#1f3fbf"), it)';
   return [
-    `#set document(title: ${typstString(title)}, author: ${typstString(author)})`,
-    `#set page(paper: ${options.paper === "letter" ? '"us-letter"' : '"a4"'}, margin: (top: 18mm, x: 16mm, bottom: 20mm)${options.pageNumbers ? ", numbering: \"1\", number-align: center + bottom" : ""})`,
-    `#set text(font: (${typstString(body)}, ${typstString(TYPST_SANS)}, ${typstString(TYPST_MONO)}), size: 11pt${LANGUAGES.has(lang) ? `, lang: ${typstString(lang)}` : ""}${locale === "zh-Hant" ? ', region: "TW"' : ""})`,
-    `#set par(leading: 0.65em, spacing: 0.9em)`,
-    `#show heading: set text(font: (${typstString(heading)}, ${typstString(TYPST_SANS)}))`,
-    `#show heading: set block(above: 1.3em, below: 0.6em)`,
-    `#show heading.where(outlined: false, level: 1): set text(size: ${pt(20)})`,
-    `#show heading.where(outlined: false, level: 2): set text(size: ${pt(15)})`,
-    `#show heading.where(outlined: false, level: 3): set text(size: ${pt(13)})`,
-    `#show heading.where(outlined: false): it => block(sticky: true, it)`,
-    `#show heading.where(outlined: true): set text(size: ${pt(24)})`,
-    `#show raw: set text(font: ${typstString(TYPST_MONO)}, size: 9pt)`,
-    `#show raw.where(block: true): it => block(width: 100%, fill: luma(244), inset: 8pt, radius: 4pt, it)`,
-    `#show raw.where(block: false): it => box(fill: rgb("#87837826"), inset: (x: 3pt), outset: (y: 2.5pt), radius: 2pt, text(fill: rgb("#bd2931"), it))`,
-    `#show link: it => ${link}`,
-    `#show figure.caption: set text(size: 9pt, fill: luma(85))`,
-    `#set figure(numbering: none)`,
-    `#show figure: set block(breakable: true)`,
-    `#set table(stroke: 0.5pt + luma(204), inset: (x: 5pt, y: 4pt))`,
-    `#show table: set text(size: 9.5pt)`,
-    `#show table: set par(justify: false)`,
-    `#show footnote.entry: set text(size: 9pt)`,
-    `#let fp-placeholder(body) = text(fill: luma(85), style: "italic", body)`,
-    `#let fp-muted(body) = text(fill: luma(102), size: 0.9em, body)`,
-    `#let fp-rule() = line(length: 100%, stroke: 0.5pt + luma(204))`,
+    `set document(title: ${typstString(title)}, author: ${typstString(author)})`,
+    `set page(paper: ${options.paper === "letter" ? '"us-letter"' : '"a4"'}, margin: (top: 18mm, x: 16mm, bottom: 20mm)${options.pageNumbers ? ", numbering: \"1\", number-align: center + bottom" : ""})`,
+    `set text(font: (${typstString(body)}, ${typstString(TYPST_SANS)}, ${typstString(TYPST_MONO)}), size: 11pt${LANGUAGES.has(lang) ? `, lang: ${typstString(lang)}` : ""}${locale === "zh-Hant" ? ', region: "TW"' : ""})`,
+    `set par(leading: 0.65em, spacing: 0.9em)`,
+    `show heading: set text(font: (${typstString(heading)}, ${typstString(TYPST_SANS)}))`,
+    `show heading: set block(above: 1.3em, below: 0.6em)`,
+    `show heading.where(outlined: false, level: 1): set text(size: ${pt(20)})`,
+    `show heading.where(outlined: false, level: 2): set text(size: ${pt(15)})`,
+    `show heading.where(outlined: false, level: 3): set text(size: ${pt(13)})`,
+    `show heading.where(outlined: false): it => block(sticky: true, it)`,
+    `show heading.where(outlined: true): set text(size: ${pt(24)})`,
+    `show raw: set text(font: ${typstString(TYPST_MONO)}, size: 9pt)`,
+    `show raw.where(block: true): it => block(width: 100%, fill: luma(244), inset: 8pt, radius: 4pt, it)`,
+    `show raw.where(block: false): it => box(fill: rgb("#87837826"), inset: (x: 3pt), outset: (y: 2.5pt), radius: 2pt, text(fill: rgb("#bd2931"), it))`,
+    `show link: it => ${link}`,
+    `show figure.caption: set text(size: 9pt, fill: luma(85))`,
+    `set figure(numbering: none)`,
+    `show figure: set block(breakable: true)`,
+    `set table(stroke: 0.5pt + luma(204), inset: (x: 5pt, y: 4pt))`,
+    `show table: set text(size: 9.5pt)`,
+    `show table: set par(justify: false)`,
+    `show footnote.entry: set text(size: 9pt)`,
+  ];
+}
+// The helpers the walker's markup uses (modules/import-export/export-typst.ts), without "#".
+export function typstHelpers(options: PrintOptions = DEFAULT_PRINT_OPTIONS) {
+  const heading = family(options.headingFont, "heading");
+  return [
+    `let fp-placeholder(body) = text(fill: luma(85), style: "italic", body)`,
+    `let fp-muted(body) = text(fill: luma(102), size: 0.9em, body)`,
+    `let fp-rule() = line(length: 100%, stroke: 0.5pt + luma(204))`,
     // Pictures the compiler cannot read (modules/platform/workers/typst-child.mjs fills
     // in the list) as placeholders.
-    `#let fp-broken = ()`,
-    `#let fp-image(path, alt: "", ..args) = if path in fp-broken { fp-placeholder[#alt ${typstText(ct("(nicht verfügbar)", "(not available)"))}] } else { image(path, alt: alt, ..args) }`,
-    `#let fp-picture(path) = align(center, fp-image(path, width: 100%))`,
-    `#let fp-task(status, mark, body) = grid(columns: (1.4em, 1fr), column-gutter: 0.1em, text(font: ${typstString(TYPST_MONO)}, fill: if status == "open" { black } else { luma(102) }, mark), if status == "cancelled" { strike(text(fill: luma(102), body)) } else if status == "done" { text(fill: luma(102), body) } else { body })`,
-    `#let fp-quote(body) = block(inset: (left: 1em, y: 0.2em), stroke: (left: 3pt + luma(204)), text(fill: luma(68), body))`,
-    `#let fp-callout(stroke, fill, title, body) = block(width: 100%, inset: (x: 1em, y: 0.7em), fill: fill, stroke: (left: 4pt + stroke))[#text(font: ${typstString(heading)}, weight: "bold", title) #parbreak() #body]`,
-    `#let fp-box(title, body) = block(width: 100%, inset: (x: 1em, y: 0.6em), stroke: 0.5pt + luma(204), radius: 4pt)[#text(font: ${typstString(heading)}, weight: "bold", title) #parbreak() #body]`,
-    `#let fp-tab(title, body) = block(inset: (left: 1em), stroke: (left: 2pt + luma(204)))[#text(font: ${typstString(heading)}, weight: "bold", title) #parbreak() #body]`,
-    `#let fp-table(columns, ..cells) = table(columns: (1fr,) * columns, ..cells)`,
-    `#let fp-tags(..tags) = tags.pos().map(t => box(fill: luma(235), inset: (x: 5pt, y: 2pt), outset: (y: 1pt), radius: 3pt, text(size: 9pt, t))).join(h(4pt))`,
-    `#let fp-properties(..rows) = table(columns: (auto, 1fr), stroke: none, inset: (x: 0pt, y: 3pt), column-gutter: 1.2em, ..rows.pos().map(r => (text(fill: luma(85), r.at(0)), r.at(1))).flatten())`,
-  ].join("\n");
+    `let fp-broken = ()`,
+    `let fp-image(path, alt: "", ..args) = if path in fp-broken { fp-placeholder[#alt ${typstText(ct("(nicht verfügbar)", "(not available)"))}] } else { image(path, alt: alt, ..args) }`,
+    `let fp-picture(path) = align(center, fp-image(path, width: 100%))`,
+    `let fp-task(status, mark, body) = grid(columns: (1.4em, 1fr), column-gutter: 0.1em, text(font: ${typstString(TYPST_MONO)}, fill: if status == "open" { black } else { luma(102) }, mark), if status == "cancelled" { strike(text(fill: luma(102), body)) } else if status == "done" { text(fill: luma(102), body) } else { body })`,
+    `let fp-quote(body) = block(inset: (left: 1em, y: 0.2em), stroke: (left: 3pt + luma(204)), text(fill: luma(68), body))`,
+    `let fp-callout(stroke, fill, title, body) = block(width: 100%, inset: (x: 1em, y: 0.7em), fill: fill, stroke: (left: 4pt + stroke))[#text(font: ${typstString(heading)}, weight: "bold", title) #parbreak() #body]`,
+    `let fp-box(title, body) = block(width: 100%, inset: (x: 1em, y: 0.6em), stroke: 0.5pt + luma(204), radius: 4pt)[#text(font: ${typstString(heading)}, weight: "bold", title) #parbreak() #body]`,
+    `let fp-tab(title, body) = block(inset: (left: 1em), stroke: (left: 2pt + luma(204)))[#text(font: ${typstString(heading)}, weight: "bold", title) #parbreak() #body]`,
+    `let fp-table(columns, ..cells) = table(columns: (1fr,) * columns, ..cells)`,
+    `let fp-tags(..tags) = tags.pos().map(t => box(fill: luma(235), inset: (x: 5pt, y: 2pt), outset: (y: 1pt), radius: 3pt, text(size: 9pt, t))).join(h(4pt))`,
+    `let fp-properties(..rows) = table(columns: (auto, 1fr), stroke: none, inset: (x: 0pt, y: 3pt), column-gutter: 1.2em, ..rows.pos().map(r => (text(fill: luma(85), r.at(0)), r.at(1))).flatten())`,
+  ];
+}
+// The settings and helpers every document starts with.
+export function typstPreamble(options: PrintOptions, title: string, author: string, book = false) {
+  return [...typstRules(options, title, author, book), ...typstHelpers(options)].map((line) => `#${line}`).join("\n");
 }
 
 // The attribution of a cover from the image library (#831).
@@ -126,11 +137,15 @@ const creditTypst = (credit: CoverCredit | null | undefined) =>
         .join("")}]`
     : "";
 
-// The whole document as Typst, with the pictures it uses.
-export function typstDocument(content: ExportContent, author: string, options: PrintOptions = DEFAULT_PRINT_OPTIONS, math = true) {
+// The pictures, links and block lookups of a document (the standard
+// layout's and a PDF template's, #1206): pictures only through
+// content.file() – what the person may read –, kept in `files` under the
+// paths the markup names. `chapters`: pages that are chapters of this PDF
+// (links to them jump inside it).
+export function typstMedia(content: ExportContent, math = true, chapters = true) {
   const files = new Map<string, Uint8Array>();
   let svgs = 0;
-  const chapterIds = new Set(content.pages.filter((entry) => !entry.rowId).map((entry) => entry.page.id));
+  const chapterIds = new Set(chapters ? content.pages.filter((entry) => !entry.rowId).map((entry) => entry.page.id) : []);
   const image = (raw: string) => {
     const file = content.file(raw);
     if (!file) return null;
@@ -150,8 +165,6 @@ export function typstDocument(content: ExportContent, author: string, options: P
     if (target && chapterIds.has(target.id) && /#page=/.test(raw) && !/[&?]row=/.test(raw)) return `#p-${target.id}`;
     return exportUrl(raw, content.readable, content.pageUrl, content.fileInfo);
   };
-  // Several pages or records: title page, contents and chapters.
-  const book = content.pages.length > 1 || !!content.space;
   const context = (entry: ExportPage): TypstContext => ({
     url,
     image,
@@ -173,6 +186,14 @@ export function typstDocument(content: ExportContent, author: string, options: P
       return picture && { image: picture.svg ? svg(picture.svg) : null, text: picture.text };
     },
   });
+  return { files, image, svg, context };
+}
+
+// The whole document as Typst, with the pictures it uses.
+export function typstDocument(content: ExportContent, author: string, options: PrintOptions = DEFAULT_PRINT_OPTIONS, math = true) {
+  const { files, image, svg, context } = typstMedia(content, math);
+  // Several pages or records: title page, contents and chapters.
+  const book = content.pages.length > 1 || !!content.space;
   // Chapter numbers like 1, 1.1, 2 from the depth of every page.
   const counters: number[] = [];
   const numbers = content.pages.map((entry) => {

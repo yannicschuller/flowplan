@@ -1,6 +1,6 @@
 {
   "$comment": "Written by upstream-tests.mjs. `files`: the git blob of every upstream file under tests/, in the fork's layout and under its fork path (move.mjs with modules.json and renames.json, redirect-imports.mjs), at `reviewed` (--write after each upstream merge). `accepted`: for each file the fork changes (its reason in rewrites.json), the upstream and fork blobs that reason was checked against (--accept). tests/upstream-tests.test.ts fails on any other difference.",
-  "reviewed": "938851a60843d62c9ef23fe1c58471b924e3af0e",
+  "reviewed": "874085941faecbeaafdbe79a3da0ed494bcefd3d",
   "files": {
     "tests/about.test.ts": "3b4e9ab1b5cd209cab621d5ba9c434a230f89e90",
     "tests/accent-literals.test.ts": "16df4adef73abfefa3bc91132e36dca570715f88",
@@ -522,6 +522,7 @@
     "tests/browser/pdf-annotate.spec.ts": "a63b9d004d8be8a0e8fbd6cf4a797b0d071abdec",
     "tests/browser/pdf-file.spec.ts": "6b081a9d17f204f3da8fa26fd222cd5dfb4c8d1d",
     "tests/browser/pdf-links.spec.ts": "683a433d8b989be096500a2480757547a8122bcc",
+    "tests/browser/pdf-templates.spec.ts": "3e4c754db8ca9ea99585aef819bd76c0f6d30ba6",
     "tests/browser/pdf-viewer.spec.ts": "eb13e615cba0120ace65861f7084304b22b21f2d",
     "tests/browser/person-multi.spec.ts": "e9c6cbf3e4401edb0a864158a8f222efb27d6f36",
     "tests/browser/personal-look.spec.ts": "319b63446b9173f285ca4f487e0a1e39d1dd714e",
@@ -950,7 +951,7 @@
     "tests/date-now.test.ts": "f62acd241777c4ca6dde34cd265f2c74c4a3377f",
     "tests/date-reminder-limits.test.ts": "7635823d0949063fccd6eded77dafa909189c1d3",
     "tests/date-reminders.test.ts": "8349c2d286bbac65750c091ea9155a8747293bbe",
-    "tests/db-driver.test.ts": "4bc44426212fae67fce52fdf0d330dbcd09c6736",
+    "tests/db-driver.test.ts": "0536659bab15c6e3e5f1e2a2844a3469f3e1ebfe",
     "tests/db-indexes-383.test.ts": "50f8c75ef44ac390713dbfbb725819572351ba7f",
     "tests/db-migrate.test.ts": "13c019349c9b1b9b496ed4ae86d234bb48a35afe",
     "tests/db-pragmas.test.ts": "720a85257c49ca17d1769836e10441eeb92c129e",
@@ -1388,7 +1389,7 @@
     "tests/mobile-widgets-1158.test.ts": "0b51aee5742493195911e0880735e8f80fd67423",
     "tests/mobile-widgets-2026.test.ts": "f9eba8c641da274d7ce2fd67194000be141b9271",
     "tests/mobile-widgets-ids.test.ts": "1f59db7f1e43d8b837182bd4fe5876fd27d34e24",
-    "tests/mobile-widgets.test.ts": "2657e08dbd0e2c377d1848831a6acb8a5fc2b265",
+    "tests/mobile-widgets.test.ts": "02a738049003c300ad8e7476c350349eca898dee",
     "tests/model-viewer.test.ts": "a98d2d3081ff1d09939855ba02bb09eebfccfd1a",
     "tests/monitoring-views.test.ts": "77468bb3d734f176bd3783520ff0e084d112d1e0",
     "tests/motion-leaving.test.ts": "8ca1f572ea0d3aebadf0d31f8ba82f5a8d6bf4c5",
@@ -1506,6 +1507,7 @@
     "tests/pdf-block.test.ts": "0a5aa2b9af9f48965bbb5142bf8f8f14174404f3",
     "tests/pdf-import-choice.test.ts": "305f49376c922709ab5dfc25953def1fb16084c7",
     "tests/pdf-links.test.ts": "70762c983d8f191c62b16c186ae3b8e6e635ad04",
+    "tests/pdf-templates.test.ts": "a67b1cf04f7c0d7437f79b2de33661c14804e48b",
     "tests/pdf-worker.test.ts": "4c2d8084e1db54d0349afb2e2151b2ff80fb9bcc",
     "tests/pen-outline.test.ts": "061eadf290377f0877a5f57fd7c8333e97bb0057",
     "tests/person-multi.test.ts": "7920a11e2ea41eaba9aef652c0c561eda92f0cd4",
@@ -3914,6 +3916,10 @@
       "upstream": "683a433d8b989be096500a2480757547a8122bcc",
       "fork": "07d56c9d28b5eab503018ba5e060e8203a2bc57f"
     },
+    "tests/browser/pdf-templates.spec.ts": {
+      "upstream": "3e4c754db8ca9ea99585aef819bd76c0f6d30ba6",
+      "fork": "cf7b3676b1ac4c71b9b0f03c5d4ea7db8875f47a"
+    },
     "tests/browser/pdf-viewer.spec.ts": {
       "upstream": "eb13e615cba0120ace65861f7084304b22b21f2d",
       "fork": "1529b1ebf902472b5ba66e7f468b96a70d2365c1"
@@ -5491,8 +5497,8 @@
       "fork": "de1f7afb08c19eefbb20d35d844f6e0108b9862d"
     },
     "tests/db-driver.test.ts": {
-      "upstream": "4bc44426212fae67fce52fdf0d330dbcd09c6736",
-      "fork": "e0f92d9644ba9942608bd5740283801d9eb993ea"
+      "upstream": "0536659bab15c6e3e5f1e2a2844a3469f3e1ebfe",
+      "fork": "42288f60d16257c28e26f34ac4a1e2ea8400534d"
     },
     "tests/db-indexes-383.test.ts": {
       "upstream": "50f8c75ef44ac390713dbfbb725819572351ba7f",
@@ -6723,8 +6729,8 @@
       "fork": "6656ffe5a4c617506b3c76c88bc0ad3883fcfa50"
     },
     "tests/mobile-widgets.test.ts": {
-      "upstream": "2657e08dbd0e2c377d1848831a6acb8a5fc2b265",
-      "fork": "69070963123af8e159e2fbffb71f26e2309a0efc"
+      "upstream": "02a738049003c300ad8e7476c350349eca898dee",
+      "fork": "45ec3393d93a6b228d6e28e914612c866435b7d4"
     },
     "tests/model-viewer.test.ts": {
       "upstream": "a98d2d3081ff1d09939855ba02bb09eebfccfd1a",
@@ -7157,6 +7163,10 @@
     "tests/pdf-links.test.ts": {
       "upstream": "70762c983d8f191c62b16c186ae3b8e6e635ad04",
       "fork": "9c403784fdca00829d3300ad4fd16dbf9f40b666"
+    },
+    "tests/pdf-templates.test.ts": {
+      "upstream": "a67b1cf04f7c0d7437f79b2de33661c14804e48b",
+      "fork": "8752c14898da006d3b798f5c8cd66bb5613886fd"
     },
     "tests/person-multi.test.ts": {
       "upstream": "7920a11e2ea41eaba9aef652c0c561eda92f0cd4",

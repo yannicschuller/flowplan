@@ -463,7 +463,16 @@ async function meetingData(ctx: Context, config: WidgetConfig<"meeting">) {
         !noteId && (config.journalId ? !!(await writableJournals(ctx.user)).find((j) => j.id === config.journalId) : (await writableJournals(ctx.user, page?.workspace_id ?? undefined)).length > 0),
     };
   };
-  const now = unique.find((e) => e.startMs! <= ctx.now && e.endMs! > ctx.now);
+  // The record the person's timer runs on is no meeting now (#1156): the app
+  // shows the running timer as its own Live Activity / ongoing notification,
+  // and a task scheduled for now showed twice – the timer takes its place.
+  const [timing] = await orm
+    .select({ page_id: te.page_id, row_id: te.row_id })
+    .from(te)
+    .where(and(eq(te.user_id, ctx.user.id), runningTimeEntries()))
+    .orderBy(desc(te.start))
+    .limit(1);
+  const now = unique.find((e) => e.startMs! <= ctx.now && e.endMs! > ctx.now && !(timing && e.pageId === timing.page_id && e.rowId === timing.row_id));
   const next = unique.find((e) => e.startMs! > ctx.now);
   return { title: ct("Besprechung", "Meeting"), now: await view(now), next: await view(next) };
 }
