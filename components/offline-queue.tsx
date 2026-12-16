@@ -667,7 +667,7 @@ export function OfflineConflicts({
       title={t("Konflikt mit Offline-Änderungen", "Conflict with offline changes")}
     >
       <p>
-        „{title}{t("“ wurde geändert, während du offline warst", "” was changed while you were offline")}
+        {t(`„${title}“ wurde geändert, während du offline warst`, `“${title}” was changed while you were offline`)}
         {conflicts.length > 1 ? t(` (1 von ${conflicts.length} Konflikten)`, ` (1 of ${conflicts.length} conflicts)`) : ""}.
       </p>
       {conflict.current ? (
