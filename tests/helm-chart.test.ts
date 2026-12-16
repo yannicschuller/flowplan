@@ -20,6 +20,34 @@ test("the chart's appVersion is the app's version (the default image tag)", () =
   assert.equal(chart.match(/^appVersion:\s*"?([^"\n]+)"?$/m)?.[1], version);
 });
 
+test("chart version = app version, and every release publishes the chart to GHCR (#1235)", () => {
+  const version = JSON.parse(readFileSync("package.json", "utf8")).version;
+  assert.equal(chart.match(/^version:\s*"?([^"\n]+)"?$/m)?.[1], version);
+  const release = readFileSync(".github/workflows/release.yml", "utf8");
+  // The release commit raises both fields to the release version.
+  assert.match(release, /sed -i "s\/\^appVersion: \.\*\/appVersion: \\"\$version\\"\/" deploy\/helm\/flowplan\/Chart\.yaml/);
+  assert.match(release, /sed -i "s\/\^version: \.\*\/version: \$version\/" deploy\/helm\/flowplan\/Chart\.yaml/);
+  // Its own job, from the tag, next to the image (a failed push holds back neither).
+  const job = release.slice(release.indexOf("\n  chart:\n"));
+  assert.ok(job.length > 1, "the chart job exists");
+  assert.match(job, /needs: release\n/);
+  assert.doesNotMatch(release.slice(release.indexOf("\n  image:\n"), release.indexOf("\n  chart:\n")), /needs: \[?.*chart/);
+  assert.match(job, /ref: v\$\{\{ needs\.release\.outputs\.version \}\}/);
+  assert.match(job, /packages: write/);
+  // Pinned helm, checked against its checksum.
+  assert.match(job, /HELM_VERSION: v\d+\.\d+\.\d+\n/);
+  assert.match(job, /sha256sum -c/);
+  assert.match(job, /helm lint --strict "\$CHART"/);
+  assert.match(job, /helm package "\$CHART"/);
+  // The token only through stdin, the push to the charts namespace.
+  assert.match(job, /printf '%s' "\$GITHUB_TOKEN" \| helm registry login ghcr\.io --username "\$\{\{ github\.actor \}\}" --password-stdin/);
+  assert.match(job, /helm push "\$RUNNER_TEMP\/chart\/flowplan-\$VERSION\.tgz" oci:\/\/ghcr\.io\/yannicschuller\/charts\n/);
+  // A failed push is an error of the run, with the way to publish it afterwards.
+  assert.match(job, /if: failure\(\)\n\s+run: \|\n\s+echo "::error title=Helm chart not published::/);
+  // GHCR links the package to the repository through the chart's sources.
+  assert.match(chart, /^sources:\n {2}- https:\/\/github\.com\/yannicschuller\/flowplan$/m);
+});
+
 // The replica/strategy block: the cluster branch and the single-pod one.
 const replicaBlock = deployment.slice(deployment.indexOf("{{- if .Values.cluster.enabled }}"), deployment.indexOf("{{- end }}", deployment.indexOf("type: Recreate")));
 const [clusterBranch, singleBranch] = replicaBlock.split("{{- else }}");
