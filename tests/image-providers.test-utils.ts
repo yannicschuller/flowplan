@@ -46,12 +46,13 @@ export const hit = (n: number, extra: Record<string, JsonValue> = {}) => ({
 type Call = { url: string; headers: Record<string, string>; maxBytes: number; method?: string; body?: string };
 export function providersMock(options: { works?: ReturnType<typeof work>[]; hits?: ReturnType<typeof hit>[] } = {}) {
   const calls: Call[] = [];
+  const failHost: Record<string, number> = {};
   const state = {
     works: options.works ?? [work(1), work(2), work(3)],
     hits: options.hits ?? [hit(11), hit(12)],
     image: pngWithExif(),
     // Per host, or host and path prefix ("pixabay.com/get/"): a status to answer instead (e.g. 404, 500).
-    failHost: {} as Record<string, number>,
+    failHost,
     pixabayKey: "",
     openverseStatus: 200,
     tokenStatus: 200,

@@ -2,6 +2,7 @@
 // sidebar and in the browser tab follows the accent unless the workspace's
 // look gives it a colour of its own – validated like the accent, optional
 // (absent: follows the accent, as every look saved before).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -66,9 +67,9 @@ test("owners save it with the look; everyone gets it in the bootstrap", async ()
   await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
   await assert.rejects(() => command(editor, { action: "workspace.theme", workspaceId: wid, theme: { logoColor: "#be123c" } }));
   await assert.rejects(() => command(owner, { action: "workspace.theme", workspaceId: wid, theme: { logoColor: "pink" } }));
-  const saved = (await command(owner, { action: "workspace.theme", workspaceId: wid, theme: { accent: "#0F766E", logoColor: "#BE123C" } })) as import("../modules/appearance/workspace-theme").WorkspaceLook;
+  const saved = z.object({ theme: z.record(z.string(), z.string()) }).parse(await command(owner, { action: "workspace.theme", workspaceId: wid, theme: { accent: "#0F766E", logoColor: "#BE123C" } }));
   assert.deepEqual(saved.theme, { accent: "#0f766e", logoColor: "#be123c" });
   assert.deepEqual((await bootstrap(editor, wid)).look?.theme, saved.theme);
-  const back = (await command(owner, { action: "workspace.theme", workspaceId: wid, theme: { accent: "#0f766e", logoColor: null } })) as import("../modules/appearance/workspace-theme").WorkspaceLook;
+  const back = z.object({ theme: z.record(z.string(), z.string()) }).parse(await command(owner, { action: "workspace.theme", workspaceId: wid, theme: { accent: "#0f766e", logoColor: null } }));
   assert.deepEqual(back.theme, { accent: "#0f766e" });
 });

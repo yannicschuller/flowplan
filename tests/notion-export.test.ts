@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
@@ -32,7 +34,7 @@ const owner: Identity = { id: uid, name: "Pilot", email: "pilot@example.test", d
 const wid = await createWorkspace(owner.id, "Pilot workspace");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!;
 const create = async (title: string, extra: Record<string, JsonValue | undefined> = {}) =>
-  (await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title, ...extra })) as { id: string };
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title, ...extra }));
 
 const guide = await create("Guide");
 const child = await create("Child page", { parentId: guide.id });
@@ -86,11 +88,11 @@ await command(owner, {
   fields: [tasksDb.fields[0], { id: "project", name: "Project", type: "relation", relationPage: projects.id }],
   views: tasksDb.views,
 });
-const website = (await command(owner, {
+const website = createdResult(await command(owner, {
   action: "row.create",
   pageId: projects.id,
   cells: { [title.id]: "Website", status: "Running", tags: ["Web", "Mobile"], due: "2026-12-24", done: true, budget: 1200, site: "https://example.com" },
-})) as { id: string };
+}));
 await command(owner, { action: "row.create", pageId: projects.id, cells: { [title.id]: "App", status: "Planned" } });
 await replaceRowDocument(website.id, "<h2>Kick-off</h2><p>Notes of the record</p>", owner.id);
 await create("Meeting notes", { parentId: projects.id, parentRowId: website.id });
@@ -140,7 +142,7 @@ test("document blocks keep their kind, marks and links", () => {
 
 test("databases get typed properties, records their values and relations", () => {
   const db = databaseNamed("Projects")!;
-  const types = Object.fromEntries(Object.values(db.properties as Record<string, { name: string; type: string }>).map((p) => [p.name, p.type]));
+  const types = Object.fromEntries(Object.values(z.record(z.string(), z.looseObject({ name: z.string(), type: z.string() })).parse(db.properties)).map((p) => [p.name, p.type]));
   assert.deepEqual(types, { [title.name]: "title", Status: "select", Tags: "multi_select", Due: "date", Done: "checkbox", Budget: "number", Site: "url" });
   assert.ok(result.notes.some((n) => n.kind === "property" && /Score – formula/.test(n.detail)));
   const site = [...mock.pages.values()].find((p) => p.parent.database_id === db.id && mock.titleOf(p) === "Website")!;

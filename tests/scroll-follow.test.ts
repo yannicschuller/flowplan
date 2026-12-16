@@ -5,6 +5,7 @@
 // The browser side (the animations on the containers' scroll timelines) is
 // covered by tests/browser/overlay-scroll.spec.ts and
 // tests/browser/menus-follow-scroll.spec.ts.
+import { installDom } from "./helpers/dom-window";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FOLLOW_RANGE, followKeyframes, inView, keepInside, sameSnapshot, stickyEnd, translateParts, type ScrollTrack } from "../modules/ui/scroll-follow";
@@ -43,8 +44,9 @@ test("a sticky anchor: it moves with the content until it sticks, then stays", (
   assert.equal(stickyEnd(400, 52.3, 52), null);
 });
 
-test("placements with the same containers at the same offsets are the same", () => {
-  const source = {} as Element;
+test("placements with the same containers at the same offsets are the same", (t) => {
+  installDom(t);
+  const source = document.createElement("div");
   const a: ScrollTrack[] = [{ source, axis: "y", at: 10, end: FOLLOW_RANGE }];
   assert.ok(sameSnapshot(a, [{ ...a[0] }]));
   assert.ok(!sameSnapshot(a, [{ ...a[0], at: 11 }]));

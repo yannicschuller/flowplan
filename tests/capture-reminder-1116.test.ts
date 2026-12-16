@@ -2,6 +2,7 @@
 // "!30m", "!1h", "!1d", modules/tasks/task-reminder-parse.ts) for a task – as a chip
 // in the preview and as a reminder of the capturing person on saving. A
 // note keeps its text.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -33,9 +34,9 @@ const shift = (n: number) => {
   return d.toISOString().slice(0, 10);
 };
 const TOMORROW = shift(1);
-const page = async (title: string) => ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })) as { id: string }).id;
+const page = async (title: string) => createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })).id;
 const notes = await page("Notes");
-const dbId = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Backlog" })) as { id: string }).id;
+const dbId = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Backlog" })).id;
 {
   const current = await database(dbId);
   const fields: Field[] = [

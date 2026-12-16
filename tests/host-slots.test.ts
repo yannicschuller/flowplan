@@ -4,6 +4,7 @@
 // slots when it loads. Without it loadHost() and slot() throw at once – not
 // a rejected promise, which modules/ui/ui/view-fallback.tsx would show as
 // "could not be loaded" of an outdated build.
+import { lazy } from "react";
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { loadHost, registerHosts, registerSlots, slot, type HostLoaders } from "../modules/ui/host-slots";
@@ -11,16 +12,16 @@ import { loadHost, registerHosts, registerSlots, slot, type HostLoaders } from "
 const WHERE =
   'import "@/modules/app-shell/ui/host-registration" before a host loads (it registers the host loaders and the slots; docs/architecture/modules.md, "Hosts and slots")';
 
-const holder = globalThis as { flowplanHostSlots?: unknown };
+const envVars: Record<string, string | undefined> = process.env;
 let env: string | undefined;
 beforeEach(() => {
-  delete holder.flowplanHostSlots;
+  Reflect.deleteProperty(globalThis, "flowplanHostSlots");
   env = process.env.NODE_ENV;
 });
 afterEach(() => {
-  delete holder.flowplanHostSlots;
-  if (env === undefined) delete (process.env as Record<string, string | undefined>).NODE_ENV;
-  else (process.env as Record<string, string | undefined>).NODE_ENV = env;
+  Reflect.deleteProperty(globalThis, "flowplanHostSlots");
+  if (env === undefined) delete envVars.NODE_ENV;
+  else envVars.NODE_ENV = env;
 });
 
 // Fake host modules: the registry only passes them on.
@@ -36,7 +37,10 @@ function loaders(tag: string) {
   };
   return { calls, promises, hosts: { editor: make("editor"), databaseView: make("databaseView") } satisfies HostLoaders };
 }
-const slots = (tag: string) => ({ SidePanel: tag }) as never;
+const slots = () => {
+  const unused = () => assert.fail("The registry must only forward the slots");
+  return { SidePanel: lazy(async () => ({ default: unused })), useSoftKeyboard: unused, undoFor: unused, PeoplePicker: lazy(async () => ({ default: unused })), ConversationCallChat: lazy(async () => ({ default: unused })) };
+};
 
 test("hosts: without a registration loadHost throws at once with the error that names the registration file", () => {
   for (const name of ["editor", "databaseView"] as const) {
@@ -65,7 +69,8 @@ test("hosts: registered loaders without the slots still throw at once, before th
 test("hosts: loadHost returns the promise of the registered loader, which runs once per load", async () => {
   const { calls, promises, hosts } = loaders("a");
   registerHosts(hosts);
-  registerSlots(slots("panel"));
+  const panelSlots = slots();
+  registerSlots(panelSlots);
   const first = loadHost("editor");
   assert.equal(first, promises[0]);
   assert.deepEqual(calls, { editor: 1, databaseView: 0 });
@@ -73,34 +78,38 @@ test("hosts: loadHost returns the promise of the registered loader, which runs o
   assert.equal(view, promises[1]);
   const second = loadHost("editor");
   assert.deepEqual(calls, { editor: 2, databaseView: 1 });
-  assert.equal(slot("SidePanel"), "panel");
+  assert.equal(slot("SidePanel"), panelSlots.SidePanel);
   await Promise.all([first, view, second]);
 });
 
 test("registering twice: in production the first registration stays", async () => {
-  (process.env as Record<string, string>).NODE_ENV = "production";
+  envVars.NODE_ENV = "production";
   const a = loaders("a");
   const b = loaders("b");
   registerHosts(a.hosts);
-  registerSlots(slots("first"));
+  const firstSlots = slots();
+  registerSlots(firstSlots);
   registerHosts(b.hosts);
-  registerSlots(slots("second"));
+  const secondSlots = slots();
+  registerSlots(secondSlots);
   const editor = loadHost("editor");
   assert.deepEqual([a.calls.editor, b.calls.editor], [1, 0]);
-  assert.equal(slot("SidePanel"), "first");
+  assert.equal(slot("SidePanel"), firstSlots.SidePanel);
   await editor;
 });
 
 test("registering twice: in development a later registration replaces the first (hot reload)", async () => {
-  (process.env as Record<string, string>).NODE_ENV = "development";
+  envVars.NODE_ENV = "development";
   const a = loaders("a");
   const b = loaders("b");
   registerHosts(a.hosts);
-  registerSlots(slots("first"));
+  const firstSlots = slots();
+  registerSlots(firstSlots);
   registerHosts(b.hosts);
-  registerSlots(slots("second"));
+  const secondSlots = slots();
+  registerSlots(secondSlots);
   const editor = loadHost("editor");
   assert.deepEqual([a.calls.editor, b.calls.editor], [0, 1]);
-  assert.equal(slot("SidePanel"), "second");
+  assert.equal(slot("SidePanel"), secondSlots.SidePanel);
   await editor;
 });

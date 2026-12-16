@@ -124,7 +124,7 @@ test("background jobs, duty rounds and their errors are measured", async () => {
 
 test("sharp is set up without its cache and with one thread", () => {
   const calls: unknown[] = [];
-  setUpSharp({ cache: ((v: boolean) => calls.push(["cache", v])) as never, concurrency: ((v: number) => calls.push(["concurrency", v])) as never });
+  setUpSharp({ cache: (v) => calls.push(["cache", v]), concurrency: (v) => calls.push(["concurrency", v]) });
   assert.deepEqual(calls, [
     ["cache", false],
     ["concurrency", 1],

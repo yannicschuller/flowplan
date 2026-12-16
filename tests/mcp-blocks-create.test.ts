@@ -2,6 +2,7 @@
 // modules/mcp/mcp-blocks.ts, modules/document-model/query-block-directive.ts): created from
 // directives with the writer's rights, read back by read_page in the form
 // they were written, and written back unchanged they stay as stored.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -35,14 +36,14 @@ async function person(name: string) {
   return (await identityFromToken(token))!;
 }
 async function tokenFor(user: Identity, scope = "write") {
-  const { token } = (await command(user, { action: "token.create", name: "MCP", scope })) as { token: string };
+  const { token } = z.looseObject({ token: z.string() }).parse(await command(user, { action: "token.create", name: "MCP", scope }));
   return (await identityFromApiToken(`Bearer ${token}`))!;
 }
 let seq = 0;
 async function call(user: Identity, name: string, args: McpArguments) {
   const callId = ++seq;
   const answer = await handleMcpMessage(user, { jsonrpc: "2.0", id: callId, method: "tools/call", params: { name, arguments: args } });
-  if (answer && "error" in answer) return { error: true, text: mcpError(answer, callId).message, parts: [] as string[] };
+  if (answer && "error" in answer) return { error: true, text: mcpError(answer, callId).message, parts: [] };
   const result = mcpResult(answer, callId, toolResult);
   return { error: !!result.isError, text: result.content[0].text, parts: result.content.map((c) => c.text) };
 }
@@ -239,7 +240,7 @@ test("query blocks: invalid definitions and rights are refused with clear errors
 test("the query directive maps both ways without the database", () => {
   const written = queryDirectiveConfig("Liste", { mode: "items", query: "#a", sort: "prop:Preis", group: "prop:Ort", columns: "none" });
   assert.ok("config" in written);
-  const back = queryDirectiveAttributes((written as { config: string }).config);
+  const back = queryDirectiveAttributes(z.looseObject({ config: z.string() }).parse(written).config);
   assert.deepEqual(back, { label: "Liste", attrs: { mode: "items", query: "#a", columns: "none", sort: "prop:Preis", group: "prop:Ort" } });
   // The other mode's settings a block keeps from the editor do not show.
   const stored = JSON.stringify({ ...normalizeQueryConfig({ mode: "tasks" }), query: "alt", tasks: { ...normalizeQueryConfig({}).tasks, due: "week", from: "2026-01-01" } });
@@ -293,7 +294,7 @@ test("linked databases: refusals", async () => {
   // Olga's database lies in another workspace.
   const olgaWs = (await all<{ workspace_id: string }>("SELECT workspace_id FROM members WHERE user_id=?", olga.id))[0].workspace_id;
   const olgaSpace = (await bootstrap(olga, olgaWs)).spaces[0].id;
-  const olgaDb = (await command(olga, { action: "page.create", workspaceId: olgaWs, spaceId: olgaSpace, title: "Fremd", kind: "database" })) as { id: string };
+  const olgaDb = createdResult(await command(olga, { action: "page.create", workspaceId: olgaWs, spaceId: olgaSpace, title: "Fremd", kind: "database" }));
   await refusedWith(benMcp, doc, `::database{source=${olgaDb.id}}`, /nicht lesen/);
   // A target the writer may not change.
   await refusedWith(veraMcp, doc, `::database{source=${tasksDb}}`, /./);

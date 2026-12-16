@@ -4,6 +4,7 @@
 // "always load" (modules/shared/google-embeds-pref.ts), never on published pages; the
 // administrators' switch (googleEmbeds) refuses them, makes existing ones
 // link cards and drops Google from the Content Security Policy.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -146,7 +147,7 @@ test("documents store a card with the original's link, never a Google frame", ()
   assert.doesNotMatch(html, /<iframe/);
   // Read back as the same embed (the card and a pasted frame alike).
   for (const stored of [html, `<iframe src="${src}"></iframe>`]) {
-    const json = generateJSON(stored, documentExtensions) as { content: { type: string; attrs: { src: string; kind: string } }[] };
+    const json = z.looseObject({ content: z.array(z.looseObject({ type: z.string(), attrs: z.looseObject({ src: z.string(), kind: z.string() }) })) }).parse(generateJSON(stored, documentExtensions));
     assert.equal(json.content[0].type, "media");
     assert.deepEqual([json.content[0].attrs.src, json.content[0].attrs.kind], [src, "embed"]);
   }
@@ -161,7 +162,7 @@ test("documents store a card with the original's link, never a Google frame", ()
 async function account(name: string, isAdmin = false) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } satisfies Identity;
 }
 
 test("always-load is saved per person and comes with the bootstrap", async () => {

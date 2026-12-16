@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -91,7 +92,7 @@ test("the English template catalog matches the German one", async () => {
     for (const row of en.rows || [])
       for (const [field, value] of Object.entries(row.cells)) {
         const options = en.fields?.find((f) => f.id === field)?.options;
-        if (options) for (const v of [value].flat()) assert.ok(options.includes(v as string), `${key}.${field}: ${v}`);
+        if (options) for (const v of [value].flat()) assert.ok(options.includes(z.string().parse(v)), `${key}.${field}: ${v}`);
       }
     for (const f of en.fields || [])
       for (const [, name] of (f.formula || "").matchAll(/prop\("([^"]+)"\)/g))

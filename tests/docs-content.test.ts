@@ -11,9 +11,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { Marked, type Token, type Tokens } from "marked";
+import { Marked, type Token } from "marked";
 import sharp from "sharp";
-import type { JsonValue } from "../modules/shared/json-value";
+import { parsedJson } from "../modules/shared/json-value";
 import { z } from "zod";
 
 const DOCS = join("docs", "content", "docs");
@@ -31,13 +31,13 @@ const mdFiles = (dir: string) =>
     .sort();
 const slugs = mdFiles(DOCS);
 const source = (slug: string, locale: Locale) => join(DOCS, ...(locale === "en" ? ["en"] : []), `${slug}.md`);
-const readJson = <T>(file: string) => JSON.parse(readFileSync(file, "utf8")) as T;
+const readJson = (file: string) => parsedJson.parse(JSON.parse(readFileSync(file, "utf8")));
 
 // ---- Page parts, as the site reads them (lib/docs.ts there)
 
 function frontMatter(text: string) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n+/);
-  if (!m) return { keywords: [] as string[], fresh: [] as string[], filter: false, body: text, present: false };
+  if (!m) return { keywords: [], fresh: [], filter: false, body: text, present: false };
   const field = (name: string) => m[1].match(new RegExp(`^${name}:\\s*(.*)$`, "m"))?.[1]?.trim() ?? "";
   const list = (name: string) =>
     field(name)
@@ -47,7 +47,7 @@ function frontMatter(text: string) {
   return { keywords: list("keywords"), fresh: list("new"), filter: field("filter") === "true", body: text.slice(m[0].length), present: true };
 }
 
-const FACTS = readJson<Record<string, JsonValue>>("facts.json");
+const FACTS = z.record(z.string(), parsedJson).parse(readJson("facts.json"));
 const NUMBER_WORDS = {
   de: ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"],
   en: ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
@@ -72,7 +72,8 @@ function page(slug: string, locale: Locale): Page {
   const lead = (cut < 0 ? rest : rest.slice(0, cut)).replace(/\s+/g, " ").trim();
   return { slug, locale, file, title, lead, body: cut < 0 ? "" : rest.slice(cut), keywords: front.keywords, fresh: front.fresh, filter: front.filter, frontMatter: front.present };
 }
-const pages = Object.fromEntries(LOCALES.map((locale) => [locale, new Map(slugs.map((slug) => [slug, page(slug, locale)]))])) as Record<Locale, Map<string, Page>>;
+const localePages = (locale: Locale) => new Map(slugs.map((slug) => [slug, page(slug, locale)]));
+const pages = { de: localePages("de"), en: localePages("en") };
 
 // Heading ids as the site makes them: the heading rendered inline, the
 // version marker and tags taken out, umlauts spelt out, a counter for repeats.
@@ -100,7 +101,7 @@ function headingIds(markdown: string, locale: Locale) {
   const used = new Set<string>();
   walk(marked, markdown, (token) => {
     if (token.type !== "heading") return;
-    const inner = marked.parseInline((token as Tokens.Heading).text.replace(SINCE, ""), { async: false }) as string;
+    const inner = marked.parseInline(z.string().parse(token.text).replace(SINCE, ""), { async: false });
     const base = headingId(inner);
     let id = base || (locale === "en" ? "section" : "abschnitt");
     for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
@@ -108,9 +109,8 @@ function headingIds(markdown: string, locale: Locale) {
   });
   return used;
 }
-const ids = Object.fromEntries(
-  LOCALES.map((locale) => [locale, new Map(slugs.map((slug) => [slug, headingIds(pages[locale].get(slug)!.body, locale)]))]),
-) as Record<Locale, Map<string, Set<string>>>;
+const localeIds = (locale: Locale) => new Map(slugs.map((slug) => [slug, headingIds(pages[locale].get(slug)!.body, locale)]));
+const ids = { de: localeIds("de"), en: localeIds("en") };
 
 // "What's new" lists the releases of CHANGELOG.md, each under its version (v0-14-3).
 const releaseIds = new Set([...readFileSync("CHANGELOG.md", "utf8").matchAll(/^## (v\d+\.\d+\.\d+\S*)\s*[–-]\s*\d{4}-\d{2}-\d{2}/gm)].map((m) => m[1].replace(/\./g, "-")));
@@ -135,8 +135,7 @@ const oldMarker = (version: string) => {
 
 // Old anchors of the pages split in November 2026: [German id, English id,
 // new page, new German id, new English id].
-type AnchorRow = [string, string, string, string, string];
-const ANCHORS = readJson<Record<string, AnchorRow[]>>(join(CONTENT, "anchor-map.json"));
+const ANCHORS = z.record(z.string(), z.array(z.tuple([z.string(), z.string(), z.string(), z.string(), z.string()]))).parse(readJson(join(CONTENT, "anchor-map.json")));
 function moved(slug: string, hash: string, locale: Locale) {
   const rows = ANCHORS[slug];
   if (!rows) return null;
@@ -150,7 +149,7 @@ function links(markdown: string) {
   const marked = lexer();
   const found: string[] = [];
   walk(marked, markdown, (token) => {
-    if (token.type === "link" || token.type === "image") found.push((token as Tokens.Link).href);
+    if (token.type === "link" || token.type === "image") found.push(z.string().parse(token.href));
     else if (token.type === "html") for (const m of token.raw.matchAll(/\s(?:href|src)="([^"]*)"/g)) found.push(m[1]);
   });
   return found.filter((href) => /^[/#]/.test(href) && !href.startsWith("//"));
@@ -311,18 +310,14 @@ test("the pages in further languages are plain Markdown and link to existing Eng
 
 // ---- Screenshots
 
-type Shot = {
-  page: string;
-  section: Record<Locale, string>;
-  scene: string;
-  variant: "desktop" | "phone";
-  crop?: { x: number; y: number; width: number; height: number };
-  width?: number;
-  pending?: boolean;
-  alt: Record<Locale, string>;
-  caption: Record<Locale, string>;
-};
-const SCREENSHOTS = readJson<{ maxWidth: number; maxBytes: number; shots: Shot[] }>(join(CONTENT, "screenshots.json"));
+const translated = z.object({ de: z.string(), en: z.string() });
+const screenshot = z.object({
+  page: z.string(), section: translated, scene: z.string(), variant: z.enum(["desktop", "phone"]),
+  crop: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).optional(),
+  width: z.number().optional(), pending: z.boolean().optional(), alt: translated, caption: translated,
+});
+type Shot = z.infer<typeof screenshot>;
+const SCREENSHOTS = z.object({ maxWidth: z.number(), maxBytes: z.number(), shots: z.array(screenshot) }).parse(readJson(join(CONTENT, "screenshots.json")));
 const shotId = (s: Shot) => `${s.scene}-${s.variant}`;
 const shotFile = (s: Shot, theme: "light" | "dark") => join(PUBLIC, "screenshots", `${shotId(s)}-${theme}.webp`);
 const DIRECTIVE = /^\{\{\s*screenshot:([a-z0-9-]+)\s*\}\}$/gm;
@@ -398,12 +393,11 @@ test("images written in the pages exist and say what they show", () => {
 
 // ---- Reference data (docs/content/reference.json, scripts/docs-reference.mjs)
 
-type Reference = {
-  shortcuts: { global: { id: string; combos: string[] }[]; editor: { combo: string }[] };
-  workflow: { nodes: { type: string; name: [string, string] }[] };
-  env: string[];
-};
-const REFERENCE = readJson<Reference>(join(CONTENT, "reference.json"));
+const REFERENCE = z.object({
+  shortcuts: z.object({ global: z.array(z.object({ id: z.string(), combos: z.array(z.string()) })), editor: z.array(z.object({ combo: z.string() })) }),
+  workflow: z.object({ nodes: z.array(z.object({ type: z.string(), name: z.tuple([z.string(), z.string()]) })) }),
+  env: z.array(z.string()),
+}).parse(readJson(join(CONTENT, "reference.json")));
 
 test("docs/content/reference.json matches the code (run `npm run docs:reference`)", () => {
   execFileSync(process.execPath, [join("scripts", "docs-reference.mjs"), "--check"], { stdio: "pipe" });

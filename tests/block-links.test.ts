@@ -2,6 +2,8 @@
 // search on the server, renames, the Markdown export with its markers and
 // the re-import, and the anchors of AFFiNE, Obsidian, Notion, Confluence and
 // Google Docs imports.
+import { EditorView } from "@tiptap/pm/view";
+import { Window } from "happy-dom";
 import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -113,27 +115,33 @@ test("block ids live in the stored HTML; invalid ones are dropped", () => {
   assert.equal(ids.linkableBlockAt(doc, ids.findBlock(doc, "li1")!.pos + 3)?.node.attrs.blockId, "li1");
 });
 
-test("the editor gives new and copied blocks ids; remote changes and untouched blocks stay as they are", async () => {
+test("the editor gives new and copied blocks ids; remote changes and untouched blocks stay as they are", async (t) => {
   const plugin = blockIdsPlugin();
   let state = EditorState.create({ doc: pmDoc('<p data-block-id="first">Eins</p><p>Alt</p>'), plugins: [plugin] });
   // The plugin's view, as the editor runs it: ids follow in a transaction
   // of their own, right after the change.
   const dispatched: Transaction[] = [];
-  const view = {
-    get state() {
-      return state;
-    },
-    composing: false,
-    isDestroyed: false,
-    dispatch(tr: Transaction) {
+  const tab = new Window();
+  for (const key of ["window", "document", "MutationObserver"] as const) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value: tab[key] });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
+  const view = new EditorView(null, {
+    state,
+    dispatchTransaction(tr) {
       dispatched.push(tr);
       state = state.apply(tr);
+      view.updateState(state);
     },
-  };
-  const pluginView = plugin.spec.view!(view as never);
+  });
+  t.after(() => tab.happyDOM.close());
   const change = async (tr: Transaction) => {
     state = state.applyTransaction(tr).state;
-    pluginView.update!(view as never, state);
+    view.updateState(state);
     await new Promise((done) => setTimeout(done, 0));
     return blockIdsOf(state.doc);
   };
@@ -166,7 +174,7 @@ test("the editor gives new and copied blocks ids; remote changes and untouched b
   // Nothing missing: no transaction at all.
   await change(state.tr.insertText("x", 2));
   assert.equal(dispatched.length, count);
-  pluginView.destroy!();
+  view.destroy();
 });
 
 test("pasting and duplicating: copies lose ids the document has, moved blocks keep theirs", () => {

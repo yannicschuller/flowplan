@@ -2,15 +2,15 @@
 // scripts/modules/layers.json, checked against the import graph of modules/.
 // Violations that exist today are listed in scripts/modules/boundaries-baseline.json;
 // a new one fails, and so does a listed one that is gone (the list only shrinks).
+import { z } from "zod";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { analyze, BASELINE_FILE, mask, scanImports, toBaseline } from "../scripts/modules/boundaries.mjs";
 
-type Baseline = { runtime: string[]; type: string[]; moduleCycles: string[][] };
 const result = analyze();
-const baseline = JSON.parse(readFileSync(BASELINE_FILE, "utf8")) as Baseline;
-const current = toBaseline(result) as Baseline;
+const baseline = z.looseObject({ runtime: z.array(z.string()), type: z.array(z.string()), moduleCycles: z.array(z.array(z.string())) }).parse(JSON.parse(readFileSync(BASELINE_FILE, "utf8")));
+const current = z.looseObject({ runtime: z.array(z.string()), type: z.array(z.string()), moduleCycles: z.array(z.array(z.string())) }).parse(toBaseline(result));
 const RULES = new Map([
   ["upward", "imports a module of a higher layer"],
   ["peer-cycle", "imports a same-layer module that imports it back (a cycle among peers)"],

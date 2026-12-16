@@ -81,7 +81,7 @@ test("sends the form with its headers and reports the progress", async () => {
   form.set("pageId", "p1");
   const seen: { loaded: number; total: number }[] = [];
   const statuses: number[] = [];
-  const upload = sendWithProgress<{ url: string }>("/api/upload", form, {
+  const upload = sendWithProgress("/api/upload", form, {
     headers: { "Idempotency-Key": "key-12345678" },
     size: 1000,
     onProgress: (p) => seen.push(p),

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { readFileSync } from "node:fs";
 // are also 3rd-person descriptions or participles ("Vérifie l’adresse …" for
 // "Checks the address …", "événements choisis"); `node scripts/fr-style.mjs`
 // lists those candidates for a manual look.
-const catalog = JSON.parse(readFileSync("locales/fr.json", "utf8")) as Record<string, string>;
+const catalog = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync("locales/fr.json", "utf8")));
 
 // Informal pronouns and possessives. "ton" is also "tone" – allowed where the English says so.
 const TU = /(?<![\p{L}\p{N}_-])(?:[Tt]u|[Tt]oi|[Tt]e|[Tt]a|[Tt]es|[Tt]on|[Tt]iens?|[Tt]ienne)(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_-])[Tt]’(?=\p{L})/gu;

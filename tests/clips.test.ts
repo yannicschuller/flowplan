@@ -5,6 +5,8 @@
 // conversation, registered by who uploaded it, transcribed only by a local
 // Whisper and never in an encrypted space (modules/calls/clips.ts); the recorder's
 // format, file name and picture-in-picture (modules/files/clip-media.ts).
+import { parsedJson } from "../modules/shared/json-value";
+import { z } from "zod";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -14,7 +16,6 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 import { tcpAddress } from "./helpers/tcp-address";
-import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clips-"));
 delete process.env.CALLS_WHISPER_URL;
@@ -36,13 +37,13 @@ async function account(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
   return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async <Input extends { action: string }>(as: Identity, input: Input) => (await api.command(as, input)) as Record<string, JsonValue | undefined>;
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => z.record(z.string(), parsedJson.optional()).parse(await api.command(as, input));
 const status = async <Result>(fn: () => Result) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    return z.looseObject({ status: z.number().optional() }).parse(e).status ?? (z.instanceof(Error).parse(e).name === "ZodError" ? 400 : String(e));
   }
 };
 const olga = await account("Olga"),
@@ -65,7 +66,7 @@ async function upload(as: Identity, target: Record<string, string>, name = "Clip
   // A WebM header, then filler: what the browser's recorder sends.
   const content = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(size - 4, counter % 250)]);
   writeFileSync(path, content);
-  return (await acceptUpload(as, fields(target), { name, type, path, size, head: content.subarray(0, 64) })) as { id: string; url: string };
+  return z.looseObject({ id: z.string(), url: z.string() }).parse(await acceptUpload(as, fields(target), { name, type, path, size, head: content.subarray(0, 64) }));
 }
 
 // ---- Schema ----
@@ -73,7 +74,7 @@ async function upload(as: Identity, target: Record<string, string>, name = "Clip
 test("schema 187: chat_channels.voice and video_clips", () => {
   assert.ok(SCHEMA_VERSION >= 187);
   const d = db();
-  const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  const columns = (table: string) => z.array(z.looseObject({ name: z.string() })).parse(d.prepare(`PRAGMA table_info(${table})`).all()).map((c) => c.name);
   assert.ok(columns("chat_channels").includes("voice"));
   assert.deepEqual(columns("video_clips").sort(), ["created_at", "created_by", "file_id", "seconds", "source", "transcript", "tried_at"]);
   // Running it again changes nothing.
@@ -180,7 +181,7 @@ test("a clip in a conversation: the uploader registers it, the conversation's re
   assert.deepEqual(view, { fileId: file.id, seconds: 12, source: "both", transcript: "none", text: null });
   // Once: again answers the same.
   assert.equal((await clips.registerClip(ed, { fileId: file.id, seconds: 30, source: "camera" })).seconds, 12);
-  const sent = ((await act(ed, { action: "chat.send", channelId: g.id, text: "", attachments: [file.id] })) as { message: { attachments: { id: string; clip?: true }[] } }).message;
+  const sent = z.looseObject({ message: z.looseObject({ attachments: z.array(z.looseObject({ id: z.string(), clip: z.literal(true).optional() })) }) }).parse(await act(ed, { action: "chat.send", channelId: g.id, text: "", attachments: [file.id] })).message;
   assert.deepEqual(sent.attachments.map((a) => [a.id, a.clip]), [[file.id, true]]);
   assert.equal((await clips.clipInfo(vera, file.id)).transcript, "none");
   // Someone else's video, or no video at all, is no clip.

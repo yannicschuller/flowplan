@@ -2,12 +2,13 @@
 // marks (on open, as a Yjs change), the Markdown round trip, renames,
 // the export walkers and pinned tabs.
 import { z } from "zod";
+import { installDom } from "./helpers/dom-window";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from "y-prosemirror";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-chip-"));
@@ -156,30 +157,29 @@ test("renames: chips with the old title get the new one, block chips keep their 
   assert.deepEqual(chipsIn(next).map((c) => c.title), ["Neu", "Eigener Text", "Neu › Erster Absatz"]);
 });
 
-test("keys: arrows pass a chip in one step, Backspace deletes it whole", async () => {
+test("keys: arrows pass a chip in one step, Backspace deletes it whole", async (t) => {
+  installDom(t);
+  const { Editor } = await import("@tiptap/core");
   const { documentExtensions } = await import("../modules/document-model/document-schema");
-  // The keyboard handlers of the node, without a browser: run them on a state.
-  const ext = documentExtensions.find((e) => e.name === "pageLink")!;
-  const doc = parse(`<p>ab<a href="/#page=${A}">Plan</a>cd</p>`);
-  let state = EditorState.create({ doc, selection: TextSelection.create(doc, 3) });
-  const view = {
-    get state() {
-      return state;
-    },
-    dispatch: (tr: ReturnType<typeof state.tr.setMeta>) => (state = state.apply(tr)),
-    domAtPos: () => ({ node: { nodeType: 3, parentElement: null } }),
-  };
-  const shortcuts = (ext.config.addKeyboardShortcuts as () => Record<string, () => boolean>).call({ editor: { get state() { return state; }, view } });
-  assert.ok(shortcuts.ArrowRight());
-  assert.equal(state.selection.from, 4, "past the chip in one press");
-  assert.ok(shortcuts.ArrowLeft());
-  assert.equal(state.selection.from, 3);
-  state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 3)));
-  assert.ok(shortcuts.ArrowRight());
-  assert.ok(state.selection instanceof TextSelection && state.selection.from === 4, "a selected chip: the caret after it");
-  assert.ok(shortcuts.Backspace());
-  assert.equal(state.doc.textContent, "abcd", "deleted whole");
-  assert.ok(!shortcuts.Backspace(), "plain text: the default");
+  const element = document.body.appendChild(document.createElement("div"));
+  const editor = new Editor({ element, extensions: documentExtensions, content: parse(`<p>ab<a href="/#page=${A}">Plan</a>cd</p>`).toJSON() });
+  try {
+    const view = editor.view;
+    const key = (name: string) => view.someProp("handleKeyDown", (handle) => handle(view, new KeyboardEvent("keydown", { key: name })));
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
+    assert.ok(key("ArrowRight"));
+    assert.equal(view.state.selection.from, 4, "past the chip in one press");
+    assert.ok(key("ArrowLeft"));
+    assert.equal(view.state.selection.from, 3);
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 3)));
+    assert.ok(key("ArrowRight"));
+    assert.ok(view.state.selection instanceof TextSelection && view.state.selection.from === 4, "a selected chip: the caret after it");
+    assert.ok(key("Backspace"));
+    assert.equal(view.state.doc.textContent, "abcd", "deleted whole");
+    assert.ok(!key("Backspace"), "plain text: the default");
+  } finally {
+    editor.destroy();
+  }
 });
 
 async function account(name: string): Promise<Identity> {

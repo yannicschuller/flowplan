@@ -1,6 +1,7 @@
 // A workspace's automatic link rules on the server (#202,
 // modules/editor-kit/auto-link-rules.ts): only owners change them, every member and guest
 // gets them in the bootstrap, invalid rules are refused.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { statusOrZod } from "./helpers/rejection";
@@ -38,7 +39,7 @@ test("only owners change the rules; members, guests, strangers and read tokens a
   for (const user of [editor, guest, stranger, { ...owner, apiScope: "read" as const }])
     await rejects(() => command(user, { action: "workspace.linkRules", workspaceId: wid, rules: [JIRA] }), 403);
   assert.equal((await one<{ link_rules: string | null }>("SELECT link_rules FROM workspaces WHERE id=?", wid))?.link_rules, null);
-  const saved = (await command(owner, { action: "workspace.linkRules", workspaceId: wid, rules: [JIRA, ISSUES] })) as { rules: { id: string; name: string; pattern: string; enabled: boolean }[] };
+  const saved = z.looseObject({ rules: z.array(z.looseObject({ id: z.string(), name: z.string(), pattern: z.string(), enabled: z.boolean() })) }).parse(await command(owner, { action: "workspace.linkRules", workspaceId: wid, rules: [JIRA, ISSUES] }));
   assert.equal(saved.rules.length, 2);
   assert.ok(saved.rules.every((r) => r.id), "every rule gets an id");
   assert.deepEqual(saved.rules.map((r) => [r.name, r.pattern, r.enabled]), [["Jira", JIRA.pattern, true], ["", ISSUES.pattern, false]]);

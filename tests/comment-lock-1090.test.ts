@@ -6,12 +6,13 @@
 // resolving and new comments stay. Workspace owners may remove one: text,
 // files and reactions go, a marker with their name stays, the audit log
 // names comment, record and author. Earlier edits stay as they were.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Comment, Identity, Page } from "../modules/shared/types";
+import type { Identity, Page } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 import { mcpResult, toolList } from "./helpers/mcp-response";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-comment-lock-"));
@@ -56,7 +57,7 @@ const row = await create(owner, { action: "row.create", pageId: db, cells: { tit
 const otherRow = await create(owner, { action: "row.create", pageId: other, cells: { title: "Free" } });
 const comment = async (as: Identity, body: string, pageId = db, rowId: string | null = row) =>
   await create(as, { action: "comment.create", pageId, ...(!!rowId && { rowId }), body });
-const shown = async (as: Identity, cid: string, pageId = db) => ((await pageData(as, pageId)).comments as Comment[]).find((c) => c.id === cid)!;
+const shown = async (as: Identity, cid: string, pageId = db) => z.array(z.looseObject({ id: z.string(), locked: z.boolean().optional(), removable: z.boolean().optional(), removed: z.object({ by: z.string() }).nullish(), content: z.unknown().optional(), reactions: z.array(z.looseObject({ emoji: z.string() })).optional(), body: z.string() })).parse((await pageData(as, pageId)).comments).find((c) => c.id === cid)!;
 const stored = async (cid: string) =>
   await one<{ body: string; rich_body: string | null; version: number; edited_at: string | null; removed_by: string | null; removed_at: string | null }>(
     "SELECT body,rich_body,version,edited_at,removed_by,removed_at FROM comments WHERE id=?",
@@ -74,7 +75,7 @@ test("the setting: off by default, a boolean, stored only while on; only who may
   // A reader may comment but not change the database's settings.
   assert.equal((await failure(() => lock(reader, true))).status, 403);
   assert.equal(JSON.parse(await settings()).lockComments, undefined);
-  assert.equal(((await lock(editor, true)) as { lockComments?: boolean }).lockComments, true);
+  assert.equal(z.looseObject({ lockComments: z.boolean().optional() }).parse(await lock(editor, true)).lockComments, true);
   assert.equal(JSON.parse(await settings()).lockComments, true);
   // false is the same as off: not stored.
   await command(editor, { action: "database.settings", pageId: db, settings: { lockComments: false } });
@@ -97,7 +98,7 @@ test("on: authors can neither edit nor delete a record comment (app and API); ne
     assert.deepEqual(refused, { status: 403, message: COMMENT_LOCKED });
   }
   // The public API (a token's identity) is refused the same way.
-  const { token } = (await command(editor, { action: "token.create", name: "Script", scope: "write" })) as { token: string };
+  const { token } = z.looseObject({ token: z.string() }).parse(await command(editor, { action: "token.create", name: "Script", scope: "write" }));
   const api = (await identityFromApiToken(`Bearer ${token}`))!;
   for (const action of ["comment.edit", "comment.delete"])
     assert.deepEqual(await failure(() => command(api, { action, pageId: db, commentId: cid, version: 2, body: "Via API" })), { status: 403, message: COMMENT_LOCKED });
@@ -162,7 +163,7 @@ test("locked comments stay locked when the record moves to an unlocked database,
   await lock(owner, true);
   const kept = await comment(editor, "Logged before the conversion", db, convert);
   await lock(owner, false);
-  const pageId = String(((await command(owner, { action: "record.toPage", pageId: db, rowId: convert, spaceId: space, parentId: null, keepProperties: true })) as { id: string }).id);
+  const pageId = String(createdResult(await command(owner, { action: "record.toPage", pageId: db, rowId: convert, spaceId: space, parentId: null, keepProperties: true })).id);
   assert.deepEqual(await one<{ page_id: string; row_id: string | null }>("SELECT page_id,row_id FROM comments WHERE id=?", kept), { page_id: pageId, row_id: null });
   for (const action of ["comment.edit", "comment.delete"])
     assert.deepEqual(await failure(() => command(editor, { action, pageId, commentId: kept, version: 1, body: "On the page" })), { status: 403, message: COMMENT_LOCKED });
@@ -175,7 +176,7 @@ test("locked comments stay locked when the record moves to an unlocked database,
 });
 
 test("MCP has no tool that edits or deletes comments", async () => {
-  const listed = { result: mcpResult(await handleMcpMessage({ ...owner, apiScope: "write" } as Identity, { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }), 1, toolList) };
+  const listed = { result: mcpResult(await handleMcpMessage({ ...owner, apiScope: "write" } satisfies Identity, { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }), 1, toolList) };
   const names = listed.result.tools.map((t) => t.name);
   assert.ok(names.length > 10);
   assert.deepEqual(names.filter((n) => /comment/i.test(n)), []);
@@ -234,8 +235,9 @@ test("workspace owners remove a locked comment: text, files and reactions go, a 
   for (const text of [COMMENT_REMOVED, COMMENT_REMOVE_OWNERS, COMMENT_REMOVE_UNLOCKED]) assert.notEqual(englishMessage(text), text);
 });
 
-test("the removal shows at once in the app (optimistic), as the marker", () => {
-  const data = { page: { id: db } as Page, comments: [{ id: "c1", page_id: db, row_id: row, author_id: editor.id, name: "Erik", body: "x", resolved: 0, created_at: "", reactions: [{ emoji: "👍", count: 1, mine: false, names: ["Rita"] }], locked: true, removable: true }] };
+test("the removal shows at once in the app (optimistic), as the marker", async () => {
+  const page = (await pageData(owner, db)).page;
+  const data = { page, comments: [{ id: "c1", page_id: db, row_id: row, author_id: editor.id, name: "Erik", body: "x", resolved: 0, created_at: "", reactions: [{ emoji: "👍", count: 1, mine: false, names: ["Rita"] }], locked: true, removable: true }] };
   const next = commandOverlay({ action: "comment.remove", pageId: db, commentId: "c1" }, { userId: owner.id, userName: "Olga Owner" })!.page!(data);
   const c = next.comments![0];
   assert.equal(c.removed?.by, "Olga Owner");

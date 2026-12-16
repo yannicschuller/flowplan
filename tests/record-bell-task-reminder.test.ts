@@ -4,6 +4,8 @@
 // text as its note. pageReminder.list now marks those of a task (`task`),
 // and the record's bell takes only one that is not (recordReminder) – a
 // task's bell only one with its own text (isTaskReminder).
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -24,14 +26,15 @@ type PageReminder = import("../modules/notifications/page-reminders").PageRemind
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const wid = await createWorkspace(anna.id, "Team");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const SET_AT = Date.parse("2027-03-01T00:00:00Z");
-const act = async (input: Record<string, unknown>) => (await command(anna, input)) as { id: string } & Record<string, unknown>;
-const list = async () => ((await command(anna, { action: "pageReminder.list", workspaceId: wid })) as { reminders: PageReminder[] }).reminders;
+const act = async (input: Record<string, unknown>) => createdResult(await command(anna, input));
+const reminder = z.object({ id: z.string(), pageId: z.string(), rowId: z.string().nullable(), workspaceId: z.string(), at: z.string(), timeZone: z.string(), note: z.string(), title: z.string(), icon: z.string(), paused: z.boolean().optional(), task: z.boolean().optional() });
+const list = async () => z.object({ reminders: z.array(reminder) }).parse(await command(anna, { action: "pageReminder.list", workspaceId: wid })).reminders;
 
 // "Tasks": a record with a task in its document, as in the report.
 const tasksDb = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tasks", kind: "database" })).id;

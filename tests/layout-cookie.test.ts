@@ -61,7 +61,7 @@ test("layout cookie is clamped and ignores anything else", () => {
     "280.0.1.1.0",
     "280.0.1.x",
   ])
-    assert.equal(parseLayout(bad as string | undefined), null, String(bad));
+    assert.equal(parseLayout(bad), null, String(bad));
 });
 
 test("the hidden sidebar is kept in storage too, and storage failures are ignored", () => {

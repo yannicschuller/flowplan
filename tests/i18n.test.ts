@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { localeTag, pickLocale, textLocale, translate, weekStart } from "../modules/i18n/i18n";
@@ -175,7 +176,7 @@ test("catalogues keep the placeholders of their texts (missing translations are 
   const english = Object.keys(JSON.parse(readFileSync("locales/en.json", "utf8")));
   const marks = (text: string) => (text.match(/\{\d+\}/g) || []).sort().join();
   for (const file of readdirSync("locales").filter((f) => f !== "en.json" && f.endsWith(".json"))) {
-    const catalog = JSON.parse(readFileSync(`locales/${file}`, "utf8")) as Record<string, string>;
+    const catalog = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync(`locales/${file}`, "utf8")));
     const broken = Object.entries(catalog).filter(([key, value]) => value && marks(key) !== marks(value));
     assert.deepEqual(broken, [], `${file}: placeholders differ`);
     const missing = english.filter((key) => !catalog[key]);
@@ -186,7 +187,7 @@ test("catalogues keep the placeholders of their texts (missing translations are 
 test("the German reference for translators lists exactly the keys of en.json", async () => {
   const { readFileSync } = await import("node:fs");
   const english = Object.keys(JSON.parse(readFileSync("locales/en.json", "utf8")));
-  const reference = JSON.parse(readFileSync("locales/reference/de.json", "utf8")) as Record<string, string>;
+  const reference = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync("locales/reference/de.json", "utf8")));
   assert.deepEqual(Object.keys(reference), english, "pnpm run i18n writes locales/reference/de.json");
   assert.equal(reference.Close, "Schließen");
 });
@@ -225,9 +226,9 @@ test("label helpers rendered in English carry no German words", async () => {
   const person = { id: "p", name: "Owner", type: "person" as const };
   const relation = { id: "r", name: "Project", type: "relation" as const, relationPage: "x" };
   const row = (cells: Record<string, JsonValue | undefined>) =>
-    ({ id: "1", page_id: "p", cells, position: 0, created_at: "", updated_at: "" }) as import("../modules/shared/types").Row;
+    ({ id: "1", page_id: "p", cells, position: 0, created_at: "", updated_at: "", created_by: "", updated_by: "", version: 1 });
   for (const field of [select, checkbox, person, relation])
-    for (const group of databaseGroups([row({ p: "ghost", r: "missing" })], field as import("../modules/shared/types").Field, {}, [], en))
+    for (const group of databaseGroups([row({ p: "ghost", r: "missing" })], field, {}, [], en))
       rendered.push(group.label);
   assert.deepEqual(rendered.filter((text) => german.test(text)), []);
   assert.equal(saveStatusLabel("unsaved", en), "Unsaved changes");

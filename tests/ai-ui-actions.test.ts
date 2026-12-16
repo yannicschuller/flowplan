@@ -174,7 +174,7 @@ test("failed plan runs and undo remain retryable and repeated shortcuts only sub
   };
   const show = () => render(h(AiPlanCard, { workspaceId: "w", plan, onChange(next) { plan = next; }, onOpen() {} }));
   const run = Promise.withResolvers<Response>();
-  replies.push(() => run.promise, async () => Response.json({ results: [{ index: 1, ok: true, tool: "create_page", undo: { kind: "trash_page", pageId: "p" } }] }), refused, async () => Response.json({ results: [{ index: 1, ok: true }] }));
+  replies.push(() => run.promise, async () => Response.json({ results: [{ index: 1, ok: true, tool: "create_page", undo: { kind: "trash_page", pageId: "c0531152-91f8-4114-98f7-6fb222251ad8" } }] }), refused, async () => Response.json({ results: [{ index: 1, ok: true }] }));
   await show();
   await act(async () => {
     const fire = () => button("Run (1)").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
@@ -202,8 +202,8 @@ test("late action proposals cannot replace the current preview and undo cannot r
   const stale = Promise.withResolvers<Response>();
   const undo = Promise.withResolvers<Response>();
   const show = (instruction: string) => render(h(AiActionsPanel, { workspaceId: "w", request: { instruction }, onClose() {} }));
-  replies.push(() => stale.promise, async () => Response.json({ actions: [{ index: 2, ok: true, tool: "create_page", view: { title: "Current" }, action: { title: "Current" } }] }),
-    refused, async () => Response.json({ results: [{ ok: true, tool: "create_page", undo: { action: "page.trash" } }] }), () => undo.promise, async () => Response.json({}));
+  replies.push(() => stale.promise, async () => Response.json({ actions: [{ index: 2, ok: true, tool: "create_page", view: { target: "Home", title: "Current" }, action: { tool: "create_page", spaceId: "home", title: "Current", markdown: "" } }] }),
+    refused, async () => Response.json({ results: [{ index: 2, ok: true, tool: "create_page", undo: { action: "page.delete", pageId: "c0531152-91f8-4114-98f7-6fb222251ad8" } }] }), () => undo.promise, async () => Response.json({}));
   await show("first");
   await show("second");
   await act(async () => stale.resolve(await refused()));

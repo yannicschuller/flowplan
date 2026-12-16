@@ -9,8 +9,8 @@ import { z } from "zod";
 
 type SeedSettings = { aiEnabled: unknown; startScreen: unknown; settingsLevel: unknown };
 type Snapshot = { meta: Record<string, never>; states: Record<string, { elements: Record<string, JsonValue> }> };
-type Diff = { total: number; error?: string; states: Record<string, { error?: string; changes: { prop: string; paths: string[] }[] }> };
-const diffSnapshots = (a: Snapshot, b: Snapshot) => diffUntyped(a as never, b as never) as Diff;
+const diff = z.object({ total: z.number(), error: z.string().optional(), states: z.record(z.string(), z.object({ error: z.string().optional(), changes: z.array(z.object({ prop: z.string(), paths: z.array(z.string()) })) })) });
+const diffSnapshots = (a: Snapshot, b: Snapshot) => diff.parse(diffUntyped(a, b));
 
 const state = { styles: ["color:red"], elements: { html: [0, "0,0 10×10"] } };
 const snapshot = (states: Record<string, typeof state>) => ({ meta: {}, states });
@@ -101,12 +101,13 @@ test("the administration's live measurements are the same on every run, times ar
   const summary = (requests: number, bytes: number) => ({ charts: { requests24h: [null, requests], errors24h: [null, 0] }, push: { hourly: [requests] }, storage: { bytes, databaseBytes: bytes, uploadBytes: 0, backup: { lastAt: 5 } } });
   assert.deepEqual(pinLiveAdmin("/api/admin/summary", summary(3, 100)), pinLiveAdmin("/api/admin/summary", summary(70, 2000)));
   const monitoring = (cpu: number | null, rss: number) => ({ at: 9, server: { series: { bucketMs: 300000, points: [{ at: 1, cpu, rss }] } }, system: { instances: [{ seenAt: 7, rssMb: rss }] } });
-  const a = pinLiveAdmin("/api/admin/monitoring", monitoring(null, 5)) as ReturnType<typeof monitoring>;
+  const a = pinLiveAdmin("/api/admin/monitoring", monitoring(null, 5));
   assert.deepEqual(a, pinLiveAdmin("/api/admin/monitoring", monitoring(0.4, 900)));
-  assert.equal(a.server.series.bucketMs, 300000);
-  assert.equal(a.server.series.points[0].at, 1);
-  assert.equal(a.system.instances[0].seenAt, 7);
-  z.number().parse(a.server.series.points[0].cpu);
+  const { server, system } = z.object({ server: z.object({ series: z.object({ bucketMs: z.number(), points: z.array(z.object({ at: z.number(), cpu: z.number() })) }) }), system: z.object({ instances: z.array(z.object({ seenAt: z.number() })) }) }).parse(a);
+  assert.equal(server.series.bucketMs, 300000);
+  assert.equal(server.series.points[0].at, 1);
+  assert.equal(system.instances[0].seenAt, 7);
+  z.number().parse(server.series.points[0].cpu);
   const storage = (bytes: number) => ({ checkedAt: "x", local: { database: [{ name: "db", bytes }] } });
   assert.deepEqual(pinLiveAdmin("/api/admin/storage", storage(1)), pinLiveAdmin("/api/admin/storage", storage(2)));
   // Other answers pass unchanged.
@@ -114,9 +115,7 @@ test("the administration's live measurements are the same on every run, times ar
 });
 
 test("the capture segment's prepares leave the settings its states need, in runner order", async () => {
-  const { STATES } = (await import("../scripts/style-snapshot-states.mjs")) as {
-    STATES: { name: string; prepare?: (command: (data: Record<string, JsonValue | undefined>) => Promise<object>, ids: Record<string, string>, admin: { data: string; origin: string }) => Promise<void> }[];
-  };
+  const { STATES } = await import("../scripts/style-snapshot-states.mjs");
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -134,14 +133,14 @@ test("the capture segment's prepares leave the settings its states need, in runn
     const settings: SeedSettings = { aiEnabled: false, startScreen: "home", settingsLevel: "normal" };
     let seq = 0;
     const command = async (body: Record<string, JsonValue | undefined>) => {
-      if (body.action === "admin.ai") settings.aiEnabled = (body.settings as { enabled?: boolean } | undefined)?.enabled;
+      if (body.action === "admin.ai") settings.aiEnabled = z.looseObject({ enabled: z.boolean().optional() }).optional().parse(body.settings)?.enabled;
       else if (body.action === "profile.startScreen") settings.startScreen = body.startScreen;
       else if (body.action === "profile.settingsLevel") settings.settingsLevel = body.level;
       else if (body.action === "page.create") return { id: `created-${++seq}` };
       return {};
     };
     const ids = { workspaceId: "ws", spaceId: "sp", databaseId: "db", aiBase: "http://ai.invalid" };
-    const admin = { data, origin: "http://x.invalid" };
+    const admin = { api: { get: () => assert.fail("capture prepares must not fetch from the server") }, data, origin: "http://x.invalid" };
     // The runner (style-snapshot.mjs, snap) prepares every state in STATES
     // order and only then skips the ones --only did not name, so a filtered
     // run still executes the prepares above each selected state. Run the

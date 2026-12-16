@@ -203,7 +203,9 @@ test("AI latency for the recommendations: comparable features only, p95 and coun
   assert.equal(s.requests, 11);
   assert.ok(s.p95! >= 20_000);
   const ai: Omit<RecommendationInput["ai"], "requests" | "p95"> = { enabled: true, cost: [null, null], tokens: [0, 0], currency: "EUR", topFeature: null };
-  const fires = (x: { requests: number; p95: number | null }) => rule({ ai: { ...ai, ...x } } as Parameters<typeof rule>[0], { ...DEFAULT_THRESHOLDS });
+  const { recommendationInput } = await import("../modules/admin-console/recommendations-data");
+  const input = await recommendationInput(now);
+  const fires = (x: { requests: number; p95: number | null }) => rule({ ...input, ai: { ...ai, ...x } }, { ...DEFAULT_THRESHOLDS });
   assert.equal(fires(s), null);
   // 60 slow chat requests: it fires.
   for (let i = 0; i < 49; i++) call("ask", 30_000, now - 3 * DAY);

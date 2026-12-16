@@ -4,6 +4,7 @@
 // My tasks, automations, ticket number takeovers –, readers see only the
 // properties and records they may see, retention prunes with the versions,
 // and a deleted record's activity comes back with it.
+import { parsedJson } from "../modules/shared/json-value";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -27,15 +28,15 @@ const { USER_REFERENCES } = await import("../modules/auth/account-merge");
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async <Input extends { action: string }>(user: Identity, body: Input) => (await command(user, body)) as Record<string, JsonValue | undefined>;
-const db = (await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Backlog", kind: "database" })).id as string;
+const act = async <Input extends { action: string }>(user: Identity, body: Input) => z.record(z.string(), parsedJson.optional()).parse(await command(user, body));
+const db = z.string().parse((await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Backlog", kind: "database" })).id);
 const FIELDS = [
   { id: "title", name: "Aufgabe", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"], optionColors: { Erledigt: "green" } },
@@ -52,7 +53,7 @@ const FIELDS = [
 const version = async (rowId: string) => Number((await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version);
 const update = async (user: Identity, rowId: string, cells: Record<string, JsonValue>) =>
   await act(user, { action: "row.update", pageId: db, rowId, version: await version(rowId), cells });
-const create = async (user: Identity, cells: Record<string, JsonValue>) => (await act(user, { action: "row.create", pageId: db, cells })).id as string;
+const create = async (user: Identity, cells: Record<string, JsonValue>) => z.string().parse((await act(user, { action: "row.create", pageId: db, cells })).id);
 const entries = async (user: Identity, rowId: string) => (await rowActivity(user, db, rowId)).entries;
 const changes = async (user: Identity, rowId: string) => (await entries(user, rowId)).filter((e) => e.kind === "change");
 // Entries older than the coalescing window.
@@ -95,7 +96,7 @@ test("created, then changes: readable values, one entry per property and person 
   await age(rid);
   await update(ben, rid, { status: "Erledigt" });
   const status = (await changes(anna, rid)).filter((e) => e.field?.id === "status");
-  assert.deepEqual(status.map((e) => [e.actor.name, (e.from as { values?: { name: string }[] }).values?.[0]?.name, (e.to as { values: { name: string }[] }).values[0].name]), [
+  assert.deepEqual(status.map((e) => [e.actor.name, z.looseObject({ values: z.array(z.looseObject({ name: z.string() })).optional() }).parse(e.from).values?.[0]?.name, z.looseObject({ values: z.array(z.looseObject({ name: z.string() })) }).parse(e.to).values[0].name]), [
     ["Ben", "Offen", "Erledigt"],
     ["Ben", "Erledigt", "Offen"],
     ["Anna", undefined, "Erledigt"],
@@ -114,8 +115,8 @@ test("long texts are shortened when stored and when shown", async () => {
   await update(anna, rid, { notes: long });
   const [entry] = await changes(anna, rid);
   assert.equal(entry.to?.kind, "text");
-  assert.ok((entry.to as { text: string; cut?: boolean }).cut);
-  assert.ok((entry.to as { text: string }).text.length <= 141);
+  assert.ok(z.looseObject({ text: z.string(), cut: z.boolean().optional() }).parse(entry.to).cut);
+  assert.ok(z.looseObject({ text: z.string() }).parse(entry.to).text.length <= 141);
   // A list is cut too.
   assert.ok(JSON.parse(boundValue(Array.from({ length: 500 }, (_, i) => `v${i}`))!).length <= 50);
 });
@@ -136,7 +137,7 @@ test("hidden properties and private records stay hidden", async () => {
   const [link] = (await changes(ben, other)).filter((e) => e.field?.id === "rel");
   assert.deepEqual(link.to, { kind: "records", values: [], hidden: 1 });
   const [seen] = (await changes(anna, other)).filter((e) => e.field?.id === "rel");
-  assert.deepEqual((seen.to as { values: { title: string }[] }).values.map((v) => v.title), ["Geheim"]);
+  assert.deepEqual(z.looseObject({ values: z.array(z.looseObject({ title: z.string() })) }).parse(seen.to).values.map((v) => v.title), ["Geheim"]);
 });
 
 test("bulk edits, duplicates, imports and My tasks are captured; an import is one entry", async () => {
@@ -144,7 +145,7 @@ test("bulk edits, duplicates, imports and My tasks are captured; an import is on
     b = await create(anna, { title: "B" });
   await act(ben, { action: "rows.bulk", pageId: db, operation: "update", rows: [{ id: a, version: await version(a) }, { id: b, version: await version(b) }], cells: { status: "Offen" } });
   for (const rid of [a, b]) assert.deepEqual((await changes(anna, rid)).map((e) => [e.field!.id, e.actor.name]), [["status", "Ben"]]);
-  const copy = ((await act(anna, { action: "rows.bulk", pageId: db, operation: "duplicate", rows: [{ id: a, version: await version(a) }] })).ids as string[])[0];
+  const copy = z.array(z.string()).parse((await act(anna, { action: "rows.bulk", pageId: db, operation: "duplicate", rows: [{ id: a, version: await version(a) }] })).ids)[0];
   const [dup] = await entries(anna, copy);
   assert.equal(dup.kind, "duplicated");
   assert.deepEqual(dup.source, { title: "A", pageId: db, rowId: a });
@@ -173,7 +174,7 @@ test("automations act as their owner and are named; workflow runs are attributed
   assert.equal(status?.actor.name, "Ben");
   await act(anna, { action: "database.settings", pageId: db, settings: { automations: [] } });
   // A write inside a workflow run (modules/workflows/context.ts) counts as it.
-  const flow = (await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Triage", kind: "document" })).id as string;
+  const flow = z.string().parse((await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Triage", kind: "document" })).id);
   const { withinRun } = await import("../modules/workflows/context");
   await withinRun({ runId: "r1", pageId: flow, depth: 0, mode: "live" }, () => update(anna, rid, { notes: "vom Workflow" }));
   const notes = (await changes(anna, rid)).find((e) => e.field?.id === "notes");
@@ -202,7 +203,7 @@ test("moving and restoring a version; trash and restore bring the activity back"
 });
 
 test("moved to another database: one entry naming where it came from", async () => {
-  const target = (await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Archiv", kind: "database" })).id as string;
+  const target = z.string().parse((await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Archiv", kind: "database" })).id);
   const rid = await create(anna, { title: "Umzug" });
   await act(anna, { action: "rows.transfer", pageId: db, targetPageId: target, rowIds: [rid], mode: "move" });
   const [moved] = (await rowActivity(anna, target, rid)).entries;
@@ -245,7 +246,7 @@ test("pages of entries; the API, the MCP tool and the stamping of record writes"
   assert.equal(spec.paths["/api/pages/{pageId}/rows/{rowId}/activity"]?.get?.operationId, "rowActivity");
   assert.match(readFileSync(join(import.meta.dirname, "../app/api/[...path]/handler.ts"), "utf8"), /path\[4\] === "activity"/);
   // MCP: read tokens may call it.
-  const { token } = (await command(anna, { action: "token.create", name: "MCP", scope: "read" })) as { token: string };
+  const { token } = z.looseObject({ token: z.string() }).parse(await command(anna, { action: "token.create", name: "MCP", scope: "read" }));
   const mcpUser = (await identityFromApiToken(`Bearer ${token}`))!;
   const answer = await mcpClient(handleMcpMessage).call(mcpUser, "record_activity", { databaseId: db, recordId: rid, limit: 2 });
   assert.equal(answer.error, false);

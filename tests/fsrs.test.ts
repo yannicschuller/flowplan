@@ -38,11 +38,11 @@ test("first rating: S0 = w[G-1], D0 = w4 − e^(w5·(G−1)) + 1 (clamped)", () 
   }
   // Learning steps [1, 10] min: Again 1 min, Hard between the steps (5.5, rounded to 6 min as before), Good 10 min; Easy graduates.
   assert.deepEqual(
-    [1, 2, 3, 4].map((g) => p[g as 1].memory.state),
+    ([1, 2, 3, 4] as const).map((g) => p[g].memory.state),
     [1, 1, 1, 2],
   );
   const now = at("2026-11-18T10:00:00Z");
-  assert.deepEqual([1, 2, 3].map((g) => (p[g as 1].memory.due - now) / 60_000), [1, 6, 10]);
+  assert.deepEqual(([1, 2, 3] as const).map((g) => (p[g].memory.due - now) / 60_000), [1, 6, 10]);
   // Easy: I(0.9, S0(4)) = S0(4) days ≈ 8, fuzzed within its range.
   const easy = p[4].memory;
   const { minInterval, maxInterval } = getFuzzRange(Math.round(w[3]), 0, 36500);
@@ -160,12 +160,12 @@ test("weights are clipped to FSRS-6's bounds, w17/w18 by the relearning steps (s
 // Without fuzz the dates are those of ts-fsrs 5.4.2 (golden values computed
 // with it), so cards scheduled before the update go on as they would have.
 test("golden sequences without fuzz, as ts-fsrs 5.4.2 scheduled them: [3,3,3,3,3,3,3] and [1,3,3,4,1,3]", () => {
-  const run = (ratings: number[], params: FsrsParams) => {
+  const run = (ratings: Parameters<typeof schedule>[1][], params: FsrsParams) => {
     let memory: Memory | null = null;
     let now = at("2026-01-05T10:00:00Z");
     const out: string[] = [];
     ratings.forEach((g) => {
-      memory = schedule(memory, g as 1, now, params, UTC, CARD).memory;
+      memory = schedule(memory, g, now, params, UTC, CARD).memory;
       out.push(`${memory.state}:${memory.dueDay ?? "-"}:${memory.stability.toFixed(4)}:${memory.difficulty.toFixed(4)}`);
       // The next rating when the card is due (learning: at its due time).
       now = memory.dueDay ? studyDayStart(memory.dueDay, "UTC") + 6 * 3_600_000 : memory.due;
@@ -210,7 +210,7 @@ test("learning steps as ts-fsrs 5 had them: Hard rounded, a day step graduates, 
   // No learning steps: every rating graduates with FSRS's interval (not raised to follow Again's).
   const none = preview(null, now, { ...noFuzz, learningSteps: [] }, UTC, CARD);
   assert.deepEqual(
-    [1, 2, 3, 4].map((g) => [none[g as 1].memory.state, none[g as 1].scheduledDays]),
+    ([1, 2, 3, 4] as const).map((g) => [none[g].memory.state, none[g].scheduledDays]),
     NONE,
   );
   // A step of a day or more: in review, due after the step.

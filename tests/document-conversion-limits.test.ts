@@ -65,7 +65,7 @@ async function longestGap<T>(work: () => Promise<T>) {
 const collectGarbage = (() => {
   try {
     setFlagsFromString("--expose-gc");
-    return runInNewContext("gc") as () => void;
+    return z.function().parse(runInNewContext("gc"));
   } catch {
     return () => {};
   }

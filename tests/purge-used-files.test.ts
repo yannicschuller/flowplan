@@ -1,6 +1,8 @@
 // Deleting a page for good (#944): its files that other pages still show –
 // in a document, a record's document or on a whiteboard – stay and belong
 // to a page that uses them; only unused ones are deleted.
+import { parsedJson } from "../modules/shared/json-value";
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -9,7 +11,6 @@ import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
-import type { JsonValue } from "../modules/shared/json-value";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-purge-used-files-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -22,7 +23,7 @@ await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, 
 const owner: Identity = { id: uid, name: "Owner", email: "owner@example.test", disabled: 0, created_at: "", groups: [], isAdmin: false };
 const wid = await createWorkspace(owner.id, "Purge");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async <Input extends { action: string }>(input: Input) => (await command(owner, input)) as Record<string, JsonValue | undefined>;
+const act = async <Input extends { action: string }>(input: Input) => z.record(z.string(), parsedJson.optional()).parse(await command(owner, input));
 const page = async (title: string, kind = "document") => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });

@@ -230,7 +230,6 @@ test("LDAP over ldaps://: name mismatch with a hint, servername connects, switch
 test("switched off is never silent: start-up log once, Administration and the security overview", async (t) => {
   t.after(clean);
   clean();
-  const runtime = globalThis as { flowplanTlsWarned?: boolean };
   // Without a server the switch is moot: no warning.
   process.env.SMTP_TLS_REJECT_UNAUTHORIZED = "false";
   assert.deepEqual(trust.unverifiedTls(), []);
@@ -242,7 +241,7 @@ test("switched off is never silent: start-up log once, Administration and the se
   process.env.LDAP_TLS_REJECT_UNAUTHORIZED = "false";
   assert.deepEqual(trust.unverifiedTls(), ["SMTP", "LDAP"]);
 
-  delete runtime.flowplanTlsWarned;
+  Reflect.deleteProperty(globalThis, "flowplanTlsWarned");
   const lines: string[] = [];
   assert.equal(trust.warnUnverifiedTlsOnce((l) => lines.push(l)), 2);
   assert.match(lines[0], /SMTP_TLS_REJECT_UNAUTHORIZED=false.*NOT verified.*SMTP_TLS_CA.*SMTP_TLS_SERVERNAME/);
@@ -250,7 +249,7 @@ test("switched off is never silent: start-up log once, Administration and the se
   // Once per process.
   assert.equal(trust.warnUnverifiedTlsOnce((l) => lines.push(l)), 0);
   assert.equal(lines.length, 2);
-  delete runtime.flowplanTlsWarned;
+  Reflect.deleteProperty(globalThis, "flowplanTlsWarned");
 
   const mail = await mailStatus();
   assert.equal(mail.tlsUnverified, true);

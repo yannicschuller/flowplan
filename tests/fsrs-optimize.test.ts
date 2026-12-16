@@ -3,9 +3,9 @@
 // learning steps and study days), its gradient against finite differences,
 // recovering known weights from synthetic logs, the bounds, determinism,
 // and the recommended retention.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Grade } from "ts-fsrs";
 import { FSRS6Algorithm, FSRS6_MODEL_BOUNDS, clipFSRS6Parameters } from "ts-fsrs/models/fsrs-6";
 import {
   DEFAULT_WEIGHTS,
@@ -34,7 +34,7 @@ import {
   trainingItems,
   type TrainingCard,
 } from "../modules/study/fsrs/optimize";
-import { defaultParams, fsrsCardId, replay, type LoggedReview, type StudyRating } from "../modules/study/fsrs";
+import { defaultParams, fsrsCardId, replay, type LoggedReview } from "../modules/study/fsrs";
 import { daysBetween, studyDay } from "../modules/study/study-day";
 import { TRUE_WEIGHTS, syntheticLog } from "./helpers/fsrs-synthetic";
 
@@ -65,7 +65,7 @@ function randomLogs(seed: number, cards: number) {
     const reviews: LoggedReview[] = [];
     const n = 2 + Math.floor(random() * 10);
     for (let i = 0; i < n; i++) {
-      const rating = (1 + Math.floor(random() * 4)) as StudyRating;
+      const rating = ([1, 2, 3, 4] as const)[Math.floor(random() * 4)];
       reviews.push({ id: `c${c}-r${i}`, rating, reviewedAt: at, zone });
       // Same day (a step) or days later.
       at += random() < 0.35 ? (1 + Math.floor(random() * 15)) * 60_000 : (1 + Math.floor(random() * 30)) * 86_400_000 + Math.floor(random() * 5) * 3_600_000;
@@ -94,7 +94,8 @@ test("the predicted retrievability is ts-fsrs's forgetting curve before each rev
   const alg = new FSRS6Algorithm(clipFSRS6Parameters([...TRUE_WEIGHTS], 1, true), true, FSRS6_MODEL_BOUNDS);
   const card: TrainingCard = { t: [0, 0, 3, 0, 9, 20], r: [1, 3, 3, 1, 3, 4] };
   // Log loss by hand from ts-fsrs's next_state and forgetting_curve.
-  let state = alg.next_state(null, 0, card.r[0] as Grade),
+  const grade = z.literal([1, 2, 3, 4]);
+  let state = alg.next_state(null, 0, grade.parse(card.r[0])),
     loss = 0,
     items = 0;
   for (let i = 1; i < card.r.length; i++) {
@@ -103,7 +104,7 @@ test("the predicted retrievability is ts-fsrs's forgetting curve before each rev
       loss -= card.r[i] > 1 ? Math.log(r) : Math.log(1 - r);
       items++;
     }
-    state = alg.next_state(state, card.t[i], card.r[i] as Grade);
+    state = alg.next_state(state, card.t[i], grade.parse(card.r[i]));
   }
   const fit = evaluate([card], TRUE_WEIGHTS);
   assert.equal(fit.items, items);

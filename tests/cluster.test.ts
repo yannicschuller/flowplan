@@ -272,7 +272,7 @@ test("two instances: one leader, heartbeats of both, live updates and rate limit
   // Heartbeats: each sees both.
   let seen: string[] = [];
   for (let i = 0; i < 50 && seen.length < 2; i++) {
-    seen = ((await a.send({ op: "instances" })).instances as { id: string }[]).map((x) => x.id).sort();
+    seen = z.array(z.looseObject({ id: z.string() })).parse((await a.send({ op: "instances" })).instances).map((x) => x.id).sort();
     if (seen.length < 2) await settle(200);
   }
   assert.deepEqual(seen, ["instance-a", "instance-b"]);
@@ -285,7 +285,7 @@ test("two instances: one leader, heartbeats of both, live updates and rate limit
   await settle(200);
   await a.send({ op: "publish", key, update: "AAEC" });
   const event = await b.waitFor((m) => z.string().includes("AAEC").safeParse(m.event).success);
-  assert.match(event.event as string, /"type":"update","update":"AAEC"/);
+  assert.match(z.string().parse(event.event), /"type":"update","update":"AAEC"/);
   // Who else has the document open counts across instances
   // (modules/platform/live-audience.ts): b's editor alone, then a's arrives.
   assert.ok(b.messages.some((m) => m.event === 'data: {"type":"audience","others":false}'));

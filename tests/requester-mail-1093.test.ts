@@ -5,12 +5,13 @@
 // goes out), answers matched by Reply-To and by In-Reply-To, quoted-text
 // stripping, requester mismatch → review, the retention job, locked kinds
 // and rights.
+import { z } from "zod";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Comment, Identity } from "../modules/shared/types";
+import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-requester-mail-"));
@@ -36,7 +37,7 @@ const { openApiDocument } = await import("../modules/api/openapi");
 type Sent = { to: string; subject: string; text: string; html: string; replyTo?: string; messageId?: string; inReplyTo?: string; references?: string[]; attachments?: { filename: string; content: Buffer }[]; from?: unknown };
 const sent: Sent[] = [];
 setMailSender(async (m) => {
-  sent.push(m as Sent);
+  sent.push(z.looseObject({ to: z.string(), subject: z.string(), text: z.string(), html: z.string(), replyTo: z.string().optional(), messageId: z.string().optional(), inReplyTo: z.string().optional(), references: z.array(z.string()).optional(), attachments: z.array(z.looseObject({ filename: z.string(), content: z.instanceof(Buffer) })).optional(), from: z.unknown().optional() }).parse(m));
 });
 after(() => {
   setMailSender(undefined);
@@ -55,7 +56,7 @@ const flush = async () => {
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
-  return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } as Identity;
+  return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } satisfies Identity;
 }
 const failure = async <Result>(fn: () => Promise<Result>) => {
   try {
@@ -98,14 +99,14 @@ const mail = (over: Partial<import("../modules/capture/inbound-mail").InboundMai
   attachments: [],
   ...over,
 });
-const comments = async (as: Identity, rowId: string) => ((await pageData(as, desk)).comments as Comment[]).filter((c) => c.row_id === rowId);
+const comments = async (as: Identity, rowId: string) => z.array(z.looseObject({ id: z.string(), row_id: z.string().nullable(), body: z.string(), kind: z.string().optional(), author_id: z.string().nullable(), name: z.string(), external: z.object({ from: z.string().nullable(), original: z.string().optional() }).optional(), content: z.object({ attrs: z.looseObject({ attachments: z.array(z.object({ name: z.string() })).optional() }).optional() }).nullish() })).parse((await pageData(as, desk)).comments).filter((c) => c.row_id === rowId);
 
 // One address for the whole file: customer.test and the boss, replies on.
 const { id: deskAddress } = await save({ pageId: desk, label: "Support", senders: ["@customer.test", "boss@partner.test"], replies: true });
 const deskToken = await tokenOf(deskAddress);
 
 test("turning replies on picks the requester property – an e-mail property “Anfragende Person”, created when missing; databases only", async () => {
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", desk))!.fields) as { id: string; name: string; type: string }[];
+  const fields = z.array(z.looseObject({ id: z.string(), name: z.string(), type: z.string() })).parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", desk))!.fields));
   const field = fields.find((f) => f.type === "email")!;
   assert.equal(field.name, "Anfragende Person");
   const listed = (await inbound.listInboundAddresses(owner, wid)).addresses.find((a) => a.id === deskAddress)!;
@@ -115,7 +116,7 @@ test("turning replies on picks the requester property – an e-mail property “
   assert.equal(listed.everyone, false);
   // Saving again keeps it (no second property).
   await save({ id: deskAddress, pageId: desk, label: "Support", senders: ["@customer.test", "boss@partner.test"] });
-  const again = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", desk))!.fields) as { type: string }[];
+  const again = z.array(z.looseObject({ type: z.string() })).parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", desk))!.fields));
   assert.equal(again.filter((f) => f.type === "email").length, 1);
   // A page target can't answer, a non-e-mail property is refused.
   const page = await create(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Inbox" });
@@ -140,7 +141,7 @@ let rowId = "";
 test("a mail from an allowed sender becomes a record with the sender in the requester property and a reply token", async () => {
   const result = await inbound.receiveInboundMail(deskToken, mail({ from: "Kim@Customer.test" }));
   assert.equal(result.status, "stored");
-  rowId = (result as { rowId: string }).rowId;
+  rowId = z.looseObject({ rowId: z.string() }).parse(result).rowId;
   const row = (await one<{ cells: string; number: number }>("SELECT cells,number FROM rows WHERE id=?", rowId))!;
   const config = (await requester.replyConfig(desk))!;
   assert.equal(JSON.parse(row.cells)[config.field.id], "kim@customer.test");
@@ -163,7 +164,7 @@ test("a reply goes only to the requester: Reply-To with the record's token, [SD-
   await flush();
   await create(editor, { action: "comment.create", pageId: desk, rowId, body: "Intern: Kunde ist wichtig, Vertrag Gold." });
   assert.equal((await flush()).length, 0);
-  const reply = (await command(editor, { action: "comment.create", pageId: desk, rowId, kind: "external_reply", body: "Hallo Kim,\n\nwir schauen uns das an." })) as { id: string; kind: string };
+  const reply = z.looseObject({ id: z.string(), kind: z.string() }).parse(await command(editor, { action: "comment.create", pageId: desk, rowId, kind: "external_reply", body: "Hallo Kim,\n\nwir schauen uns das an." }));
   assert.equal(reply.kind, "external_reply");
   const out = await flush();
   assert.equal(out.length, 1);
@@ -234,7 +235,7 @@ test("the answer comes back by its Reply-To: a locked external comment, quoted h
     }),
   );
   assert.equal(result.status, "stored");
-  const answer = (await comments(editor, rowId)).find((c) => c.id === (result as { commentId: string }).commentId)!;
+  const answer = (await comments(editor, rowId)).find((c) => c.id === z.looseObject({ commentId: z.string() }).parse(result).commentId)!;
   assert.equal(answer.kind, "external_answer");
   assert.equal(answer.author_id, null);
   assert.equal(answer.name, "kim@customer.test");
@@ -255,7 +256,7 @@ test("the answer comes back by its Reply-To: a locked external comment, quoted h
   // A wrong token of the right shape matches nothing: a new record.
   const wrong = await inbound.receiveInboundMail(deskToken, mail({ to: [`inbox+${"a".repeat(32)}-sd-1@mail.example.test`] }));
   assert.equal(wrong.status, "stored");
-  assert.notEqual((wrong as { rowId?: string }).rowId, rowId);
+  assert.notEqual(z.looseObject({ rowId: z.string().optional() }).parse(wrong).rowId, rowId);
 });
 
 test("the second match: In-Reply-To or References naming a sent Message-ID; HTML only as text", async () => {
@@ -269,8 +270,8 @@ test("the second match: In-Reply-To or References naming a sent Message-ID; HTML
     mail({ text: "", html: "<p>Noch eine <b>Frage</b><script>alert(1)</script></p><blockquote>alt</blockquote>", inReplyTo: "<unknown@x.test>", references: [firstMessageId, "<unknown@x.test>"] }),
   );
   assert.equal(result.status, "stored");
-  assert.equal((result as { rowId: string }).rowId, rowId);
-  const answer = (await comments(editor, rowId)).find((c) => c.id === (result as { commentId: string }).commentId)!;
+  assert.equal(z.looseObject({ rowId: z.string() }).parse(result).rowId, rowId);
+  const answer = (await comments(editor, rowId)).find((c) => c.id === z.looseObject({ commentId: z.string() }).parse(result).commentId)!;
   assert.match(answer.body, /^Noch eine Frage/);
   assert.doesNotMatch(answer.body, /<|alert/);
 });
@@ -289,7 +290,7 @@ test("an answer from someone else, or with a failed sender check, waits in the r
   const boss = listed.find((r) => r.sender === "boss@partner.test")!;
   // Owners only.
   assert.equal((await failure(() => command(editor, { action: "inbound.review", workspaceId: wid, id: deskAddress, review: boss.id, decision: "approve" }))).status, 403);
-  const approved = (await command(owner, { action: "inbound.review", workspaceId: wid, id: deskAddress, review: boss.id, decision: "approve" })) as { status: string; commentId: string };
+  const approved = z.looseObject({ status: z.string(), commentId: z.string() }).parse(await command(owner, { action: "inbound.review", workspaceId: wid, id: deskAddress, review: boss.id, decision: "approve" }));
   assert.equal(approved.status, "stored");
   const shown = (await comments(editor, rowId)).find((c) => c.id === approved.commentId)!;
   assert.equal(shown.external?.from, "boss@partner.test");
@@ -318,7 +319,7 @@ test("everyone: listed senders pass, others need a passing sender check (else re
   // A held new mail approved becomes a record.
   const held = (await inbound.listInboundAddresses(owner, wid)).addresses.find((a) => a.id === openId)!.review.find((r) => r.sender === "new@anywhere.test")!;
   assert.equal(held.kind, "new");
-  const approved = (await command(owner, { action: "inbound.review", workspaceId: wid, id: openId, review: held.id, decision: "approve" })) as { status: string; rowId: string };
+  const approved = z.looseObject({ status: z.string(), rowId: z.string() }).parse(await command(owner, { action: "inbound.review", workspaceId: wid, id: openId, review: held.id, decision: "approve" }));
   assert.equal(approved.status, "stored");
   assert.ok(await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", approved.rowId, desk));
   // The list is purged after INBOUND_REVIEW_DAYS.

@@ -122,20 +122,20 @@ test("large entries stay in memory, storage keeps to its budget", () => {
 });
 
 test("policies: journals and PIN pages never, encrypted spaces only in memory", () => {
-  assert.equal(pageCachePolicy(page("a") as never), "persist");
-  assert.equal(pageCachePolicy({ ...page("j", { kind: "journal" }) } as never), "none");
-  assert.equal(pageCachePolicy({ ...page("d", { journal_date: "2026-10-25" }) } as never), "none");
-  assert.equal(pageCachePolicy({ ...page("l"), locked: { journalId: "j" } } as never), "none");
+  assert.equal(pageCachePolicy(page("a")), "persist");
+  assert.equal(pageCachePolicy({ ...page("j", { kind: "journal" }) }), "none");
+  assert.equal(pageCachePolicy({ ...page("d", { journal_date: "2026-10-25" }) }), "none");
+  assert.equal(pageCachePolicy({ ...page("l"), locked: { journalId: "j" } }), "none");
   // Below a journal (its sub-pages).
   const pages = [
     { id: "j", parent_id: null, kind: "journal", space_id: "s" },
     { id: "day", parent_id: "j", kind: "document", space_id: "s", journal_date: "2026-10-25" },
     { id: "note", parent_id: "day", kind: "document", space_id: "s" },
   ];
-  assert.equal(pageCachePolicy({ ...page("note", { parent_id: "day" }) } as never, pages), "none");
-  assert.equal(pageCachePolicy({ ...page("e"), encrypted: { spaceId: "x" } } as never), "memory");
-  assert.equal(pageCachePolicy({ ...page("e2", { space_id: "enc" }) } as never, [], ["enc"]), "memory");
-  assert.equal(pageCachePolicy({ ...page("big", { kind: "database" }), rows: Array.from({ length: 301 }, () => ({})) } as never), "memory", "large databases stay in memory");
+  assert.equal(pageCachePolicy({ ...page("note", { parent_id: "day" }) }, pages), "none");
+  assert.equal(pageCachePolicy({ ...page("e"), encrypted: { spaceId: "x" } }), "memory");
+  assert.equal(pageCachePolicy({ ...page("e2", { space_id: "enc" }) }, [], ["enc"]), "memory");
+  assert.equal(pageCachePolicy({ ...page("big", { kind: "database" }), rows: Array.from({ length: 301 }, () => ({})) }), "memory", "large databases stay in memory");
   // Records follow their database; none without a kept copy of it.
   const cache = createSwrCache({ storage: memoryStorage() });
   cache.scope("u1");

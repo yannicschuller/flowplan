@@ -1,5 +1,7 @@
 // #1111: a task from quick capture joins the task list a document ends with
 // instead of starting a task list of its own each time.
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -80,7 +82,7 @@ test("appendBlocks: an empty document becomes the task list; a list inside a tog
   assert.deepEqual(blockOutline(empty.doc), ["list(C)"]);
   // A note into an empty document keeps it as it was before (#1111 changes tasks only).
   assert.deepEqual(blockOutline(appendBlocks(doc({ type: "paragraph" }), [schema.nodeFromJSON(p("Notiz"))]).doc), ["paragraph:", "paragraph:Notiz"]);
-  const toggled = doc({ type: "toggle", content: [p("Zu"), list(item("A"))] } as Json);
+  const toggled = doc({ type: "toggle", content: [p("Zu"), list(item("A"))] });
   const out = appendBlocks(toggled, [newList("C")]);
   assert.equal(out.merged, 0);
   assert.deepEqual(blockOutline(out.doc).at(-1), "list(C)");
@@ -95,11 +97,11 @@ test("appendBlocks: an editor's empty paragraph after the list (TrailingNode) â€
   assert.equal(appendBlocks(doc(list(item("A")), p("Danach"), { type: "paragraph" }), [newList("C")]).merged, 0);
   // A note is appended at the very end, as before.
   assert.deepEqual(blockOutline(appendBlocks(doc(list(item("A")), { type: "paragraph" }), [schema.nodeFromJSON(p("Notiz"))]).doc), ["list(A)", "paragraph:", "paragraph:Notiz"]);
-  assert.deepEqual(blockOutline(appendTask(doc(list(item("A")), { type: "paragraph" }), schema, taskItemJson([{ type: "text", text: "B" }]) as never)), ["list(A,B)", "paragraph:"]);
+  assert.deepEqual(blockOutline(appendTask(doc(list(item("A")), { type: "paragraph" }), schema, taskItemJson([{ type: "text", text: "B" }]))), ["list(A,B)", "paragraph:"]);
 });
 
 test("appendTask (My tasks, the widget): the same rule", () => {
-  const out = appendTask(doc(list(item("A"))), schema, taskItemJson([{ type: "text", text: "B" }], { due: "2026-12-14" }) as never);
+  const out = appendTask(doc(list(item("A"))), schema, taskItemJson([{ type: "text", text: "B" }], { due: "2026-12-14" }));
   assert.deepEqual(blockOutline(out), ["list(A,B)"]);
   assert.equal(out.child(0).child(1).attrs.due, "2026-12-14");
 });
@@ -113,7 +115,7 @@ const wid = await createWorkspace(O.id, "QC");
 const sid = (await bootstrap(O, wid)).spaces[0].id;
 const TODAY = new Date().toISOString().slice(0, 10);
 const en = <T>(fn: () => T) => withContentLocale("en", fn);
-const page = async (title: string) => ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })) as { id: string }).id;
+const page = async (title: string) => createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })).id;
 const save = (body: Record<string, JsonValue>) => en(() => D.desktopCaptureSave(O, { today: TODAY, timeZone: "Europe/Berlin", task: true, ...body }));
 const stored = async (pageId: string) => {
   const row = (await one<{ state: Uint8Array | null; html: string }>("SELECT state,html FROM documents WHERE page_id=?", pageId))!;
@@ -135,7 +137,7 @@ test("quick capture twice into the same page: one task list with two items, both
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   assert.deepEqual(await tasksOf(pageId), [`Erste Aufgabe|${TODAY}`, `Zweite Aufgabe|${tomorrow.toISOString().slice(0, 10)}`]);
   assert.equal(second.undo?.blocks, 0);
-  assert.equal((second.undo as { items?: number }).items, 1);
+  assert.equal(z.looseObject({ items: z.number().optional() }).parse(second.undo).items, 1);
 
   // Undo takes back the second task only, then the first (the list with it).
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...second.undo! })), { undone: true });
@@ -223,7 +225,7 @@ test("quick capture with an open editor: the joined task merges with the editor'
 });
 
 test("today's journal: tasks join the day's task list", async () => {
-  const journal = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Diary", kind: "journal" })) as { id: string }).id;
+  const journal = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Diary", kind: "journal" })).id;
   const a = await save({ targetId: journal, text: "Morgens" });
   await save({ targetId: journal, text: "Abends" });
   const pm = pmOf(await stored(a.pageId));

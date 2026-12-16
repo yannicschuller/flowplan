@@ -58,26 +58,25 @@ test("reduced motion guard follows the media query and is on without a window", 
 });
 
 test("reduced motion guard reads window.matchMedia, not a global of the same name", async () => {
-  const g = globalThis as { window?: unknown; matchMedia?: unknown };
-  const had = { window: g.window };
+    const had = { window: globalThis.window };
   const media = new Window();
   const globals = { matchMedia: media.matchMedia.bind(media) };
   const before = Object.entries(globals).map(([key]) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   try {
     // Without a window (Node, the server) motion is off, whatever a global says.
-    delete g.window;
+    Reflect.deleteProperty(globalThis, "window");
     for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     assert.equal(prefersReducedMotion(), true);
     // With a window its media query decides.
-    g.window = { matchMedia: () => ({ matches: false }) };
+    Object.assign(globalThis, { window: { matchMedia: () => ({ matches: false }) } });
     assert.equal(prefersReducedMotion(), false);
-    g.window = { matchMedia: () => ({ matches: true }) };
+    Object.assign(globalThis, { window: { matchMedia: () => ({ matches: true }) } });
     assert.equal(prefersReducedMotion(), true);
-    g.window = {};
+    Object.assign(globalThis, { window: {} });
     assert.equal(prefersReducedMotion(), true);
   } finally {
-    if (had.window === undefined) delete g.window;
-    else g.window = had.window;
+    if (had.window === undefined) Reflect.deleteProperty(globalThis, "window");
+    else Object.assign(globalThis, { window: had.window });
     for (const [key, descriptor] of before) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else Reflect.deleteProperty(globalThis, key);

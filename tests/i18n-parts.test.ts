@@ -1,9 +1,10 @@
 // The catalogue parts (scripts/i18n-parts.mjs, modules/i18n/catalog-parts.json):
 // generated from the code, complete for every screen, served per part.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import loader from "../scripts/i18n-parts-loader.cjs";
 import { runInNewContext } from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scanSources } from "../scripts/i18n-extract.mjs";
@@ -74,13 +75,12 @@ test("a route's head parts hold the texts of the client code it loads with the p
   // entry) is in "base"; texts server code translates itself are in no part.
   assert.ok(parts.head.base.includes("Project kickoff"));
   const all = new Set([...Object.values(parts.head).flat(), ...Object.values(parts.lazy).flat()]);
-  const english = JSON.parse(readFileSync(new URL("../locales/en.json", import.meta.url), "utf8")) as Record<string, string>;
+  const english = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync(new URL("../locales/en.json", import.meta.url), "utf8")));
   for (const key of all) assert.ok(Object.hasOwn(english, key), key);
 });
 
 test("the loader puts the await after the directives and keeps the line numbers", () => {
-  const require = createRequire(import.meta.url);
-  const { injectParts } = require("../scripts/i18n-parts-loader.cjs") as { injectParts: (source: string, parts?: string[]) => string };
+  const { injectParts } = loader;
   const source = `"use client";\n// A comment\nimport { a } from "./a";\nexport const x = a;\n`;
   const out = injectParts(source, ["settings", "shared"]);
   assert.equal(out.split("\n").length, source.split("\n").length);
@@ -93,7 +93,7 @@ test("the loader puts the await after the directives and keeps the line numbers"
 
 test("the server serves the parts of a language, versioned, and the head of a route", async () => {
   const { catalogHead, catalogPart, headPartsFor, HEAD_PARTS } = await import("../modules/i18n/catalog-parts-server");
-  const parts = JSON.parse(readFileSync(new URL("../modules/i18n/catalog-parts.json", import.meta.url), "utf8")) as Parts;
+  const parts = z.object({ head: z.record(z.string(), z.array(z.string())), lazy: z.record(z.string(), z.array(z.string())), routes: z.array(z.tuple([z.string(), z.string()])), texts: z.string() }).parse(JSON.parse(readFileSync(new URL("../modules/i18n/catalog-parts.json", import.meta.url), "utf8")));
   const login = parts.routes.find(([p]) => p === "/login")![1];
   assert.deepEqual(headPartsFor("/login"), ["base", login]);
   assert.deepEqual(headPartsFor("/share/abc/def"), ["base", parts.routes.find(([p]) => p === "/share/*/*")![1]]);
@@ -110,17 +110,17 @@ test("the server serves the parts of a language, versioned, and the head of a ro
   const head = await catalogHead("ja", "/login");
   assert.ok(head);
   assert.deepEqual(head.scripts.map((s) => s.replace(/\?v=[0-9a-f]{12}$/, "")), ["/i18n/ja/base.js", `/i18n/ja/${login}.js`]);
-  const config = JSON.parse(head.config.replace(/^globalThis\.flowplanCatalogParts=/, "").replace(/;$/, "")) as { locale: string; lazy: Record<string, string>; all: string[] };
+  const config = z.looseObject({ locale: z.string(), lazy: z.record(z.string(), z.string()), all: z.array(z.string()) }).parse(JSON.parse(head.config.replace(/^globalThis\.flowplanCatalogParts=/, "").replace(/;$/, "")));
   assert.equal(config.locale, "ja");
   assert.match(config.lazy.settings, /^\/i18n\/ja\/settings\.json\?v=[0-9a-f]{12}$/);
   assert.ok(config.all.length > Object.keys(parts.lazy).length);
   assert.equal(await catalogHead("de", "/login"), null);
   assert.equal(await catalogHead("en-US", "/login"), null);
 
-  const ja = JSON.parse(readFileSync(new URL("../locales/ja.json", import.meta.url), "utf8")) as Record<string, string>;
+  const ja = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync(new URL("../locales/ja.json", import.meta.url), "utf8")));
   const json = await catalogPart("ja", "settings.json");
   assert.ok(json && json.type.startsWith("application/json"));
-  const body = JSON.parse(json.body) as Record<string, string>;
+  const body = z.record(z.string(), z.string()).parse(JSON.parse(json.body));
   const key = parts.lazy.settings.find((k) => ja[k])!;
   assert.equal(body[key], ja[key]);
   assert.equal(config.lazy.settings, `/i18n/ja/settings.json?v=${json.version}`);
@@ -157,10 +157,10 @@ test("translator calls through a property (tRef.current(de, en)) are not left ou
     const ast = parse(source, { sourceType: "module", plugins: ["typescript", ...(file.endsWith(".tsx") ? (["jsx"] as const) : [])] });
     const visit = <T>(node: T): void => {
       if (!(node instanceof Object)) return;
-      const n = node as { type?: string; loc?: { start: { line: number } }; callee?: unknown; arguments?: unknown };
+      const n = z.looseObject({ type: z.string().optional(), loc: z.looseObject({ start: z.looseObject({ line: z.number() }) }).optional(), callee: z.unknown().optional(), arguments: z.unknown().optional() }).parse(node);
       if (n.type === "CallExpression") {
-        const callee = n.callee as { type: string; property?: { type: string; name?: string } };
-        const args = n.arguments as { type: string }[];
+        const callee = z.looseObject({ type: z.string(), property: z.looseObject({ type: z.string(), name: z.string().optional() }).optional() }).parse(n.callee);
+        const args = z.array(z.looseObject({ type: z.string() })).parse(n.arguments);
         if (callee.type === "MemberExpression" && callee.property?.type === "Identifier" && ["current", "translate", "t", "tr", "ct"].includes(callee.property.name!) && literal(args[0]) && literal(args[1]))
           found.push(`${relative(root, file)}:${n.loc?.start.line}`);
       }
@@ -218,7 +218,7 @@ test("the offline refresh takes the part addresses from the page it stores", asy
   const { catalogHead } = await import("../modules/i18n/catalog-parts-server");
   const { catalogPartAddresses } = await import("../modules/i18n/catalog-parts-client");
   const head = (await catalogHead("ja", "/"))!;
-  const config = JSON.parse(head.config.replace(/^globalThis\.flowplanCatalogParts=/, "").replace(/;$/, "")) as { all: string[] };
+  const config = z.looseObject({ all: z.array(z.string()) }).parse(JSON.parse(head.config.replace(/^globalThis\.flowplanCatalogParts=/, "").replace(/;$/, "")));
   // Start's hydration data can contain another escaped copy of the config.
   const html = `<html><head><script nonce="n">${head.config}</script>${head.scripts.map((src) => `<script nonce="n" src="${src.replace(/&/g, "&amp;")}"></script>`).join("")}</head><body><script>window.routerData=${JSON.stringify(head.config)}</script></body></html>`;
   const addresses = catalogPartAddresses(html);

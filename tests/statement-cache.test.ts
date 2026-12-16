@@ -30,7 +30,7 @@ test("a schema change is seen by statements prepared before it", async () => {
   assert.deepEqual(await one("SELECT * FROM cache_probe WHERE id=?", "r0"), { id: "r0", n: 0, label: "x" });
   // Also when migrate() runs again (the schema number is reset by tests and
   // after a restore).
-  (globalThis as { flowplanSchema?: number }).flowplanSchema = undefined;
+  Object.assign(globalThis, { flowplanSchema: undefined });
   db();
   assert.deepEqual(Object.keys((await one("SELECT * FROM cache_probe WHERE id=?", "r0"))!), ["id", "n", "label"]);
 });

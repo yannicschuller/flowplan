@@ -1,6 +1,7 @@
 // The port list (.claude/skills/sync-upstream/port-list.mjs): upstream hunks attributed to
 // top-level declarations and classified against the fork's provenance data,
 // on inline fixtures (no upstream remote needed).
+import { z } from "zod";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeFile, attribute, forkPathOf, locateHunks, parseFiles, parseHunks, portList, render } from "../.claude/skills/sync-upstream/port-list.mjs";
@@ -184,7 +185,7 @@ test("a name listed in rewrites.json is rewritten, with the note and its own dif
 test("a changed declaration the fork deleted without a record is gone; so is everything in a deleted fork file", () => {
   const without = byName(analyzeFile({ file: "lib/journal-extras.ts", status: "M", forkFile: FROM, baseDecls: parsed.get("base"), tipDecls: parsed.get("tip"), hunks, fork: forkNames({ [FROM]: "export const other = 1;\n" }), redirects: REDIRECTS }));
   assert.equal(without.journalTitle.category, "gone");
-  const deleted = analyzeFile({ file: "lib/journal-extras.ts", status: "M", forkFile: FROM, baseDecls: parsed.get("base"), tipDecls: parsed.get("tip"), hunks, fork: forkNames({ [FROM]: null }), redirects: [] }) as Item[];
+  const deleted = analyzeFile({ file: "lib/journal-extras.ts", status: "M", forkFile: FROM, baseDecls: parsed.get("base"), tipDecls: parsed.get("tip"), hunks, fork: forkNames({ [FROM]: null }), redirects: [] });
   // A declaration upstream removed has nothing left to port.
   assert.deepEqual([...new Set(deleted.filter((i) => i.kind !== "removed").map((i) => i.category))], ["gone"]);
   assert.equal(byName(deleted).oldHelper.category, "auto");
@@ -232,7 +233,7 @@ test("the declarations the Drizzle pilot re-implemented are recorded as rewritte
     ]);
     // The fork no longer has these names in the file (study-stats' placeholders is gone).
     const fork = { names: () => new Set<string>() };
-    const items = analyzeFile({ file: "lib/x.ts", status: "M", forkFile, baseDecls: files.get("base"), tipDecls: files.get("tip"), hunks: parseHunks(diff).get("lib/x.ts"), fork, rewrites }) as Item[];
+    const items = analyzeFile({ file: "lib/x.ts", status: "M", forkFile, baseDecls: files.get("base"), tipDecls: files.get("tip"), hunks: parseHunks(diff).get("lib/x.ts"), fork, rewrites });
     assert.deepEqual(
       items.map((i) => [i.declaration, i.category]),
       names.map((name) => [name, "rewritten"]),
@@ -268,7 +269,7 @@ test("forgetQuotaPerson is recorded as rewritten in modules/platform/quota-forge
     fork,
     redirects: conf("redirects.json").redirects,
     rewrites: conf("rewrites.json").rewrites,
-  }) as Item[];
+  });
   assert.deepEqual(
     items.map((i) => [i.declaration, i.category, i.to]),
     [["forgetQuotaPerson", "rewritten", "modules/platform/quota-forget.ts"]],
@@ -302,7 +303,7 @@ test("the database-row and capture-properties cuts classify from the real redire
     "modules/databases/capture-properties.ts",
   ];
   const parsedFork = parseFiles(forkFiles.map((f) => ({ id: f, file: f, text: readFileSync(f, "utf8") })));
-  const fork = { names: (p: string) => (parsedFork.has(p) ? namesIn(parsedFork.get(p) as Decl[]) : null) };
+  const fork = { names: (p: string) => (parsedFork.has(p) ? namesIn(z.array(z.looseObject({ names: z.array(z.string()) })).parse(parsedFork.get(p))) : null) };
   const run = (file: string, forkFile: string, decls: { text: (n: number) => string[]; changed: number }[]) => {
     const build = (n: number) => lines(...decls.flatMap((d) => d.text(n)));
     const files = parseFiles([
@@ -317,7 +318,7 @@ test("the database-row and capture-properties cuts classify from the real redire
       return [`@@ -${lineNo} +${lineNo} @@`, `-  return 1;`, `+  return 2;`];
     });
     const diff = lines(`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, ...hunksAt.flat());
-    return analyzeFile({ file, status: "M", forkFile, baseDecls: files.get("base"), tipDecls: files.get("tip"), hunks: parseHunks(diff).get(file), fork, redirects, rewrites }) as Item[];
+    return analyzeFile({ file, status: "M", forkFile, baseDecls: files.get("base"), tipDecls: files.get("tip"), hunks: parseHunks(diff).get(file), fork, redirects, rewrites });
   };
   const fn = (name: string) => ({ text: (n: number) => [`export async function ${name}() {`, `  return ${n};`, "}"], changed: 1 });
   const api = run("lib/api.ts", "modules/api/api.ts", [fn("database"), fn("rows"), fn("publicRows")]);
@@ -389,7 +390,7 @@ test("VECTOR_TABLE/TRIGGER/FUNCTIONS are recorded in modules/platform/vector-nam
     fork,
     redirects: conf("redirects.json").redirects,
     rewrites: conf("rewrites.json").rewrites,
-  }) as Item[];
+  });
   assert.deepEqual(
     items.map((i) => [i.declaration, i.category, i.to]),
     [
@@ -440,7 +441,7 @@ test("visibleFields/readableDatabase are recorded in modules/record-access/visib
     fork,
     redirects: conf("redirects.json").redirects,
     rewrites: conf("rewrites.json").rewrites,
-  }) as Item[];
+  });
   assert.deepEqual(
     items.map((i) => [i.declaration, i.category, i.to]),
     [
@@ -489,7 +490,7 @@ test("noteWorkerRun is recorded in modules/platform/worker-run-notes.ts at its u
     fork,
     redirects: conf("redirects.json").redirects,
     rewrites: conf("rewrites.json").rewrites,
-  }) as Item[];
+  });
   // noteWorkerRun's body is the fork's Drizzle version, so at its new file
   // it classifies as rewritten there (redirect + rewrites at the destination).
   assert.deepEqual(
@@ -538,7 +539,7 @@ test("the page-lock checks are recorded in modules/workspaces/page-lock-check.ts
   ]);
   const fork = { names: (p: string) => (forkSets.has(p) ? new Set(forkSets.get(p)) : null) };
   const classify = (file: string, names: string[]): Item[] => {
-    const forkFile = (forkPathOf(file, assigned) as { path: string }).path;
+    const forkFile = z.looseObject({ path: z.string() }).parse(forkPathOf(file, assigned)).path;
     const decl = (n: number) => (name: string) => `export async function ${name}() {\n  return ${n};\n}`;
     const files = parseFiles([
       { id: "base", file, text: lines(...names.map(decl(1))) },
@@ -560,7 +561,7 @@ test("the page-lock checks are recorded in modules/workspaces/page-lock-check.ts
       fork,
       redirects: conf("redirects.json").redirects,
       rewrites: conf("rewrites.json").rewrites,
-    }) as Item[];
+    });
   };
 
   const journalNames = ["settingsRow", "PageLock", "pageLock", "journalUnlock", "lockingJournal", "journalLocked", "requireUnlocked", "journalUnlockRow", "inPinJournal", "pinJournalPageIds", "lockedPageIds", "journalSettings"];
@@ -634,7 +635,7 @@ function diffOf(file: string, base: string, tip: string) {
     try {
       execFileSync("git", ["diff", "--no-index", "-U0", "a", "b"], { cwd: dir, encoding: "utf8" });
     } catch (e) {
-      out = (e as { stdout: string }).stdout; // exit 1: they differ
+      out = z.looseObject({ stdout: z.string() }).parse(e).stdout; // exit 1: they differ
     }
     return parseHunks(out.replaceAll("a/a", `a/${file}`).replaceAll("b/b", `b/${file}`)).get(file);
   } finally {
@@ -757,13 +758,13 @@ test("a CSS entry by key covers that rule under its at-rules only, not a grouped
 test("the fork deleted the style sheet without a record: its changed rules are gone, removed ones auto", () => {
   const items = analyzeCss({ forkExists: false });
   assert.deepEqual([...new Set(items.map((i) => i.category))], ["gone"]);
-  const removed = analyzeCssFile({ file: CSS_FILE, status: "M", forkFile: CSS_FILE, baseRules: cssRulesOf(CSS_TIP), tipRules: cssRulesOf(CSS_BASE), hunks: diffOf(CSS_FILE, CSS_TIP, CSS_BASE), forkExists: false }) as Item[];
+  const removed = analyzeCssFile({ file: CSS_FILE, status: "M", forkFile: CSS_FILE, baseRules: cssRulesOf(CSS_TIP), tipRules: cssRulesOf(CSS_BASE), hunks: diffOf(CSS_FILE, CSS_TIP, CSS_BASE), forkExists: false });
   assert.equal(byName(removed)[".html-viewer-empty"].category, "auto");
 });
 
 test("a new style sheet is one auto item, unless a rule uses a converted class prefix", () => {
   const added = (rewrites: unknown[]) =>
-    analyzeCssFile({ file: "app/new.css", status: "A", forkFile: "app/new.css", tipRules: cssRulesOf(CSS_TIP), hunks: diffOf("app/new.css", "", CSS_TIP), forkExists: false, rewrites }) as Item[];
+    analyzeCssFile({ file: "app/new.css", status: "A", forkFile: "app/new.css", tipRules: cssRulesOf(CSS_TIP), hunks: diffOf("app/new.css", "", CSS_TIP), forkExists: false, rewrites });
   assert.deepEqual(added([]).map((i) => [i.declaration, i.category]), [["(new file)", "auto"]]);
   const rewritten = added([{ from: CSS_FILE, prefixes: ["html-viewer-empty"], to: VIEWER_TSX, note: "n" }]).filter((i) => i.category === "rewritten");
   assert.deepEqual(rewritten.map((i) => i.declaration), [".html-viewer-empty"]);
@@ -786,7 +787,7 @@ test("an upstream CSS diff from history (acb701a7, content-manager.css)", { skip
   const show = (rev: string) => execFileSync("git", ["show", `${rev}:${file}`], { encoding: "utf8" });
   const hunksOf = parseHunks(execFileSync("git", ["diff", "-U0", `${REAL}^`, REAL, "--", file], { encoding: "utf8" })).get(file);
   const rewrites = [{ from: file, prefixes: ["content-manager-"], to: ["modules/documents/ui/content-manager.tsx"], note: "Tailwind: trial." }];
-  const items = analyzeCssFile({ file, status: "M", forkFile: file, baseRules: cssRulesOf(show(`${REAL}^`)), tipRules: cssRulesOf(show(REAL)), hunks: hunksOf, forkExists: true, rewrites }) as Item[];
+  const items = analyzeCssFile({ file, status: "M", forkFile: file, baseRules: cssRulesOf(show(`${REAL}^`)), tipRules: cssRulesOf(show(REAL)), hunks: hunksOf, forkExists: true, rewrites });
   const by = byName(items);
   assert.equal(by[".content-manager-filters"].category, "rewritten");
   assert.equal(by[".content-manager-filters"].kind, "removed");
@@ -800,7 +801,7 @@ test("an upstream CSS diff from history (acb701a7, content-manager.css)", { skip
 
 // Review findings on the CSS classification (2026-12-09).
 const cssCase = (base: string, tip: string, extra: Record<string, JsonValue | undefined> = {}) =>
-  analyzeCssFile({ file: CSS_FILE, status: "M", forkFile: CSS_FILE, baseRules: cssRulesOf(base), tipRules: cssRulesOf(tip), hunks: diffOf(CSS_FILE, base, tip), forkExists: true, ...extra }) as Item[];
+  analyzeCssFile({ file: CSS_FILE, status: "M", forkFile: CSS_FILE, baseRules: cssRulesOf(base), tipRules: cssRulesOf(tip), hunks: diffOf(CSS_FILE, base, tip), forkExists: true, ...extra });
 
 test("shared class tokens flag scoped selectors without matching longer class names", () => {
   const selectors = [".wb-rich .wb-link:hover", ".wb-dark-canvas .wb-tag", ".wb-tags > button", ".wb-link-menu"];
@@ -881,7 +882,7 @@ test("each configured split sends a change to the actual declaration, including 
       // the redirect itself points at a file that contains the declaration.
       const decls = [{ key: name, names: [name], ranges: [[1, 1]], nodes: [] }];
       const hunks = [{ oldStart: 1, newStart: 1, oldCount: 1, newCount: 1, text: "@@ -1 +1 @@" }];
-      const [hit] = analyzeFile({ file: from, forkFile: from, status: "M", baseDecls: decls, tipDecls: decls, hunks, fork, redirects, rewrites }) as Item[];
+      const [hit] = analyzeFile({ file: from, forkFile: from, status: "M", baseDecls: decls, tipDecls: decls, hunks, fork, redirects, rewrites });
       const destinations = hit.to?.split(", ") ?? (hit.category === "auto" ? [from] : []);
       assert.ok(destinations.includes(implementation), `${key} classified as ${hit.category} at ${destinations}, expected ${implementation}`);
     }

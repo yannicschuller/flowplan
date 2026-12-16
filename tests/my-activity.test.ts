@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import { sqliteOnly } from "./helpers/backend";
 import assert from "node:assert/strict";
@@ -188,7 +189,7 @@ test("the widget on the start page and its period, kept in its settings", async 
   await assert.rejects(async () => await command(fresh, { action: "home.config", workspaceId: wid, widgetId: "mine", config: { title: "Hacked" } }));
   await assert.rejects(async () => await command(fresh, { action: "home.config", workspaceId: wid, widgetId: "note", config: { text: "x" } }));
   // The stored layout parses back with the period.
-  assert.equal((S.parseLayout({ version: 1, widgets: [{ id: "m", kind: "myActivity", size: "m", config: { period: "year" } }] }).widgets[0].config as { period?: string }).period, "year");
+  assert.equal(z.looseObject({ period: z.string().optional() }).parse(S.parseLayout({ version: 1, widgets: [{ id: "m", kind: "myActivity", size: "m", config: { period: "year" } }] }).widgets[0].config).period, "year");
 });
 
 // SQLite's query planner (Postgres decides by statistics).

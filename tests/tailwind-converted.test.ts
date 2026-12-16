@@ -4,6 +4,7 @@
 // folders; and no style sheet styles a converted class again (an upstream
 // rule that merged cleanly). The lists are empty until the first module is
 // converted, so the logic runs on fixtures as well.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -208,9 +209,10 @@ test("a rule using a converted class prefix is reported, except in the entry's o
 });
 
 test("the calendar wizard's cw- rewrite is a prefix, so a future cw-* rule is caught", () => {
-  const rewrites = (JSON.parse(readFileSync(".claude/skills/sync-upstream/rewrites.json", "utf8")) as { rewrites: { from: string; names?: string[]; classes?: string[]; prefixes?: string[] }[] }).rewrites;
-  const cw = rewrites.find((r) => r.from === "modules/scheduling/ui/scheduling-wizards.css" && r.names?.includes(".cw-field"));
-  assert.ok(cw, "the cw entry is present");
+  const rewrites = z.looseObject({ rewrites: z.array(z.looseObject({ from: z.string().optional(), names: z.array(z.string()).optional(), classes: z.array(z.string()).optional(), prefixes: z.array(z.string()).optional() })) }).parse(JSON.parse(readFileSync(".claude/skills/sync-upstream/rewrites.json", "utf8"))).rewrites;
+  const entry = rewrites.find((r) => r.from === "modules/scheduling/ui/scheduling-wizards.css" && r.names?.includes(".cw-field"));
+  assert.ok(entry?.from, "the cw entry is present");
+  const cw = { ...entry, from: entry.from };
   assert.deepEqual(cw.prefixes, ["cw-"]);
   assert.ok(!cw.classes?.includes("cw-"), 'an exact "cw-" class token matches no rule');
   // A cw-* rule upstream has not added yet: covered by the prefix, in its own

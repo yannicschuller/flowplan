@@ -1,6 +1,8 @@
 // The app widgets' server part of #1147: the instance branding's accent in
 // every widget theme (also when a refresh is refused), Flowplan's one blue,
 // the inbox and instance status kinds, "deadline.done" and the row counts.
+import { createdResult } from "./helpers/created-result";
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -33,20 +35,23 @@ async function account(name: string, groups: string[] = []) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, JSON.stringify(groups), Date.now() + 3600000);
-  return { user: { id: uid, name, email: `${name}@example.test`, groups, isAdmin: false, disabled: 0, created_at: "" } as Identity, token };
+  return { user: { id: uid, name, email: `${name}@example.test`, groups, isAdmin: false, disabled: 0, created_at: "" } satisfies Identity, token };
 }
 async function phone(acc: { user: Identity; token: string }) {
   const { deviceToken } = await registerMobileDevice(acc.user, acc.token, { installationId: randomUUID(), platform: "ios" });
   return { deviceToken, device: (await W.widgetUser(`Bearer ${deviceToken}`))! };
 }
-type Result = { ok: boolean; status?: number; error?: string; data?: Record<string, any>; theme: Record<string, any> };
+const inboxData = z.looseObject({ items: z.array(z.looseObject({ id: z.string(), link: z.string().optional() })) });
+const statusData = z.looseObject({ state: z.string(), url: z.string() });
+const deadlineData = z.looseObject({});
+const widgetResult = z.looseObject({ ok: z.boolean(), status: z.number().optional(), error: z.string().optional(), theme: z.looseObject({}) });
 async function widgets(user: Identity, list: { kind: string; config?: Record<string, unknown> }[], host: string | null = null) {
-  return (await withContentLocale("en", async () => await W.widgetsData(user, { today: TODAY, zone: "UTC", widgets: list }, Date.now(), host))).widgets as Result[];
+  return z.array(widgetResult).parse((await withContentLocale("en", async () => await W.widgetsData(user, { today: TODAY, zone: "UTC", widgets: list }, Date.now(), host))).widgets);
 }
-const one_ = async (user: Identity, kind: string, config: Record<string, unknown> = {}) => {
+const one_ = async <S extends z.ZodType>(user: Identity, kind: string, schema: S, config: Record<string, unknown> = {}) => {
   const [result] = await widgets(user, [{ kind, config }]);
   assert.equal(result.ok, true, `${kind}: ${result.error}`);
-  return result.data!;
+  return schema.parse(result.data);
 };
 const act = async (user: Identity, input: Record<string, unknown>) => await withContentLocale("en", async () => await widgetAction(user, input));
 const colours = (accent: string) => {
@@ -78,7 +83,7 @@ test("theme: Flowplan's one blue, the instance branding's accent as theme.instan
   const ctx = (action: string) => ({ params: Promise.resolve({ action }) });
   const closed = await route.POST(new Request("http://localhost/api/mobile/widgets/data", { method: "POST", body: JSON.stringify({ widgets: [{ kind: "time" }] }) }), ctx("data"));
   assert.equal(closed.status, 401);
-  const body = (await closed.json()) as { error: string; theme: Record<string, unknown> };
+  const body = z.looseObject({ error: z.string(), theme: z.record(z.string(), z.unknown()) }).parse(await closed.json());
   assert.ok(body.error);
   assert.deepEqual(body.theme, await closedTheme(null));
   assert.deepEqual(body.theme, { workspaceId: null, ...FLOWPLAN_THEME, instance: colours("#0a7f5a") });
@@ -88,15 +93,15 @@ test("theme: Flowplan's one blue, the instance branding's accent as theme.instan
     ctx("data"),
   );
   assert.equal(bad.status, 400);
-  assert.equal(((await bad.json()) as { theme: { workspaceId: string } }).theme.workspaceId, wid);
+  assert.equal(z.looseObject({ theme: z.looseObject({ workspaceId: z.string() }) }).parse(await bad.json()).theme.workspaceId, wid);
   // The summary carries it too.
   const summary = await summaryRoute.GET(new Request("http://localhost/api/mobile/summary", { headers: { authorization: `Bearer ${O.deviceToken}` } }), ctx("summary"));
-  assert.deepEqual(((await summary.json()) as { theme: Record<string, unknown> }).theme.instance, colours("#0a7f5a"));
+  assert.deepEqual(z.looseObject({ theme: z.record(z.string(), z.unknown()) }).parse(await summary.json()).theme.instance, colours("#0a7f5a"));
   await run("DELETE FROM brandings");
 });
 
 test("inbox: unread notifications (all or mentions), newest first, readable only; read one or all", async () => {
-  const doc = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "document", title: "Roadmap" })) as { id: string }).id;
+  const doc = createdResult(await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "document", title: "Roadmap" })).id;
   const notify = async (kind: string, body: string, pageId: string | null, minutesAgo: number) => {
     const nid = id();
     const at = new Date(Date.now() - minutesAgo * 60_000).toISOString().replace("T", " ").slice(0, 19);
@@ -110,7 +115,7 @@ test("inbox: unread notifications (all or mentions), newest first, readable only
   const read = await notify("mention", "Old news", doc, 20);
   await run("UPDATE notifications SET read_at='2026-01-01 00:00:00' WHERE id=?", read);
 
-  const all = await one_(O.device, "inbox");
+  const all = await one_(O.device, "inbox", inboxData);
   assert.equal(all.title, "Inbox");
   assert.equal(all.unread, 4);
   assert.deepEqual(all.items.map((i: { id: string }) => i.id), [mention, change, plain]);
@@ -119,10 +124,10 @@ test("inbox: unread notifications (all or mentions), newest first, readable only
   assert.equal(first.title, "Roadmap");
   assert.equal(first.text, "Ben mentioned you");
   assert.ok(Number.isFinite(first.at));
-  assert.ok(first.link.startsWith("/#page="));
+  assert.ok(first.link?.startsWith("/#page="));
   // No page: the line is the title.
   assert.deepEqual({ title: all.items[2].title, text: all.items[2].text }, { title: "Welcome to Flowplan", text: undefined });
-  const mentions = await one_(O.device, "inbox", { filter: "mentions", max: 1 });
+  const mentions = await one_(O.device, "inbox", inboxData, { filter: "mentions", max: 1 });
   assert.equal(mentions.unread, 2);
   assert.deepEqual(mentions.items.map((i: { id: string }) => i.id), [mention]);
   assert.equal((await widgets(O.device, [{ kind: "inbox", config: { max: 11 } }]))[0].status, 400);
@@ -134,9 +139,9 @@ test("inbox: unread notifications (all or mentions), newest first, readable only
   assert.equal((await act(O.device, { action: "inbox.readAll", filter: "mentions" })).changed, 2);
   assert.ok(await one("SELECT 1 FROM notifications WHERE id=? AND read_at IS NULL", plain));
   assert.equal((await act(O.device, { action: "inbox.readAll" })).changed, 1);
-  assert.equal((await one_(O.device, "inbox")).unread, 0);
+  assert.equal((await one_(O.device, "inbox", inboxData)).unread, 0);
   assert.equal((await act(O.device, { action: "inbox.readAll" })).changed, 0);
-  const options = (await W.widgetOptions(O.device, "inbox")) as { filters: { id: string }[]; max: number };
+  const options = z.looseObject({ filters: z.array(z.looseObject({ id: z.string() })), max: z.number() }).parse(await W.widgetOptions(O.device, "inbox"));
   assert.deepEqual(options.filters.map((f) => f.id), ["all", "mentions"]);
   assert.equal(options.max, 10);
 });
@@ -146,29 +151,29 @@ test("status: administrators only; each view compact and within the size limit",
   assert.equal(refused.ok, false);
   assert.equal(refused.status, 403);
   assert.equal(refused.theme.workspaceId, wid);
-  assert.equal(((await W.widgetOptions(O.device, "status")) as { available: boolean }).available, false);
-  assert.equal(((await W.widgetOptions(A.device, "status")) as { available: boolean }).available, true);
+  assert.equal(z.looseObject({ available: z.boolean() }).parse(await W.widgetOptions(O.device, "status")).available, false);
+  assert.equal(z.looseObject({ available: z.boolean() }).parse(await W.widgetOptions(A.device, "status")).available, true);
   for (const show of ["health", "backup", "disk", "database", "quota", "errors", "live"]) {
-    const data = await one_(A.device, "status", { show, metric: "requestsPerMinute" });
+    const data = await one_(A.device, "status", statusData, { show, metric: "requestsPerMinute" });
     assert.equal(data.show, show);
     assert.ok(["ok", "notice", "problem"].includes(data.state), show);
     assert.ok(data.url.startsWith("/#settings/instance"), show);
     assert.ok(Buffer.byteLength(JSON.stringify(data)) <= W.MAX_WIDGET_BYTES, show);
   }
-  const health = await one_(A.device, "status");
+  const health = await one_(A.device, "status", statusData);
   assert.equal(health.show, "health");
   assert.ok(Array.isArray(health.problems) && Array.isArray(health.notices));
-  assert.ok([true, false].includes(health.backup.enabled));
-  const quota = await one_(A.device, "status", { show: "quota" });
+  assert.ok([true, false].includes(z.object({ enabled: z.boolean() }).parse(health.backup).enabled));
+  const quota = await one_(A.device, "status", statusData, { show: "quota" });
   assert.deepEqual([quota.unit, quota.total], ["share", 1]);
-  const live = await one_(A.device, "status", { show: "live", metric: "nonsense" });
+  const live = await one_(A.device, "status", statusData, { show: "live", metric: "nonsense" });
   assert.equal(live.metric, "activeNow");
   if (live.metrics) assert.ok(Array.isArray(live.series) && live.series.length <= 24);
   assert.equal((await widgets(A.device, [{ kind: "status", config: { show: "weather" } }]))[0].status, 400);
 });
 
 test("deadline.done: a record and a document task, as the widget names them; completable", async () => {
-  const projects = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Projects" })) as { id: string }).id;
+  const projects = createdResult(await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Projects" })).id;
   const current = await database(projects);
   const fields: Field[] = [
     { id: "title", name: "Title", type: "text" },
@@ -176,23 +181,23 @@ test("deadline.done: a record and a document task, as the widget names them; com
     { id: "done", name: "Done", type: "checkbox" },
   ];
   await command(owner.user, { action: "database.update", pageId: projects, version: current.version, fields, views: current.views });
-  const launch = ((await command(owner.user, { action: "row.create", pageId: projects, cells: { title: "Launch", due: TODAY } })) as { id: string }).id;
-  assert.equal((await one_(O.device, "deadline", { pageId: projects, rowId: launch })).completable, true);
+  const launch = createdResult(await command(owner.user, { action: "row.create", pageId: projects, cells: { title: "Launch", due: TODAY } })).id;
+  assert.equal((await one_(O.device, "deadline", deadlineData, { pageId: projects, rowId: launch })).completable, true);
   assert.deepEqual(await act(O.device, { action: "deadline.done", pageId: projects, rowId: launch }), { ok: true, action: "deadline.done", done: true });
-  assert.equal((await one_(O.device, "deadline", { pageId: projects, rowId: launch })).done, true);
+  assert.equal((await one_(O.device, "deadline", deadlineData, { pageId: projects, rowId: launch })).done, true);
   await act(O.device, { action: "deadline.done", pageId: projects, rowId: launch, done: false });
-  assert.equal((await one_(O.device, "deadline", { pageId: projects, rowId: launch })).done, false);
+  assert.equal((await one_(O.device, "deadline", deadlineData, { pageId: projects, rowId: launch })).done, false);
   await assert.rejects(act(O.device, { action: "deadline.done", pageId: projects }), /rowId or taskKey|Invalid/);
 
-  const plan = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Plan", kind: "document" })) as { id: string }).id;
+  const plan = createdResult(await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Plan", kind: "document" })).id;
   const html = `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="${TODAY}"><p>Send invoice</p></li></ul>`;
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", plan))!.generation);
   await command(owner.user, { action: "document.sync", workspaceId: wid, pageId: plan, generation, update: Buffer.from(htmlState(html)).toString("base64") });
   const config = { pageId: plan, taskKey: taskKey("Send invoice") };
-  assert.equal((await one_(O.device, "deadline", config)).completable, true);
+  assert.equal((await one_(O.device, "deadline", deadlineData, config)).completable, true);
   // The configuration without an index: the first task with that key.
   assert.equal((await act(O.device, { action: "deadline.done", ...config })).done, true);
-  assert.equal((await one_(O.device, "deadline", config)).done, true);
+  assert.equal((await one_(O.device, "deadline", deadlineData, config)).done, true);
   await assert.rejects(act(O.device, { action: "deadline.done", pageId: plan, taskKey: taskKey("Nope") }), /not found/i);
   // Someone without access: nothing.
   await assert.rejects(act(admin.user, { action: "deadline.done", ...config }));
@@ -204,8 +209,8 @@ test("row counts: tasks and pinned take max 1–10, pinned at most 3 properties;
   assert.equal((await widgets(O.device, [{ kind: "pinned", config: { max: 10 } }]))[0].ok, true);
   assert.equal((await widgets(O.device, [{ kind: "pinned", config: { max: 11 } }]))[0].status, 400);
   assert.equal((await widgets(O.device, [{ kind: "pinned", config: { mode: "page", pageId: randomUUID(), properties: ["a", "b", "c", "d"] } }]))[0].status, 400);
-  const options = (await W.widgetOptions(O.device, "pinned")) as { modes: { id: string }[]; max: number; maxProperties: number };
+  const options = z.looseObject({ modes: z.array(z.looseObject({ id: z.string() })), max: z.number(), maxProperties: z.number() }).parse(await W.widgetOptions(O.device, "pinned"));
   assert.deepEqual(options.modes.map((m) => m.id), ["favorites", "page", "recent"]);
   assert.deepEqual([options.max, options.maxProperties], [10, 3]);
-  assert.equal(((await W.widgetOptions(O.device, "tasks")) as { max: number }).max, 10);
+  assert.equal(z.looseObject({ max: z.number() }).parse(await W.widgetOptions(O.device, "tasks")).max, 10);
 });

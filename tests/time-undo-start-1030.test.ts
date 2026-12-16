@@ -1,5 +1,6 @@
 // #1030: "Timer gestartet · Rückgängig" – time.undoStart takes back a timer
 // started by mistake and lets the one it stopped run on.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -172,7 +173,7 @@ test("timer.start of the start page answers the entry; undo resumes the one befo
   const { homeAction } = await import("../modules/home/home-widgets");
   const prev = await runningSince(a, 30_000);
   const since = (await one<{ start: number }>("SELECT start FROM time_entries WHERE id=?", prev))!.start;
-  const started = (await homeAction(owner, { action: "timer.start", pageId, rowId: b, fieldId: "spent" })) as { entryId: string; timer: { rowId: string } };
+  const started = z.looseObject({ entryId: z.string(), timer: z.looseObject({ rowId: z.string() }) }).parse(await homeAction(owner, { action: "timer.start", pageId, rowId: b, fieldId: "spent" }));
   assert.match(started.entryId, /^[0-9a-f-]{36}$/);
   assert.equal(started.timer.rowId, b);
   assert.equal((await running(owner.id))[0].id, started.entryId);

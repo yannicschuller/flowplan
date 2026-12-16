@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -168,10 +169,10 @@ test("shortcuts are stored per person (shortcuts.save)", async () => {
   const mine = await createWorkspace(me.id, "Tasten"),
     theirs = await createWorkspace(other.id, "Andere");
   assert.deepEqual((await bootstrap(me, mine)).shortcuts, {});
-  const saved = (await command(me, {
+  const saved = z.looseObject({ bindings: z.record(z.string(), z.array(z.string())) }).parse(await command(me, {
     action: "shortcuts.save",
     bindings: { search: ["mod+shift+k"], present: [], newPage: ["Mod+N"] },
-  })) as { bindings: Record<string, string[]> };
+  }));
   assert.deepEqual(saved.bindings, { search: ["Mod+Shift+K"], present: [] });
   assert.deepEqual((await bootstrap(me, mine)).shortcuts, { search: ["Mod+Shift+K"], present: [] });
   assert.deepEqual((await bootstrap(other, theirs)).shortcuts, {});
@@ -181,9 +182,7 @@ test("shortcuts are stored per person (shortcuts.save)", async () => {
   await command(me, { action: "shortcuts.save", bindings: {} });
   assert.deepEqual((await bootstrap(me, mine)).shortcuts, {});
   // The digit chords: modifiers alone, at least Ctrl, ⌘, Meta or Alt.
-  const chords = (await command(me, { action: "shortcuts.save", set: { favoriteDigits: ["ctrl+alt+shift"], workspaceDigits: ["Mod+Shift"] } })) as {
-    bindings: Record<string, string[]>;
-  };
+  const chords = z.looseObject({ bindings: z.record(z.string(), z.array(z.string())) }).parse(await command(me, { action: "shortcuts.save", set: { favoriteDigits: ["ctrl+alt+shift"], workspaceDigits: ["Mod+Shift"] } }));
   assert.deepEqual(chords.bindings, { favoriteDigits: ["Ctrl+Alt+Shift"] }, "the default is left out");
   assert.deepEqual((await bootstrap(me, mine)).shortcuts, { favoriteDigits: ["Ctrl+Alt+Shift"] });
   for (const bad of ["Shift", "Mod+Shift+1", "Mod+K", ""])

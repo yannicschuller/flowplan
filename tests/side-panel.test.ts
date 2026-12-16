@@ -3,6 +3,7 @@
 // way into a notebook or document (modules/ui/pdf-clip.ts), the caption a picture
 // keeps (modules/shared/ink/model.ts source) and record links of published pages
 // (modules/publishing/public-nav.ts recordLinkOf).
+import { installDom } from "./helpers/dom-window";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -16,7 +17,7 @@ import {
 } from "../modules/ui/side-panel";
 import { claimDock, dockState, evictDock, releaseDock, subscribeDock, updateDock } from "../modules/app-shell/side-dock";
 import { clipFileName, clipHref, clipScale, clipTarget, getClip, lassoRegion, pdfFileId, pdfPageLink, putClip, registerClipTarget, touchClipTarget } from "../modules/ui/pdf-clip";
-import { cleanItem, mapInkFiles, parseInk, serializeInk, type InkImage } from "../modules/shared/ink/model";
+import { cleanItem, mapInkFiles, parseInk, serializeInk } from "../modules/shared/ink/model";
 import { recordLinkOf } from "../modules/publishing/public-nav";
 
 const memory = () => {
@@ -152,8 +153,13 @@ test("clips wait under an id; links back to the PDF page", () => {
   assert.equal(clipFileName("", 2), "PDF – 2.png");
 });
 
-test("Einfügen goes to the notebook or document touched last that is still on screen", async () => {
-  const el = (connected = true) => ({ isConnected: connected }) as HTMLElement;
+test("Einfügen goes to the notebook or document touched last that is still on screen", async (t) => {
+  installDom(t);
+  const el = (connected = true) => {
+    const element = document.createElement("div");
+    if (connected) document.body.append(element);
+    return element;
+  };
   const got: string[] = [];
   const target = (id: string, element: HTMLElement) => ({ id, element: () => element, insert: async () => (got.push(id), true) });
   assert.equal(clipTarget(), null);
@@ -164,7 +170,7 @@ test("Einfügen goes to the notebook or document touched last that is still on s
   assert.equal(clipTarget()?.id, "a");
   const offC = registerClipTarget(target("c", el(false)));
   assert.equal(clipTarget()?.id, "a", "not on screen");
-  await clipTarget()!.insert(null as never);
+  await clipTarget()!.insert(putClip({ blob: new Blob(), width: 1, height: 1, points: { width: 1, height: 1 }, src: "/api/files/x", title: "", page: 1 }));
   assert.deepEqual(got, ["a"]);
   offA();
   assert.equal(clipTarget()?.id, "b");
@@ -176,22 +182,26 @@ test("Einfügen goes to the notebook or document touched last that is still on s
 test("a picture taken from a PDF keeps its source; copies point it to the copied PDF", () => {
   const file = "11111111-2222-4333-8444-555555555555",
     pdf = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-  const item = cleanItem({ id: "p1", type: "image", x: 1, y: 2, w: 30, h: 40, file, source: { file: pdf.toUpperCase(), page: 3.9, title: " Vertrag.pdf\n" } }) as InkImage;
+  function image(item: ReturnType<typeof cleanItem>) {
+    assert.ok(item?.type === "image");
+    return item;
+  }
+  const item = image(cleanItem({ id: "p1", type: "image", x: 1, y: 2, w: 30, h: 40, file, source: { file: pdf.toUpperCase(), page: 3.9, title: " Vertrag.pdf\n" } }));
   assert.deepEqual(item.source, { file: pdf, page: 3, title: "Vertrag.pdf" });
   // Unusable sources go, the picture stays.
-  assert.equal((cleanItem({ id: "p2", type: "image", x: 1, y: 2, w: 3, h: 4, file, source: { file: "x", page: 1 } }) as InkImage).source, undefined);
-  assert.equal((cleanItem({ id: "p3", type: "image", x: 1, y: 2, w: 3, h: 4, file, source: { file: pdf, page: 0 } }) as InkImage).source, undefined);
-  assert.equal((cleanItem({ id: "p4", type: "image", x: 1, y: 2, w: 3, h: 4, sticker: "star", source: { file: pdf, page: 1 } }) as InkImage).source, undefined);
+  assert.equal(image(cleanItem({ id: "p2", type: "image", x: 1, y: 2, w: 3, h: 4, file, source: { file: "x", page: 1 } })).source, undefined);
+  assert.equal(image(cleanItem({ id: "p3", type: "image", x: 1, y: 2, w: 3, h: 4, file, source: { file: pdf, page: 0 } })).source, undefined);
+  assert.equal(image(cleanItem({ id: "p4", type: "image", x: 1, y: 2, w: 3, h: 4, sticker: "star", source: { file: pdf, page: 1 } })).source, undefined);
   const doc = parseInk(serializeInk(parseInk({ pages: { s1: [item] } })));
-  assert.deepEqual((doc.pages.s1[0] as InkImage).source, item.source);
+  assert.deepEqual(image(doc.pages.s1[0]).source, item.source);
   const copyFile = "99999999-2222-4333-8444-555555555555",
     copyPdf = "99999999-bbbb-4ccc-8ddd-eeeeeeeeeeee";
   const both = mapInkFiles(doc, (f) => (f === file ? copyFile : f === pdf ? copyPdf : null));
-  assert.deepEqual((both.pages.s1[0] as InkImage).source, { file: copyPdf, page: 3, title: "Vertrag.pdf" });
-  assert.equal((both.pages.s1[0] as InkImage).file, copyFile);
+  assert.deepEqual(image(both.pages.s1[0]).source, { file: copyPdf, page: 3, title: "Vertrag.pdf" });
+  assert.equal(image(both.pages.s1[0]).file, copyFile);
   // The PDF not copied: the picture stays without its caption.
   const only = mapInkFiles(doc, (f) => (f === file ? copyFile : null));
-  assert.equal((only.pages.s1[0] as InkImage).source, undefined);
+  assert.equal(image(only.pages.s1[0]).source, undefined);
 });
 
 test("published pages: record links of the database shown", () => {

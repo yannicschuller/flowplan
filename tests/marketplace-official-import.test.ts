@@ -4,6 +4,7 @@
 // documents and databases, the plain template import that a download
 // renamed to `.flowplan-template.zip` reaches (#1097: the recipe collection
 // "failed to import" from the template list).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -17,7 +18,7 @@ const pkgs = await import("../modules/marketplace/marketplace-package");
 const { officialPackages } = await import("../modules/marketplace/marketplace-official");
 const { importTemplate } = await import("../modules/templates/template-exchange");
 
-const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+const { version } = z.looseObject({ version: z.string() }).parse(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")));
 const packages = await officialPackages(version);
 const pageKinds = packages.filter((p) => p.kind === "document" || p.kind === "database");
 
@@ -30,7 +31,7 @@ test("every official package imports through the marketplace import", async () =
     assert.equal(result.kind, p.kind, p.file);
     if (p.kind === "document" || p.kind === "database") {
       assert.ok(result.templateId, p.file);
-      const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, templateId: result.templateId })).id as string;
+      const page = z.string().parse((await act({ action: "page.create", workspaceId: wid, spaceId: space, templateId: result.templateId })).id);
       if (p.kind === "database") assert.ok(await one("SELECT 1 FROM databases WHERE page_id=?", page), `${p.file}: a database`);
     } else if (p.kind === "whiteboard") assert.ok(result.templateId, p.file);
     else if (p.kind === "workflow") assert.ok(result.pageId, p.file);
@@ -43,7 +44,7 @@ test("a package that reaches the plain template import (renamed .flowplan-templa
     const row = await one<{ kind: string; name: string; space_id: string | null }>("SELECT kind,name,space_id FROM templates WHERE id=?", imported.id);
     assert.equal(row?.kind, p.kind, p.file);
     assert.equal(row?.space_id, space, p.file);
-    const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, templateId: imported.id })).id as string;
+    const page = z.string().parse((await act({ action: "page.create", workspaceId: wid, spaceId: space, templateId: imported.id })).id);
     assert.ok(page, p.file);
   }
   const recipe = pageKinds.find((p) => p.file === "database-recipe-collection.flowplan-template")!;

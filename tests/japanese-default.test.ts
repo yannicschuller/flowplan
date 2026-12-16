@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -32,7 +33,7 @@ test("only Japanese and English are offered; every catalogue stays for code and 
     assert.deepEqual(LOCALES, ["ja", "en", "en-US"]);
     for (const hidden of ["de", "fr", "pl", "pt", "ru", "zh", "zh-Hant"]) {
       assert.equal(isLocale(hidden), false, hidden);
-      assert.ok(CATALOG_LOCALES.includes(hidden as never), `${hidden} keeps its catalogue`);
+      assert.ok(CATALOG_LOCALES.some((locale) => locale === hidden), `${hidden} keeps its catalogue`);
     }
     assert.equal(docsLanguage("en"), "en");
     for (const hidden of ["de", "fr", "zh"]) assert.equal(docsLanguage(hidden), "en", hidden);
@@ -78,8 +79,8 @@ test("a missing Japanese or English text shows in English, never German", async 
 });
 
 test("the Japanese catalogue translates every text, placeholders kept", () => {
-  const en = JSON.parse(readFileSync(new URL("../locales/en.json", import.meta.url), "utf8")) as Record<string, string>;
-  const ja = JSON.parse(readFileSync(new URL("../locales/ja.json", import.meta.url), "utf8")) as Record<string, string>;
+  const en = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync(new URL("../locales/en.json", import.meta.url), "utf8")));
+  const ja = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync(new URL("../locales/ja.json", import.meta.url), "utf8")));
   const placeholders = (text: string) => (text.match(/\{\d+\}/g) || []).sort().join();
   const missing = Object.keys(en).filter((key) => !ja[key]);
   assert.deepEqual(missing, []);

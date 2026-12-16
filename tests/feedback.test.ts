@@ -4,6 +4,9 @@
 // "Feedback geht an" (modules/admin-console/feedback-target.ts): its default, the checks when
 // a form is chosen, what each person learns, the fallback to "off" when the
 // form disappears, and the instance settings file.
+import { createdResult } from "./helpers/created-result";
+import { parsedJson } from "../modules/shared/json-value";
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -148,18 +151,18 @@ async function user(name: string, isAdmin = false): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: isAdmin ? ["flowplan-admins"] : [], isAdmin };
 }
-const act = async <Input extends { action: string }>(who: Identity, input: Input) => (await command(who, input)) as Record<string, JsonValue | undefined> & { id: string };
+const act = async <Input extends { action: string }>(who: Identity, input: Input) => command(who, input);
 const admin = await user("Admin", true);
 const colleague = await user("Colleague");
 const outsider = await user("Outsider");
 const wid = await createWorkspace(admin.id, "Company");
 await run("INSERT INTO members VALUES(?,?,?)", wid, colleague.id, "viewer");
-const space = await act(admin, { action: "space.create", workspaceId: wid, name: "Support", private: false });
+const space = createdResult(await act(admin, { action: "space.create", workspaceId: wid, name: "Support", private: false }));
 
 // A database with a form view "fb-form" (instead of the built-in one) and
 // an enabled form.
 async function formDatabase(title: string, options: { enabled?: boolean; internal?: boolean } = {}) {
-  const page = await act(admin, { action: "page.create", workspaceId: wid, spaceId: space.id, title, kind: "database" });
+  const page = createdResult(await act(admin, { action: "page.create", workspaceId: wid, spaceId: space.id, title, kind: "database" }));
   const d = await readDatabase(page.id);
   const views: View[] = [...d.views.filter((v) => v.type !== "form"), { ...d.views[0], id: "fb-form", name: "Feedback form", type: "form" }];
   await act(admin, { action: "database.update", pageId: page.id, version: d.version, fields: [...d.fields, { id: "ver", name: "Version", type: "text" }], views });
@@ -176,7 +179,7 @@ test("setting: GitHub by default, the three targets in the schema", async () => 
   assert.equal(instanceSettingsSchema.pick({ feedbackForm: true }).safeParse({ feedbackForm: { pageId: "x", viewId: "v" } }).success, false);
   assert.equal(instanceSettingsSchema.pick({ feedbackForm: true }).safeParse({ feedbackForm: { pageId: id(), viewId: "v", extra: 1 } }).success, false);
   assert.deepEqual(await feedbackFor(colleague), { target: "github" });
-  const boot = (await bootstrap(colleague)) as { instance?: { feedback?: unknown } };
+  const boot = z.looseObject({ instance: z.looseObject({ feedback: z.unknown().optional() }).optional() }).parse(await bootstrap(colleague));
   assert.deepEqual(boot.instance?.feedback, { target: "github" });
   assert.deepEqual(await feedbackStatus(), { target: "github", effective: "github", form: null, problem: null });
 });
@@ -248,39 +251,39 @@ test("setting: when the form disappears the entries are off and the administrati
   assert.equal(status.problem, "page gone");
   assert.equal(status.target, "form");
   assert.deepEqual(await feedbackFor(colleague), { target: "off" });
-  const boot = (await bootstrap(colleague)) as { instance?: { feedback?: unknown } };
+  const boot = z.looseObject({ instance: z.looseObject({ feedback: z.unknown().optional() }).optional() }).parse(await bootstrap(colleague));
   assert.deepEqual(boot.instance?.feedback, { target: "off" });
 });
 
 test("settings file: the target travels, the form (a page of a workspace) does not", async () => {
   const pageId = await formDatabase("Feedback 2");
   await saveSettings({ feedback: "form", feedbackForm: { pageId, viewId: "fb-form" } });
-  const file = (await command(admin, { action: "admin.settingsExport" })) as { instance: Record<string, JsonValue | undefined> };
+  const file = z.looseObject({ instance: z.record(z.string(), parsedJson.optional()) }).parse(await command(admin, { action: "admin.settingsExport" }));
   assert.equal(file.instance.feedback, "form");
   assert.equal(file.instance.feedbackForm, undefined);
   // Round trip: no changes, the form stays.
-  const check = (await command(admin, { action: "admin.settingsImport", file, dryRun: true })) as { errors: unknown[]; changes: unknown[] };
+  const check = z.looseObject({ errors: z.array(z.unknown()), changes: z.array(z.unknown()) }).parse(await command(admin, { action: "admin.settingsImport", file, dryRun: true }));
   assert.deepEqual(check.errors, []);
   assert.deepEqual(check.changes, []);
   // "off" and back to GitHub through the file.
   for (const target of ["off", "github"] as const) {
-    const res = (await command(admin, { action: "admin.settingsImport", file: { format: "flowplan-settings", version: 1, instance: { feedback: target } }, dryRun: false })) as { errors: unknown[] };
+    const res = z.looseObject({ errors: z.array(z.unknown()) }).parse(await command(admin, { action: "admin.settingsImport", file: { format: "flowplan-settings", version: 1, instance: { feedback: target } }, dryRun: false }));
     assert.deepEqual(res.errors, []);
     assert.equal((await instanceSettings()).feedback, target);
   }
   // The form is kept for a later "form"; the file cannot name one.
   assert.deepEqual((await instanceSettings()).feedbackForm, { pageId, viewId: "fb-form" });
-  const res = (await command(admin, { action: "admin.settingsImport", file: { format: "flowplan-settings", version: 1, instance: { feedbackForm: { pageId, viewId: "fb-form" } } }, dryRun: true })) as { errors: { path: string; code: string }[] };
+  const res = z.looseObject({ errors: z.array(z.looseObject({ path: z.string(), code: z.string() })) }).parse(await command(admin, { action: "admin.settingsImport", file: { format: "flowplan-settings", version: 1, instance: { feedbackForm: { pageId, viewId: "fb-form" } } }, dryRun: true }));
   assert.deepEqual(res.errors.map((e) => [e.path, e.code]), [["instance.feedbackForm", "unknown_field"]]);
   // An unknown target is refused with its path.
-  const bad = (await command(admin, { action: "admin.settingsImport", file: { format: "flowplan-settings", version: 1, instance: { feedback: "elsewhere" } }, dryRun: true })) as { errors: { path: string; code: string }[] };
+  const bad = z.looseObject({ errors: z.array(z.looseObject({ path: z.string(), code: z.string() })) }).parse(await command(admin, { action: "admin.settingsImport", file: { format: "flowplan-settings", version: 1, instance: { feedback: "elsewhere" } }, dryRun: true }));
   assert.deepEqual(bad.errors.map((e) => [e.path, e.code]), [["instance.feedback", "invalid"]]);
 });
 
 test("settings file: \"form\" on an instance without a chosen form is refused", async () => {
   await run("DELETE FROM instance_settings WHERE key IN ('feedback','feedbackForm')");
   const file = { format: "flowplan-settings", version: 1, instance: { feedback: "form" } };
-  const res = (await command(admin, { action: "admin.settingsImport", file, dryRun: true })) as { errors: { path: string; code: string; message?: string }[] };
+  const res = z.looseObject({ errors: z.array(z.looseObject({ path: z.string(), code: z.string(), message: z.string().optional() })) }).parse(await command(admin, { action: "admin.settingsImport", file, dryRun: true }));
   assert.equal(res.errors.length, 1);
   assert.equal(res.errors[0].path, "instance");
   assert.match(res.errors[0].message ?? "", /Wähle zuerst ein Formular/);

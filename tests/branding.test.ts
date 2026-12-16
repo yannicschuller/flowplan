@@ -4,6 +4,8 @@
 // a workspace's own logo and icon on its public pages and link previews,
 // "Mit Flowplan" still in their footer, and only administrators and owners
 // changing anything.
+import { createdResult } from "./helpers/created-result";
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -35,7 +37,7 @@ const brandingRoute = await import("../app/api/branding/[...path]/handler");
 async function user(name: string, extra: Partial<Identity> = {}): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "", ...extra } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "", ...extra } satisfies Identity;
 }
 const admin = await user("brand-admin", { isAdmin: true });
 const owner = await user("brand-owner");
@@ -87,7 +89,8 @@ test("an icon is drawn in every size the browser and installed apps need", async
   for (const source of [await png(600), Buffer.from(SVG)]) {
     const files = await prepareBrandUpload("icon", source);
     for (const [slot, size] of Object.entries(ICON_SIZES)) {
-      const file = files[slot as keyof typeof files]!;
+      const file = Object.entries(files).find(([key]) => key === slot)?.[1];
+      assert.ok(file);
       assert.equal(file.mime, "image/png", slot);
       const meta = await sharp(file.data).metadata();
       assert.equal(meta.width, size, slot);
@@ -131,7 +134,7 @@ test("the origin check accepts an alias only on that alias", async () => {
 test("a profile applies on its host only; unknown and unlisted hosts get the instance branding", async () => {
   await command(admin, { action: "admin.branding.save", brandingId: "instance", settings: { appName: "Muster Cloud", accent: "#0A7A50" } });
   await command(admin, { action: "admin.settings", settings: { name: "Muster Instanz" } });
-  const view = (await command(admin, { action: "admin.branding.profile.create", host: "https://Team-A.example.test/", name: "Team A" })) as { profiles: { id: string; host: string }[] };
+  const view = z.looseObject({ profiles: z.array(z.looseObject({ id: z.string(), host: z.string() })) }).parse(await command(admin, { action: "admin.branding.profile.create", host: "https://Team-A.example.test/", name: "Team A" }));
   const profile = view.profiles.find((p) => p.host === "team-a.example.test")!;
   await command(admin, { action: "admin.branding.save", brandingId: profile.id, settings: { name: "Team A", appName: "Team A Plan", shortName: "TeamA", workspaceId: wid } });
   // A row for a host nobody configured (a database edited by hand) is never used.
@@ -234,7 +237,7 @@ test("only administrators change the instance and profiles, only owners their wo
   // The owner may; members read it, the audit log has it.
   await branding.uploadBranding(owner, { workspaceId: wid, slot: "logo", bytes: Buffer.from(SVG) });
   await branding.uploadBranding(owner, { workspaceId: wid, slot: "icon", bytes: icon });
-  const seen = (await command(editor, { action: "workspace.branding", workspaceId: wid })) as { assets: { logo?: string; icon?: string } };
+  const seen = z.looseObject({ assets: z.looseObject({ logo: z.string().optional(), icon: z.string().optional() }) }).parse(await command(editor, { action: "workspace.branding", workspaceId: wid }));
   assert.match(seen.assets.logo!, /^\/api\/branding\/[0-9a-f-]{36}\/logo\?v=/);
   assert.match(seen.assets.icon!, /icon-192/);
   assert.ok(await one("SELECT 1 FROM audit WHERE action='workspace.branding' AND resource_id=?", wid));
@@ -247,16 +250,16 @@ test("only administrators change the instance and profiles, only owners their wo
 
 test("a workspace's own logo and icon show on its shared pages and link previews, with Flowplan still named", async () => {
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const page = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Preisliste" })) as { id: string }).id;
+  const page = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Preisliste" })).id;
   await command(owner, { action: "page.publish", pageId: page, enabled: true, includeChildren: false });
   const token = String((await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", page))?.public_token);
   const own = await branding.workspaceBrand(wid);
   const req = new Request(`https://flowplan.example.test/share/${token}`, { headers: { host: "flowplan.example.test" } });
   const { value: meta } = await inRequestScope(req, () => publicationMetadata(token));
-  const icons = meta.icons as { icon: string; apple?: string };
+  const icons = z.looseObject({ icon: z.string(), apple: z.string().optional() }).parse(meta.icons);
   assert.equal(icons.icon, own!.icons!.svg ?? own!.icons!.png32);
   assert.equal(icons.apple, own!.icons!.png180);
-  const og = meta.openGraph as { siteName: string; images: { url: string }[] };
+  const og = z.looseObject({ siteName: z.string(), images: z.array(z.looseObject({ url: z.string() })) }).parse(meta.openGraph);
   assert.equal(og.siteName, "Muster GmbH");
   // No cover: the workspace's icon as the preview picture, an absolute address on the public host.
   assert.equal(og.images[0].url, `https://share.example.test${own!.icons!.png512}`);
@@ -282,7 +285,7 @@ test("a workspace's own logo and icon show on its shared pages and link previews
 test("removing a picture and a profile, and a deleted workspace takes its branding along", async () => {
   await command(owner, { action: "workspace.branding.remove", workspaceId: wid, slot: "icon" });
   assert.equal((await branding.workspaceBrand(wid))?.icons, null);
-  const view = (await command(admin, { action: "admin.branding" })) as { profiles: { id: string }[] };
+  const view = z.looseObject({ profiles: z.array(z.looseObject({ id: z.string() })) }).parse(await command(admin, { action: "admin.branding" }));
   for (const profile of view.profiles) await command(admin, { action: "admin.branding.profile.delete", brandingId: profile.id });
   assert.equal((await branding.brandFor("team-a.example.test")).host, null);
   const gone = await createWorkspace(owner.id, "Weg");

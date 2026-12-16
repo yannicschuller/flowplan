@@ -1,5 +1,7 @@
 // #1122: quick capture into a page – "#word" names one of the page's
 // headings; the task (or the note) goes to the end of that heading's section.
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -130,9 +132,9 @@ test("appendBlocks under a heading: joins the task list that ends the section, e
 
 test("appendTask with `under`: the same place, never a new heading", () => {
   const d = doc(h(2, "Routines"), list(item("Stretch")), h(2, "Work"));
-  const out = appendTask(d, schema, taskItemJson([{ type: "text", text: "Run" }]) as never, "", { under: "Routines" });
+  const out = appendTask(d, schema, taskItemJson([{ type: "text", text: "Run" }]), "", { under: "Routines" });
   assert.deepEqual(blockOutline(out), ["heading:Routines", "list(Stretch,Run)", "heading:Work"]);
-  const none = appendTask(d, schema, taskItemJson([{ type: "text", text: "X" }]) as never, "", { under: "nothing" });
+  const none = appendTask(d, schema, taskItemJson([{ type: "text", text: "X" }]), "", { under: "nothing" });
   assert.deepEqual(blockOutline(none), ["heading:Routines", "list(Stretch)", "heading:Work", "list(X)"]);
 });
 
@@ -145,7 +147,7 @@ const wid = await createWorkspace(O.id, "HD");
 const sid = (await bootstrap(O, wid)).spaces[0].id;
 const en = <T>(fn: () => T) => withContentLocale("en", fn);
 const page = async (title: string, html: string) => {
-  const pageId = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })) as { id: string }).id;
+  const pageId = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })).id;
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
   return pageId;
 };
@@ -168,7 +170,7 @@ test("preview: 'Under: Morning routines', removable, the headings for suggestion
   assert.equal(chip.applies, true);
   assert.equal(chip.type, "heading");
   assert.equal(preview.title, "Morning Routine");
-  assert.deepEqual((preview as { headings?: string[] }).headings, ["Morning routines", "Work"]);
+  assert.deepEqual(z.looseObject({ headings: z.array(z.string()).optional() }).parse(preview).headings, ["Morning routines", "Work"]);
   const none = await en(() => D.capturePreview(O, { targetId: pageId, text: "Morning Routine #routines", today: TODAY, task: true }));
   const text = none.chips.find((c) => c.raw === "#routines")!;
   assert.equal(text.kind, "tag");
@@ -209,7 +211,7 @@ test("save: no matching heading – the token stays text, the task at the end", 
   const saved = await save({ targetId: pageId, text: "Morning Routine #routines" });
   assert.equal(saved.title, "Morning Routine #routines");
   assert.deepEqual(blockOutline(pmOf(await stored(pageId))).at(-1), "list(Morning Routine #routines)");
-  assert.equal((saved.undo as { at?: number }).at, undefined);
+  assert.equal(z.looseObject({ at: z.number().optional() }).parse(saved.undo).at, undefined);
 });
 
 test("save under a heading with an open editor: both changes merge", async () => {
@@ -230,7 +232,7 @@ test("save under a heading with an open editor: both changes merge", async () =>
 });
 
 test("today's journal: under a heading of the day", async () => {
-  const journal = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Diary", kind: "journal" })) as { id: string }).id;
+  const journal = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Diary", kind: "journal" })).id;
   const first = await save({ targetId: journal, text: "Erst" });
   const dayId = first.pageId;
   const html = "<h2>Morgens</h2><p>früh</p><h2>Abends</h2><p>spät</p>";
@@ -243,7 +245,7 @@ test("today's journal: under a heading of the day", async () => {
 });
 
 test("a database: '#' stays a tag, no headings", async () => {
-  const db = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "DB", kind: "database" })) as { id: string }).id;
+  const db = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "DB", kind: "database" })).id;
   const preview = await en(() => D.capturePreview(O, { targetId: db, text: "Call #routines", today: TODAY }));
   assert.equal(preview.chips[0].kind, "tag");
   assert.equal("headings" in preview, false);

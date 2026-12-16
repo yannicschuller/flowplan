@@ -296,7 +296,7 @@ test("a rate-limited push stays pending and waits for the relay's retry time", a
 // ---- Android (#1147): the notification registration carries the widget push ----
 
 const INSTANCE = "https://app.example.test";
-const rawX = (key: KeyObject) => Buffer.from(key.export({ format: "jwk" }).x as string, "base64url");
+const rawX = (key: KeyObject) => Buffer.from(z.string().parse(key.export({ format: "jwk" }).x), "base64url");
 function deviceKeys() {
   const { privateKey, publicKey } = generateKeyPairSync("x25519");
   return { privateKey, publicKey: rawX(publicKey).toString("base64url") };
@@ -342,9 +342,9 @@ test("Android: widget pushes switched on through the notification registration, 
   assert.deepEqual(await on.json(), { ok: true, widgetPush: true, pushRelay: { version: 1, url: RELAY, instance: INSTANCE } });
   // Another relay token than the registration's: refused; an iPhone's
   // installation cannot ask for it.
-  assert.equal(((await (await post(registered.deviceToken, { platform: "android", relayToken: relayToken() })).json()) as { reason: string }).reason, "registration");
+  assert.equal(z.looseObject({ reason: z.string() }).parse(await (await post(registered.deviceToken, { platform: "android", relayToken: relayToken() })).json()).reason, "registration");
   const iphone = await registerMobileDevice(fay.user, fay.token, { installationId: randomUUID(), platform: "ios" });
-  assert.equal(((await (await post(iphone.deviceToken, { platform: "android" })).json()) as { reason: string }).reason, "platform");
+  assert.equal(z.looseObject({ reason: z.string() }).parse(await (await post(iphone.deviceToken, { platform: "android" })).json()).reason, "platform");
   await run("DELETE FROM mobile_devices WHERE installation_id<>? AND user_id=?", installationId, fay.user.id);
 
   // A renewal with a new relay token keeps it on, with the new token.

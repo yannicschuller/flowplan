@@ -2,6 +2,7 @@
 // "lock", "unlock", "favorite" and "unfavorite" runs the single command per
 // page, skips pages the person may not change and audits like the single
 // action.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -29,7 +30,7 @@ const space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, parentId?: string) =>
   createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId })).id;
 const bulk = async (as: Identity, operation: string, pageIds: string[]) =>
-  (await command(as, { action: "pages.bulk", workspaceId: wid, operation, pageIds })) as { count: number; skipped: number };
+  z.looseObject({ count: z.number(), skipped: z.number() }).parse(await command(as, { action: "pages.bulk", workspaceId: wid, operation, pageIds }));
 const locked = async (pid: string) => (await one<{ locked: number }>("SELECT locked FROM pages WHERE id=?", pid))!.locked;
 const audits = async (actor: string, action: string) =>
   (await all<{ resource_id: string }>("SELECT resource_id FROM audit WHERE actor_id=? AND action=?", actor, action)).map((r) => r.resource_id);

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { enterFullscreen, exitAnyFullscreen, fullscreenElement, leaveFullscreen, requestFullscreen } from "../modules/shared/fullscreen";
 
-const element = (requestFullscreen: () => void | Promise<void>, isConnected = true) => ({ isConnected, requestFullscreen }) as Element;
+const element = (requestFullscreen: () => void | Promise<void>, isConnected = true) => ({ isConnected, requestFullscreen });
 
 test("entering full screen survives whatever the browser (or an extension) does", async () => {
   let calls = 0;
@@ -18,7 +18,7 @@ test("entering full screen survives whatever the browser (or an extension) does"
   // Not in the document, or nothing to call: not even asked.
   enterFullscreen(element(() => { calls++; }, false));
   enterFullscreen(null);
-  enterFullscreen({ isConnected: true } as Element);
+  enterFullscreen({ isConnected: true });
   assert.equal(calls, 3);
   await new Promise((r) => setImmediate(r));
 });
@@ -44,9 +44,7 @@ test("requestFullscreen reports a grant only once the browser granted it (#730)"
   assert.equal(await requestFullscreen(null), false);
   // The webkit-prefixed call where the standard one is missing.
   let webkit = 0;
-  const old = element(() => assert.fail("standard fullscreen is unavailable"));
-  assert.ok(Reflect.deleteProperty(old, "requestFullscreen"));
-  Object.assign(old, { webkitRequestFullscreen: () => { webkit++; return Promise.resolve(); } });
+  const old = { isConnected: true, webkitRequestFullscreen: () => { webkit++; return Promise.resolve(); } };
   assert.equal(await requestFullscreen(old), true);
   assert.equal(webkit, 1);
 });

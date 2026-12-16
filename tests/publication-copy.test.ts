@@ -1,3 +1,5 @@
+import { createdResult } from "./helpers/created-result";
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from "node:fs";
@@ -40,9 +42,9 @@ const wid = await createWorkspace(owner.id, "Quelle"),
 const visitorWorkspace = await createWorkspace(visitor.id, "Besucher"),
   visitorSpace = (await bootstrap(visitor, visitorWorkspace)).spaces[0].id;
 const act = async <Input extends { action: string }>(input: Input, as = owner) =>
-  (await command(as, input)) as { id: string; token?: string };
+  command(as, input);
 const create = async (title: string, kind = "document", parentId?: string) =>
-  (await act({
+  createdResult(await act({
     action: "page.create",
     workspaceId: wid,
     spaceId: space,
@@ -108,7 +110,7 @@ test("visitors copy only the published pages, public properties and published fi
     enabled: true,
     includeChildren: true,
   });
-  const copy = (await act(
+  const copy = createdResult(await act(
     {
       action: "publication.copy",
       token: await token(),
@@ -206,12 +208,12 @@ test("copying requires a publication that allows it and write access to the targ
       ),
     /Berechtigung|Mitglied|Zugriff/i,
   );
-  const share = await act({
+  const share = z.object({ token: z.string() }).parse(await act({
     action: "share.create",
     pageId: root,
     name: "Link",
     role: "viewer",
-  });
+  }));
   await assert.rejects(
     async () => await act({ ...input, token: share.token! }, visitor),
     /nicht kopiert/,

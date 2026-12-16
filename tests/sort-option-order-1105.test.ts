@@ -2,6 +2,7 @@
 // board's columns) or alphabetically (`by: "name"`), the data step that
 // keeps sorts from before alphabetical, moving options in the property
 // editor, and the sort's `by` through the API.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -23,7 +24,7 @@ let n = 0;
 const row = (cells: Row["cells"]): Row =>
   ({ id: `r${++n}`, page_id: "db", cells: { title: `R${n}`, ...cells }, position: n, created_at: "", updated_at: "", created_by: "", updated_by: "", version: 1 });
 const sorted = (rows: Row[], sorts: View["sorts"], list = fields) =>
-  queryRows(rows, list, { id: "v", name: "", type: "table", filters: [], sorts } as View).map((r) => r.id);
+  queryRows(rows, list, { id: "v", name: "", type: "table", filters: [], sorts } satisfies View).map((r) => r.id);
 const values = (rows: Row[], ids: string[], field: string) => ids.map((id) => rows.find((r) => r.id === id)!.cells[field]);
 
 test("a select sorts by its options' order, descending reversed, empty last, unknown after known", () => {
@@ -192,21 +193,21 @@ const owner = await user("owner"),
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const act = <Input extends { action: string }>(body: Input, who = owner): Promise<any> => command(who, body);
 const newDatabase = async (title: string) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "empty" })).id as string;
+  z.string().parse((await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "empty" })).id);
 
 test("data step sort-by-name-204: views and linked databases from before keep their alphabetical sorts", async () => {
   const { dataSteps, SORT_BY_NAME_STEP } = await import("../modules/api/data-steps");
   const db = await newDatabase("Von früher");
   const oldViews: View[] = [
-    { id: "a", name: "A", type: "table", filters: [], sorts: [{ field: "status", direction: "asc" }, { field: "title", direction: "asc" }] } as View,
-    { id: "b", name: "B", type: "board", filters: [], sorts: [] } as View,
+    { id: "a", name: "A", type: "table", filters: [], sorts: [{ field: "status", direction: "asc" }, { field: "title", direction: "asc" }] } satisfies View,
+    { id: "b", name: "B", type: "board", filters: [], sorts: [] } satisfies View,
   ];
   await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(oldViews), db);
   // Broken JSON is left alone.
   const broken = await newDatabase("Kaputt");
   await run("UPDATE databases SET views=? WHERE page_id=?", "nope", broken);
   // A linked database in a document, sorted by the source's select.
-  const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Mit Ansicht", kind: "document" })).id as string;
+  const doc = z.string().parse((await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Mit Ansicht", kind: "document" })).id);
   const linkedViews = JSON.stringify([{ id: "l", name: "L", type: "table", filters: [], sorts: [{ field: "tags", direction: "desc" }] }]);
   const attr = linkedViews.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   await run(

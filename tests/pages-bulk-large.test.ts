@@ -2,6 +2,7 @@
 // one transaction and stays fast (no renumbering of a whole list per page);
 // above the limit, and above the limits of the other bulk actions a
 // selection can reach, the refusal says so instead of "Ungültige Eingabe.".
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -26,7 +27,7 @@ const space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, parentId?: string) =>
   createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId })).id;
 const bulk = async (operation: string, pageIds: string[], extra: Record<string, JsonValue | undefined> = {}) =>
-  (await command(owner, { action: "pages.bulk", workspaceId: wid, operation, pageIds, ...extra })) as { count: number; created: string[] };
+  z.looseObject({ count: z.number(), created: z.array(z.string()) }).parse(await command(owner, { action: "pages.bulk", workspaceId: wid, operation, pageIds, ...extra }));
 // Generous against a slow CI machine: before #675 moving 1000 pages took
 // about 8 s and duplicating them over 30 s; now about 1–2 s each on SQLite.
 // PostgreSQL pays a round trip per statement (the CI's shared runner took
@@ -86,7 +87,7 @@ test(`moves, duplicates and trashes ${PAGES_BULK_MAX} selected pages at once`, a
   assert.equal(Number(trashed!.n), ids.length);
   assert.equal((await children(target)).length, roots.length);
 
-  assert.equal((await timed("lock", async () => (await command(owner, { action: "pages.bulk", workspaceId: wid, operation: "lock", pageIds: duplicated.created }))) as { count: number }).count, roots.length);
+  assert.equal(z.looseObject({ count: z.number() }).parse(await timed("lock", async () => (await command(owner, { action: "pages.bulk", workspaceId: wid, operation: "lock", pageIds: duplicated.created })))).count, roots.length);
 });
 
 test("more pages than the limit: a specific message, nothing changed", async () => {

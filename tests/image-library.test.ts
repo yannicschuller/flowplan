@@ -3,6 +3,7 @@
 // switch, who may use it, the thumbnails through the server, a chosen photo
 // stored like an upload with its attribution, the SSRF guard and the
 // limits. Pexels is the local mock (tests/pexels.test-utils.ts), never the network.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isZodRejection, rejectionStatus } from "./helpers/rejection";
@@ -73,7 +74,7 @@ test("the key: from PEXELS_API_KEY, or saved by an administrator (sealed, never 
   assert.equal(await status(admin, () => command(admin, { action: "admin.imageLibrary", apiKey: "with space and; header\r\nx" })), 400);
   const view = await command(admin, { action: "admin.imageLibrary", apiKey: KEY });
   if (!(view instanceof Object) || !("keys" in view) || !("provider" in view)) throw new Error("Expected image library settings");
-  const keys = view.keys as Record<string, { source: string; hint: string }>;
+  const keys = z.record(z.string(), z.looseObject({ source: z.string().nullable(), hint: z.string().nullable() })).parse(view.keys);
   assert.equal(keys.pexels.source, "stored");
   assert.equal(keys.pexels.hint, KEY.slice(-4));
   assert.equal(view.provider, "pexels");

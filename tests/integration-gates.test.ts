@@ -3,6 +3,7 @@
 // the browser extension and SCIM provisioning answer 423 and change
 // nothing; an address the administrators blocked (Administration →
 // Sicherheit) is signed out on /api/mcp and the extension's endpoints too.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -69,12 +70,10 @@ test("while the instance moves: MCP write tools, the extension and SCIM answer 4
     const before = await pages();
     const res = await mcp(createPageCall("Written while read-only"));
     assert.equal(res.status, 423);
-    assert.match(((await res.json()) as { error: { message: string } }).error.message, /schreibgeschützt/);
+    assert.match(z.looseObject({ error: z.looseObject({ message: z.string() }) }).parse(await res.json()).error.message, /schreibgeschützt/);
     assert.equal(await pages(), before, "no page from MCP");
     // Reading tools keep working.
-    const read = (await handleMcpMessage((await identityFromApiToken(`Bearer ${token}`))!, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_workspaces", arguments: {} } })) as {
-      result?: { isError?: boolean };
-    };
+    const read = z.looseObject({ result: z.looseObject({ isError: z.boolean().optional() }).optional() }).parse(await handleMcpMessage((await identityFromApiToken(`Bearer ${token}`))!, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_workspaces", arguments: {} } }));
     assert.ok(read.result && !read.result.isError);
 
     const clipped = await clip();

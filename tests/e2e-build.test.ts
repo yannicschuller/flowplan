@@ -50,7 +50,7 @@ test("vite.config.ts refuses the switch in an image build (FLOWPLAN_CHANNEL)", (
 
 test("the demo sign-in outside production as before; in production only with both halves", async () => {
   const { demoSignInAllowed } = await import("../modules/platform/e2e-build");
-  const env = process.env as Record<string, string | undefined>;
+  const env: Record<string, string | undefined> = process.env;
   const before = { NODE_ENV: env.NODE_ENV, FLOWPLAN_E2E_DEMO: env.FLOWPLAN_E2E_DEMO };
   try {
     env.NODE_ENV = "development";

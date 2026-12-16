@@ -1,6 +1,7 @@
 // Settings → Speicher & KI (modules/admin/limits-summary.ts): the tile's texts, the
 // source label, the AI states and the notice at 80 % / 100 % with its
 // dismissal, plus the old addresses that lead to the page.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -19,7 +20,7 @@ import {
   type NoticeMemory,
 } from "../modules/admin/limits-summary";
 import { parseSettingsHash, findSection, SETTINGS_SECTIONS } from "../modules/settings-kit/settings-sections";
-import type { AiStatus } from "../modules/shared/features";
+import { AI_FEATURE_IDS, type AiStatus } from "../modules/shared/features";
 import type { QuotaStatus } from "../modules/shared/quota-shared";
 
 const de = (d: string) => d;
@@ -67,8 +68,12 @@ test("storage: where it comes from", () => {
   assert.equal(storageSource(limits({ admin: true }), de), "Administrator");
 });
 
+const features = (ask: AiStatus["features"]["ask"]): AiStatus["features"] =>
+  ({
+    ...z.record(z.enum(AI_FEATURE_IDS), z.object({ ok: z.boolean(), reason: z.enum(["user-off", "not-allowed", "off", "no-provider"]).optional() })).parse(Object.fromEntries(AI_FEATURE_IDS.map((id) => [id, ask]))),
+  });
 const ai = (over: Partial<AiStatus> = {}): AiStatus =>
-  ({ enabled: true, features: { ask: { ok: true } }, provider: { kind: "openai", model: "m", host: "h", source: "instance", local: false }, userProviders: false, scope: "all", excludedPages: [], device: null, ...over }) as AiStatus;
+  ({ enabled: true, features: features({ ok: true }), provider: { kind: "openai", model: "m", host: "h", source: "instance", local: false }, userProviders: false, scope: "all", excludedPages: [], device: null, ...over });
 const quota = (over: Partial<QuotaStatus> = {}): QuotaStatus => ({
   applies: true,
   unit: "tokens",
@@ -85,11 +90,11 @@ const quota = (over: Partial<QuotaStatus> = {}): QuotaStatus => ({
 test("AI: states", () => {
   assert.equal(aiState(undefined, null), "none");
   // The instance has no AI: no figure.
-  assert.equal(aiState(ai({ enabled: false, provider: null, features: { ask: { ok: false, reason: "no-provider" } } as AiStatus["features"] }), null), "none");
-  assert.equal(aiState(ai({ enabled: false, provider: null, features: { ask: { ok: false, reason: "off" } } as AiStatus["features"] }), null), "none");
+  assert.equal(aiState(ai({ enabled: false, provider: null, features: features({ ok: false, reason: "no-provider" }) }), null), "none");
+  assert.equal(aiState(ai({ enabled: false, provider: null, features: features({ ok: false, reason: "off" }) }), null), "none");
   // Switched off for the person.
-  assert.equal(aiState(ai({ enabled: false, features: { ask: { ok: false, reason: "user-off" } } as AiStatus["features"] }), null), "off");
-  assert.equal(aiState(ai({ enabled: false, features: { ask: { ok: false, reason: "not-allowed" } } as AiStatus["features"] }), null), "off");
+  assert.equal(aiState(ai({ enabled: false, features: features({ ok: false, reason: "user-off" }) }), null), "off");
+  assert.equal(aiState(ai({ enabled: false, features: features({ ok: false, reason: "not-allowed" }) }), null), "off");
   assert.equal(aiState(ai({ provider: { kind: "openai", model: "x", host: "h", source: "user", local: false } }), null), "own");
   assert.equal(aiState(ai(), quota({ applies: false, periods: [] })), "unlimited");
   assert.equal(aiState(ai(), quota({ exempt: true })), "unlimited");
@@ -103,7 +108,7 @@ test("AI: texts with the period, unlimited and off", () => {
   assert.equal(aiSummary(ai(), cost, de, "de-DE").text.replace(/\u00a0/g, " "), "4,50 € von 5,00 € heute");
   assert.equal(aiSummary(ai(), cost, de, "de-DE").level, 80);
   assert.equal(aiSummary(ai(), quota({ periods: [] }), de, "de-DE").text, "unbegrenzt");
-  assert.equal(aiSummary(ai({ enabled: false, features: { ask: { ok: false, reason: "user-off" } } as AiStatus["features"] }), null, de, "de-DE").text, "KI aus");
+  assert.equal(aiSummary(ai({ enabled: false, features: features({ ok: false, reason: "user-off" }) }), null, de, "de-DE").text, "KI aus");
   assert.equal(aiSummary(undefined, null, de, "de-DE").state, "none");
   // The person's tightest period, not the instance's ceiling.
   const two = quota({

@@ -3,6 +3,8 @@
 // Idempotency-Key), the `subtype` and `actions` of GET /api/notifications,
 // and a task given to someone carrying its task like a due one
 // (modules/tasks/doc-tasks.ts → notification_targets).
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -31,7 +33,7 @@ async function account(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   const { token } = await createSession(uid, [], undefined, {}, new Headers());
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
   return { user, token };
 }
 const anna = await account("Anna"),
@@ -44,7 +46,7 @@ const today = (() => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 })();
 
-const docId = ((await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Sprint", kind: "document" })) as { id: string }).id;
+const docId = createdResult(await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Sprint", kind: "document" })).id;
 async function writeDoc(html: string) {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", docId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", docId);
@@ -58,7 +60,7 @@ async function post(body: JsonValue, options: { token?: string; origin?: string 
   if (options.origin !== null) headers.set("origin", options.origin ?? APP);
   if (options.key) headers.set("Idempotency-Key", options.key);
   const req = new Request(`${APP}/api/notifications/action`, { method: "POST", body: JSON.stringify(body), headers });
-  const { value } = await inRequestScope(req, () => general.POST(req as never, { params: Promise.resolve({ path: ["notifications", "action"] }) }));
+  const { value } = await inRequestScope(req, () => general.POST(req, { params: Promise.resolve({ path: ["notifications", "action"] }) }));
   return value;
 }
 
@@ -119,7 +121,7 @@ test("“Tomorrow” and “Done” on the assignment act on its task, once per 
   const key = randomUUID();
   const later = await post({ action: "tomorrow", notificationId: assignment.id, today }, { key });
   assert.equal(later.status, 200);
-  const answer = (await later.json()) as { ok: boolean; action: string; due: string; unread: number };
+  const answer = z.looseObject({ ok: z.boolean(), action: z.string(), due: z.string(), unread: z.number() }).parse(await later.json());
   assert.deepEqual(Object.keys(answer).sort(), ["action", "due", "ok", "unread"]);
   assert.equal(answer.ok, true);
   assert.equal(answer.action, "tomorrow");
@@ -143,7 +145,7 @@ test("“read” marks any notification read and answers the new count", async (
   const before = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at IS NULL AND push_only IS NULL", ben.user.id))!.n);
   const res = await post({ action: "read", notificationId: note });
   assert.equal(res.status, 200);
-  const body = (await res.json()) as { unread: number };
+  const body = z.looseObject({ unread: z.number() }).parse(await res.json());
   assert.equal(body.unread, before - 1);
   // "done" on something that is no task: a 400, nothing changes.
   const other = id();

@@ -52,7 +52,7 @@ test("every operation has a unique operationId, a known tag, responses and resol
       assert.ok((op.parameters || []).some((p) => p.name === name && p.in === "path"), `${id}: parameter ${name}`);
   }
   const refs: string[] = [];
-  const collect = (node: ReturnType<typeof openApiDocument> | unknown[]) => {
+  const collect = <Node extends object>(node: Node) => {
     for (const [key, value] of Object.entries(node)) {
       if (key === "$ref") refs.push(String(value));
       else if (Array.isArray(value) || z.util.isObject(value)) collect(value);

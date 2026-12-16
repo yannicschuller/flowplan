@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -33,7 +34,7 @@ test("comments collect emoji reactions per person", async () => {
   await command(ben, { action: "comment.react", pageId, commentId, emoji: "👍" });
   await command(ben, { action: "comment.react", pageId, commentId, emoji: "🎉" });
   await assert.rejects(async () => await command(ben, { action: "comment.react", pageId, commentId, emoji: "<b>" }), /Emoji/);
-  const reactions = ((await pageData(ben, pageId)) as { comments: { reactions: { emoji: string; count: number; mine: boolean; names: string[] }[] }[] })
+  const reactions = z.looseObject({ comments: z.array(z.looseObject({ reactions: z.array(z.looseObject({ emoji: z.string(), count: z.number(), mine: z.boolean(), names: z.array(z.string()) })) })) }).parse(await pageData(ben, pageId))
     .comments[0].reactions;
   assert.deepEqual(
     reactions.map((r) => [r.emoji, r.count, r.mine]),
@@ -44,7 +45,7 @@ test("comments collect emoji reactions per person", async () => {
   );
   assert.deepEqual(reactions[0].names, ["Anna", "Ben"]);
   await command(ben, { action: "comment.react", pageId, commentId, emoji: "🎉", active: false });
-  const after = ((await pageData(anna, pageId)) as { comments: { reactions: { emoji: string; mine: boolean }[] }[] }).comments[0].reactions;
+  const after = z.looseObject({ comments: z.array(z.looseObject({ reactions: z.array(z.looseObject({ emoji: z.string(), mine: z.boolean() })) })) }).parse(await pageData(anna, pageId)).comments[0].reactions;
   assert.deepEqual(after.map((r) => [r.emoji, r.mine]), [["👍", true]]);
 });
 

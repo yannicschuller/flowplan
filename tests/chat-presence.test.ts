@@ -124,7 +124,7 @@ test("any use of a workspace tab marks one active (#1103): POST /api/chat/presen
   assert.equal(await status(() => presence.workspaceActive(far, wid)), 403);
   assert.equal(await status(() => presence.workspaceActive(ed, "nope")), 400);
   presence.resetPresence();
-  const token = { ...ed, apiScope: "write" } as Identity;
+  const token = { ...ed, apiScope: "write" } satisfies Identity;
   await presence.workspaceActive(token, wid);
   assert.equal(presence.presenceOf(ed.id), "offline");
   stop();

@@ -1,10 +1,11 @@
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Page } from "../modules/shared/types";
-import type { JsonValue } from "../modules/shared/json-value";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-aliases-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -33,8 +34,8 @@ const wid = await createWorkspace(owner.id, "Haus");
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const act = async <Input extends { action: string }>(input: Input, as = owner) => (await command(as, input)) as { id: string } & Record<string, JsonValue | undefined>;
-const page = async (title: string, kind = "document", spaceId = team) => (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => command(as, input);
+const page = async (title: string, kind = "document", spaceId = team) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 const html = async (pageId: string) => String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html);
 const pageOf = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
@@ -57,7 +58,7 @@ test("aliases are trimmed, deduplicated and limited", async () => {
   assert.throws(() => parseAliases(["x".repeat(101)]), /höchstens 100 Zeichen/);
   // Page aliases: editors only.
   const result = await act({ action: "page.aliases", pageId: chauffage, aliases: ["PAC", "Pompe à chaleur", "pac"] });
-  assert.deepEqual(result.aliases, ["PAC", "Pompe à chaleur"]);
+  assert.deepEqual(z.object({ aliases: z.array(z.string()) }).parse(result).aliases, ["PAC", "Pompe à chaleur"]);
   assert.deepEqual(pageAliases(await pageOf(chauffage)), ["PAC", "Pompe à chaleur"]);
   await assert.rejects(async () => await act({ action: "page.aliases", pageId: chauffage, aliases: ["X"] }, viewer), /Berechtigung|Schreibrechte|Rechte/);
   // One aliases property per database; its cells follow the same rules.
@@ -72,7 +73,7 @@ test("aliases are trimmed, deduplicated and limited", async () => {
     async () => await act({ action: "row.create", pageId: db, cells: { title: "Kessel", [fieldId]: Array.from({ length: 12 }, (_, i) => `K${i}`) } }),
     /Höchstens 10 Aliasse/,
   );
-  const row = (await act({ action: "row.create", pageId: db, cells: { title: "Kessel", [fieldId]: [" Brenner ", "brenner"] } })).id;
+  const row = createdResult(await act({ action: "row.create", pageId: db, cells: { title: "Kessel", [fieldId]: [" Brenner ", "brenner"] } })).id;
   assert.deepEqual(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", row))!.cells)[fieldId], ["Brenner"]);
 });
 
@@ -90,7 +91,7 @@ test("search finds pages and records by alias, with the real title and the alias
   // Records (the @ mention dialog searches with kind "row").
   const db = await page("Anlagen", "database");
   const fieldId = await withAliasField(db);
-  const row = (await act({ action: "row.create", pageId: db, cells: { title: "Heizung Keller", [fieldId]: ["Wärmepumpe", "WP"] } })).id;
+  const row = createdResult(await act({ action: "row.create", pageId: db, cells: { title: "Heizung Keller", [fieldId]: ["Wärmepumpe", "WP"] } })).id;
   const [record] = await searchWorkspace(member, wid, "wärmepumpe", { kind: "row" });
   assert.equal(record.rowId, row);
   assert.equal(record.title, "Heizung Keller");
@@ -106,7 +107,7 @@ test("search finds pages and records by alias, with the real title and the alias
 });
 
 test("aliases of items the person may not read are not found", async () => {
-  const secret = (await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+  const secret = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
   const hidden = await page("Gehaltsliste", "document", secret);
   await act({ action: "page.aliases", pageId: hidden, aliases: ["Lohnzettelgeheimnis"] });
   assert.equal((await searchWorkspace(owner, wid, "Lohnzettelgeheimnis"))[0]?.id, hidden);
@@ -187,7 +188,7 @@ test("page aliases go to frontmatter in the export and come back with a vault im
       ["Vault/Garage.md", Buffer.from("---\nalias: Carport\nstatus: done\n---\n# Garage\n\nText.\n")],
     ]),
   );
-  const space = (await act({ action: "space.create", workspaceId: wid, name: "Import" })).id;
+  const space = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Import" })).id;
   await importZip(owner, wid, space, archive);
   const imported = (await one<Page>("SELECT * FROM pages WHERE space_id=? AND title='Chauffage'", space))!;
   assert.deepEqual(pageAliases(imported), ["PAC", "Pompe à chaleur"]);

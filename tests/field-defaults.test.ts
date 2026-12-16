@@ -172,11 +172,6 @@ test("a form answer gets the defaults for hidden and empty questions", async () 
 
 test("the API schema documents the default", () => {
   const schema = z.object({ schemas: z.object({ Field: z.object({ properties: z.object({ defaultValue: z.unknown() }) }) }) });
-  function assertComponents(value: ReturnType<typeof openApiDocument>["components"]): asserts value is z.infer<typeof schema> {
-    schema.parse(value);
-  }
-  const { components } = openApiDocument();
-  assertComponents(components);
-  const property = components.schemas.Field;
+  const property = schema.parse(openApiDocument().components).schemas.Field;
   assert.ok(property.properties.defaultValue);
 });

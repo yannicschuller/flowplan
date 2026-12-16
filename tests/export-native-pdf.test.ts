@@ -2,6 +2,7 @@
 // formulas (modules/import-export/latex-typst.ts), what goes in for whom (modules/import-export/export-content.ts
 // with modules/import-export/export-native-pdf.ts) and the PDF the compiler makes in its child
 // process (modules/import-export/typst-pdf.ts).
+import { createdResult } from "./helpers/created-result";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
@@ -13,7 +14,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-native-pdf-
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
-const { command, database } = await import("../modules/api/api");
+const { command, database, bootstrap } = await import("../modules/api/api");
 const { htmlState } = await import("../modules/document-model/document-server");
 const { replaceRowDocument } = await import("../modules/document-model/row-document");
 const { documentTypst, typstString, typstText } = await import("../modules/import-export/export-typst");
@@ -50,16 +51,16 @@ const png = pngImage(40, 20, [30, 120, 200]);
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 }
 const owner = await person("Autor"),
   viewer = await person("Leserin");
 const wid = await createWorkspace(owner.id, "PDF-Werkstatt");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Dokumentation" })) as { id: string }).id;
-const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+const space = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Dokumentation" })).id;
+const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
 const page = async (title: string, kind = "document", parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, parentId })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, parentId })).id;
 const write = async (pageId: string, html: string) => await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
 async function file(pageId: string, name: string, mime: string, bytes: Buffer) {
   const fid = id();
@@ -97,7 +98,7 @@ await command(owner, {
   ],
 });
 const record = async (title: string, amount: number, body: string) => {
-  const row = (await command(owner, { action: "row.create", pageId: table, cells: { title, amount, salary: `GEHALT-${title}` } })) as { id: string };
+  const row = createdResult(await command(owner, { action: "row.create", pageId: table, cells: { title, amount, salary: `GEHALT-${title}` } }));
   await replaceRowDocument(row.id, body, owner.id);
   return row.id;
 };
@@ -231,8 +232,8 @@ test("records: chosen ones in their order, a view filtered and sorted – never 
   await assert.rejects(nativePdfSource(viewer, { spaceId: privateSpace }), { status: 403 });
 });
 
-test("the print options shape the document", () => {
-  const page = { id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", kind: "document", title: "T", cover: "" } as Page;
+test("the print options shape the document", async () => {
+  const page: Page = { ...(await bootstrap(owner, wid)).pages[0], id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", kind: "document", title: "T", cover: "" };
   const content: Parameters<typeof typstDocument>[0] = {
     root: page,
     space: null,

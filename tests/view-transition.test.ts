@@ -8,10 +8,14 @@ type Fake = { update: () => void; skipped: boolean; finish: () => void; finished
 const transitions: Fake[] = [];
 const listeners = new Map<string, ((e: Partial<PointerEvent>) => void)[]>();
 let reduced = false;
-const doc = {
+type TransitionDocument = {
+  visibilityState: string;
+  documentElement: { dataset: Record<string, string> };
+  startViewTransition?: (update: () => void) => { finished: Promise<void>; skipTransition: () => void };
+};
+const doc: TransitionDocument = {
   visibilityState: "visible",
-  documentElement: { dataset: {} as Record<string, string> },
-  startViewTransition: undefined as undefined | ((update: () => void) => { finished: Promise<void>; skipTransition: () => void }),
+  documentElement: { dataset: {} },
 };
 function supportTransitions() {
   doc.startViewTransition = (update: () => void) => {

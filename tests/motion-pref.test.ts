@@ -53,18 +53,18 @@ test("the browser's copy sets data-motion on <html>, which modules/ui/motion.ts 
   assert.equal(root.dataset.motion, undefined);
   pref.setMotionPrefLocal("off");
   assert.equal(root.dataset.motion, "off");
-  assert.equal(motionLevel(media(false) as never), "off");
-  assert.equal(prefersReducedMotion(media(false) as never), true);
+  assert.equal(motionLevel(media(false)), "off");
+  assert.equal(prefersReducedMotion(media(false)), true);
   pref.setMotionPrefLocal("reduced");
   assert.equal(root.dataset.motion, "reduced");
-  assert.equal(motionLevel(media(false) as never), "reduced");
-  assert.equal(prefersReducedMotion(media(false) as never), true, "no glides or slides when reduced");
-  assert.equal(motionLevel(media(true) as never), "off", "the system still wins");
+  assert.equal(motionLevel(media(false)), "reduced");
+  assert.equal(prefersReducedMotion(media(false)), true, "no glides or slides when reduced");
+  assert.equal(motionLevel(media(true)), "off", "the system still wins");
   pref.setMotionPrefLocal(undefined);
   assert.equal(pref.motionPref(), "normal", "a bootstrap without the field means the default");
   assert.equal(root.dataset.motion, undefined);
-  assert.equal(motionLevel(media(false) as never), "normal");
-  assert.equal(prefersReducedMotion(media(false) as never), false);
+  assert.equal(motionLevel(media(false)), "normal");
+  assert.equal(prefersReducedMotion(media(false)), false);
 });
 
 test("each person saves the choice; it comes with the bootstrap and is validated", async () => {

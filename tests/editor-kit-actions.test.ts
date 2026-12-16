@@ -459,7 +459,7 @@ test("workflow settings can retry a refusal and shared buttons make no requests"
 test("failed plugin listings retry immediately and successful lists stay cached", async (t) => {
   mount(t);
   const { pagePlugins } = await import("../modules/editor-kit/ui/plugin-block");
-  replies.push(failed, async () => win.Response.json({ plugins: [{ id: "example" }] }));
+  replies.push(failed, async () => win.Response.json({ plugins: [{ id: "example", name: "Example", version: "1.0.0", blocks: [], permissions: [], settings: {}, size: { height: 200, maxHeight: 600 } }] }));
   assert.deepEqual(await pagePlugins("page"), []);
   assert.equal((await pagePlugins("page"))[0]?.id, "example");
   assert.equal((await pagePlugins("page"))[0]?.id, "example");

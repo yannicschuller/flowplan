@@ -138,7 +138,8 @@ test("Escape: onEscapeKeyDown first, preventDefault keeps it open, else it close
     );
   }
   const { unmount } = await mount(h(Host));
-  const trigger = dialog()!.querySelector("button[aria-haspopup]") as HTMLElement;
+  const trigger = dialog()!.querySelector("button[aria-haspopup]");
+  assert.ok(trigger instanceof HTMLElement);
   await key(trigger, "Enter");
   assert.ok(document.querySelector('[role="menu"]'));
   assert.equal(escapeLayerCount(), 2);
@@ -208,7 +209,8 @@ test("a modal menu inside a Modal hides the dialog while open; the dialog's own 
   );
   const pageHidden = () => outside.getAttribute("aria-hidden");
   assert.equal(pageHidden(), "true", "the dialog hides the page");
-  const trigger = dialog()!.querySelector("button[aria-haspopup]") as HTMLElement;
+  const trigger = dialog()!.querySelector("button[aria-haspopup]");
+  assert.ok(trigger instanceof HTMLElement);
   await key(trigger, "Enter");
   const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
   assert.ok(menu);

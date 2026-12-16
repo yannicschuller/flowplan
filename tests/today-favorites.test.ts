@@ -1,4 +1,5 @@
 // "Heute" favourites of journals (#537, schema 137, modules/journal/today-favorites.ts).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -30,14 +31,14 @@ async function fixture() {
     createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind })).id;
   return { owner, viewer, stranger, wid, sid, page };
 }
-const boot = async (u: Identity, wid: string) => (await bootstrap(u, wid)) as { favorites: string[]; todayFavorites: string[] };
+const boot = async (u: Identity, wid: string) => z.looseObject({ favorites: z.array(z.string()), todayFavorites: z.array(z.string()) }).parse(await bootstrap(u, wid));
 
 test("schema 137 creates today_favorites with its own primary key", () => {
   assert.ok(SCHEMA_VERSION >= 137);
-  const columns = (db().prepare("PRAGMA table_info(today_favorites)").all() as { name: string; pk: number }[]);
+  const columns = z.array(z.looseObject({ name: z.string(), pk: z.number() })).parse(db().prepare("PRAGMA table_info(today_favorites)").all());
   assert.deepEqual(columns.map((c) => c.name), ["user_id", "page_id", "created_at"]);
   assert.deepEqual(columns.filter((c) => c.pk).map((c) => c.name), ["user_id", "page_id"]);
-  const keys = db().prepare("PRAGMA foreign_key_list(today_favorites)").all() as { table: string; on_delete: string }[];
+  const keys = z.array(z.looseObject({ table: z.string(), on_delete: z.string() })).parse(db().prepare("PRAGMA foreign_key_list(today_favorites)").all());
   assert.deepEqual(keys.map((k) => `${k.table}:${k.on_delete}`).sort(), ["pages:CASCADE", "users:CASCADE"]);
 });
 

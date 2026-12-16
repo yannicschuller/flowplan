@@ -9,7 +9,7 @@ import { Window } from "happy-dom";
 const storageWindow = new Window({ url: "https://flowplan.test/" });
 const store = storageWindow.localStorage;
 after(() => storageWindow.happyDOM.close());
-const fakeWindow = new EventTarget() as EventTarget & { FlowplanApp?: unknown };
+const fakeWindow: EventTarget & { FlowplanApp?: unknown } = new EventTarget();
 for (const [key, value] of Object.entries({ localStorage: store })) Object.assign(globalThis, { [key]: value });
 Object.assign(globalThis, { window: fakeWindow });
 const {

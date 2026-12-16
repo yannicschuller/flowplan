@@ -3,6 +3,7 @@
 // sent, the per-minute sample, the year's retention, the buckets of the
 // day / week / month views, the TURN report, the administrators-only
 // answer – and that it carries nothing personal.
+import { parsedJson } from "../modules/shared/json-value";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -41,7 +42,7 @@ async function account(name: string, isAdmin = false): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
   return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" };
 }
-const act = async <Input extends { action: string }>(as: Identity, input: Input) => (await api.command(as, input)) as Record<string, JsonValue | undefined>;
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => z.record(z.string(), parsedJson.optional()).parse(await api.command(as, input));
 const dayRow = async (day: string) => await one<Record<string, number>>("SELECT * FROM metrics_comms_day WHERE day=?", day);
 const today = () => metrics.localDay(Date.now());
 
@@ -262,7 +263,7 @@ test("the answer: administrators only, numbers only", async () => {
         const text = z.string().safeParse(v);
         if (text.success) return assert.match(text.data, /^(\d{4}-\d{2}(-\d{2})?|total|day|week|month|none|google|own|off|local|external|\d+\.\d+\.\d+)$/, `${path}: ${text.data}`);
         if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${path}[${i}]`));
-        for (const [k, x] of Object.entries(v as Record<string, JsonValue | undefined>)) walk(x, `${path}.${k}`);
+        for (const [k, x] of Object.entries(z.record(z.string(), parsedJson.optional()).parse(v))) walk(x, `${path}.${k}`);
       };
       walk(answer, "answer");
     }

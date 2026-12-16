@@ -2,6 +2,7 @@
 // upstream trees pointed where HEAD imports from – names cut into another
 // file (redirects) and packages the fork replaced by a file of its own
 // (packages: upstream's Radix dropdown menu → the Base UI facade).
+import { z } from "zod";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -215,9 +216,8 @@ test("an importer allow-list re-points only the listed files; without one every 
 
 test("a malformed importer allow-list is refused, not silently treated as no list", () => {
   const base = { from: "modules/api/api.ts", to: "modules/databases/database-row.ts", names: ["database"] };
-  const source = 'import { database } from "@/modules/api/api";\n';
-  assert.throws(() => redirect("modules/ai/content.ts", source, [{ ...base, importers: "modules/ai/content.ts" } as never]), /importers of modules\/api\/api\.ts/);
-  assert.throws(() => redirect("modules/ai/content.ts", source, [{ ...base, importers: [42] } as never]), /importers of modules\/api\/api\.ts/);
+  assert.throws(() => compileRedirects([{ ...base, importers: "modules/ai/content.ts" }]), /importers of modules\/api\/api\.ts/);
+  assert.throws(() => compileRedirects([{ ...base, importers: [42] }]), /importers of modules\/api\/api\.ts/);
 });
 
 test("redirects.json records the facade-preserving cuts with only their re-pointed production importers", () => {
@@ -263,7 +263,7 @@ test("redirects.json records the facade-preserving cuts with only their re-point
 });
 
 test("redirects.json lists the dropdown menu package and its fork file exists", () => {
-  const map = JSON.parse(readFileSync(".claude/skills/sync-upstream/redirects.json", "utf8")) as { packages: { from: string; to: string }[] };
+  const map = z.looseObject({ packages: z.array(z.looseObject({ from: z.string(), to: z.string() })) }).parse(JSON.parse(readFileSync(".claude/skills/sync-upstream/redirects.json", "utf8")));
   const entry = map.packages.find((p) => p.from === "@radix-ui/react-dropdown-menu");
   assert.equal(entry?.to, "modules/ui/ui/dropdown-menu.tsx");
   assert.ok(readFileSync(entry!.to, "utf8").includes("@base-ui/react/menu"));

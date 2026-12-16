@@ -14,7 +14,11 @@ const schema = documentSchema();
 const p = (text: string) => schema.nodes.paragraph.create(null, schema.text(text));
 const h = (text: string) => schema.nodes.heading.create({ level: 2 }, schema.text(text));
 type Item = string | [string, ...Node[]];
-const content = (item: Item): Node[] => (Array.isArray(item) ? [p(item[0]), ...(item.slice(1) as Node[])] : [p(item)]);
+const content = (item: Item): Node[] => {
+  if (!Array.isArray(item)) return [p(item)];
+  const [label, ...children] = item;
+  return [p(label), ...children];
+};
 const tasks = (...items: Item[]) =>
   schema.nodes.taskList.create(
     null,

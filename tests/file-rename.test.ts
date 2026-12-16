@@ -2,6 +2,9 @@
 // id, address, content and links stay; validation, rights, encrypted
 // spaces; downloads, exports, search and the blocks that showed the old
 // name; the command, the MCP tool and the viewers' name endpoint.
+import { z } from "zod";
+import { mcpClient, mcpJson } from "./helpers/mcp-response";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -38,7 +41,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const page = async (title: string, kind = "document") =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 async function file(pageId: string, name: string, mime = "application/pdf") {
@@ -47,8 +50,8 @@ async function file(pageId: string, name: string, mime = "application/pdf") {
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, pageId, name, mime, 20, owner.id);
   return fid;
 }
-const rename = (as: Identity, fileId: string, name: string) =>
-  command(as, { action: "file.rename", fileId, name }) as Promise<{ ok: true; id: string; name: string; url: string }>;
+const rename = async (as: Identity, fileId: string, name: string) =>
+  z.object({ ok: z.literal(true), id: z.string(), name: z.string(), url: z.string() }).parse(await command(as, { action: "file.rename", fileId, name }));
 const stored = async (fid: string) => (await one<{ name: string }>("SELECT name FROM files WHERE id=?", fid))!.name;
 const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 
@@ -159,7 +162,7 @@ test("a file of a database (a Files property) is renamed by whoever may edit the
   const fid = await file(db, "IMG_2231.pdf");
   await rename(editor, fid, "Quittung Hotel");
   assert.equal(await stored(fid), "Quittung Hotel.pdf");
-  const answer = (await command(owner, { action: "file.rename", fileId: fid, name: "Quittung Hotel Berlin.pdf" })) as { name: string };
+  const answer = z.looseObject({ name: z.string() }).parse(await command(owner, { action: "file.rename", fileId: fid, name: "Quittung Hotel Berlin.pdf" }));
   assert.equal(answer.name, "Quittung Hotel Berlin.pdf");
 });
 
@@ -168,8 +171,9 @@ test("MCP: rename_file renames through the command", async () => {
   const fid = await file(doc, "screenshot-1.pdf");
   const tool = fileTools.find((t) => t.name === "rename_file")!;
   assert.ok(tool.write);
-  const args = tool.input.parse({ fileId: fid, name: "Architecture" });
-  const answer = (await (tool.run as (user: Identity, input: typeof args) => Promise<{ name: string }>)(owner, args));
+  const { handleMcpMessage } = await import("../modules/mcp/mcp");
+  const result = await mcpClient(handleMcpMessage).call({ ...owner, apiScope: "write" }, "rename_file", { fileId: fid, name: "Architecture" });
+  const answer = mcpJson(result, z.object({ name: z.string() }));
   assert.equal(answer.name, "Architecture.pdf");
   assert.equal(await stored(fid), "Architecture.pdf");
 });

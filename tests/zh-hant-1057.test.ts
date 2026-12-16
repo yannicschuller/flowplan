@@ -1,6 +1,7 @@
 // Traditional Chinese (zh-Hant) as an interface language of its own (#1057):
 // browser matching (only once translated), its own texts (not Simplified), English for what is not
 // translated yet, dates in zh-Hant-TW.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -126,7 +127,7 @@ test("zh-Hant is a language of its own, regional variants share their base", () 
 
 test("its catalogue lists every text; missing translations show in English, never Simplified", async () => {
   const english = Object.keys(JSON.parse(readFileSync("locales/en.json", "utf8")));
-  const catalog = JSON.parse(readFileSync("locales/zh-Hant.json", "utf8")) as Record<string, string>;
+  const catalog = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync("locales/zh-Hant.json", "utf8")));
   assert.deepEqual(Object.keys(catalog), english, "pnpm run i18n keeps locales/zh-Hant.json in step");
   // Its own catalogue, loaded under its own name – not the Simplified one.
   const loaded = await ensureCatalog("zh-Hant");

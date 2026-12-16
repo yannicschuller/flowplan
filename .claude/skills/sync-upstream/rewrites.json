@@ -85568,6 +85568,798 @@
         "tests/helpers/sftp-server.ts"
       ],
       "note": "The fork updates sftp-server to narrow DOM elements and event targets."
+    },
+    {
+      "from": "tests/block-links.test.ts",
+      "names": [],
+      "to": [
+        "tests/block-links.test.ts"
+      ],
+      "note": "Use the fork’s Markdown and document-block import paths, type identity fixtures, check creation and block-ID command results and nullable block attributes, conditionally include the row ID, match the export prefix literally, and exercise the plugin timer with a real EditorView and a zero-delay turn."
+    },
+    {
+      "from": "tests/affine-large-import.test.ts",
+      "names": [],
+      "to": [
+        "tests/affine-large-import.test.ts"
+      ],
+      "note": "The fork updates affine-large-import.test to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "tests/aliases.test.ts",
+      "names": [],
+      "to": [
+        "tests/aliases.test.ts"
+      ],
+      "note": "The fork updates aliases.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/auto-link-rules.test.ts",
+      "names": [],
+      "to": [
+        "tests/auto-link-rules.test.ts"
+      ],
+      "note": "The fork updates auto-link-rules.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/background-errors.test.ts",
+      "names": [],
+      "to": [
+        "tests/background-errors.test.ts"
+      ],
+      "note": "The fork updates background-errors.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/block-links.test.ts",
+      "names": [],
+      "to": [
+        "tests/block-links.test.ts"
+      ],
+      "note": "The fork updates block-links.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/branding.test.ts",
+      "names": [],
+      "to": [
+        "tests/branding.test.ts"
+      ],
+      "note": "The fork updates branding.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/capture-fields.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-fields.test.ts"
+      ],
+      "note": "The fork updates capture-fields.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/capture-heading-1122.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-heading-1122.test.ts"
+      ],
+      "note": "The fork updates capture-heading-1122.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/capture-reminder-1116.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-reminder-1116.test.ts"
+      ],
+      "note": "The fork updates capture-reminder-1116.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/capture-reminder-1136.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-reminder-1136.test.ts"
+      ],
+      "note": "The fork updates capture-reminder-1136.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/chat-presence.test.ts",
+      "names": [],
+      "to": [
+        "tests/chat-presence.test.ts"
+      ],
+      "note": "The fork updates chat-presence.test to check declared types at their source."
+    },
+    {
+      "from": "tests/client-address.test.ts",
+      "names": [],
+      "to": [
+        "tests/client-address.test.ts"
+      ],
+      "note": "The fork updates client-address.test to check declared types at their source."
+    },
+    {
+      "from": "tests/clipper-extension.test.ts",
+      "names": [],
+      "to": [
+        "tests/clipper-extension.test.ts"
+      ],
+      "note": "The fork updates clipper-extension.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/clips.test.ts",
+      "names": [],
+      "to": [
+        "tests/clips.test.ts"
+      ],
+      "note": "The fork updates clips.test to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/clock.test.ts",
+      "names": [],
+      "to": [
+        "tests/clock.test.ts"
+      ],
+      "note": "The fork updates clock.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/cluster.test.ts",
+      "names": [],
+      "to": [
+        "tests/cluster.test.ts"
+      ],
+      "note": "The fork updates cluster.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/collaborator-caret.test.ts",
+      "names": [],
+      "to": [
+        "tests/collaborator-caret.test.ts"
+      ],
+      "note": "The fork updates collaborator-caret.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/comment-lock-1090.test.ts",
+      "names": [],
+      "to": [
+        "tests/comment-lock-1090.test.ts"
+      ],
+      "note": "The fork updates comment-lock-1090.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/comms-stats.test.ts",
+      "names": [],
+      "to": [
+        "tests/comms-stats.test.ts"
+      ],
+      "note": "The fork updates comms-stats.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/content-locale.test.ts",
+      "names": [],
+      "to": [
+        "tests/content-locale.test.ts"
+      ],
+      "note": "The fork updates content-locale.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/desktop-notification-actions.test.ts",
+      "names": [],
+      "to": [
+        "tests/desktop-notification-actions.test.ts"
+      ],
+      "note": "The fork updates desktop-notification-actions.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/docker-data-lock.test.ts",
+      "names": [],
+      "to": [
+        "tests/docker-data-lock.test.ts"
+      ],
+      "note": "The fork updates docker-data-lock.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/docs-content.test.ts",
+      "names": [],
+      "to": [
+        "tests/docs-content.test.ts"
+      ],
+      "note": "The fork updates docs-content.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/document-conversion-limits.test.ts",
+      "names": [],
+      "to": [
+        "tests/document-conversion-limits.test.ts"
+      ],
+      "note": "The fork updates document-conversion-limits.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/e2e-build.test.ts",
+      "names": [],
+      "to": [
+        "tests/e2e-build.test.ts"
+      ],
+      "note": "The fork updates e2e-build.test to check declared types at their source."
+    },
+    {
+      "from": "tests/edge-swipe.test.ts",
+      "names": [],
+      "to": [
+        "tests/edge-swipe.test.ts"
+      ],
+      "note": "The fork updates edge-swipe.test to check declared types at their source."
+    },
+    {
+      "from": "tests/export-native-pdf.test.ts",
+      "names": [],
+      "to": [
+        "tests/export-native-pdf.test.ts"
+      ],
+      "note": "The fork updates export-native-pdf.test to check declared types at their source."
+    },
+    {
+      "from": "tests/feedback.test.ts",
+      "names": [],
+      "to": [
+        "tests/feedback.test.ts"
+      ],
+      "note": "The fork updates feedback.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/field-defaults.test.ts",
+      "names": [],
+      "to": [
+        "tests/field-defaults.test.ts"
+      ],
+      "note": "The fork updates field-defaults.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/file-rename.test.ts",
+      "names": [],
+      "to": [
+        "tests/file-rename.test.ts"
+      ],
+      "note": "The fork updates file-rename.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/flow-diagram.test.ts",
+      "names": [],
+      "to": [
+        "tests/flow-diagram.test.ts"
+      ],
+      "note": "The fork updates flow-diagram.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/fr-style.test.ts",
+      "names": [],
+      "to": [
+        "tests/fr-style.test.ts"
+      ],
+      "note": "The fork updates fr-style.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/frame-tabs-split.test.ts",
+      "names": [],
+      "to": [
+        "tests/frame-tabs-split.test.ts"
+      ],
+      "note": "The fork updates frame-tabs-split.test to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "tests/fsrs-optimize.test.ts",
+      "names": [],
+      "to": [
+        "tests/fsrs-optimize.test.ts"
+      ],
+      "note": "The fork updates fsrs-optimize.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/fsrs.test.ts",
+      "names": [],
+      "to": [
+        "tests/fsrs.test.ts"
+      ],
+      "note": "The fork updates fsrs.test to check declared types at their source."
+    },
+    {
+      "from": "tests/fullscreen.test.ts",
+      "names": [],
+      "to": [
+        "tests/fullscreen.test.ts"
+      ],
+      "note": "The fork updates fullscreen.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/google-embeds.test.ts",
+      "names": [],
+      "to": [
+        "tests/google-embeds.test.ts"
+      ],
+      "note": "The fork updates google-embeds.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/i18n-literals.test.ts",
+      "names": [],
+      "to": [
+        "tests/i18n-literals.test.ts"
+      ],
+      "note": "The fork updates i18n-literals.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/i18n.test.ts",
+      "names": [],
+      "to": [
+        "tests/i18n.test.ts"
+      ],
+      "note": "The fork updates i18n.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/icon-weights.test.ts",
+      "names": [],
+      "to": [
+        "tests/icon-weights.test.ts"
+      ],
+      "note": "The fork updates icon-weights.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/idempotency.test.ts",
+      "names": [],
+      "to": [
+        "tests/idempotency.test.ts"
+      ],
+      "note": "The fork updates idempotency.test to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "tests/image-library-providers.test.ts",
+      "names": [],
+      "to": [
+        "tests/image-library-providers.test.ts"
+      ],
+      "note": "The fork updates image-library-providers.test to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/image-library.test.ts",
+      "names": [],
+      "to": [
+        "tests/image-library.test.ts"
+      ],
+      "note": "The fork updates image-library.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/image-providers.test-utils.ts",
+      "names": [],
+      "to": [
+        "tests/image-providers.test-utils.ts"
+      ],
+      "note": "The fork updates image-providers.test-utils to check declared types at their source."
+    },
+    {
+      "from": "tests/integration-gates.test.ts",
+      "names": [],
+      "to": [
+        "tests/integration-gates.test.ts"
+      ],
+      "note": "The fork updates integration-gates.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/keymap.test.ts",
+      "names": [],
+      "to": [
+        "tests/keymap.test.ts"
+      ],
+      "note": "The fork updates keymap.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/layout-cookie.test.ts",
+      "names": [],
+      "to": [
+        "tests/layout-cookie.test.ts"
+      ],
+      "note": "The fork updates layout-cookie.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/limits-summary.test.ts",
+      "names": [],
+      "to": [
+        "tests/limits-summary.test.ts"
+      ],
+      "note": "The fork updates limits-summary.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/list-move.test.ts",
+      "names": [],
+      "to": [
+        "tests/list-move.test.ts"
+      ],
+      "note": "The fork updates list-move.test to check declared types at their source."
+    },
+    {
+      "from": "tests/list-tidy.test.ts",
+      "names": [],
+      "to": [
+        "tests/list-tidy.test.ts"
+      ],
+      "note": "The fork updates list-tidy.test to check declared types at their source."
+    },
+    {
+      "from": "tests/logo-color.test.ts",
+      "names": [],
+      "to": [
+        "tests/logo-color.test.ts"
+      ],
+      "note": "The fork updates logo-color.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/marketplace-official-import.test.ts",
+      "names": [],
+      "to": [
+        "tests/marketplace-official-import.test.ts"
+      ],
+      "note": "The fork updates marketplace-official-import.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/mcp-blocks-create.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-blocks-create.test.ts"
+      ],
+      "note": "The fork updates mcp-blocks-create.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/mcp-text-colors.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-text-colors.test.ts"
+      ],
+      "note": "The fork updates mcp-text-colors.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/meeting-call-running.test.ts",
+      "names": [],
+      "to": [
+        "tests/meeting-call-running.test.ts"
+      ],
+      "note": "The fork updates meeting-call-running.test to check declared types at their source."
+    },
+    {
+      "from": "tests/mobile-widgets-1147.test.ts",
+      "names": [],
+      "to": [
+        "tests/mobile-widgets-1147.test.ts"
+      ],
+      "note": "The fork updates mobile-widgets-1147.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/mobile-widgets-1158.test.ts",
+      "names": [],
+      "to": [
+        "tests/mobile-widgets-1158.test.ts"
+      ],
+      "note": "The fork updates mobile-widgets-1158.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/motion-pref.test.ts",
+      "names": [],
+      "to": [
+        "tests/motion-pref.test.ts"
+      ],
+      "note": "The fork updates motion-pref.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/motion.test.ts",
+      "names": [],
+      "to": [
+        "tests/motion.test.ts"
+      ],
+      "note": "The fork updates motion.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/my-activity.test.ts",
+      "names": [],
+      "to": [
+        "tests/my-activity.test.ts"
+      ],
+      "note": "The fork updates my-activity.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/native-memory-1054.test.ts",
+      "names": [],
+      "to": [
+        "tests/native-memory-1054.test.ts"
+      ],
+      "note": "The fork updates native-memory-1054.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/openapi.test.ts",
+      "names": [],
+      "to": [
+        "tests/openapi.test.ts"
+      ],
+      "note": "The fork updates openapi.test to check declared types at their source."
+    },
+    {
+      "from": "tests/page-chip.test.ts",
+      "names": [],
+      "to": [
+        "tests/page-chip.test.ts"
+      ],
+      "note": "The fork updates page-chip.test to narrow DOM elements and event targets."
+    },
+    {
+      "from": "tests/page-record-values-1098.test.ts",
+      "names": [],
+      "to": [
+        "tests/page-record-values-1098.test.ts"
+      ],
+      "note": "The fork updates page-record-values-1098.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/pages-bulk-large.test.ts",
+      "names": [],
+      "to": [
+        "tests/pages-bulk-large.test.ts"
+      ],
+      "note": "The fork updates pages-bulk-large.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/pages-bulk-lock.test.ts",
+      "names": [],
+      "to": [
+        "tests/pages-bulk-lock.test.ts"
+      ],
+      "note": "The fork updates pages-bulk-lock.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/processes.test.ts",
+      "names": [],
+      "to": [
+        "tests/processes.test.ts"
+      ],
+      "note": "The fork updates processes.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/publication-copy.test.ts",
+      "names": [],
+      "to": [
+        "tests/publication-copy.test.ts"
+      ],
+      "note": "The fork updates publication-copy.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/purge-used-files.test.ts",
+      "names": [],
+      "to": [
+        "tests/purge-used-files.test.ts"
+      ],
+      "note": "The fork updates purge-used-files.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/reactions.test.ts",
+      "names": [],
+      "to": [
+        "tests/reactions.test.ts"
+      ],
+      "note": "The fork updates reactions.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/record-bell-task-reminder.test.ts",
+      "names": [],
+      "to": [
+        "tests/record-bell-task-reminder.test.ts"
+      ],
+      "note": "The fork updates record-bell-task-reminder.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/record-content-1096.test.ts",
+      "names": [],
+      "to": [
+        "tests/record-content-1096.test.ts"
+      ],
+      "note": "The fork updates record-content-1096.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/requester-mail-1093.test.ts",
+      "names": [],
+      "to": [
+        "tests/requester-mail-1093.test.ts"
+      ],
+      "note": "The fork updates requester-mail-1093.test to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/row-activity-1091.test.ts",
+      "names": [],
+      "to": [
+        "tests/row-activity-1091.test.ts"
+      ],
+      "note": "The fork updates row-activity-1091.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/scroll-follow.test.ts",
+      "names": [],
+      "to": [
+        "tests/scroll-follow.test.ts"
+      ],
+      "note": "The fork updates scroll-follow.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/server-metrics.test.ts",
+      "names": [],
+      "to": [
+        "tests/server-metrics.test.ts"
+      ],
+      "note": "The fork updates server-metrics.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/service-desk-workflow-1092.test.ts",
+      "names": [],
+      "to": [
+        "tests/service-desk-workflow-1092.test.ts"
+      ],
+      "note": "The fork updates service-desk-workflow-1092.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/side-panel.test.ts",
+      "names": [],
+      "to": [
+        "tests/side-panel.test.ts"
+      ],
+      "note": "The fork updates side-panel.test to check declared types at their source."
+    },
+    {
+      "from": "tests/sidebar-state.test.ts",
+      "names": [],
+      "to": [
+        "tests/sidebar-state.test.ts"
+      ],
+      "note": "The fork updates sidebar-state.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/sidebar-tabs-1082.test.ts",
+      "names": [],
+      "to": [
+        "tests/sidebar-tabs-1082.test.ts"
+      ],
+      "note": "The fork updates sidebar-tabs-1082.test to check declared types at their source."
+    },
+    {
+      "from": "tests/smtp-tls-ca.test.ts",
+      "names": [],
+      "to": [
+        "tests/smtp-tls-ca.test.ts"
+      ],
+      "note": "The fork updates smtp-tls-ca.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/sort-option-order-1105.test.ts",
+      "names": [],
+      "to": [
+        "tests/sort-option-order-1105.test.ts"
+      ],
+      "note": "The fork updates sort-option-order-1105.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/statement-cache.test.ts",
+      "names": [],
+      "to": [
+        "tests/statement-cache.test.ts"
+      ],
+      "note": "The fork updates statement-cache.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/swr-cache.test.ts",
+      "names": [],
+      "to": [
+        "tests/swr-cache.test.ts"
+      ],
+      "note": "The fork updates swr-cache.test to check declared types at their source."
+    },
+    {
+      "from": "tests/task-append-1111.test.ts",
+      "names": [],
+      "to": [
+        "tests/task-append-1111.test.ts"
+      ],
+      "note": "The fork updates task-append-1111.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/task-badges-day.test.ts",
+      "names": [],
+      "to": [
+        "tests/task-badges-day.test.ts"
+      ],
+      "note": "The fork updates task-badges-day.test to check declared types at their source."
+    },
+    {
+      "from": "tests/template-linked.test.ts",
+      "names": [],
+      "to": [
+        "tests/template-linked.test.ts"
+      ],
+      "note": "The fork updates template-linked.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/time-undo-start-1030.test.ts",
+      "names": [],
+      "to": [
+        "tests/time-undo-start-1030.test.ts"
+      ],
+      "note": "The fork updates time-undo-start-1030.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/tls-trust.test.ts",
+      "names": [],
+      "to": [
+        "tests/tls-trust.test.ts"
+      ],
+      "note": "The fork updates tls-trust.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/today-favorites.test.ts",
+      "names": [],
+      "to": [
+        "tests/today-favorites.test.ts"
+      ],
+      "note": "The fork updates today-favorites.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/view-timer.test.ts",
+      "names": [],
+      "to": [
+        "tests/view-timer.test.ts"
+      ],
+      "note": "The fork updates view-timer.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/view-transition.test.ts",
+      "names": [],
+      "to": [
+        "tests/view-transition.test.ts"
+      ],
+      "note": "The fork updates view-transition.test to check declared types at their source."
+    },
+    {
+      "from": "tests/widget-push.test.ts",
+      "names": [],
+      "to": [
+        "tests/widget-push.test.ts"
+      ],
+      "note": "The fork updates widget-push.test to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/workspace-icon-file.test.ts",
+      "names": [],
+      "to": [
+        "tests/workspace-icon-file.test.ts"
+      ],
+      "note": "The fork updates workspace-icon-file.test to check declared types at their source."
+    },
+    {
+      "from": "tests/zh-hant-1057.test.ts",
+      "names": [],
+      "to": [
+        "tests/zh-hant-1057.test.ts"
+      ],
+      "note": "The fork updates zh-hant-1057.test to validate values before consuming them."
+    },
+    {
+      "from": "tests/fullscreen.test.ts",
+      "names": [],
+      "to": [
+        "tests/fullscreen.test.ts"
+      ],
+      "note": "Exercise the public fullscreen contract with concrete standard and WebKit document and element doubles."
+    },
+    {
+      "from": "tests/upload-progress.test.ts",
+      "names": [],
+      "to": [
+        "tests/upload-progress.test.ts"
+      ],
+      "note": "The fork updates upload-progress.test to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/monitoring-views.test.ts",
+      "names": [],
+      "to": [
+        "tests/monitoring-views.test.ts"
+      ],
+      "note": "Check the route selects a known tab by its name before dispatching the dashboard view."
     }
   ]
 }

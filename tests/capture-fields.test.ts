@@ -228,13 +228,13 @@ test("fields: each select says what the shorthand fills with it, by the parser's
   // Multi-selects first, the one named like tags first, then selects.
   assert.deepEqual(r.shorthandTags, ["labels", "other", "kind"]);
   // The picker still gets up to 500 options; the shorthand matches the first shorthandOptions.
-  const labels = r.fields.find((f: { id: string }) => f.id === "labels") as { options: string[] };
+  const labels = z.looseObject({ options: z.array(z.string()) }).parse(r.fields.find((f: { id: string }) => f.id === "labels"));
   assert.equal(labels.options.length, 300);
   assert.equal(r.shorthandOptions, 200);
   const tagChip = async (word: string) => (await en(() => D.capturePreview(O, { targetId: board, text: `x #${word}`, today: TODAY }))).chips.find((c: { kind: string }) => c.kind === "tag");
   // Every option the window may suggest is one a save takes …
   for (const id of r.shorthandTags) {
-    const f = r.fields.find((x: { id: string }) => x.id === id) as { options: string[] };
+    const f = z.looseObject({ options: z.array(z.string()) }).parse(r.fields.find((x: { id: string }) => x.id === id));
     for (const o of f.options.slice(0, r.shorthandOptions)) assert.ok((await tagChip(o))?.field, `#${o} is matched`);
   }
   // … and options past the cap or of the priority property are not.

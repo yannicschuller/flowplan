@@ -54,7 +54,7 @@ function firstArgument(args: string): string {
   return args;
 }
 function computedImports(src: string): string[] {
-  const masked = mask(src) as string;
+  const masked = z.string().parse(mask(src));
   const found: string[] = [];
   for (const m of masked.matchAll(/\bimport\s*\(/g)) {
     const start = m.index + m[0].length;
@@ -95,7 +95,7 @@ function screenLoads() {
   const out = new Map<string, { target: string; via: string }[]>();
   for (const file of files) {
     if (!CODE.test(file)) continue;
-    for (const { spec, kind, via } of scanImports(read(file)) as { spec: string | null; kind: string; via: string }[]) {
+    for (const { spec, kind, via } of z.array(z.looseObject({ spec: z.string().nullable(), kind: z.string(), via: z.string() })).parse(scanImports(read(file)))) {
       if (spec === null || kind !== "runtime") continue;
       const target = resolveSpec(set, file, spec);
       if (z.string().startsWith("modules/").safeParse(target).success && target !== file && rank(target) === SCREENS && (moduleOf(target) !== moduleOf(file) || isHost(target)))
@@ -149,7 +149,7 @@ test("hosts: the registration file loads each host lazily, never with a static i
 });
 
 test("hosts: modules/app-shell/ui/workspace-app.tsx imports the registration statically", () => {
-  const imports = (scanImports(read("modules/app-shell/ui/workspace-app.tsx")) as { spec: string | null; kind: string; via: string }[]).filter(
+  const imports = z.array(z.looseObject({ spec: z.string().nullable(), kind: z.string(), via: z.string() })).parse(scanImports(read("modules/app-shell/ui/workspace-app.tsx"))).filter(
     (i) => i.spec !== null && resolveSpec(set, "modules/app-shell/ui/workspace-app.tsx", i.spec) === REGISTRATION,
   );
   assert.deepEqual(

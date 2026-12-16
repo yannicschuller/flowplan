@@ -162,7 +162,9 @@ test("an item's onSelect runs and the menu closes; preventDefault() in onSelect 
   await click(item("Umbenennen"));
   assert.equal(selected.length, 1);
   assert.equal(selected[0].type, "menu.itemSelect");
-  assert.equal((selected[0].target as HTMLElement).textContent, "Umbenennen", "dispatched on the item");
+  const selectedItem = selected[0].target;
+  assert.ok(selectedItem instanceof HTMLElement);
+  assert.equal(selectedItem.textContent, "Umbenennen", "dispatched on the item");
   assert.ok(menu(), "kept open");
   keep = false;
   await click(item("Umbenennen"));

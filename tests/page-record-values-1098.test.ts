@@ -4,6 +4,9 @@
 // converted where the types fit, and what does not fit stays as a list
 // "Weitere Eigenschaften" at the top of the record's text. Record → page →
 // back into the same database restores the values exactly.
+import { field } from "../modules/databases/database-schema";
+import { parsedJson } from "../modules/shared/json-value";
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -34,15 +37,15 @@ const anna = await person("Anna Berg"),
 const wid = await createWorkspace(anna.id, "Values");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const sid = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async <Input extends object>(user: Identity, b: Input) => (await command(user, { workspaceId: wid, ...b })) as Record<string, JsonValue | undefined>;
+const act = async <Input extends object>(user: Identity, b: Input) => z.record(z.string(), parsedJson.optional()).parse(await command(user, { workspaceId: wid, ...b }));
 const database = async (title: string, fields: Field[]) => {
   const db = String((await act(anna, { action: "page.create", spaceId: sid, title, kind: "database", databaseKind: "empty" })).id);
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), db);
   return db;
 };
-const fieldsOf = async (db: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields) as Field[];
+const fieldsOf = async (db: string) => z.array(field).parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields));
 const row = async (rid: string) => (await one<{ cells: string; content: string }>("SELECT cells,content FROM rows WHERE id=?", rid))!;
-const cellsOf = async (rid: string) => JSON.parse((await row(rid)).cells) as Record<string, JsonValue>;
+const cellsOf = async (rid: string) => z.record(z.string(), parsedJson).parse(JSON.parse((await row(rid)).cells));
 const docOf = async (rid: string) => (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rid))!.html;
 const ctx = (over: Partial<import("../modules/databases/page-record-values").ValueContext> = {}): import("../modules/databases/page-record-values").ValueContext => ({
   members: [
@@ -236,7 +239,7 @@ test("round trip: record → page → back into the same database restores the v
   assert.match(pageHtml, /<strong>Status:<\/strong> Shipped/);
 
   // The preview names every value as coming along.
-  const plan = (await act(anna, { action: "pages.toRecordsPlan", pageIds: [page], databaseId: orders })) as { properties: { matched: { name: string }[]; unmatched: { name: string }[] } };
+  const plan = z.looseObject({ properties: z.looseObject({ matched: z.array(z.looseObject({ name: z.string() })), unmatched: z.array(z.looseObject({ name: z.string() })) }) }).parse(await act(anna, { action: "pages.toRecordsPlan", pageIds: [page], databaseId: orders }));
   assert.deepEqual(plan.properties.unmatched, []);
   assert.equal(plan.properties.matched.length, 12);
 
@@ -275,13 +278,11 @@ test("a page with properties: what fits comes along, the rest stays as „Weiter
   const b = await page("Plan trip", { [prio]: "High", [est]: "soon" });
 
   // Ben edits but may not write "Approved" (owners only).
-  const plan = (await act(ben, { action: "pages.toRecordsPlan", pageIds: [a, b], databaseId: db })) as {
-    properties: { matched: { name: string; field: string }[]; unmatched: { name: string }[] };
-  };
+  const plan = z.looseObject({ properties: z.looseObject({ matched: z.array(z.looseObject({ name: z.string(), field: z.string() })), unmatched: z.array(z.looseObject({ name: z.string() })) }) }).parse(await act(ben, { action: "pages.toRecordsPlan", pageIds: [a, b], databaseId: db }));
   assert.deepEqual(plan.properties.matched.map((m) => m.name).sort(), ["Done", "Estimate", "Owner", "priority"]);
   assert.deepEqual(plan.properties.unmatched.map((u) => u.name).sort(), ["Approved", "Colour"]);
 
-  const moved = (await act(ben, { action: "pages.toRecords", pageIds: [a, b], databaseId: db })) as { records: { pageId: string; rowId: string }[] };
+  const moved = z.looseObject({ records: z.array(z.looseObject({ pageId: z.string(), rowId: z.string() })) }).parse(await act(ben, { action: "pages.toRecords", pageIds: [a, b], databaseId: db }));
   const [ra, rb] = [a, b].map((p) => moved.records.find((r) => r.pageId === p)!.rowId);
   const cells = await cellsOf(ra);
   assert.equal(cells.prio, "Low");

@@ -1,3 +1,4 @@
+import { createdResult } from "./helpers/created-result";
 // #1112: the sidebar's "Meine Aufgaben" count used the server's day, and its
 // tooltip did not say what it counted. Now "today" is the person's day –
 // the browser's time zone from the cookie `flowplan-zone` (modules/shared/person-day.ts)
@@ -67,13 +68,13 @@ test("the tooltip names both parts, singular and plural, without a zero part", (
 const person = async (name: string) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 };
 const anna = await person("Anna");
 const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
-const act = async <Input extends { action: string }>(input: Input, as = anna) => (await command(as, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input, as = anna) => command(as, input);
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const mention = `<span data-mention="${ben.id}" class="mention">@Ben</span>`;
 const item = (text: string, due: string) => `<li data-type="taskItem" data-checked="false" data-due="${due}"><p>${text} ${mention}</p></li>`;
@@ -86,7 +87,7 @@ await act({
   content: `<ul data-type="taskList">${[item("Twelfth", "2026-12-12"), item("Thirteenth", "2026-12-13"), item("Fourteenth", "2026-12-14"), item("Fifteenth", "2026-12-15")].join("")}</ul>`,
 });
 // Records of a task database given to Ben: one overdue, one due on the 14th.
-const tasks = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tasks", databaseKind: "empty" })).id;
+const tasks = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tasks", databaseKind: "empty" })).id;
 await act({
   action: "database.update",
   pageId: tasks,

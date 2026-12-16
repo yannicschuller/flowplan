@@ -3,6 +3,7 @@
 // belongs to – while people are in the call, only for those who may see the
 // meeting; and the person's calls on their other devices (GET
 // /api/calls/mine, modules/calls/store.ts myCalls) hold only their own calls.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -42,7 +43,7 @@ await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["calls", "schedulin
 // A meeting (UTC) that began `ago` ms before now and lasted 30 minutes.
 async function pastMeeting(title: string, ago: number) {
   const start = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 16);
-  const m = (await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, start, timeZone: "UTC", duration: 30, members: [ben.id] })) as { id: string };
+  const m = createdResult(await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, start, timeZone: "UTC", duration: 30, members: [ben.id] }));
   const startsAt = Math.floor((Date.now() - ago) / MIN) * MIN;
   await run("UPDATE sched_meetings SET start_local=?,starts_at=?,ends_at=? WHERE id=?", new Date(startsAt).toISOString().slice(0, 16), startsAt, startsAt + 30 * MIN, m.id);
   return { id: m.id, startsAt };
@@ -104,7 +105,7 @@ test("a series' running call marks only the occurrence it belongs to", async () 
 
 test("the calls on other devices are only the person's own, in contexts they still may see", async () => {
   const m = await pastMeeting("Standup", 10 * MIN);
-  const page = ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Board", kind: "whiteboard" })) as { id: string }).id;
+  const page = createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Board", kind: "whiteboard" })).id;
   const mc = id(),
     bc = id(),
     pc = id();
@@ -133,7 +134,7 @@ test("the calls on other devices are only the person's own, in contexts they sti
   await run("UPDATE sched_attendees SET response='declined' WHERE meeting_id=? AND user_id=?", m.id, ben.id);
   assert.deepEqual(await store.myCalls(ben, wid), []);
   // A token never gets any, nor a workspace guest; an unknown workspace: nothing.
-  assert.deepEqual(await store.myCalls({ ...mara, apiScope: "read" } as Identity, wid), []);
+  assert.deepEqual(await store.myCalls({ ...mara, apiScope: "read" } satisfies Identity, wid), []);
   assert.deepEqual(await store.myCalls(mara, id()), []);
   await store.leaveCall(mara, pageCall.id, pc);
   await store.leaveCall(mara, meetingCall.id, mc);

@@ -6,6 +6,8 @@
 // API's query) and its 24-hour cache, the switch. The providers are local
 // mocks (tests/image-providers.test-utils.ts, tests/pexels.test-utils.ts), never the
 // network.
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -41,7 +43,7 @@ const admin = await user("admin", { isAdmin: true }),
 const wid = await createWorkspace(owner.id, "Covers"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const pageId = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Mountain trip", kind: "document" }) as { id: string }).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Mountain trip", kind: "document" })).id;
 const PIXABAY_KEY = "12345678-0123456789abcdef0123456789ab";
 const PEXELS_KEY = "pexelsTestKey0123456789abcdefABCDEF0123456789";
 const mock = providersMock();
@@ -56,8 +58,8 @@ const status = async <Result>(fn: () => Promise<Result>) => {
     await fn();
     return 200;
   } catch (error) {
-    if ((error as Error).name === "ZodError") return 400;
-    return (error as { status?: number }).status ?? 500;
+    if (z.instanceof(Error).parse(error).name === "ZodError") return 400;
+    return z.looseObject({ status: z.number().optional() }).parse(error).status ?? 500;
   }
 };
 const src = (thumbnail: string) => new URL(thumbnail, "http://x").searchParams.get("src")!;
@@ -146,7 +148,7 @@ test("Openverse import: the original from an allowed host, with title, creator a
   assert.equal(credit?.title, "Work 1");
   // The cover carries the credit; the line names title, creator and licence.
   await command(owner, { action: "page.update", pageId, patch: { cover: result.url } });
-  const data = (await pageData(owner, pageId)) as { images: { id: string; credit?: unknown }[] };
+  const data = z.looseObject({ images: z.array(z.looseObject({ id: z.string(), credit: z.unknown().optional() })) }).parse(await pageData(owner, pageId));
   assert.deepEqual(data.images.find((i) => i.id === result.id)?.credit, credit);
   const en = (_de: string, english: string) => english.split("||")[0];
   assert.deepEqual(creditPieces(credit!, en), [
@@ -290,7 +292,7 @@ test("Pixabay: chosen without a key it is off; with the administrator's key, sea
   assert.equal(await status(() => command(owner, { action: "admin.imageLibrary", keyFor: "pixabay", apiKey: PIXABAY_KEY })), 403);
   assert.equal(await status(() => command(admin, { action: "admin.imageLibrary", keyFor: "pixabay", apiKey: "bad key&x=1" })), 400);
   assert.equal(await status(() => command(admin, { action: "admin.imageLibrary", keyFor: "unsplash", apiKey: PIXABAY_KEY })), 400);
-  const view = (await command(admin, { action: "admin.imageLibrary", keyFor: "pixabay", apiKey: PIXABAY_KEY })) as { keys: Record<string, { source: string; hint: string }>; provider: string };
+  const view = z.looseObject({ keys: z.record(z.string(), z.looseObject({ source: z.string().nullable(), hint: z.string().nullable() })), provider: z.string() }).parse(await command(admin, { action: "admin.imageLibrary", keyFor: "pixabay", apiKey: PIXABAY_KEY }));
   assert.equal(view.keys.pixabay.source, "stored");
   assert.equal(view.keys.pixabay.hint, PIXABAY_KEY.slice(-4));
   assert.equal(view.keys.pexels.source, null, "the Pexels key is untouched");
@@ -374,9 +376,9 @@ test("Pixabay: a refused key is said as such; allow-list of hosts and patterns",
   lib.clearImageLibraryCache();
   mock.state.pixabayKey = "another-key-0000000000";
   const error = await lib.searchLibrary(owner, { pageId, q: "refused" }).catch((e: Error & { status: number }) => e);
-  assert.equal((error as { status: number }).status, 502);
-  assert.match((error as Error).message, /Pixabay hat den API-Schlüssel abgelehnt/);
-  assert.ok(!(error as Error).message.includes(PIXABAY_KEY));
+  assert.equal(z.looseObject({ status: z.number() }).parse(error).status, 502);
+  assert.match(z.instanceof(Error).parse(error).message, /Pixabay hat den API-Schlüssel abgelehnt/);
+  assert.ok(!z.instanceof(Error).parse(error).message.includes(PIXABAY_KEY));
   mock.state.pixabayKey = PIXABAY_KEY;
   for (const url of ["https://pixabay.com/api/?key=x&q=y", "https://pixabay.com/get/g123abc_640.jpg", "https://cdn.pixabay.com/photo/2013/10/15/09/12/flower-195893_150.jpg"])
     assert.equal(lib.allowedLibraryUrl("pixabay", url), true, url);

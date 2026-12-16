@@ -3,6 +3,7 @@
 // heading's link symbol (invisible until hovered) or other widgets at the
 // end of the text stand – and not at all while the text it points into has
 // not arrived yet.
+import { cursorSchema } from "../modules/document-model/cursor-protocol";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -38,10 +39,10 @@ type Peers = Peer[];
 async function editorOf(doc: Y.Doc) {
   const { Editor } = await import("@tiptap/core");
   const Collaboration = (await import("@tiptap/extension-collaboration")).default;
-  const shown = { peers: [] as Peers };
+  let shown: Peers = [];
   const Carets = Extension.create({
     name: "testCarets",
-    addProseMirrorPlugins: () => [new Plugin({ props: { decorations: (state) => decorations(state, shown.peers) } })],
+    addProseMirrorPlugins: () => [new Plugin({ props: { decorations: (state) => decorations(state, shown) } })],
   });
   const element = document.createElement("div");
   document.body.appendChild(element);
@@ -50,7 +51,7 @@ async function editorOf(doc: Y.Doc) {
     extensions: [...documentExtensions, HeadingLinks, Collaboration.configure({ document: doc }), Carets],
   });
   const show = (peers: Peers) => {
-    shown.peers = peers;
+    shown = peers;
     editor.view.dispatch(editor.state.tr.setMeta("testCarets", true));
   };
   return { editor, show };
@@ -59,7 +60,7 @@ async function editorOf(doc: Y.Doc) {
 function cursorOf(editor: Awaited<ReturnType<typeof editorOf>>["editor"]) {
   const sync = ySyncPluginKey.getState(editor.state)!;
   const at = (pos: number) => Y.relativePositionToJSON(absolutePositionToRelativePosition(pos, sync.type, sync.binding.mapping));
-  return { anchor: at(editor.state.selection.anchor), head: at(editor.state.selection.head) } as Peer["cursor"];
+  return cursorSchema.parse({ anchor: at(editor.state.selection.anchor), head: at(editor.state.selection.head) });
 }
 const peerOf = (cursor: Peer["cursor"]): Peer => ({
   id: "p1",

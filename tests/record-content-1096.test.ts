@@ -6,6 +6,8 @@
 // cell, only of the records the reader sees (modules/api/row-window.ts,
 // modules/databases/content-column.ts); the table marks records with content from their
 // preview (modules/databases/content-mark.ts, view.contentMark).
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -31,7 +33,7 @@ const { openApiDocument } = await import("../modules/api/openapi");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 }
 const ana = await person("Ana"),
   ben = await person("Ben");
@@ -39,7 +41,7 @@ const wid = await createWorkspace(ana.id, "Inhalt");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(ana, wid)).spaces[0].id;
 async function db(fields: Field[]) {
-  const pageId = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bestellungen", kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bestellungen", kind: "database" })).id;
   const d = await database(pageId);
   await command(ana, { action: "database.update", pageId, version: d.version, views: d.views, fields });
   return pageId;
@@ -108,13 +110,13 @@ test("the content's HTML: Markdown converted, plain text a paragraph per line", 
 
 test("rows.import writes the records' content as collaborative documents", async () => {
   const pageId = await db(fields);
-  const result = (await command(ana, {
+  const result = z.looseObject({ imported: z.number() }).parse(await command(ana, {
     action: "rows.import",
     pageId,
     rows: [{ title: "Plain" }, { title: "Markdown" }, { title: "Leer" }, { title: "Dokument" }],
     contents: ["Zeile 1\nZeile 2", "# Kopf\n\n- Punkt", null, "ignoriert"],
     documents: [null, null, null, "<p>Aus HTML</p>"],
-  })) as { imported: number };
+  }));
   assert.equal(result.imported, 4);
   const byTitle = new Map((await rows(pageId)).map((r) => [String(r.cells.title), r]));
   assert.equal(await docOf(byTitle.get("Plain")!.id), "<p>Zeile 1</p><p>Zeile 2</p>");

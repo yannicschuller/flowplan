@@ -5,6 +5,7 @@
 // path of #1093 – as the person who activated it, with their rights; a
 // ticket without a requester address, or whose address never wrote in, is
 // skipped with a warning; without replies on the step fails.
+import { z } from "zod";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -30,7 +31,7 @@ const { REPLY_UNKNOWN } = await import("../modules/capture/requester-mail");
 
 const sent: { to: string; subject: string; text: string; replyTo?: string }[] = [];
 setMailSender(async (m) => {
-  sent.push(m as (typeof sent)[number]);
+  sent.push(z.object({ to: z.string(), subject: z.string(), text: z.string(), replyTo: z.string().optional() }).parse(m));
 });
 after(() => {
   setMailSender(undefined);
@@ -47,7 +48,7 @@ const flush = async () => {
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
-  return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } as Identity;
+  return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } satisfies Identity;
 }
 const owner = await user("Olga Owner"),
   reader = await user("Rita Reader");
@@ -60,7 +61,7 @@ const { id: start } = await withContentLocale("de", () => act({ action: "page.cr
 const tickets = (await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND kind='database' ORDER BY position", start))!.id;
 const flow = (await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND kind='workflow'", start))!.id;
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
-const ticket = async (cells: Record<string, JsonValue>) => (await act({ action: "row.create", pageId: tickets, cells: { status: "Neu", ...cells } })).id as string;
+const ticket = async (cells: Record<string, JsonValue>) => z.string().parse((await act({ action: "row.create", pageId: tickets, cells: { status: "Neu", ...cells } })).id);
 const setStatus = async (rid: string, status: string) => await act({ action: "row.update", pageId: tickets, rowId: rid, version: await version(rid), cells: { status } });
 const runs = async () => await all<{ status: string; error: string | null }>("SELECT status,error FROM workflow_runs WHERE page_id=? ORDER BY created_at,seq", flow);
 const replies = async (rid: string) => await all<{ body: string; kind: string; author_id: string }>("SELECT body,kind,author_id FROM comments WHERE row_id=? AND kind='external_reply'", rid);
@@ -79,7 +80,7 @@ test("the node: settings, check and catalogue", async () => {
     pageId: page,
     graph: { nodes: [node("n_manual1", "trigger.manual", { inputs: [] }), node("n_reply01", "action.record.reply", { message: " " })], edges: [{ id: "e_1", from: { node: "n_manual1", port: "out" }, to: { node: "n_reply01", port: "in" } }] },
   });
-  const codes = (saved.issues as { code: string }[]).map((i) => i.code);
+  const codes = z.array(z.looseObject({ code: z.string() })).parse(saved.issues).map((i) => i.code);
   assert.ok(codes.includes("no_reply_text"), codes.join());
   assert.ok(codes.includes("no_record_trigger"), codes.join());
 });

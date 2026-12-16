@@ -77,7 +77,7 @@ test("the tab views carry numbers and states – no e-mail addresses, sessions o
 
 test("the route: ?view= picks a tab, without it the whole dashboard", () => {
   const route = readFileSync(join(import.meta.dirname, "../app/api/admin/monitoring/handler.ts"), "utf8");
-  assert.match(route, /MONITORING_VIEWS\.includes\(view/);
+  assert.match(route, /const tab = MONITORING_VIEWS\.find\(\(name\) => name === view\)/);
   assert.match(route, /monitoringViewFor\(user, tab/);
   assert.match(route, /monitoringOverview\(Date\.now\(\), range, update\)/);
 });

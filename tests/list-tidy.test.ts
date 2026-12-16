@@ -26,10 +26,10 @@ test("Backspace in an empty task after another deletes it and moves the caret to
   // Caret inside the empty paragraph: ul(0) li(1) p(2) "Erste"(3-8) /p(8) /li(9) li(10) p(11) caret 12
   s = s.apply(s.tr.setSelection(TextSelection.create(s.doc, 12)));
   assert.equal(s.selection.$from.parent.content.size, 0);
-  let next: EditorState | null = null;
-  assert.equal(deleteEmptyItemBackward(s, (tr) => (next = s.apply(tr))), true);
-  assert.ok(next);
-  const after = next as EditorState;
+  const changes: EditorState[] = [];
+  assert.equal(deleteEmptyItemBackward(s, (tr) => changes.push(s.apply(tr))), true);
+  const [after] = changes;
+  assert.ok(after);
   assert.deepEqual(texts(after.doc), ["taskList:ErsteDritte"]);
   assert.equal(after.doc.firstChild?.childCount, 2, "the empty task is gone, the list is still one list");
   assert.equal(after.selection.$from.parent.textContent, "Erste");

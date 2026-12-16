@@ -4,6 +4,7 @@
 // and anything else from @radix-ui that gets in – a new package, a new
 // dialog file – fails here, to be mapped or rewritten by hand
 // (.claude/skills/sync-upstream/reference.md, "Conflict recipes").
+import { z } from "zod";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -32,8 +33,9 @@ test("no source file imports @radix-ui", () => {
 });
 
 test("package.json depends on no @radix-ui package", () => {
-  const pkg = JSON.parse(readFileSync("package.json", "utf8")) as Record<string, Record<string, string> | undefined>;
-  const deps = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"].flatMap((k) => Object.keys(pkg[k] ?? {}));
+  const packages = z.record(z.string(), z.string()).optional();
+  const pkg = z.object({ dependencies: packages, devDependencies: packages, optionalDependencies: packages, peerDependencies: packages }).parse(JSON.parse(readFileSync("package.json", "utf8")));
+  const deps = Object.values(pkg).flatMap((group) => Object.keys(group ?? {}));
   assert.deepEqual(
     deps.filter((d) => d.startsWith("@radix-ui/")),
     [],

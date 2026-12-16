@@ -39,7 +39,7 @@ test("instance display zone changes instant displays in the browser and resets t
     const pad = (value: number) => String(value).padStart(2, "0");
     assert.equal(displayDateTime(at), `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())} ${pad(local.getHours())}:${pad(local.getMinutes())}`);
   } finally {
-    if (previousWindow === undefined) delete (globalThis as { window?: Window }).window;
+    if (previousWindow === undefined) Reflect.deleteProperty(globalThis, "window");
     else Object.defineProperty(globalThis, "window", { configurable: true, value: previousWindow });
   }
 });

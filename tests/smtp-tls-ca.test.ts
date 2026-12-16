@@ -3,6 +3,7 @@
 // where the CA goes); with SMTP_TLS_CA – file path or PEM text – it
 // connects. (Switching verification off and SMTP_TLS_SERVERNAME:
 // tests/tls-trust.test.ts.)
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -78,7 +79,7 @@ test("an SMTP server with a private CA: refused without SMTP_TLS_CA, connected w
   assert.match(tlsCaOf(process.env.SMTP_TLS_CA)!, /^-----BEGIN CERTIFICATE-----\n/);
   assert.equal(await verify(), true);
   // The public CAs stay trusted next to the own one.
-  const tls = smtpOptions(mailConfig()!).tls as { ca: string[] };
+  const tls = z.looseObject({ ca: z.array(z.string()) }).parse(smtpOptions(mailConfig()!).tls);
   assert.ok(tls.ca.length > 1);
 });
 

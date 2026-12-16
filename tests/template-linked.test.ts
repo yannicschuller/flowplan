@@ -188,7 +188,7 @@ test("Service-Desk: a small ticket system – numbers, done statuses, requester 
   const flow = (await one<{ id: string; title: string; kind: string }>("SELECT id,title,kind FROM pages WHERE parent_id=? AND kind='workflow'", made.start))!;
   assert.equal(flow.title, "Bei Gelöst: Antwort an Anfragende");
   assert.ok(made.html.includes(`/#page=${flow.id}`), "the start page links to the workflow");
-  const state = (await workflowState(ana, flow.id)) as { status: string };
+  const state = z.looseObject({ status: z.string() }).parse(await workflowState(ana, flow.id));
   assert.equal(state.status, "draft");
   const graph = await draftOf((await one("SELECT * FROM pages WHERE id=?", flow.id))!);
   assert.deepEqual(graph.nodes.map((n) => n.type), ["trigger.record.changed", "action.record.reply"]);

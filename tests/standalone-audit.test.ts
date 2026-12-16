@@ -29,6 +29,7 @@
 // needing a contacts database and a live directory. No exact list of
 // registered listeners is asserted, so unrelated listeners may come
 // and go freely.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -87,12 +88,12 @@ function runStandaloneChild({ target, action }: (typeof CASES)[number]): Standal
         maxBuffer: 1 << 20,
       });
     } catch (error) {
-      const failed = error as { stdout?: string; stderr?: string; status?: number | null };
+      const failed = z.looseObject({ stdout: z.string().optional(), stderr: z.string().optional(), status: z.number().nullable().optional() }).parse(error);
       throw new Error(`standalone child for ${target} failed (status ${failed.status})\n${failed.stdout ?? ""}\n${failed.stderr ?? ""}`, { cause: error });
     }
     const line = out.split("\n").find((l) => l.startsWith("standalone-audit "));
     assert.ok(line, `no result line for ${target}\n${out}`);
-    const result = JSON.parse(line.slice("standalone-audit ".length)) as StandaloneResult;
+    const result = z.looseObject({ target: z.string(), action: z.string(), baseline: z.number(), mapped: z.number(), rejected: z.boolean() }).parse(JSON.parse(line.slice("standalone-audit ".length)));
     assert.equal(result.target, target);
     assert.equal(result.action, action);
     return result;

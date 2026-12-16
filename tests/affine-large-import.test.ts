@@ -1,6 +1,7 @@
 // Large AFFiNE imports (#163): bounded memory, the import as a background
 // job the page asks for, a re-import after the pages were deleted, and a
 // clear refusal instead of running out of memory.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -23,7 +24,7 @@ const { enterContentLocale } = await import("../modules/platform/content-locale"
 enterContentLocale("de");
 
 setFlagsFromString("--expose-gc");
-const gc = runInNewContext("gc") as () => void;
+const gc = z.function().parse(runInNewContext("gc"));
 const MB = 1024 * 1024;
 
 test("HTML to the editor's state keeps nothing per page while one task runs (#163)", () => {
@@ -42,7 +43,7 @@ test("HTML to the editor's state keeps nothing per page while one task runs (#16
   const grown = (process.memoryUsage().heapUsed - base) / MB;
   assert.ok(grown < 30, `heap grew by ${grown.toFixed(1)} MB for 300 pages`);
   // The same document as @tiptap/html/server gives.
-  const json = htmlJson(html) as { content: { type: string }[] };
+  const json = z.looseObject({ content: z.array(z.looseObject({ type: z.string() })) }).parse(htmlJson(html));
   assert.deepEqual([...new Set(json.content.map((n) => n.type))].sort(), ["image", "paragraph", "table"]);
   assert.match(jsonHtml(json), /<figure[^>]*><img[^>]*src="\/api\/files\/x"/);
 });
@@ -122,7 +123,7 @@ test("a background job answers with its progress, result or error – only to th
   await ran;
   const failed = await jobOutcome(owner, failing);
   assert.equal(failed?.status, "failed");
-  assert.equal(((failed as { error: Error }).error).message, "Die AFFiNE-Datei kann nicht gelesen werden.");
+  assert.equal((z.looseObject({ error: z.instanceof(Error) }).parse(failed).error).message, "Die AFFiNE-Datei kann nicht gelesen werden.");
   assert.equal(await jobOutcome(owner, id()), null, "unknown (e.g. after a restart)");
 });
 

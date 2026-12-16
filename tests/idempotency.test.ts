@@ -52,7 +52,7 @@ const commandRoute = I.withIdempotency(
       const text = await req.text();
       return Response.json(await command(user, JSON.parse(text), false, I.idempotencyHook()));
     } catch (e) {
-      return Response.json({ error: (e as Error).message }, { status: e instanceof HttpError ? e.status : 500 });
+      return Response.json({ error: z.instanceof(Error).parse(e).message }, { status: e instanceof HttpError ? e.status : 500 });
     }
   },
   { atomic: () => true },
@@ -366,11 +366,9 @@ test("OpenAPI: every operation that takes the key documents the header, 409/422 
     responses: z.record(z.string(), z.object({ headers: z.object({ "Idempotent-Replayed": z.unknown().optional() }).optional() })),
   });
   const paths = z.record(z.string(), z.record(z.string(), operation));
-  const hasPaths = (doc: ReturnType<typeof openApiDocument>): doc is { paths: z.infer<typeof paths> } => paths.safeParse(doc.paths).success;
-  const doc = openApiDocument();
-  assert.ok(hasPaths(doc));
+  const operations = paths.parse(openApiDocument().paths);
   const found = new Set<string>();
-  for (const item of Object.values(doc.paths))
+  for (const item of Object.values(operations))
     for (const op of Object.values(item)) {
       if (!idempotentOperations.has(op.operationId)) {
         assert.ok(!op["x-idempotent"], op.operationId);

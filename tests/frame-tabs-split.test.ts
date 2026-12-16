@@ -33,7 +33,10 @@ const C = "page=00000000-0000-4000-8000-00000000000c";
 const D = "page=00000000-0000-4000-8000-00000000000d";
 const E = "page=00000000-0000-4000-8000-00000000000e";
 const places = (layout: Layout, frame = 0) => layout.frames[frame].tabs.map(placeOf);
-const node = (tree: SplitTree) => tree as Exclude<SplitTree, number>;
+const node = (tree: SplitTree) => {
+  assert.ok(tree instanceof Object);
+  return tree;
+};
 
 // Two frames side by side, the right one with two tabs.
 function twoFrames() {

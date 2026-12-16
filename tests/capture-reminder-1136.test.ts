@@ -4,6 +4,8 @@
 // "Reminder (Start)" in the record's properties sets (modules/databases/date-reminders.ts).
 // An offset that menu lacks stays an ordinary reminder of the record; the
 // priority shorthand ("!!", "!1", "!high") stays the priority.
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -34,7 +36,7 @@ const TOMORROW = (() => {
   return d.toISOString().slice(0, 10);
 })();
 async function makeDatabase(title: string, fields: Field[]) {
-  const pageId = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })) as { id: string }).id;
+  const pageId = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;
   const current = await database(pageId);
   await command(O, { action: "database.update", pageId, version: current.version, fields, views: current.views });
   return pageId;
@@ -54,7 +56,7 @@ const prio = await makeDatabase("Prio", [
 ]);
 const preview = (body: Record<string, unknown>) => en(() => D.capturePreview(O, { today: TODAY, locale: "en", ...body }));
 const save = (body: Record<string, unknown>) => en(() => D.desktopCaptureSave(O, { today: TODAY, timeZone: "Europe/Berlin", locale: "en", dueToday: false, ...body }));
-const cells = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const cells = async (rowId: string) => z.record(z.string(), z.unknown()).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
 const pageReminders = (pageId: string) => all<{ row_id: string }>("SELECT row_id FROM page_reminders WHERE page_id=?", pageId);
 
 test("preview into a database without \"As a task\": the \"!\" is a reminder chip of the start property", async () => {

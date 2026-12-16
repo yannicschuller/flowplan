@@ -3,6 +3,8 @@
 // update_page reads the same, so a read → write round trip keeps every
 // mark – the same HTML, not 55 highlights turned into 99 without colour.
 // Only palette names and "#rrggbb" give a colour; anything else is text.
+import { createdResult } from "./helpers/created-result";
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -44,7 +46,7 @@ async function read(user: Identity, pageId: string) {
   const answer = await call(user, "read_page", { pageId });
   assert.equal(answer.error, false, answer.text);
   const body = /<<<FLOWPLAN-CONTENT-\w+\n([\s\S]*)\nFLOWPLAN-CONTENT-\w+>>>/.exec(answer.parts[0])![1];
-  return { markdown: body.replace(/^# [^\n]*\n\n/, ""), ...(JSON.parse(answer.parts[1]) as { revision: string }) };
+  return { markdown: body.replace(/^# [^\n]*\n\n/, ""), ...z.looseObject({ revision: z.string() }).parse(JSON.parse(answer.parts[1])) };
 }
 const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 const marks = (text: string) => [...text.matchAll(/<mark\b([^>]*)>/g)].map((m) => /background-color:\s*(#[0-9a-f]{6})/i.exec(m[1])?.[1] ?? "plain");
@@ -53,9 +55,9 @@ const tally = (list: string[]) => Object.fromEntries([...new Set(list)].sort().m
 const ana = await person("Ana");
 const wid = await createWorkspace(ana.id, "Team");
 const team = (await bootstrap(ana, wid)).spaces[0].id;
-const { token } = (await command(ana, { action: "token.create", name: "MCP", scope: "write" })) as { token: string };
+const { token } = z.looseObject({ token: z.string() }).parse(await command(ana, { action: "token.create", name: "MCP", scope: "write" }));
 const mcp = (await identityFromApiToken(`Bearer ${token}`))!;
-const page = async (title: string) => ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: team, title, kind: "document" })) as { id: string }).id;
+const page = async (title: string) => createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: team, title, kind: "document" })).id;
 const sync = async (pageId: string, body: string) => {
   const generation = String((await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!.generation);
   await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);

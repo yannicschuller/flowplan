@@ -26,12 +26,11 @@ const de = localeTag("de"),
   en = localeTag("en"),
   us = localeTag("en-US");
 // An app's bridge in the page (flowplan-app's window.FlowplanApp.hours24).
-const g = globalThis as { window?: unknown };
 const inApp = (hours24: z.JSONType | undefined) => {
-  g.window = { FlowplanApp: { platform: "android", version: "1.3.0", hours24 } };
+  Object.assign(globalThis, { window: { FlowplanApp: { platform: "android", version: "1.3.0", hours24 } } });
 };
 afterEach(() => {
-  delete g.window;
+  Reflect.deleteProperty(globalThis, "window");
   clock.setClockPrefLocal("auto");
 });
 const noMeridiem = (text: string) => assert.doesNotMatch(text, /AM|PM/i, text);
@@ -68,7 +67,7 @@ test("24-hour display ignores legacy choices, device settings and locale", () =>
   }
   inApp("yes");
   assert.equal(clock.deviceHours24(), null, "only a boolean counts");
-  g.window = { FlowplanDesktop: { hours24: false } };
+  Object.assign(globalThis, { window: { FlowplanDesktop: { hours24: false } } });
   assert.equal(clock.deviceHours24(), false);
   assert.equal(clock.formatTimeOfDay(evening, us), "21:05");
 });
@@ -138,7 +137,7 @@ test("each person saves their choice; it comes with the bootstrap on every devic
 // English to Intl), and "Automatic" in a browser took the language's clock
 // even where the browser names a region with 24 hours (en-DK, en-GB).
 const browser = (languages: string[], language?: string) => {
-  g.window = { navigator: { languages, language } };
+  Object.assign(globalThis, { window: { navigator: { languages, language } } });
 };
 
 test("the clock that applies is always 24 hours, whatever the choice, device or browser", () => {
@@ -171,12 +170,12 @@ test("a browser's region is read, but times of day stay HH:mm", () => {
   browser(["de-DE"], "de-DE");
   assert.equal(clock.browserHours24(en), null);
   assert.equal(clock.formatTimeOfDay(evening, us), "21:05");
-  g.window = { navigator: { languages: ["en-GB"] }, FlowplanApp: { hours24: false } };
+  Object.assign(globalThis, { window: { navigator: { languages: ["en-GB"] }, FlowplanApp: { hours24: false } } });
   assert.equal(clock.formatTimeOfDay(evening, us), "21:05", "an app's 12-hour setting");
   clock.setClockPrefLocal("12");
   assert.equal(clock.formatTimeOfDay(evening, us), "21:05", "a stored 12-hour choice");
   clock.setClockPrefLocal("auto");
-  delete g.window;
+  Reflect.deleteProperty(globalThis, "window");
 });
 
 test("no AM/PM and no 12-hour text, in any language, choice, device or browser", () => {
@@ -187,7 +186,7 @@ test("no AM/PM and no 12-hour text, in any language, choice, device or browser",
     for (const device of [undefined, true, false])
       for (const languages of browsers)
         for (const tag of tags) {
-          g.window = { ...(!!languages && { navigator: { languages } }), ...(device !== undefined && { FlowplanApp: { hours24: device } }) };
+          Object.assign(globalThis, { window: { ...(!!languages && { navigator: { languages } }), ...(device !== undefined && { FlowplanApp: { hours24: device } }) } });
           clock.setClockPrefLocal(choice);
           const where = `${choice} ${device} ${languages} ${tag}`;
           for (const at of [morning, morningish]) {
@@ -197,7 +196,7 @@ test("no AM/PM and no 12-hour text, in any language, choice, device or browser",
             assert.doesNotMatch(chip, /AM|PM|上午|下午/i, where);
           }
         }
-  delete g.window;
+  Reflect.deleteProperty(globalThis, "window");
   clock.setClockPrefLocal("auto");
   assert.deepEqual(clock.clockOptions({ hour: "2-digit", minute: "2-digit" }, us), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 });

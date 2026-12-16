@@ -5,6 +5,7 @@
 // timer per person, only for people who may change the record and the time
 // property – and GET /api/time-entries/running tells the buttons where my
 // timer runs.
+import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rejectionStatus } from "./helpers/rejection";
@@ -12,7 +13,6 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, View } from "../modules/shared/types";
-import type { JsonValue } from "../modules/shared/json-value";
 import { z } from "zod";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-view-timer-"));
 const { run, id, one } = await import("../modules/platform/db");
@@ -27,14 +27,13 @@ async function account(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-type Result = Record<string, JsonValue | undefined> & { id: string };
 const owner = await account("Olga"),
   editor = await account("Eddi"),
   viewer = await account("Vera");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async <Input extends { action: string }>(input: Input, as = owner) => (await api.command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => api.command(as, input);
 const status = async <Result>(fn: () => Result) => {
   try {
     await fn();
@@ -43,8 +42,8 @@ const status = async <Result>(fn: () => Result) => {
     return rejectionStatus(e) ?? "Missing rejection status";
   }
 };
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const db = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Aufgaben", kind: "database", databaseKind: "empty" })).id;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Aufgaben", kind: "database", databaseKind: "empty" })).id;
 const d = await api.database(db);
 const fields: Field[] = [
   ...d.fields,
@@ -57,8 +56,8 @@ const views: View[] = [
   { id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] },
 ];
 await act({ action: "database.update", pageId: db, version: d.version, views, fields });
-const a = (await act({ action: "row.create", pageId: db, cells: { [d.fields[0].id]: "A" } })).id;
-const b = (await act({ action: "row.create", pageId: db, cells: { [d.fields[0].id]: "B" } })).id;
+const a = createdResult(await act({ action: "row.create", pageId: db, cells: { [d.fields[0].id]: "A" } })).id;
+const b = createdResult(await act({ action: "row.create", pageId: db, cells: { [d.fields[0].id]: "B" } })).id;
 
 test("the view setting is kept with the view and checked", async () => {
   const now = await api.database(db);
@@ -109,7 +108,7 @@ test("only people who may track time on the record get and use the button", asyn
   assert.equal(timerButtonShown({ editable: false, fieldId: "spent" }), false);
   assert.equal(await status(() => act({ action: "time.start", pageId: db, rowId: a, fieldId: "spent" }, viewer)), 403);
   // A time property only owners write: no button for the editor, refused.
-  const readOnly = ((await api.pageData(editor, db, { presence: false })) as { readOnlyFields?: string[] }).readOnlyFields;
+  const readOnly = z.looseObject({ readOnlyFields: z.array(z.string()).optional() }).parse(await api.pageData(editor, db, { presence: false })).readOnlyFields;
   assert.deepEqual(readOnly, ["billable"]);
   assert.equal(timerButtonShown({ editable: true, readOnlyFields: readOnly, fieldId: "billable" }), false);
   assert.equal(timerButtonShown({ editable: true, readOnlyFields: readOnly, fieldId: "spent" }), true);

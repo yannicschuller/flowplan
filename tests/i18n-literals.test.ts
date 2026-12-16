@@ -47,10 +47,11 @@ const TRANSLATORS = new Set(["t", "tr", "ct", "pick", "say", "bad", "translate",
 const translated = (parents: Node[]) =>
   parents.some((p) => {
     if (p.type !== "CallExpression") return false;
-    const callee = p.callee as Node & { name?: string; callee?: Node & { name?: string }; property?: { name?: string } };
+    const callee = p.callee;
+    if (!callee) return false;
     return (
-      (callee.type === "Identifier" && TRANSLATORS.has(callee.name!)) ||
-      (callee.type === "CallExpression" && callee.callee?.type === "Identifier" && TRANSLATORS.has(callee.callee.name!)) ||
+      (callee.type === "Identifier" && TRANSLATORS.has(String(callee.name))) ||
+      (callee.type === "CallExpression" && callee.callee?.type === "Identifier" && TRANSLATORS.has(String(callee.callee.name))) ||
       (callee.type === "MemberExpression" && /^(t|tr)$/.test(callee.property?.name || ""))
     );
   });
@@ -69,7 +70,7 @@ test("JSX texts and labels go through t() (no German in the English interface)",
       else if (
         node.type === "StringLiteral" &&
         parent?.type === "JSXAttribute" &&
-        /^(aria-label|aria-description|title|placeholder|alt|label)$/.test(String((parent.name as { name?: string })?.name))
+        /^(aria-label|aria-description|title|placeholder|alt|label)$/.test(String(z.looseObject({ name: z.string().optional() }).parse(parent.name)?.name))
       )
         text = String(node.value);
       if (!text || !german.test(text) || translated(parents) || ALLOWED.some((a) => a.test(text!))) return;
@@ -85,11 +86,11 @@ test("server messages with values have an English version", async () => {
     if (file.endsWith("i18n-errors.ts")) continue;
     walk(ast(file), (node) => {
       if (node.type !== "NewExpression") return;
-      const callee = node.callee as Node & { name?: string };
-      if (callee.type !== "Identifier" || !callee.name!.endsWith("Error")) return;
-      for (const arg of node.arguments as Node[]) {
+      const callee = node.callee;
+      if (callee?.type !== "Identifier" || !String(callee.name).endsWith("Error")) return;
+      for (const arg of node.arguments ?? []) {
         if (arg.type !== "TemplateLiteral") continue;
-        const quasis = arg.quasis as { value: { cooked: string } }[];
+        const quasis = z.array(z.looseObject({ value: z.looseObject({ cooked: z.string() }) })).parse(arg.quasis);
         // A message that starts with a value is put together elsewhere.
         if (!quasis[0].value.cooked) continue;
         const sample = (value: string) => quasis.map((q, i) => (i ? value : "") + q.value.cooked).join("");

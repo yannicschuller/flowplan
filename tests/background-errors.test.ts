@@ -13,7 +13,7 @@ function withOnline<T>(online: boolean, run: () => T): T {
     return run();
   } finally {
     if (before) Object.defineProperty(globalThis, "navigator", before);
-    else delete (globalThis as { navigator?: unknown }).navigator;
+    else Reflect.deleteProperty(globalThis, "navigator");
   }
 }
 

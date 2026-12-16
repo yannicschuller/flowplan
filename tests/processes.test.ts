@@ -8,9 +8,10 @@
 // table, a crashed process started again, and the shutdown in order
 // (2 and 3 first, then 1, then the supervisor with 143), who has a page
 // open known to every process.
+import { parsedJson } from "../modules/shared/json-value";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -122,7 +123,7 @@ function startSupervisor(env: Record<string, string>) {
       lines.push(line);
       if (!line.startsWith("{")) continue;
       try {
-        const e = JSON.parse(line) as Event;
+        const e = z.looseObject({ index: z.number(), event: z.string(), payload: parsedJson.optional(), origin: z.string().optional(), code: z.number().optional(), respawned: z.boolean().optional() }).parse(JSON.parse(line));
         events.push(e);
         for (const w of Array.from(waiters)) if (w.test(e)) {
           waiters.splice(waiters.indexOf(w), 1);
@@ -143,7 +144,7 @@ function startSupervisor(env: Record<string, string>) {
       waiters.push({ test, resolve: (e) => (clearTimeout(timer), resolve(e)) });
     });
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => child.on("exit", (code, signal) => resolve({ code, signal })));
-  return { child: child as ChildProcess, events, lines, until, exited };
+  return { child, events, lines, until, exited };
 }
 
 test("three processes: process 1 first, the bus, leader duties, shared limits and slots, questions, the table, respawn, shutdown in order", { timeout: 120_000 }, async () => {
@@ -156,10 +157,10 @@ test("three processes: process 1 first, the bus, leader duties, shared limits an
     await s.until((e) => e.event === "up" && e.index === 2);
     await s.until((e) => e.event === "up" && e.index === 3);
     const origin = `http://127.0.0.1:${port}`;
-    const get = async (path: string) => (await (await fetch(`${origin}${path}`, { headers: { connection: "close" } })).json()) as { index: number; value: any };
+    const get = async (path: string) => z.object({ index: z.number(), value: parsedJson }).parse(await (await fetch(`${origin}${path}`, { headers: { connection: "close" } })).json());
 
     // Every process answers on the one port (round robin).
-    const who = await Promise.all(Array.from({ length: 9 }, () => get("/whoami")));
+    const who = z.array(z.object({ index: z.number(), value: z.object({ multi: z.boolean(), primary: z.boolean(), instance: z.string(), workers: z.string() }) })).parse(await Promise.all(Array.from({ length: 9 }, () => get("/whoami"))));
     assert.deepEqual([...new Set(who.map((w) => w.index))].sort(), [1, 2, 3]);
     for (const w of who) {
       assert.equal(w.value.multi, true);
@@ -214,10 +215,10 @@ test("three processes: process 1 first, the bus, leader duties, shared limits an
 
     // Questions to the other processes.
     const asked = await get("/ask");
-    assert.deepEqual(asked.value.map((a: { index: number }) => a.index).sort(), [1, 2, 3].filter((i) => i !== asked.index));
+    assert.deepEqual(z.array(z.object({ index: z.number() })).parse(asked.value).map((a) => a.index).sort(), [1, 2, 3].filter((i) => i !== asked.index));
 
     // The supervisor's table.
-    const table = (await get("/table")).value as { index: number; role: string; running: boolean; rss: number | null }[];
+    const table = z.array(z.looseObject({ index: z.number(), role: z.string(), running: z.boolean(), rss: z.number().nullable() })).parse((await get("/table")).value);
     assert.deepEqual(table.map((r) => [r.index, r.role, r.running]), [[0, "supervisor", true], [1, "primary", true], [2, "worker", true], [3, "worker", true]]);
     assert.ok(table.every((r) => r.rss === null || r.rss > 0));
 

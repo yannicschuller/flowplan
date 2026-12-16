@@ -16,7 +16,7 @@ const { workspaceIconOf } = await import("../modules/workspaces/workspace-icon-f
 async function person(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
-  return { id: uid, name, email: "", disabled: 0, created_at: "", groups: [], isAdmin: false } as Identity;
+  return { id: uid, name, email: "", disabled: 0, created_at: "", groups: [], isAdmin: false } satisfies Identity;
 }
 
 test("members get the image; others, other symbols and bad ids get the same 404", async () => {

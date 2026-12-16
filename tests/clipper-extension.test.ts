@@ -332,7 +332,7 @@ test("the packages get a manifest per browser", async () => {
   assert.ok(firefox.browser_specific_settings.gecko.data_collection_permissions.required.length);
   assert.deepEqual(firefox.permissions, manifest.permissions);
   assert.deepEqual(firefox.optional_host_permissions, manifest.optional_host_permissions);
-  for (const size of Object.values(manifest.icons) as string[]) assert.ok(readFileSync(`extensions/browser/${size}`).length, size);
+  for (const size of z.array(z.string()).parse(Object.values(manifest.icons))) assert.ok(readFileSync(`extensions/browser/${size}`).length, size);
   assert.throws(() => targetManifest(manifest, "safari"));
 });
 

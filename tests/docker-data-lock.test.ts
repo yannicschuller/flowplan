@@ -131,7 +131,7 @@ const printed = (run: Pick<Run, "output">, text: RegExp) => until(`output ${text
 
 type Run = { child: ChildProcess; exit: Promise<number | null>; output: () => string };
 function start(b: Box, shell = "sh", cwd?: string): Run {
-  const child = spawn(shell, [b.script], { env: b.env as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"], cwd });
+  const child = spawn(shell, [b.script], { env: b.env, stdio: ["ignore", "pipe", "pipe"], cwd });
   let out = "";
   child.stdout!.on("data", (d) => {
     out += d;

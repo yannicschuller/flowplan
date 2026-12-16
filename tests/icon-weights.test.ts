@@ -3,15 +3,12 @@
 // the loader must keep exactly those of an icon's weight map.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import loader from "../scripts/icon-weights-loader.cjs";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const require = createRequire(import.meta.url);
-const { stripWeights, WEIGHTS } = require("../scripts/icon-weights-loader.cjs") as {
-  stripWeights: (source: string, keep: string[]) => string;
-  WEIGHTS: string[];
-};
+
+const { stripWeights, WEIGHTS } = loader;
 const ALL = ["thin", "light", "regular", "bold", "fill", "duotone"];
 
 function* sources(dir: string): Generator<string> {
