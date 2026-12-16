@@ -87,8 +87,10 @@ test("arrows: transparent and orthogonal, focus on hover, × removes a link with
     const paths = page.locator(".timeline-dependencies > path[data-link]");
     await expect(paths).toHaveCount(2);
     // Transparent: masked where they cross other bars; orthogonal: no curves.
-    for (const d of await paths.evaluateAll((list) => list.map((p) => [p.getAttribute("d") || "", p.getAttribute("mask") || ""])))
-      expect(d[0]).not.toContain("C"), expect(d[1]).toMatch(/^url\(#timeline-mask-/);
+    for (const d of await paths.evaluateAll((list) => list.map((p) => [p.getAttribute("d") || "", p.getAttribute("mask") || ""]))) {
+      expect(d[0]).not.toContain("C");
+      expect(d[1]).toMatch(/^url\(#timeline-mask-/);
+    }
     // The old checkbox shows as a shift mode.
     const card = await settings(page);
     await expect(card.getByLabel("Timeline: Nachfolger verschieben", { exact: true })).toHaveValue("keep");

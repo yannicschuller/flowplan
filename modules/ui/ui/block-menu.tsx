@@ -323,14 +323,20 @@ export function BlockMenu({
   const keys = (e: ReactKeyboardEvent<HTMLDivElement>, level: number, onBack: (() => void) | null) => {
     const all = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)];
     const i = all.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "ArrowDown") (e.preventDefault(), all[(i + 1) % all.length]?.focus());
-    else if (e.key === "ArrowUp") {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      all[(i + 1) % all.length]?.focus();
+    } else if (e.key === "ArrowUp") {
       e.preventDefault();
       if (i <= 0 && level === 0 && searchable && !phone) search.current?.focus();
       else all[(i - 1 + all.length) % all.length]?.focus();
-    } else if (e.key === "Home") (e.preventDefault(), all[0]?.focus());
-    else if (e.key === "End") (e.preventDefault(), all[all.length - 1]?.focus());
-    else if ((e.key === "ArrowLeft" || e.key === "Escape") && onBack) {
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      all[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      all[all.length - 1]?.focus();
+    } else if ((e.key === "ArrowLeft" || e.key === "Escape") && onBack) {
       e.preventDefault();
       e.stopPropagation();
       onBack();

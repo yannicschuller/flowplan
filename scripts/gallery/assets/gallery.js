@@ -103,7 +103,7 @@ function boot(manifest) {
   for (const g of present) {
     const items = scenes.filter((s) => s.group === g);
     const bad = items.filter((s) => Object.values(s.shots).some((x) => x.error)).length;
-    groups.append(el("button", { type: "button", class: "chip", "data-g": g, onclick: () => { state.groups.has(g) ? state.groups.delete(g) : state.groups.add(g); render(); } },
+    groups.append(el("button", { type: "button", class: "chip", "data-g": g, onclick: () => { if (state.groups.has(g)) state.groups.delete(g); else state.groups.add(g); render(); } },
       g, el("span", { class: "n" + (bad ? " bad" : "") }, bad ? items.length + " · " + bad + " ✗" : String(items.length))));
   }
   for (const [id, key] of [["device", "device"], ["scheme", "scheme"]])

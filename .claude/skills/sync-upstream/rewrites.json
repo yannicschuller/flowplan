@@ -81056,6 +81056,74 @@
         "modules/databases/row-activity.ts"
       ],
       "note": "no-shape-in-symbol-names: the cut value in boundValue is named clipped instead of shaped."
+    },
+    {
+      "from": "modules/ui/scroll-follow.ts",
+      "names": [
+        "followScroll"
+      ],
+      "to": [
+        "modules/ui/scroll-follow.ts"
+      ],
+      "note": "eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
+    },
+    {
+      "from": "modules/ui/ui/context-menu.tsx",
+      "names": [
+        "ContextMenu"
+      ],
+      "to": [
+        "modules/ui/ui/context-menu.tsx"
+      ],
+      "note": "eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
+    },
+    {
+      "from": "modules/calls/meetings.ts",
+      "names": [
+        "callOccurrence"
+      ],
+      "to": [
+        "modules/calls/meetings.ts"
+      ],
+      "note": "eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
+    },
+    {
+      "from": "modules/documents/page-tree.ts",
+      "names": [
+        "placeCopies"
+      ],
+      "to": [
+        "modules/documents/page-tree.ts"
+      ],
+      "note": "eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
+    },
+    {
+      "from": "scripts/gallery/assets/gallery.js",
+      "names": [
+        "boot"
+      ],
+      "to": [
+        "scripts/gallery/assets/gallery.js"
+      ],
+      "note": "eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
+    },
+    {
+      "from": "scripts/db-dialect-scan.mjs",
+      "names": [
+        "literals"
+      ],
+      "to": [
+        "scripts/db-dialect-scan.mjs"
+      ],
+      "note": "eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
+    },
+    {
+      "from": "tests/browser/timeline-outline.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/timeline-outline.spec.ts"
+      ],
+      "note": "eslint/no-unused-expressions: the two expects of the dependency path loop are separate statements."
     }
   ]
 }
