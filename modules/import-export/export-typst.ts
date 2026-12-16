@@ -62,7 +62,7 @@ export type TypstContext = {
 const PICTOGRAPHS = /[\u{1F000}-\u{1FAFF}\u200D\uFE0F]/gu;
 export const plainText = (text: string) => text.replace(PICTOGRAPHS, "");
 // A Typst string literal (`literal`: as it is, for texts of Flowplan's own).
-const literal = (text: string) => `"${text.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\t/g, "\\t")}"`;
+const literal = (text: string) => `"${text.replace(/\r\n?/g, "\n").replace(new RegExp(String.raw`[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]`, "g"), "").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\t/g, "\\t")}"`;
 export const typstString = (text: string) => literal(plainText(text));
 // The text in markup: a string, never interpreted.
 export const typstText = (text: string) => (text ? `#${typstString(text)}` : "");

@@ -76,7 +76,7 @@ export function httpsUrl(raw: string) {
 }
 export const clip = (value: z.JSONType | undefined, max: number) =>
   (z.string().safeParse(value).data ?? "")
-    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(new RegExp(String.raw`[\u0000-\u001F\u007F]`, "g"), " ")
     .trim()
     .slice(0, max);
 export const size = (value: z.JSONType | undefined) => Math.max(0, Math.round(z.number().safeParse(value).data ?? 0));

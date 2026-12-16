@@ -17,7 +17,7 @@ const where = (spec) => relative(process.cwd(), join(report.config?.rootDir ?? "
 const rows = { unexpected: [], flaky: [] };
 const firstLine = (text = "") =>
   text
-    .replace(/\u001b\[[0-9;]*m/g, "")
+    .replace(new RegExp(String.raw`\u001b\[[0-9;]*m`, "g"), "")
     .split("\n")
     .map((line) => line.trim())
     .find(Boolean) ?? "";

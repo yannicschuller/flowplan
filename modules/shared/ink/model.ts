@@ -245,7 +245,7 @@ function cleanImage(item: Record<string, JsonValue | undefined>, id: string): In
 export function cleanSource(raw: JsonValue | undefined): InkSource | null {
   const source = storedSource.safeParse(raw).data;
   if (!source) return null;
-  const name = source.title?.replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 200) ?? "";
+  const name = source.title?.replace(new RegExp(String.raw`[\u0000-\u001f]+`, "g"), " ").trim().slice(0, 200) ?? "";
   return { file: source.file.toLowerCase(), page: Math.floor(source.page), title: name || "PDF" };
 }
 

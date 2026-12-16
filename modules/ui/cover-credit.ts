@@ -36,7 +36,7 @@ export const webLink = (value: z.JSONType | undefined) => httpsLink(value, null,
 // Licence deeds only on creativecommons.org.
 export const licenseLink = (value: z.JSONType | undefined) => httpsLink(value, ["creativecommons.org"]);
 
-const clip = (value: z.JSONType | undefined, max: number) => z.string().safeParse(value).data?.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, max) ?? "";
+const clip = (value: z.JSONType | undefined, max: number) => z.string().safeParse(value).data?.replace(new RegExp(String.raw`[\u0000-\u001F\u007F]`, "g"), " ").trim().slice(0, max) ?? "";
 
 // A stored row as the credit shown, or null.
 export function creditOf(

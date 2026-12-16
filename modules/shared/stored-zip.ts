@@ -24,7 +24,7 @@ export function crc32(data: Uint8Array) {
 function entryName(name: string, taken: Set<string>, paths = false) {
   const segments = name
     .split(/[\\/]/)
-    .map((s) => s.replace(/[\u0000-\u001f]/g, "").trim())
+    .map((s) => s.replace(new RegExp(String.raw`[\u0000-\u001f]`, "g"), "").trim())
     .filter((s) => s && s !== "." && s !== "..");
   const clean = segments.pop() || "datei";
   const folder = paths && segments.length ? `${segments.join("/")}/` : "";

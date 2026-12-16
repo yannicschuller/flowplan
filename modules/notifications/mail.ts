@@ -186,7 +186,7 @@ export type MailThreading = {
 };
 // No line breaks in what goes into a header (subject, names, addresses):
 // a CR or LF there would start a header of its own.
-export const headerSafe = (value: string) => value.replace(/[\r\n\u0000-\u001f\u007f]+/g, " ").trim();
+export const headerSafe = (value: string) => value.replace(new RegExp(String.raw`[\r\n\u0000-\u001f\u007f]+`, "g"), " ").trim();
 const plainAddress = (value: string) => /^[^\s@<>"(),;:\\]+@[^\s@<>"(),;:\\]+$/.test(value);
 export async function queueMail(to: string, subject: string, text: string, html: string, options: { fromName?: string; ics?: string } & MailThreading = {}) {
   if (!mailConfig() || !/^[^\s@]+@[^\s@]+$/.test(to)) return false;

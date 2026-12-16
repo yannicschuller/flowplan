@@ -495,6 +495,7 @@
     "eslint/no-empty-pattern": "error",
     "eslint/no-unsafe-finally": "error",
     "eslint/no-unsafe-optional-chaining": "error",
+    "eslint/no-control-regex": "error",
     "eslint/no-unused-expressions": "error",
     "oxc/const-comparisons": "error",
     "oxc/only-used-in-recursion": "error",

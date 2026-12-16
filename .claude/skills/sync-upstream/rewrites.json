@@ -81124,6 +81124,144 @@
         "tests/browser/timeline-outline.spec.ts"
       ],
       "note": "eslint/no-unused-expressions: the two expects of the dependency path loop are separate statements."
+    },
+    {
+      "from": "modules/shared/marketplace-handover.ts",
+      "names": [
+        "packageFileName"
+      ],
+      "to": [
+        "modules/shared/marketplace-handover.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/shared/page-properties.ts",
+      "names": [
+        "cleanName"
+      ],
+      "to": [
+        "modules/shared/page-properties.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/shared/ink/model.ts",
+      "names": [
+        "cleanSource"
+      ],
+      "to": [
+        "modules/shared/ink/model.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/notifications/mail.ts",
+      "names": [
+        "headerSafe"
+      ],
+      "to": [
+        "modules/notifications/mail.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/documents/block-links.ts",
+      "names": [
+        "searchBlocks"
+      ],
+      "to": [
+        "modules/documents/block-links.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/documents/library-server.ts",
+      "names": [
+        "searchLibrary"
+      ],
+      "to": [
+        "modules/documents/library-server.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/ui/cover-credit.ts",
+      "names": [
+        "clip"
+      ],
+      "to": [
+        "modules/ui/cover-credit.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/files/image-provider.ts",
+      "names": [
+        "clip"
+      ],
+      "to": [
+        "modules/files/image-provider.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/shared/stored-zip.ts",
+      "names": [
+        "entryName"
+      ],
+      "to": [
+        "modules/shared/stored-zip.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/import-export/export-typst.ts",
+      "names": [
+        "literal"
+      ],
+      "to": [
+        "modules/import-export/export-typst.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "scripts/playwright-summary.mjs",
+      "names": [
+        "firstLine"
+      ],
+      "to": [
+        "scripts/playwright-summary.mjs"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/shared/title-shared.ts",
+      "names": [
+        "cleanTitle"
+      ],
+      "to": [
+        "modules/shared/title-shared.ts"
+      ],
+      "note": "eslint/no-control-regex: the class of C0, DEL and C1 is written \\p{Cc} with the u flag, the same code points (tests/control-characters.test.ts)."
+    },
+    {
+      "from": "modules/shared/file-name.ts",
+      "names": [
+        "sanitizeFileName"
+      ],
+      "to": [
+        "modules/shared/file-name.ts"
+      ],
+      "note": "eslint/no-control-regex: the class of C0, DEL and C1 is written \\p{Cc} with the u flag, the same code points (tests/control-characters.test.ts)."
+    },
+    {
+      "from": "tests/properties-file-names.test.ts",
+      "names": [],
+      "to": [
+        "tests/properties-file-names.test.ts"
+      ],
+      "note": "eslint/no-control-regex: CONTROL is /\\p{Cc}/u (the same C0, DEL and C1) and the zip names drop NUL with replaceAll."
     }
   ]
 }

@@ -53,7 +53,7 @@ const fileName = fc.oneof(
       .map(([length, unit, extension]) => "x".repeat(length - 1) + unit.repeat(3) + extension),
   },
 );
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+const CONTROL = /\p{Cc}/u;
 
 test("property: sanitizeFileName gives one safe, well-formed name, and is idempotent", () => {
   return check(
@@ -115,7 +115,7 @@ function entry(raw: Buffer, utf8Flag: boolean) {
 // Names yauzl's own check lets through (no absolute paths, "..", backslashes).
 const zipName = fc
   .array(fc.oneof(nastyText(3), fc.constantFrom("Diárias", "Notizen/", "ä", "a\u0308", "日本語", "😀", "/")), { minLength: 1, maxLength: 6 })
-  .map((parts) => parts.join("").replace(/\u0000/g, ""))
+  .map((parts) => parts.join("").replaceAll("\u0000", ""))
   .filter((name) => !validateFileName(name) && name.isWellFormed());
 
 test("property: ZIP names from macOS (raw UTF-8, decomposed) and with bit 11 come out as the same NFC name", () => {
