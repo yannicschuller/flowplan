@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fitView, imageItem, imageViewOf, viewedContent, viewAttributesOf } from "../modules/ui/expand-viewer";
-import { PLAIN_VIEW, viewPlacement } from "../modules/files/image-view";
+import { PLAIN_VIEW, viewPlacement } from "../modules/shared/image-view";
 import { installDom } from "./helpers/dom-window";
 
 test("the view: from the attributes, else from the address's fragment", () => {

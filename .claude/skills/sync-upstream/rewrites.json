@@ -4143,17 +4143,6 @@
       "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (search_meta in modules/search/db-schema, the others in modules/platform/db-schema); spaceOf (new) is the SELECT space_id FROM pages of indexPage and indexExtra, ranOnce and markRan (new) read and write search_meta; the string concatenations of indexExtra are sql`` fragments; withIcons reads rows with inArray() instead of sql.jsonValues(); indexPage, indexRow and the file entry of indexExtra keep the old row types by assertion. Raw: the INSERT INTO search_dirty … SELECT statements of ensureSearchIndex (bulk data steps), every statement on search_index (FTS: termMatches, the candidates and snippets of searchWorkspace), searchWorkspace's and recentlyVisited's SELECT * / p.* FROM pages (read as a Page). Port an upstream SQL change into the query; the column names are the SQL's; processSearchIndex reads search_dirty raw (bound LIMIT: a negative limit keeps each database's answer); fork fix: indexExtra coalesces a NULL file name, type or text-comment author, so such an entry no longer stops the batch. Replace only C0 controls with spaces before the 400-unit cut. Parse stored record cells only when a readable title field is present."
     },
     {
-      "from": "modules/appearance/user-clock.ts",
-      "names": [
-        "userClock",
-        "setUserClock"
-      ],
-      "to": [
-        "modules/appearance/user-clock.ts"
-      ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Raw: none. Port an upstream SQL change into the query."
-    },
-    {
       "from": "modules/appearance/user-font.ts",
       "names": [
         "userFont",
@@ -63065,22 +63054,6 @@
       "note": "Use inferred nullable file columns and check space encryption by ID. Serialize decodes through settled jobs while returning failures to each caller."
     },
     {
-      "from": "modules/files/image-view.ts",
-      "names": [
-        "parseCrop",
-        "parseRotation",
-        "parseFlip",
-        "viewOf",
-        "viewAttrs",
-        "rotateView",
-        "exportImageSource"
-      ],
-      "to": [
-        "modules/files/image-view.ts"
-      ],
-      "note": "Share raw and serialized image attribute contracts, parse crop text once and reuse quarter-turn validation."
-    },
-    {
       "from": "modules/files/import-limit.ts",
       "names": [
         "importRefusal",
@@ -89403,14 +89376,6 @@
       "note": "Row windows and CSV exports use viewQuery for view lookup, search truncation and guest-aware display labels. Search in one property (#1171, upstream a4c83ac4): searchIn goes through ViewRequest into viewQuery's options."
     },
     {
-      "from": "tests/helm-chart.test.ts",
-      "names": [],
-      "to": [
-        "tests/helm-chart.test.ts"
-      ],
-      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only. The chart's sources name this fork's repository (anhdd-kuro/knote), not upstream's (#1235 asserts yannicschuller/flowplan)."
-    },
-    {
       "from": "modules/document-model/page-embed-server.ts",
       "names": [
         "readEmbed"
@@ -89430,14 +89395,6 @@
         "modules/settings/ui/admin/mail.tsx"
       ],
       "note": "Strict lint: the given-up e-mail buttons (#1208) call press(), which reports a rejected act through onError instead of void; a failed request shows adminRequestError's text instead of (e as Error).message. Act is the body type ActBody."
-    },
-    {
-      "from": "tests/issue-sync-fields.test.ts",
-      "names": [],
-      "to": [
-        "tests/issue-sync-fields.test.ts"
-      ],
-      "note": "Strict lint: the transport reply takes a generic payload, act takes the command input and returns the command result, created ids are read with createdResult (tests/helpers/created-result.ts) instead of as string."
     },
     {
       "from": "tests/date-reminder-language-1157.test.ts",
@@ -89847,14 +89804,6 @@
       "note": "Lint: command answers are parsed with loose zod schemas, cells typed Row[\"cells\"], the created page id read with createdResult, no casts; same assertions."
     },
     {
-      "from": "tests/capture-reminder-clock-1134.test.ts",
-      "names": [],
-      "to": [
-        "tests/capture-reminder-clock-1134.test.ts"
-      ],
-      "note": "Lint: the fixture is a typed Identity, the page id is read with createdResult, label takes { hours24 } and a Locale instead of a record and a cast; same assertions."
-    },
-    {
       "from": "tests/reminder-language-1157.test.ts",
       "names": [],
       "to": [
@@ -89917,14 +89866,6 @@
         "tests/export-cross-workspace-lock.test.ts"
       ],
       "note": "Lint: fixtures are typed Identity declarations, act takes a command body, created ids are read with createdResult, the parent id is spread with &&, and the ZIP bytes need no cast; same assertions."
-    },
-    {
-      "from": "tests/factor-enrollment-step-up.test.ts",
-      "names": [],
-      "to": [
-        "tests/factor-enrollment-step-up.test.ts"
-      ],
-      "note": "Lint: auth and SCIM answers are parsed with loose zod schemas (no any, no disable comment, no empty catch), request bodies are JSON values, the key JWK is checked with assert.ok and the CBOR map is typed; same assertions."
     },
     {
       "from": "tests/mcp-revisions.test.ts",
@@ -90147,6 +90088,95 @@
         "modules/screens/ui/database-view.tsx"
       ],
       "note": "The PDF of a view keeps the view's search scope (#1171 with #1205): searchIn travels from the database view through the PDF selection (POST searchIn, GET in=) to viewRowIds, so the PDF holds exactly the records the view shows. Upstream sends only the search text; found in review of the upstream sync."
+    },
+    {
+      "from": "modules/notifications/user-clock.ts",
+      "names": [
+        "userClock",
+        "setUserClock"
+      ],
+      "to": [
+        "modules/notifications/user-clock.ts"
+      ],
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Raw: none. Port an upstream SQL change into the query."
+    },
+    {
+      "from": "modules/shared/image-view.ts",
+      "names": [
+        "parseCrop",
+        "parseRotation",
+        "parseFlip",
+        "viewOf",
+        "viewAttrs",
+        "rotateView",
+        "exportImageSource"
+      ],
+      "to": [
+        "modules/shared/image-view.ts"
+      ],
+      "note": "Share raw and serialized image attribute contracts, parse crop text once and reuse quarter-turn validation."
+    },
+    {
+      "from": "tests/helm-chart.test.ts",
+      "names": [],
+      "to": [
+        "tests/helm-chart.test.ts"
+      ],
+      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only. The chart's sources name this fork's repository (anhdd-kuro/knote), not upstream's (#1235 asserts yannicschuller/flowplan). The release job pushes the chart to the fork's own registry, oci://ghcr.io/anhdd-kuro/charts (owner decision), not upstream's ghcr.io/yannicschuller/charts."
+    },
+    {
+      "from": "tests/issue-sync-fields.test.ts",
+      "names": [],
+      "to": [
+        "tests/issue-sync-fields.test.ts"
+      ],
+      "note": "Strict lint: the transport reply takes a generic payload, act takes the command input and returns the command result, created ids are read with createdResult (tests/helpers/created-result.ts) instead of as string. Layout: createIssueSyncFields, issueSyncLabels and RepositoryTaken are imported from modules/issues/issue-connections.ts, where the fork cut them out of issue-sync.ts (redirects.json)."
+    },
+    {
+      "from": "tests/capture-reminder-clock-1134.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-reminder-clock-1134.test.ts"
+      ],
+      "note": "Lint: the fixture is a typed Identity, the page id is read with createdResult, label takes { hours24 } and a Locale instead of a record and a cast. Fork behaviour: the UI always shows 24 hours (modules/shared/clock-pref.ts, clockHours) and its own date format (displayWeekdayDate: \"2026-12-15 (Tue)\", German \"(Di)\"), so every chip reads \"2026-12-15 (Tue) 08:00\" whatever the clock choice, the app's clock or Accept-Language; the tests still check the chosen 24-hour clock is not overridden by a 12-hour app or browser, the time alone for today, and never \"AM\"/\"PM\"; the 12-hour and automatic tests and the header comment say so."
+    },
+    {
+      "from": "tests/factor-enrollment-step-up.test.ts",
+      "names": [],
+      "to": [
+        "tests/factor-enrollment-step-up.test.ts"
+      ],
+      "note": "Lint: auth and SCIM answers are parsed with loose zod schemas (no any, no disable comment, no empty catch), request bodies are JSON values, the key JWK is checked with assert.ok and the CBOR map is typed; same assertions. Fork behaviour: the auth calls send accept-language: en, since the fork's default language is Japanese and the step-up error is matched as /bestätige|confirm/."
+    },
+    {
+      "from": ".github/workflows/release.yml",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        ".github/workflows/release.yml"
+      ],
+      "note": "The chart job (#1235) pushes to the fork's own registry, oci://ghcr.io/anhdd-kuro/charts (owner decision), in its push line, step name, summary, error text and comments; otherwise as upstream wrote it. The version bump runs pnpm (package-lock.json stays deleted, not added to the release commit)."
+    },
+    {
+      "from": "deploy/helm/flowplan/Chart.yaml",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "deploy/helm/flowplan/Chart.yaml"
+      ],
+      "note": "The comment names the fork's chart registry, oci://ghcr.io/anhdd-kuro/charts/flowplan; icon and sources name the fork's repository (anhdd-kuro/knote)."
+    },
+    {
+      "from": "deploy/helm/flowplan/README.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "deploy/helm/flowplan/README.md"
+      ],
+      "note": "Install from a checkout of the fork's repository stays the main path; the fork's releases after 0.14.3 publish the chart as oci://ghcr.io/anhdd-kuro/charts/flowplan, and upstream's OCI chart is named as upstream's. The image default is ghcr.io/anhdd-kuro/flowplan."
     }
   ]
 }

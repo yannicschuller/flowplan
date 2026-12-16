@@ -143,6 +143,7 @@
     "workflow_versions": "workflows"
   },
   "skip": {
+    "cell_search": "The cell search's own table (#1171, modules/databases/cell-search.ts): FTS5 on SQLite (page_id, row_id, fields, text, no id), a table with an identity id on PostgreSQL; its SQL stays raw.",
     "search_index": "The search store's own table: FTS5 on SQLite, a table with extra columns (doc_length) on PostgreSQL that modules/platform/search-store.ts adds; its SQL stays raw."
   }
 }

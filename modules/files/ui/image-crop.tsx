@@ -5,7 +5,7 @@
 // it: drag the frame or its handles (big on touch screens); a focused
 // handle or the frame moves with the arrow keys (Shift: bigger steps);
 // Enter or "Fertig" applies, Escape cancels. The new size is announced.
-// Nothing is drawn into the file: the result is a view (modules/files/image-view.ts).
+// Nothing is drawn into the file: the result is a view (modules/shared/image-view.ts).
 import "@/modules/files/ui/image-crop.css";
 import { useDebouncedValue } from "@/modules/ui/ui/browser-effects";
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
@@ -25,7 +25,7 @@ import {
   type CropHandle,
   type CropRect,
   type ImageView,
-} from "@/modules/files/image-view";
+} from "@/modules/shared/image-view";
 import { showView } from "@/modules/files/image-view-dom";
 
 type Ratio = "free" | "1:1" | "4:3" | "16:9" | "original";

@@ -19,7 +19,7 @@ import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { notificationBody } from "./notification-body";
-import { userClockHours } from "@/modules/appearance/user-clock";
+import { userClockHours } from "@/modules/notifications/user-clock";
 import { userLocale } from "@/modules/platform/user-locale";
 import { notificationOn } from "@/modules/platform/notification-kinds";
 import { notificationUrl } from "@/modules/ui/page-location";

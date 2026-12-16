@@ -29,7 +29,7 @@ import { localUpload, publishUpload } from "@/modules/platform/storage";
 import { pageModule, requireModule } from "@/modules/feature-modules/instance-modules";
 import { databaseSettings, storeSettings } from "@/modules/databases/database-settings-store";
 import { fittingStudySettings } from "@/modules/shared/study-schema";
-import { splitViewSource, viewSource } from "@/modules/files/image-view";
+import { splitViewSource, viewSource } from "@/modules/shared/image-view";
 
 // Visitors may copy a publication into their own workspace. Only what the
 // publication shows is copied: published pages, public properties, published

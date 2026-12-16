@@ -74,7 +74,7 @@ import { blockFigcaption, captionAttribute, captionText } from "./block-captions
 import { Tab, Tabs } from "./tabs-block";
 import { Column, Columns } from "./columns-block";
 import { DateChip } from "./date-chip-node";
-import { PLAIN_VIEW, cropAttribute, parseCrop, parseFlip, parseRotation, viewAttrs } from "@/modules/files/image-view";
+import { PLAIN_VIEW, cropAttribute, parseCrop, parseFlip, parseRotation, viewAttrs } from "@/modules/shared/image-view";
 export const IMAGE_ALIGNS = ["center", "right"] as const;
 const alignment = z.transform((value) => IMAGE_ALIGNS.find((entry) => entry === value) ?? null);
 export const imageAlign = (value: z.input<typeof alignment>) => alignment.parse(value);
@@ -103,7 +103,7 @@ export const AnnotatedImage = Image.extend({
         renderHTML: (attrs) => (attrs.occlusion ? { "data-occlusion": attrs.occlusion } : {}),
       },
       caption: captionAttribute(),
-      // Cropped, turned and mirrored as shown (#804, modules/files/image-view.ts):
+      // Cropped, turned and mirrored as shown (#804, modules/shared/image-view.ts):
       // the file stays the original.
       crop: {
         default: null,

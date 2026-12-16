@@ -1,8 +1,8 @@
-// A cropped or turned picture in the browser (#804, modules/files/image-view.ts): a
+// A cropped or turned picture in the browser (#804, modules/shared/image-view.ts): a
 // box (.fp-view) with the shown aspect and overflow hidden; the <img>
 // inside is placed, turned and mirrored through CSS custom properties set
 // from script (no style attribute in the stored HTML; app/globals.css).
-import { isPlainView, orientedAspectOf, orientedSize, viewOf, viewPlacement, type ImageView } from "./image-view";
+import { isPlainView, orientedAspectOf, orientedSize, viewOf, viewPlacement, type ImageView } from "@/modules/shared/image-view";
 
 const PROPS = ["--fp-view-x", "--fp-view-y", "--fp-view-w", "--fp-view-h", "--fp-view-rotate", "--fp-view-sx", "--fp-view-sy"];
 

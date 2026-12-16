@@ -44,7 +44,7 @@ import type { JsonValue } from "@/modules/shared/json-value";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 import { uploadSource } from "@/modules/platform/storage";
 import { createHash } from "node:crypto";
-import { isPlainView, splitViewSource, viewQuery, viewSource } from "@/modules/files/image-view";
+import { isPlainView, splitViewSource, viewQuery, viewSource } from "@/modules/shared/image-view";
 import { fileCredit } from "@/modules/files/file-credits";
 import { imageFileId } from "@/modules/ui/page-appearance";
 import type { CoverCredit } from "@/modules/ui/cover-credit";

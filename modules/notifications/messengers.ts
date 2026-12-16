@@ -49,7 +49,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
 import { pickLocale, translate, type Locale } from "@/modules/i18n/i18n";
 import { notificationBody } from "./notification-body";
-import { userClockHours } from "@/modules/appearance/user-clock";
+import { userClockHours } from "@/modules/notifications/user-clock";
 import type { ClockHours } from "@/modules/shared/clock-pref";
 import { userLocale } from "@/modules/platform/user-locale";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";

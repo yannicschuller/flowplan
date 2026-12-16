@@ -10,7 +10,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ArrowClockwise, ArrowCounterClockwise, Crop, PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CoverView } from "@/modules/document-model/ui/cover-frame";
-import { isPlainView, PLAIN_VIEW, rotateView, splitViewSource, viewSource, type ImageView } from "@/modules/files/image-view";
+import { isPlainView, PLAIN_VIEW, rotateView, splitViewSource, viewSource, type ImageView } from "@/modules/shared/image-view";
 
 // Cropping (#804), loaded when opened.
 const ImageCropDialog = dynamic(() => import("@/modules/files/ui/image-crop").then((m) => m.ImageCropDialog), { ssr: false });

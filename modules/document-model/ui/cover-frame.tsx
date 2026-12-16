@@ -2,12 +2,12 @@
 // A cover (page, record): a colour or an image filling the box; uploaded
 // images show their blurred placeholder until they have faded in
 // (modules/files/ui/image-placeholder.ts). A cropped or turned cover (#804: the
-// view in the address's fragment, modules/files/image-view.ts) fills the box the
+// view in the address's fragment, modules/shared/image-view.ts) fills the box the
 // same way, cut and turned in the browser.
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useRef, useState, type ReactNode } from "react";
 import { useImagePlaceholder } from "@/modules/files/ui/image-placeholder";
-import { isPlainView, splitViewSource, viewQuery, type ImageView } from "@/modules/files/image-view";
+import { isPlainView, splitViewSource, viewQuery, type ImageView } from "@/modules/shared/image-view";
 import { showView } from "@/modules/files/image-view-dom";
 
 // The vertical position ("50% 30%" → 30).

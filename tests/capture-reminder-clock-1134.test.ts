@@ -1,8 +1,8 @@
 // #1134: quick capture's reminder chip ("!", modules/capture/desktop-capture.ts) words
 // its time in the person's clock (modules/shared/clock-pref.ts, #986) like the date
-// chip: "Tue, Dec 15, 08:00" for 24 hours on an English page, never
-// "08:00 AM". Automatic: the app's clock (`hours24`), else the regional
-// format of Accept-Language, else the language's.
+// chip, never "08:00 AM". The fork always shows 24 hours (clockHours) and its
+// own date format: "2026-12-15 (Tue) 08:00", whatever the choice, the app's
+// clock (`hours24`) or the regional format of Accept-Language say.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -18,7 +18,7 @@ const { id, run } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { withContentLocale } = await import("../modules/platform/content-locale");
-const { setUserClock } = await import("../modules/appearance/user-clock");
+const { setUserClock } = await import("../modules/notifications/user-clock");
 const D = await import("../modules/capture/desktop-capture");
 
 const uid = id();
@@ -33,23 +33,23 @@ const label = async (text: string, extra: { hours24?: boolean } = {}, acceptLang
 
 test("24 hours chosen: the reminder chip reads 08:00 on an English page, like the date chip", async () => {
   await setUserClock(O, "24");
-  assert.equal(await label("Test tomorrow 08:00 !"), "Tue, Dec 15, 08:00");
+  assert.equal(await label("Test tomorrow 08:00 !"), "2026-12-15 (Tue) 08:00");
   assert.equal(await label("Test today 20:30 !"), "20:30");
   // The app's or browser's 12 hours do not override a chosen clock.
-  assert.equal(await label("Test tomorrow 08:00 !", { hours24: false }, "en-US"), "Tue, Dec 15, 08:00");
+  assert.equal(await label("Test tomorrow 08:00 !", { hours24: false }, "en-US"), "2026-12-15 (Tue) 08:00");
 });
 
-test("12 hours chosen: without a leading zero, also on a German page", async () => {
+test("12 hours chosen: the fork still shows 24 hours, also on a German page", async () => {
   await setUserClock(O, "12");
-  assert.equal(await label("Test tomorrow 08:00 !"), "Tue, Dec 15, 8:00 AM");
-  assert.match((await label("Test morgen 20:30 !", {}, undefined, "de"))!, /^Di\., 15\. Dez\., 8:30\sPM$/);
+  assert.equal(await label("Test tomorrow 08:00 !"), "2026-12-15 (Tue) 08:00");
+  assert.equal(await label("Test morgen 20:30 !", {}, undefined, "de"), "2026-12-15 (Di) 20:30");
 });
 
-test("automatic: the app's clock, else the regional format, else the language's", async () => {
+test("automatic: 24 hours whatever the app's clock, the regional format or the language say", async () => {
   await setUserClock(O, "auto");
-  assert.equal(await label("Test tomorrow 08:00 !", { hours24: true }), "Tue, Dec 15, 08:00");
-  assert.equal(await label("Test tomorrow 08:00 !", {}, "en-DK,en;q=0.9"), "Tue, Dec 15, 08:00");
-  assert.equal(await label("Test tomorrow 08:00 !", {}, "en-US,en;q=0.9"), "Tue, Dec 15, 8:00 AM");
-  assert.equal(await label("Test tomorrow 08:00 !"), "Tue, Dec 15, 8:00 AM");
-  assert.equal(await label("Test morgen 08:00 !", {}, undefined, "de"), "Di., 15. Dez., 08:00");
+  assert.equal(await label("Test tomorrow 08:00 !", { hours24: true }), "2026-12-15 (Tue) 08:00");
+  assert.equal(await label("Test tomorrow 08:00 !", {}, "en-DK,en;q=0.9"), "2026-12-15 (Tue) 08:00");
+  assert.equal(await label("Test tomorrow 08:00 !", {}, "en-US,en;q=0.9"), "2026-12-15 (Tue) 08:00");
+  assert.equal(await label("Test tomorrow 08:00 !"), "2026-12-15 (Tue) 08:00");
+  assert.equal(await label("Test morgen 08:00 !", {}, undefined, "de"), "2026-12-15 (Di) 08:00");
 });

@@ -19,7 +19,7 @@ import { noteHtml } from "@/modules/document-model/footnote-format";
 import { CALLOUT_MACROS, calloutLabel, codeLanguage, exportText, taskDone, type TextExportContext } from "./export-jira";
 import type { Identity } from "@/modules/shared/types";
 import { offThread, type PoolJobOptions } from "@/modules/platform/worker-pool";
-import { exportImageSource } from "@/modules/files/image-view";
+import { exportImageSource } from "@/modules/shared/image-view";
 
 // Text inside <![CDATA[ … ]]>: only "]]>" ends it, so it is split there.
 export const cdata = (text: string) =>

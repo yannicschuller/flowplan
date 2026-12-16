@@ -3438,6 +3438,7 @@
       ],
       "importers": [
         "modules/databases/database-operations.ts",
+        "modules/databases/import-update.ts",
         "modules/databases/row-order-server.ts",
         "modules/databases/row-schedule.ts"
       ],
@@ -5619,6 +5620,16 @@
         "removedTaskSchema"
       ],
       "importers": []
+    },
+    {
+      "from": "modules/auth/dormant-accounts.ts",
+      "to": "modules/shared/mask-email.ts",
+      "names": [
+        "maskEmail"
+      ],
+      "importers": [
+        "modules/notifications/mail-failures.ts"
+      ]
     }
   ],
   "packages": [

@@ -41,7 +41,7 @@ test("chart version = app version, and every release publishes the chart to GHCR
   assert.match(job, /helm package "\$CHART"/);
   // The token only through stdin, the push to the charts namespace.
   assert.match(job, /printf '%s' "\$GITHUB_TOKEN" \| helm registry login ghcr\.io --username "\$\{\{ github\.actor \}\}" --password-stdin/);
-  assert.match(job, /helm push "\$RUNNER_TEMP\/chart\/flowplan-\$VERSION\.tgz" oci:\/\/ghcr\.io\/yannicschuller\/charts\n/);
+  assert.match(job, /helm push "\$RUNNER_TEMP\/chart\/flowplan-\$VERSION\.tgz" oci:\/\/ghcr\.io\/anhdd-kuro\/charts\n/);
   // A failed push is an error of the run, with the way to publish it afterwards.
   assert.match(job, /if: failure\(\)\n\s+run: \|\n\s+echo "::error title=Helm chart not published::/);
   // GHCR links the package to the repository through the chart's sources (this fork's repository).

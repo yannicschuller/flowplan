@@ -13,7 +13,7 @@
 import { z } from "zod";
 import { all, audit, run } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
-import { maskEmail } from "@/modules/auth/dormant-accounts";
+import { maskEmail } from "@/modules/shared/mask-email";
 import { MAIL_ATTEMPTS, dispatchMail } from "./mail";
 import type { Identity } from "@/modules/shared/types";
 
