@@ -4,9 +4,9 @@
 // view loads them itself into the page's data –
 //   - the table and list views (not grouped): a window of what the view
 //     shows, filtered, sorted and searched on the server; scrolling loads
-//     the next one. The number of records, the footer's calculations,
-//     "select all" and the CSV export come from the server, for every
-//     record of the view.
+//     the next one; a table in pages (#1173) exactly its page. The number
+//     of records, the footer's calculations, "select all" and the CSV
+//     export come from the server, for every record of the view.
 //   - every other view (board, calendar, timeline, gallery, chart, feed,
 //     grouped tables and lists …): every record, slim, once; later only
 //     what changed (the page's delta, lib/row-delta.ts).
@@ -14,7 +14,7 @@
 // anew, as many records as were loaded (up to REFRESH_MAX).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./ui";
-import { expandRows, mergeDelta, type RowsDelta, type RowWindowInfo } from "./page-rows";
+import { expandRows, mergeDelta, windowState, type RowsDelta, type RowWindowInfo, type WindowWant } from "./page-rows";
 import type { Row } from "@/lib/types";
 
 export const WINDOW_STEP = 200;
@@ -46,9 +46,6 @@ export function windowUrl(pageId: string, request: { view?: string; query?: stri
   }
   return `/api/pages/${pageId}/rows?${params}`;
 }
-const seqOf = (cursor: string | undefined) => Number(/^(\d+)\./.exec(cursor || "")?.[1] ?? -1);
-// What the person may see (the cursor's print, lib/row-delta.ts).
-const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
 
 export function useRowWindow({
   pageId,
@@ -63,6 +60,7 @@ export function useRowWindow({
   loaded,
   rowId,
   onRows,
+  page,
 }: {
   pageId: string;
   // The page's answer had no records (rowsPaged); without onRows the view
@@ -82,12 +80,21 @@ export function useRowWindow({
   // The open record: loaded on its own when it is not in the window.
   rowId: string | null;
   onRows?: (update: RowsUpdate) => void;
+  // A table in pages (#1173): the page to load instead of a growing window.
+  page?: { offset: number; size: number } | null;
 }) {
   const active = paged && !!onRows;
-  const want = { viewId: all ? "" : viewId, query: all ? "" : query, searchIn: all || !query ? "" : searchIn, all };
-  const current = !!info && info.viewId === want.viewId && info.query === want.query && (info.searchIn || "") === want.searchIn && info.all === want.all;
-  // Up to date: loaded since the page's records last changed.
-  const fresh = current && printOf(info!.cursor) === printOf(cursor) && seqOf(info!.cursor) >= seqOf(cursor);
+  const onePage = !all && page ? page : null;
+  const want: WindowWant = {
+    viewId: all ? "" : viewId,
+    query: all ? "" : query,
+    searchIn: all || !query ? "" : searchIn,
+    all,
+    ...(onePage ? { offset: onePage.offset, size: onePage.size } : {}),
+  };
+  // Up to date: loaded for this view (and page) since the page's records
+  // last changed; another page of the same view stays until it arrives.
+  const { current, usable, fresh } = windowState(info, want, cursor);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
@@ -110,7 +117,7 @@ export function useRowWindow({
   );
   useEffect(() => {
     if (!active || fresh) return;
-    const key = `${cursor}|${want.viewId}|${want.query}|${want.searchIn}|${want.all}`;
+    const key = `${cursor}|${want.viewId}|${want.query}|${want.searchIn}|${want.all}|${want.offset ?? ""}|${want.size ?? ""}`;
     if (asked.current === key) return;
     asked.current = key;
     const run = ++generation.current;
@@ -131,6 +138,11 @@ export function useRowWindow({
         }
         const answer = await api<Answer>(windowUrl(pageId, { all: true }));
         return () => ({ rows: expandRows(answer.rows, pageId, role), info: { ...want, total: answer.total, cursor: answer.cursor } });
+      }
+      // A page: exactly its records (#1173).
+      if (want.offset !== undefined) {
+        const answer = await api<Answer>(windowUrl(pageId, { view: want.viewId, query: want.query, searchIn: want.searchIn, offset: want.offset, limit: want.size }));
+        return () => ({ rows: expandRows(answer.rows, pageId, role), info: { ...want, total: answer.total, cursor: answer.cursor, ...(answer.summaries ? { summaries: answer.summaries } : {}) } });
       }
       // A window: as many records as were shown (a refresh), else the first.
       const keep = again ? Math.min(REFRESH_MAX, Math.max(WINDOW_STEP, loadedRef.current)) : WINDOW_STEP;
@@ -160,12 +172,12 @@ export function useRowWindow({
       });
     // `want` is spelled out in the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, fresh, cursor, pageId, want.viewId, want.query, want.searchIn, want.all, current, role]);
+  }, [active, fresh, cursor, pageId, want.viewId, want.query, want.searchIn, want.all, want.offset, want.size, current, role]);
   // The next window, appended (records already there are not repeated).
   const more = useRef(false);
   const loadMore = useCallback(async () => {
     const shown = infoRef.current;
-    if (!active || !shown || shown.all || more.current || loadedRef.current >= shown.total) return;
+    if (!active || !shown || shown.all || shown.offset !== undefined || more.current || loadedRef.current >= shown.total) return;
     more.current = true;
     try {
       const answer = await api<Answer>(windowUrl(pageId, { view: shown.viewId, query: shown.query, searchIn: shown.searchIn, offset: loadedRef.current, limit: WINDOW_STEP }));
@@ -206,11 +218,11 @@ export function useRowWindow({
     active,
     // The view shows a window (not every record).
     window: active && !all,
-    ready: !active || current,
+    ready: !active || usable,
     busy,
     failed,
-    total: active && current ? info!.total : null,
-    summaries: active && current && !all ? info!.summaries : undefined,
+    total: active && usable ? info!.total : null,
+    summaries: active && usable && !all ? info!.summaries : undefined,
     loadMore,
     selectAll,
     csvUrl,
