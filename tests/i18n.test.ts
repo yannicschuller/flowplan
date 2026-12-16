@@ -294,3 +294,15 @@ test("an English word with two meanings gets a context and two translations", ()
   assert.equal(translate("fr")("Etwas", "Something new||context"), "Something new");
   assert.equal(translate("de")("Offen", "Open||status"), "Offen");
 });
+
+test("a pattern with more fixed text wins over one with more placeholders", async () => {
+  const { registerCatalog, translateCatalog } = await import("../lib/i18n-catalogs");
+  registerCatalog("x-order", {
+    "{0} {1} of {2}": "{0} {1} / {2}",
+    "{0} of {1}": "{1} : {0}",
+    "The beginning of #{0}.": "Début de #{0}.",
+  });
+  // "{0} {1} of {2}" has the longer regex but only "of" as fixed text.
+  assert.equal(translateCatalog("x-order", "The beginning of #launch."), "Début de #launch.");
+  assert.equal(translateCatalog("x-order", "Page 3 of 7"), "Page 3 / 7");
+});
