@@ -40,7 +40,7 @@ export const noRemovableEffectRule = defineRule({
         tracker.finish()
         const violations = calls.flatMap((node) => {
           const effect = tracker.effectFunction(node)
-          const messageId = effect && classifyEffect(effect, tracker.stateSetters)
+          const messageId = effect && classifyEffect(effect, tracker)
           return messageId ? [{ node, messageId }] : []
         })
         reportOverBaseline(context, program, violations)

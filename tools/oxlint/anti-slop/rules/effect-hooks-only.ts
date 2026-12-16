@@ -134,10 +134,10 @@ export const effectHooksOnlyRule = defineRule({
             if (unwrapType(node.callee)?.type === "MemberExpression") references.push({ node: node.callee, messageId: "aliasedHook" })
             if (effect === undefined) return [{ node, messageId: "inlineCallback" }]
             if (hook === "useLayoutSync") return touchesRefOrDom(effect, tracker) ? [] : [{ node, messageId: "layoutSyncScope" }]
-            if (classifyEffect(effect, tracker.stateSetters)) return []
+            if (classifyEffect(effect, tracker)) return []
             return hasCleanup(effect) ? [] : [{ node, messageId: "noCleanup" }]
           }
-          if (effect && classifyEffect(effect, tracker.stateSetters)) return []
+          if (effect && classifyEffect(effect, tracker)) return []
           return [{ node, messageId: "rawEffect" }]
         })
         const reported = new Set<number>()
