@@ -12,7 +12,7 @@ import { requirePage } from "./permissions";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, shieldsCover } from "./journal-extras";
 import { cleanHtml, cleanHtmlAsync } from "./document-server";
 import { checkShareProtection } from "./share-access";
-import type { Identity, Page } from "./types";
+import type { Field, Identity, Page } from "./types";
 import { mapAsync } from "./each-async";
 import { recordFile, recordScope, recordSharePages, recordSubPage } from "./record-share";
 import { privateRecordPageIds, readonlyRecordPageIds } from "./record-pages";
@@ -405,18 +405,18 @@ async function pageShowsFile(page: Page, fileId: string) {
   const iconId = imageFileId(page.icon || "");
   if (iconId) referenced.add(iconId);
   // Files attached to records of a published database are published with
-  // it, except in properties with a read rule (lib/field-access.ts).
-  const restricted = publicHiddenFieldIds(
-    JSON.parse(
-      String((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]"),
-    ),
-  );
+  // it, except in properties with a read rule (lib/field-access.ts) – and
+  // in cells of no property (a removed property's, whose rule left with it).
+  const dbFields = JSON.parse(
+    String((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]"),
+  ) as Field[];
+  const restricted = publicHiddenFieldIds(dbFields);
   for (const row of await all<{ cells: string }>(
     "SELECT cells FROM rows WHERE page_id=? AND access!='private' AND cells LIKE ?",
     page.id,
     `%/api/files/${fileId}%`,
   ))
-    if (stripCells(row.cells, restricted).includes(`"/api/files/${fileId}"`)) referenced.add(fileId);
+    if (stripCells(row.cells, restricted, dbFields).includes(`"/api/files/${fileId}"`)) referenced.add(fileId);
   for (const row of await all<{ icon: string; cover: string }>(
     "SELECT icon,cover FROM rows WHERE page_id=? AND access!='private' AND (icon LIKE '/api/files/%' OR cover LIKE '/api/files/%')",
     page.id,
