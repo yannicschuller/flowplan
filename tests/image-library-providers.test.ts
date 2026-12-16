@@ -334,7 +334,7 @@ test("Pixabay search, thumbnails and import: the key only in the API's query, pi
   assert.deepEqual(creditPieces(result.credit, en).map((p) => p.text).join(""), "Image by user12 on Pixabay");
 });
 
-test("Pixabay: answers are cached for 24 hours, the same for everyone", async () => {
+test("Pixabay: answers are cached for 24 hours, the same for everyone", async (t) => {
   lib.clearImageLibraryCache();
   const other = await user("other");
   await run("INSERT INTO members VALUES(?,?,?)", wid, other.id, "editor");
@@ -346,17 +346,17 @@ test("Pixabay: answers are cached for 24 hours, the same for everyone", async ()
   await lib.searchLibrary(owner, { pageId, q: "tulips", resultPage: 2 });
   assert.equal(mock.calls.length, before + 2, "another page is another request");
   // A day later it is asked again.
-  const realNow = Date.now;
+  const realNow = Date.now();
   try {
-    Date.now = () => realNow() + 23 * 3_600_000;
+    t.mock.timers.enable({ apis: ["Date"], now: realNow + 23 * 3_600_000 });
     before = mock.calls.length;
     await lib.searchLibrary(owner, { pageId, q: "tulips" });
     assert.equal(mock.calls.length, before, "still kept after 23 hours");
-    Date.now = () => realNow() + 24 * 3_600_000 + 1000;
+    t.mock.timers.setTime(realNow + 24 * 3_600_000 + 1000);
     await lib.searchLibrary(owner, { pageId, q: "tulips" });
     assert.equal(mock.calls.length, before + 1, "asked again after 24 hours");
   } finally {
-    Date.now = realNow;
+    t.mock.timers.reset();
   }
   // A picture's lookup is kept too; when its temporary address is gone, it
   // is looked up once more, fresh.

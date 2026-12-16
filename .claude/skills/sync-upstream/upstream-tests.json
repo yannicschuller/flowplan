@@ -5232,7 +5232,7 @@
     },
     "tests/collaborator-caret.test.ts": {
       "upstream": "a767d688781f94d4be586d4ac5837adbfa84aff6",
-      "fork": "f65d0df095759d3b73b91b99beb391e646aa5f5b"
+      "fork": "f517de2cd362d0089b147b0963678c39651cac8d"
     },
     "tests/collection-query.test.ts": {
       "upstream": "0c797f0434cf0b3b1c4a79e63dc0127346e4c770",
@@ -6052,7 +6052,7 @@
     },
     "tests/image-library-providers.test.ts": {
       "upstream": "129c2e05cb5245fc1cbe8a05af0ee7668c95bece",
-      "fork": "12a4ea9012561869dfd85b2097dbe50acf7877a7"
+      "fork": "f95bbb30859191161e2b4db19463f9fd5c9519a9"
     },
     "tests/image-library.test.ts": {
       "upstream": "1b3a658727822ef7e773da0b87b55e03785338d6",
@@ -7380,7 +7380,7 @@
     },
     "tests/release-notes.test.ts": {
       "upstream": "51adbd5464b696866753399e3683d5382d17e315",
-      "fork": "105ab756746650cfbb76e44300470434d7ff2bc4"
+      "fork": "479734a79a5f1e9bafd0a0d12560aa8963850e76"
     },
     "tests/reminder-done-pause.test.ts": {
       "upstream": "e5af4c7a0daa00b88ebcc830e25f82b666ae4428",

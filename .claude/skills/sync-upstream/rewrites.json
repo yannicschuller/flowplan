@@ -81591,6 +81591,30 @@
         "tests/record-bell-task-reminder.test.ts"
       ],
       "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/image-library-providers.test.ts",
+      "names": [],
+      "to": [
+        "tests/image-library-providers.test.ts"
+      ],
+      "note": "no-test-doubles: the Pixabay cache test moves the clock with node:test mock timers (t.mock.timers, Date) instead of replacing Date.now."
+    },
+    {
+      "from": "tests/release-notes.test.ts",
+      "names": [],
+      "to": [
+        "tests/release-notes.test.ts"
+      ],
+      "note": "no-test-doubles: the broken fragment test observes console.warn with t.mock.method and checks the one warning instead of replacing console.warn."
+    },
+    {
+      "from": "tests/collaborator-caret.test.ts",
+      "names": [],
+      "to": [
+        "tests/collaborator-caret.test.ts"
+      ],
+      "note": "no-test-doubles: requestAnimationFrame comes from the happy-dom window like the other globals instead of a setTimeout stand-in."
     }
   ]
 }
