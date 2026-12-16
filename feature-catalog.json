@@ -28,7 +28,7 @@
         "pt": "Escrever",
         "zh": "书写",
         "ru": "Письмо",
-        "es": "Writing"
+        "es": "Escritura"
       },
       "description": {
         "de": "Seiten, Handschrift, PDFs und Zeichnungen.",
@@ -38,7 +38,7 @@
         "pt": "Páginas, escrita à mão, PDFs e desenhos.",
         "zh": "页面、手写、PDF 和绘图。",
         "ru": "Страницы, рукописный ввод, PDF и рисунки.",
-        "es": "Pages, handwriting, PDFs and drawings."
+        "es": "Páginas, escritura a mano, PDF y dibujos."
       }
     },
     {
@@ -51,7 +51,7 @@
         "pt": "Organizar",
         "zh": "整理",
         "ru": "Упорядочивание",
-        "es": "Organising"
+        "es": "Organizar"
       },
       "description": {
         "de": "Datenbanken, ihre Ansichten und was daraus entsteht.",
@@ -61,7 +61,7 @@
         "pt": "Bases de dados, as suas vistas e o que nasce delas.",
         "zh": "数据库、它们的视图以及由此衍生的内容。",
         "ru": "Базы данных, их представления и то, что из них вырастает.",
-        "es": "Databases, their views and what grows from them."
+        "es": "Las bases de datos, sus vistas y lo que surge de ellas."
       }
     },
     {
@@ -74,7 +74,7 @@
         "pt": "Planeamento e equipa",
         "zh": "规划与团队",
         "ru": "Планирование и команда",
-        "es": "Planning & team"
+        "es": "Planificación y equipo"
       },
       "description": {
         "de": "Aufgaben, Termine, Besprechungen und Zusammenarbeit.",
@@ -84,7 +84,7 @@
         "pt": "Tarefas, datas, reuniões e trabalho em conjunto.",
         "zh": "任务、日程、会议与协作。",
         "ru": "Задачи, даты, встречи и совместная работа.",
-        "es": "Tasks, dates, meetings and working together."
+        "es": "Tareas, citas, reuniones y trabajo en equipo."
       }
     },
     {
@@ -97,7 +97,7 @@
         "pt": "Em aprendizagem",
         "zh": "学习中",
         "ru": "На этапе изучения",
-        "es": "Learning"
+        "es": "Aprendizaje"
       },
       "description": {
         "de": "Wiederholen mit Lernkarten.",
@@ -107,7 +107,7 @@
         "pt": "Rever com cartões de memorização.",
         "zh": "用抽认卡复习。",
         "ru": "Повторение с карточками.",
-        "es": "Revising with flashcards."
+        "es": "Repasar con tarjetas de memoria."
       }
     },
     {
@@ -120,7 +120,7 @@
         "pt": "Partilhar e expandir",
         "zh": "分享与扩展",
         "ru": "Публикация и расширение",
-        "es": "Sharing & extending"
+        "es": "Compartir y ampliar"
       },
       "description": {
         "de": "Veröffentlichen, automatisieren, erweitern und KI.",
@@ -130,7 +130,7 @@
         "pt": "Publicar, automatizar, expandir e IA.",
         "zh": "发布、自动化、扩展和 AI。",
         "ru": "Публикация, автоматизация, расширения и ИИ.",
-        "es": "Publishing, automating, extending and AI."
+        "es": "Publicar, automatizar, ampliar e IA."
       }
     }
   ],
@@ -149,7 +149,7 @@
         "pt": "Documentos",
         "zh": "文档",
         "ru": "Документы",
-        "es": "Documents"
+        "es": "Documentos"
       },
       "description": {
         "de": "Seiten mit Text, Listen, Tabellen, Bildern und Dateien – immer dabei.",
@@ -159,7 +159,7 @@
         "pt": "Páginas com texto, listas, tabelas, imagens e ficheiros – sempre disponíveis.",
         "zh": "包含文字、列表、表格、图片和文件的页面 – 始终可用。",
         "ru": "Страницы с текстом, списками, таблицами, изображениями и файлами – всегда доступны.",
-        "es": "Pages with text, lists, tables, images and files – always there."
+        "es": "Páginas con texto, listas, tablas, imágenes y archivos – siempre disponibles."
       },
       "media": {
         "still": "/features/en/documents.webp",
@@ -196,7 +196,7 @@
         "pt": "Cadernos e escrita à mão",
         "zh": "笔记本与手写",
         "ru": "Блокноты и рукописный ввод",
-        "es": "Notebooks & handwriting"
+        "es": "Cuadernos y escritura a mano"
       },
       "description": {
         "de": "Mit Stift auf Papiervorlagen schreiben, Seiten ordnen und Handschrift erkennen.",
@@ -206,7 +206,7 @@
         "pt": "Escrever com caneta em modelos de papel, organizar folhas e reconhecer a escrita à mão.",
         "zh": "用笔在纸张模板上书写、整理页面并识别手写。",
         "ru": "Пишите стилусом на шаблонах бумаги, упорядочивайте листы и распознавайте почерк.",
-        "es": "Write with a pen on paper templates, arrange sheets and recognise handwriting."
+        "es": "Escribe con un lápiz en plantillas de papel, ordena las hojas y reconoce la escritura a mano."
       },
       "content": {
         "one": {
@@ -217,7 +217,7 @@
           "pt": "caderno",
           "zh": "个笔记本",
           "ru": "блокнот",
-          "es": "notebook"
+          "es": "cuaderno"
         },
         "other": {
           "de": "Notizbücher",
@@ -227,7 +227,7 @@
           "pt": "cadernos",
           "zh": "个笔记本",
           "ru": "блокнотов",
-          "es": "notebooks"
+          "es": "cuadernos"
         }
       },
       "media": {
@@ -265,7 +265,7 @@
         "pt": "Anotação de PDF",
         "zh": "PDF 批注",
         "ru": "Пометки в PDF",
-        "es": "PDF annotation"
+        "es": "Anotaciones de PDF"
       },
       "description": {
         "de": "In PDFs zeichnen, markieren und Notizen schreiben; das PDF selbst bleibt unverändert.",
@@ -275,7 +275,7 @@
         "pt": "Desenhar, destacar e escrever notas em PDFs; o próprio PDF fica inalterado.",
         "zh": "在 PDF 上绘画、标记和写笔记；PDF 本身保持不变。",
         "ru": "Рисуйте, выделяйте и пишите заметки в PDF; сам PDF не меняется.",
-        "es": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged."
+        "es": "Dibujar, resaltar y escribir notas en PDF; el PDF en sí no cambia."
       },
       "content": {
         "one": {
@@ -286,7 +286,7 @@
           "pt": "PDF anotado",
           "zh": "带批注的 PDF",
           "ru": "PDF с пометками",
-          "es": "annotated PDF"
+          "es": "PDF anotado"
         },
         "other": {
           "de": "PDFs mit Anmerkungen",
@@ -296,7 +296,7 @@
           "pt": "PDFs anotados",
           "zh": "带批注的 PDF",
           "ru": "PDF с пометками",
-          "es": "annotated PDFs"
+          "es": "PDF anotados"
         }
       },
       "media": {
@@ -334,7 +334,7 @@
         "pt": "Quadros brancos",
         "zh": "白板",
         "ru": "Интерактивные доски",
-        "es": "Whiteboards"
+        "es": "Pizarras"
       },
       "description": {
         "de": "Eine unendliche Fläche für Notizzettel, Formen, Pfeile und Workshops.",
@@ -344,7 +344,7 @@
         "pt": "Uma tela infinita para notas adesivas, formas, setas e workshops.",
         "zh": "一块无限画布，用于便签、形状、箭头和工作坊。",
         "ru": "Бесконечный холст для стикеров, фигур, стрелок и воркшопов.",
-        "es": "An endless canvas for sticky notes, shapes, arrows and workshops."
+        "es": "Un lienzo infinito para notas adhesivas, formas, flechas y talleres."
       },
       "content": {
         "one": {
@@ -355,7 +355,7 @@
           "pt": "quadro branco",
           "zh": "个白板",
           "ru": "доска",
-          "es": "whiteboard"
+          "es": "pizarra"
         },
         "other": {
           "de": "Whiteboards",
@@ -365,7 +365,7 @@
           "pt": "quadros brancos",
           "zh": "个白板",
           "ru": "досок",
-          "es": "whiteboards"
+          "es": "pizarras"
         }
       },
       "media": {
@@ -403,7 +403,7 @@
         "pt": "Diagramas draw.io",
         "zh": "draw.io 图表",
         "ru": "Диаграммы draw.io",
-        "es": "draw.io diagrams"
+        "es": "Diagramas de draw.io"
       },
       "description": {
         "de": "Ablaufpläne und Netzwerkdiagramme mit draw.io direkt in der Seite.",
@@ -413,7 +413,7 @@
         "pt": "Fluxogramas e diagramas de rede com draw.io diretamente na página.",
         "zh": "在页面中直接用 draw.io 绘制流程图和网络图。",
         "ru": "Блок-схемы и сетевые диаграммы с draw.io прямо на странице.",
-        "es": "Flowcharts and network diagrams with draw.io right in the page."
+        "es": "Diagramas de flujo y de red con draw.io directamente en la página."
       },
       "media": {
         "still": "/features/en/drawio.webp",
@@ -450,7 +450,7 @@
         "pt": "Bases de dados",
         "zh": "数据库",
         "ru": "Базы данных",
-        "es": "Databases"
+        "es": "Bases de datos"
       },
       "description": {
         "de": "Einträge mit Eigenschaften als Tabelle oder Liste – immer dabei.",
@@ -460,7 +460,7 @@
         "pt": "Registos com propriedades em tabela ou lista – sempre disponíveis.",
         "zh": "带属性的记录，以表格或列表显示 – 始终可用。",
         "ru": "Записи со свойствами в виде таблицы или списка – всегда доступны.",
-        "es": "Records with properties as a table or list – always there."
+        "es": "Registros con propiedades como tabla o lista, siempre disponible."
       },
       "media": {
         "still": "/features/en/databases.webp",
@@ -499,7 +499,7 @@
         "pt": "Mais vistas",
         "zh": "更多视图",
         "ru": "Другие представления",
-        "es": "More views"
+        "es": "Más vistas"
       },
       "description": {
         "de": "Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed, Checkliste und Sprints für Datenbanken.",
@@ -509,7 +509,7 @@
         "pt": "Quadro, calendário, cronologia, galeria, gráfico, feed, lista de verificação e sprints para bases de dados.",
         "zh": "数据库的看板、日历、时间线、画廊、图表、动态、清单和冲刺视图。",
         "ru": "Доска, календарь, временная шкала, галерея, диаграмма, лента, контрольный список и спринты для баз данных.",
-        "es": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases."
+        "es": "Tablero, calendario, cronología, galería, gráfico, feed, lista de comprobación y sprints para bases de datos."
       },
       "content": {
         "one": {
@@ -520,7 +520,7 @@
           "pt": "base de dados com mais vistas",
           "zh": "个带更多视图的数据库",
           "ru": "база данных с дополнительными представлениями",
-          "es": "database with more views"
+          "es": "base de datos con más vistas"
         },
         "other": {
           "de": "Datenbanken mit weiteren Ansichten",
@@ -530,7 +530,7 @@
           "pt": "bases de dados com mais vistas",
           "zh": "个带更多视图的数据库",
           "ru": "баз данных с дополнительными представлениями",
-          "es": "databases with more views"
+          "es": "bases de datos con más vistas"
         }
       },
       "media": {
@@ -570,7 +570,7 @@
         "pt": "Formulários e inquéritos",
         "zh": "表单与调查",
         "ru": "Формы и опросы",
-        "es": "Forms & surveys"
+        "es": "Formularios y encuestas"
       },
       "description": {
         "de": "Einträge über ein Formular sammeln, auch von Menschen ohne Konto.",
@@ -580,7 +580,7 @@
         "pt": "Recolher registos através de um formulário, também de pessoas sem conta.",
         "zh": "通过表单收集记录，也可来自没有账户的人。",
         "ru": "Собирайте записи через форму, в том числе от людей без учётной записи.",
-        "es": "Collect records through a form, also from people without an account."
+        "es": "Recopilar registros mediante un formulario, también de personas sin cuenta."
       },
       "content": {
         "one": {
@@ -591,7 +591,7 @@
           "pt": "formulário",
           "zh": "个表单",
           "ru": "форма",
-          "es": "form"
+          "es": "formulario"
         },
         "other": {
           "de": "Formulare",
@@ -601,7 +601,7 @@
           "pt": "formulários",
           "zh": "个表单",
           "ru": "форм",
-          "es": "forms"
+          "es": "formularios"
         }
       },
       "media": {
@@ -641,7 +641,7 @@
         "pt": "Painéis",
         "zh": "仪表板",
         "ru": "Панели мониторинга",
-        "es": "Dashboards"
+        "es": "Paneles"
       },
       "description": {
         "de": "Kennzahlen, Diagramme und Listen aus Datenbanken auf einer Seite.",
@@ -651,7 +651,7 @@
         "pt": "Números, gráficos e listas de bases de dados numa só página.",
         "zh": "将数据库中的数字、图表和列表汇于一页。",
         "ru": "Показатели, диаграммы и списки из баз данных на одной странице.",
-        "es": "Figures, charts and lists from databases on one page."
+        "es": "Cifras, gráficos y listas de bases de datos en una página."
       },
       "content": {
         "one": {
@@ -662,7 +662,7 @@
           "pt": "painel",
           "zh": "个仪表板",
           "ru": "дашборд",
-          "es": "dashboard"
+          "es": "panel"
         },
         "other": {
           "de": "Dashboards",
@@ -672,7 +672,7 @@
           "pt": "painéis",
           "zh": "个仪表板",
           "ru": "дашбордов",
-          "es": "dashboards"
+          "es": "paneles"
         }
       },
       "media": {
@@ -710,7 +710,7 @@
         "pt": "Diário",
         "zh": "日记",
         "ru": "Дневник",
-        "es": "Journal"
+        "es": "Diario"
       },
       "description": {
         "de": "Eine Seite pro Tag mit Vorlage, Rückblick und „Journal: Heute“.",
@@ -720,7 +720,7 @@
         "pt": "Uma página por dia com modelo, retrospetiva e «Diário: hoje».",
         "zh": "每天一页，带模板、回顾和“日志：今天”。",
         "ru": "Одна страница в день с шаблоном, обзором и «Журнал: сегодня».",
-        "es": "One page per day with a template, a look back and “Journal: Today”."
+        "es": "Una página por día con una plantilla, una retrospectiva y “Diario: Hoy”."
       },
       "content": {
         "one": {
@@ -731,7 +731,7 @@
           "pt": "diário",
           "zh": "个日志",
           "ru": "журнал",
-          "es": "journal"
+          "es": "diario"
         },
         "other": {
           "de": "Journale",
@@ -741,7 +741,7 @@
           "pt": "diários",
           "zh": "个日志",
           "ru": "журналов",
-          "es": "journals"
+          "es": "diarios"
         }
       },
       "media": {
@@ -779,7 +779,7 @@
         "pt": "Tarefas e lembretes",
         "zh": "任务与提醒",
         "ru": "Задачи и напоминания",
-        "es": "Tasks & reminders"
+        "es": "Tareas y recordatorios"
       },
       "description": {
         "de": "Aufgaben mit Fälligkeit in Seiten und Datenbanken, „Meine Aufgaben“ und Erinnerungen – immer dabei.",
@@ -789,7 +789,7 @@
         "pt": "Tarefas com prazo em páginas e bases de dados, «As minhas tarefas» e lembretes – sempre disponíveis.",
         "zh": "页面和数据库中带截止日期的任务、“我的任务”和提醒 – 始终可用。",
         "ru": "Задачи со сроками на страницах и в базах данных, «Мои задачи» и напоминания – всегда доступны.",
-        "es": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there."
+        "es": "Tareas con fecha de vencimiento en páginas y bases de datos, “Mis tareas” y recordatorios, siempre disponibles."
       },
       "media": {
         "still": "/features/en/tasks.webp",
@@ -826,7 +826,7 @@
         "pt": "Reuniões e transcrição",
         "zh": "会议与转写",
         "ru": "Встречи и расшифровка",
-        "es": "Meetings & transcription"
+        "es": "Reuniones y transcripción"
       },
       "description": {
         "de": "Besprechungen aufnehmen, abschreiben lassen und Aufgaben daraus übernehmen.",
@@ -836,7 +836,7 @@
         "pt": "Gravar reuniões, transcrevê-las e retirar delas as tarefas.",
         "zh": "录制会议、转写并从中提取任务。",
         "ru": "Записывайте встречи, получайте расшифровку и забирайте из неё задачи.",
-        "es": "Record meetings, have them transcribed and take the tasks from them."
+        "es": "Graba reuniones, haz que se transcriban y saca de ellas las tareas."
       },
       "content": {
         "one": {
@@ -847,7 +847,7 @@
           "pt": "reunião",
           "zh": "个会议",
           "ru": "встреча",
-          "es": "meeting"
+          "es": "reunión"
         },
         "other": {
           "de": "Besprechungen",
@@ -857,7 +857,7 @@
           "pt": "reuniões",
           "zh": "个会议",
           "ru": "встреч",
-          "es": "meetings"
+          "es": "reuniones"
         }
       },
       "media": {
@@ -895,7 +895,7 @@
         "pt": "Comentários",
         "zh": "评论",
         "ru": "Комментарии",
-        "es": "Comments"
+        "es": "Comentarios"
       },
       "description": {
         "de": "Zu Seiten, Textstellen und Einträgen kommentieren und antworten.",
@@ -905,7 +905,7 @@
         "pt": "Comentar páginas, passagens e registos, e responder.",
         "zh": "评论页面、段落和记录，并回复。",
         "ru": "Комментируйте страницы, фрагменты и записи и отвечайте.",
-        "es": "Comment on pages, passages and records, and reply."
+        "es": "Comenta páginas, pasajes y registros, y responde."
       },
       "content": {
         "one": {
@@ -916,7 +916,7 @@
           "pt": "comentário",
           "zh": "评论",
           "ru": "комментировать",
-          "es": "comment"
+          "es": "comentar"
         },
         "other": {
           "de": "Kommentare",
@@ -926,7 +926,7 @@
           "pt": "comentários",
           "zh": "条评论",
           "ru": "комментариев",
-          "es": "comments"
+          "es": "comentarios"
         }
       },
       "media": {
@@ -966,7 +966,7 @@
         "pt": "Sincronização de calendário",
         "zh": "日历同步",
         "ru": "Синхронизация календаря",
-        "es": "Calendar sync"
+        "es": "Sincronización de calendarios"
       },
       "description": {
         "de": "Kalenderansichten mit Google, Microsoft 365 oder CalDAV abgleichen und als iCal-Link abonnieren.",
@@ -976,7 +976,7 @@
         "pt": "Sincronizar vistas de calendário com Google, Microsoft 365 ou CalDAV e subscrevê-las como ligação iCal.",
         "zh": "将日历视图与 Google、Microsoft 365 或 CalDAV 同步，并以 iCal 链接订阅。",
         "ru": "Синхронизируйте представления календаря с Google, Microsoft 365 или CalDAV и подписывайтесь на них по ссылке iCal.",
-        "es": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link."
+        "es": "Sincroniza vistas de calendario con Google, Microsoft 365 o CalDAV y suscríbete a ellas como enlace iCal."
       },
       "content": {
         "one": {
@@ -987,7 +987,7 @@
           "pt": "ligação de calendário",
           "zh": "日历连接",
           "ru": "подключение календаря",
-          "es": "calendar connection"
+          "es": "conexión de calendario"
         },
         "other": {
           "de": "Kalenderverbindungen",
@@ -997,7 +997,7 @@
           "pt": "ligações de calendário",
           "zh": "日历连接",
           "ru": "подключения календаря",
-          "es": "calendar connections"
+          "es": "conexiones de calendario"
         }
       },
       "media": {
@@ -1037,7 +1037,7 @@
         "pt": "Controlo de tempo",
         "zh": "时间跟踪",
         "ru": "Учёт времени",
-        "es": "Time tracking"
+        "es": "Registro de tiempo"
       },
       "description": {
         "de": "Mit Stoppuhr oder von Hand erfassen, wie lange an Einträgen gearbeitet wurde.",
@@ -1047,7 +1047,7 @@
         "pt": "Registar com cronómetro ou à mão quanto tempo se trabalhou em registos.",
         "zh": "用秒表或手动记录在各条记录上花费的时间。",
         "ru": "Учитывайте секундомером или вручную, сколько времени ушло на записи.",
-        "es": "Track with a stopwatch or by hand how long was spent on records."
+        "es": "Registra con un cronómetro o a mano cuánto tiempo se dedicó a los registros."
       },
       "content": {
         "one": {
@@ -1058,7 +1058,7 @@
           "pt": "registo de tempo",
           "zh": "条时间记录",
           "ru": "запись времени",
-          "es": "time entry"
+          "es": "entrada de tiempo"
         },
         "other": {
           "de": "Zeiteinträge",
@@ -1068,7 +1068,7 @@
           "pt": "registos de tempo",
           "zh": "条时间记录",
           "ru": "записей времени",
-          "es": "time entries"
+          "es": "entradas de tiempo"
         }
       },
       "media": {
@@ -1116,7 +1116,7 @@
         "pt": "Canais nos espaços, mensagens diretas e conversas – com as permissões do espaço.",
         "zh": "空间中的频道、私信和话题——沿用空间的权限。",
         "ru": "Каналы в разделах, личные сообщения и ветки – с правами раздела.",
-        "es": "Channels in spaces, direct messages and threads – with the space's permissions."
+        "es": "Canales en espacios, mensajes directos e hilos – con los permisos del espacio."
       },
       "content": {
         "one": {
@@ -1127,7 +1127,7 @@
           "pt": "mensagem de chat",
           "zh": "条聊天消息",
           "ru": "сообщение чата",
-          "es": "chat message"
+          "es": "mensaje de chat"
         },
         "other": {
           "de": "Chatnachrichten",
@@ -1137,7 +1137,7 @@
           "pt": "mensagens de chat",
           "zh": "条聊天消息",
           "ru": "сообщений чата",
-          "es": "chat messages"
+          "es": "mensajes de chat"
         }
       },
       "optIn": true,
@@ -1176,7 +1176,7 @@
         "pt": "Chamadas",
         "zh": "通话",
         "ru": "Звонки",
-        "es": "Calls"
+        "es": "Llamadas"
       },
       "description": {
         "de": "Mit Audio, Video und Bildschirm direkt auf Seiten und Whiteboards sprechen – Peer-to-Peer, ohne Medienserver.",
@@ -1186,7 +1186,7 @@
         "pt": "Converse com áudio, vídeo e compartilhamento de tela direto nas páginas e quadros brancos – ponto a ponto, sem servidor de mídia.",
         "zh": "直接在页面和白板上进行音频、视频和屏幕共享通话 – 点对点，无需媒体服务器。",
         "ru": "Разговаривайте со звуком, видео и показом экрана прямо на страницах и досках – напрямую, без медиасервера.",
-        "es": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server."
+        "es": "Habla con audio, video y pantalla compartida directamente en páginas y pizarras, de igual a igual, sin servidor multimedia."
       },
       "optIn": true,
       "media": {
@@ -1224,7 +1224,7 @@
         "pt": "Reuniões agendadas",
         "zh": "已安排的会议",
         "ru": "Запланированные встречи",
-        "es": "Scheduled meetings"
+        "es": "Reuniones programadas"
       },
       "description": {
         "de": "Termine mit Einladung, Agenda, Protokollseite und Beitrittslink – auch als Serie.",
@@ -1234,7 +1234,7 @@
         "pt": "Reuniões com convite, agenda, página de ata e ligação de acesso – também em série.",
         "zh": "带邀请、议程、纪要页面和加入链接的会议——也可以是系列会议。",
         "ru": "Встречи с приглашением, повесткой, страницей протокола и ссылкой для входа – в том числе серией.",
-        "es": "Meetings with invitation, agenda, minutes page and join link – also as a series."
+        "es": "Reuniones con invitación, orden del día, página de acta y enlace para unirse, también como serie."
       },
       "content": {
         "one": {
@@ -1245,7 +1245,7 @@
           "pt": "reunião",
           "zh": "个会议",
           "ru": "встреча",
-          "es": "meeting"
+          "es": "reunión"
         },
         "other": {
           "de": "Meetings",
@@ -1255,7 +1255,7 @@
           "pt": "reuniões",
           "zh": "个会议",
           "ru": "встреч",
-          "es": "meetings"
+          "es": "reuniones"
         }
       },
       "optIn": true,
@@ -1297,7 +1297,7 @@
         "pt": "Ligações de convidado",
         "zh": "访客链接",
         "ru": "Гостевые ссылки",
-        "es": "Guest links"
+        "es": "Enlaces de invitado"
       },
       "description": {
         "de": "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings oder in einen laufenden Anruf.",
@@ -1307,7 +1307,7 @@
         "pt": "Pessoas sem conta entram na chamada de uma reunião ou numa chamada em curso através de uma ligação e de uma sala de espera.",
         "zh": "没有账户的人可通过链接和等候室加入会议通话或正在进行的通话。",
         "ru": "Люди без учётной записи присоединяются к звонку встречи или к идущему звонку по ссылке через зал ожидания.",
-        "es": "People without an account join a meeting's call or a running call through a link and a waiting room."
+        "es": "Las personas sin cuenta se unen a la llamada de una reunión o a una llamada en curso a través de un enlace y una sala de espera."
       },
       "optIn": true,
       "media": {
@@ -1347,7 +1347,7 @@
         "pt": "Cartões de memorização",
         "zh": "抽认卡",
         "ru": "Карточки",
-        "es": "Flashcards"
+        "es": "Tarjetas de memoria"
       },
       "description": {
         "de": "Karten mit Wiederholung nach Plan, Lücken im Text und Lernstatistik.",
@@ -1357,7 +1357,7 @@
         "pt": "Cartões com repetição espaçada, lacunas no texto e estatísticas de estudo.",
         "zh": "间隔重复卡片、文本填空和学习统计。",
         "ru": "Карточки с интервальным повторением, пропуски в тексте и статистика обучения.",
-        "es": "Cards with spaced repetition, clozes in text and study statistics."
+        "es": "Tarjetas con repetición espaciada, clozes en el texto y estadísticas de estudio."
       },
       "content": {
         "one": {
@@ -1368,7 +1368,7 @@
           "pt": "baralho",
           "zh": "个卡组",
           "ru": "колода",
-          "es": "deck"
+          "es": "mazo"
         },
         "other": {
           "de": "Stapel",
@@ -1378,7 +1378,7 @@
           "pt": "baralhos",
           "zh": "个卡组",
           "ru": "колод",
-          "es": "decks"
+          "es": "mazos"
         }
       },
       "media": {
@@ -1416,7 +1416,7 @@
         "pt": "Publicação e ligações públicas",
         "zh": "发布与公开链接",
         "ru": "Публикация и публичные ссылки",
-        "es": "Publishing & public links"
+        "es": "Publicación y enlaces públicos"
       },
       "description": {
         "de": "Seiten im Web veröffentlichen und Links für Menschen ohne Konto teilen.",
@@ -1426,7 +1426,7 @@
         "pt": "Publicar páginas na web e partilhar ligações com pessoas sem conta.",
         "zh": "在网上发布页面，并与没有账户的人分享链接。",
         "ru": "Публикуйте страницы в интернете и делитесь ссылками с людьми без учётной записи.",
-        "es": "Publish pages on the web and share links with people without an account."
+        "es": "Publica páginas en la web y comparte enlaces con personas sin cuenta."
       },
       "content": {
         "one": {
@@ -1437,7 +1437,7 @@
           "pt": "ligação pública",
           "zh": "公共链接",
           "ru": "публичную ссылку",
-          "es": "public link"
+          "es": "enlace público"
         },
         "other": {
           "de": "öffentliche Links",
@@ -1447,7 +1447,7 @@
           "pt": "ligações públicas",
           "zh": "个公开链接",
           "ru": "публичных ссылок",
-          "es": "public links"
+          "es": "enlaces públicos"
         }
       },
       "media": {
@@ -1485,7 +1485,7 @@
         "pt": "Fluxos de trabalho",
         "zh": "工作流",
         "ru": "Рабочие процессы",
-        "es": "Workflows"
+        "es": "Flujos de trabajo"
       },
       "description": {
         "de": "Abläufe automatisieren: bei Ereignissen, nach Zeitplan oder per Knopf.",
@@ -1495,7 +1495,7 @@
         "pt": "Automatizar passos: em eventos, segundo um horário ou ao premir um botão.",
         "zh": "自动化步骤：按事件、按计划或一键触发。",
         "ru": "Автоматизируйте шаги: по событиям, по расписанию или по нажатию кнопки.",
-        "es": "Automate steps: on events, on a schedule or at the press of a button."
+        "es": "Automatiza pasos: ante eventos, según una programación o al pulsar un botón."
       },
       "content": {
         "one": {
@@ -1506,7 +1506,7 @@
           "pt": "workflow",
           "zh": "个工作流",
           "ru": "рабочий процесс",
-          "es": "workflow"
+          "es": "flujo de trabajo"
         },
         "other": {
           "de": "Workflows",
@@ -1516,7 +1516,7 @@
           "pt": "workflows",
           "zh": "个工作流",
           "ru": "рабочих процессов",
-          "es": "workflows"
+          "es": "flujos de trabajo"
         }
       },
       "media": {
@@ -1554,7 +1554,7 @@
         "pt": "Marketplace e extensões",
         "zh": "市场与扩展",
         "ru": "Маркетплейс и расширения",
-        "es": "Marketplace & plugins"
+        "es": "Marketplace y complementos"
       },
       "description": {
         "de": "Vorlagen aus dem Marketplace übernehmen und eigene Blocktypen einbinden.",
@@ -1564,7 +1564,7 @@
         "pt": "Usar modelos do marketplace e adicionar tipos de blocos próprios.",
         "zh": "从市场获取模板，并添加自己的块类型。",
         "ru": "Берите шаблоны из маркетплейса и добавляйте собственные типы блоков.",
-        "es": "Take templates from the marketplace and add own block types."
+        "es": "Toma plantillas del Marketplace y añade tus propios tipos de bloque."
       },
       "content": {
         "one": {
@@ -1575,7 +1575,7 @@
           "pt": "extensão de bloco",
           "zh": "个块扩展",
           "ru": "расширение блоков",
-          "es": "plugin"
+          "es": "extensión de bloque"
         },
         "other": {
           "de": "Block-Erweiterungen",
@@ -1585,7 +1585,7 @@
           "pt": "extensões de bloco",
           "zh": "个块扩展",
           "ru": "расширений блоков",
-          "es": "plugins"
+          "es": "extensiones de bloque"
         }
       },
       "media": {
@@ -1623,7 +1623,7 @@
         "pt": "IA",
         "zh": "AI",
         "ru": "ИИ",
-        "es": "AI"
+        "es": "IA"
       },
       "description": {
         "de": "Assistent, „KI fragen“, Zusammenfassungen und mit KI erstellen – mit den KI-Funktionen der Administration.",
@@ -1633,7 +1633,7 @@
         "pt": "Assistente, «Perguntar à IA», resumos e criar com IA – com as funcionalidades de IA da administração.",
         "zh": "助手、“询问 AI”、摘要和用 AI 创建 – 使用管理员提供的 AI 功能。",
         "ru": "Ассистент, «Спросить ИИ», сводки и создание с ИИ – с функциями ИИ администрации.",
-        "es": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features."
+        "es": "Asistente, “Preguntar a la IA”, resúmenes y crear con IA – con las funciones de IA de la administración."
       },
       "media": {
         "still": "/features/en/ai.webp",
@@ -1670,7 +1670,7 @@
         "pt": "Para que usa o Flowplan?",
         "zh": "你用 Flowplan 做什么？",
         "ru": "Для чего вы используете Flowplan?",
-        "es": "What do you use Flowplan for?"
+        "es": "¿Para qué usas Flowplan?"
       },
       "answers": [
         {
@@ -1683,7 +1683,7 @@
             "pt": "Assuntos pessoais",
             "zh": "个人事务",
             "ru": "Личное",
-            "es": "Personal things"
+            "es": "Cosas personales"
           }
         },
         {
@@ -1696,7 +1696,7 @@
             "pt": "Trabalho e projetos",
             "zh": "工作与项目",
             "ru": "Работа и проекты",
-            "es": "Work & projects"
+            "es": "Trabajo y proyectos"
           }
         },
         {
@@ -1709,7 +1709,7 @@
             "pt": "Em aprendizagem",
             "zh": "学习中",
             "ru": "На этапе изучения",
-            "es": "Learning"
+            "es": "Aprendizaje"
           }
         },
         {
@@ -1722,7 +1722,7 @@
             "pt": "Associação e comunidade",
             "zh": "社团与社区",
             "ru": "Клуб и сообщество",
-            "es": "Club & community"
+            "es": "Club y comunidad"
           }
         }
       ]
@@ -1739,7 +1739,7 @@
         "pt": "Sozinho ou em equipa?",
         "zh": "独自还是团队？",
         "ru": "Один или в команде?",
-        "es": "On your own or as a team?"
+        "es": "¿Por tu cuenta o en equipo?"
       },
       "answers": [
         {
@@ -1752,7 +1752,7 @@
             "pt": "Sozinho",
             "zh": "独自使用",
             "ru": "Один",
-            "es": "On my own"
+            "es": "Por mi cuenta"
           }
         },
         {
@@ -1765,7 +1765,7 @@
             "pt": "Com algumas pessoas",
             "zh": "与少数人一起",
             "ru": "С несколькими людьми",
-            "es": "With a few people"
+            "es": "Con unas pocas personas"
           }
         },
         {
@@ -1778,7 +1778,7 @@
             "pt": "Em equipa",
             "zh": "团队协作",
             "ru": "В команде",
-            "es": "As a team"
+            "es": "Como equipo"
           }
         }
       ]
@@ -1795,7 +1795,7 @@
         "pt": "Como é que a vossa equipa comunica?",
         "zh": "你们团队如何沟通？",
         "ru": "Как общается ваша команда?",
-        "es": "How does your team keep in touch?"
+        "es": "¿Cómo se comunica tu equipo?"
       },
       "answers": [
         {
@@ -1808,7 +1808,7 @@
             "pt": "No chat do Flowplan",
             "zh": "在 Flowplan 的聊天中",
             "ru": "В чате Flowplan",
-            "es": "In Flowplan's chat"
+            "es": "En el chat de Flowplan"
           }
         },
         {
@@ -1821,7 +1821,7 @@
             "pt": "Com outra ferramenta, como Slack ou Teams",
             "zh": "用 Slack 或 Teams 等其他工具",
             "ru": "Через другой инструмент, например Slack или Teams",
-            "es": "With another tool such as Slack or Teams"
+            "es": "Con otra herramienta como Slack o Teams"
           }
         },
         {
@@ -1834,7 +1834,7 @@
             "pt": "De todo – não é preciso chat",
             "zh": "完全不用 – 不需要聊天",
             "ru": "Никак – чат не нужен",
-            "es": "Not at all – no chat needed"
+            "es": "Nada – no hace falta chat"
           }
         }
       ],
@@ -1857,7 +1857,7 @@
         "pt": "Fazem chamadas ou reuniões por vídeo?",
         "zh": "你们会打电话或开视频会议吗？",
         "ru": "Вы созваниваетесь или встречаетесь по видео?",
-        "es": "Do you talk on calls or meet by video?"
+        "es": "¿Hablas por llamada o te reúnes por vídeo?"
       },
       "answers": [
         {
@@ -1870,7 +1870,7 @@
             "pt": "Muitas vezes",
             "zh": "经常",
             "ru": "Часто",
-            "es": "Often"
+            "es": "A menudo"
           }
         },
         {
@@ -1883,7 +1883,7 @@
             "pt": "Às vezes",
             "zh": "有时",
             "ru": "Иногда",
-            "es": "Sometimes"
+            "es": "A veces"
           }
         },
         {
@@ -1896,7 +1896,7 @@
             "pt": "Nunca",
             "zh": "从不",
             "ru": "Никогда",
-            "es": "Never"
+            "es": "Nunca"
           }
         }
       ],
@@ -1919,7 +1919,7 @@
         "pt": "Convidam pessoas externas para reuniões?",
         "zh": "你们会邀请外部人员参加会议吗？",
         "ru": "Приглашаете ли вы внешних участников на встречи?",
-        "es": "Do you invite people from outside to meetings?"
+        "es": "¿Invitas a personas externas a las reuniones?"
       },
       "answers": [
         {
@@ -1932,7 +1932,7 @@
             "pt": "Sim",
             "zh": "是",
             "ru": "Да",
-            "es": "Yes"
+            "es": "Sí"
           }
         },
         {
@@ -1968,7 +1968,7 @@
         "pt": "Como escreve?",
         "zh": "你如何书写？",
         "ru": "Как вы пишете?",
-        "es": "How do you write?"
+        "es": "¿Cómo escribes?"
       },
       "answers": [
         {
@@ -1981,7 +1981,7 @@
             "pt": "Ao teclado",
             "zh": "打字",
             "ru": "На клавиатуре",
-            "es": "Typing"
+            "es": "Escribiendo"
           }
         },
         {
@@ -1994,7 +1994,7 @@
             "pt": "Com caneta",
             "zh": "用笔",
             "ru": "Стилусом",
-            "es": "With a pen"
+            "es": "Con un lápiz"
           }
         },
         {
@@ -2007,7 +2007,7 @@
             "pt": "Diagramas e esboços",
             "zh": "图表与草图",
             "ru": "Диаграммы и наброски",
-            "es": "Diagrams & sketches"
+            "es": "Diagramas y bocetos"
           }
         },
         {
@@ -2020,7 +2020,7 @@
             "pt": "Ler e anotar PDFs",
             "zh": "阅读和批注 PDF",
             "ru": "Читать и размечать PDF",
-            "es": "Reading and marking up PDFs"
+            "es": "Leer y anotar PDF"
           }
         }
       ]
@@ -2037,7 +2037,7 @@
         "pt": "O que planeia?",
         "zh": "你要规划什么？",
         "ru": "Что вы планируете?",
-        "es": "What do you plan?"
+        "es": "¿Qué planificas?"
       },
       "answers": [
         {
@@ -2050,7 +2050,7 @@
             "pt": "Pouco",
             "zh": "不多",
             "ru": "Немного",
-            "es": "Not much"
+            "es": "No mucho"
           }
         },
         {
@@ -2063,7 +2063,7 @@
             "pt": "Tarefas",
             "zh": "任务",
             "ru": "Задачи",
-            "es": "Tasks"
+            "es": "Tareas"
           }
         },
         {
@@ -2076,7 +2076,7 @@
             "pt": "Projetos",
             "zh": "项目",
             "ru": "Проекты",
-            "es": "Projects"
+            "es": "Proyectos"
           }
         },
         {
@@ -2089,7 +2089,7 @@
             "pt": "Datas e eventos",
             "zh": "日程与活动",
             "ru": "Даты и события",
-            "es": "Dates and events"
+            "es": "Citas y eventos"
           }
         },
         {
@@ -2102,7 +2102,7 @@
             "pt": "Horas de trabalho",
             "zh": "工作时间",
             "ru": "Рабочее время",
-            "es": "Working hours"
+            "es": "Horario laboral"
           }
         }
       ]
@@ -2119,7 +2119,7 @@
         "pt": "O Flowplan deve executar rotinas por si?",
         "zh": "要让 Flowplan 为你执行流程吗？",
         "ru": "Должен ли Flowplan выполнять процессы за вас?",
-        "es": "Should Flowplan run routines for you?"
+        "es": "¿Quieres que Flowplan haga rutinas por ti?"
       },
       "answers": [
         {
@@ -2145,7 +2145,7 @@
             "pt": "Algumas",
             "zh": "一些",
             "ru": "Несколько",
-            "es": "A few"
+            "es": "Algunas"
           }
         },
         {
@@ -2158,7 +2158,7 @@
             "pt": "O máximo possível",
             "zh": "越多越好",
             "ru": "Как можно больше",
-            "es": "As many as possible"
+            "es": "Tantos como sea posible"
           }
         }
       ]
@@ -2175,7 +2175,7 @@
         "pt": "Quer usar IA?",
         "zh": "你想使用 AI 吗？",
         "ru": "Хотите использовать ИИ?",
-        "es": "Do you want to use AI?"
+        "es": "¿Quieres usar IA?"
       },
       "answers": [
         {
@@ -2188,7 +2188,7 @@
             "pt": "Sim",
             "zh": "是",
             "ru": "Да",
-            "es": "Yes"
+            "es": "Sí"
           }
         },
         {
@@ -2218,7 +2218,7 @@
         "pt": "Quem se pode registar na sua instância?",
         "zh": "谁可以在你的实例上注册？",
         "ru": "Кто может зарегистрироваться на вашем экземпляре?",
-        "es": "Who can sign up on your instance?"
+        "es": "¿Quién puede registrarse en tu instancia?"
       },
       "answers": [
         {
@@ -2231,7 +2231,7 @@
             "pt": "Apenas pessoas convidadas",
             "zh": "仅限受邀者",
             "ru": "Только приглашённые",
-            "es": "Invited people only"
+            "es": "Solo personas invitadas"
           }
         },
         {
@@ -2244,7 +2244,7 @@
             "pt": "Qualquer pessoa",
             "zh": "任何人",
             "ru": "Кто угодно",
-            "es": "Anyone"
+            "es": "Cualquiera"
           }
         }
       ]
@@ -2261,7 +2261,7 @@
         "pt": "Quantas pessoas a vão usar, aproximadamente?",
         "zh": "大约有多少人会使用？",
         "ru": "Примерно сколько человек будет им пользоваться?",
-        "es": "Roughly how many people will use it?"
+        "es": "¿Cuántas personas lo usarán aproximadamente?"
       },
       "answers": [
         {
@@ -2274,7 +2274,7 @@
             "pt": "Até 10",
             "zh": "最多 10",
             "ru": "До 10",
-            "es": "Up to 10"
+            "es": "Hasta 10"
           }
         },
         {
@@ -2287,7 +2287,7 @@
             "pt": "Até 100",
             "zh": "最多 100",
             "ru": "До 100",
-            "es": "Up to 100"
+            "es": "Hasta 100"
           }
         },
         {
@@ -2300,7 +2300,7 @@
             "pt": "Mais de 100",
             "zh": "超过 100",
             "ru": "Больше 100",
-            "es": "More than 100"
+            "es": "Más de 100"
           }
         }
       ]
@@ -2563,7 +2563,7 @@
       "pt": "{0}: sempre ativado",
       "zh": "{0}：始终开启",
       "ru": "{0}: всегда включено",
-      "es": "{0}: always on"
+      "es": "{0}: siempre activado"
     },
     "all": {
       "de": "Keine Antwort dazu – {0} bleibt an",
@@ -2573,7 +2573,7 @@
       "pt": "Sem resposta sobre isto – {0} fica ativado",
       "zh": "未作回答 – {0} 保持开启",
       "ru": "Нет ответа – {0} остаётся включённым",
-      "es": "No answer about it – {0} stays on"
+      "es": "Sin respuesta al respecto – {0} sigue activado"
     },
     "chosenOn": {
       "de": "Weil du „{0}“ gewählt hast: {1} an",
@@ -2583,7 +2583,7 @@
       "pt": "Porque escolheu «{0}»: {1} ativado",
       "zh": "因为你选择了“{0}”：{1} 开启",
       "ru": "Потому что вы выбрали «{0}»: {1} включено",
-      "es": "Because you chose “{0}”: {1} on"
+      "es": "Porque elegiste “{0}”: {1} activado"
     },
     "chosenOff": {
       "de": "Weil du „{0}“ gewählt hast: {1} aus",
@@ -2593,7 +2593,7 @@
       "pt": "Porque escolheu «{0}»: {1} desativado",
       "zh": "因为你选择了“{0}”：{1} 关闭",
       "ru": "Потому что вы выбрали «{0}»: {1} выключено",
-      "es": "Because you chose “{0}”: {1} off"
+      "es": "Porque elegiste “{0}”: {1} desactivado"
     },
     "needed": {
       "de": "{0} an, weil {1} es braucht",
@@ -2603,7 +2603,7 @@
       "pt": "{0} ativado, porque {1} precisa",
       "zh": "{0} 已开启，因为 {1} 需要它",
       "ru": "{0} включено, потому что это нужно для {1}",
-      "es": "{0} on, because {1} needs it"
+      "es": "{0} activado porque {1} lo necesita"
     },
     "unused": {
       "de": "{0}: vorerst aus – jederzeit einschaltbar",
@@ -2613,7 +2613,7 @@
       "pt": "{0}: desativado por agora – pode ativá-lo a qualquer momento",
       "zh": "{0}：暂时关闭 – 可随时开启",
       "ru": "{0}: пока выключено – можно включить в любой момент",
-      "es": "{0}: off for now – you can switch it on any time"
+      "es": "{0}: desactivado por ahora; puedes activarlo cuando quieras"
     }
   },
   "setupLink": {
