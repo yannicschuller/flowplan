@@ -37,12 +37,13 @@ const authAnswer = z.looseObject({
   confirm: z.looseObject({ password: z.boolean().optional(), recentOk: z.boolean().optional() }).optional(),
 });
 const scimAnswer = z.looseObject({ id: z.string().optional() });
-// Calls the auth route like a browser: cookies in, Set-Cookie kept.
+// Calls the auth route like a browser: cookies in, Set-Cookie kept. An
+// English browser: the fork's default language is Japanese.
 async function call(action: string, jar: Jar, body?: z.JSONType) {
   const cookie = Object.entries(jar).map(([k, v]) => `${k}=${v}`).join("; ");
   const req = new Request(`${ORIGIN}/api/auth/${action}`, {
     method: "POST",
-    headers: { origin: ORIGIN, "content-type": "application/json", cookie, "x-forwarded-for": `10.7.0.${++addresses}` },
+    headers: { origin: ORIGIN, "content-type": "application/json", "accept-language": "en", cookie, "x-forwarded-for": `10.7.0.${++addresses}` },
     body: JSON.stringify(body ?? {}),
   });
   const { value: res } = await inRequestScope(req, () => handler.POST(req, { params: Promise.resolve({ action }) }), {

@@ -89437,7 +89437,7 @@
       "to": [
         "tests/issue-sync-fields.test.ts"
       ],
-      "note": "Strict lint: the transport reply takes a generic payload, act takes the command input and returns the command result, created ids are read with createdResult (tests/helpers/created-result.ts) instead of as string."
+      "note": "Strict lint: the transport reply takes a generic payload, act takes the command input and returns the command result, created ids are read with createdResult (tests/helpers/created-result.ts) instead of as string. Layout: createIssueSyncFields, issueSyncLabels and RepositoryTaken are imported from modules/issues/issue-connections.ts, where the fork cut them out of issue-sync.ts (redirects.json)."
     },
     {
       "from": "tests/date-reminder-language-1157.test.ts",
@@ -89852,7 +89852,7 @@
       "to": [
         "tests/capture-reminder-clock-1134.test.ts"
       ],
-      "note": "Lint: the fixture is a typed Identity, the page id is read with createdResult, label takes { hours24 } and a Locale instead of a record and a cast; same assertions."
+      "note": "Lint: the fixture is a typed Identity, the page id is read with createdResult, label takes { hours24 } and a Locale instead of a record and a cast. Fork behaviour: the UI always shows 24 hours (modules/shared/clock-pref.ts, clockHours) and its own date format (displayWeekdayDate: \"2026-12-15 (Tue)\", German \"(Di)\"), so every chip reads \"2026-12-15 (Tue) 08:00\" whatever the clock choice, the app's clock or Accept-Language; the tests still check the chosen 24-hour clock is not overridden by a 12-hour app or browser, the time alone for today, and never \"AM\"/\"PM\"; the 12-hour and automatic tests and the header comment say so."
     },
     {
       "from": "tests/reminder-language-1157.test.ts",
@@ -89924,7 +89924,7 @@
       "to": [
         "tests/factor-enrollment-step-up.test.ts"
       ],
-      "note": "Lint: auth and SCIM answers are parsed with loose zod schemas (no any, no disable comment, no empty catch), request bodies are JSON values, the key JWK is checked with assert.ok and the CBOR map is typed; same assertions."
+      "note": "Lint: auth and SCIM answers are parsed with loose zod schemas (no any, no disable comment, no empty catch), request bodies are JSON values, the key JWK is checked with assert.ok and the CBOR map is typed; same assertions. Fork behaviour: the auth calls send accept-language: en, since the fork's default language is Japanese and the step-up error is matched as /bestätige|confirm/."
     },
     {
       "from": "tests/mcp-revisions.test.ts",
