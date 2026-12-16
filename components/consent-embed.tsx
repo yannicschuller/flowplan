@@ -86,9 +86,9 @@ export function ConsentEmbed({ src, title, published = false }: { src: string; t
         )}
         {openLink}
         {view === "card" && consent.account && !published && (
-          <label className="consent-embed-always">
-            <input type="checkbox" checked={consent.always} onChange={(e) => void chooseAlways(e.currentTarget.checked)} />{" "}
-            {t("Google-Einbettungen immer laden", "Always load Google embeds")}
+          <label className="checkbox-label consent-embed-always">
+            <input type="checkbox" checked={consent.always} onChange={(e) => void chooseAlways(e.currentTarget.checked)} />
+            <span>{t("Google-Einbettungen immer laden", "Always load Google embeds")}</span>
           </label>
         )}
       </div>
