@@ -904,7 +904,7 @@
       "to": [
         "tests/columns-block.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use variable annotations to check Parameters<typeof updateYFragment>[3] values without casts. Name local bindings by role (shape -> blockTree)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use variable annotations to check Parameters<typeof updateYFragment>[3] values without casts. Name local bindings by role (shape -> blockTree). Imports follow the fork's modules (column widths live in document-model/columns-block, document-blocks in documents, markdown in import-export), and the Yjs update handler's parameters are inferred instead of annotated with unknown."
     },
     {
       "from": "tests/comment-mentions.test.ts",
@@ -1024,7 +1024,7 @@
       "to": [
         "tests/dropped-files.test.ts"
       ],
-      "note": "Fork layout (modules.json): the import follows files that moved to another module: modules/files/unreadable-file → modules/ui/unreadable-file; modules/files/upload-progress → modules/ui/upload-progress; modules/files/chunked-upload-client → modules/ui/chunked-upload-client."
+      "note": "Fork layout (modules.json): the import follows files that moved to another module: modules/files/unreadable-file → modules/ui/unreadable-file; modules/files/upload-progress → modules/ui/upload-progress; modules/files/chunked-upload-client → modules/ui/chunked-upload-client. stored-zip is imported from modules/import-export. Strict lint: file bytes are copied into a new Uint8Array instead of `as BlobPart`, treeOf narrows a child with instanceof, the drop item and entries take real types, Failing implements XMLHttpRequest in full instead of being cast to it, uploadInParts gets a fetch without a cast, and postUpload runs against Node's own fetch (which rejects the relative /api/upload URL with a TypeError) instead of a replaced globalThis.fetch (no-test-doubles)."
     },
     {
       "from": "tests/e2e-build.test.ts",
@@ -1136,7 +1136,7 @@
       "to": [
         "tests/feed-compact.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Set the React act environment flag explicitly without casting globalThis. Query button.feed-expand as a button while preserving null for the collapsed state."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Set the React act environment flag explicitly without casting globalThis. Query button.feed-expand as a button while preserving null for the collapsed state. Browser globals and the observer stand-ins are installed with defineProperty and restored after the test, the happy-dom window is closed, and FeedCompact's props are typed with React.ComponentProps."
     },
     {
       "from": "tests/feedback.test.ts",
@@ -1528,7 +1528,7 @@
       "to": [
         "tests/move-page-dialog-record.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Set the React act environment flag explicitly without casting globalThis. Use the installed Happy DOM window for Event, KeyboardEvent without double assertions."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Set the React act environment flag explicitly without casting globalThis. Use the installed Happy DOM window for Event, KeyboardEvent without double assertions. The database request is answered by happy-dom's fetch interceptor instead of a replaced globalThis.fetch, ResizeObserver is happy-dom's own instead of a stand-in class (no-test-doubles), browser globals are restored after the test, the page and space fixtures are complete Page and Space objects instead of `as never`, and the wait for the page's record fails with a message if its option has not loaded after 20 ms."
     },
     {
       "from": "tests/move-target-picker.test.ts",
@@ -1688,7 +1688,7 @@
       "to": [
         "tests/page-placeholders.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Require a string action in page-placeholders act input while preserving fields for template.draft, page.properties, property.save and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful property.save, template.save commands with createdResult before reading it."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Require a string action in page-placeholders act input while preserving fields for template.draft, page.properties, property.save and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful property.save, template.save commands with createdResult before reading it. valuesOf returns PageMeta[\"values\"] instead of casting to Record<string, unknown>."
     },
     {
       "from": "tests/page-properties.test.ts",
@@ -1696,7 +1696,7 @@
       "to": [
         "tests/page-properties.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): ae639893d fix(documents): a page without created_at takes its first version's date again. Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-properties act input while preserving fields for page.properties, tag.save, property.save and other commands."
+      "note": "Fork-added tests or assertions (upstream's stay): ae639893d fix(documents): a page without created_at takes its first version's date again. Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-properties act input while preserving fields for page.properties, tag.save, property.save and other commands. Imports follow the fork's modules (frontmatter in import-export, page-properties in document-model). Created ids go through createdResult, pageData results are narrowed with `in` checks (meta() reads properties and info for every caller), command results are checked with z.util.isObject before their fields are read, the schema flag and archive bytes need no casts, and commandActionNames is searched with some() instead of a readonly string[] cast."
     },
     {
       "from": "tests/page-reminders.test.ts",
@@ -2072,7 +2072,7 @@
       "to": [
         "tests/two-way-relations.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): b94e9bfa1 fix(relations): the relation sync locks a record before it reads it. Require a string action in two-way-relations action input while preserving fields for row.update, space.create, page.update and other commands. Validate the string ID with createdResult before reading .id from successful row.create responses instead of casting the field. Validate the string id returned by successful page.create, row.create commands with createdResult before reading it."
+      "note": "Fork-added tests or assertions (upstream's stay): b94e9bfa1 fix(relations): the relation sync locks a record before it reads it. Require a string action in two-way-relations action input while preserving fields for row.update, space.create, page.update and other commands. Validate the string ID with createdResult before reading .id from successful row.create responses instead of casting the field. Validate the string id returned by successful page.create, row.create commands with createdResult before reading it. Row cells are typed Row[\"cells\"], the relation setting is typed, pageData is narrowed with an `in` check, and related ids are parsed with zod instead of string[] casts."
     },
     {
       "from": "tests/unconfirmed-deletion.test.ts",
@@ -14505,7 +14505,7 @@
       "to": [
         "tests/postpone-options-1031.test.ts"
       ],
-      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Check complete fixtures against Identity without casting or changing their fields."
+      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Check complete fixtures against Identity without casting or changing their fields. opt() finds the option with a type guard instead of a cast, ok() takes the value shapes it tests instead of unknown, and the profile answer is parsed with zod."
     },
     {
       "from": "tests/browser/clock.spec.ts",
@@ -15890,9 +15890,10 @@
         "taskChangeSchema"
       ],
       "to": [
-        "modules/tasks/doc-tasks.ts"
+        "modules/tasks/doc-tasks.ts",
+        "modules/tasks/removed-task-schema.ts"
       ],
-      "note": "Untangle tasks: lineOf cleans with task-line-edit.ts cleanTaskText; the due day is due-range.ts isoDayOf / ISO_DAY; the removed node's schema is removedTaskSchema (also my-task-move.ts); the local localToday is document-model/task-due.ts's; the TASK_TEXT_MAX re-export is gone (task-text-max.ts)."
+      "note": "Untangle tasks: lineOf cleans with task-line-edit.ts cleanTaskText; the due day is due-range.ts isoDayOf / ISO_DAY; the removed node's schema is removedTaskSchema (also my-task-move.ts), with RESTORE_MAX in removed-task-schema.ts so doc-task-remove.ts can name its type without a cycle; the local localToday is document-model/task-due.ts's; the TASK_TEXT_MAX re-export is gone (task-text-max.ts)."
     },
     {
       "from": "modules/tasks/tasks-to-database.ts",
@@ -15919,9 +15920,10 @@
       "to": [
         "modules/tasks/tasks-to-database.ts",
         "modules/tasks/doc-tasks.ts",
+        "modules/tasks/removed-task-schema.ts",
         "modules/api/my-task-move.ts"
       ],
-      "note": "Untangle tasks: TITLE_MAX and notesHtml are tasks-to-database.ts's, removedSchema is doc-tasks.ts removedTaskSchema; requireMember and pageRole are static imports."
+      "note": "Untangle tasks: TITLE_MAX and notesHtml are tasks-to-database.ts's, removedSchema is removedTaskSchema (removed-task-schema.ts, re-exported by doc-tasks.ts); requireMember and pageRole are static imports."
     },
     {
       "from": "modules/api/my-tasks-batch.ts",
@@ -18701,7 +18703,7 @@
       "to": [
         "tests/task-status.test.ts"
       ],
-      "note": "Import the moved journal helpers from their owners; all behavior assertions stay in place."
+      "note": "Import the moved journal helpers from their owners; all behavior assertions stay in place. Imports follow the fork's modules (task-status in document-model, markdown in import-export). Task attributes are typed Node[\"attrs\"], and the statuses are a const tuple instead of `as never`."
     },
     {
       "from": "modules/journal/journal.ts",
@@ -20524,7 +20526,7 @@
       "to": [
         "tests/block-ids-undo.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/toggle-comman, modules/editor-kit/block-shortcuts, modules/documents/block-shortcuts). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/toggle-comman, modules/editor-kit/block-shortcuts, modules/documents/block-shortcuts). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles). The editor element comes from the installed global document, so it needs no HTMLElement cast."
     },
     {
       "from": "tests/block-indent.test.ts",
@@ -20532,7 +20534,7 @@
       "to": [
         "tests/block-indent.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles). The editor element comes from the installed global document, so it needs no HTMLElement cast. WORDS is a const tuple and the expected table satisfies a Record over it instead of Record<string, ...>."
     },
     {
       "from": "tests/block-links.test.ts",
@@ -20548,7 +20550,7 @@
       "to": [
         "tests/block-turn.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-mo, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
+      "note": "Local main keeps its test imports after module splits (modules/document-mo, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles). Node attributes are typed Attrs or the attributes each helper sets instead of Record<string, unknown>."
     },
     {
       "from": "tests/browser/database-controls.ts",
@@ -20662,7 +20664,7 @@
       "to": [
         "tests/covers.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/shared/database-gallery, modules/database-model/database-gallery, modules/shared/file-cells, modules/database-model/file-cells). Only import paths and grouping differ. Require a string action in covers act input while preserving fields for page.update, share.create, share.revoke and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
+      "note": "Local main keeps its test imports after module splits (modules/shared/database-gallery, modules/database-model/database-gallery, modules/shared/file-cells, modules/database-model/file-cells). Only import paths and grouping differ. Require a string action in covers act input while preserving fields for page.update, share.create, share.revoke and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Casts of the row, icon and files cell values became type annotations, and the look patch and media value take their real types instead of Record<string, unknown> and unknown."
     },
     {
       "from": "tests/date-chip.test.ts",
@@ -20736,7 +20738,7 @@
       "to": [
         "tests/gallery-cover-auto.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/shared/database-gallery.ts, modules/database-model/database-gallery.ts, modules/shared/database-gallery, modules/shared/database-setup, modules/database-model/database-gallery, modules/database-model/database-setup). Only import paths and grouping differ. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for Row while retaining the target type."
+      "note": "Local main keeps its test imports after module splits (modules/shared/database-gallery.ts, modules/database-model/database-gallery.ts, modules/shared/database-gallery, modules/shared/database-setup, modules/database-model/database-gallery, modules/database-model/database-setup). Only import paths and grouping differ. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for Row while retaining the target type. row() fills page_id, position, version and the updated fields, so the fixture is a complete Row."
     },
     {
       "from": "tests/goodnotes-import.test.ts",
@@ -20752,7 +20754,7 @@
       "to": [
         "tests/heading-folds.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Fold decorations are matched with a zod schema instead of a cast."
     },
     {
       "from": "tests/helpers/document-arbitrary.ts",
@@ -20832,7 +20834,7 @@
       "to": [
         "tests/library-shelves.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/settings-kit/navigation-place, modules/settings-kit/history-nav). Only import paths and grouping differ. Remove the redundant cast through unknown for the runtime SQL counter while retaining the target type. Use a guarded spread to include the parent page ID only when supplied. Require a string action in library-shelves act input while preserving fields for space.create, space.update, page.create and other commands. Validate the string ID with createdResult before reading .id from successful group.create, page.create, space.create responses instead of casting the field."
+      "note": "Local main keeps its test imports after module splits (modules/settings-kit/navigation-place, modules/settings-kit/history-nav). Only import paths and grouping differ. Remove the redundant cast through unknown for the runtime SQL counter while retaining the target type. Use a guarded spread to include the parent page ID only when supplied. Require a string action in library-shelves act input while preserving fields for space.create, space.update, page.create and other commands. Validate the string ID with createdResult before reading .id from successful group.create, page.create, space.create responses instead of casting the field. The snippet match escapes its control-character markers with RegExp.escape instead of a regex literal with control characters."
     },
     {
       "from": "tests/library.test.ts",
@@ -20840,7 +20842,7 @@
       "to": [
         "tests/library.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/sidebar-f, modules/settings-kit/navigation-place, modules/settings-kit/history-nav). Only import paths and grouping differ. Use a guarded spread to include the parent page ID only when supplied. Require a string action in library act input while preserving fields for space.create, page.create, space.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field."
+      "note": "Local main keeps its test imports after module splits (modules/ui/sidebar-f, modules/settings-kit/navigation-place, modules/settings-kit/history-nav). Only import paths and grouping differ. Use a guarded spread to include the parent page ID only when supplied. Require a string action in library act input while preserving fields for space.create, page.create, space.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. The page fixture's extra fields are Partial<LibraryPage>, and space.update's extra fields are typed instead of Record<string, unknown>."
     },
     {
       "from": "tests/link-embeds.test.ts",
@@ -20994,7 +20996,7 @@
       "to": [
         "tests/page-break.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/document-sche, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import). Only import paths and grouping differ. Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use endsWith for literal string checks in place of anchored regular expressions."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/document-sche, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import). Only import paths and grouping differ. Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use endsWith for literal string checks in place of anchored regular expressions. Document JSON is checked with a zod schema (parsedDocument) instead of a cast."
     },
     {
       "from": "tests/page-chip.test.ts",
@@ -21012,7 +21014,7 @@
       "to": [
         "tests/page-mode.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/shared/page-mode.ts, modules/ui/read-mode.ts, modules/ui/page-mode-client.ts, modules/document-model/read-mode.ts, modules/document-model/page-mode-client.ts, modules/shared/page-mode, modules/ui/read-mode, modules/ui/page-mode-client, modules/document-model/read-mode, modules/document-model/page-mode-client). Only import paths and grouping differ. Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-mode act input while preserving fields for profile.pageMode, space.create, space.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Validate the string id returned by successful space.duplicate commands with createdResult before reading it."
+      "note": "Local main keeps its test imports after module splits (modules/shared/page-mode.ts, modules/ui/read-mode.ts, modules/ui/page-mode-client.ts, modules/document-model/read-mode.ts, modules/document-model/page-mode-client.ts, modules/shared/page-mode, modules/ui/read-mode, modules/ui/page-mode-client, modules/document-model/read-mode, modules/document-model/page-mode-client). Only import paths and grouping differ. Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-mode act input while preserving fields for profile.pageMode, space.create, space.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Validate the string id returned by successful space.duplicate commands with createdResult before reading it. sessionStorage comes from a happy-dom Window installed for the test and restored after it instead of a stand-in object (no-test-doubles), memoryStorage's setters use block bodies instead of void, space.update's extra fields are typed, and the delivered space is checked with assert.ok instead of a cast."
     },
     {
       "from": "tests/page-open.test.ts",
@@ -21044,7 +21046,7 @@
       "to": [
         "tests/page-properties-collapse.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/api/open, modules/shared/page-properties, modules/document-model/page-properties). Only import paths and grouping differ. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-properties-collapse act input while preserving fields for page.create, page.collapseProperties."
+      "note": "Local main keeps its test imports after module splits (modules/api/open, modules/shared/page-properties, modules/document-model/page-properties). Only import paths and grouping differ. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-properties-collapse act input while preserving fields for page.create, page.collapseProperties. pageData is narrowed with an `in` check instead of a cast, and the property definitions take PagePropertyType instead of `as never`."
     },
     {
       "from": "tests/page-property-type-hint.test.ts",
@@ -21172,7 +21174,7 @@
       "to": [
         "tests/table-commands.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-mo, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import). Only import paths and grouping differ. Drop the redundant cast because TypeScript already infers EditorState. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
+      "note": "Local main keeps its test imports after module splits (modules/document-mo, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import). Only import paths and grouping differ. Drop the redundant cast because TypeScript already infers EditorState. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles). Cell attributes are typed { rowspan: number } instead of Record<string, unknown>."
     },
     {
       "from": "tests/tabs-block.test.ts",
@@ -21188,7 +21190,7 @@
       "to": [
         "tests/tag-mention.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/documen, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import, modules/shared/page-properties, modules/document-model/page-properties). Only import paths and grouping differ."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/documen, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import, modules/shared/page-properties, modules/document-model/page-properties). Only import paths and grouping differ. Document JSON is checked with a zod schema (parsedDocument) instead of casts."
     },
     {
       "from": "tests/tag-suggest.test.ts",
@@ -21204,7 +21206,7 @@
       "to": [
         "tests/task-assignee.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/tasks/doc-tasks, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import, modules/editor-kit/mention-people, modules/documents/mention-people). Only import paths and grouping differ. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields."
+      "note": "Local main keeps its test imports after module splits (modules/tasks/doc-tasks, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import, modules/editor-kit/mention-people, modules/documents/mention-people). Only import paths and grouping differ. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. The Yjs document JSON is parsed with zod instead of `as never`, and the export context includes ink's image so it needs no cast."
     },
     {
       "from": "tests/task-bulk.test.ts",
@@ -21220,7 +21222,7 @@
       "to": [
         "tests/task-draft-due.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/tasks/task-reminder-parse, modules/document-model/task-repeat-parse, modules/tasks/task-repeat-parse). Only import paths and grouping differ. Check complete fixtures against Identity without casting or changing their fields."
+      "note": "Local main keeps its test imports after module splits (modules/tasks/task-reminder-parse, modules/document-model/task-repeat-parse, modules/tasks/task-repeat-parse). Only import paths and grouping differ. Check complete fixtures against Identity without casting or changing their fields. The task.add answer is parsed with zod instead of a cast."
     },
     {
       "from": "tests/task-repeat.test.ts",
@@ -21228,7 +21230,7 @@
       "to": [
         "tests/task-repeat.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/task-repeat-parse, modules/tasks/task-repeat-parse, modules/document-model/task-repeat-node, modules/document-model/markdown-import, modules/document-model/markdown, modules/import-export/markdown-import, modules/import-export/markdown). Only import paths and grouping differ."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/task-repeat-parse, modules/tasks/task-repeat-parse, modules/document-model/task-repeat-node, modules/document-model/markdown-import, modules/document-model/markdown, modules/import-export/markdown-import, modules/import-export/markdown). Only import paths and grouping differ. Item attributes are typed Node[\"attrs\"], and the undone state is collected in an array instead of a cast."
     },
     {
       "from": "tests/text-direction.test.ts",
@@ -21236,7 +21238,7 @@
       "to": [
         "tests/text-direction.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document, modules/document-model/markdown, modules/import-export/markdown). Only import paths and grouping differ."
+      "note": "Local main keeps its test imports after module splits (modules/document, modules/document-model/markdown, modules/import-export/markdown). Only import paths and grouping differ. Decorations are read with a zod schema instead of a cast, and the export test installs happy-dom's window and document for its duration (removed after) so applyTextDirections gets an element without a cast."
     },
     {
       "from": "tests/toggle-nesting.test.ts",
@@ -22107,7 +22109,7 @@
       "to": [
         "tests/toolbar-pref.test.ts"
       ],
-      "note": "Verify the contextual default and explicit pin across bootstrap and devices. Check complete fixtures against Identity without casting or changing their fields. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Match numeric 400 before checking the ZodError name for invalid input."
+      "note": "Verify the contextual default and explicit pin across bootstrap and devices. Check complete fixtures against Identity without casting or changing their fields. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Match numeric 400 before checking the ZodError name for invalid input. The fork's default is hide (the fixed toolbar is opt-in, 4de62be92), so the expected defaults read hide and the 'only for that person' check moves after Anna chooses show, where it still tells the two people apart."
     },
     {
       "from": "tests/browser/meeting-wizard.spec.ts",
@@ -39982,7 +39984,7 @@
       "to": [
         "tests/all-workspace-tasks.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.import commands with createdResult before reading it."
+      "note": "Use createdResult to verify a string id on page.create, row.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.import commands with createdResult before reading it. The record version is checked with z.number() instead of typeof, and the runtime metrics are read through a typed globalThis binding instead of a cast."
     },
     {
       "from": "tests/archive-large.test.ts",
@@ -40022,7 +40024,7 @@
       "to": [
         "tests/authorship.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. textOf checks Y.XmlElement and Y.XmlText with instanceof, pageData's generation and state are parsed with zod, the mapping passed to authorRuns keeps only its Y.XmlElement entries instead of `as never`, and the expected shares are a typed tuple list instead of number casts."
     },
     {
       "from": "tests/auto-link-rules.test.ts",
@@ -40038,7 +40040,7 @@
       "to": [
         "tests/board-group-source.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. pageData's rows are narrowed with an `in` check instead of a cast."
     },
     {
       "from": "tests/board-link-records-1086.test.ts",
@@ -40046,7 +40048,7 @@
       "to": [
         "tests/board-link-records-1086.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in board-link-records-1086 act input while preserving fields for page.create, row.create, row.access and other commands."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in board-link-records-1086 act input while preserving fields for page.create, row.create, row.access and other commands. Created ids go through createdResult, create takes a typed input instead of Record<string, unknown>, and the mention icons are a Map instead of an indexed Record."
     },
     {
       "from": "tests/bookstack-import.test.ts",
@@ -40190,7 +40192,7 @@
       "to": [
         "tests/cursors.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for the flowplanBus handlers while retaining the target type."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for the flowplanBus handlers while retaining the target type. Inputs are typed CursorRequest instead of unknown, a ZodError is recognised with isZodRejection, the stale-instance case moves time with t.mock.timers instead of replacing Date.now (no-test-doubles), and the body, peer, audience and case helpers lose their Record<string, unknown>, unknown and `as` types."
     },
     {
       "from": "tests/dashboard-chart-readers.test.ts",
@@ -40406,7 +40408,7 @@
       "to": [
         "tests/filter-cells-create.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check View values without casts. Require a string action in filter-cells-create act input while preserving fields for row.update, row.create, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check View values without casts. Require a string action in filter-cells-create act input while preserving fields for row.update, row.create, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. cellsOf parses the stored cells with a zod record instead of a cast."
     },
     {
       "from": "tests/form-description-format.test.ts",
@@ -40662,7 +40664,7 @@
       "to": [
         "tests/list-title-width.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. save and withWidth take the view and width types they send (a string included, for the refused case) instead of unknown and casts, pageData is narrowed with an `in` check, and the API document is parsed with zod instead of a cast."
     },
     {
       "from": "tests/logo-color.test.ts",
@@ -40896,7 +40898,7 @@
       "to": [
         "tests/page-excerpts.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-excerpts act input while preserving fields for space.create, page.create, page.delete. Validate the string id returned by successful space.create, page.create commands with createdResult before reading it."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-excerpts act input while preserving fields for space.create, page.create, page.delete. Validate the string id returned by successful space.create, page.create commands with createdResult before reading it. create takes a typed page input instead of Record<string, unknown>."
     },
     {
       "from": "tests/page-graph.test.ts",
@@ -41154,7 +41156,7 @@
       "to": [
         "tests/recurrence.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.duplicate, row.detachOccurrence commands with createdResult before reading it."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.duplicate, row.detachOccurrence commands with createdResult before reading it. The recurrence, repeat and cell helpers take the shapes they send instead of unknown and Record<string, unknown>."
     },
     {
       "from": "tests/related-for-view.test.ts",
@@ -41234,7 +41236,7 @@
       "to": [
         "tests/rows-import.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Imported cells are typed Row[\"cells\"], and the import results are parsed with zod instead of casts."
     },
     {
       "from": "tests/search-383.test.ts",
@@ -41370,7 +41372,7 @@
       "to": [
         "tests/synced-blocks.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, synced.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields."
+      "note": "Use createdResult to verify a string id on page.create, synced.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. pageData and search results are parsed with zod instead of casts."
     },
     {
       "from": "tests/tag-fields.test.ts",
@@ -41386,7 +41388,7 @@
       "to": [
         "tests/tag-look.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in tag-look act input while preserving fields for page.properties, tag.save, space.create and other commands."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in tag-look act input while preserving fields for page.properties, tag.save, space.create and other commands. Created ids go through createdResult, and the read-only identity and archive bytes need no casts."
     },
     {
       "from": "tests/tag-mention-rights.test.ts",
@@ -41394,7 +41396,7 @@
       "to": [
         "tests/tag-mention-rights.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in tag-mention-rights act input while preserving fields for page.create, tag.save, space.create."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in tag-mention-rights act input while preserving fields for page.create, tag.save, space.create. Created ids go through createdResult, and the MCP host page is read from the pages table instead of a partial object cast with `as never`."
     },
     {
       "from": "tests/task-badges.test.ts",
@@ -41402,7 +41404,7 @@
       "to": [
         "tests/task-badges.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the optional task due date. Require a string action in task-badges act input while preserving fields for page.create, journal.lock, journal.relock and other commands."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the optional task due date. Require a string action in task-badges act input while preserving fields for page.create, journal.lock, journal.relock and other commands. Created ids go through createdResult, the extra page fields are typed instead of Record<string, unknown>, and the badge reads bootstrap's typed dueTasks without a cast."
     },
     {
       "from": "tests/task-done-rename.test.ts",
@@ -41418,7 +41420,7 @@
       "to": [
         "tests/task-due-kind.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. The SQLite PRAGMA and row reads use the driver's own result types instead of casts."
     },
     {
       "from": "tests/task-notification-access.test.ts",
@@ -41434,7 +41436,7 @@
       "to": [
         "tests/task-repeat-server.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. The task.add answers are parsed with zod instead of casts."
     },
     {
       "from": "tests/taxonomy-rights.test.ts",
@@ -41442,7 +41444,7 @@
       "to": [
         "tests/taxonomy-rights.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in taxonomy-rights act input while preserving fields for tag.save, page.create, page.properties and other commands."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in taxonomy-rights act input while preserving fields for tag.save, page.create, page.properties and other commands. Created ids go through createdResult, archive bytes need no cast, and the meta.usage answer is parsed with zod."
     },
     {
       "from": "tests/template-exchange.test.ts",
@@ -41482,7 +41484,7 @@
       "to": [
         "tests/text-menu-pref.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400. The expected table is inferred instead of typed Record<string, Record<string, boolean>>."
     },
     {
       "from": "tests/time-field-access.test.ts",
@@ -41532,7 +41534,7 @@
       "to": [
         "tests/toolbar-layout-blocks.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. The profile.toolbarLayout answers are parsed with zod (toolbarLayoutSchema) instead of casts."
     },
     {
       "from": "tests/toolbar-layout.test.ts",
@@ -41540,7 +41542,7 @@
       "to": [
         "tests/toolbar-layout.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. at() takes the layout's own entry type instead of `as never`, ok() takes JSON values instead of unknown, and the saved answer is parsed with zod (toolbarLayoutSchema)."
     },
     {
       "from": "tests/trash.test.ts",
@@ -41548,7 +41550,7 @@
       "to": [
         "tests/trash.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create, space.create results while keeping each original object. Use contextual typing to check Identity values without casts. Validate the string id returned by successful template.save commands with createdResult before reading it."
+      "note": "Use createdResult to verify a string id on page.create, row.create, space.create results while keeping each original object. Use contextual typing to check Identity values without casts. Validate the string id returned by successful template.save commands with createdResult before reading it. Command results are checked with z.util.isObject and `in` before their fields are read, and the read-only identity needs no cast."
     },
     {
       "from": "tests/update-check-now.test.ts",
@@ -41580,7 +41582,7 @@
       "to": [
         "tests/version-restore.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Require a string action in version-restore act input while preserving fields for document.sync, page.create, page.snapshot and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Require a string action in version-restore act input while preserving fields for document.sync, page.create, page.snapshot and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. pageData is narrowed with `in` checks, and copied Yjs nodes are checked with instanceof instead of a cast."
     },
     {
       "from": "tests/view-timer.test.ts",
@@ -41780,7 +41782,7 @@
       "to": [
         "tests/wrap-cells.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. save takes the views it sends (a string wrapCells included, for the refused case) instead of `as never`, pageData is narrowed with an `in` check, and the API document is parsed with zod instead of a cast."
     },
     {
       "from": "tests/zip-import-batches.test.ts",
@@ -42351,7 +42353,7 @@
       "to": [
         "tests/chart-measures.test.ts"
       ],
-      "note": "Use return types to check View values without casts. Remove the redundant cast through unknown for Row while retaining the target type."
+      "note": "Use return types to check View values without casts. Remove the redundant cast through unknown for Row while retaining the target type. row() takes Row[\"cells\"] and fills the created and updated fields, so the fixture is a complete Row."
     },
     {
       "from": "tests/chunked-upload.test.ts",
@@ -42449,7 +42451,7 @@
       "to": [
         "tests/ime-guard.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for Parameters<typeof chipFromElement>[0] while retaining the target type. Use typed happy-dom keys for missing globals and preserve the Android navigator override and descriptor fallback."
+      "note": "Remove the redundant cast through unknown for Parameters<typeof chipFromElement>[0] while retaining the target type. Use typed happy-dom keys for missing globals and preserve the Android navigator override and descriptor fallback. Elements come from the installed global document, so they need no HTMLElement or chipFromElement casts, and the collected nodes are typed { type: string } instead of Record<string, unknown>."
     },
     {
       "from": "tests/ink-panels.test.ts",
@@ -42505,7 +42507,7 @@
       "to": [
         "tests/optimistic.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for Database[\"views\"] while retaining the target type."
+      "note": "Remove the redundant cast through unknown for Database[\"views\"] while retaining the target type. The error is read with z.instanceof(Error), the bootstrap, row cells and sort fixtures are complete typed objects instead of casts through unknown, and the field default needs no cast."
     },
     {
       "from": "tests/pdf-links.test.ts",
@@ -42617,7 +42619,7 @@
       "to": [
         "tests/undo.test.ts"
       ],
-      "note": "Use variable annotations to check Database[\"fields\"] values without casts. Remove the redundant cast through unknown for the Bootstrap, matchMedia and element stubs while retaining the target type. Set the React act flag and the window and global media query handlers explicitly. Run showUndo, press and showToast in block callbacks and return undefined explicitly to preserve the inferred return type. Use the installed Happy DOM window for KeyboardEvent without double assertions."
+      "note": "Use variable annotations to check Database[\"fields\"] values without casts. Remove the redundant cast through unknown for the Bootstrap, matchMedia and element stubs while retaining the target type. Set the React act flag and the window and global media query handlers explicitly. Run showUndo, press and showToast in block callbacks and return undefined explicitly to preserve the inferred return type. Use the installed Happy DOM window for KeyboardEvent without double assertions. Page, Row and Bootstrap fixtures are complete objects, matchMedia is happy-dom's own instead of a stand-in (no-test-doubles), and the happy-dom window is closed after the test."
     },
     {
       "from": "tests/upload-progress.test.ts",
@@ -44317,7 +44319,7 @@
       "to": [
         "tests/advanced-filters.test.ts"
       ],
-      "note": "Require a string action in advanced-filters act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field."
+      "note": "Require a string action in advanced-filters act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Row cells are typed Row[\"cells\"], the schema test writes the bad op as a plain object instead of `as any`, pageData and filter rules are narrowed with `in` and `kind` checks instead of `as any`, `as Filter` and `as FilterGroup`, and the second row.create result is no longer bound to an unused name."
     },
     {
       "from": "tests/automations-task.test.ts",
@@ -44429,7 +44431,7 @@
       "to": [
         "tests/mermaid.test.ts"
       ],
-      "note": "Require a string action in mermaid act input while preserving fields for page.create, page.duplicate, template.save and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it."
+      "note": "Require a string action in mermaid act input while preserving fields for page.create, page.duplicate, template.save and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it. pageData results are parsed with zod instead of `as any`."
     },
     {
       "from": "tests/my-task-properties.test.ts",
@@ -44589,7 +44591,7 @@
       "to": [
         "tests/timeline.test.ts"
       ],
-      "note": "Require a string action in timeline act inputs while preserving fields for page.create, row.create, page.duplicate and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create, row.create, page.duplicate commands with createdResult before reading it."
+      "note": "Require a string action in timeline act inputs while preserving fields for page.create, row.create, page.duplicate and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create, row.create, page.duplicate commands with createdResult before reading it. The schedule change, dependency and timeline helpers take the shapes they send instead of unknown and Record<string, unknown>, the link, unlink and move answers are parsed with zod, and cell values are converted with String() in the template."
     },
     {
       "from": "tests/version-compression.test.ts",
@@ -44597,7 +44599,7 @@
       "to": [
         "tests/version-compression.test.ts"
       ],
-      "note": "Require a string action in version-compression act input while preserving fields for rows.import, page.create, page.snapshot and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful page.snapshot commands with createdResult before reading it."
+      "note": "Require a string action in version-compression act input while preserving fields for rows.import, page.create, page.snapshot and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful page.snapshot commands with createdResult before reading it. The comparison is narrowed by its kind instead of a cast."
     },
     {
       "from": "tests/whiteboard-cards.test.ts",
@@ -44653,7 +44655,7 @@
       "to": [
         "tests/android-input-rules.test.ts"
       ],
-      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Use the installed Happy DOM window for Event without double assertions."
+      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Use the installed Happy DOM window for Event without double assertions. The editor element comes from the installed global document, so it needs no HTMLElement cast. ProseMirror's view.input is narrowed with `in` checks, and task items are read with a zod schema instead of casts."
     },
     {
       "from": "tests/block-paste.test.ts",
@@ -44695,7 +44697,7 @@
       "to": [
         "tests/list-title-resizer.test.ts"
       ],
-      "note": "Set the React act environment flag explicitly without casting globalThis. Use the div inferred by createElement for the list ref. Use the installed Happy DOM window for PointerEvent, KeyboardEvent without double assertions."
+      "note": "Set the React act environment flag explicitly without casting globalThis. Use the div inferred by createElement for the list ref. Use the installed Happy DOM window for PointerEvent, KeyboardEvent without double assertions. Browser globals are installed with defineProperty and restored after the test, the happy-dom window is closed, title rectangles are happy-dom DOMRects instead of cast objects, and the handle keeps happy-dom's own setPointerCapture instead of a stand-in (no-test-doubles)."
     },
     {
       "from": "tests/mark-shortcuts.test.ts",
@@ -44703,7 +44705,7 @@
       "to": [
         "tests/mark-shortcuts.test.ts"
       ],
-      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Use the installed Happy DOM window for Event without double assertions."
+      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Use the installed Happy DOM window for Event without double assertions. The editor element comes from the installed global document, so it needs no HTMLElement cast. ProseMirror's view.input is narrowed with `in` checks, and compositionEnd waits for the editor's update with a 20 ms deadline instead of a fixed 20 ms sleep (no-fixed-sleep)."
     },
     {
       "from": "tests/pointer-drag-frames.test.ts",
@@ -44730,7 +44732,7 @@
       "to": [
         "tests/toolbar-format.test.ts"
       ],
-      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values."
+      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. The parsed element comes from the installed global document, so it needs no HTMLElement cast."
     },
     {
       "from": "modules/settings/ui/admin/users.tsx",
@@ -89306,6 +89308,38 @@
         "integrations/n8n/README.md"
       ],
       "note": "The lint line says it runs n8n's community node rules through oxlint from the repository root's install."
+    },
+    {
+      "from": "tests/block-display.test.ts",
+      "names": [],
+      "to": [
+        "tests/block-display.test.ts"
+      ],
+      "note": "Strict lint: the old block's display is read with a zod schema instead of a cast."
+    },
+    {
+      "from": "tests/content-labels.test.ts",
+      "names": [],
+      "to": [
+        "tests/content-labels.test.ts"
+      ],
+      "note": "Strict lint: the expected labels are a const list, so each locale has its literal type and translate() needs no `as never`; the titles are joined before they go into the message."
+    },
+    {
+      "from": "tests/sort-empty-last.test.ts",
+      "names": [],
+      "to": [
+        "tests/sort-empty-last.test.ts"
+      ],
+      "note": "Strict lint: row cells are typed Row[\"cells\"] instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/text-diff.test.ts",
+      "names": [],
+      "to": [
+        "tests/text-diff.test.ts"
+      ],
+      "note": "Strict lint: the comparison result is checked with instanceof Object instead of typeof === \"object\"."
     }
   ]
 }
