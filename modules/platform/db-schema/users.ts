@@ -63,4 +63,5 @@ export const usersTable = pgTable("users", {
   sidebar_tab_layout: text(),
   discovery_panels: text(),
   postpone_options: text(),
+  discovery_folds: text(),
 });
