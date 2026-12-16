@@ -13,6 +13,7 @@ export function FieldSearchEditor({ draft, disabled, onChange }: { draft: Field;
     <SettingsGroup className="field-search" title={t("Suche", "Search")}>
       <SettingsToggle
         role="switch"
+        aria-checked={draft.searchable !== false}
         label={t("In Suche einbeziehen", "Include in search")}
         hint={t(
           "Aus: Die Suche über alle Spalten und die Suche im Arbeitsbereich lassen diese Eigenschaft aus. Als einzelne Spalte lässt sie sich weiter durchsuchen.",

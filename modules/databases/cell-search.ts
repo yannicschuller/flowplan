@@ -37,6 +37,7 @@
 // changed since (row_changes) are written anew – all of them when a key
 // changed; the first search of a database builds its entries (the search
 // worker builds those of large databases ahead, keepCellSearch()).
+import { z } from "zod";
 import { all, inTransaction, one, run, sql, transaction } from "@/modules/platform/db";
 import { cellLabels, computedCells, type QueryLabels } from "@/modules/database-model/database";
 import { cellText } from "@/modules/shared/cell-text";
@@ -47,12 +48,17 @@ import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { recordPreviews } from "./record-previews";
 import { readerThread } from "@/modules/platform/db-driver/context";
 import { removeCellSearch } from "@/modules/platform/search-store";
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
+import { anyNumber, storedObject } from "@/modules/shared/stored-object";
+import { parsedJson } from "@/modules/shared/json-value";
 import type { Field, Page, Row } from "@/modules/shared/types";
 
 type Related = { related: Record<string, Row[]>; relatedSchemas: Record<string, Field[]> };
 // Per property what its text depends on; null: not kept (computed per search).
 export type FieldKeys = Record<string, string | null>;
-type State = { seq: number; fields: FieldKeys };
+const storedState = z.object({ seq: z.number(), fields: z.record(z.string(), z.string().nullable()) });
+type State = z.infer<typeof storedState>;
+const stateSeq = z.object({ seq: parsedJson.optional() });
 
 // Records read and written at a time while building.
 const BATCH = 1000;
@@ -70,7 +76,7 @@ const sqlite = () => sql.name === "sqlite";
 
 // The key of each property's text, given the properties as the caller has
 // them: the same key at writing and at searching means the same text.
-export function fieldKeys(fields: Field[]): FieldKeys {
+export function fieldKeys(fields: Field[]) {
   const out: FieldKeys = {};
   const byId = new Map(fields.map((f) => [f.id, f]));
   // computedCells() names the properties by name, then by id (the later wins).
@@ -104,35 +110,52 @@ export function fieldKeys(fields: Field[]): FieldKeys {
   for (const f of byId.values()) out[f.id] = keyOf(f, new Set());
   return out;
 }
-const COLUMN_TYPES = new Set<Field["type"]>(["created_at", "updated_at", "created_by", "updated_by", "id"]);
-
 // The entries of one record: [field_id, text] for every cell with a text.
 type StoredRow = Pick<Row, "id" | "page_id" | "number" | "created_at" | "updated_at" | "created_by" | "updated_by"> & { cells: string };
-function rowEntries(row: StoredRow, fields: Field[], keys: FieldKeys): [string, string][] {
-  let cells: Record<string, unknown>;
+// A record's stored cells; anything but an object reads as no cells.
+const cellsObject = storedObject.catch({});
+function storedCells(text: string) {
   try {
-    cells = JSON.parse(row.cells || "{}") as Record<string, unknown>;
+    return cellsObject.parse(JSON.parse(text || "{}"));
   } catch {
-    cells = {};
+    return cellsObject.parse(null);
   }
-  if (!cells || typeof cells !== "object" || Array.isArray(cells)) cells = {};
+}
+// The value of a property that is one of the record's columns, or null when it is none.
+function columnOf(row: StoredRow, type: Field["type"]) {
+  switch (type) {
+    case "created_at":
+    case "updated_at":
+    case "created_by":
+    case "updated_by":
+      return { value: row[type] };
+    default:
+      return null;
+  }
+}
+// A cell's text; a number that is not finite reads as #ERROR.
+function searchText<T>(value: T) {
+  const number = anyNumber.safeParse(value);
+  return cellText(number.success && !Number.isFinite(number.data) ? "#ERROR" : value);
+}
+function rowEntries(row: StoredRow, fields: Field[], keys: FieldKeys): [string, string][] {
+  const cells = storedCells(row.cells);
   const out: [string, string][] = [];
   const add = (id: string, text: string) => {
     if (text) out.push([id, text.toLowerCase()]);
   };
   const byId = new Map(fields.map((f) => [f.id, f]));
   const formulas = fields.some((f) => f.type === "formula" && keys[f.id] !== null);
-  const record = { ...row, cells } as unknown as Row;
-  const computed = formulas ? computedCells(record, fields) : null;
+  const computed = formulas ? computedCells({ ...row, cells }, fields) : null;
   for (const f of fields) {
     if (keys[f.id] === null) continue;
-    let value: unknown;
-    if (f.type === "formula") value = computed![f.id];
-    else if (f.type === "id") value = ticketId(f, row.number);
-    else if (COLUMN_TYPES.has(f.type)) value = row[f.type as "created_at"];
-    else value = Object.hasOwn(cells, f.id) ? cells[f.id] : undefined;
-    if (typeof value === "number" && !Number.isFinite(value)) value = "#ERROR";
-    add(f.id, isFormattedText(f, fields) ? toPlain(cellText(value)) : cellText(value));
+    const column = columnOf(row, f.type);
+    let text: string;
+    if (f.type === "formula") text = searchText(computed?.[f.id]);
+    else if (f.type === "id") text = searchText(ticketId(f, row.number));
+    else if (column) text = searchText(column.value);
+    else text = searchText(Object.hasOwn(cells, f.id) ? cells[f.id] : undefined);
+    add(f.id, isFormattedText(f, fields) ? toPlain(text) : text);
   }
   // Cells of no property, as the search reads them.
   for (const [key, value] of Object.entries(cells)) if (!byId.has(key) && key) add(key, cellText(value));
@@ -145,8 +168,10 @@ function rowEntries(row: StoredRow, fields: Field[], keys: FieldKeys): [string, 
 // NUL) reads as U+0002. A query with one of these characters is left to
 // queryRows() (searchCells() returns null), so this changes no answer.
 const SEP = "\u0001";
-const RESERVED = /[\u0000-\u0002]/;
-const clean = (text: string) => text.replace(/[\u0000\u0001]/g, "\u0002");
+const NUL = "\u0000";
+const STAND_IN = "\u0002";
+const reserved = (text: string) => text.includes(NUL) || text.includes(SEP) || text.includes(STAND_IN);
+const clean = (text: string) => text.replaceAll(NUL, STAND_IN).replaceAll(SEP, STAND_IN);
 type Entry = [pageId: string, rowId: string, fields: string, text: string];
 const entryOf = (pageId: string, rowId: string, cells: [string, string][]): Entry => [pageId, rowId, JSON.stringify(cells.map(([id]) => id)), cells.map(([, text]) => clean(text)).join(SEP)];
 
@@ -156,8 +181,7 @@ async function readState(pageId: string): Promise<State | null> {
     : await one<{ text: string }>("SELECT text FROM cell_search WHERE page_id=? AND row_id=''", pageId);
   if (!row) return null;
   try {
-    const state = JSON.parse(row.text) as State;
-    return typeof state?.seq === "number" && state.fields && typeof state.fields === "object" ? state : null;
+    return storedState.safeParse(JSON.parse(row.text)).data ?? null;
   } catch {
     return null;
   }
@@ -198,7 +222,7 @@ const entriesOf = (rows: StoredRow[], fields: Field[], keys: FieldKeys) =>
 
 // ---- Keeping it current ----
 
-const runtime = globalThis as typeof globalThis & { flowplanCellSearch?: Map<string, Promise<FieldKeys | null>> };
+const runtime: typeof globalThis & { flowplanCellSearch?: Map<string, Promise<FieldKeys | null>> } = globalThis;
 const running = (runtime.flowplanCellSearch ??= new Map());
 // Brings the entries of a database up to date; its stored properties' keys,
 // or null when it is not indexed (not a database, encrypted). One run per
@@ -224,7 +248,7 @@ async function sync(pageId: string): Promise<FieldKeys | null> {
     if (await readState(pageId)) await removeCellSearch([pageId]);
     return null;
   }
-  const fields = JSON.parse(stored.fields || "[]") as Field[];
+  const fields = storedFieldsSchema.parse(JSON.parse(stored.fields || "[]"));
   const keys = fieldKeys(fields);
   // Read before the records: a change after it is written again next time.
   const seq = Number((await one<{ seq: number }>("SELECT seq FROM row_seq WHERE page_id=?", pageId))?.seq || 0);
@@ -260,7 +284,7 @@ async function currentKeys(pageId: string): Promise<FieldKeys | null> {
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
   const stored = page?.kind === "database" ? await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId) : null;
   if (!page || !stored || (await isEncryptedPage(page))) return null;
-  const keys = fieldKeys(JSON.parse(stored.fields || "[]") as Field[]);
+  const keys = fieldKeys(storedFieldsSchema.parse(JSON.parse(stored.fields || "[]")));
   const seq = Number((await one<{ seq: number }>("SELECT seq FROM row_seq WHERE page_id=?", pageId))?.seq || 0);
   const state = await readState(pageId);
   if (!state || state.seq !== seq) return null;
@@ -302,7 +326,7 @@ async function indexedPages() {
   const out = new Map<string, number>();
   for (const s of states)
     try {
-      out.set(s.page_id, Number((JSON.parse(s.text) as State).seq) || 0);
+      out.set(s.page_id, Number(stateSeq.parse(JSON.parse(s.text)).seq) || 0);
     } catch {
       out.set(s.page_id, -1);
     }
@@ -332,7 +356,7 @@ export async function searchCells(
   options: { labels?: QueryLabels; related?: () => Promise<Related> } = {},
 ): Promise<CellSearchHits | null> {
   const q = query.toLowerCase();
-  if (!q || RESERVED.test(q)) return null;
+  if (!q || reserved(q)) return null;
   const stored = await syncCellSearch(page.id);
   if (!stored) return null;
   const labels = options.labels || {};
@@ -351,7 +375,7 @@ export async function searchCells(
   for (const hit of await matchingEntries(page.id, q)) {
     let names: string[];
     try {
-      names = JSON.parse(hit.fields) as string[];
+      names = z.array(z.string()).parse(JSON.parse(hit.fields));
     } catch {
       continue;
     }
@@ -420,7 +444,7 @@ async function cellValues(pageId: string, field: Field): Promise<{ id: string; v
       pageId,
     );
   return (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", pageId)).map((r) => {
-    const v = (JSON.parse(r.cells || "{}") as Record<string, unknown>)[field.id];
+    const v = storedCells(r.cells)[field.id];
     return { id: r.id, v: v === undefined ? null : JSON.stringify(v) };
   });
 }

@@ -26,19 +26,21 @@ const { recordPreviews } = await import("../modules/databases/record-previews");
 const { windowRows } = await import("../modules/api/row-window");
 const { searchCells, syncCellSearch, fieldKeys } = await import("../modules/databases/cell-search");
 const { searchWorkspace, drainSearchIndex } = await import("../modules/search/search-index");
+const { storedFieldsSchema } = await import("../modules/shared/stored-fields");
+const { createdResult } = await import("./helpers/created-result");
 
 async function person(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 }
 const ana = await person("Ana"),
   ben = await person("Benedikt");
 const wid = await createWorkspace(ana.id, "Suche");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(ana, wid)).spaces[0].id;
-async function database(title: string, fields: Field[], views: View[] = [{ id: "all", name: "Alle", type: "table", filters: [], sorts: [] } as unknown as View]) {
-  const pid = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })) as { id: string }).id;
+async function database(title: string, fields: Field[], views: View[] = [{ id: "all", name: "Alle", type: "table", filters: [], sorts: [] }]) {
+  const pid = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })).id;
   await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pid);
   return pid;
 }
@@ -50,7 +52,7 @@ const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
 const customers = await database("Kunden", [
   { id: "title", name: "Name", type: "text" },
   { id: "budget", name: "Budget", type: "number" },
-] as Field[]);
+]);
 const customerIds: string[] = [];
 for (const [i, name] of ["Müller GmbH", "Schmidt & Söhne", "Zebra AG", "Ökowerk"].entries()) {
   const rid = id();
@@ -75,16 +77,16 @@ const fields = [
   { id: "budget", name: "Budget", type: "rollup", relationField: "customer", rollupField: "budget", aggregate: "sum" },
   { id: "secret", name: "Marge", type: "text", access: { read: "owners" } },
   { id: "internal", name: "Intern", type: "text", searchable: false },
-] as Field[];
+] satisfies Field[];
 const views = [
   { id: "all", name: "Alle", type: "table", filters: [], sorts: [] },
   { id: "sorted", name: "Sortiert", type: "table", filters: [], sorts: [{ field: "amount", direction: "desc" }], filterGroup: { kind: "group", join: "and", rules: [{ kind: "condition", field: "status", op: "neq", value: "Erledigt" }] } },
   { id: "computed", name: "Berechnet", type: "list", filters: [], sorts: [{ field: "gross", direction: "asc" }] },
-] as unknown as View[];
+] satisfies View[];
 const orders = await database("Aufträge", fields, views);
 const texts = [undefined, "", "Alpha", "alpha beta", "ÄPFEL und Birnen", "straße", "Kelvin K", "İstanbul", "**fett** und _kursiv_", "Zebrafink", "a-100", "x\\*y", 5, true, ["Alpha", "Beta"], { a: 1 }];
 for (let i = 0; i < 160; i++) {
-  const cells: Record<string, unknown> = {};
+  const cells: Row["cells"] = {};
   const set = (key: string, pool: readonly unknown[]) => {
     const v = pick(pool);
     if (v !== undefined) cells[key] = v;
@@ -123,13 +125,13 @@ const members = [
 // What the view in the browser shows over every record the person sees.
 async function reference(user: Identity, pid: string, v: View, query: string, searchIn = "") {
   const page = await pageOf(pid);
-  const stored = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid))!.fields) as Field[];
+  const stored = storedFieldsSchema.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid))!.fields));
   const shown = await visibleFields(user, page, stored);
   const records = await visibleRows(user, page, await rows(pid));
   const { previews } = await recordPreviews(pid, records);
   for (const r of records) r.preview = previews.get(r.id);
   const { related, relatedSchemas } = await relatedData(user, page);
-  return { fields: shown, rows: queryRows(records, shown, v, query, related, relatedSchemas, now, { members, ...(searchIn ? { searchIn } : {}) }) };
+  return { fields: shown, rows: queryRows(records, shown, v, query, related, relatedSchemas, now, { members, ...(!!searchIn && { searchIn }) }) };
 }
 async function same(user: Identity, pid: string, v: View, query: string, searchIn = "") {
   const expected = await reference(user, pid, v, query, searchIn);
@@ -181,9 +183,8 @@ test("the index follows new, changed and deleted records, properties and texts",
     { id: "title", name: "Name", type: "text" },
     { id: "code", name: "Code", type: "text" },
     { id: "n", name: "Zahl", type: "number" },
-  ] as Field[]);
-  const add = async (cells: Record<string, unknown>) =>
-    ((await command(ana, { action: "row.create", pageId: pid, cells })) as { id: string }).id;
+  ]);
+  const add = async (cells: Row["cells"]) => createdResult(await command(ana, { action: "row.create", pageId: pid, cells })).id;
   const a = await add({ title: "Erster", code: "QX-1" });
   const b = await add({ title: "Zweiter", code: "QX-2", n: 42 });
   const count = async (q: string, searchIn = "") => {
@@ -213,25 +214,25 @@ test("the index follows new, changed and deleted records, properties and texts",
     { id: "code", name: "Code", type: "text" },
     { id: "n", name: "Zahl", type: "number" },
     { id: "f", name: "Formel", type: "formula", formula: "Zahl * 1000" },
-  ] as Field[]);
+  ]);
   assert.deepEqual(await count("3000"), [c]);
   await schema([
     { id: "title", name: "Name", type: "text" },
     { id: "code", name: "Code", type: "text" },
     { id: "n", name: "Zahl", type: "number" },
     { id: "f", name: "Formel", type: "formula", formula: "Zahl * 7000" },
-  ] as Field[]);
+  ]);
   assert.deepEqual(await count("3000"), []);
   assert.deepEqual(await count("21000"), [c]);
   // A removed property: its cells are cells of no property (as queryRows reads them).
-  await schema([{ id: "title", name: "Name", type: "text" }, { id: "n", name: "Zahl", type: "number" }] as Field[]);
+  await schema([{ id: "title", name: "Name", type: "text" }, { id: "n", name: "Zahl", type: "number" }]);
   assert.deepEqual(await count("qx-7"), [a]);
   assert.deepEqual(await count("21000"), []);
   // The ticket prefix.
-  await schema([{ id: "title", name: "Name", type: "text" }, { id: "nr", name: "Nr", type: "id", prefix: "KD" }] as Field[]);
+  await schema([{ id: "title", name: "Name", type: "text" }, { id: "nr", name: "Nr", type: "id", prefix: "KD" }]);
   await run("UPDATE rows SET number=5 WHERE id=?", c);
   assert.deepEqual(await count("kd-5"), [c]);
-  await schema([{ id: "title", name: "Name", type: "text" }, { id: "nr", name: "Nr", type: "id", prefix: "XY" }] as Field[]);
+  await schema([{ id: "title", name: "Name", type: "text" }, { id: "nr", name: "Nr", type: "id", prefix: "XY" }]);
   assert.deepEqual(await count("kd-5"), []);
   assert.deepEqual(await count("xy-5", "nr"), [c]);
   // A rebuild from nothing gives the same (the index is derived).
@@ -245,7 +246,7 @@ test("windows: the search runs over the whole table, beyond the first window, on
     { id: "order", name: "Auftragsnummer", type: "text" },
     { id: "city", name: "Ort", type: "text" },
     { id: "amount", name: "Betrag", type: "number" },
-  ] as Field[]);
+  ]);
   await transaction(async () => {
     for (let i = 0; i < 1500; i++)
       await run(
@@ -258,11 +259,14 @@ test("windows: the search runs over the whole table, beyond the first window, on
         i === 1450 ? "private" : "inherit",
       );
   });
-  const win = async (user: Identity, query: string, searchIn?: string, offset = 0, limit = 200) =>
-    (await windowRows(user, pid, { view: "all", query, searchIn, offset, limit })) as { total: number; rows: Record<string, unknown>[]; summaries?: Record<string, { value?: unknown } | null> };
+  const win = async (user: Identity, query: string, searchIn?: string, offset = 0, limit = 200) => {
+    const answer = await windowRows(user, pid, { view: "all", query, searchIn, offset, limit });
+    assert.ok("rows" in answer, "a window of records");
+    return answer;
+  };
   const far = await win(ana, "zylinder");
   assert.equal(far.total, 1);
-  assert.equal((far.rows[0] as { cells: Record<string, unknown> }).cells.title, "Hannelore Zylinder");
+  assert.equal(far.rows[0]?.cells?.title, "Hannelore Zylinder");
   // The footer sums what is found.
   assert.ok(JSON.stringify(far.summaries).includes("1400"));
   // One column, all columns: "10007" is an order number and in a city's text.
@@ -297,7 +301,7 @@ test("a property left out of the search: not in all columns, nor in the workspac
 });
 
 test("encrypted databases are never indexed", async () => {
-  const pid = await database("Verschlüsselt", [{ id: "title", name: "Name", type: "text" }] as Field[]);
+  const pid = await database("Verschlüsselt", [{ id: "title", name: "Name", type: "text" }]);
   await run("INSERT INTO rows(id,page_id,cells,position,created_by) VALUES(?,?,?,?,?)", id(), pid, JSON.stringify({ title: "klartext-geheim" }), 0, ana.id);
   assert.ok(await syncCellSearch(pid));
   const count = async () => Number((await one<{ n: number }>("SELECT count(*) AS n FROM cell_search WHERE page_id=?", pid))?.n || 0);
@@ -307,7 +311,7 @@ test("encrypted databases are never indexed", async () => {
   try {
     assert.equal(await syncCellSearch(pid), null);
     assert.equal(await count(), 0);
-    assert.equal(await searchCells(page, [{ id: "title", name: "Name", type: "text" }] as Field[], new Set(), "klartext"), null);
+    assert.equal(await searchCells(page, [{ id: "title", name: "Name", type: "text" }], new Set(), "klartext"), null);
   } finally {
     await run("UPDATE spaces SET encrypted=0 WHERE id=?", page.space_id);
   }
@@ -325,7 +329,7 @@ test("a large database answers a search from the index", async () => {
     { id: "status", name: "Status", type: "select", options: ["Offen", "Bezahlt"] },
     { id: "amount", name: "Betrag", type: "number" },
     { id: "gross", name: "Brutto", type: "formula", formula: "Betrag * 1.19" },
-  ] as Field[]);
+  ]);
   // Many records per statement: quick on PostgreSQL as well.
   for (let start = 0; start < N; start += 500) {
     const values = Array.from({ length: 500 }, (_, k) => {
@@ -338,21 +342,21 @@ test("a large database answers a search from the index", async () => {
   await syncCellSearch(pid);
   const order = `C-${200000 + N - 7}`;
   // A search as the table asks for it: the first window with the footer.
-  const search = () => windowRows(ana, pid, { view: "all", query: order, offset: 0, limit: 200 }) as Promise<{ total: number }>;
+  const search = async () => (await windowRows(ana, pid, { view: "all", query: order, offset: 0, limit: 200 })).total;
   await search();
   const times: number[] = [];
   for (let i = 0; i < 3; i++) {
     const start = performance.now();
-    assert.equal((await search()).total, 1);
+    assert.equal(await search(), 1);
     times.push(performance.now() - start);
   }
   const indexed = Math.min(...times);
   // What it cost without the index: every record computed and searched.
   const page = await pageOf(pid);
-  const stored = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid))!.fields) as Field[];
+  const stored = storedFieldsSchema.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid))!.fields));
   const start = performance.now();
   const records = await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", pid);
-  const scanned = queryRows(records.map((r) => ({ ...r, cells: JSON.parse(r.cells) })), stored, { id: "all", filters: [], sorts: [] } as unknown as View, order);
+  const scanned = queryRows(records.map((r) => ({ ...r, cells: JSON.parse(r.cells) })), stored, { id: "all", name: "Alle", type: "table", filters: [], sorts: [] }, order);
   const scan = performance.now() - start;
   assert.equal(scanned.length, 1);
   console.log(`search in ${N} records: ${Math.round(indexed)} ms from the index, ${Math.round(scan)} ms scanning (${page.title})`);

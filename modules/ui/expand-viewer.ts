@@ -2,7 +2,7 @@
 // modules/editor-kit/ui/expand-viewer.tsx): which items get an "Expand" control, and
 // the zoom and pan arithmetic. Pure, so it is tested without a browser
 // (tests/expand-viewer-1046.test.ts, tests/expand-viewer-view-1139.test.ts).
-import { PLAIN_VIEW, isPlainView, orientedSize, splitViewSource, viewOf, viewPlacement, viewSize, type ImageView, type ViewPlacement } from "@/modules/files/image-view";
+import { PLAIN_VIEW, isPlainView, orientedSize, splitViewSource, viewOf, viewPlacement, viewSize, type ImageView } from "@/modules/files/image-view";
 
 export type Size = { width: number; height: number };
 export type Point = { x: number; y: number };
@@ -136,7 +136,7 @@ export function svgOfDataUrl(url: string) {
 // An image's view: from its attributes, else from the fragment of its
 // address. A view in the query ("?crop=…") is drawn by the server already
 // (modules/files/file-response.ts) and stays part of the address.
-export function imageViewOf(src: string, attrs?: { crop?: unknown; rotate?: unknown; flip?: unknown } | null): { src: string; view: ImageView } {
+export function imageViewOf(src: string, attrs?: { crop?: unknown; rotate?: unknown; flip?: unknown } | null) {
   const own = viewOf(attrs);
   const hash = src.indexOf("#");
   const split = hash >= 0 ? splitViewSource(src) : null;
@@ -162,7 +162,7 @@ export const viewAttributesOf = (img: Pick<Element, "getAttribute">) => ({
 // (turned by 90° or 270° its width and height change places; a crop is a
 // part of it), in the file's pixels; and where the file's picture lies in
 // that box (the same placement as in the page, modules/files/image-view-dom.ts).
-export function viewedContent(natural: Size, view: ImageView = PLAIN_VIEW): { size: Size; placement: ViewPlacement } {
+export function viewedContent(natural: Size, view: ImageView = PLAIN_VIEW) {
   const size = viewSize(natural.width, natural.height, view);
   const oriented = orientedSize(natural.width, natural.height, view.rotate);
   const aspect = oriented.width > 0 && oriented.height > 0 ? oriented.width / oriented.height : 1;

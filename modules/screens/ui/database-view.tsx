@@ -391,6 +391,8 @@ import { downloadExport, downloadPdf } from "@/modules/import-export/ui/export-d
 import { requestPrint } from "@/modules/import-export/ui/print-dialog";
 import { exportName } from "@/modules/shared/export-name";
 import { PDF_MAX_RECORDS } from "@/modules/shared/print-options";
+// What the server answers for the file's unique keys (rows.import.match).
+const matchAnswer = z.object({ matched: z.number(), readOnly: z.number(), ambiguous: z.number(), missing: z.number(), ambiguousKeys: z.array(z.string()) }) satisfies z.ZodType<MatchAnswer>;
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 // The options of a select in the property settings, with their colours
@@ -1441,7 +1443,7 @@ function DatabaseViewBody({
         related,
         data.relatedSchemas,
         new Date(filterNow),
-        { members, sprints: data.database.settings?.sprints, me: userId, ...(searchField ? { searchIn: searchField } : {}) },
+        { members, sprints: data.database.settings?.sprints, me: userId, ...(!!searchField && { searchIn: searchField }) },
         queryCache,
       ),
     [data, fields, view, appliedQuery, searchField, filterNow, members, related, queryCache, paging.ready, userId],
@@ -2120,18 +2122,18 @@ function DatabaseViewBody({
   // record that left the order (edited out of the filter) keeps the
   // neighbours of its last place; at the end of a large database's
   // window, "next" loads the next window first.
-  const lastPlace = useRef<LastPlace | null>(null);
+  const [lastPlace, setLastPlace] = useState<LastPlace | null>(null);
   const stepIds = selected && !record && !phoneRecord ? viewOrder().map((r) => r.id) : null;
   const stepAt = stepIds && selected ? stepIds.indexOf(selected.id) : -1;
-  const stepPosition = stepIds && selected ? recordPosition(stepIds, selected.id, lastPlace.current) : null;
-  useSubscription(() => {
-    if (selected && stepAt >= 0) lastPlace.current = { id: selected.id, index: stepAt };
-    return () => {};
-  }, [selected, stepAt]);
+  // Stored while rendering (no effect): the place of the record while it is in the order.
+  if (selected && stepAt >= 0 && (lastPlace?.id !== selected.id || lastPlace.index !== stepAt)) setLastPlace({ id: selected.id, index: stepAt });
+  const stepPosition = stepIds && selected ? recordPosition(stepIds, selected.id, lastPlace) : null;
   const moreAhead = paging.window && shownCount > data.rows.length;
-  const pendingStep = useRef<string | null>(null);
+  // The record whose "next" waits for the next window; dropped when another record opens.
+  const [pendingStep, setPendingStep] = useState<string | null>(null);
+  if (pendingStep && selected?.id !== pendingStep) setPendingStep(null);
   const stepTo = (id: string) => {
-    pendingStep.current = null;
+    setPendingStep(null);
     setRowId(id, undefined, undefined, undefined, true);
     // The view behind (a side peek beside it) shows where it is.
     boardRef.current?.querySelector(`[data-row-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -2140,19 +2142,17 @@ function DatabaseViewBody({
     ? () => stepTo(stepPosition.next!)
     : stepPosition && moreAhead && selected
       ? () => {
-          pendingStep.current = selected.id;
+          setPendingStep(selected.id);
           paging.loadMore().catch(reportError);
         }
       : null;
-  const stepWhenLoaded = useEffectEvent((next: string | null | undefined) => {
-    if (!pendingStep.current) return;
-    if (selected?.id !== pendingStep.current) pendingStep.current = null;
-    else if (next) stepTo(next);
-  });
+  const loadedStep = pendingStep && selected?.id === pendingStep ? stepPosition?.next ?? null : null;
+  const stepWhenLoaded = useEffectEvent((next: string) => stepTo(next));
   useSubscription(() => {
-    stepWhenLoaded(stepPosition?.next);
-    return () => {};
-  }, [selected?.id, stepPosition?.next]);
+    if (!loadedStep) return () => {};
+    const frame = requestAnimationFrame(() => stepWhenLoaded(loadedStep));
+    return () => cancelAnimationFrame(frame);
+  }, [loadedStep]);
   // Opened from somewhere else (a page linking it, a mention, the search):
   // "Zurück zu …" at its top.
   const historySteps = useHistorySteps();
@@ -2240,7 +2240,8 @@ function DatabaseViewBody({
     if (match && (!keyProperty || result.ticket)) throw new Error(t("Die Schlüsselspalte passt nicht.", "The key column does not fit."));
     const file = keyProperty ? fileKeys(mapped.map((cells) => importKey(cells[keyProperty.id], keyProperty, all))) : null;
     const records = file && match ? file.unique.map((i) => updateCells(mapped[i], result.rows[i], importFields, match.fieldId, match.clearEmpty)) : mapped;
-    if (file) result = { ...result, ...(result.contents ? { contents: file.unique.map((i) => result.contents![i]) } : {}) };
+    const contents = result.contents;
+    if (file && contents) result = { ...result, contents: file.unique.map((i) => contents[i]) };
     // A column for the ticket number (#1087): its numbers go with the
     // records, the file's highest with every batch.
     const ticket = result.ticket ? importTicketNumbers(result.ticket.values) : null;
@@ -2350,7 +2351,7 @@ function DatabaseViewBody({
     const cells = (await mapInSlices(mapped.rows, csvImporter([keyProperty], all, csvContext()), 5000)) || [];
     const keys = cells.map((c) => importKey(c[fieldId], keyProperty, all));
     const unique = fileKeys(keys).unique.map((i) => keys[i]);
-    const answer = (await mutate({ pageId: page.id, action: "rows.import.match", fieldId, keys: unique }, { refresh: false })) as MatchAnswer;
+    const answer = matchAnswer.parse(await mutate({ pageId: page.id, action: "rows.import.match", fieldId, keys: unique }, { refresh: false }));
     return { keys, answer };
   };
   const copiedMessage = (count: number) =>

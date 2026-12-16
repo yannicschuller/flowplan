@@ -6,12 +6,13 @@
 // field or the editor. Phones have their own pager (PhoneRecordPager).
 // "Zurück zu …" (RecordCameFrom) names the place the record was opened
 // from and goes back there.
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { ArrowLeft, CaretDown, CaretUp } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useDescribeStep } from "@/modules/settings-kit/ui/history-buttons";
 import { goToStep, type Step } from "@/modules/settings-kit/history-nav";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
 import { plainClick } from "@/modules/databases/related-record";
 import { recordStepOf } from "@/modules/databases/record-step";
 
@@ -36,26 +37,20 @@ export function RecordPager({
   const t = useT();
   const keyHints = useKeyboardHints();
   const nav = useRef<HTMLElement>(null);
-  const go = useRef({ onPrevious, onNext, also });
-  go.current = { onPrevious, onNext, also };
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      const step = recordStepOf(e);
-      if (!step || keepsKeys(e.target)) return;
-      // Only for this record: the focus in it (or nowhere), not in a dialog
-      // above it or another record in the split view.
-      const own = nav.current?.closest(".modal, .record-page, .side-panel");
-      const target = e.target instanceof Node ? e.target : null;
-      const here = !target || target === document.body || target === document.documentElement || !!own?.contains(target) || !!go.current.also?.()?.contains(target);
-      if (!here) return;
-      const run = step < 0 ? go.current.onPrevious : go.current.onNext;
-      e.preventDefault();
-      run?.();
-    };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, []);
+  useDocumentListener("keydown", (e) => {
+    if (e.defaultPrevented) return;
+    const step = recordStepOf(e);
+    if (!step || keepsKeys(e.target)) return;
+    // Only for this record: the focus in it (or nowhere), not in a dialog
+    // above it or another record in the split view.
+    const own = nav.current?.closest(".modal, .record-page, .side-panel");
+    const target = e.target instanceof Node ? e.target : null;
+    const here = !target || target === document.body || target === document.documentElement || !!own?.contains(target) || !!also?.()?.contains(target);
+    if (!here) return;
+    const run = step < 0 ? onPrevious : onNext;
+    e.preventDefault();
+    run?.();
+  });
   const hint = (combo: string, letter: string) => (keyHints.visible ? ` (${keyHints.keys(combo)}, ${letter})` : "");
   const previous = t("Vorheriger Eintrag", "Previous record");
   const next = t("Nächster Eintrag", "Next record");
