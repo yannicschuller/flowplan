@@ -69,7 +69,6 @@ export function BrandAssetRow({
       <div className="brand-asset" data-slot={slot}>
         <span className="brand-asset-preview" data-empty={url ? undefined : ""}>
           {url ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={url} alt={label} />
           ) : (
             <span className="muted">{t("Standard", "Default")}</span>

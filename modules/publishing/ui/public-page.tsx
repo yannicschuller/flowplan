@@ -351,7 +351,6 @@ async function renderPublishedPage({
           </a>
         ) : branding.logo ? (
           <a href={href(root.id)} className="public-brand public-logo">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={branding.logo} alt={branding.own ? branding.workspaceName : root.title} />
             {!customHost && <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>}
           </a>

@@ -205,7 +205,7 @@
         "modules/publishing/ui/public-page.tsx",
         "modules/record-access/public-fields.ts"
       ],
-      "note": "Compute public field IDs once for visible properties and both record breadcrumb titles. Narrow text, image, canvas and relation values while retaining formatting, edit permissions and the first fifty relation IDs."
+      "note": "Compute public field IDs once for visible properties and both record breadcrumb titles. Narrow text, image, canvas and relation values while retaining formatting, edit permissions and the first fifty relation IDs. The eslint-disable comment for @next/next/no-img-element is gone: the fork lints with oxlint, which has no such rule enabled."
     },
     {
       "from": "modules/documents/restore-block.ts",
@@ -89204,6 +89204,26 @@
         "modules/editor-kit/ui/mention-picker.tsx"
       ],
       "note": "react/exhaustive-deps: optionId is a useCallback over the list id and a dependency of the scroll sync instead of an eslint-disable comment."
+    },
+    {
+      "from": "modules/settings/ui/brand-assets.tsx",
+      "names": [
+        "BrandAssetRow"
+      ],
+      "to": [
+        "modules/settings/ui/brand-assets.tsx"
+      ],
+      "note": "The eslint-disable comment for @next/next/no-img-element is gone: the fork lints with oxlint, which has no such rule enabled."
+    },
+    {
+      "from": "modules/whiteboards/ui/rich-text.tsx",
+      "names": [
+        "MentionIcon"
+      ],
+      "to": [
+        "modules/whiteboards/ui/rich-text.tsx"
+      ],
+      "note": "The eslint-disable comment for @next/next/no-img-element is gone: the fork lints with oxlint, which has no such rule enabled."
     }
   ]
 }

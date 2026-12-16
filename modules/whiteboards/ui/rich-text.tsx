@@ -49,7 +49,6 @@ export function MentionIcon({ href }: { href: string }) {
         {type === "emoji" ? (
           name
         ) : type === "image" ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img src={name} alt="" className={MENTION_IMAGE} />
         ) : (
           <PageIcon name={name} size={14} />
