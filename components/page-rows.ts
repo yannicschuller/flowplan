@@ -20,6 +20,8 @@ export type RowsDelta = { changed: Record<string, unknown>[]; removed: string[] 
 export type RowWindowInfo = {
   viewId: string;
   query: string;
+  // The one column searched (#1171); "" or missing: every column.
+  searchIn?: string;
   // Every record of the database, not a window (a view that needs them all).
   all: boolean;
   // A table in pages (#1173): where the page starts and its size; unset,
@@ -30,6 +32,24 @@ export type RowWindowInfo = {
   summaries?: Record<string, unknown>;
   cursor: string;
 };
+// What the view asks for: `offset`/`size` the page of a table in pages
+// (#1173), unset for a window.
+export type WindowWant = { viewId: string; query: string; searchIn: string; all: boolean; offset?: number; size?: number };
+// Whether the loaded records are of the view as it is (`sameView`: the
+// same search, in the same column), exactly what it asks for (`current`:
+// the same page too), shown meanwhile (`usable`: another page of the same
+// view stays until the new one arrives) and up to date (`fresh`: nothing to
+// load anew) – for the records' cursor now.
+export function windowState(info: RowWindowInfo | undefined, want: WindowWant, cursor: string | undefined) {
+  const sameView = !!info && info.viewId === want.viewId && info.query === want.query && (info.searchIn || "") === want.searchIn && info.all === want.all;
+  const current = sameView && info!.offset === want.offset && info!.size === want.size;
+  const usable = current || (sameView && want.offset !== undefined);
+  const fresh = current && printOf(info!.cursor) === printOf(cursor) && seqOf(info!.cursor) >= seqOf(cursor);
+  return { sameView, current, usable, fresh };
+}
+const seqOf = (cursor: string | undefined) => Number(/^(\d+)\./.exec(cursor || "")?.[1] ?? -1);
+// What the person may see (the cursor's print, lib/row-delta.ts).
+const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
 type AppRows = {
   page: { id: string };
   role?: string;

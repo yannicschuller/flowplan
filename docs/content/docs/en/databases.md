@@ -122,7 +122,7 @@ Every view has its own settings:
 - **Dates and time zone:** on **Created at**, **Edited at** and dates with a time, date comparisons count the day in the filter's time zone (your browser's by default, changeable in the filter). Dates without a time stay calendar days. Automation conditions work the same.
 - **Sorting** by several properties. People, **Created by**, **Edited by** and sprints sort by name, relations by the title of the linked record – the way the table shows them.
 - **Grouping** by almost any property (not files or checklists), up to five levels in tables and lists; boards show the second as rows (swimlanes).
-- **Search** within the database, record texts included.
+- **Search** within the database, record texts included – in all columns or in one, see [Search in a database](/search-and-notifications#search-in-a-database). {since=0.15.0}
 - **Column calculations** below table columns: sum, average, median, minimum, maximum, percentages, earliest and latest dates and more.
 
 ## Recurring records

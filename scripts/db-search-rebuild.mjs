@@ -30,6 +30,8 @@ if (!sqliteArg && /^postgres(ql)?:\/\//i.test(url)) {
     const { rows } = await client.query("SELECT indexname FROM pg_indexes WHERE schemaname=current_schema() AND tablename='search_index' AND indexname LIKE '%_trgm'");
     for (const r of rows) await client.query(`REINDEX INDEX ${r.indexname}`);
     await client.query("DELETE FROM search_state");
+    // The cells of databases (#1170): built anew at their next search.
+    if ((await client.query("SELECT to_regclass('cell_search') t")).rows[0].t) await client.query("DELETE FROM cell_search");
     console.log(`PostgreSQL (${schema}): search index marked for a rebuild${rows.length ? `, ${rows.length} trigram indexes rebuilt` : ""}.`);
   } finally {
     await client.end();
@@ -41,6 +43,7 @@ if (!sqliteArg && /^postgres(ql)?:\/\//i.test(url)) {
   const d = new DatabaseSync(file);
   d.exec("PRAGMA busy_timeout=5000");
   d.exec("DELETE FROM search_state");
+  if (d.prepare("SELECT 1 FROM sqlite_master WHERE name='cell_search'").get()) d.exec("DELETE FROM cell_search");
   d.close();
   console.log(`SQLite (${file}): search index marked for a rebuild.`);
 }

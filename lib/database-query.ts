@@ -16,16 +16,19 @@
 //   3. Only the requested page of records is loaded whole and computed
 //      (formulas, rollups).
 //
-// A filter or a sort on a formula, rollup or subtask progress, and a search
-// text, need computed cells: then the records SQL let through are loaded
-// whole and go through queryRows() itself. Without a filter, sorts and a
-// saved order the page comes from SQL with LIMIT/OFFSET.
+// A search text first narrows the records to those whose cells contain it
+// (lib/cell-search.ts, an index kept current with the records): the steps
+// above then run on them alone, as without a search. A filter or a sort on
+// a formula, rollup or subtask progress needs computed cells: then the
+// records SQL let through are loaded whole and go through queryRows()
+// itself (so does a search the index cannot answer). Without a filter,
+// sorts and a saved order the page comes from SQL with LIMIT/OFFSET.
 //
 // tests/database-query.test.ts compares this with queryRows() for a broad
 // matrix of filters, sorts and pages on SQLite and PostgreSQL.
 import { all, sql } from "./db";
 import type { Param } from "./db-driver/types";
-import { computedCells, needsRelatedRows, queryRows, rowComparator, type QueryLabels } from "./database";
+import { cellLabels, computedCells, needsRelatedRows, queryRows, rowComparator, type QueryLabels } from "./database";
 import { effectiveFilterGroup, filterCount, matchesFilterGroup } from "./database-filters";
 import { resolveMeGroup } from "./me-filter";
 import { calendarDay } from "./relative-dates";
@@ -38,6 +41,7 @@ import { rowRoleResolver } from "./row-access";
 import { hiddenFieldsFor, stripCells } from "./field-access";
 import { pageRole } from "./permissions";
 import { recordPreviews } from "./record-previews";
+import { searchCells } from "./cell-search";
 import type { Field, Filter, FilterGroup, Identity, Page, Role, Row, View } from "./types";
 
 type Fragment = { sql: string; params: Param[] };
@@ -75,8 +79,9 @@ type Dialect = {
   isDate(x: string): string;
   // The JSON text of a cell, for the second step.
   extract(id: string): string;
-  // The FROM clause: the table as `r`, with `r.j` the parsed cells on PostgreSQL.
-  from: string;
+  // The FROM clause: the table as `r`, with `r.j` the parsed cells on
+  // PostgreSQL; `inner` more conditions on the records (on `id`).
+  from(inner?: string): string;
   // An OFFSET without a LIMIT needs this before it.
   noLimit: string;
 };
@@ -99,7 +104,7 @@ const sqliteSql: Dialect = {
   blankText: (x) => `trim(${x},${WHITESPACE_SQLITE})=''`,
   isDate: (x) => `${x} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`,
   extract: (id) => `r.cells->'$."${id}"'`,
-  from: "rows r WHERE r.page_id=?",
+  from: (inner = "") => `rows r WHERE r.page_id=?${inner}`,
   noLimit: " LIMIT -1",
 };
 const pgType = (j: string) =>
@@ -125,7 +130,7 @@ const postgresSql: Dialect = {
   // json (not jsonb): the cell's own text, keys in their order.
   extract: (id) => `(r.cells::json->'${id}')::text`,
   // OFFSET 0 keeps the subquery, so the cells are parsed once per record.
-  from: "(SELECT rows.*,rows.cells::jsonb AS j FROM rows WHERE page_id=? OFFSET 0) r WHERE 1=1",
+  from: (inner = "") => `(SELECT rows.*,rows.cells::jsonb AS j FROM rows WHERE page_id=?${inner} OFFSET 0) r WHERE 1=1`,
   noLimit: "",
 };
 const dialect = () => (sql.name === "postgres" ? postgresSql : sqliteSql);
@@ -350,6 +355,8 @@ function filterFieldIds(group: FilterGroup, out = new Set<string>()) {
 export type DatabaseQuery = {
   // Search text (as the table's search box).
   query?: string;
+  // The search only in this property (#1171, QueryLabels.searchIn).
+  searchIn?: string;
   offset?: number;
   // Records of the answer; all when left out.
   limit?: number;
@@ -402,6 +409,7 @@ export async function queryDatabaseRows(
   const role = options.role !== undefined ? options.role : await pageRole(user, page);
   const hidden = await hiddenFieldsFor(user, page, undefined, role);
   const resolve = await rowRoleResolver(user, page, role);
+  const labels: QueryLabels | undefined = options.searchIn ? { ...options.labels, searchIn: options.searchIn } : options.labels;
   // "Ich" stands for the reader (lib/me-filter.ts).
   const group = resolveMeGroup(effectiveFilterGroup(view), fields, user.id);
   view = { ...view, filters: [], filterGroup: group };
@@ -414,15 +422,6 @@ export async function queryDatabaseRows(
   const only = options.cells?.filter((id) => byId.has(id)) ?? null;
   const cellsOnly = !!only && !only.some((id) => COMPUTED.has(byId.get(id)!.type));
   if (cellsOnly) for (const id of only!) reads.add(id);
-  // Computed cells, a search, or a sort by the titles of related records.
-  const computed =
-    !!query ||
-    [...reads].some((id) => COMPUTED.has(byId.get(id)?.type as Field["type"])) ||
-    sorts.some((s) => byId.get(s.field)?.type === "relation");
-  let related = options.related;
-  const loadRelated = async () => (related ??= needsRelatedRows(fields, view, query) ? await relatedData(user, page) : { related: {}, relatedSchemas: {} });
-  const params: Param[] = [page.id, ...(where?.params || [])];
-  const condition = where ? ` AND (${where.sql})` : "";
   // Whole records of the database (`filter`: more conditions on `id`), as
   // visibleRows() gives them.
   const full = async (filter: string, filterParams: Param[], tail = "") =>
@@ -430,6 +429,41 @@ export async function queryDatabaseRows(
       const rowRole = resolve(r);
       return rowRole ? [{ ...r, cells: stripCells(JSON.parse(r.cells) as Row["cells"], hidden), role: rowRole }] : [];
     });
+  let related = options.related;
+  const loadRelated = async () => (related ??= needsRelatedRows(fields, view, query) ? await relatedData(user, page) : { related: {}, relatedSchemas: {} });
+  // The search (#1170): the records whose cells contain the text, from the
+  // index; what it cannot answer stays with queryRows() (`search`).
+  let search = query;
+  let found: string[] | null = null;
+  if (query) {
+    const hits = await searchCells(page, fields, hidden, query, { labels, related: loadRelated });
+    if (hits) {
+      if (hits.computed.length) {
+        // Rollups, progress, formulas with now() …: computed, as before,
+        // for the records not found yet.
+        const q = query.toLowerCase();
+        const { related: rel, relatedSchemas } = await loadRelated();
+        const { textOf, labelOf } = cellLabels(fields, rel, relatedSchemas, labels ?? {});
+        for (const r of await full("", [])) {
+          if (hits.ids.has(r.id)) continue;
+          const cells = computedCells(r, fields, rel, relatedSchemas, now);
+          if (hits.computed.some((f) => textOf(f.id, cells[f.id]).toLowerCase().includes(q) || !!labelOf(f.id, cells[f.id])?.toLowerCase().includes(q))) hits.ids.add(r.id);
+        }
+      }
+      if (!hits.ids.size) return { total: 0, rows: [] };
+      found = [...hits.ids];
+      search = "";
+    }
+  }
+  const inner = found ? ` AND id IN ${sql.jsonValues()}` : "";
+  const innerParams: Param[] = found ? [JSON.stringify(found)] : [];
+  // Computed cells, a search, or a sort by the titles of related records.
+  const computed =
+    !!search ||
+    [...reads].some((id) => COMPUTED.has(byId.get(id)?.type as Field["type"])) ||
+    sorts.some((s) => byId.get(s.field)?.type === "relation");
+  const params: Param[] = [page.id, ...innerParams, ...(where?.params || [])];
+  const condition = where ? ` AND (${where.sql})` : "";
   const compute = async (rows: (Row & { role: Role })[]) => {
     if (options.stored) return rows;
     const { related: rel, relatedSchemas } = await loadRelated();
@@ -440,15 +474,15 @@ export async function queryDatabaseRows(
   if (computed) {
     // Computed cells or a search: the records SQL let through, whole, through
     // queryRows() itself.
-    const rows = await full(where ? ` AND id IN (SELECT r.id FROM ${d.from}${condition})` : "", where ? params : []);
+    const rows = await full(where ? ` AND id IN (SELECT r.id FROM ${d.from(inner)}${condition})` : inner, where ? params : innerParams);
     // The search also finds a record by its text, as in the view
     // (queryRows() reads the preview the records carry there).
-    if (query) {
+    if (search) {
       const { previews } = await recordPreviews(page.id, rows);
       for (const r of rows) r.preview = previews.get(r.id) ?? r.preview;
     }
     const { related: rel, relatedSchemas } = await loadRelated();
-    const shown = queryRows(rows, fields, view as View, query, rel, relatedSchemas, now, options.labels);
+    const shown = queryRows(rows, fields, view as View, search, rel, relatedSchemas, now, labels);
     if (options.countOnly) return { total: shown.length, rows: [] };
     if (!options.stored) return { total: shown.length, rows: slice(shown) };
     const byId = new Map(rows.map((r) => [r.id, r]));
@@ -462,8 +496,8 @@ export async function queryDatabaseRows(
       "SELECT id,access,created_by FROM rows WHERE page_id=? AND access<>'inherit'",
       page.id,
     )).filter((r) => !resolve(r));
-    const not = restricted.length ? ` AND id NOT IN ${sql.jsonValues()}` : "";
-    const notParams: Param[] = restricted.length ? [JSON.stringify(restricted.map((r) => r.id))] : [];
+    const not = `${inner}${restricted.length ? ` AND id NOT IN ${sql.jsonValues()}` : ""}`;
+    const notParams: Param[] = [...innerParams, ...(restricted.length ? [JSON.stringify(restricted.map((r) => r.id))] : [])];
     const total = Number((await all<{ n: number }>(`SELECT count(*) AS n FROM rows WHERE page_id=?${not}`, page.id, ...notParams))[0]?.n || 0);
     if (options.countOnly) return { total, rows: [] };
     const limit = options.limit;
@@ -480,7 +514,7 @@ export async function queryDatabaseRows(
   const safe = ids.every((id) => SAFE_ID.test(id));
   const columns = safe ? ids.map((id, i) => `,${d.extract(id)} AS c${i}`).join("") : ",r.cells";
   const light = await all<Light & { cells?: string }>(
-    `SELECT r.id,r.position,r.access,r.created_by,r.created_at,r.updated_at,r.updated_by,r.number${columns} FROM ${d.from}${condition} ORDER BY r.position`,
+    `SELECT r.id,r.position,r.access,r.created_by,r.created_at,r.updated_at,r.updated_by,r.number${columns} FROM ${d.from(inner)}${condition} ORDER BY r.position`,
     ...params,
   );
   const fieldIds = new Set(fields.map((f) => f.id));

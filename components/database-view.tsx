@@ -84,7 +84,8 @@ import { sortByColumn } from "@/lib/column-fit";
 import { canHideField, filterChipLabel, groupChipLabel, sortChipLabel, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
 import { recordOpenFor } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
-import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SortChipBody } from "./database-toolbar";
+import { isMacPlatform, shortcutLetter } from "@/lib/keymap";
+import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SearchScope, SortChipBody } from "./database-toolbar";
 import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, PhoneViewMenu, PhoneViewRename, cardActions, useLongPress, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
 import { PhoneDatePanel, type PhoneReminder } from "./database-phone-date";
 import { PHONE_CARD_MAX, filterChipText, filterChips, pagerPosition, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/lib/database-phone";
@@ -230,6 +231,7 @@ import { isMultiPerson, personIds, recordsWithSeveralPeople } from "@/lib/person
 import { FieldAccessEditor, FieldLock } from "./field-access-editor";
 import { FieldDefaultEditor } from "./field-default-editor";
 import { FieldRequiredEditor, RequiredMark, RequiredMissing } from "./field-required";
+import { FieldSearchEditor } from "./field-search";
 import { isMissing, isRequired } from "@/lib/field-required";
 import { renameDefault } from "@/lib/field-defaults";
 import { describeRule } from "@/lib/field-access-rules";
@@ -728,6 +730,10 @@ function DatabaseViewBody({
   }, [searchRequest]);
   const [viewId, setViewId] = useState((data.database.views.find((v) => v.default) || data.database.views[0]).id),
     [query, setQuery] = useState(""),
+    // The one column the search looks in (#1171); "" every column.
+    [searchIn, setSearchIn] = useState(""),
+    // Raised by ⌘F / Ctrl+F: the search field opens and takes the focus.
+    [searchFocus, setSearchFocus] = useState(0),
     // Large databases: rows are drawn in steps (see MoreRows).
     [rowSteps, setRowLimit] = useState(ROW_STEP),
     [groupLimits, setGroupLimits] = useState<Record<string, number>>({}),
@@ -1213,12 +1219,14 @@ function DatabaseViewBody({
   // large database (components/use-applied-search.ts).
   // A paged database (#383) searches on the server: also after a pause.
   const appliedQuery = useAppliedSearch(query, data.rowsPaged ? Number.MAX_SAFE_INTEGER : data.rows.length);
+  // The column searched while it is still a property of the database.
+  const searchField = fields.some((f) => f.id === searchIn) ? searchIn : "";
   // Computed cells, search texts and sort ranks kept between searches
   // (lib/database.ts QueryCache).
   const [queryCache] = useState(createQueryCache);
   useEffect(
     () => setSelection(new Map()),
-    [view.id, appliedQuery, JSON.stringify(effectiveFilterGroup(view))],
+    [view.id, appliedQuery, searchField, JSON.stringify(effectiveFilterGroup(view))],
   );
   // The next placeholder of this database has the shape of this view.
   useEffect(() => rememberViewShape(page.id, view.type), [page.id, view.type]);
@@ -1394,6 +1402,7 @@ function DatabaseViewBody({
     role: data.role,
     viewId: view.id,
     query: appliedQuery,
+    searchIn: searchField,
     all: !["table", "list"].includes(view.type) || !!groupingField(fields, view),
     info: data.rowsWindow,
     loaded: data.rows.length,
@@ -1414,10 +1423,10 @@ function DatabaseViewBody({
         related,
         data.relatedSchemas,
         new Date(filterNow),
-        { members, sprints: data.database.settings?.sprints, me: userId },
+        { members, sprints: data.database.settings?.sprints, me: userId, ...(searchField ? { searchIn: searchField } : {}) },
         queryCache,
       ),
-    [data, fields, view, appliedQuery, filterNow, members, related, queryCache, paging.ready, userId],
+    [data, fields, view, appliedQuery, searchField, filterNow, members, related, queryCache, paging.ready, userId],
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
@@ -2048,6 +2057,25 @@ function DatabaseViewBody({
   const openViewMenu = (id: string, at: { x: number; y: number }) => viewEditable && setViewMenu({ ...at, id, sheet: phoneLayout });
   const pressTab = useLongPress(openViewMenu);
   const [phoneSheet, setPhoneSheet] = useState<PhoneSheet>(null);
+  // ⌘F / Ctrl+F in a database opened as a page (#1171): its search field
+  // (on a phone's table its search sheet) instead of the find on the page –
+  // which the same keys reach from the field itself, or with a record open.
+  // The workspace's own shortcut leaves an event marked handled alone.
+  const searchShortcut = routeNavigation && !compact && !record && !rowId && view.type !== "study";
+  useEffect(() => {
+    if (!searchShortcut) return;
+    const down = (e: KeyboardEvent) => {
+      const mac = isMacPlatform();
+      if (e.defaultPrevented || e.altKey || e.shiftKey || !(mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) || shortcutLetter(e) !== "f") return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.(".toolbar-chip-search, .phone-search, [role='dialog'], .ProseMirror")) return;
+      e.preventDefault();
+      if (phoneTableView) setPhoneSheet("search");
+      else setSearchFocus((n) => n + 1);
+    };
+    document.addEventListener("keydown", down, true);
+    return () => document.removeEventListener("keydown", down, true);
+  }, [searchShortcut, phoneTableView]);
   // The title first, then the view's order: the properties of the cards.
   const phoneFields = useMemo(
     () => (phoneCards ? phoneCardFields(view, [fields[0], ...orderedFields.filter((f) => f.id !== fields[0]?.id)], hiddenFields, shown, data.database.settings) : []),
@@ -5254,9 +5282,12 @@ function DatabaseViewBody({
         extra={<span className="phone-tool-extra">{toolbarRightItems()}</span>}
         sheetBody={(sheet) =>
           sheet === "search" ? (
-            <p className="phone-search-count muted" role="status">
-              {shownCount === 1 ? t("1 Eintrag", "1 record") : t(`${shownCount} Einträge`, `${shownCount} records`)}
-            </p>
+            <>
+              <SearchScope fields={fields} value={searchField} onChange={setSearchIn} />
+              <p className="phone-search-count muted" role="status">
+                {shownCount === 1 ? t("1 Eintrag", "1 record") : t(`${shownCount} Einträge`, `${shownCount} records`)}
+              </p>
+            </>
           ) : sheet === "filter" ? (
             <FilterChipBody
               view={view}
@@ -5359,7 +5390,7 @@ function DatabaseViewBody({
       {/* Compact (#852): only a search field, while asked for or searching. */}
       {compact && (compactSearch || !!query) && (
         <div className="database-compact-search">
-          <SearchChip key={searchRequest} query={query} onQuery={setQuery} startOpen onFold={() => setCompactSearch(false)} />
+          <SearchChip key={searchRequest} query={query} onQuery={setQuery} fields={fields} searchIn={searchField} onSearchIn={setSearchIn} startOpen onFold={() => setCompactSearch(false)} />
         </div>
       )}
       {/* Phones (#992, #1013): the same view chips and tools for the cards
@@ -5496,6 +5527,9 @@ function DatabaseViewBody({
             onConfigure={() => setConfig(true)}
             query={query}
             onQuery={setQuery}
+            searchIn={searchField}
+            onSearchIn={setSearchIn}
+            searchFocus={searchFocus}
             groupOpen={groupChipOpen}
             onGroupOpenChange={setGroupChipOpen}
           />
@@ -8393,6 +8427,16 @@ function DatabaseViewBody({
               setFieldDraft((f) => {
                 const { required: _old, ...rest } = f;
                 return required ? { ...rest, required: true } : rest;
+              })
+            }
+          />
+          <FieldSearchEditor
+            draft={fieldDraft}
+            disabled={!editable || !allowFieldChanges || schemaBusy}
+            onChange={(searchable) =>
+              setFieldDraft((f) => {
+                const { searchable: _old, ...rest } = f;
+                return searchable ? rest : { ...rest, searchable: false };
               })
             }
           />

@@ -109,6 +109,9 @@ export const field = z.object({
   // "Als Symbol" (#1079, lib/cell-links.ts): URL properties and formulas
   // with the format "Link" show an icon instead of the address.
   linkDisplay: z.enum(LINK_DISPLAYS).optional(),
+  // "In Suche einbeziehen" (#1170): false leaves the property out of the
+  // search.
+  searchable: z.boolean().optional(),
 });
 export const view = z
   .object({

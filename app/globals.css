@@ -36340,6 +36340,29 @@ td.ai-filled {
   border-radius: 50%;
   color: var(--muted);
 }
+/* The column the search looks in (#1171): a small choice before the field,
+   in the chip's own look (no border of its own, the chip's text size). */
+.toolbar-chip-search .search-scope.fp-select {
+  flex: 0 1 auto;
+  max-width: 140px;
+  min-height: 0;
+  margin: 0 4px 0 2px;
+  padding: 1px 4px 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.toolbar-chip-search .search-scope.fp-select:focus-within {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.toolbar-chip-search .search-scope .fp-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .chip-popover {
   position: absolute;
   top: calc(100% + 6px);

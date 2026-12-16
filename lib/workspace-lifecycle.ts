@@ -7,6 +7,7 @@ import { claimTicketPrefix } from "./ticket-refs";
 import { z } from "zod";
 import { all, one, run, id, nowText, lockMembership } from "./db";
 import { removePages } from "./search-store";
+import { removeCellSearch } from "./cell-search";
 import { HttpError } from "./auth";
 import { memberRole, requireMember, spaceRole } from "./permissions";
 import type { Field, Identity, Page, Space } from "./types";
@@ -147,6 +148,7 @@ export async function purgePages(workspaceId: string, pages: Page[], whole = fal
   }
   // The full-text index in one pass per batch (a scan, page_id is not indexed).
   await removePages([...ids]);
+  await removeCellSearch([...ids]);
   for (const page of pages) await run("DELETE FROM pages WHERE id=?", page.id);
 }
 // A space in the trash with all its pages, for good. Inside a transaction.

@@ -190,3 +190,26 @@ test("the footer, select all and the CSV cover every record of the view", async 
   const big = (await windowRows(ana, pid, { view: "all", limit: 100_000 })) as Window;
   assert.equal(big.rows.length, Math.min(WINDOW_MAX, big.total));
 });
+
+test("a window or page is the view's only for the same search, column and page", async () => {
+  const { windowState } = await import("../components/page-rows");
+  const cursor = "12.abcdefghijklmnop";
+  const want = { viewId: "all", query: "Müller", searchIn: "customer", all: false, offset: 50, size: 50 };
+  const loaded = { ...want, total: 350, cursor };
+  assert.deepEqual(windowState(loaded, want, cursor), { sameView: true, current: true, usable: true, fresh: true });
+  // Another page of the same search: the one shown stays until it arrives.
+  assert.deepEqual(windowState(loaded, { ...want, offset: 100 }, cursor), { sameView: true, current: false, usable: true, fresh: false });
+  assert.deepEqual(windowState(loaded, { ...want, size: 100 }, cursor), { sameView: true, current: false, usable: true, fresh: false });
+  // The same text in another column, or in every column: never shown.
+  for (const searchIn of ["title", ""]) assert.deepEqual(windowState(loaded, { ...want, searchIn }, cursor), { sameView: false, current: false, usable: false, fresh: false });
+  // A window kept from before the column choice counts as every column.
+  const { searchIn: _s, ...old } = loaded;
+  assert.equal(windowState(old, { ...want, searchIn: "" }, cursor).current, true);
+  // The records changed: the page is loaded anew, shown meanwhile.
+  assert.deepEqual(windowState(loaded, want, "13.abcdefghijklmnop"), { sameView: true, current: true, usable: true, fresh: false });
+  // A growing window (no pages) is not a page, nor the other way round.
+  const { offset: _o, size: _z, ...window } = want;
+  assert.deepEqual(windowState({ ...window, total: 350, cursor }, window, cursor), { sameView: true, current: true, usable: true, fresh: true });
+  assert.equal(windowState({ ...window, total: 350, cursor }, want, cursor).current, false);
+  assert.equal(windowState(loaded, window, cursor).usable, false);
+});
