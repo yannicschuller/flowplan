@@ -99,7 +99,7 @@ async function compile({ main, files, images }) {
     for (const [path, bytes] of files || []) typst.mapShadow(path, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
     // The line may also be in a library the document imports (a PDF
     // template's /flowplan.typ, #1206).
-    const library = (files || []).find(([path, bytes]) => /\.typ$/.test(path) && Buffer.from(bytes).includes(BROKEN));
+    const library = (files || []).find(([path, bytes]) => path.endsWith(".typ") && Buffer.from(bytes).includes(BROKEN));
     const broken = [];
     if (Array.isArray(images) && (main.includes(BROKEN) || library))
       for (const path of images) {

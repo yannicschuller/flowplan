@@ -11,7 +11,10 @@
 // for the database's; what goes into the PDF is always what the exporting
 // person may read.
 import { z } from "zod";
-import { all, audit, id, one, run } from "@/modules/platform/db";
+import { and, asc, count, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { audit, id } from "@/modules/platform/db";
+import { orm } from "@/modules/platform/orm";
+import { pdfTemplatesTable as t } from "./db-schema/pdf-templates";
 import { refuseReadToken } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { memberRole, pageRole, requirePage } from "@/modules/workspaces/permissions";
@@ -34,17 +37,7 @@ export type PdfTemplate = {
   // Whether the caller may change it.
   canEdit: boolean;
 };
-type Row = {
-  id: string;
-  workspace_id: string;
-  database_id: string | null;
-  name: string;
-  source: string;
-  logo: string;
-  is_default: number;
-  version: number;
-  updated_at: number;
-};
+type Row = typeof t.$inferSelect;
 
 // The start of a new template: the standard look, a header with the logo,
 // a footer with page numbers, and every record (or the page) as a section –
@@ -87,6 +80,17 @@ const toTemplate = (row: Row, canEdit: boolean): PdfTemplate => ({
   canEdit,
 });
 
+async function templateRow(templateId: string): Promise<Row | undefined> {
+  const [row] = await orm.select().from(t).where(eq(t.id, templateId)).limit(1);
+  return row;
+}
+// The template just written, read back for the answer.
+async function storedTemplate(templateId: string) {
+  const row = await templateRow(templateId);
+  if (!row) throw new HttpError(404, "PDF-Vorlage nicht gefunden.");
+  return row;
+}
+
 // May the person change templates of this scope?
 async function mayEdit(user: Identity, workspaceId: string, database: Page | null) {
   if (user.apiScope === "read") return false;
@@ -113,10 +117,11 @@ export async function listPdfTemplates(user: Identity, input: { workspaceId?: un
     workspaceId = z.uuid().parse(input.workspaceId);
     if (!(await memberRole(user, workspaceId))) throw new HttpError(403, "Keine Berechtigung für diesen Arbeitsbereich.");
   }
-  const rows = await all<Row>(
-    `SELECT * FROM pdf_templates WHERE workspace_id=? AND (database_id IS NULL${database ? " OR database_id=?" : ""}) ORDER BY database_id IS NULL, is_default DESC, name`,
-    ...(database ? [workspaceId, database.id] : [workspaceId]),
-  );
+  const rows = await orm
+    .select()
+    .from(t)
+    .where(and(eq(t.workspace_id, workspaceId), database ? or(isNull(t.database_id), eq(t.database_id, database.id)) : isNull(t.database_id)))
+    .orderBy(sql`${t.database_id} is null`, desc(t.is_default), asc(t.name));
   const workspaceEdit = await mayEdit(user, workspaceId, null);
   const databaseEdit = database ? await mayEdit(user, workspaceId, database) : false;
   return rows.map((row) => {
@@ -128,7 +133,7 @@ export async function listPdfTemplates(user: Identity, input: { workspaceId?: un
 // One template the person may use (`rootId`: the database or page the PDF
 // is made of – a database's template fits only its own database).
 export async function usablePdfTemplate(user: Identity, templateId: string, rootId?: string | null): Promise<PdfTemplate> {
-  const row = await one<Row>("SELECT * FROM pdf_templates WHERE id=?", z.uuid().parse(templateId));
+  const row = await templateRow(z.uuid().parse(templateId));
   if (!row) throw new HttpError(404, "PDF-Vorlage nicht gefunden.");
   let database: Page | null = null;
   if (row.database_id) {
@@ -139,7 +144,10 @@ export async function usablePdfTemplate(user: Identity, templateId: string, root
   } else if (!(await memberRole(user, row.workspace_id))) {
     // Guests use the templates of the databases they read, through those.
     if (!rootId) throw new HttpError(404, "PDF-Vorlage nicht gefunden.");
-    const root = await requirePage(user, rootId).catch(() => null);
+    const root = await requirePage(user, rootId).catch((cause) => {
+      if (cause instanceof HttpError) return null;
+      throw cause;
+    });
     if (!root || root.workspace_id !== row.workspace_id) throw new HttpError(404, "PDF-Vorlage nicht gefunden.");
   }
   return toTemplate(row, await mayEdit(user, row.workspace_id, database));
@@ -160,63 +168,57 @@ const saveSchema = z
   .strict();
 
 // Creates (without `id`) or changes a template.
-export async function savePdfTemplate(user: Identity, input: unknown): Promise<PdfTemplate> {
+export async function savePdfTemplate(user: Identity, input: Parameters<typeof saveSchema.parse>[0]): Promise<PdfTemplate> {
   refuseReadToken(user);
   const o = saveSchema.parse(input);
   const now = Date.now();
   if (o.id) {
-    const row = await one<Row>("SELECT * FROM pdf_templates WHERE id=?", o.id);
+    const row = await templateRow(o.id);
     if (!row) throw new HttpError(404, "PDF-Vorlage nicht gefunden.");
     const database = row.database_id ? await databaseOf(user, row.database_id) : null;
     if (!(await mayEdit(user, row.workspace_id, database))) throw new HttpError(403, "Keine Berechtigung, diese PDF-Vorlage zu ändern.");
     if (o.version !== undefined && o.version !== row.version) throw new HttpError(409, "Die PDF-Vorlage wurde inzwischen geändert. Bitte neu laden.");
-    if (o.isDefault && row.database_id) await run("UPDATE pdf_templates SET is_default=0 WHERE database_id=? AND id<>?", row.database_id, row.id);
-    await run(
-      "UPDATE pdf_templates SET name=?,source=?,logo=?,is_default=?,version=version+1,updated_by=?,updated_at=? WHERE id=?",
-      o.name,
-      o.source,
-      o.logo,
-      o.isDefault && row.database_id ? 1 : 0,
-      user.id,
-      now,
-      row.id,
-    );
+    if (o.isDefault && row.database_id) await orm.update(t).set({ is_default: 0 }).where(and(eq(t.database_id, row.database_id), ne(t.id, row.id)));
+    await orm
+      .update(t)
+      .set({ name: o.name, source: o.source, logo: o.logo, is_default: o.isDefault && row.database_id ? 1 : 0, version: sql`${t.version} + 1`, updated_by: user.id, updated_at: now })
+      .where(eq(t.id, row.id));
     await audit(user.id, "pdfTemplate.update", row.id, o.name);
-    return toTemplate((await one<Row>("SELECT * FROM pdf_templates WHERE id=?", row.id))!, true);
+    return toTemplate(await storedTemplate(row.id), true);
   }
   const database = o.databaseId ? await databaseOf(user, o.databaseId) : null;
   const workspaceId = database ? database.workspace_id : z.uuid().parse(o.workspaceId);
   if (o.workspaceId && o.workspaceId !== workspaceId) throw new HttpError(400, "Die Datenbank gehört zu einem anderen Arbeitsbereich.");
   if (!(await mayEdit(user, workspaceId, database))) throw new HttpError(403, "Keine Berechtigung, hier PDF-Vorlagen anzulegen.");
-  const count = (await one<{ n: number }>("SELECT COUNT(*) AS n FROM pdf_templates WHERE workspace_id=?", workspaceId))?.n ?? 0;
-  if (Number(count) >= PDF_TEMPLATE_LIMITS.perWorkspace) throw new HttpError(400, `Höchstens ${PDF_TEMPLATE_LIMITS.perWorkspace} PDF-Vorlagen je Arbeitsbereich.`);
+  const [counted] = await orm.select({ n: count() }).from(t).where(eq(t.workspace_id, workspaceId));
+  if (Number(counted?.n ?? 0) >= PDF_TEMPLATE_LIMITS.perWorkspace) throw new HttpError(400, `Höchstens ${PDF_TEMPLATE_LIMITS.perWorkspace} PDF-Vorlagen je Arbeitsbereich.`);
   const tid = id();
-  if (o.isDefault && database) await run("UPDATE pdf_templates SET is_default=0 WHERE database_id=?", database.id);
-  await run(
-    "INSERT INTO pdf_templates(id,workspace_id,database_id,name,source,logo,is_default,version,created_by,updated_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?,?,?)",
-    tid,
-    workspaceId,
-    database?.id ?? null,
-    o.name,
-    o.source,
-    o.logo,
-    o.isDefault && database ? 1 : 0,
-    user.id,
-    user.id,
-    now,
-    now,
-  );
+  if (o.isDefault && database) await orm.update(t).set({ is_default: 0 }).where(eq(t.database_id, database.id));
+  await orm.insert(t).values({
+    id: tid,
+    workspace_id: workspaceId,
+    database_id: database?.id ?? null,
+    name: o.name,
+    source: o.source,
+    logo: o.logo,
+    is_default: o.isDefault && database ? 1 : 0,
+    version: 1,
+    created_by: user.id,
+    updated_by: user.id,
+    created_at: now,
+    updated_at: now,
+  });
   await audit(user.id, "pdfTemplate.create", tid, o.name);
-  return toTemplate((await one<Row>("SELECT * FROM pdf_templates WHERE id=?", tid))!, true);
+  return toTemplate(await storedTemplate(tid), true);
 }
 
 export async function deletePdfTemplate(user: Identity, input: { id?: unknown }) {
   refuseReadToken(user);
-  const row = await one<Row>("SELECT * FROM pdf_templates WHERE id=?", z.uuid().parse(input.id));
+  const row = await templateRow(z.uuid().parse(input.id));
   if (!row) throw new HttpError(404, "PDF-Vorlage nicht gefunden.");
   const database = row.database_id ? await databaseOf(user, row.database_id) : null;
   if (!(await mayEdit(user, row.workspace_id, database))) throw new HttpError(403, "Keine Berechtigung, diese PDF-Vorlage zu ändern.");
-  await run("DELETE FROM pdf_templates WHERE id=?", row.id);
+  await orm.delete(t).where(eq(t.id, row.id));
   await audit(user.id, "pdfTemplate.delete", row.id, row.name);
   return { ok: true as const };
 }

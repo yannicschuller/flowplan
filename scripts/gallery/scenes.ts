@@ -1760,7 +1760,7 @@ const databaseScenes: Scene[] = [
       await menu(page).getByRole("menuitem", { name: "PDF templates …", exact: true }).click();
       await waitDialog(page, "PDF templates");
       // The preview of the starter template with sample data.
-      await page.locator(".pdf-template-page").first().waitFor({ timeout: 20_000 }).catch(() => {});
+      await page.locator(".pdf-template-page").first().waitFor({ timeout: 20_000 }).catch((cause) => console.warn("PDF template preview did not draw", cause));
     },
   },
   // "Download PDF" of a view's records with the template choice (#1205, #1206).

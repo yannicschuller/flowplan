@@ -341,7 +341,7 @@ function PrintDialog<Result>({
         const preferred = list.find((entry) => entry.isDefault && entry.databaseId);
         if (preferred) setTemplate(preferred.id);
       })
-      .catch(() => {});
+      .catch((cause) => console.warn("PDF templates could not be listed", cause));
     return () => {
       alive = false;
     };

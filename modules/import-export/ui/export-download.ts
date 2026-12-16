@@ -39,7 +39,7 @@ export async function downloadPdf(target: PdfTarget, options: PrintOptions, fall
   const response = await fetchExport("/api/export/pdf-file", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...target, print: options, ...(templateId ? { templateId } : {}) }),
+    body: JSON.stringify({ ...target, print: options, ...(!!templateId && { templateId }) }),
   });
   await saveAnswer(response, fallbackName);
 }

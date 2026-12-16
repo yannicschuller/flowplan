@@ -191,19 +191,19 @@ test("the sandbox: no server files, no packages, no plugins – and errors say w
     [`#image("/files/../../etc/hostname")`, /nicht verfügbar|not available|failed/],
   ];
   for (const [source, message] of sources) {
-    const error = await previewTemplate(editor, { databaseId: customers, source, logo: "" }).catch((e: unknown) => e);
+    const error = await previewTemplate(editor, { databaseId: customers, source, logo: "" }).catch((cause) => cause);
     assert.ok(error instanceof TemplateError, source);
     assert.match(error.diagnostics[0].message, message, source);
   }
   // A mistake in line 3, column 4 of the template: its place, not the
   // compiler's (the PDF's title line is not counted).
-  const error = await previewTemplate(editor, { databaseId: customers, source: `#import "/flowplan.typ": *\n= Titel\nAb #nichtda und`, logo: "" }).catch((e: unknown) => e);
+  const error = await previewTemplate(editor, { databaseId: customers, source: `#import "/flowplan.typ": *\n= Titel\nAb #nichtda und`, logo: "" }).catch((cause) => cause);
   assert.ok(error instanceof TemplateError);
   assert.deepEqual([error.diagnostics[0].line, error.diagnostics[0].column], [3, 5]);
   assert.match(error.message, /^PDF-Vorlage, Zeile 3, Spalte 5: unknown variable: nichtda/);
   assert.match(englishMessage(error.message), /^PDF template, line 3, column 5: unknown variable/);
   // An obvious endless loop is an error of Typst's own.
-  const endless = await previewTemplate(editor, { databaseId: customers, source: `#let n = 0\n#while true { n += 1 }`, logo: "" }).catch((e: unknown) => e);
+  const endless = await previewTemplate(editor, { databaseId: customers, source: `#let n = 0\n#while true { n += 1 }`, logo: "" }).catch((cause) => cause);
   assert.ok(endless instanceof TemplateError && /always true/.test(endless.diagnostics[0].message));
   // Time: a long computation ends with the preview's limit, not the server.
   const started = Date.now();

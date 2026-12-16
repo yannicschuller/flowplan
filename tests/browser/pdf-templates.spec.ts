@@ -6,7 +6,6 @@ import { test, expect } from "@playwright/test";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 test("a database's PDF template: edit with preview and errors, then download a PDF with it", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -21,7 +20,7 @@ test("a database's PDF template: edit with preview and errors, then download a P
   for (const name of ["Wartung Nord", "Wartung Süd"]) await command({ action: "row.create", pageId: db, cells: { [titleField]: name } });
   await page.goto(`/#page=${db}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
   await expect(page.getByText("Wartung Süd").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Exportieren", exact: true }).click();

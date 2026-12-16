@@ -197,7 +197,10 @@ async function logoFile(user: Identity, workspaceId: string, logo: string): Prom
     const row = await one<{ mime: string; data: Uint8Array }>(
       "SELECT a.mime,a.data FROM branding_assets a JOIN brandings b ON b.id=a.branding_id WHERE b.kind='workspace' AND b.workspace_id=? AND a.slot='logo'",
       workspaceId,
-    ).catch(() => undefined);
+    ).catch((cause) => {
+      console.warn("PDF template: the workspace logo could not be read", cause);
+      return undefined;
+    });
     const ext = row ? imageExtension(row.mime) : null;
     return row && ext && TYPST_IMAGES.has(ext) ? [`/assets/logo.${ext}`, new Uint8Array(row.data)] : null;
   }
@@ -314,13 +317,13 @@ async function compileTemplate(source: Pick<TemplateSource, "main" | "plain" | "
     throw limitError(error);
   }
 }
-function limitError(error: unknown) {
-  if (error instanceof TypstLimitError) {
-    if (error.reason === "timeout") return new HttpError(413, "Das PDF braucht zu lange. Bitte wähle weniger Seiten oder Einträge.");
-    if (error.reason === "memory") return new HttpError(413, "Das PDF braucht zu viel Arbeitsspeicher. Bitte wähle weniger Seiten oder Einträge.");
+function limitError(cause: unknown) {
+  if (cause instanceof TypstLimitError) {
+    if (cause.reason === "timeout") return new HttpError(413, "Das PDF braucht zu lange. Bitte wähle weniger Seiten oder Einträge.");
+    if (cause.reason === "memory") return new HttpError(413, "Das PDF braucht zu viel Arbeitsspeicher. Bitte wähle weniger Seiten oder Einträge.");
     return new HttpError(503, "Die PDF-Erstellung ist auf diesem Server gerade nicht verfügbar.");
   }
-  return error;
+  return cause;
 }
 
 // Both steps: the PDF of a template.
@@ -333,7 +336,7 @@ export async function exportTemplatePdf(user: Identity, selection: NativePdfSele
 // ---- Preview ----
 
 // Values to show when there is no record yet: one of every property, by type.
-function sampleValue(field: Pick<Field, "type" | "name" | "options">, n: number): { text: string; value: unknown } {
+function sampleValue(field: Pick<Field, "type" | "name" | "options">, n: number) {
   switch (field.type) {
     case "number":
     case "rollup":
@@ -346,7 +349,7 @@ function sampleValue(field: Pick<Field, "type" | "name" | "options">, n: number)
     case "updated_at":
       return { text: "2026-12-15", value: "2026-12-15" };
     case "select": {
-      const option = String((field.options as unknown[] | undefined)?.[0] ?? ct("Option", "Option"));
+      const option = String(field.options?.[0] ?? ct("Option", "Option"));
       return { text: option, value: option };
     }
     case "multiselect":
@@ -356,24 +359,24 @@ function sampleValue(field: Pick<Field, "type" | "name" | "options">, n: number)
     case "updated_by":
       return { text: "Ada Lovelace", value: ["Ada Lovelace"] };
     case "relation":
-      return { text: ct("Verknüpfter Eintrag", "Related record"), value: [] };
+      return { text: ct("Verknüpfter Eintrag", "Related record"), value: [] satisfies string[] };
     case "files":
-      return { text: "", value: [] };
+      return { text: "", value: [] satisfies string[] };
     default:
       return { text: `${field.name} ${n}`, value: `${field.name} ${n}` };
   }
 }
 // Sample data for a template of a database (its properties) or of the
 // workspace (a few made-up ones): three records with a short text.
-export function sampleData(input: { author: string; workspace: string; logo: string | null; database: { id: string; title: string; fields: Field[] } | null }): { data: TemplateData; texts: [string, string][] } {
-  const fields: Field[] = input.database?.fields.length
+export function sampleData(input: { author: string; workspace: string; logo: string | null; database: { id: string; title: string; fields: Field[] } | null }) {
+  const fields = input.database?.fields.length
     ? input.database.fields
     : ([
         { id: "title", name: ct("Name", "Name"), type: "text" },
         { id: "status", name: ct("Status", "Status"), type: "select", options: [ct("Offen", "Open")] },
         { id: "amount", name: ct("Betrag", "Amount"), type: "number" },
         { id: "due", name: ct("Fällig am", "Due"), type: "date" },
-      ] as Field[]);
+      ] satisfies Field[]);
   const base = appUrl().replace(/\/$/, "");
   const dbId = input.database?.id || "00000000-0000-0000-0000-000000000000";
   const texts: [string, string][] = [];
@@ -413,7 +416,7 @@ export function sampleData(input: { author: string; workspace: string; logo: str
       database: { id: dbId, title: input.database?.title || ct("Beispieldatenbank", "Sample database"), url: `${base}/#page=${dbId}`, fields: fields.map((f) => ({ id: f.id, name: f.name, type: f.type })) },
       view: null,
       records,
-    },
+    } satisfies TemplateData,
     texts,
   };
 }
@@ -424,7 +427,7 @@ export function sampleData(input: { author: string; workspace: string; logo: str
 export async function previewTemplate(
   user: Identity,
   input: { workspaceId?: string; databaseId?: string | null; source: string; logo: string; pageId?: string; rowId?: string },
-  job: PoolJobOptions = {},
+  _job: PoolJobOptions = {},
 ) {
   if (input.source.length > PDF_TEMPLATE_LIMITS.source) throw new HttpError(413, "Die PDF-Vorlage ist zu lang.");
   const { workspaceId, database: db } = await requireTemplateEditor(user, { workspaceId: input.workspaceId, databaseId: input.databaseId });

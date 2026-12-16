@@ -6,7 +6,9 @@
 // messages come with their line and column; a click puts the cursor there.
 // Opened from the database's export menu and from Settings → Workspace →
 // Print / PDF; only people who may change templates there get it.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useId, useRef, useState } from "react";
+import { z } from "zod";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import {
   FloppyDisk,
   Plus,
@@ -47,6 +49,22 @@ type Draft = {
   version?: number;
   databaseId: string | null;
 };
+// A preview the server refused: its message or the compiler's diagnostics.
+const previewFailure = z.object({
+  error: z.string().optional(),
+  diagnostics: z
+    .array(
+      z.object({
+        line: z.number().nullable(),
+        column: z.number().nullable(),
+        message: z.string(),
+        severity: z.enum(["error", "warning"]),
+      }),
+    )
+    .optional(),
+});
+// What the preview compiles: the draft, with a real record or sample data.
+type PreviewRequest = { workspaceId: string; databaseId: string | null; source: string; logo: string; rowId?: string };
 const PREVIEW_PAGES = 3;
 const PREVIEW_WIDTH = 280;
 
@@ -128,72 +146,71 @@ export function PdfTemplateEditor({
     },
     [workspaceId, databaseId, t],
   );
-  useEffect(() => {
+  useSubscription(() => {
     load().catch(reportError);
+    return () => {};
   }, [load]);
 
   // The preview: shortly after the last change.
-  useEffect(() => {
-    if (!draft) return;
-    let alive = true;
-    const timer = setTimeout(async () => {
-      setPreviewing(true);
-      try {
-        const response = await fetch("/api/pdf-templates/preview", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            workspaceId,
-            databaseId,
-            source: draft.source,
-            logo: draft.logo,
-            ...(sample ? { rowId: sample } : {}),
-          }),
-        });
-        if (!alive) return;
-        if (!response.ok) {
-          const body = (await response.json().catch(() => ({}))) as {
-            error?: string;
-            diagnostics?: Diagnostic[];
-          };
-          setDiagnostics(body.diagnostics || []);
-          setPreviewError(
-            body.diagnostics?.length
-              ? ""
-              : serverMessage(body.error) ||
-                  t("Die Vorschau ist fehlgeschlagen.", "The preview failed."),
-          );
-          return;
-        }
-        setDiagnostics([]);
-        setPreviewError("");
-        const doc = await loadPdfFile(await response.blob());
-        if (!alive) return;
-        const count = Math.min(PREVIEW_PAGES, doc.numPages);
-        setPages(count);
-        // The canvases appear with the next render.
-        requestAnimationFrame(() => {
-          for (let n = 1; n <= count; n++) {
-            const canvas = canvases.current[n - 1];
-            if (canvas)
-              void renderPage(doc, n, canvas, PREVIEW_WIDTH).catch(() => {});
-          }
-        });
-      } catch (error) {
-        if (alive)
-          setPreviewError(
-            error instanceof Error ? error.message : String(error),
-          );
-      } finally {
-        if (alive) setPreviewing(false);
+  const draftSource = draft?.source,
+    draftLogo = draft?.logo;
+  const preview = useEffectEvent(async (request: PreviewRequest, alive: () => boolean) => {
+    setPreviewing(true);
+    try {
+      const response = await fetch("/api/pdf-templates/preview", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+      });
+      if (!alive()) return;
+      if (!response.ok) {
+        const body = previewFailure.safeParse(await response.json().catch(() => ({}))).data ?? {};
+        setDiagnostics(body.diagnostics || []);
+        setPreviewError(
+          body.diagnostics?.length
+            ? ""
+            : serverMessage(body.error) ||
+                t("Die Vorschau ist fehlgeschlagen.", "The preview failed."),
+        );
+        return;
       }
+      setDiagnostics([]);
+      setPreviewError("");
+      const doc = await loadPdfFile(await response.blob());
+      if (!alive()) return;
+      const count = Math.min(PREVIEW_PAGES, doc.numPages);
+      setPages(count);
+      // The canvases appear with the next render.
+      requestAnimationFrame(() => {
+        for (let n = 1; n <= count; n++) {
+          const canvas = canvases.current[n - 1];
+          if (canvas)
+            renderPage(doc, n, canvas, PREVIEW_WIDTH).catch((cause) => console.warn("PDF template preview: a page could not be drawn", cause));
+        }
+      });
+    } catch (error) {
+      if (alive())
+        setPreviewError(
+          error instanceof Error ? error.message : String(error),
+        );
+    } finally {
+      if (alive()) setPreviewing(false);
+    }
+  });
+  useSubscription(() => {
+    if (draftSource === undefined) return () => {};
+    let alive = true;
+    const request: PreviewRequest = { workspaceId, databaseId, source: draftSource, logo: draftLogo ?? "" };
+    if (sample) request.rowId = sample;
+    const timer = setTimeout(() => {
+      preview(request, () => alive).catch(reportError);
     }, 700);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [draft?.source, draft?.logo, sample, workspaceId, databaseId, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [draftSource, draftLogo, sample, workspaceId, databaseId]);
 
   const editable =
     !draft?.id ||
@@ -331,7 +348,7 @@ export function PdfTemplateEditor({
             className="pdf-template-form"
             onSubmit={(event) => {
               event.preventDefault();
-              void save();
+              save().catch(reportError);
             }}
           >
             <label className="pdf-template-field">
@@ -451,7 +468,9 @@ export function PdfTemplateEditor({
                   type="button"
                   className="button danger"
                   disabled={busy}
-                  onClick={() => void remove()}
+                  onClick={() => {
+                    remove().catch(reportError);
+                  }}
                 >
                   <Trash size={15} aria-hidden /> {t("Löschen", "Delete")}
                 </button>
@@ -499,7 +518,9 @@ export function PdfTemplateEditor({
             {Array.from({ length: pages }, (_, index) => (
               <canvas
                 key={index}
-                ref={(el) => void (canvases.current[index] = el)}
+                ref={(el) => {
+                  canvases.current[index] = el;
+                }}
                 className="pdf-template-page"
               />
             ))}

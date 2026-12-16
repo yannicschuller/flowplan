@@ -81097,6 +81097,90 @@
         "modules/api/api.ts"
       ],
       "note": "pdfTemplate.get checks its ids with isText instead of typeof (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/import-export/pdf-templates.ts",
+      "names": [
+        "Row",
+        "listPdfTemplates",
+        "usablePdfTemplate",
+        "savePdfTemplate",
+        "deletePdfTemplate"
+      ],
+      "to": [
+        "modules/import-export/pdf-templates.ts"
+      ],
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over pdfTemplatesTable (modules/import-export/db-schema/pdf-templates.ts, owned by import-export); Row is its $inferSelect, the single-row reads go through templateRow and storedTemplate (a row just written read back, 404 if gone instead of a non-null assertion); version=version+1 stays in sql``. Nothing stays raw. Port an upstream SQL change into the query; the column names are the SQL's. savePdfTemplate takes the parse input of saveSchema (anti-slop/no-unknown-parameters); a guest's root page that cannot be opened is null only for an HttpError, other errors propagate (anti-slop/no-empty-catch-handler)."
+    },
+    {
+      "from": "modules/import-export/pdf-template-render.ts",
+      "names": [
+        "logoFile",
+        "limitError",
+        "sampleValue",
+        "sampleData",
+        "previewTemplate"
+      ],
+      "to": [
+        "modules/import-export/pdf-template-render.ts"
+      ],
+      "note": "Fork lint: a failed read of the workspace logo is logged (console.warn) instead of an empty catch; limitError's parameter is named cause; sampleValue and sampleData keep their inferred results (anti-slop/no-known-value-widening): the sample fields and the data use satisfies Field[] / TemplateData instead of `as Field[]` and a return annotation, a select's first option is field.options?.[0] without a cast; previewTemplate's unused job parameter is _job (upstream does not use it either)."
+    },
+    {
+      "from": "modules/import-export/ui/pdf-template-editor.tsx",
+      "names": [
+        "PdfTemplateEditor"
+      ],
+      "to": [
+        "modules/import-export/ui/pdf-template-editor.tsx"
+      ],
+      "note": "Fork effect rules (anti-slop/effect-hooks-only, react/set-state-in-effect): the first load is a useSubscription; the preview is a useEffectEvent (preview) started from a useSubscription keyed by the draft's source and logo, the sample, the workspace and the database (t is no longer a dependency) with a PreviewRequest built there (rowId only when a record is chosen, no conditional empty spread). A refused preview's body is read with the zod schema previewFailure instead of a cast; a page that cannot be drawn is logged. save() and remove() are called with .catch(reportError) and the canvas ref is a block (anti-slop/no-void)."
+    },
+    {
+      "from": "modules/import-export/ui/export-download.ts",
+      "names": [
+        "downloadPdf"
+      ],
+      "to": [
+        "modules/import-export/ui/export-download.ts"
+      ],
+      "note": "The template id joins the body as a guarded spread ...(!!templateId && { templateId }) (anti-slop/no-conditional-empty-object-spread)."
+    },
+    {
+      "from": "modules/platform/workers/typst-child.mjs",
+      "names": [
+        "compile"
+      ],
+      "to": [
+        "modules/platform/workers/typst-child.mjs"
+      ],
+      "note": "The library a PDF template imports is found with path.endsWith(\".typ\") (unicorn/prefer-string-starts-ends-with)."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "databaseScenes"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "The PDF templates scene logs a preview that did not draw instead of an empty catch (anti-slop/no-empty-catch-handler)."
+    },
+    {
+      "from": "tests/pdf-templates.test.ts",
+      "names": [],
+      "to": [
+        "tests/pdf-templates.test.ts"
+      ],
+      "note": "Fork lint: the rejected previews are caught as .catch((cause) => cause) instead of (e: unknown) => e (anti-slop/no-unknown-parameters); the assertions are upstream's."
+    },
+    {
+      "from": "tests/browser/pdf-templates.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/pdf-templates.spec.ts"
+      ],
+      "note": "anti-slop/no-flake-masking: test.setTimeout(150_000) dropped. The welcome dialog is closed with the fork's if (await welcome.waitFor(…).then(() => true, () => false)) instead of an empty rejection handler (anti-slop/no-empty-catch-handler)."
     }
   ]
 }
