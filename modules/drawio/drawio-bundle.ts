@@ -5,7 +5,7 @@
 // unchanged by app/drawio/[...path]/route.ts under /drawio/<version>/ –
 // except js/PreConfig.js, draw.io's place for a deployment's settings,
 // which comes from here. Server only.
-import type { z } from "zod";
+import { z } from "zod";
 import { readFile, stat } from "node:fs/promises";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { extname, join, normalize, sep } from "node:path";
@@ -24,7 +24,7 @@ export function bundledDrawio(): { dir: string; version: string } | null {
   if (!known || known.dir !== dir || Date.now() - known.at > 60_000) {
     let version: string | null = null;
     try {
-      const marker = JSON.parse(readFileSync(join(/*turbopackIgnore: true*/ dir, DRAWIO_MARKER), "utf8")) as { version?: z.JSONType };
+      const marker = z.object({ version: z.string().optional() }).parse(JSON.parse(readFileSync(join(/*turbopackIgnore: true*/ dir, DRAWIO_MARKER), "utf8")));
       if (isDrawioVersion(marker.version)) version = marker.version;
     } catch {}
     known = { dir, at: Date.now(), version };

@@ -89,7 +89,7 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
           if (tools.childElementCount) dom.append(tools);
         };
         dom.addEventListener("dblclick", (event) => {
-          if ((event.target as Element | null)?.closest?.(".diagram-tools")) return;
+          if (((event.target instanceof Element ? event.target : null))?.closest?.(".diagram-tools")) return;
           event.preventDefault();
           edit();
         });
@@ -116,8 +116,8 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
           // double-click, Enter and the tools belong to the view.
           stopEvent: (event) =>
             event.type === "dblclick" ||
-            (event.type === "keydown" && (event as KeyboardEvent).key === "Enter") ||
-            !!(event.target as Element | null)?.closest?.(".diagram-tools"),
+            (event.type === "keydown" && event instanceof KeyboardEvent && event.key === "Enter") ||
+            !!((event.target instanceof Element ? event.target : null))?.closest?.(".diagram-tools"),
         };
       };
     },

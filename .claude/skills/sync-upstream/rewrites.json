@@ -83818,6 +83818,36 @@
         "modules/documents/ui/text-menu.tsx"
       ],
       "note": "Use node containment and element ancestry so clicks on SVG controls remain inside the text menu."
+    },
+    {
+      "from": "modules/drawio/drawio-bundle.ts",
+      "names": [
+        "bundledDrawio"
+      ],
+      "to": [
+        "modules/drawio/drawio-bundle.ts"
+      ],
+      "note": "The fork updates drawio-bundle to validate values before consuming them."
+    },
+    {
+      "from": "modules/drawio/drawio-offline.ts",
+      "names": [
+        "warmDrawio"
+      ],
+      "to": [
+        "modules/drawio/drawio-offline.ts"
+      ],
+      "note": "The fork updates drawio-offline to validate values before consuming them."
+    },
+    {
+      "from": "modules/drawio/ui/drawio-editor.tsx",
+      "names": [
+        "drawioNodeView"
+      ],
+      "to": [
+        "modules/drawio/ui/drawio-editor.tsx"
+      ],
+      "note": "The fork updates drawio-editor to narrow DOM elements and event targets."
     }
   ]
 }

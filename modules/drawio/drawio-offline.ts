@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { DRAWIO_OFFLINE_LIST, type DrawioConfig } from "../document-model/drawio";
 import { DRAWIO_CACHE_PREFIX, isDrawioCache } from "@/modules/ui/offline-store";
 
@@ -25,7 +26,7 @@ export async function warmDrawio(config: DrawioConfig | null, lang: string | und
     const cacheName = drawioCacheName(config.bundled);
     const list = await fetch(`${base}${DRAWIO_OFFLINE_LIST}`, { credentials: "same-origin" });
     if (!list.ok) return;
-    const files = ((await list.json()) as { files?: unknown }).files;
+    const files = z.object({ files: z.array(z.unknown()) }).safeParse(await list.json()).data?.files;
     if (!Array.isArray(files)) return;
     for (const file of [...files.filter((f): f is string => typeof f === "string"), drawioLanguageFile(lang)]) {
       if (await caches.match(`${base}${file}`, { cacheName })) continue;
