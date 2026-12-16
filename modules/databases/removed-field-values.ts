@@ -9,24 +9,28 @@
 // (modules/app-shell/undo.ts) brings the values back from that version
 // (restoreRemovedValues). The data step removed-property-values
 // (modules/api/data-steps.ts) drops what earlier versions left behind.
+import { z } from "zod";
 import { all, run, sql } from "@/modules/platform/db";
 import { versionHtml } from "@/modules/document-model/version-payload";
+import { storedObject } from "@/modules/shared/stored-object";
 import type { Field } from "@/modules/shared/types";
 
-type Cells = Record<string, unknown>;
+type Cells = z.infer<typeof storedObject>;
 const BATCH = 1000;
 
-const cellsOf = (raw: unknown): Cells | null => {
-  let value = raw;
-  if (typeof raw === "string") {
-    try {
-      value = JSON.parse(raw);
-    } catch {
-      return null;
-    }
+// Stored JSON text as the schema reads it; undefined when it is not JSON or
+// does not fit.
+function parsedJson<T>(text: string, schema: z.ZodType<T>): T | undefined {
+  try {
+    return schema.safeParse(JSON.parse(text)).data;
+  } catch {
+    return undefined;
   }
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Cells) : null;
-};
+}
+// A record's cells stored as JSON text; null when they are not an object.
+const cellsOf = (text: string): Cells | null => parsedJson(text, storedObject) ?? null;
+// Cells as a record in the trash or a version holds them: JSON text or the object.
+const heldCells = z.union([z.string(), storedObject]);
 // Deletes the keys `drop` names; whether one was there.
 function dropKeys(cells: Cells, drop: (key: string) => boolean) {
   let changed = false;
@@ -55,6 +59,9 @@ export async function holdsValues(pageId: string, ids: string[]) {
   return false;
 }
 
+// A record in the trash: its cells, the rest of it kept as stored.
+const trashPayload = z.looseObject({ row: z.looseObject({ cells: heldCells }) });
+
 // Drops the cells whose key `drop` names from a database's records, record
 // templates, records in the trash and form drafts. `candidates`: the keys
 // it drops, when known (only records that mention one are read).
@@ -78,16 +85,12 @@ export async function dropCells(pageId: string, drop: (key: string) => boolean, 
       await run("UPDATE form_drafts SET cells=? WHERE page_id=? AND user_id=?", JSON.stringify(cells), pageId, d.user_id);
   }
   for (const t of await all<{ id: string; payload: string }>("SELECT id,payload FROM row_trash WHERE page_id=?", pageId)) {
-    let payload: { row?: { cells?: unknown } };
-    try {
-      payload = JSON.parse(t.payload);
-    } catch {
-      continue;
-    }
-    const raw = payload?.row?.cells;
-    const cells = cellsOf(raw);
+    const payload = parsedJson(t.payload, trashPayload);
+    if (!payload) continue;
+    const text = z.string().safeParse(payload.row.cells);
+    const cells = text.success ? cellsOf(text.data) : storedObject.safeParse(payload.row.cells).data;
     if (!cells || !dropKeys(cells, drop)) continue;
-    payload.row!.cells = typeof raw === "string" ? JSON.stringify(cells) : cells;
+    payload.row.cells = text.success ? JSON.stringify(cells) : cells;
     await run("UPDATE row_trash SET payload=? WHERE id=?", JSON.stringify(payload), t.id);
   }
   return records;
@@ -95,7 +98,15 @@ export async function dropCells(pageId: string, drop: (key: string) => boolean, 
 
 // What a property's values depend on to be read as before: its type, its
 // rules and what it points to.
-const shape = (f: Partial<Field>) => JSON.stringify([f.type ?? null, f.access ?? null, f.relationPage ?? null]);
+const readingOf = (f: { type?: z.JSONType | Field["type"]; access?: z.JSONType | Field["access"]; relationPage?: z.JSONType }) => JSON.stringify([f.type ?? null, f.access ?? null, f.relationPage ?? null]);
+// A version of the database as restoreRemovedValues reads it: a property
+// or record that does not parse is skipped, not the version.
+const versionData = z.looseObject({
+  database: z.looseObject({ fields: z.array(z.unknown()).optional() }).optional(),
+  rows: z.array(z.unknown()).optional(),
+});
+const versionField = z.looseObject({ id: z.string(), type: z.json().optional(), access: z.json().optional(), relationPage: z.json().optional() });
+const versionRow = z.looseObject({ id: z.string(), cells: heldCells });
 
 // "Rückgängig" after removing properties (modules/app-shell/undo.ts): the properties of
 // `after` that `before` does not have get their values back from the
@@ -112,23 +123,22 @@ export async function restoreRemovedValues(pageId: string, before: Field[], afte
     pageId,
   )) {
     if (!pending.size) break;
-    let data: { database?: { fields?: Partial<Field>[] }; rows?: { id?: unknown; cells?: unknown }[] };
-    try {
-      data = JSON.parse(versionHtml(version));
-    } catch {
-      continue;
-    }
-    const fields = Array.isArray(data?.database?.fields) ? data.database.fields : [];
+    const data = parsedJson(versionHtml(version), versionData);
+    if (!data) continue;
+    const fields = (data.database?.fields ?? []).flatMap((o) => versionField.safeParse(o).data ?? []);
     const found = [...pending.values()].filter((f) => {
-      const old = fields.find((o) => o?.id === f.id);
-      return !!old && shape(old) === shape(f);
+      const old = fields.find((o) => o.id === f.id);
+      return !!old && readingOf(old) === readingOf(f);
     });
     if (!found.length) continue;
     for (const f of found) pending.delete(f.id);
     const values = new Map<string, Cells>();
-    for (const r of Array.isArray(data.rows) ? data.rows : []) {
-      const cells = cellsOf(r?.cells);
-      if (!cells || typeof r.id !== "string") continue;
+    for (const row of data.rows ?? []) {
+      const r = versionRow.safeParse(row).data;
+      if (!r) continue;
+      const text = z.string().safeParse(r.cells);
+      const cells = text.success ? cellsOf(text.data) : storedObject.safeParse(r.cells).data;
+      if (!cells) continue;
       const kept: Cells = {};
       for (const f of found) if (Object.hasOwn(cells, f.id)) kept[f.id] = cells[f.id];
       if (Object.keys(kept).length) values.set(r.id, kept);

@@ -5503,7 +5503,7 @@
       "to": [
         "modules/notifications/webhook-emit.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Raw: SELECT * FROM users of hookReader (the whole row becomes an Identity) and SELECT * FROM pages of readerMaySee (the whole row goes to pageRole and journalLocked). Cut verbatim out of modules/notifications/webhooks.ts into modules/notifications/webhook-emit.ts (redirects.json) so the document, board and workflow code need not load the delivery path (safe fetch, signing); webhooks.ts imports them back, re-exports emitWebhook, mentionWebhook and queueWorkflowMessage for its remaining callers, and registers dispatchWebhooks and the workflow mention event in the leaf (the two lines that call them through the holder instead of directly). Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Raw: SELECT * FROM users of hookReader (the whole row becomes an Identity) and SELECT * FROM pages of readerMaySee (the whole row goes to pageRole and journalLocked). Cut verbatim out of modules/notifications/webhooks.ts into modules/notifications/webhook-emit.ts (redirects.json) so the document, board and workflow code need not load the delivery path (safe fetch, signing); webhooks.ts imports them back, re-exports emitWebhook, mentionWebhook and queueWorkflowMessage for its remaining callers, and registers dispatchWebhooks and the workflow mention event in the leaf (the two lines that call them through the holder instead of directly). Port an upstream SQL change into the query. The fields for the cells of no property (#1239) are read with storedFieldsSchema."
     },
     {
       "from": "modules/notifications/push.ts",
@@ -6134,7 +6134,7 @@
       "to": [
         "modules/publishing/publication.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); publishedCount reads only public_token. Raw: the WITH RECURSIVE page trees, the whole-row reads (SELECT * of pages in resolveTree, of users in joinedSubPages, of files in publicFile) and pageShowsFile's UNION ALL of LIKE searches. Port an upstream SQL change into the query; the column names are the SQL's. Apply defined appearance changes only and omit inaccessible board, preview and link pictures through the existing share checks."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); publishedCount reads only public_token. Raw: the WITH RECURSIVE page trees, the whole-row reads (SELECT * of pages in resolveTree, of users in joinedSubPages, of files in publicFile) and pageShowsFile's UNION ALL of LIKE searches. Port an upstream SQL change into the query; the column names are the SQL's. Apply defined appearance changes only and omit inaccessible board, preview and link pictures through the existing share checks. The fields for the cells of no property (#1239) are read once with storedFieldsSchema."
     },
     {
       "from": "modules/publishing/record-share.ts",
@@ -59430,7 +59430,7 @@
       "to": [
         "modules/notifications/webhook-emit.ts"
       ],
-      "note": "Type global slots and queued envelopes, permit workflow.message via Notice.event, narrow string row IDs and retain hidden-field filtering, encrypted metadata, per-reader notices and microtask dispatch."
+      "note": "Type global slots and queued envelopes, permit workflow.message via Notice.event, narrow string row IDs and retain hidden-field filtering, encrypted metadata, per-reader notices and microtask dispatch. The fields for the cells of no property (#1239) are read with storedFieldsSchema."
     },
     {
       "from": "modules/notifications/webhooks.ts",
@@ -90177,6 +90177,27 @@
         "deploy/helm/flowplan/README.md"
       ],
       "note": "Install from a checkout of the fork's repository stays the main path; the fork's releases after 0.14.3 publish the chart as oci://ghcr.io/anhdd-kuro/charts/flowplan, and upstream's OCI chart is named as upstream's. The image default is ghcr.io/anhdd-kuro/flowplan."
+    },
+    {
+      "from": "modules/databases/removed-field-values.ts",
+      "names": [
+        "cellsOf",
+        "dropCells",
+        "shape",
+        "restoreRemovedValues"
+      ],
+      "to": [
+        "modules/databases/removed-field-values.ts"
+      ],
+      "note": "Strict lint: stored JSON is read through zod (parsedJson with a schema; cells as storedObject, a trash payload and a database version as loose objects whose properties and records are checked one by one, so one that does not parse is skipped as before) instead of typeof checks and casts; shape is readingOf."
+    },
+    {
+      "from": "tests/removed-property-values.test.ts",
+      "names": [],
+      "to": [
+        "tests/removed-property-values.test.ts"
+      ],
+      "note": "Strict lint: identities use satisfies, fields are typed declarations, created ids and share tokens come from createdResult and tokenResult, windows are narrowed with assert.ok(\"rows\" in window), stored cells, versions, trash payloads, uploads, shared files and the error status are parsed with zod, and the undo gets the real bootstrap and page instead of a stand-in cast to never."
     }
   ]
 }

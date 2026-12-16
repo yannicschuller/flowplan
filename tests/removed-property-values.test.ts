@@ -8,7 +8,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Field, Identity, View } from "../modules/shared/types";
+import { z } from "zod";
+import type { Field, Identity, Page, View } from "../modules/shared/types";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-removed-values-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -23,11 +24,15 @@ const { undoFor } = await import("../modules/app-shell/undo");
 const { stripCells } = await import("../modules/record-access/field-access");
 const { versionHtml } = await import("../modules/document-model/version-payload");
 const { dataSteps, REMOVED_PROPERTY_VALUES_STEP } = await import("../modules/api/data-steps");
+const { storedObject } = await import("../modules/shared/stored-object");
+const { storedFieldsSchema } = await import("../modules/shared/stored-fields");
+const { createdResult } = await import("./helpers/created-result");
+const { tokenResult } = await import("./helpers/token-result");
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}-${uid}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } as unknown as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } satisfies Identity;
 }
 const owner = await person("Ana"),
   editor = await person("Ben"),
@@ -38,24 +43,32 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 
 async function newDatabase(title: string, fields: Field[]) {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })).id;
   const d = await database(pageId);
   await command(owner, { action: "database.update", pageId, version: d.version, views: d.views, fields });
   return pageId;
 }
-async function setFields(user: Identity, pageId: string, fields: Field[], extra: Record<string, unknown> = {}) {
+async function setFields(user: Identity, pageId: string, fields: Field[], extra: { restoreValues?: boolean } = {}) {
   const d = await database(pageId);
   await command(user, { action: "database.update", pageId, version: d.version, views: d.views, fields, ...extra });
 }
-const cellsOf = async (user: Identity, pageId: string) =>
-  ((await windowRows(user, pageId, { all: true })) as unknown as { rows: { cells: Record<string, unknown> }[] }).rows.map((r) => r.cells);
+const cellsOf = async (user: Identity, pageId: string) => {
+  const window = await windowRows(user, pageId, { all: true });
+  assert.ok("rows" in window);
+  return window.rows.map((r) => r.cells);
+};
 const found = async (user: Identity, pageId: string, query: string) =>
-  ((await windowRows(user, pageId, { view: (await database(pageId)).views[0].id, query })) as { total: number }).total;
+  (await windowRows(user, pageId, { view: (await database(pageId)).views[0].id, query })).total;
 const stored = async (pageId: string) =>
-  (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", pageId)).map((r) => JSON.parse(r.cells) as Record<string, unknown>);
+  (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", pageId)).map((r) => storedObject.parse(JSON.parse(r.cells)));
+const versionSchema = z.looseObject({ database: z.looseObject({ fields: storedFieldsSchema }), rows: z.array(z.looseObject({ cells: storedObject })) });
+const trashedCells = z.looseObject({ row: z.looseObject({ cells: z.union([z.string(), storedObject]) }) });
+const uploaded = z.looseObject({ id: z.string(), url: z.string() });
+const sharedFiles = z.looseObject({ files: z.array(z.looseObject({ name: z.string() })) });
+const httpStatus = z.looseObject({ status: z.number().optional() });
 
 const TITLE: Field = { id: "title", name: "Name", type: "text" };
-const SECRET = { id: "secret", name: "Gehalt", type: "text", access: { read: "owners" } } as Field;
+const SECRET: Field = { id: "secret", name: "Gehalt", type: "text", access: { read: "owners" } };
 
 test("a removed owners-only property's values reach no editor or viewer: windows, search", async () => {
   const pageId = await newDatabase("Personal", [TITLE, SECRET]);
@@ -75,7 +88,7 @@ test("a removed owners-only property's values reach no editor or viewer: windows
     "SELECT html,html_gzip FROM snapshots WHERE page_id=? ORDER BY created_at DESC,seq DESC LIMIT 1",
     pageId,
   ))!;
-  const version = JSON.parse(versionHtml(latest)) as { database: { fields: Field[] }; rows: { cells: Record<string, unknown> }[] };
+  const version = versionSchema.parse(JSON.parse(versionHtml(latest)));
   assert.ok(version.database.fields.some((f) => f.id === "secret"));
   assert.deepEqual(version.rows.map((r) => r.cells.secret), ["zebra-salary-9000", "other"]);
 });
@@ -88,18 +101,19 @@ test("undo of the removal brings the values back – with the rule, not without 
   await command(owner, removal);
   assert.deepEqual(await stored(pageId), [{ title: "Alice" }]);
   // Someone else brings a property of that id back without the rule: no values.
-  await setFields(editor, pageId, [TITLE, { id: "secret", name: "Gehalt", type: "text" } as Field], { restoreValues: true });
+  const unruled: Field = { id: "secret", name: "Gehalt", type: "text" };
+  await setFields(editor, pageId, [TITLE, unruled], { restoreValues: true });
   assert.deepEqual(await stored(pageId), [{ title: "Alice" }]);
   assert.deepEqual(await cellsOf(editor, pageId), [{ title: "Alice" }]);
   await setFields(owner, pageId, [TITLE]);
   // The undo the app offers (modules/app-shell/undo.ts) restores the property as it was.
-  const plan = undoFor(removal, {
-    boot: { pages: [] },
-    data: { page: { id: pageId }, database: before },
-  } as never)!;
+  const boot = await bootstrap(owner, wid);
+  const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
+  assert.ok(page);
+  const plan = undoFor(removal, { boot, data: { page, database: before } });
   assert.ok(plan);
   const now = await database(pageId);
-  for (const c of plan.commands({ boot: { pages: [] }, data: { page: { id: pageId }, database: now } } as never)) {
+  for (const c of plan.commands({ boot, data: { page, database: now } })) {
     assert.equal(c.restoreValues, true);
     await command(owner, c);
   }
@@ -109,42 +123,45 @@ test("undo of the removal brings the values back – with the rule, not without 
   assert.deepEqual(await cellsOf(owner, pageId), [{ title: "Alice", secret: "zebra-salary-9000" }]);
 });
 
-const uploadFields = (map: Record<string, string>) => ({ get: (k: string) => map[k], has: (k: string) => k in map });
+const uploadFields = (entries: Record<string, string>) => {
+  const map = new Map(Object.entries(entries));
+  return { get: (k: string) => map.get(k), has: (k: string) => map.has(k) };
+};
 async function upload(pageId: string, name: string) {
   const uploads = join(dir, "uploads");
   mkdirSync(uploads, { recursive: true });
   const content = "%PDF-1.4 dummy\n";
   const path = join(uploads, `incoming-${randomUUID()}`);
   writeFileSync(path, content);
-  return (await acceptUpload(owner, uploadFields({ pageId }) as never, {
+  return uploaded.parse(await acceptUpload(owner, uploadFields({ pageId }), {
     name,
     type: "application/pdf",
     path,
     size: Buffer.byteLength(content),
     head: Buffer.from(content).subarray(0, 64),
-  } as never)) as { id: string; url: string };
+  }));
 }
 const fileShown = async (token: string, fileId: string) => {
   try {
     await publicFile(token, fileId);
     return true;
   } catch (e) {
-    assert.equal((e as { status?: number }).status, 404);
+    assert.equal(httpStatus.parse(e).status, 404);
     return false;
   }
 };
-const listed = async (token: string, pageId: string) => ((await sharedContent(token, pageId)) as { files: { name: string }[] }).files.map((f) => f.name);
+const listed = async (token: string, pageId: string) => sharedFiles.parse(await sharedContent(token, pageId)).files.map((f) => f.name);
 
 test("files of a removed read-restricted files property stay off share links and the publication", async () => {
-  const CONTRACT = { id: "contract", name: "Vertrag", type: "files", access: { read: "owners" } } as Field;
-  const OPEN = { id: "open", name: "Anhang", type: "files" } as Field;
+  const CONTRACT: Field = { id: "contract", name: "Vertrag", type: "files", access: { read: "owners" } };
+  const OPEN: Field = { id: "open", name: "Anhang", type: "files" };
   const pageId = await newDatabase("Verträge", [TITLE, CONTRACT, OPEN]);
   const secret = await upload(pageId, "contract-dummy.pdf"),
     open = await upload(pageId, "flyer-dummy.pdf");
-  const row = (await command(owner, { action: "row.create", pageId, cells: { title: "Alice" } })) as { id: string };
+  const row = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "Alice" } }));
   const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row.id))!.version;
   await command(owner, { action: "row.update", pageId, rowId: row.id, version, cells: { contract: [secret.url], open: [open.url] } });
-  const link = ((await command(owner, { action: "share.create", pageId, role: "viewer", name: "Link" })) as { token: string }).token;
+  const link = tokenResult(await command(owner, { action: "share.create", pageId, role: "viewer", name: "Link" })).token;
   await command(owner, { action: "page.publish", pageId, enabled: true });
   const publication = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", pageId))!.public_token;
   for (const token of [link, publication]) {
@@ -203,8 +220,9 @@ test("record templates and records in the trash lose a removed property's values
   assert.ok(views.length);
   assert.deepEqual((await all<{ cells: string }>("SELECT cells FROM row_templates WHERE page_id=?", pageId)).map((t) => JSON.parse(t.cells)), [{}]);
   const trash = (await one<{ payload: string }>("SELECT payload FROM row_trash WHERE id=?", bob.id))!;
-  const cells = JSON.parse(trash.payload).row.cells;
-  assert.deepEqual(typeof cells === "string" ? JSON.parse(cells) : cells, { title: "Bob" });
+  const cells = trashedCells.parse(JSON.parse(trash.payload)).row.cells;
+  const text = z.string().safeParse(cells);
+  assert.deepEqual(text.success ? JSON.parse(text.data) : cells, { title: "Bob" });
   await command(owner, { action: "row.trash.restore", trashId: bob.id });
   assert.deepEqual((await stored(pageId)).map((c) => c.secret), [undefined, undefined]);
 });
