@@ -3,11 +3,11 @@
 // on inline fixtures (no upstream remote needed).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeFile, attribute, forkPathOf, parseFiles, parseHunks, portList, render } from "../.claude/skills/sync-upstream/port-list.mjs";
+import { analyzeFile, attribute, forkPathOf, locateHunks, parseFiles, parseHunks, portList, render } from "../.claude/skills/sync-upstream/port-list.mjs";
 import { misnamed, nameKind } from "../.claude/skills/sync-upstream/test-file-names.mjs";
 import type { JsonValue } from "../modules/shared/json-value";
 
-type Item = { category: string; declaration?: string; kind?: string; to?: string; note?: string; derived?: boolean; diff?: string; hint?: { to: string; reasons: string[] }[] };
+type Item = { category: string; declaration?: string; kind?: string; to?: string; note?: string; derived?: boolean; diff?: string; hint?: { to: string; reasons: string[] }[]; at?: { hunk: string; at: { file: string; line: number }[]; in: string | null }[] };
 
 const lines = (...xs: string[]) => `${xs.join("\n")}\n`;
 // Upstream lib/journal-extras.ts before and after: a private helper changes, a
@@ -987,6 +987,114 @@ test("upstream's edit of a renamed file goes to its fork path; a new misnamed he
     ]);
     assert.deepEqual(of("tests/image-library-providers.test.ts").map((i: Item) => i.category), ["auto"]);
     assert.match(render(report), /## unmapped[\s\S]*`tests\/image-providers-mock\.ts` \(A\): rename needed: add it to renames\.json/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const APP_BASE = lines(
+  "export default function App() {",
+  '  const [title, setTitle] = useState("");',
+  '  const [query, setQuery] = useState("");',
+  "  useEffect(() => saveTitle(title), [title]);",
+  "  const results = useSearch(query);",
+  "  return (",
+  "    <div>",
+  "      <Header title={title} onTitle={setTitle} />",
+  "      <SearchBox query={query} onQuery={setQuery} />",
+  "      <ResultList results={results} />",
+  "    </div>",
+  "  );",
+  "}",
+);
+const APP_FORK = lines(
+  'import { useSearchState } from "./use-search";',
+  "export default function App() {",
+  "  const { title, setTitle } = useTitle();",
+  "  const { query, setQuery, results } = useSearchState();",
+  "  return (",
+  "    <div>",
+  "      <Header title={title} onTitle={setTitle} />",
+  "      <SearchBox query={query} onQuery={setQuery} />",
+  "      <ResultList results={results} />",
+  "    </div>",
+  "  );",
+  "}",
+);
+const SEARCH_FORK = lines(
+  'import { useState } from "react";',
+  "export function useSearchState() {",
+  '  const [query, setQuery] = useState("");',
+  "  const results = useSearch(query);",
+  "  return { query, setQuery, results };",
+  "}",
+);
+const SPLIT = [{ file: "app.tsx", text: APP_FORK }, { file: "use-search.ts", text: SEARCH_FORK }];
+
+test("a hunk whose old lines moved to another file is located there, not where its context went", () => {
+  const diff = ["@@ -5 +5 @@ export default function App() {", "-  const results = useSearch(query);", "+  const results = useSearch(query, { limit: 20 });"].join("\n");
+  assert.deepEqual(locateHunks(diff, APP_BASE, SPLIT), [{ hunk: "-5 +5", at: [{ file: "use-search.ts", line: 4 }], in: "destinations" }]);
+});
+
+test("a pure addition is located by its context lines, at the line it goes before", () => {
+  const diff = ["@@ -10,0 +11 @@ export default function App() {", "+      <Footer />"].join("\n");
+  assert.deepEqual(locateHunks(diff, APP_BASE, SPLIT), [{ hunk: "-10,0 +11", at: [{ file: "app.tsx", line: 10 }], in: "destinations" }]);
+});
+
+test("the same context in two files gives both places", () => {
+  const diff = ["@@ -10,0 +11 @@ export default function App() {", "+      <Footer />"].join("\n");
+  const twice = [...SPLIT, { file: "phone-app.tsx", text: `// The phone's copy.\n${APP_FORK}` }];
+  assert.deepEqual(locateHunks(diff, APP_BASE, twice)[0].at, [{ file: "app.tsx", line: 10 }, { file: "phone-app.tsx", line: 11 }]);
+});
+
+test("a hunk found nowhere is reported not found; one outside the destinations is found in the fallback", () => {
+  const base = lines("function legacyExport(rows: string[]) {", '  return rows.map((row) => row.toUpperCase()).join(";");', "}");
+  const diff = ["@@ -2 +2 @@ function legacyExport(rows: string[]) {", '-  return rows.map((row) => row.toUpperCase()).join(";");', '+  return rows.join(";");'].join("\n");
+  assert.deepEqual(locateHunks(diff, base, SPLIT), [{ hunk: "-2 +2", at: [], in: null }]);
+  const elsewhere = [{ file: "export.ts", text: `// Exports.\n${base}` }];
+  assert.deepEqual(locateHunks(diff, base, SPLIT, () => elsewhere), [{ hunk: "-2 +2", at: [{ file: "export.ts", line: 3 }], in: "fallback" }]);
+});
+
+test("the port list locates each hunk of a rewritten declaration with several destinations", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const dir = mkdtempSync(path.join(tmpdir(), "port-list-locate-"));
+  const write = (files: Record<string, string>) => {
+    for (const [f, text] of Object.entries(files)) {
+      mkdirSync(path.join(dir, path.dirname(f)), { recursive: true });
+      writeFileSync(path.join(dir, f), text);
+    }
+  };
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" }).trim();
+  try {
+    const conf = ".claude/skills/sync-upstream";
+    const rewrites = [{ from: "src/app.tsx", names: ["App"], to: ["src/app.tsx", "src/use-search.ts"], note: "split into hooks." }];
+    write({
+      [`${conf}/modules.json`]: "{}",
+      [`${conf}/redirects.json`]: '{ "redirects": [] }',
+      [`${conf}/rewrites.json`]: JSON.stringify({ rewrites }),
+      [`${conf}/css-partials.json`]: "[]",
+      "src/app.tsx": APP_BASE,
+    });
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "base");
+    const base = git("rev-parse", "HEAD");
+    write({ "src/app.tsx": APP_BASE.replace("useSearch(query);", "useSearch(query, { limit: 20 });").replace("<ResultList results={results} />\n", "<ResultList results={results} />\n      <Footer />\n") });
+    git("add", "-A");
+    git("commit", "-qm", "tip");
+    const tip = git("rev-parse", "HEAD");
+    write({ "src/app.tsx": APP_FORK, "src/use-search.ts": SEARCH_FORK });
+    const report = portList({ from: base, to: tip, repo: dir });
+    const [app] = report.items.filter((i: Item) => i.declaration === "App");
+    assert.equal(app.category, "rewritten");
+    assert.deepEqual(app.at, [
+      { hunk: "-5 +5", at: [{ file: "src/use-search.ts", line: 4 }], in: "destinations" },
+      { hunk: "-10,0 +11", at: [{ file: "src/app.tsx", line: 10 }], in: "destinations" },
+    ]);
+    assert.match(render(report), /→ fork `src\/app\.tsx, src\/use-search\.ts`\n {2}note: split into hooks\.\n {2}at: -5 \+5 → `src\/use-search\.ts:4`\n {2}at: -10,0 \+11 → `src\/app\.tsx:10`\n {2}```diff/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
