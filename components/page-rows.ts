@@ -149,3 +149,20 @@ export function withPageRows<T extends AppRows>(answer: T, previous: AppRows | n
   }
   return { ...answer, rows: expandRows((answer.rows || []) as unknown as Record<string, unknown>[], pageId, answer.role) };
 }
+
+// A change shown before the server answered (an optimistic layer), kept in
+// a large database's window once the layer goes: the reload after the
+// command keeps the window's records until the view loads them anew for the
+// new cursor (withPageRows), so without it the old value would show for a
+// moment in between. Only the records; the window loaded next replaces them
+// with the server's.
+export function keepInWindow<T extends AppRows>(data: T, apply: (data: T) => T): T {
+  if (!data.rowsPaged || !data.rowsWindow) return data;
+  let changed: T;
+  try {
+    changed = apply(data);
+  } catch {
+    return data;
+  }
+  return changed.rows === data.rows ? data : { ...data, rows: changed.rows };
+}
