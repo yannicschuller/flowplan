@@ -290,20 +290,23 @@ export function entryIndexOf(order: readonly ToolbarEntry[], item: ToolbarItem):
 export function toolbarLayoutOf(value: unknown, fallback: ToolbarLayout = defaultToolbarLayout()): ToolbarLayout {
   return parsedToolbarLayout(value) ?? fallback;
 }
+const storedToolbarLayout = z.object({ order: z.array(z.unknown()), hidden: z.array(z.unknown()).optional().catch(undefined) });
 // The same, null for anything that is not a layout.
 export function parsedToolbarLayout(value: unknown): ToolbarLayout | null {
   let raw = value;
-  if (typeof raw === "string") {
+  const text = z.string().safeParse(raw);
+  if (text.success) {
     try {
-      raw = JSON.parse(raw);
+      raw = JSON.parse(text.data);
     } catch {
       return null;
     }
   }
-  if (!raw || typeof raw !== "object" || !Array.isArray((raw as { order?: unknown }).order)) return null;
+  const stored = storedToolbarLayout.safeParse(raw).data;
+  if (!stored) return null;
   const seen = new Set<ToolbarItem>();
   const order: ToolbarEntry[] = [];
-  for (const entry of (raw as { order: unknown[] }).order.slice(0, TOOLBAR_ORDER_MAX * 2)) {
+  for (const entry of stored.order.slice(0, TOOLBAR_ORDER_MAX * 2)) {
     if (entry === TOOLBAR_DIVIDER) order.push(TOOLBAR_DIVIDER);
     else if (isToolbarItem(entry) && !seen.has(entry)) {
       seen.add(entry);
@@ -319,8 +322,8 @@ export function parsedToolbarLayout(value: unknown): ToolbarLayout | null {
       else if (group.length === 1) order.push(group[0]);
     }
   }
-  const hiddenRaw = (raw as { hidden?: unknown }).hidden;
-  const hidden = new Set<ToolbarItem>(Array.isArray(hiddenRaw) ? TOOLBAR_ITEMS.filter((item) => hiddenRaw.includes(item)) : []);
+  const hiddenRaw = stored.hidden;
+  const hidden = new Set<ToolbarItem>(hiddenRaw ? TOOLBAR_ITEMS.filter((item) => hiddenRaw.includes(item)) : []);
   // A hidden block of its own is out of the toolbar: it leaves the order
   // (a hidden block in a group keeps its place there).
   for (let i = order.length - 1; i >= 0; i--) {

@@ -94,7 +94,7 @@ test("matches: every rule, no overlaps, first rule wins a tie, disabled and inva
 // ---- In the editor ----
 
 const schema = documentSchema();
-const p = (...content: (string | Node)[]) => schema.nodes.paragraph.create(null, content.map((c) => (typeof c === "string" ? schema.text(c) : c)));
+const p = (...content: (string | Node)[]) => schema.nodes.paragraph.create(null, content.map((c) => (c instanceof Object ? c : schema.text(c))));
 const doc = (...nodes: Node[]) => schema.nodes.doc.create(null, nodes);
 const rules = compileRules([JIRA, ISSUE]);
 const create = (d: Node, at?: number) => {

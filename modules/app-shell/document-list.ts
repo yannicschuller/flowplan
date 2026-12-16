@@ -1,4 +1,3 @@
-import type { JsonValue } from "@/modules/shared/json-value";
 // The document list (#1010, modules/app-shell/ui/document-list.tsx): an optional
 // column between the sidebar's tree and the page that lists the pages of
 // one place – a space, or a page with sub-pages – chosen in the tree. The
@@ -11,7 +10,8 @@ import type { JsonValue } from "@/modules/shared/json-value";
 // stay out; a page whose parent is not visible sits at the top of its
 // space). Records of a database are not pages here: a database shows as
 // one entry. Tested in tests/document-list.test.ts.
-import type { z } from "zod";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 
 export type DocPlace = { kind: "space" | "page"; id: string };
 export type DocListSortBy = "updated" | "title";
@@ -133,15 +133,16 @@ export function sortEntries<P extends DocListPage>(entries: readonly DocListEntr
 // leniently.
 export function docListPrefsOf(value: z.JSONType | undefined): DocListPrefs {
   let data = value;
-  if (typeof data === "string") {
+  const text = z.string().safeParse(data);
+  if (text.success) {
     try {
-      data = JSON.parse(data);
+      data = JSON.parse(text.data);
     } catch {
       return { ...DOCLIST_DEFAULT_PREFS };
     }
   }
-  if (!data || typeof data !== "object") return { ...DOCLIST_DEFAULT_PREFS };
-  const d = data as Record<string, JsonValue | undefined>;
+  const d = storedObject.safeParse(data).data;
+  if (!d) return { ...DOCLIST_DEFAULT_PREFS };
   return {
     by: d.by === "title" ? "title" : "updated",
     dir: d.dir === "asc" ? "asc" : d.dir === "desc" ? "desc" : d.by === "title" ? "asc" : "desc",

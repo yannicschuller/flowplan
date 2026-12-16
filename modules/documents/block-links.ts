@@ -28,6 +28,7 @@ import { documentKey } from "@/modules/shared/live-key";
 import { searchWorkspace } from "@/modules/platform/search-port";
 import { blockText, findBlock, linkableBlocks, newBlockId, validBlockId } from "../document-model/block-ids";
 import type { Field, Identity, Page } from "@/modules/shared/types";
+import { z } from "zod";
 
 const htmlDoc = (html: string) => PMNode.fromJSON(rewriteSchema(), htmlJson(cleanHtml(html || "<p></p>")));
 
@@ -36,7 +37,8 @@ async function readableDocument(user: Identity, pageId: string, rowId?: string |
   if (rowId) {
     const { page, row } = await requireRow(user, pageId, rowId);
     const fields = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]") as Field[];
-    const cells = typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells;
+    const stored = z.string().safeParse(row.cells);
+    const cells = stored.success ? JSON.parse(stored.data) : row.cells;
     const html =
       (await orm.select({ html: rowDocumentsTable.html }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, row.id)).limit(1))[0]?.html ??
       (String(row.content || "").startsWith("<") ? String(row.content) : "");

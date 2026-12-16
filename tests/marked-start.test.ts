@@ -9,7 +9,7 @@ import { markdownToRawHtml } from "../modules/import-export/markdown-html";
 function extensions(windowed: boolean): TokenizerAndRendererExtension[] {
   const start = (pattern: RegExp | string, longest: number) => (src: string) => {
     if (windowed) return inlineStart(src, pattern, longest);
-    const index = typeof pattern === "string" ? src.indexOf(pattern) : src.search(pattern);
+    const index = pattern instanceof RegExp ? src.search(pattern) : src.indexOf(pattern);
     return index < 0 ? undefined : index;
   };
   const token = (name: string, at: RegExp) => ({

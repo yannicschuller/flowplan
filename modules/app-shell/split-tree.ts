@@ -4,7 +4,8 @@
 // ("column"), each child with its share (`sizes`, summing to 1). At most
 // four leaves (MAX_FRAMES). Pure, without the DOM (tests/split-tree.test.ts);
 // modules/app-shell/ui/frame-tabs.tsx and modules/app-shell/ui/workspace-app.tsx draw it.
-import type { z } from "zod";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 export type SplitAxis = "row" | "column";
 export type SplitNode = { direction: SplitAxis; sizes: number[]; children: SplitTree[] };
 export type SplitTree = number | SplitNode;
@@ -275,16 +276,19 @@ export function sideOf(a: Rect, b: Rect): Side {
 export function parseTree(value: z.JSONType | undefined, n: number): SplitTree | null {
   const seen = new Set<number>();
   const visit = (v: z.JSONType | undefined, depth: number): SplitTree | null => {
-    if (typeof v === "number") {
-      if (!Number.isInteger(v) || v < 0 || v >= n || seen.has(v)) return null;
-      seen.add(v);
-      return v;
+    const leaf = z.number().safeParse(v);
+    if (leaf.success) {
+      const index = leaf.data;
+      if (!Number.isInteger(index) || index < 0 || index >= n || seen.has(index)) return null;
+      seen.add(index);
+      return index;
     }
-    if (!v || typeof v !== "object" || depth > 4) return null;
-    const { direction, sizes, children } = v as Partial<SplitNode>;
+    const stored = storedObject.safeParse(v).data;
+    if (!stored || depth > 4) return null;
+    const { direction, sizes, children } = stored;
     if ((direction !== "row" && direction !== "column") || !Array.isArray(children) || !Array.isArray(sizes)) return null;
     if (!children.length || children.length !== sizes.length || children.length > n) return null;
-    if (!sizes.every((s) => typeof s === "number" && Number.isFinite(s) && s > 0)) return null;
+    if (!sizes.every((s) => z.number().positive().safeParse(s).success)) return null;
     const kids: SplitTree[] = [];
     for (const child of children) {
       const kid = visit(child, depth + 1);

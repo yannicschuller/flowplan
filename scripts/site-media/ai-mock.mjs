@@ -7,6 +7,7 @@
 // Ask AI: the answer cites the numbered sources of the request by their
 // titles, so the numbers always point at the right pages.
 import { createServer } from "node:http";
+import { z } from "zod";
 
 const PORT = Number(process.env.MOCK_PORT || 3299);
 const DELAY = Number(process.env.MOCK_DELAY || 35);
@@ -54,8 +55,8 @@ const ANSWERS = [
 
 function answer(body) {
   const messages = body.messages || [];
-  const text = (m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content));
-  const system = messages.filter((m) => m.role === "system").map(text).join("\n") + (typeof body.system === "string" ? body.system : "");
+  const text = (m) => z.string().safeParse(m.content).data ?? JSON.stringify(m.content);
+  const system = messages.filter((m) => m.role === "system").map(text).join("\n") + (z.string().safeParse(body.system).data ?? "");
   const all = messages.map(text).join("\n");
   const last = text(messages.filter((m) => m.role === "user").at(-1) || { content: "" });
   const sources = [...last.matchAll(/<quelle nr="(\d+)"[^>]*titel="([^"]*)"/g)].map((m) => ({ n: Number(m[1]), title: m[2] }));

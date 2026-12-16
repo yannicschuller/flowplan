@@ -67,7 +67,7 @@ test("#1113: tones wait for a suspended context, and the output goes when the la
   const output = created.outputs[0];
   assert.equal(output.disconnected, false, "not cut by a timer right away");
   const last = created.oscillators[1];
-  assert.equal(typeof last.onended, "function", "released by the last tone's end");
+  assert.ok(last.onended instanceof Function, "released by the last tone's end");
   last.onended!();
   assert.equal(output.disconnected, true);
 });

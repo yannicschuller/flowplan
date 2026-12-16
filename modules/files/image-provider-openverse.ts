@@ -52,7 +52,8 @@ export const OPENVERSE_IMAGE_HOSTS = {
 };
 const isOpenverseImageHost = (host: string): host is keyof typeof OPENVERSE_IMAGE_HOSTS => Object.hasOwn(OPENVERSE_IMAGE_HOSTS, host);
 export function openversePicture(raw: z.JSONType | undefined) {
-  const url = typeof raw === "string" && raw.length <= 1000 ? httpsUrl(raw) : null;
+  const text = z.string().max(1000).safeParse(raw);
+  const url = text.success ? httpsUrl(text.data) : null;
   if (!url || url.search || url.hash) return null;
   const pattern = isOpenverseImageHost(url.hostname) ? OPENVERSE_IMAGE_HOSTS[url.hostname] : null;
   return pattern && pattern.test(url.pathname) && !url.pathname.includes("..") ? url.href : null;

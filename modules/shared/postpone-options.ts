@@ -88,9 +88,10 @@ export const DEFAULT_POSTPONE_OPTIONS: readonly PostponeOption[] = [
 // the fixed order; an option missing or not readable has its default.
 export function postponeOptionsOf(value: unknown): PostponeOption[] {
   let list: unknown = value;
-  if (typeof value === "string") {
+  const text = z.string().safeParse(value);
+  if (text.success) {
     try {
-      list = JSON.parse(value);
+      list = JSON.parse(text.data);
     } catch {
       return postponeOptionsOf([]);
     }

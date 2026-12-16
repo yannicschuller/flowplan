@@ -94,7 +94,7 @@ test("device clock changes leave journal times in 24-hour format", async ({ page
     let hours24: boolean | null = false;
     addEventListener("flowplan:clock", (event) => {
       const detail = (event as CustomEvent).detail;
-      hours24 = typeof detail === "boolean" ? detail : null;
+      hours24 = detail === true || detail === false ? detail : null;
     }, true);
     Object.defineProperty(window, "FlowplanApp", {
       value: Object.freeze({ platform: "android", version: "1.3.0", get hours24() { return hours24; } }),

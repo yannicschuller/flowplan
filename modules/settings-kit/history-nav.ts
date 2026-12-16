@@ -22,7 +22,7 @@
 // sessionStorage follows every hash change (follow()). Entries of other
 // addresses (/login, a public page) end the list: the arrows stay within
 // the workspace.
-import type { z } from "zod";
+import { z } from "zod";
 import { stepOf } from "./navigation-place";
 import { HISTORY_TITLES_KEY, RECENT_PLACES_KEY } from "@/modules/shared/tab-storage";
 import type { DesktopHistory } from "@/modules/shared/native-app-types";
@@ -108,7 +108,7 @@ export function follow(trail: Trail | null, url: string, size = TRAIL_SIZE): Tra
     next[index] = url;
     return { entries: next, index };
   }
-  if (typeof expect === "number" && entries[expect] === url) return { entries, index: expect };
+  if (expect !== undefined && expect !== null && entries[expect] === url) return { entries, index: expect };
   if (entries[index] === url) return { entries, index };
   if (index > 0 && entries[index - 1] === url) return { entries, index: index - 1 };
   if (entries[index + 1] === url) return { entries, index: index + 1 };
@@ -172,10 +172,12 @@ const navigationApi = (): Navigation | null => {
 const TRAIL_KEY = "flowplan-history-trail";
 const TITLES_KEY = HISTORY_TITLES_KEY;
 const hereUrl = () => `${location.pathname}${location.hash}`;
+const storedTrail = z.object({ entries: z.array(z.unknown()), index: z.number().int() });
 function readTrail(): Trail | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(TRAIL_KEY) || "null");
-    if (value && Array.isArray(value.entries) && Number.isInteger(value.index)) return { entries: value.entries.filter((e: z.JSONType) => typeof e === "string"), index: value.index };
+    const trail = storedTrail.safeParse(value).data;
+    if (trail) return { entries: trail.entries.flatMap((e) => z.string().safeParse(e).data ?? []), index: trail.index };
   } catch {}
   return null;
 }
@@ -379,7 +381,7 @@ export function rememberedTitle(step: string): StepTitle | null {
   if (typeof window === "undefined") return null;
   try {
     const value = (JSON.parse(sessionStorage.getItem(TITLES_KEY) || "{}") as Record<string, StepTitle>)[step];
-    return value && typeof value.title === "string" ? value : null;
+    return z.object({ title: z.string() }).safeParse(value).success ? value : null;
   } catch {
     return null;
   }

@@ -148,7 +148,7 @@ test("direct requests retain the TCP address without replacing proxy addresses",
   await once(server, "listening")
   t.after(async () => { await drainServer(server, Date.now() + 1000) })
   const address = server.address()
-  assert.ok(address && typeof address === "object")
+  assert.ok(address instanceof Object)
   const url = `http://127.0.0.1:${address.port}`
   const read = async (headers: Record<string, string>) => (await fetch(url, { headers })).text()
   assert.equal(await read({ "x-forwarded-for": "192.0.2.1, 192.0.2.2" }), "192.0.2.2")

@@ -33,7 +33,7 @@ const SYSTEM_STACK = {
 const SLOT_CATEGORY = { ui: "sans", display: "serif", mono: "mono" } satisfies Record<FontSlot, FontCategory>;
 
 export const customFontId = (ref: string | null | undefined) =>
-  typeof ref === "string" && ref.startsWith(CUSTOM_PREFIX) ? ref.slice(CUSTOM_PREFIX.length) : null;
+  ref?.startsWith(CUSTOM_PREFIX) ? ref.slice(CUSTOM_PREFIX.length) : null;
 // The family name of an uploaded face in CSS: from its id only, never
 // from the name its owner gave it.
 export const customFamily = (id: string) => `wsf-${id.replace(/[^0-9a-f-]/gi, "")}`;

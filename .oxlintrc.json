@@ -526,7 +526,7 @@
     "anti-slop/no-reflect-apply": "error",
     "anti-slop/no-reflect-get": "error",
     "anti-slop/no-removable-effect": "warn",
-    "anti-slop/no-runtime-typeof": "warn",
+    "anti-slop/no-runtime-typeof": ["error", { "allowInTypeGuards": true }],
     "anti-slop/no-shape-in-symbol-names": "warn",
     "anti-slop/no-test-doubles": "warn",
     "anti-slop/no-unknown-parameters": "warn",
@@ -570,6 +570,15 @@
     "tailwindcss/prefer-theme-tokens": "error"
   },
   "overrides": [
+    // Plain JS that runs without a bundler or installed packages (the service
+    // worker, the production supervisor copied to /app, the release job before
+    // `pnpm install`): zod is not available there, so typeof stays.
+    {
+      "files": ["public/sw.js", "scripts/processes.mjs", "scripts/release-notes.mjs"],
+      "rules": {
+        "anti-slop/no-runtime-typeof": "off"
+      }
+    },
     {
       "files": ["tests/**/*.test.ts"],
       "rules": {

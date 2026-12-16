@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { EventEmitter } from "node:events";
 import { tcpAddress } from "./helpers/tcp-address";
 import { within } from "./helpers/within";
+import { z } from "zod";
 
 // A minimal S3 stand-in: path-style objects in memory.
 const objects = new Map<string, Buffer>();
@@ -33,8 +34,8 @@ const server = createServer((req, res) => {
       return undefined;
     }
     // CopyObject.
-    const source = req.headers["x-amz-copy-source"];
-    if (req.method === "PUT" && typeof source === "string") {
+    const source = z.string().safeParse(req.headers["x-amz-copy-source"]).data;
+    if (req.method === "PUT" && source !== undefined) {
       const body = objects.get(decodeURIComponent(source));
       if (!body) {
         res.writeHead(404).end();

@@ -31,7 +31,7 @@ export const personalFontSchema = z
 
 // What a stored value means: anything not on the list is the default.
 export function personalFontOf(value: z.JSONType | undefined): PersonalFont {
-  return typeof value === "string" && PERSONAL_FONTS.includes(value) ? value : null;
+  return personalFontSchema.safeParse(value).data ?? null;
 }
 
 type PersonalFontVariables = { "--font-ui"?: string; "font-feature-settings"?: string };

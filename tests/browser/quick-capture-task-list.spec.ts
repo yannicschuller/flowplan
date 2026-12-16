@@ -80,7 +80,7 @@ test("quick capture reads the reminder shorthand of a task, not of a note (#1116
   expect(chip?.at).toMatch(/T14:30$/);
   expect(preview.title).toBe("Anrufen");
   const saved = await capture(page, pageId, "Anrufen morgen 15 Uhr !30m");
-  expect(typeof (saved as { reminder?: unknown }).reminder).toBe("string");
+  expect((saved as { reminder?: unknown }).reminder).toEqual(expect.any(String));
   await expect.poll(() => lists(page), { timeout: 15_000 }).toEqual([["Anrufen"]]);
   const note = await page.request.post("/api/capture/save", { headers: { origin }, data: { targetId: pageId, text: "Gedanke morgen !30m", task: false, today, timeZone: "UTC" } });
   expect(note.ok()).toBe(true);

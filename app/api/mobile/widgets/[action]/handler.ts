@@ -62,7 +62,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ action: 
       const uploads: UploadFile[] = await Promise.all(
         parts.map(async (file) => ({ name: file.name, type: file.type, bytes: Buffer.from(await file.arrayBuffer()) })),
       );
-      const fields = Object.fromEntries([...form.entries()].filter(([key, value]) => key !== "file" && typeof value === "string"));
+      const fields = Object.fromEntries([...form.entries()].filter(([key, value]) => key !== "file" && !(value instanceof File)));
       const input = { ...fields, ...(fields.transcribe !== undefined && { transcribe: fields.transcribe !== "0" && fields.transcribe !== "false" }) };
       return Response.json(await widgetAction(user, input, uploads[0] ?? null, uploads), { headers });
     }

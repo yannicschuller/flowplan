@@ -395,7 +395,7 @@ for (const vus of steps) {
       `  idle: ${step.idle.cpuMsPerTabMinute.toFixed(1)} ms CPU per tab and minute, ${step.idle.cpuMsPerRefresh?.toFixed(2)} ms per request, 304: bootstrap ${f(step.idle.bootstrap304 * 100)} %, page ${f(step.idle.page304 * 100)} %; p50 bootstrap ${f(scenarios["idle.bootstrap"]?.p50)}/304 ${r1(scenarios["idle.bootstrap.304"]?.p50) ?? "–"} ms, page ${f(scenarios["idle.page"]?.p50)}/304 ${r1(scenarios["idle.page.304"]?.p50) ?? "–"} ms; signals ${n("signal")}`,
     );
   }
-  writeFileSync(opt.out, JSON.stringify(report, (k, v) => (typeof v === "number" ? r1(v) : v), 1));
+  writeFileSync(opt.out, JSON.stringify(report, (k, v) => (Number.isFinite(v) ? r1(v) : v), 1));
   // Far past the knee: further steps only pile up timeouts.
   if (step.reads.p95 > Number(opt["stop-p95"]) && step.writes.p95 > Number(opt["stop-p95"])) {
     console.log(`stopping: p95 above ${opt["stop-p95"]} ms for reads and writes`);

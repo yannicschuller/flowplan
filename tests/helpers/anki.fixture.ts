@@ -62,7 +62,7 @@ const varint = (n: number) => {
 };
 const pbVarint = (field: number, value: number) => Buffer.concat([varint(field * 8), varint(value)]);
 const pbBytes = (field: number, value: Buffer | string) => {
-  const data = typeof value === "string" ? Buffer.from(value, "utf8") : value;
+  const data = Buffer.isBuffer(value) ? value : Buffer.from(value, "utf8");
   return Buffer.concat([varint(field * 8 + 2), varint(data.length), data]);
 };
 

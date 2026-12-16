@@ -17,6 +17,7 @@ import type { Identity, Page } from "@/modules/shared/types";
 import { BLOCK_LINK_SEPARATOR } from "../document-model/block-ids";
 import { PAGE_CHIP, chipTitle } from "../document-model/page-chip";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
 
 type Target = { pageId: string; rowId?: string };
 const address = /#page=([0-9a-f-]{36})(?:&row=([0-9a-f-]{36}))?$/i;
@@ -47,7 +48,7 @@ export function retitleLinks(doc: PMNode, target: Target, before: string, after:
     };
     block.forEach((child, offset) => {
       const link = child.isText ? child.marks.find((mark) => mark.type.name === "link") : undefined;
-      const href = typeof link?.attrs.href === "string" ? link.attrs.href : "";
+      const href = z.string().safeParse(link?.attrs.href).data ?? "";
       const toBlock = !!link && linksToBlockOf(href, target);
       if (!link || (!toBlock && !linksTo(href, target))) return close();
       const from = blockPos + 1 + offset;

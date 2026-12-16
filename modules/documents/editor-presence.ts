@@ -1,4 +1,5 @@
-import type { z } from "zod";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 import { and, count, desc, eq, gt, isNotNull, lt, not, sql } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -219,8 +220,9 @@ export function publishEditorPresence(presence: Awaited<ReturnType<typeof editor
 // request of its own. Taken off the command and checked like a presence
 // request before the save runs: an invalid one refuses the request.
 export function carriedPresence(body: z.JSONType | undefined): CursorRequest | null {
-  if (!body || typeof body !== "object" || !("presence" in body)) return null;
-  const b: { presence?: unknown; action?: unknown; rowId?: unknown; pageId?: unknown; generation?: unknown } = body;
+  const stored = storedObject.safeParse(body).data;
+  if (!stored || !("presence" in stored)) return null;
+  const b: { presence?: unknown; action?: unknown; rowId?: unknown; pageId?: unknown; generation?: unknown } = stored;
   const input = b.presence;
   delete b.presence;
   if (b.action !== "document.sync" && b.action !== "row.document.sync")
@@ -228,7 +230,7 @@ export function carriedPresence(body: z.JSONType | undefined): CursorRequest | n
   if (JSON.stringify(input ?? null).length > 4096) throw new HttpError(413, "Cursoranfrage zu groß.");
   const data = cursorRequestSchema.parse(input);
   // Only the cursor of the document saved.
-  const rowId = b.action === "row.document.sync" && typeof b.rowId === "string" ? b.rowId : null;
+  const rowId = b.action === "row.document.sync" ? (z.string().safeParse(b.rowId).data ?? null) : null;
   if (data.pageId !== b.pageId || (data.rowId || null) !== rowId || data.generation !== b.generation)
     throw new HttpError(400, "Ungültige Cursoranfrage.");
   return data;

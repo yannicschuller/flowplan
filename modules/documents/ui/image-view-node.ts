@@ -9,13 +9,14 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { isPlainView, viewOf } from "@/modules/files/image-view";
 import { showView } from "@/modules/files/image-view-dom";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
 
 type Resize = { directions?: ("left" | "right" | "bottom-left" | "bottom-right")[]; minWidth?: number; minHeight?: number } | false;
 const hasView = (node: PMNode) => !isPlainView(viewOf(node.attrs));
 // What draws the box anew rather than updating it in place.
 const GEOMETRY = ["src", "crop", "rotate", "flip", "width", "height"] as const;
 const sameGeometry = (a: PMNode, b: PMNode) => GEOMETRY.every((key) => a.attrs[key] === b.attrs[key]);
-const size = (value: number | string | null | undefined) => (typeof value === "number" && value > 0 ? value : Number(value) > 0 ? Number(value) : undefined);
+const size = (value: number | string | null | undefined) => (Number(value) > 0 ? Number(value) : undefined);
 
 // Chooses the view: `plain` for images as they are, the box for the others.
 export function viewedImageNodeViews(plain: NodeViewRenderer, viewed: NodeViewRenderer): NodeViewRenderer {
@@ -45,7 +46,8 @@ export function viewedImageNodeView(resize: Resize, extraAttributes: Record<stri
         if (key === "src" || key === "width" || key === "height" || value === null || value === undefined) continue;
         img.setAttribute(key, String(value));
       }
-      if (img.getAttribute("src") !== next.src && typeof next.src === "string") img.src = next.src;
+      const src = z.string().safeParse(next.src).data;
+      if (src !== undefined && img.getAttribute("src") !== src) img.src = src;
       // The alignment acts on the box.
       const align = next["data-align"];
       if (align) box.setAttribute("data-align", String(align));

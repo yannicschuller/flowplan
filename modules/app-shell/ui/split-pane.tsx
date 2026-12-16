@@ -108,7 +108,7 @@ export function SplitDivider({
   const dragging = useRef<number | null>(null);
   const stacked = direction === "stacked";
   const fallback = { min: SPLIT_MIN, max: SPLIT_MAX };
-  const measure = (): SplitLimits => (typeof limitsOf === "function" ? limitsOf() : limitsOf) ?? fallback;
+  const measure = (): SplitLimits => (limitsOf instanceof Function ? limitsOf() : limitsOf) ?? fallback;
   const limits = measure();
   return (
     <div

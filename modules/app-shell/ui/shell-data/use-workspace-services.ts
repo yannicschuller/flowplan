@@ -131,7 +131,7 @@ export function useWorkspaceServices({ core, env, props }: { core: PageDataState
   useSubscription(() => {
     const original = window.fetch;
     window.fetch = async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const url = input instanceof URL ? input.href : input instanceof Request ? input.url : input;
       // Signed out: answered here, without knocking at the server again.
       if (heldBySession(url)) return new Response(JSON.stringify({ error: "Bitte melde dich an." }), { status: 401, headers: { "Content-Type": "application/json" } });
       const response = await original(input, init);

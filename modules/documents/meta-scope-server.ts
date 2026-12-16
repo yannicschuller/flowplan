@@ -200,7 +200,10 @@ async function recordTagNames(dbs: TagDb[]) {
       const names = new Set<string>();
       for (const f of db.fields) {
         const value = cells[f.id];
-        if (Array.isArray(value)) for (const v of value) if (typeof v === "string" && cleanTagName(v)) names.add(v);
+        if (Array.isArray(value)) for (const v of value) {
+          const name = z.string().safeParse(v).data;
+          if (name !== undefined && cleanTagName(name)) names.add(name);
+        }
       }
       for (const name of names) {
         const key = foldName(name);
@@ -490,13 +493,15 @@ function payloadRecordTags(payload: TemplatePayload) {
     for (const f of fields) {
       const value = row.cells?.[f.id];
       if (Array.isArray(value))
-        for (const v of value)
-          if (typeof v === "string" && cleanTagName(v)) {
+        for (const item of value) {
+          const v = z.string().safeParse(item).data;
+          if (v !== undefined && cleanTagName(v)) {
             const key = foldName(v);
             const entry = counts.get(key) ?? { name: cleanTagName(v), records: 0 };
             entry.records++;
             counts.set(key, entry);
           }
+        }
     }
   return counts;
 }
@@ -581,7 +586,11 @@ export async function resolveTemplatePayload(payload: string, items: ForeignMeta
   for (const row of [...(data.rows ?? []), ...(data.rowTemplates ?? [])])
     for (const f of fields) {
       const value = row.cells?.[f.id];
-      if (Array.isArray(value)) row.cells[f.id] = value.flatMap<JsonValue>((v) => (typeof v === "string" ? (rename(v) ?? []) : [v]));
+      if (Array.isArray(value))
+        row.cells[f.id] = value.flatMap<JsonValue>((v) => {
+          const name = z.string().safeParse(v);
+          return name.success ? (rename(name.data) ?? []) : [v];
+        });
     }
   return { payload: JSON.stringify(data), createProperties, copies };
 }

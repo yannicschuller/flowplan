@@ -11,6 +11,7 @@
 import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 import { tcpAddress } from "./tcp-address";
+import { z } from "zod";
 
 export type FakeS3 = {
   endpoint: string;
@@ -151,8 +152,8 @@ export async function startFakeS3(): Promise<FakeS3> {
         res.writeHead(200).end(`<DeleteResult>${/<Quiet>true<\/Quiet>/.test(body) ? "" : keys.map((k) => `<Deleted><Key>${xml(k)}</Key></Deleted>`).join("")}</DeleteResult>`);
         return undefined;
       }
-      const source = req.headers["x-amz-copy-source"];
-      if (req.method === "PUT" && typeof source === "string") {
+      const source = z.string().safeParse(req.headers["x-amz-copy-source"]).data;
+      if (req.method === "PUT" && source !== undefined) {
         const body = objects.get(decodeURIComponent(source));
         if (!body) {
           res.writeHead(404).end();

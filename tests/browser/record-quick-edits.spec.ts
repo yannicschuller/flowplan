@@ -26,7 +26,7 @@ async function setup(page: Page, name: string) {
     Object.assign(window, { __polls: polls });
     const interval = w.setInterval.bind(w);
     w.setInterval = (fn, ms, ...rest) => {
-      if (ms === 10000 && typeof fn === "function") {
+      if (ms === 10000 && fn instanceof Function) {
         polls.push(fn);
         return 0;
       }

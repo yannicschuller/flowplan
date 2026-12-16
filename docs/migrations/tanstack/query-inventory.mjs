@@ -2,6 +2,7 @@
 import { parse } from "@babel/parser"
 import { readFileSync, writeFileSync, readdirSync } from "node:fs"
 import { dirname, join, normalize } from "node:path"
+import { z } from "zod"
 const root = "docs/migrations/tanstack"
 const sources = new Set(
   ["src", "modules", "app"].flatMap((dir) =>
@@ -92,7 +93,7 @@ for (const file of sources) {
     if (node.type === "CallExpression" || node.type === "OptionalCallExpression") {
       const invoked = nameOf(node.callee)
       const name = aliases.get(invoked) ?? invoked
-      if (typeof name === "string") {
+      if (z.string().safeParse(name).success) {
         if (fn && node.callee.type === "Identifier") edge(lookup(invoked), fn)
         for (const arg of node.arguments) if (arg.type === "Identifier" && trigger(name)) edge(lookup(arg.name), fn, trigger(name))
         const first = text(node.arguments[0])
@@ -154,7 +155,7 @@ for (const file of sources) {
       if (!["loc", "leadingComments", "trailingComments", "extra"].includes(k)) {
         if (Array.isArray(v)) {
           for (const child of v) walk(child, fn, node, p)
-        } else if (v && typeof v === "object" && v.type) walk(v, fn, node, p)
+        } else if (z.object({ type: z.unknown() }).safeParse(v).success && v.type) walk(v, fn, node, p)
       }
   }
   walk(ast.program)

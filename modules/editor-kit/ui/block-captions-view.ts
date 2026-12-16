@@ -12,6 +12,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { CAPTION_KINDS, MAX_CAPTION, captionInput, captionLabel, captionText, type CaptionKind } from "@/modules/document-model/block-captions";
 import { tr } from "@/modules/i18n/locale-tag";
+import { z } from "zod";
 
 type CaptionState = { decorations: DecorationSet; numbers: Map<number, { kind: CaptionKind; number: number }> };
 export const captionKey = new PluginKey<CaptionState>("blockCaptions");
@@ -183,7 +184,7 @@ function fill(slot: Slot, view: EditorView, active: number | null, numbered: boo
     return;
   }
   const { node, pos } = block;
-  const raw: string | null = typeof node.attrs.caption === "string" ? node.attrs.caption : null;
+  const raw: string | null = z.string().safeParse(node.attrs.caption).data ?? null;
   const editable = view.editable;
   const focused = document.activeElement === parts.field;
   const state = editable ? (raw !== null || focused ? "edit" : "add") : captionText(raw) ? "text" : "none";

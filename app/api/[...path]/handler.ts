@@ -2240,7 +2240,7 @@ async function handlePOST(
         const files = [];
         for (const file of form.getAll("file"))
           if (file instanceof File) files.push({ name: file.name, type: file.type, bytes: Buffer.from(await file.arrayBuffer()) });
-        const fields = Object.fromEntries([...form.entries()].filter(([key, value]) => key !== "file" && typeof value === "string"));
+        const fields = Object.fromEntries([...form.entries()].filter(([key, value]) => key !== "file" && !(value instanceof File)));
         const saved = await desktopCaptureSave(user, fields, files);
         after(dispatchPush);
         return Response.json(saved);
@@ -2490,7 +2490,7 @@ async function handlePOST(
             // Anki (modules/import-export/importers/anki.ts): the mapping of the wizard and the
             // person's time zone for the learning state.
             anki: fields.get("anki") || undefined,
-            zone: typeof fields.get("zone") === "string" ? (fields.get("zone") as string) : undefined,
+            zone: z.string().safeParse(fields.get("zone")).data,
             job: { owner: user.id, signal },
           },
         ).then(async (result) => {
@@ -2714,14 +2714,15 @@ async function handlePOST(
       if (file.size > BOARD_IMPORT_LIMITS.bytes)
         throw new HttpError(413, "Die Datei ist zu groß (höchstens 20 MB).");
       for (const key of ["pageId", "parentId"]) {
-        const value = data.get(key);
-        if (typeof value === "string" && value) await requirePlaintext(await one<Page>("SELECT * FROM pages WHERE id=?", value));
+        const value = z.string().min(1).safeParse(data.get(key));
+        if (value.success) await requirePlaintext(await one<Page>("SELECT * FROM pages WHERE id=?", value.data));
       }
-      if (typeof data.get("spaceId") === "string" && data.get("spaceId")) await requirePlaintextSpace({ id: String(data.get("spaceId")) });
+      const spaceId = z.string().min(1).safeParse(data.get("spaceId"));
+      if (spaceId.success) await requirePlaintextSpace({ id: spaceId.data });
       const fields = Object.fromEntries(
         ["pageId", "workspaceId", "spaceId", "parentId"]
           .map((key) => [key, data.get(key)])
-          .filter(([, value]) => typeof value === "string" && value),
+          .filter(([, value]) => z.string().min(1).safeParse(value).success),
       );
       return Response.json(
         await importWhiteboardFile(user, file.name, Buffer.from(await file.arrayBuffer()), fields),

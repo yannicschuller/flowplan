@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-server-metrics-"));
 delete process.env.FLOWPLAN_METRICS;
@@ -133,7 +134,7 @@ test("a server sample is written per minute; the series reads shares of the limi
   const rows = await all<{ rss: number; mem_limit: number; cpu_limit: number; areas: string }>("SELECT rss,mem_limit,cpu_limit,areas FROM metrics_server ORDER BY at");
   assert.equal(rows.length, 2);
   assert.ok(rows[1].rss > 0 && rows[1].mem_limit >= rows[1].rss / 10 && rows[1].cpu_limit >= 1);
-  assert.ok(typeof JSON.parse(rows[1].areas).other === "number");
+  z.object({ other: z.number() }).parse(JSON.parse(rows[1].areas));
   const series = await server.serverSeries("1h", now);
   const known = series.points.filter((p) => p.cpu !== null);
   assert.equal(known.length, 2);
@@ -145,7 +146,7 @@ test("a server sample is written per minute; the series reads shares of the limi
   assert.ok(current.memory.heapUsed > 0 && current.memory.rss >= current.memory.heapUsed);
   // SQLite's page cache has no counterpart on PostgreSQL.
   if (postgres()) assert.equal(current.memory.sqliteCache, null);
-  else assert.equal(typeof current.memory.sqliteCache, "number");
+  else z.number().parse(current.memory.sqliteCache);
 });
 
 test("AI calls in detail: per model, workspace and person with errors, timeouts, times and costs", async () => {

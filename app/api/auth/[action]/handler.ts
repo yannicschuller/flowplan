@@ -114,6 +114,7 @@ import {
   isDesktopChallenge,
   redeemDesktopCode,
 } from "@/modules/auth/desktop-sign-in";
+import { storedObject } from "@/modules/shared/stored-object";
 
 // The pending passkey ceremony of this browser (5 minutes).
 const WEBAUTHN_COOKIE = "flowplan_webauthn";
@@ -187,7 +188,7 @@ async function finishSsoSignIn(userId: string, sso: OidcProfile, remember: boole
 // A first SSO sign-in waiting to be connected to an existing account.
 const LINK_COOKIE = "flowplan_link";
 // "Stay signed in on this device" from the sign-in form.
-const wantsRemember = (input: unknown) => !!input && typeof input === "object" && (input as { remember?: unknown }).remember === true;
+const wantsRemember = (input: unknown) => z.object({ remember: z.literal(true) }).safeParse(input).success;
 import { addressKey, clientAddress } from "@/modules/platform/client-address";
 import { unlockSpaceWithPasskey } from "@/modules/page-locks/protected-pages";
 import { groupsClaimMissing, groupsClaimName, recordSsoGroups } from "@/modules/auth/sso-group-report";
@@ -772,7 +773,7 @@ async function handlePOST(
         await confirm();
         const result = await command({ ...user, stepUp: true }, { action: "journal.lock", pageId, pin: null });
         after(dispatchPush);
-        return Response.json({ ok: true, ...(!!result && typeof result === "object" && result) });
+        return Response.json({ ok: true, ...storedObject.safeParse(result).data });
       }
       // A workspace owner removes a space's protection password nobody
       // knows any more (#950): only after confirming once more.
@@ -781,7 +782,7 @@ async function handlePOST(
         await confirm();
         const result = await command({ ...user, stepUp: true }, { action: "protection.set", spaceId, password: null });
         after(dispatchPush);
-        return Response.json({ ok: true, ...(!!result && typeof result === "object" && result) });
+        return Response.json({ ok: true, ...storedObject.safeParse(result).data });
       }
       if (action === "email-change") {
         await confirm();
@@ -855,9 +856,9 @@ async function handlePOST(
       } else if (action === "passkey-register")
         await finishPasskeyRegistration(user, await takeChallengeCookie(), await body(), locale);
       else if (action === "passkey-delete") {
-        const { id } = (await body()) as { id?: unknown };
+        const id = z.string().safeParse(((await body()) as { id?: unknown }).id).data;
         // A removed passkey (perhaps on a lost device) signs nobody in any more.
-        if (typeof id === "string" && await deletePasskey(user.id, id)) await endOtherSessions(user.id);
+        if (id !== undefined && await deletePasskey(user.id, id)) await endOtherSessions(user.id);
       }
       return Response.json({ ok: true, passkeys: await listPasskeys(user.id) });
     }

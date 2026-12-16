@@ -9,6 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const outputs = {
@@ -60,8 +61,10 @@ const docLine = (op) => [op.summary, op.description].filter(Boolean).join(" — 
 
 // ---- TypeScript ----
 
+const jsonObject = z.object({});
+
 function tsType(s, indent = "  ") {
-  if (!s || typeof s !== "object") return "unknown";
+  if (!jsonObject.safeParse(s).success) return "unknown";
   if (s.$ref) return pascal(refName(s));
   const variants = s.oneOf || s.anyOf;
   if (variants) return [...new Set(variants.map((v) => tsType(v, indent)))].join(" | ");
@@ -86,7 +89,7 @@ function tsType(s, indent = "  ") {
 const wrap = (t) => (/[|&]/.test(t) ? `(${t})` : t);
 function tsObject(s, indent) {
   const extra = s.additionalProperties;
-  if (!s.properties) return extra && typeof extra === "object" && Object.keys(extra).length ? `Record<string, ${tsType(extra, indent)}>` : "Record<string, unknown>";
+  if (!s.properties) return jsonObject.safeParse(extra).success && Object.keys(extra).length ? `Record<string, ${tsType(extra, indent)}>` : "Record<string, unknown>";
   const required = new Set(s.required || []);
   const inner = indent + "  ";
   const lines = Object.entries(s.properties).map(([name, prop]) => {
@@ -319,7 +322,7 @@ export class FlowplanClient {
 // ---- Python ----
 
 function pyType(s) {
-  if (!s || typeof s !== "object") return "Any";
+  if (!jsonObject.safeParse(s).success) return "Any";
   if (s.$ref) return `"${pascal(refName(s))}"`;
   const variants = s.oneOf || s.anyOf;
   if (variants) return pyUnion(variants.map(pyType));
@@ -339,13 +342,13 @@ function pyType(s) {
       if (t === "array") return `list[${pyType(s.items)}]`;
       if (t === "object") {
         const extra = s.additionalProperties;
-        return !s.properties && extra && typeof extra === "object" && Object.keys(extra).length ? `dict[str, ${pyType(extra)}]` : "dict[str, Any]";
+        return !s.properties && jsonObject.safeParse(extra).success && Object.keys(extra).length ? `dict[str, ${pyType(extra)}]` : "dict[str, Any]";
       }
       return "Any";
     }),
   );
 }
-const pyLiteral = (v) => (v === null ? "None" : typeof v === "boolean" ? (v ? "True" : "False") : JSON.stringify(v));
+const pyLiteral = (v) => (v === null ? "None" : v === true ? "True" : v === false ? "False" : JSON.stringify(v));
 function pyUnion(types) {
   const unique = [...new Set(types)];
   if (unique.length === 1) return unique[0];

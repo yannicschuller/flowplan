@@ -38,6 +38,7 @@ import {
 } from "@/modules/document-model/library";
 import type { Page, Space } from "@/modules/shared/types";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import { z } from "zod";
 
 type Hit = { id: string; rowId?: string; title: string; pageTitle?: string; icon: string; kind: string; snippet: string };
 type T = ReturnType<typeof useT>;
@@ -447,7 +448,7 @@ function OwnText({ page, chapter, canEdit }: { page: Page; chapter: boolean; can
   const loadText = useCallback(async (signal: AbortSignal) => {
     const r = await fetch(`/api/pages/${page.id}`, { signal });
     const data: { html?: string; encrypted?: unknown } | null = r.ok ? await r.json() : null;
-    return { key, value: data ? { html: typeof data.html === "string" ? data.html : "", encrypted: !!data.encrypted } : null };
+    return { key, value: data ? { html: z.string().safeParse(data.html).data ?? "", encrypted: !!data.encrypted } : null };
   }, [key, page.id]);
   useAbortableTask(loadText, {
     onSuccess: ({ key: loadedKey, value }) => {

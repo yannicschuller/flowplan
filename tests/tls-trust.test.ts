@@ -183,7 +183,7 @@ test("LDAP: options from the environment (CA, servername, verification)", (t) =>
   options = ldap.ldapTlsOptions("10.0.0.5", config);
   assert.match(options.ca!, /^-----BEGIN CERTIFICATE-----\n/);
   assert.equal(options.servername, "dc1.corp.local");
-  assert.equal(typeof options.checkServerIdentity, "function");
+  assert.ok(options.checkServerIdentity instanceof Function);
   // The contacts sync uses the same server configuration.
   assert.equal(ldap.ldapServerConfig("ou=contacts,dc=example,dc=org")!.tlsServername, "dc1.corp.local");
 

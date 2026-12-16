@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 /** Internal links carry identifiers only; authorization remains on every API read. */
 export type PageLocation = {
   pageId: string;
@@ -112,7 +112,7 @@ export function notificationUrl(notification: {
     if (notification.kind === "security" && notification.body?.startsWith("Sicherheit: ")) return "/#settings/instance/threats";
   }
   // A block of the page (a meeting's reminder, modules/meetings/meeting-reminders.ts): "block:<id>".
-  const block = notification.page_id && typeof notification.link === "string" ? /^block:([\w-]{1,64})$/.exec(notification.link)?.[1] : undefined;
+  const block = notification.page_id && notification.link ? /^block:([\w-]{1,64})$/.exec(notification.link)?.[1] : undefined;
   return notification.page_id
     ? `/${pageLocationHash({ pageId: notification.page_id, rowId: notification.row_id || undefined, threadId: notification.thread_id || undefined, ...(!!block && { blockId: block }) })}`
     : "/#inbox";
@@ -122,30 +122,35 @@ export function notificationUrl(notification: {
 const FORM_RETURN = /^\/forms\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // The way back to a form after signing in: "/forms/<token>", or "" if the
 // value is no form token.
-export const formReturnPath = (token: z.JSONType | undefined) => (typeof token === "string" && FORM_RETURN.test(`/forms/${token}`) ? `/forms/${token}` : "");
+export const formReturnPath = (token: z.JSONType | undefined) => {
+  const text = z.string().safeParse(token).data;
+  return text !== undefined && FORM_RETURN.test(`/forms/${text}`) ? `/forms/${text}` : "";
+};
 // "/#setup?config=v1.…": the code's characters only (base64url; at most
 // MAX_SETUP_CODE = 2048 with the version in front).
 const SETUP_RETURN = /^\/#setup\?config=(?=.{4,2048}$)v\d{1,4}\.[A-Za-z0-9_-]+$/;
 export function loginReturnPath(value: z.JSONType | undefined): string {
   if (value === "/#inbox") return value;
+  const text = z.string().safeParse(value).data;
+  if (text === undefined) return "/";
   // An invitation link for several people (#320, modules/workspaces/invite-links.ts).
-  if (typeof value === "string" && /^\/\?join=[A-Za-z0-9_-]{43}$/.test(value)) return value;
+  if (/^\/\?join=[A-Za-z0-9_-]{43}$/.test(text)) return text;
   // Where a notification leads (an incident of the instance).
-  if (typeof value === "string" && value.startsWith("/#") && isNotificationLink(value.slice(1))) return value;
+  if (text.startsWith("/#") && isNotificationLink(text.slice(1))) return text;
   // Signing in the desktop app through the browser (modules/auth/desktop-sign-in.ts).
-  if (typeof value === "string" && /^\/api\/auth\/desktop\?challenge=[A-Za-z0-9_-]{43}(?:&scheme=knote)?$/.test(value)) return value;
+  if (/^\/api\/auth\/desktop\?challenge=[A-Za-z0-9_-]{43}(?:&scheme=knote)?$/.test(text)) return text;
   // Content shared from another app waits for the sign-in.
-  if (typeof value === "string" && /^\/share-target\?[^#\\]{0,4000}$/.test(value) && !value.includes("//"))
-    return value;
+  if (/^\/share-target\?[^#\\]{0,4000}$/.test(text) && !text.includes("//"))
+    return text;
   // A form that asks for a sign-in (app/forms/[token], #416).
-  if (typeof value === "string" && FORM_RETURN.test(value)) return value;
+  if (FORM_RETURN.test(text)) return text;
   // Copying a publication into a workspace (modules/publishing/ui/publication-copy.tsx, #819).
   // A setup link (#839, modules/feature-modules/feature-assistant/setup-link.ts): the proposal
   // waits for the sign-in; it is only read (and checked) in the app.
-  if (typeof value === "string" && SETUP_RETURN.test(value)) return value;
-  if (typeof value === "string" && /^\/share\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\?copy=1$/.test(value)) return value;
-  if (typeof value !== "string" || !value.startsWith("/#")) return "/";
-  const target = parsePageLocation(value.slice(1));
+  if (SETUP_RETURN.test(text)) return text;
+  if (/^\/share\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\?copy=1$/.test(text)) return text;
+  if (!text.startsWith("/#")) return "/";
+  const target = parsePageLocation(text.slice(1));
   return target ? `/${pageLocationHash(target)}` : "/";
 }
 

@@ -58,7 +58,7 @@ export function serverToday(now = new Date()) {
 // The date (YYYY-MM-DD) in `zone` at `now`; without a known zone the
 // server's day.
 export function dayIn(zone: string | null | undefined, now: Date | number = new Date()): string {
-  const at = typeof now === "number" ? new Date(now) : now;
+  const at = new Date(now);
   const valid = parseZone(zone);
   if (!valid) return serverToday(at);
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: valid, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);

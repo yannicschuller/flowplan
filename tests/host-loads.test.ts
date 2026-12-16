@@ -16,6 +16,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT, loadLayers, mask, moduleOf, resolveSpec, scanImports } from "../scripts/modules/boundaries.mjs";
+import { z } from "zod";
 
 const HOSTS = {
   "modules/screens/ui/editor.tsx": "editor",
@@ -97,7 +98,7 @@ function screenLoads() {
     for (const { spec, kind, via } of scanImports(read(file)) as { spec: string | null; kind: string; via: string }[]) {
       if (spec === null || kind !== "runtime") continue;
       const target = resolveSpec(set, file, spec);
-      if (typeof target === "string" && target.startsWith("modules/") && target !== file && rank(target) === SCREENS && (moduleOf(target) !== moduleOf(file) || isHost(target)))
+      if (z.string().startsWith("modules/").safeParse(target).success && target !== file && rank(target) === SCREENS && (moduleOf(target) !== moduleOf(file) || isHost(target)))
         out.set(file, [...(out.get(file) ?? []), { target, via }]);
     }
   }

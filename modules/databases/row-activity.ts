@@ -37,6 +37,7 @@ import { databaseSettings } from "@/modules/databases/database-settings-store";
 import type { ActivityVia } from "@/modules/platform/row-activity-context";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
 
 // Rapid edits of one property by one person count as one change.
 export const COALESCE_MS = 120_000;
@@ -60,7 +61,10 @@ type Note = { id: number; row_id: string; page_id: string; old_page: string | nu
 // A value as stored: JSON, long texts and lists cut, at most VALUE_MAX.
 export function boundValue(value: JsonValue | undefined): string | null {
   if (empty(value)) return null;
-  const cut = (v: JsonValue | undefined) => (typeof v === "string" && v.length > TEXT_MAX ? `${v.slice(0, TEXT_MAX)}…` : v);
+  const cut = (v: JsonValue | undefined) => {
+    const long = z.string().min(TEXT_MAX + 1).safeParse(v);
+    return long.success ? `${long.data.slice(0, TEXT_MAX)}…` : v;
+  };
   const shaped = Array.isArray(value) ? value.slice(0, LIST_MAX).map(cut) : cut(value);
   const text = JSON.stringify(shaped);
   return text.length <= VALUE_MAX ? text : JSON.stringify(`${cellText(value).slice(0, TEXT_MAX)}…`);
@@ -212,9 +216,11 @@ export async function takeRowActivity(rowId: string): Promise<TrashedActivity> {
 }
 // … and back with it.
 export async function returnRowActivity(rowId: string, entries: TrashedActivity | undefined) {
-  for (const e of (entries || []).slice(-TRASH_MAX))
-    if (typeof e?.kind === "string" && Number.isFinite(Number(e.at)))
+  for (const e of (entries || []).slice(-TRASH_MAX)) {
+    const kind = z.string().safeParse(e?.kind);
+    if (kind.success && Number.isFinite(Number(e.at)))
       await insert(rowId, e.kind, Number(e.at), e.user_id, e.via ?? null, String(e.field_id || ""), e.old_value ?? null, e.new_value ?? null);
+  }
 }
 
 /* ---------- Reading ---------- */
@@ -295,8 +301,10 @@ async function display(r: Reader, f: Field, stored: string | null): Promise<Acti
   switch (f.type) {
     case "checkbox":
       return { kind: "bool", value: raw === true };
-    case "date":
-      return typeof raw === "string" ? { kind: "date", value: raw } : texts(raw);
+    case "date": {
+      const day = z.string().safeParse(raw);
+      return day.success ? { kind: "date", value: day.data } : texts(raw);
+    }
     case "select":
     case "multiselect":
       return { kind: "options", values: (Array.isArray(raw) ? raw : [raw]).map((v) => ({ name: cellText(v), color: optionColor(f, cellText(v)) })) };
@@ -397,12 +405,12 @@ async function present(r: Reader, page: Page, fields: Map<string, Field>, hidden
     return { ...base, field: { id: f.id, name: f.name, type: f.type }, from: await display(r, f, e.old_value), to: await display(r, f, e.new_value) };
   }
   if (e.kind === "duplicated") {
-    const from = typeof e.old_value === "string" ? String(JSON.parse(e.old_value)) : "";
+    const from = e.old_value === null ? "" : String(JSON.parse(e.old_value));
     const title = from ? await recordTitle(r, page.id, from) : null;
     return { ...base, source: title === null ? null : { title, pageId: page.id, rowId: from } };
   }
   if (e.kind === "moved") {
-    const from = typeof e.old_value === "string" ? String(JSON.parse(e.old_value)) : "";
+    const from = e.old_value === null ? "" : String(JSON.parse(e.old_value));
     const db = from ? await readablePage(r, from) : null;
     return { ...base, source: db ? { title: db.title || "", pageId: from } : null };
   }

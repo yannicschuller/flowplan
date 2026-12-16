@@ -8,13 +8,15 @@
 import net from "node:net";
 import { encodeCommand, parseReply } from "../../modules/platform/cluster/redis";
 import { tcpAddress } from "./tcp-address";
+import { z } from "zod";
 
 type Reply = string | number | null | Reply[] | { error: string } | { simple: string };
 function encode(value: Reply): string {
   if (value === null) return "$-1\r\n";
-  if (typeof value === "number") return `:${value}\r\n`;
-  if (typeof value === "string") return `$${Buffer.byteLength(value)}\r\n${value}\r\n`;
+  const text = z.string().safeParse(value);
+  if (text.success) return `$${Buffer.byteLength(text.data)}\r\n${text.data}\r\n`;
   if (Array.isArray(value)) return `*${value.length}\r\n${value.map(encode).join("")}`;
+  if (!(value instanceof Object)) return `:${value}\r\n`;
   if ("error" in value) return `-${value.error}\r\n`;
   return `+${value.simple}\r\n`;
 }

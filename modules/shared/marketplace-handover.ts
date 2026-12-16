@@ -68,7 +68,7 @@ export function trustedSource<Source>(event: MessageLike<Source>, origin: string
 export const instanceReady = (version: string) => ({ type: INSTANCE_READY, version: version.slice(0, 40) });
 
 // {type: "flowplan-marketplace-ready"} from the submit page.
-export const isSubmitReady = (data: unknown) => !!data && typeof data === "object" && (data as { type?: unknown }).type === SUBMIT_READY;
+export const isSubmitReady = (data: unknown) => z.object({ type: z.literal(SUBMIT_READY) }).safeParse(data).success;
 
 export const packageMessage = (name: string, bytes: ArrayBuffer) => ({ type: SUBMIT_PACKAGE, name: name.slice(0, 120), bytes });
 

@@ -38,7 +38,7 @@ const server = createServer(async (req, res) => {
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
   const headers = new Headers();
-  for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
+  for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && !Array.isArray(v)) headers.set(k, v);
   const request = new Request(`http://127.0.0.1${req.url}`, { method: req.method, headers, body: req.method === "POST" ? Buffer.concat(chunks) : undefined });
   const path = url.pathname.replace(/^\/api\/move\//, "").split("/").filter(Boolean);
   const response = await (req.method === "POST" ? route.POST : route.GET)(request, { params: Promise.resolve({ path }) });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { JsonValue } from "@/modules/shared/json-value";
+import { storedObject } from "@/modules/shared/stored-object";
 
 // The panels below pages and records (#191, #1015): "Verwandte Seiten"
 // (related), "Verlinkt von" with the record backlinks "Verknüpft von" /
@@ -35,18 +35,20 @@ export const discoveryPanelsSchema = z.object({ related: z.boolean(), backlinks:
 // out – that panel then follows the next level.
 export function panelChoiceOf(value: z.JSONType | undefined): Partial<DiscoveryPanels> | null {
   let data = value;
-  if (typeof data === "string") {
+  const text = z.string().safeParse(data);
+  if (text.success) {
     try {
-      data = JSON.parse(data);
+      data = JSON.parse(text.data);
     } catch {
       return null;
     }
   }
-  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const stored = storedObject.safeParse(data).data;
+  if (!stored) return null;
   const out: Partial<DiscoveryPanels> = {};
   for (const panel of DISCOVERY_PANELS) {
-    const v = (data as Record<string, JsonValue | undefined>)[panel];
-    if (typeof v === "boolean") out[panel] = v;
+    const v = z.boolean().safeParse(stored[panel]).data;
+    if (v !== undefined) out[panel] = v;
   }
   return Object.keys(out).length ? out : null;
 }

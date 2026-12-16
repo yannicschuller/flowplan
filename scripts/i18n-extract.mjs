@@ -12,6 +12,7 @@
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse } from "@babel/parser";
+import { z } from "zod";
 
 const TRANSLATORS = new Set(["t", "tr", "ct", "pick", "say", "bad"]);
 const CURRIED = new Set(["translate", "tr", "serverT"]);
@@ -33,14 +34,15 @@ function text(node) {
     return node.quasis.map((q, i) => (i ? `{${i - 1}}` : "") + q.value.cooked).join("");
   return null;
 }
+const astNode = z.object({ type: z.string() });
 function walk(node, visit) {
-  if (!node || typeof node.type !== "string") return;
+  if (!astNode.safeParse(node).success) return;
   visit(node);
   for (const key of Object.keys(node)) {
     if (key === "loc" || key === "leadingComments" || key === "trailingComments") continue;
     const value = node[key];
     if (Array.isArray(value)) for (const child of value) walk(child, visit);
-    else if (value && typeof value.type === "string") walk(value, visit);
+    else walk(value, visit);
   }
 }
 // "@/modules/x", "./y" → the project file it names (project-relative), or

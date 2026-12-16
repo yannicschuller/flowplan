@@ -51,6 +51,7 @@ import { mapAsync } from "@/modules/shared/each-async";
 import { COMMENT_COLORS, storedCommentColor } from "@/modules/document-model/comment-colors";
 import { notificationFields } from "@/modules/platform/notification-fields";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
+import { storedObject } from "@/modules/shared/stored-object";
 // A colour sent with thread.create / thread.color (#450): a palette name, or
 // null/absent for the default. Anything else is refused.
 const commentColorSchema = z.enum(COMMENT_COLORS).nullable().optional();
@@ -345,8 +346,9 @@ async function addMessage(
 // A stale move, deleted thread or collaborator's edit cannot block the
 // document save or move an intact passage. Quotes come only from storage.
 export async function syncCommentMoves(user: Identity, pageId: string, rowId: string | undefined, input: unknown) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) return false;
-  const ids = Object.keys(input);
+  const stored = storedObject.safeParse(input).data;
+  if (!stored) return false;
+  const ids = Object.keys(stored);
   if (!ids.length || ids.length > 500) return false;
   const moves = z.record(z.uuid(), cursorSchema).safeParse(input);
   if (!moves.success) return false;

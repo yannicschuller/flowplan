@@ -18,6 +18,7 @@ import {
   isAutoDayTitle,
   validDayTitlePattern,
 } from "../modules/journal/journal-title";
+import { z } from "zod";
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 const day = fc.oneof(
@@ -74,7 +75,7 @@ test("property: custom patterns never throw, and unusable ones fall back to the 
   return check(
     fc.property(day, locale, pattern, (date, lang, own) => {
       const title = dayTitle(date, lang, "custom", own);
-      assert.equal(typeof title, "string");
+      z.string().parse(title);
       if (!validDayTitlePattern(own)) {
         assert.equal(title, dayTitle(date, lang, "long"));
         return;

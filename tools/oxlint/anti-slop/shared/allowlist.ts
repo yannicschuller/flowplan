@@ -49,6 +49,6 @@ export function reportAllowed<Violation extends ESTree.Span>(
   }
 
   for (const node of violations) {
-    context.report({ node, messageId: typeof messageId === "string" ? messageId : messageId(node) })
+    context.report({ node, messageId: messageId instanceof Function ? messageId(node) : messageId })
   }
 }

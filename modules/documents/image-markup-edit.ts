@@ -7,6 +7,7 @@
 import { imageToScreen } from "./image-markup-view";
 import type { FrameView } from "@/modules/shared/pinch-zoom";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
 
 export type Point = [number, number];
 export type Shape =
@@ -53,9 +54,10 @@ export function validShape(value: unknown): value is Shape {
 // Parses stored markings; anything unexpected is dropped.
 export const MAX_SHAPES = 500;
 export function parseShapes(value: unknown): Shape[] {
-  if (typeof value !== "string" || !value) return [];
+  const text = z.string().safeParse(value).data;
+  if (!text) return [];
   try {
-    const list = JSON.parse(value);
+    const list = JSON.parse(text);
     return Array.isArray(list) ? list.filter(validShape).slice(0, MAX_SHAPES) : [];
   } catch {
     return [];

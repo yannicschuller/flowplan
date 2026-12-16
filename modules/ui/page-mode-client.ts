@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_PAGE_MODE, pageModeOf, resolvePageMode, spacePageModeOf, type PageMode } from "@/modules/shared/page-mode";
 import { pageModeOverrides, usePageModeOverrides, type PageModeOverrides } from "./read-mode";
@@ -80,8 +80,8 @@ export function markCreated(id: string) {
 // After a command: what it created (a page or a record), marked.
 export function noteCreated(body: unknown, answer: unknown) {
   const action = (body as { action?: unknown } | null)?.action;
-  const id = (answer as { id?: unknown } | null)?.id;
-  if ((action === "page.create" || action === "row.create") && typeof id === "string") markCreated(id);
+  const id = z.object({ id: z.string() }).safeParse(answer).data?.id;
+  if ((action === "page.create" || action === "row.create") && id !== undefined) markCreated(id);
 }
 // Made in this tab, or made offline on this device and not yet sent.
 export function createdHere(target: { id: string; offline?: string | null }): boolean {

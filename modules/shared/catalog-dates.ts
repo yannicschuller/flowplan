@@ -2,12 +2,13 @@
 // in three days). Its own module so the client can resolve them (a
 // database made offline, modules/offline/offline-local-database.ts) without pulling
 // the whole catalog (modules/templates/template-catalog.ts) into the workspace shell.
+import { z } from "zod";
 
 // "@+3" → date in three days (YYYY-MM-DD), relative to `today`.
 export function resolveCatalogDates(cells: Record<string, unknown>, today = new Date()) {
   return Object.fromEntries(
     Object.entries(cells).map(([key, value]) => {
-      const match = typeof value === "string" ? /^@([+-]\d+)$/.exec(value) : null;
+      const match = /^@([+-]\d+)$/.exec(z.string().safeParse(value).data ?? "");
       if (!match) return [key, value];
       const date = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() + Number(match[1])));
       return [key, date.toISOString().slice(0, 10)];

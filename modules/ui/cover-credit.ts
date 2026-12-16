@@ -9,15 +9,16 @@
 // - Openverse: what its licences require (TASL) – the title linked to the
 //   work's page at its source, the creator (linked where known) and the
 //   licence's name linked to its deed ("„Titel“ von X, CC BY 2.0").
-import type { z } from "zod";
+import { z } from "zod";
 import type { CoverCredit } from "@/modules/ui/cover-credit-types";
 export type { CoverCredit, CoverProvider } from "@/modules/ui/cover-credit-types";
 import { imageFileId } from "./page-appearance";
 
 function httpsLink(value: z.JSONType | undefined, hosts: string[] | null, allowHttp = false) {
-  if (typeof value !== "string" || value.length > 500) return "";
+  const text = z.string().max(500).safeParse(value).data;
+  if (text === undefined) return "";
   try {
-    const url = new URL(value);
+    const url = new URL(text);
     const scheme = url.protocol === "https:" || (allowHttp && url.protocol === "http:");
     return scheme && (!hosts || hosts.includes(url.hostname)) && !url.username && !url.password && !url.port ? url.href : "";
   } catch {
@@ -35,7 +36,7 @@ export const webLink = (value: z.JSONType | undefined) => httpsLink(value, null,
 // Licence deeds only on creativecommons.org.
 export const licenseLink = (value: z.JSONType | undefined) => httpsLink(value, ["creativecommons.org"]);
 
-const clip = (value: z.JSONType | undefined, max: number) => (typeof value === "string" ? value.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, max) : "");
+const clip = (value: z.JSONType | undefined, max: number) => z.string().safeParse(value).data?.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, max) ?? "";
 
 // A stored row as the credit shown, or null.
 export function creditOf(

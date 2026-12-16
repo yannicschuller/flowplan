@@ -95,7 +95,8 @@ function built(result: Awaited<ReturnType<typeof instanceProviderConfig>>) {
 // body names one, else the saved one.
 async function modelsConfig(req: Request, user: Identity, scope: "instance" | "user") {
   const b = await body(req, 10_000);
-  if (b && typeof b === "object" && "provider" in b) return await draftProviderConfig(user, scope, b);
+  const draft = z.looseObject({ provider: z.unknown() }).safeParse(b);
+  if (draft.success) return await draftProviderConfig(user, scope, draft.data);
   return built(scope === "instance" ? await instanceProviderConfig() : await userProviderConfig(user));
 }
 
