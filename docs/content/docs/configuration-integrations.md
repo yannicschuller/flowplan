@@ -72,24 +72,24 @@ Der Mailserver muss Plus-Adressierung unterstützen (`inbox+irgendwas@…` lande
 | `PLUGIN_ALLOWED_ORIGINS` | *leer* | HTTPS-Ursprünge, von denen Eigentümer [Block-Erweiterungen](/plugins) registrieren dürfen, durch Komma getrennt (z. B. `https://plugins.example.org`). Ohne die Variable nur, wenn die Administration **Block-Erweiterungen von jeder HTTPS-Adresse** einschaltet. Die Ursprünge werden auch in die `frame-src` der Content Security Policy aufgenommen. |
 | `GIPHY_API_KEY` / `TENOR_API_KEY` | *leer* | Schlüssel für die [GIF-Suche auf Whiteboards](/whiteboards#bilder-symbole-und-eintraege) bei GIPHY bzw. Tenor (ist beides gesetzt, gilt GIPHY). Ohne Schlüssel fehlt der Reiter **GIFs**. Gesucht wird über den Server; gewählte GIFs werden bis 8 MB auf dem Server gespeichert. |
 | `PEXELS_API_KEY` | *leer* | API-Schlüssel für Pexels in der [Bildbibliothek](#bildbibliothek) der Cover. Ein unter **Einstellungen → Instanz → Erweiterungen & Domains** gespeicherter Schlüssel hat Vorrang. {since=0.13.0} |
-| `PIXABAY_API_KEY` | *leer* | API-Schlüssel für Pixabay in der [Bildbibliothek](#bildbibliothek); ein dort gespeicherter Schlüssel hat Vorrang. {since=0.14.4} |
-| `OPENVERSE_CLIENT_ID` / `OPENVERSE_CLIENT_SECRET` | *leer* | Optionale Zugangsdaten für Openverse in der [Bildbibliothek](#bildbibliothek): höhere Grenzen als anonyme Anfragen. {since=0.14.4} |
+| `PIXABAY_API_KEY` | *leer* | API-Schlüssel für Pixabay in der [Bildbibliothek](#bildbibliothek); ein dort gespeicherter Schlüssel hat Vorrang. {since=0.15.0} |
+| `OPENVERSE_CLIENT_ID` / `OPENVERSE_CLIENT_SECRET` | *leer* | Optionale Zugangsdaten für Openverse in der [Bildbibliothek](#bildbibliothek): höhere Grenzen als anonyme Anfragen. {since=0.15.0} |
 | `EXPORT_GIT_*` | *leer* | Veraltet: der Git-Export der ganzen Instanz, siehe [In ein Git-Repository übertragen](/markdown-git-export#in-ein-git-repository-uebertragen). Läuft weiter; besser ist der Git-Export der Bereiche. |
 
 ### Bildbibliothek {since=0.13.0}
 
-Mit der Bildbibliothek wählen Personen Bilder als [Cover](/pages-and-spaces#seitenaktionen) für Seiten und Einträge. Den Anbieter wählst du unter **Einstellungen → Instanz → Erweiterungen & Domains → Bildbibliothek**: {since=0.14.4}
+Mit der Bildbibliothek wählen Personen Bilder als [Cover](/pages-and-spaces#seitenaktionen) für Seiten und Einträge. Den Anbieter wählst du unter **Einstellungen → Instanz → Erweiterungen & Domains → Bildbibliothek**: {since=0.15.0}
 
-- **Openverse:** frei lizenzierte Werke, ohne Schlüssel – der Standard ohne Pexels-Schlüssel, die Bibliothek funktioniert also sofort. Nur CC0, Public Domain Mark, CC BY und CC BY-SA; Titel, Urheber und Lizenz stehen am Cover. Zugangsdaten (siehe oben, optional) heben Openverses Grenzen an. {since=0.14.4}
-- **Pixabay:** mit einem kostenlosen Schlüssel von [pixabay.com/api/docs](https://pixabay.com/api/docs/), dort eingetragen oder als `PIXABAY_API_KEY`. {since=0.14.4}
-- **Pexels:** mit einem vorhandenen Schlüssel (Pexels vergibt keine neuen), dort eingetragen oder als `PEXELS_API_KEY`; damit bleibt **Automatisch** bei Pexels. {since=0.14.4}
+- **Openverse:** frei lizenzierte Werke, ohne Schlüssel – der Standard ohne Pexels-Schlüssel, die Bibliothek funktioniert also sofort. Nur CC0, Public Domain Mark, CC BY und CC BY-SA; Titel, Urheber und Lizenz stehen am Cover. Zugangsdaten (siehe oben, optional) heben Openverses Grenzen an. {since=0.15.0}
+- **Pixabay:** mit einem kostenlosen Schlüssel von [pixabay.com/api/docs](https://pixabay.com/api/docs/), dort eingetragen oder als `PIXABAY_API_KEY`. {since=0.15.0}
+- **Pexels:** mit einem vorhandenen Schlüssel (Pexels vergibt keine neuen), dort eingetragen oder als `PEXELS_API_KEY`; damit bleibt **Automatisch** bei Pexels. {since=0.15.0}
 
-Schlüssel werden verschlüsselt gespeichert wie die der KI-Anbieter und nie an einen Browser geschickt. Der Schalter **Bildbibliothek im Cover-Dialog** schaltet sie ganz ab; ausgeschaltet oder wenn dem gewählten Anbieter der Schlüssel fehlt, fehlt der Reiter und die Schnittstelle antwortet mit 404. {since=0.14.4}
+Schlüssel werden verschlüsselt gespeichert wie die der KI-Anbieter und nie an einen Browser geschickt. Der Schalter **Bildbibliothek im Cover-Dialog** schaltet sie ganz ab; ausgeschaltet oder wenn dem gewählten Anbieter der Schlüssel fehlt, fehlt der Reiter und die Schnittstelle antwortet mit 404. {since=0.15.0}
 
-- **Ausgehende Verbindungen:** nur zu den Hosts des Anbieters, mit festen Adressmustern, ohne Weiterleitungen, mit Zeit- und Größengrenzen: `api.pexels.com`, `images.pexels.com`; `pixabay.com`, `cdn.pixabay.com`; `api.openverse.org`, dazu `live.staticflickr.com` und `upload.wikimedia.org` für das Original eines gewählten Werks (sonst Openverses Kopie). Die Firewall muss HTTPS zu diesen Hosts erlauben. {since=0.14.4}
-- **Datenschutz:** Browser laden auch die Vorschaubilder von Flowplan, nie vom Anbieter. Er erfährt nur die Suchwörter und den Schlüssel der Instanz, keine Personen. {since=0.14.4}
-- **Speicher:** Ein gewähltes Bild wird eine Datei der Seite wie ein Upload – mit Kontingent, Upload-Grenze der Person (höchstens 15 MB), Typprüfung und ohne Metadaten. Die Namensnennung wird mit der Datei gespeichert, wie es die Anbieter und Lizenzen verlangen. {since=0.14.4}
-- **Grenzen:** je Person 30 Suchen pro Minute (300 pro Stunde), 400 Vorschaubilder und 20 übernommene Bilder in 10 Minuten. Suchergebnisse hält der Server vor: Pexels 10 Minuten, Openverse eine Stunde, Pixabay 24 Stunden, wie es Pixabay verlangt. {since=0.14.4}
+- **Ausgehende Verbindungen:** nur zu den Hosts des Anbieters, mit festen Adressmustern, ohne Weiterleitungen, mit Zeit- und Größengrenzen: `api.pexels.com`, `images.pexels.com`; `pixabay.com`, `cdn.pixabay.com`; `api.openverse.org`, dazu `live.staticflickr.com` und `upload.wikimedia.org` für das Original eines gewählten Werks (sonst Openverses Kopie). Die Firewall muss HTTPS zu diesen Hosts erlauben. {since=0.15.0}
+- **Datenschutz:** Browser laden auch die Vorschaubilder von Flowplan, nie vom Anbieter. Er erfährt nur die Suchwörter und den Schlüssel der Instanz, keine Personen. {since=0.15.0}
+- **Speicher:** Ein gewähltes Bild wird eine Datei der Seite wie ein Upload – mit Kontingent, Upload-Grenze der Person (höchstens 15 MB), Typprüfung und ohne Metadaten. Die Namensnennung wird mit der Datei gespeichert, wie es die Anbieter und Lizenzen verlangen. {since=0.15.0}
+- **Grenzen:** je Person 30 Suchen pro Minute (300 pro Stunde), 400 Vorschaubilder und 20 übernommene Bilder in 10 Minuten. Suchergebnisse hält der Server vor: Pexels 10 Minuten, Openverse eine Stunde, Pixabay 24 Stunden, wie es Pixabay verlangt. {since=0.15.0}
 
 ## Kalender-Sync
 

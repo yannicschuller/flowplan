@@ -43,7 +43,7 @@ Eine **Druckvorlage** ist eine benannte Auswahl dieser Optionen, etwa „Intern�
 - Höchstens 30 Vorlagen je Person und je Arbeitsbereich. Die Vorlagen des Arbeitsbereichs kommen im [Inhaltsarchiv](/import-export-versions#inhaltsarchiv) und im JSON-Export mit; beim Import ergänzen sie die vorhandenen (gleichnamige bleiben, wie sie sind).
 - Für Skripte: `profile.print` (eigene Auswahl und Vorlagen) und `workspace.printPresets` (Vorlagen des Arbeitsbereichs, nur Eigentümer) über `/api/command`; das PDF mit Unterseiten nimmt die Optionen als JSON im Parameter `print` (`GET /api/export/pdf?page=<id>&children=1&print={"toc":false}`).
 
-## PDF-Datei herunterladen {since=0.14.4}
+## PDF-Datei herunterladen {since=0.15.0}
 
 **Seitenaktionen → PDF herunterladen** erstellt eine echte PDF-Datei auf dem Server und lädt sie herunter – ohne den Druckdialog des Browsers, in jedem Browser, in der Desktop-App und in den Apps gleich. Vorher fragt dasselbe Fenster nach den [Druckoptionen](#drucken-und-pdf) und Druckvorlagen; **Drucken / PDF** über den Browser bleibt daneben.
 
@@ -59,7 +59,7 @@ Das Layout ist das der Druckansicht: A4 oder US Letter, Seitenzahlen unten in de
 - Grenzen: 200 Seiten, 1.000 Einträge, 2.500 Seiten im PDF und zwei Minuten je Datei – darüber sagt Flowplan Bescheid.
 - Für Skripte mit einem Lese-Token: `GET /api/export/pdf-file?page=<id>` (dazu `&children=1`, `&row=<id>` oder `&view=<id>&q=<Suche>`) bzw. `?space=<id>`, die Druckoptionen als JSON in `print`; ausgewählte Einträge mit `POST /api/export/pdf-file` und `{"pageId": "…", "rowIds": […]}` (siehe [OpenAPI](/openapi)).
 
-### PDF-Vorlagen {since=0.14.4}
+### PDF-Vorlagen {since=0.15.0}
 
 Eine **PDF-Vorlage** ist ein eigenes Layout in [Typst](https://typst.app/docs/) für **PDF herunterladen**: Logo, Kopf- und Fußzeile, Ränder, Seitenzahlen, Bedingungen, Schleifen und Tabellen aus den Daten – etwa für Protokolle, Serviceberichte oder Angebote. Im Fenster **PDF herunterladen** wählst du oben unter **PDF-Vorlage** eine Vorlage oder das **Standardlayout**; die Standardvorlage einer Datenbank ist dort vorausgewählt. Vorlagen gibt es für eine Seite, einen Eintrag, ausgewählte Einträge und die Einträge einer Ansicht (nicht für Unterseiten oder ganze Bereiche).
 
@@ -87,7 +87,7 @@ Eine neue Vorlage beginnt mit einem Beispiel:
 - **Abgeschottet:** Eine Vorlage liest nur `/data.json`, `/flowplan.typ` und die übergebenen Bilder – keine Dateien des Servers, kein Netzwerk, keine Typst-Pakete. Schriften: die der PDF-Datei (siehe oben). Es gelten dieselben Grenzen wie für die PDF-Datei; die Vorschau hat 20 Sekunden.
 - Für Skripte: `template=<id>` bei `GET /api/export/pdf-file` (bzw. `templateId` beim `POST`), die Vorlagen über `pdfTemplate.list`, `pdfTemplate.save` und `pdfTemplate.delete` in `/api/command`, die Vorschau über `POST /api/pdf-templates/preview` ([OpenAPI](/openapi)).
 
-### PDFs aus Workflows und Skripten {since=0.14.4}
+### PDFs aus Workflows und Skripten {since=0.15.0}
 
 Dieselbe PDF-Datei – im Standardlayout oder mit einer PDF-Vorlage – entsteht auch, ohne dass jemand klickt. Der Workflow-Knoten **PDF erzeugen** ([Workflow-Knoten](/workflow-nodes#seiten)): **PDF aus**: **Einem Eintrag** (leer: dem auslösenden, oder ein Platzhalter eines vorigen Schritts), **Einer Seite** (ID oder Platzhalter, auf Wunsch **Mit Unterseiten**), **Einträgen eines vorigen Schritts** (ein Platzhalter auf eine Liste, etwa `{{…records}}` von **Einträge finden**; bis 1.000 aus einer Datenbank, in dieser Reihenfolge) oder **Den Einträgen einer Ansicht** (Datenbank und Ansicht, mit ihren Filtern und ihrer Sortierung). **Layout**: das **Standardlayout** mit einer **Druckvorlage** des Arbeitsbereichs (leer: seine Standardvorlage) oder eine [PDF-Vorlage](#pdf-vorlagen) des Arbeitsbereichs oder der Datenbank. **Ablegen**: **In der Dateien-Eigenschaft des Eintrags** (der gewählten oder der einzigen; **Ersetzen** tauscht ihre Dateien aus, statt anzuhängen), **Am Ende eines Dokuments** (als Dateiblock; leer: die Seite selbst) oder **Nur weitergeben** – dann gehört die Datei zur Workflow-Seite. **Dateiname** darf Platzhalter enthalten; leer ist es der Titel. Ausgaben: `file` mit `id`, `name`, `url`, `link` (die volle Adresse, für eine E-Mail oder eine HTTP-Anfrage) und `size` sowie `pages`. Der Schritt läuft als die Person, die den Workflow zuletzt aktiviert hat: Ins PDF kommt nur, was sie lesen darf, und sie muss den Eintrag, die Eigenschaft oder das Dokument ändern dürfen; verschlüsselte Bereiche und Journale mit PIN lehnt er ab. Ein Workflow startet sich durch sein eigenes PDF nicht erneut, und Ketten von Workflows enden an der Kaskadentiefe. Höchstens 60 PDFs je Arbeitsbereich und Stunde (`FLOWPLAN_WORKFLOW_PDFS_PER_HOUR`); darüber, und wenn ein PDF zu groß wird, schlägt der Schritt mit dem Grund fehl; ist der Server ausgelastet, versucht er es später erneut. Ein Probelauf prüft Quelle und Ziel und legt nichts ab.
 

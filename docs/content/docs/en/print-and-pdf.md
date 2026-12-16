@@ -43,7 +43,7 @@ A **print preset** is a named choice of these options, such as “Internal” (e
 - At most 30 presets per person and per workspace. The workspace's presets travel in the [content archive](/import-export-versions#content-archive) and the JSON export; on import they are added to the existing ones (presets with the same name stay as they are).
 - For scripts: `profile.print` (your own choice and presets) and `workspace.printPresets` (the workspace's presets, owners only) via `/api/command`; the PDF with sub-pages takes the options as JSON in the `print` parameter (`GET /api/export/pdf?page=<id>&children=1&print={"toc":false}`).
 
-## Download a PDF file {since=0.14.4}
+## Download a PDF file {since=0.15.0}
 
 **Page actions → Download PDF** makes a real PDF file on the server and downloads it – without the browser's print dialog, the same in every browser, in the desktop app and in the apps. First the same window asks for the [print options](#print-and-pdf) and presets; **Print / PDF** through the browser stays next to it.
 
@@ -59,7 +59,7 @@ The layout is that of the print view: A4 or US Letter, page numbers at the botto
 - Limits: 200 pages, 1,000 records, 2,500 pages in the PDF and two minutes per file – beyond that Flowplan says so.
 - For scripts with a read token: `GET /api/export/pdf-file?page=<id>` (plus `&children=1`, `&row=<id>` or `&view=<id>&q=<search>`) or `?space=<id>`, the print options as JSON in `print`; selected records with `POST /api/export/pdf-file` and `{"pageId": "…", "rowIds": […]}` (see [OpenAPI](/openapi)).
 
-### PDF templates {since=0.14.4}
+### PDF templates {since=0.15.0}
 
 A **PDF template** is your own layout in [Typst](https://typst.app/docs/) for **Download PDF**: logo, header and footer, margins, page numbers, conditions, loops and tables from the data – for minutes, service reports or quotes, say. In the **Download PDF** window you pick a template or the **Standard layout** at the top under **PDF template**; a database's default template is preselected there. Templates work for a page, a record, selected records and a view's records (not for sub-pages or whole spaces).
 
@@ -87,7 +87,7 @@ A new template starts with an example:
 - **Sealed off:** a template reads only `/data.json`, `/flowplan.typ` and the pictures handed in – no files of the server, no network, no Typst packages. Fonts: those of the PDF file (see above). The PDF file's limits apply; the preview has 20 seconds.
 - For scripts: `template=<id>` with `GET /api/export/pdf-file` (or `templateId` with the `POST`), the templates through `pdfTemplate.list`, `pdfTemplate.save` and `pdfTemplate.delete` in `/api/command`, the preview through `POST /api/pdf-templates/preview` ([OpenAPI](/openapi)).
 
-### PDFs from workflows and scripts {since=0.14.4}
+### PDFs from workflows and scripts {since=0.15.0}
 
 The same PDF file – standard layout or a PDF template – can be made without anybody clicking. The workflow node **Generate PDF** ([Workflow nodes](/workflow-nodes#pages)): **PDF of**: **A record** (empty: the triggering one, or a placeholder of an earlier step), **A page** (an id or a placeholder, **With sub-pages** if you like), **Records of an earlier step** (a placeholder on a list, such as `{{…records}}` of **Find records**; up to 1,000 from one database, in that order) or **The records of a view** (database and view, with its filters and sorting). **Layout**: the **Standard layout** with a **Print preset** of the workspace (empty: its default) or a [PDF template](#pdf-templates) of the workspace or the database. **Store**: **In the record's Files property** (the chosen one, or the only one; **Replace** swaps its files instead of adding), **At the end of a document** (a file block; empty: the page itself) or **Pass on only** – then the file belongs to the workflow page. **File name** takes placeholders; empty, it is the title. Outputs: `file` with `id`, `name`, `url`, `link` (the full address, for an e-mail or an HTTP request) and `size`, and `pages`. The step runs as the person who last activated the workflow: only what they may read goes into the PDF, and they must be allowed to change the record, property or document; encrypted spaces and journals with a PIN are refused. A workflow does not start itself again through its own PDF, and chains of workflows stop at the cascade depth. At most 60 PDFs per workspace and hour (`FLOWPLAN_WORKFLOW_PDFS_PER_HOUR`); beyond that, and when a PDF is too large, the step fails with the reason; a busy server is tried again later. A dry run checks source and target and stores nothing.
 
