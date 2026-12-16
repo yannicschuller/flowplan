@@ -60,17 +60,16 @@ import { AI_BLOCKED_MESSAGE, aiMayRead, aiSpaceOpen } from "./access";
 import { requireAi } from "./run";
 import { aiAnswerHref } from "./insert";
 import { cellPlain, nameLookup, recordTitle } from "./sources";
-import { ACTION_LIMITS, cellPatch, createdResult, databaseTarget, documentTarget, editable, memberBy, members, storedCells, syncDocument, tasksHtml, toolOf, validDay } from "./actions";
+import { cellPatch, createdResult, databaseTarget, documentTarget, editable, memberBy, members, storedCells, syncDocument, tasksHtml, toolOf, validDay } from "./actions";
 import { applyPageEdits } from "./page-edits";
 import { parseMarkdown } from "./page-edit";
 import { makePlanStepSchema } from "./plan-step-schema";
-import { isRef, PLAN_LIMITS, PLAN_TOOLS, planRef, type PlanPreview, type PlanStepResult, type PlanUndo, type PlanUndoResult, type PlanView } from "./plan-shared";
+import { undoSchema, isRef, PLAN_LIMITS, PLAN_TOOLS, planRef, type PlanPreview, type PlanStepResult, type PlanUndo, type PlanUndoResult, type PlanView } from "./plan-shared";
 
 export { PLAN_LIMITS, PLAN_TOOLS };
 
 // ---- The steps ----
 
-const uuid = z.uuid();
 export const planStepSchema = makePlanStepSchema(planRef, PLAN_LIMITS);
 export type PlanStep = z.infer<typeof planStepSchema>;
 
@@ -727,16 +726,6 @@ export async function runPlan(user: Identity, raw: Parameters<typeof runPlanInpu
 
 // ---- Undo ----
 
-const undoSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("trash_page"), pageId: uuid }),
-  z.object({ kind: z.literal("trash_row"), pageId: uuid, rowId: uuid }),
-  z.object({ kind: z.literal("rename"), pageId: uuid, title: z.string().max(ACTION_LIMITS.title) }),
-  z.object({ kind: z.literal("move"), pageId: uuid, spaceId: uuid, parentId: uuid.nullable(), afterId: uuid.nullable() }),
-  z.object({ kind: z.literal("properties"), pageId: uuid, tags: z.array(z.string().max(200)).max(200), values: z.record(z.string().max(200), z.unknown()) }),
-  z.object({ kind: z.literal("remove_blocks"), pageId: uuid, blockIds: z.array(z.string().max(100)).max(100) }),
-  z.object({ kind: z.literal("withdraw"), pageId: uuid, suggestionIds: z.array(z.string().max(100)).max(1000) }),
-  z.object({ kind: z.literal("cells"), pageId: uuid, rowId: uuid, cells: z.record(z.string().max(200), z.unknown()) }),
-]);
 export const undoPlanInput = z.object({
   workspaceId: z.uuid(),
   undo: z.array(z.object({ index: z.number().int().min(0).max(PLAN_LIMITS.steps - 1), undo: z.unknown() })).min(1).max(PLAN_LIMITS.steps),

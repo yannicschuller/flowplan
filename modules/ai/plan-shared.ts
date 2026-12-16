@@ -3,6 +3,7 @@
 // on which, and the quick guess whether an input is plainly a question.
 // No server imports: modules/ai/ui/ai-plan.tsx and modules/ai/client.ts use it.
 
+import { ACTION_LIMITS } from "./action-schema";
 import { z } from "zod";
 import type { Row } from "@/modules/shared/types";
 import type { PageMeta } from "@/modules/shared/page-properties";
@@ -83,6 +84,17 @@ export type PlanView = {
 };
 
 // How to take one result back ("Alles rückgängig").
+export const undoSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("trash_page"), pageId: z.uuid() }),
+  z.object({ kind: z.literal("trash_row"), pageId: z.uuid(), rowId: z.uuid() }),
+  z.object({ kind: z.literal("rename"), pageId: z.uuid(), title: z.string().max(ACTION_LIMITS.title) }),
+  z.object({ kind: z.literal("move"), pageId: z.uuid(), spaceId: z.uuid(), parentId: z.uuid().nullable(), afterId: z.uuid().nullable() }),
+  z.object({ kind: z.literal("properties"), pageId: z.uuid(), tags: z.array(z.string().max(200)).max(200), values: z.record(z.string().max(200), z.unknown()) }),
+  z.object({ kind: z.literal("remove_blocks"), pageId: z.uuid(), blockIds: z.array(z.string().max(100)).max(100) }),
+  z.object({ kind: z.literal("withdraw"), pageId: z.uuid(), suggestionIds: z.array(z.string().max(100)).max(1000) }),
+  z.object({ kind: z.literal("cells"), pageId: z.uuid(), rowId: z.uuid(), cells: z.record(z.string().max(200), z.unknown()) }),
+]);
+
 export type PlanUndo =
   | { kind: "trash_page"; pageId: string }
   | { kind: "trash_row"; pageId: string; rowId: string }

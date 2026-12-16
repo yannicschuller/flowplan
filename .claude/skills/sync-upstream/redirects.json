@@ -5569,6 +5569,26 @@
         "WidgetTask",
         "taskDate"
       ]
+    },
+    {
+      "from": "modules/ai/actions.ts",
+      "to": "modules/ai/action-schema.ts",
+      "names": [
+        "ACTION_LIMITS",
+        "actionSchema",
+        "AiAction"
+      ],
+      "importers": [
+        "modules/ai/client.ts",
+        "modules/ai/plan-shared.ts"
+      ]
+    },
+    {
+      "from": "modules/ai/plan.ts",
+      "to": "modules/ai/plan-shared.ts",
+      "names": [
+        "undoSchema"
+      ]
     }
   ],
   "packages": [

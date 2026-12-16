@@ -1,12 +1,13 @@
 // Browser side of the AI core: is a feature usable, may the AI read this
 // page, and streaming an answer from POST /api/ai/run (see modules/ai/index.ts).
+import { AI_CARD_TYPES } from "@/modules/shared/flashcards-shared";
 import { z } from "zod";
 import type { WriteRequest } from "@/modules/shared/prompts";
 import type { ProposeCardsInput, addCardsInput } from "./flashcards";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { AiRequestError, postJson, recognizeHandwritingAi } from "@/modules/ui/ai-request";
 import { AI_REASON_TEXT, AI_STREAM_ERROR_MARK as MARK, type AiFeature, type AiReason } from "@/modules/shared/features";
-import type { DatabaseNote } from "./database-note";
+import { databaseNote } from "./database-note";
 import type { ResolvedTitle } from "./title-links";
 
 // Whether the feature can be used (boot.ai from the bootstrap), and whether the AI may read
@@ -168,16 +169,47 @@ export async function askAi({ signal, onText, onSources, ...body }: AskOptions):
 // The conversation about the open page as suggested changes in it (#135,
 // POST /api/ai/ask/suggest): how many the model proposed, how many are in
 // the page now and how many could not be applied.
+const text = z.string();
+const optionalText = text.optional();
+const resultFields = { index: z.number(), ok: z.boolean(), error: optionalText };
+const stepFields = { ...resultFields, tool: text, pageId: optionalText, rowId: optionalText, title: optionalText };
+const actionPreview = z.object({
+  index: z.number(), tool: text, action: actionSchema.nullable(), ok: z.boolean(), problem: optionalText,
+  view: z.object({
+    target: text, title: optionalText, markdown: optionalText,
+    tasks: z.array(z.object({ text, assignee: optionalText, due: optionalText })).optional(),
+    cells: z.array(z.object({ name: text, value: text })).optional(),
+  }),
+});
+const actionResult = z.object({
+  ...stepFields,
+  undo: z.discriminatedUnion("action", [
+    z.object({ action: z.literal("page.delete"), pageId: text }),
+    z.object({ action: z.literal("row.delete"), pageId: text, rowId: text }),
+  ]).optional(),
+});
+const flashcardSuggestions = z.object({
+  cards: z.array(z.object({
+    id: text, type: z.enum(AI_CARD_TYPES), front: text, back: text, hint: optionalText, choices: z.array(text).optional(),
+    tags: z.array(text).optional(), source: optionalText, duplicate: z.boolean().optional(), yesNo: z.boolean().optional(),
+  })),
+  parts: z.number(), chars: z.number(), tokens: z.number(), title: text, deck: z.object({ id: text, title: text }).nullable(),
+});
+const titleSuggestions = z.object({
+  titles: z.array(text).optional(),
+  device: z.object({ instructions: text, prompt: text, temperature: z.number(), maxTokens: z.number(), schema: z.record(text, z.unknown()).optional() }).optional(),
+});
+
 export type PageSuggestResult = { proposed: number; applied: number; failed: number; reasons: string[] };
 export async function suggestPageChanges(body: { workspaceId: string; pageId: string; history: { role: "user" | "assistant"; content: string }[] }, signal?: AbortSignal) {
-  return postJson<PageSuggestResult>("/api/ai/ask/suggest", body, signal);
+  return postJson(z.object({ proposed: z.number(), applied: z.number(), failed: z.number(), reasons: z.array(text) }), "/api/ai/ask/suggest", body, signal);
 }
 
 // Plain page titles of an answer → the pages they name (#134,
 // modules/ai/title-links.ts).
 export async function resolveTitleLinks(pageId: string, titles: string[], signal?: AbortSignal): Promise<ResolvedTitle[]> {
   if (!titles.length) return [];
-  return (await postJson<{ resolved: ResolvedTitle[] }>("/api/ai/links/resolve", { pageId, titles }, signal)).resolved || [];
+  return (await postJson(z.object({ resolved: z.array(z.object({ text, pageId: text, title: text })).optional() }), "/api/ai/links/resolve", { pageId, titles }, signal)).resolved || [];
 }
 
 // An answer split into text and citations: "… [1][2]" → parts with numbers
@@ -212,7 +244,7 @@ export function splitSources(text: string, sources: AskSource[]) {
 // ---- AI actions (POST /api/ai/actions/{propose,run}, modules/ai/actions.ts) ----
 
 export type { ActionPreview, ActionResult } from "./actions";
-import type { ActionPreview, ActionResult } from "./actions";
+import { actionSchema } from "./action-schema";
 
 export type ProposeActionsOptions = {
   workspaceId: string;
@@ -227,27 +259,27 @@ export type ProposeActionsOptions = {
 export async function proposeAiActions({ signal, ...body }: ProposeActionsOptions) {
   const local = new Date();
   const today = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
-  const answer = await postJson<{ actions: ActionPreview[]; databases?: DatabaseNote[] }>("/api/ai/actions/propose", { ...body, today }, signal);
+  const answer = await postJson(z.object({ actions: z.array(actionPreview), databases: z.array(databaseNote).optional() }), "/api/ai/actions/propose", { ...body, today }, signal);
   return { actions: answer.actions, databases: answer.databases || [] };
 }
 // Runs the confirmed actions (checked again on the server).
 export async function runAiActions(workspaceId: string, actions: unknown[]) {
-  return (await postJson<{ results: ActionResult[] }>("/api/ai/actions/run", { workspaceId, actions })).results;
+  return (await postJson(z.object({ results: z.array(actionResult) }), "/api/ai/actions/run", { workspaceId, actions })).results;
 }
 
 // Flashcards (modules/ai/flashcards.ts): suggestions to review, nothing added yet.
 export async function proposeAiFlashcards(body: Omit<ProposeCardsInput, "source"> & { source: ProposeCardsInput["source"] | null }, signal?: AbortSignal) {
-  return await postJson<import("@/modules/shared/flashcards-shared").ProposeCardsResult>("/api/ai/flashcards/propose", body, signal);
+  return await postJson(flashcardSuggestions, "/api/ai/flashcards/propose", body, signal);
 }
 // Adds the confirmed cards (checked again on the server).
 export async function addAiFlashcards(body: z.input<typeof addCardsInput>) {
-  return await postJson<{ deckId: string; title: string; added: number }>("/api/ai/flashcards/add", body);
+  return await postJson(z.object({ deckId: text, title: text, added: z.number() }), "/api/ai/flashcards/add", body);
 }
 
 // ---- Plans (#462, POST /api/ai/plan{,/run,/undo}, modules/ai/plan.ts) ----
 
 export type { PlanEvent, PlanOutcome, PlanPreview, PlanReadItem, PlanStepResult, PlanUndoResult } from "./plan-shared";
-import type { PlanEvent, PlanOutcome, PlanStepResult, PlanUndo, PlanUndoResult } from "./plan-shared";
+import { undoSchema, type PlanEvent, type PlanOutcome, type PlanUndo } from "./plan-shared";
 
 export type PlanAiOptions = {
   workspaceId: string;
@@ -302,11 +334,11 @@ export async function planAi({ signal, onEvent, ...body }: PlanAiOptions): Promi
 }
 // Runs the chosen steps (each checked again on the server).
 export async function runAiPlan(workspaceId: string, steps: { index: number; step: unknown }[]) {
-  return (await postJson<{ results: PlanStepResult[] }>("/api/ai/plan/run", { workspaceId, steps })).results;
+  return (await postJson(z.object({ results: z.array(z.object({ ...stepFields, skipped: z.boolean().optional(), undo: undoSchema.optional() })) }), "/api/ai/plan/run", { workspaceId, steps })).results;
 }
 // "Alles rückgängig": what the run returned, newest first on the server.
 export async function undoAiPlan(workspaceId: string, undo: { index: number; undo: PlanUndo }[]) {
-  return (await postJson<{ results: PlanUndoResult[] }>("/api/ai/plan/undo", { workspaceId, undo })).results;
+  return (await postJson(z.object({ results: z.array(z.object(resultFields)) }), "/api/ai/plan/undo", { workspaceId, undo })).results;
 }
 
 // ---- Titles (#805, POST /api/ai/titles, modules/ai/titles.ts) ----
@@ -317,5 +349,5 @@ export async function undoAiPlan(workspaceId: string, undo: { index: number; und
 // asked for by modules/feature-modules/ui/feature-suggest-client.ts.
 export { suggestFeaturesAi } from "@/modules/feature-modules/ui/feature-suggest-client";
 export async function suggestTitlesAi(body: { pageId: string; rowId?: string; locale: string; device?: boolean }, signal?: AbortSignal) {
-  return await postJson<{ titles?: string[]; device?: import("./device-prompts").DevicePrompt }>("/api/ai/titles", body, signal);
+  return await postJson(titleSuggestions, "/api/ai/titles", body, signal);
 }

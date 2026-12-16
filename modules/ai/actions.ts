@@ -22,6 +22,7 @@
 //
 // Off with AI: both steps need the "actions" feature (resolveAi), so
 // nothing works when an administrator or the person switched it off.
+import { ACTION_LIMITS, actionSchema, cellsSchema, type AiAction } from "./action-schema";
 import { errorMessage } from "@/modules/platform/error-message";
 import * as Y from "yjs";
 import { z } from "zod";
@@ -56,55 +57,13 @@ import type { DatabaseNote } from "./database-note";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 import { fence } from "./prompts";
 
-export const ACTION_LIMITS = {
-  actions: 12,
-  tasks: 30,
-  markdown: 60_000,
-  title: 200,
-  instruction: 4000,
-  // What the actions are made from (an answer, a text, a transcript).
-  context: 120_000,
-  databases: 25,
-  fields: 40,
-  members: 150,
-  records: 30,
-} as const;
+export { ACTION_LIMITS, actionSchema, type AiAction } from "./action-schema";
 
 export const ACTION_TOOLS = ["create_page", "create_tasks", "append_text", "create_record", "update_record"] as const;
 
-const ref = z.string().trim().min(1).max(100);
 export const createdResult = z.object({ id: z.string().min(1) });
 const toolLabel = z.object({ tool: z.string() });
 export const toolOf = (raw: Parameters<typeof toolLabel.safeParse>[0]) => toolLabel.safeParse(raw).data?.tool.slice(0, 40) ?? "";
-const cellsSchema = z.record(z.string().max(200), z.unknown());
-export const actionSchema = z.discriminatedUnion("tool", [
-  z.object({
-    tool: z.literal("create_page"),
-    spaceId: ref,
-    parentId: ref.nullish(),
-    title: z.string().trim().min(1).max(ACTION_LIMITS.title),
-    markdown: z.string().max(ACTION_LIMITS.markdown).default(""),
-  }),
-  z.object({
-    tool: z.literal("create_tasks"),
-    pageId: ref,
-    tasks: z
-      .array(
-        z.object({
-          text: z.string().trim().min(1).max(500),
-          assignee: z.string().trim().max(200).nullish(),
-          due: z.string().trim().max(40).nullish(),
-        }),
-      )
-      .min(1)
-      .max(ACTION_LIMITS.tasks),
-  }),
-  z.object({ tool: z.literal("append_text"), pageId: ref, markdown: z.string().trim().min(1).max(ACTION_LIMITS.markdown) }),
-  z.object({ tool: z.literal("create_record"), databaseId: ref, cells: cellsSchema }),
-  z.object({ tool: z.literal("update_record"), databaseId: ref, recordId: ref, cells: cellsSchema }),
-]);
-export type AiAction = z.infer<typeof actionSchema>;
-
 // What the browser shows for one proposed action. `action` is the
 // normalized action (ids resolved, cells by property id) that /run gets
 // back; `problem` (German, localized by the browser) when it cannot run.

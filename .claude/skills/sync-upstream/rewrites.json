@@ -81931,6 +81931,54 @@
         "modules/admin/release-notes.ts"
       ],
       "note": "The fork updates release-notes to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ai/actions.ts",
+      "names": [],
+      "to": [
+        "modules/ai/actions.ts"
+      ],
+      "note": "The fork updates actions to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ai/client.ts",
+      "names": [],
+      "to": [
+        "modules/ai/client.ts"
+      ],
+      "note": "The fork updates client to validate values before consuming them."
+    },
+    {
+      "from": "modules/ai/database-note.ts",
+      "names": [],
+      "to": [
+        "modules/ai/database-note.ts"
+      ],
+      "note": "The fork updates database-note to validate values before consuming them."
+    },
+    {
+      "from": "modules/ai/plan-shared.ts",
+      "names": [],
+      "to": [
+        "modules/ai/plan-shared.ts"
+      ],
+      "note": "The fork updates plan-shared to validate values before consuming them."
+    },
+    {
+      "from": "modules/ai/plan.ts",
+      "names": [],
+      "to": [
+        "modules/ai/plan.ts"
+      ],
+      "note": "The fork updates plan to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ai/plan.ts",
+      "names": [],
+      "to": [
+        "modules/ai/plan.ts"
+      ],
+      "note": "Import only the action helpers the server plan still uses after the schema was shared."
     }
   ]
 }

@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 
-const databaseNote = z.object({ pageId: z.string(), title: z.string(), included: z.number(), total: z.number() });
+export const databaseNote = z.object({ pageId: z.string(), title: z.string(), included: z.number(), total: z.number() });
 export type DatabaseNote = z.infer<typeof databaseNote>;
 
 // The writing assistant's answer carries the list in this header.
