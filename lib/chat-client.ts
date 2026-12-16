@@ -190,7 +190,8 @@ export function restoreTokens(text: string, tokens: readonly TokenPart[]): Token
 // A reference typed in the composer: how it reads there and its token.
 export type ComposerRef = { label: string; token: string };
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const WORD = /[\p{L}\p{N}_]/u;
+// (Combining marks too: a Devanagari vowel sign is inside a word, #1251.)
+const WORD = /[\p{L}\p{M}\p{N}_]/u;
 // The text for the server: every reference label (the longest first) as its
 // token, where it stands as a word of its own.
 export function toTokens(text: string, refs: readonly ComposerRef[]): string {

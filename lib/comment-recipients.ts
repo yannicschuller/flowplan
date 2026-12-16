@@ -91,11 +91,11 @@ export async function commentTextMentions(author: Identity, page: Page, body: st
   const text = body.toLocaleLowerCase();
   const found = new Set<string>();
   for (let at = text.indexOf("@"); at >= 0; at = text.indexOf("@", at + 1)) {
-    if (at > 0 && /[\p{L}\p{N}_.+-]/u.test(text[at - 1])) continue;
+    if (at > 0 && /[\p{L}\p{M}\p{N}_.+-]/u.test(text[at - 1])) continue;
     const rest = text.slice(at + 1);
     let best: { id: string; n: string } | null = null;
     for (const m of members)
-      if ((!best || m.n.length > best.n.length) && rest.startsWith(m.n) && !/^[\p{L}\p{N}_]/u.test(rest.slice(m.n.length)))
+      if ((!best || m.n.length > best.n.length) && rest.startsWith(m.n) && !/^[\p{L}\p{M}\p{N}_]/u.test(rest.slice(m.n.length)))
         best = m;
     if (best) found.add(best.id);
   }

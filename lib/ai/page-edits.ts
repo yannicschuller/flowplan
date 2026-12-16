@@ -166,7 +166,8 @@ export function parsePageEdits(answer: string): PageEdit[] {
 // ---- Word and line differences ----
 
 type Hunk = { oldFrom: number; oldTo: number; newFrom: number; newTo: number };
-const words = (text: string) => text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) || [];
+// (A combining mark belongs to its word: the vowel signs of Hindi, #1251.)
+const words = (text: string) => text.match(/\s+|[\p{L}\p{M}\p{N}_]+|[^\s\p{L}\p{M}\p{N}_]/gu) || [];
 const lines = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) || [];
 // Larger differences are not compared token by token: the changed middle
 // is replaced as a whole.

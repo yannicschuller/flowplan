@@ -40,7 +40,8 @@ function skipped(tr: Transaction) {
   );
 }
 
-const WORD = /[\p{L}\p{N}_]/u;
+// (Combining marks too: a Devanagari vowel sign is inside a word, #1251.)
+const WORD = /[\p{L}\p{M}\p{N}_]/u;
 // Text of a text block with one character per position (anything that is
 // not text – mentions, math, images – is U+FFFC, which no link crosses).
 function blockText(node: PMNode) {

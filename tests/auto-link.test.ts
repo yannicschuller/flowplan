@@ -128,6 +128,16 @@ test("typing a word boundary after a match links it; typing on inside the word d
   assert.equal(state.doc.textContent, "See ABC-12 and #42.");
 });
 
+test("a Hindi word is not linked while a vowel sign is typed after the match (#1251)", () => {
+  const hindi = compileRules([rule("कम", "https://x.example/{match}")]);
+  const start = () => {
+    const state = EditorState.create({ schema, doc: doc(p("बहुत ")), plugins: [autoLinkPlugin({ rules: () => hindi })] });
+    return state.apply(state.tr.setSelection(TextSelection.create(state.doc, state.doc.content.size - 1)));
+  };
+  assert.deepEqual(links(type(start(), "कमा ")), [], "कमा is another word");
+  assert.deepEqual(links(type(start(), "कम ")), [["कम", "https://x.example/%E0%A4%95%E0%A4%AE"]]);
+});
+
 test("a Markdown delimiter after a match waits: `ABC-1` can still become code", () => {
   let state = type(create(doc(p("Code: "))), "`ABC-1`");
   assert.deepEqual(links(state), []);
