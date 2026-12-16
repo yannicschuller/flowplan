@@ -178,7 +178,7 @@ test("Spanish is not offered but keeps its catalogue, es-ES dates and the Englis
   const { LOCALES, LANGUAGES, docsLanguage, isLocale, decimalComma } = await import("../modules/i18n/i18n");
   await offeredLocalesOnly(() => {
     assert.ok(!LOCALES.includes("es") && !isLocale("es"));
-    for (const header of ["es", "es-ES", "es-419", "es-MX", "es-AR,es;q=0.9,en;q=0.8", "es_CO"]) assert.equal(pickLocale(undefined, header), "ja", header);
+    for (const header of ["es", "es-ES", "es-419", "es-MX", "es-AR,es;q=0.9", "es_CO"]) assert.equal(pickLocale(undefined, header), "ja", header);
     assert.equal(pickLocale(undefined, "it-IT,es-US;q=0.9,en;q=0.5"), "en");
     assert.equal(pickLocale("es", "de-DE"), "ja");
   });
