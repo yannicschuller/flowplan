@@ -39,7 +39,7 @@ const { vaultZip } = await import("../tests/helpers/obsidian-vault");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "bench", "bench@example.test");
-const user = { id: uid, name: "bench", email: "bench@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const user = { id: uid, name: "bench", email: "bench@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 const target = async () => {
   const wid = await createWorkspace(uid, "Bench");
   return { wid, space: (await bootstrap(user, wid)).spaces[0].id };
@@ -56,7 +56,13 @@ const cpu = (start: NodeJS.CpuUsage) => {
   return (used.user + used.system) / 1000;
 };
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-const times = { parse: [] as number[], write: [] as number[], total: [] as number[], writeCpu: [] as number[], totalCpu: [] as number[] };
+const times = {
+  parse: Array<number>(),
+  write: Array<number>(),
+  total: Array<number>(),
+  writeCpu: Array<number>(),
+  totalCpu: Array<number>(),
+};
 for (let round = 0; round < ROUNDS; round++) {
   {
     const { wid, space } = await target();

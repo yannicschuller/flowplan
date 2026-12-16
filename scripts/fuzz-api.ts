@@ -27,7 +27,10 @@ const uploads = Number(option("uploads", "2000"));
 const forms = Number(option("forms", "1000"));
 const depth = Number(option("depth", "5000"));
 const only = option("only", "");
-const roles = option("roles", "editor,viewer,guest,outsider").split(",") as ("editor" | "viewer" | "guest" | "outsider")[];
+const roles = option("roles", "editor,viewer,guest,outsider").split(",").map((role) => {
+  if (role === "editor" || role === "viewer" || role === "guest" || role === "outsider") return role;
+  throw new Error(`Unknown role: ${role}`);
+});
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-fuzz-"));
 process.env.FLOWPLAN_DATA_DIR = dir;

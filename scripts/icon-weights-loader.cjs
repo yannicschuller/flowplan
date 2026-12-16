@@ -54,8 +54,7 @@ function stripWeights(source, keep) {
   return source.slice(0, open + 1) + kept.join(",") + source.slice(end);
 }
 
-module.exports = function iconWeightsLoader(source) {
+function iconWeightsLoader(source) {
   return stripWeights(source, WEIGHTS);
-};
-module.exports.stripWeights = stripWeights;
-module.exports.WEIGHTS = WEIGHTS;
+}
+module.exports = Object.assign(iconWeightsLoader, { stripWeights, WEIGHTS });

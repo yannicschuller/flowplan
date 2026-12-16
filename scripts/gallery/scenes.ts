@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Locator, Page } from "@playwright/test";
 import { SETTINGS_SECTIONS, settingsHash } from "../../modules/settings-kit/settings-sections";
 import type { Device, Scene, SceneContext } from "./types";
@@ -81,7 +82,7 @@ async function occlusionDeck(ctx: SceneContext, title: string) {
     generation,
     update: Buffer.from(htmlState(`<p>Map of the regions</p><img src="${url}" alt="Map with five regions" data-occlusion="${attr}">`)).toString("base64"),
   });
-  return { db, rowId: row.id as string };
+  return { db, rowId: z.string().parse(row.id) };
 }
 // A few cards rated over the last days, for the statistics and counts.
 async function studied(ctx: SceneContext, db: string) {
@@ -112,7 +113,7 @@ async function publishedDeck(ctx: SceneContext) {
     await ctx.command({ action: "row.create", pageId: db, cells: { title, back } });
   await ctx.command({ action: "page.publish", pageId: db, enabled: true });
   const { page } = await (await ctx.api.get(`/api/pages/${db}`)).json();
-  return page.public_token as string;
+  return z.string().parse(page.public_token);
 }
 // The Anki deck of the import tests (tests/helpers/anki.fixture.ts) with
 // English decks and notes: the same note types, cards, reviews and media.
@@ -328,7 +329,7 @@ async function planMeetings(ctx: SceneContext): Promise<string[]> {
   const list = async () => {
     const from = Date.now() - 86_400_000;
     const answer = await ctx.api.get(`/api/scheduling/meetings?workspace=${workspaceId}&from=${from}&to=${from + 28 * 86_400_000}`);
-    return ((await answer.json()).meetings ?? []) as { id: string; title: string; start: number }[];
+    return z.array(z.object({ id: z.string(), title: z.string(), start: z.number() })).parse(((await answer.json()).meetings ?? []));
   };
   const titles = ["Design review", "Sprint planning", "Weekly sync"];
   let meetings = await list();
@@ -493,8 +494,8 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha") as { id: string } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" })) as { id: string });
+      const known = z.object({ id: z.string() }).optional().parse(list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha"));
+      const channel = known ?? (z.object({ id: z.string() }).parse((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" }))));
       await ctx.open(`#chat/${channel.id}`);
       await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
       const dialog = page.getByRole("dialog");
@@ -785,7 +786,7 @@ const pages: Scene[] = [
       await page.keyboard.press("Escape");
       await filters.waitFor({ state: "detached" });
       // Without the focus ring Escape leaves on "Filters".
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.evaluate(() => ((document.activeElement instanceof HTMLElement ? document.activeElement : null))?.blur());
       await page.getByRole("group", { name: "Filters set" }).waitFor();
     },
   },
@@ -886,7 +887,7 @@ const pages: Scene[] = [
     covers: ["modules/documents/ui/library-create-dialog.tsx"],
     steps: async (page, ctx) => {
       const name = `Handbook ${ctx.variant.id}`;
-      const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name })).id as string;
+      const spaceId = z.string().parse((await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name })).id);
       await ctx.command({ action: "space.update", spaceId, name, private: false, library: true });
       await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, title: "Installation" });
       await ctx.open(`#library/${spaceId}`);
@@ -1055,8 +1056,8 @@ const pages: Scene[] = [
   // list, 2 + 2 + 1 in a narrower window, five in a wide one; the phone).
   ...[
     { id: "admin-monitoring-kpis", title: "Monitoring: key figures of a busy instance" },
-    { id: "admin-monitoring-kpis-narrow", title: "Monitoring: key figures, narrower window", viewport: { width: 1180, height: 800 }, devices: ["desktop"] as Device[] },
-    { id: "admin-monitoring-kpis-wide", title: "Monitoring: key figures, wide window", viewport: { width: 1920, height: 900 }, devices: ["desktop"] as Device[] },
+    { id: "admin-monitoring-kpis-narrow", title: "Monitoring: key figures, narrower window", viewport: { width: 1180, height: 800 }, devices: ["desktop"] satisfies Device[] },
+    { id: "admin-monitoring-kpis-wide", title: "Monitoring: key figures, wide window", viewport: { width: 1920, height: 900 }, devices: ["desktop"] satisfies Device[] },
   ].map(
     (s): Scene => ({
       ...s,
@@ -1343,7 +1344,7 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await Promise.allSettled([ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name: "Launch", color: "teal", icon: "icon:Rocket" })]);
       await Promise.allSettled([ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name: "Landing page", color: "purple" })]);
-      const listing = (await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()) as { tags: { id: string; name: string }[] };
+      const listing = z.object({ tags: z.array(z.object({ id: z.string(), name: z.string() })) }).parse((await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()));
       const launch = listing.tags.find((x) => x.name === "Launch")!;
       await editorWith(page, ctx, `<p>Plan for the <span data-tag="${launch.id}" class="tag-mention">#Launch</span> week.</p><p>Bravo</p>`);
       await caretAfter(page, "Bravo");
@@ -1360,7 +1361,7 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       const name = "Launch";
       await Promise.allSettled([ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name, color: "teal", icon: "icon:Rocket" })]);
-      const listing = (await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()) as { tags: { id: string; name: string }[] };
+      const listing = z.object({ tags: z.array(z.object({ id: z.string(), name: z.string() })) }).parse((await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()));
       const tag = listing.tags.find((x) => x.name === name)!;
       await ctx.open(`#tags/${tag.id}`);
       await button(page, "Colour and icon").click();
@@ -1543,7 +1544,7 @@ const editorScenes: Scene[] = [
         await page.locator(".inline-thread-link").waitFor();
       }
       // The page context has no `ctx`: pass where to scroll as an argument.
-      await page.locator(".inline-comment-panel").evaluate((el, block: ScrollLogicalPosition) => el.scrollIntoView({ block }), (ctx.phone ? "start" : "center") as ScrollLogicalPosition);
+      await page.locator(".inline-comment-panel").evaluate((el, block: ScrollLogicalPosition) => el.scrollIntoView({ block }), ctx.phone ? "start" as const : "center" as const);
     },
   },
   {
@@ -2317,7 +2318,7 @@ const databaseScenes: Scene[] = [
       const db = await studyDeck(ctx, "Spanish C1");
       await ctx.command({ action: "rows.import", pageId: db, rows: Array.from({ length: 150 }, (_, i) => ({ title: `palabra ${i + 1}`, back: `word ${i + 1}` })) });
       const { rows } = await (await ctx.api.get(`/api/pages/${db}`)).json();
-      const ids = (rows as { id: string; cells: { title: string } }[]).sort((a, b) => Number(a.cells.title.split(" ")[1]) - Number(b.cells.title.split(" ")[1])).map((r) => r.id);
+      const ids = (z.array(z.object({ id: z.string(), cells: z.object({ title: z.string() }) })).parse(rows)).sort((a, b) => Number(a.cells.title.split(" ")[1]) - Number(b.cells.title.split(" ")[1])).map((r) => r.id);
       const reviews = syntheticReviews(db, ids);
       for (let i = 0; i < reviews.length; i += 500) await ctx.command({ action: "study.reviews", reviews: reviews.slice(i, i + 500) });
       await ctx.open(`#page=${db}`);
@@ -3502,7 +3503,7 @@ const authScenes: Scene[] = [
 async function openGuestPage(page: Page, ctx: SceneContext) {
   const [id] = await seedMeetings(ctx);
   await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls", "guestlinks"] });
-  const link = (await ctx.command({ action: "scheduling.guestLink", meetingId: id, mode: "on" })) as { url: string };
+  const link = z.object({ url: z.string() }).parse((await ctx.command({ action: "scheduling.guestLink", meetingId: id, mode: "on" })));
   await ctx.open(new URL(link.url).pathname);
   await page.locator(".meet-join").waitFor();
 }

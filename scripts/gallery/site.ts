@@ -3,6 +3,8 @@
 // screenshot, and the "Changed" view's before/after pairs. The nightly site
 // (.github/workflows/gallery.yml) passes --webp --compare
 // https://gallery.flowplan.org; a local run gets thumbnails only.
+import { z } from "zod";
+import { errorText } from "../../modules/platform/error-message";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
@@ -15,7 +17,6 @@ import {
   type BeforeShot,
   type Change,
   type Changes,
-  type Manifest,
   type ManifestShot,
   type Pixels,
 } from "./compare";
@@ -113,7 +114,21 @@ export async function processShots(out: string, shots: Shot[], { webp }: { webp:
 }
 
 // The previous run: a site (https://…) or a local output directory.
-type Previous = { manifest: Manifest; read: (path: string) => Promise<Buffer> };
+const previousManifest = z.object({
+  format: z.literal(1),
+  generated: z.string(),
+  commit: z.string(),
+  commitShort: z.string(),
+  version: z.string(),
+  shots: z.array(z.looseObject({
+    scene: z.string(), group: z.string(), title: z.string(), path: z.string(), variant: z.string(),
+    file: z.string(), thumb: z.string(), hash: z.string(), error: z.string().optional(),
+    width: z.number(), height: z.number(), thumbWidth: z.number(), thumbHeight: z.number(),
+    ms: z.number(), pageErrors: z.array(z.string()),
+  })),
+});
+
+type Previous = { manifest: z.infer<typeof previousManifest>; read: (path: string) => Promise<Buffer> };
 
 const SAFE_PATH = /^(?:shots|thumbs|before)\/[a-z0-9-]+(?:\.thumb)?\.(?:webp|png)$/;
 
@@ -137,13 +152,13 @@ async function loadPrevious(source: string): Promise<Previous | { note: string }
       if (!response.ok) return { note: `The previous run's manifest could not be loaded (HTTP ${response.status}).` };
       text = await response.text();
     } else text = readFileSync(join(base, "manifest.json"), "utf8");
-    const manifest = JSON.parse(text) as Manifest;
-    if (manifest?.format !== 1 || !Array.isArray(manifest.shots))
+    const parsed = previousManifest.safeParse(JSON.parse(text));
+    if (!parsed.success)
       return { note: "The previous run's manifest has another format – nothing to compare with this time." };
-    return { manifest, read };
+    return { manifest: parsed.data, read };
   } catch (error) {
-    const cause = (error as { cause?: { code?: string } }).cause?.code;
-    return { note: `The previous run's manifest could not be loaded (${String((error as Error).message || error).slice(0, 160)}${cause ? `: ${cause}` : ""}).` };
+    const cause = z.object({ cause: z.object({ code: z.string() }) }).safeParse(error).data?.cause.code;
+    return { note: `The previous run's manifest could not be loaded (${String(errorText(error) || error).slice(0, 160)}${cause ? `: ${cause}` : ""}).` };
   }
 }
 
@@ -197,7 +212,7 @@ export async function compareWithPrevious(out: string, shots: ManifestShot[], so
       });
     } catch (error) {
       failed++;
-      console.warn(`Comparison of ${key(after)} failed: ${String((error as Error).message || error).slice(0, 200)}`);
+      console.warn(`Comparison of ${key(after)} failed: ${String(errorText(error) || error).slice(0, 200)}`);
     }
   });
   const removedKept: BeforeShot[] = [];
@@ -206,7 +221,7 @@ export async function compareWithPrevious(out: string, shots: ManifestShot[], so
       removedKept.push({ ...s, ...(await keep(s)), generated: prev.generated });
     } catch (error) {
       failed++;
-      console.warn(`Keeping the removed ${key(s)} failed: ${String((error as Error).message || error).slice(0, 200)}`);
+      console.warn(`Keeping the removed ${key(s)} failed: ${String(errorText(error) || error).slice(0, 200)}`);
     }
   });
   const order = new Map(prev.shots.map((s, i) => [key(s), i]));

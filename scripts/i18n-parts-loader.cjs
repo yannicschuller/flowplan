@@ -35,10 +35,10 @@ function injectParts(source, parts) {
   return `${source.slice(0, at)}${code.replace(/\n/g, " ")}${source.slice(at)}`;
 }
 
-module.exports = function i18nPartsLoader(source) {
+function i18nPartsLoader(source) {
   const root = this.rootContext || process.cwd();
   const file = relative(root, this.resourcePath).split(sep).join("/");
   if (typeof this.addDependency === "function") this.addDependency(join(root, PARTS_FILE));
   return injectParts(source, partsOf(root)[file]);
-};
-module.exports.injectParts = injectParts;
+}
+module.exports = Object.assign(i18nPartsLoader, { injectParts });

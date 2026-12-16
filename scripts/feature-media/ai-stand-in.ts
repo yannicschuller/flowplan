@@ -4,7 +4,6 @@
 // or model. The same protocol the browser specs' mock speaks
 // (tests/browser/ai-ask-panel.spec.ts).
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 
 export async function startDemoAi() {
   let pieces: string[] = ["OK"];
@@ -30,8 +29,10 @@ export async function startDemoAi() {
     });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", () => done()));
+  const address = server.address();
+  if (!address || !(address instanceof Object)) throw new Error("No TCP listener for demo AI");
   return {
-    base: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+    base: `http://127.0.0.1:${address.port}/v1`,
     answer: (next: string[]) => {
       pieces = next;
     },

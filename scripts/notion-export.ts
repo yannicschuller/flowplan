@@ -6,6 +6,7 @@
 // The Notion page must be shared with the integration (… → Connections).
 // Everything is created below it in a new page; the report (what was left
 // out or simplified, Flowplan id → Notion id) is written next to the archive.
+import { errorText } from "../modules/platform/error-message";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -36,7 +37,7 @@ let token: string;
 try {
   token = checkNotionToken(process.env.NOTION_TOKEN);
 } catch (error) {
-  usage(`NOTION_TOKEN: ${(error as Error).message}`);
+  usage(`NOTION_TOKEN: ${errorText(error)}`);
 }
 
 const zip = await readZip(readFileSync(archivePath));

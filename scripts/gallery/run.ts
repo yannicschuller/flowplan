@@ -11,6 +11,7 @@
 //                                           the nightly site (.github/workflows/gallery.yml)
 //
 // See CONTRIBUTING.md ("UI gallery") for all flags.
+import { errorMessage } from "../../modules/platform/error-message";
 import { request, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -60,8 +61,8 @@ function parseArgs(argv: string[]): Options {
     if (a === "--only") o.only.push(...value().split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
     else if (a === "--scene") o.scenes.push(...value().split(",").map((s) => s.trim()).filter(Boolean));
     else if (a === "--dist") o.dist = value();
-    else if (a === "--desktop" || a === "--phone") o.devices.push(a.slice(2) as Device);
-    else if (a === "--light" || a === "--dark") o.themes.push(a.slice(2) as Theme);
+    else if (a === "--desktop" || a === "--phone") o.devices.push(a === "--desktop" ? "desktop" : "phone");
+    else if (a === "--light" || a === "--dark") o.themes.push(a === "--light" ? "light" : "dark");
     else if (a === "--concurrency" || a === "-j") o.concurrency = Math.max(1, Number(value()) || 1);
     else if (a === "--out") o.out = value();
     else if (a === "--url" || a === "--dev") o.url = value().replace(/\/$/, "");
@@ -179,7 +180,7 @@ async function ensureBuild(force: boolean, distDir: string) {
 }
 
 function shortError(cause: unknown) {
-  const text = String((cause as Error)?.message || cause)
+  const text = String(errorMessage(cause) || cause)
     // eslint-disable-next-line no-control-regex
     .replace(/\u001b\[[0-9;]*m/g, "")
     .trim();
@@ -277,7 +278,7 @@ async function main() {
     const launch = async () => {
       const launched = await launchChromium({ env: { ...process.env, ...LANGUAGE.processEnv } });
       if (!launched.browser) throw new Error(`No Chromium starts: ${launched.error}. Run \`pnpm exec playwright install chromium\`.`);
-      return launched.browser as Browser;
+      return launched.browser;
     };
     browser = await launch();
     // A browser that crashed (out of memory, a killed process) is started

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { request, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
@@ -138,7 +139,7 @@ async function letterPdf(ctx: DemoContext) {
 async function upload(ctx: DemoContext, pageId: string, name: string, mimeType: string, buffer: Buffer) {
   const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
   if (!response.ok()) throw new Error(`upload: ${response.status()} ${await response.text()}`);
-  return (await response.json()).url as string;
+  return z.string().parse((await response.json()).url);
 }
 
 // A draw.io diagram's picture: a small flowchart in draw.io's own look.
@@ -250,7 +251,7 @@ async function raiseHand(other: Page, ctx: DemoContext) {
 // removes every one and its minutes page, so each recording starts alike.
 async function planMeeting(ctx: DemoContext, o: { title: string; start: string; duration: number; agenda?: string; members?: string[]; poll?: string[]; guestLink?: boolean }) {
   const m = await ctx.command({ action: "scheduling.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, timeZone: "Europe/Berlin", remindMin: 0, members: [], ...o });
-  return m.id as string;
+  return z.string().parse(m.id);
 }
 async function cancelMeetings(ctx: DemoContext) {
   const from = FIXED_TIME.getTime() - 7 * 86_400_000;
@@ -360,7 +361,8 @@ export const DEMOS: Demo[] = [
       await clickOn(page, tools.getByRole("radio", { name: ctx.tx("Textmarker", "Highlighter") }), { pause: 250 });
       const sheet = (await page.locator('.pdf-page-wrap[data-page="1"]').boundingBox())!;
       const k = sheet.width / 595;
-      const widths = ctx.state.widths as number[];
+      const widths = ctx.state.widths;
+      if (!widths) throw new Error("Missing PDF line widths");
       // The middle of line i's letters (baseline at 710 − 26 i, 13 pt).
       const lineY = (i: number) => sheet.y + (842 - (710 - i * 26) - 4.5) * k;
       const lineEnd = (i: number) => sheet.x + (60 + widths[i]) * k;
@@ -516,7 +518,7 @@ export const DEMOS: Demo[] = [
         [],
       );
       await ctx.command({ action: "form.update", pageId: id, enabled: true, internal: false, anonymous: true });
-      const token = (await readPage(ctx, id)).form?.token as string;
+      const token = z.string().parse((await readPage(ctx, id)).form?.token);
       await ctx.open(`/forms/${token}`);
       await page.locator("form").first().waitFor();
     },
@@ -769,7 +771,8 @@ export const DEMOS: Demo[] = [
       await ctx.settle();
     },
     play: async (page, ctx) => {
-      const others = ctx.state.others as Browsed[];
+      const others = ctx.state.others;
+      if (!others) throw new Error("Missing participants");
       await clickOn(page, button(page, ctx.tx("Anruf starten", "Start a call")), { pause: 500 });
       const panel = page.locator(".side-panel-call");
       // The device check: straight in (muted, camera off).
@@ -877,7 +880,8 @@ export const DEMOS: Demo[] = [
       await reveal(page, page.locator(".meeting-detail .mv-guest"), 70);
     },
     play: async (page, ctx) => {
-      const [guest] = ctx.state.others as Browsed[];
+      const guest = ctx.state.others?.[0];
+      if (!guest) throw new Error("Missing guest");
       const detail = page.locator(".meeting-detail");
       await glideTo(page, detail.locator(".mv-link-field"), { ms: 600 });
       await clickOn(page, button(detail.locator(".mv-guest"), ctx.tx("Kopieren", "Copy")), { pause: 300 });
@@ -993,12 +997,12 @@ export const DEMOS: Demo[] = [
       await reveal(page, page.locator(".page-content .ProseMirror > *").first(), 70);
     },
     play: async (page, ctx) => {
-      const id = ctx.state.pageId as string;
+      const id = z.string().parse(ctx.state.pageId);
       await clickOn(page, button(page, ctx.tx("Teilen", "Share")).first(), { pause: 600 });
       const dialog = page.getByRole("dialog").last();
       await clickOn(page, dialog.getByRole("tab", { name: "Web" }).or(button(dialog, "Web")).first(), { pause: 500 });
       await clickOn(page, dialog.getByRole("switch", { name: rx(ctx.tx("Im Web veröffentlichen", "Publish on the web")) }).or(dialog.getByLabel(rx(ctx.tx("Im Web veröffentlichen", "Publish on the web")))).first(), { pause: 900 });
-      const token = (await readPage(ctx, id)).page.public_token as string;
+      const token = z.string().parse((await readPage(ctx, id)).page.public_token);
       await page.goto(`${ctx.origin}/share/${token}`);
       await ctx.settle();
       await pause(page, 900);
@@ -1082,7 +1086,8 @@ export const DEMOS: Demo[] = [
       await page.getByLabel(rx(ctx.tx("Vorlage aus Datei importieren", "Import template from file"))).first().waitFor({ state: "attached" });
     },
     play: async (page, ctx) => {
-      const pkg = ctx.state.package as Buffer;
+      const pkg = ctx.state.package;
+      if (!pkg) throw new Error("Missing package");
       await glideTo(page, page.getByText(rx(ctx.tx("Vorlage aus Datei importieren", "Import template from file"))).first(), { ms: 500 });
       await pause(page, 300);
       await page.getByLabel(rx(ctx.tx("Vorlage aus Datei importieren", "Import template from file"))).first().setInputFiles({ name: ctx.tx("besprechungsnotiz.flowplan-template", "meeting-notes.flowplan-template"), mimeType: "application/zip", buffer: pkg });

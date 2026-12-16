@@ -85113,6 +85113,141 @@
         "src/server/share.ts"
       ],
       "note": "The fork updates share to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "scripts/bench-import.ts",
+      "names": [
+        "user",
+        "times"
+      ],
+      "to": [
+        "scripts/bench-import.ts"
+      ],
+      "note": "The fork updates bench-import to check declared types at their source."
+    },
+    {
+      "from": "scripts/feature-media/ai-stand-in.ts",
+      "names": [
+        "startDemoAi"
+      ],
+      "to": [
+        "scripts/feature-media/ai-stand-in.ts"
+      ],
+      "note": "The fork updates ai-stand-in to narrow DOM elements and event targets."
+    },
+    {
+      "from": "scripts/feature-media/demos.ts",
+      "names": [
+        "upload",
+        "planMeeting",
+        "DEMOS"
+      ],
+      "to": [
+        "scripts/feature-media/demos.ts"
+      ],
+      "note": "The fork updates demos to validate values before consuming them."
+    },
+    {
+      "from": "scripts/feature-media/run.ts",
+      "names": [
+        "parseArgs",
+        "main",
+        "recordOne"
+      ],
+      "to": [
+        "scripts/feature-media/run.ts"
+      ],
+      "note": "The fork updates run to validate values before consuming them."
+    },
+    {
+      "from": "scripts/fuzz-api.ts",
+      "names": [
+        "roles"
+      ],
+      "to": [
+        "scripts/fuzz-api.ts"
+      ],
+      "note": "The fork updates fuzz-api to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "scripts/gallery/run.ts",
+      "names": [
+        "parseArgs",
+        "shortError",
+        "main"
+      ],
+      "to": [
+        "scripts/gallery/run.ts"
+      ],
+      "note": "The fork updates run to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "occlusionDeck",
+        "publishedDeck",
+        "planMeetings",
+        "pages",
+        "editorScenes",
+        "databaseScenes",
+        "openGuestPage"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "The fork updates scenes to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "scripts/gallery/seed.ts",
+      "names": [
+        "seedGallery",
+        "seedTasks"
+      ],
+      "to": [
+        "scripts/gallery/seed.ts"
+      ],
+      "note": "The fork updates seed to validate values before consuming them."
+    },
+    {
+      "from": "scripts/gallery/site.ts",
+      "names": [
+        "previousManifest",
+        "Previous",
+        "loadPrevious",
+        "compareWithPrevious"
+      ],
+      "to": [
+        "scripts/gallery/site.ts"
+      ],
+      "note": "The fork updates site to validate values before consuming them."
+    },
+    {
+      "from": "scripts/i18n-parts-loader.cjs",
+      "names": [
+        "i18nPartsLoader"
+      ],
+      "to": [
+        "scripts/i18n-parts-loader.cjs"
+      ],
+      "note": "The fork updates i18n-parts-loader to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "scripts/icon-weights-loader.cjs",
+      "names": [
+        "iconWeightsLoader"
+      ],
+      "to": [
+        "scripts/icon-weights-loader.cjs"
+      ],
+      "note": "The fork updates icon-weights-loader to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "scripts/notion-export.ts",
+      "names": [],
+      "to": [
+        "scripts/notion-export.ts"
+      ],
+      "note": "The fork updates notion-export to use inferred types and checked values at the assertion sites."
     }
   ]
 }

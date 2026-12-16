@@ -16,6 +16,8 @@
 // Chromium (scripts/chromium.mjs). No network: everything the demos show
 // is made on the throwaway server, AI answers come from a local stand-in.
 // See CONTRIBUTING.md ("Feature media").
+import { z } from "zod";
+import { errorMessage } from "../../modules/platform/error-message";
 import { request, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -49,8 +51,15 @@ function parseArgs(argv: string[]): Options {
     };
     if (a === "--check") o.check = true;
     else if (a === "--only") o.only.push(...value().split(",").map((s) => s.trim()).filter(Boolean));
-    else if (a === "--lang") o.langs.push(...(value().split(",") as MediaLocale[]));
-    else if (a === "--theme") o.themes.push(...(value().split(",") as MediaTheme[]));
+    else if (a === "--lang") {
+      const langs = z.array(z.enum(MEDIA_LOCALES)).safeParse(value().split(","));
+      if (!langs.success) throw new Error(`--lang: one of ${MEDIA_LOCALES.join(", ")}`);
+      o.langs.push(...langs.data);
+    } else if (a === "--theme") {
+      const themes = z.array(z.enum(MEDIA_THEMES)).safeParse(value().split(","));
+      if (!themes.success) throw new Error("--theme: light or dark");
+      o.themes.push(...themes.data);
+    }
     else if (a === "--dist") o.dist = value();
     else if (a === "--review") o.review = value();
     else if (a === "--keep-frames") o.keepFrames = true;
@@ -62,8 +71,6 @@ function parseArgs(argv: string[]): Options {
   }
   if (!o.langs.length) o.langs = [...MEDIA_LOCALES];
   if (!o.themes.length) o.themes = [...MEDIA_THEMES];
-  for (const l of o.langs) if (!MEDIA_LOCALES.includes(l)) throw new Error(`--lang: one of ${MEDIA_LOCALES.join(", ")}`);
-  for (const t of o.themes) if (!MEDIA_THEMES.includes(t)) throw new Error(`--theme: light or dark`);
   for (const id of o.only) if (!DEMOS.some((d) => d.id === id)) throw new Error(`--only: no demo "${id}" (see --list)`);
   return o;
 }
@@ -137,7 +144,7 @@ async function main() {
         // the calls and guest-link demos join calls (no real devices).
         const launched = await launchChromium({ env: { ...process.env, ...L.env }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
         if (!launched.browser) throw new Error(`No Chromium starts: ${launched.error}`);
-        browser = launched.browser as Browser;
+        browser = launched.browser;
         for (const demo of demos)
           for (const theme of options.themes) {
             const label = `${demo.id} (${lang}, ${theme})`;
@@ -149,7 +156,7 @@ async function main() {
               console.log(`✓ ${label}: ${r.seconds.toFixed(1)} s, loop ${kb(r.video)}, still ${kb(r.still)} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
             } catch (e) {
               failed.push(label);
-              console.error(`✗ ${label}: ${String((e as Error)?.message || e).split("\n").slice(0, 3).join(" ")}`);
+              console.error(`✗ ${label}: ${String(errorMessage(e) || e).split("\n").slice(0, 3).join(" ")}`);
             }
           }
         await api.dispose();
@@ -283,7 +290,7 @@ async function recordOne(browser: Browser, demo: Demo, o: RecordOptions) {
     if (o.keepFrames) await Promise.allSettled([context.pages()[0]?.screenshot({ path: join(dir, "failed.png") })]);
     throw error;
   } finally {
-    if (demoCtx && demo.after) await demo.after(demoCtx).catch((e) => console.warn(`  after: ${String((e as Error)?.message || e).split("\n")[0]}`));
+    if (demoCtx && demo.after) await demo.after(demoCtx).catch((e) => console.warn(`  after: ${String(errorMessage(e) || e).split("\n")[0]}`));
     await Promise.allSettled([context.close()]);
     for (const id of created) await Promise.allSettled([o.command({ action: "page.delete", pageId: id })]);
     if (!o.keepFrames) rmSync(dir, { recursive: true, force: true });

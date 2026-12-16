@@ -40,7 +40,7 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
   // Expert ones – such as setting up end-to-end encryption.
   await Promise.allSettled([command({ action: "profile.settingsLevel", level: "expert" })]);
   const create = async (kind: string, title: string, extra: Record<string, JsonValue | undefined> = {}) =>
-    (await command({ action: "page.create", workspaceId, spaceId, kind, title, ...extra })).id as string;
+    z.string().parse((await command({ action: "page.create", workspaceId, spaceId, kind, title, ...extra })).id);
 
   const whiteboardId = await create("whiteboard", "Q3 retro");
   const journalId = await create("journal", "Diary");
@@ -51,7 +51,7 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
 
   const read = async (id: string) => (await api.get(`/api/pages/${id}`)).json();
   const db = await read(base.databaseId);
-  const rowId = db.rows?.[0]?.id as string;
+  const rowId = z.string().parse(db.rows?.[0]?.id);
   // A view of every layout next to table and board (each one on its own:
   // a layout the server refuses leaves out only itself).
   const views = [...db.database.views];
@@ -76,9 +76,9 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
   await seedTasks(api, command, { workspaceId, spaceId, parentId: sandboxId });
 
   await command({ action: "page.publish", pageId: base.documentId, enabled: true });
-  const publicDocToken = (await read(base.documentId)).page.public_token as string;
+  const publicDocToken = z.string().parse((await read(base.documentId)).page.public_token);
   await command({ action: "page.publish", pageId: base.databaseId, enabled: true });
-  const publicDbToken = (await read(base.databaseId)).page.public_token as string;
+  const publicDbToken = z.string().parse((await read(base.databaseId)).page.public_token);
   const { token: shareLinkToken } = await command({
     action: "share.create",
     pageId: base.documentId,
@@ -87,11 +87,11 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
     name: "Agency",
   });
   await command({ action: "form.update", pageId: base.databaseId, enabled: true, internal: false, anonymous: true });
-  const formToken = (await read(base.databaseId)).form?.token as string;
+  const formToken = z.string().parse((await read(base.databaseId)).form?.token);
 
   if (dataDir) {
     const boot = await (await api.get("/api/bootstrap")).json();
-    const rows = (await read(base.databaseId)).rows as { id: string; cells: Record<string, JsonValue | undefined> }[];
+    const rows = z.array(z.object({ id: z.string(), cells: z.record(z.string(), z.json()) })).parse((await read(base.databaseId)).rows);
     seedInboxNotifications(
       dataDir,
       {
@@ -139,9 +139,9 @@ async function seedTasks(
   command: ReturnType<typeof commandFor>,
   { workspaceId, spaceId, parentId }: { workspaceId: string; spaceId: string; parentId: string },
 ) {
-  const me = ((await (await api.get("/api/bootstrap")).json()).user?.id ?? "") as string;
+  const me = z.string().parse(((await (await api.get("/api/bootstrap")).json()).user?.id ?? ""));
   const create = async (kind: string, title: string) =>
-    (await command({ action: "page.create", workspaceId, spaceId, parentId, kind, title })).id as string;
+    z.string().parse((await command({ action: "page.create", workspaceId, spaceId, parentId, kind, title })).id);
   const plan = await create("document", "Weekly planning");
   const task = (text: string, due: string) => `<li data-type="taskItem" data-checked="false" data-due="${due}"><p>${text}</p></li>`;
   const html = `<ul data-type="taskList">${[
