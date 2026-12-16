@@ -64,7 +64,7 @@ export const SECTION_TABS = {
     section: "notifications",
     tabs: [
       { id: "what", anchors: ["kinds"] },
-      { id: "channels", anchors: ["notification-sound", "task-done-sound", "messengers", "weekly-digest", "push", "push-test", "freebusy"] },
+      { id: "channels", anchors: ["notification-sound", "task-done-sound", "messengers", "weekly-digest", "push", "desktop-notification-test", "push-test", "freebusy"] },
     ],
   }),
   // Einstellungen → Darstellung & Sprache (modules/settings/ui/user/appearance.tsx).

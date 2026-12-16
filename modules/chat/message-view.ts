@@ -1,5 +1,6 @@
-// ---- Reading ----
+import type { WebhookCard } from "./chat-webhook-format";
 
+// ---- Reading ----
 export type ChatMessageView = {
   id: string;
   channelId: string;
@@ -25,4 +26,7 @@ export type ChatMessageView = {
   // Imported from Slack (modules/chat/chat-slack-import.ts) by a writer without an
   // account here: their name there (author is null).
   importedAuthor?: string;
+  // Posted by an incoming webhook (#1234, modules/chat/chat-webhooks.ts; author is
+  // null): the name and emoji it showed, and Slack's attachments as cards.
+  webhook?: { name: string; icon: string | null; cards: WebhookCard[] };
 };

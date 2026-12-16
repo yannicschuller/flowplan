@@ -5,6 +5,7 @@
 import { all } from "@/modules/platform/db";
 import { chatAccess, chatRole, type ChatChannel, type ChatMessageRow } from "./chat-access";
 import { chatArchiveFiles } from "./chat-files";
+import { cardsPlainText, storedCards } from "./chat-webhook-format";
 import type { Identity } from "@/modules/shared/types";
 import { registerChatArchive, type ChatArchiveData } from "@/modules/import-export/archive-chat";
 
@@ -20,7 +21,7 @@ export async function chatArchive(user: Identity, workspaceId: string): Promise<
     const access = await chatAccess(user, channel);
     if (!access.read || access.encrypted) continue;
     const messages = await all<ChatMessageRow & { author: string | null }>(
-      "SELECT m.*,COALESCE(u.name,m.import_author) author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.seq",
+      "SELECT m.*,COALESCE(u.name,m.import_author,m.webhook_name) author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.seq",
       channel.id,
     );
     const files = await chatArchiveFiles(messages.map((m) => m.id));
@@ -35,7 +36,7 @@ export async function chatArchive(user: Identity, workspaceId: string): Promise<
       messages: messages.map((m) => ({
         id: m.id,
         author: m.author,
-        text: m.text,
+        text: m.webhook_cards ? [m.text, cardsPlainText(storedCards(m.webhook_cards))].filter(Boolean).join("\n\n") : m.text,
         threadId: m.thread_id,
         alsoChannel: !!m.also_channel,
         createdAt: new Date(Number(m.created_at)).toISOString(),

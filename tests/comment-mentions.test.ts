@@ -54,6 +54,13 @@ test("the parser finds full names and e-mail addresses after @, the longest name
   assert.deepEqual(await found("@Otto Outside"), []);
   // Guests see nobody of the workspace: their @ names nobody.
   assert.deepEqual(await commentTextMentions(guest, p, "@Anna"), []);
+  // A Hindi name ends at a word's end, not at a vowel sign (#1251):
+  // "@रामू" is somebody else than "@राम".
+  const ram = await user("राम", "ram@example.test");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, ram.id, "editor");
+  assert.deepEqual(await found("नमस्ते @राम, देखिए"), [ram.id]);
+  assert.deepEqual(await found("नमस्ते @रामू"), []);
+  await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, ram.id);
 });
 
 test("a page comment notifies the mentioned person once, as a mention, never the author", async () => {

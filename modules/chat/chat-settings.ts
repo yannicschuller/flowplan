@@ -27,6 +27,7 @@ import { asUser, CHAT_TEXTS, chatAccess, fail, spaceRow, uuid, readers, requireC
 import { readableText } from "./chat-refs";
 import { CHAT_LIMITS } from "./chat-client";
 import { canManageSpace } from "@/modules/workspaces/space-manage";
+import { cardsPlainText, storedCards } from "./chat-webhook-format";
 import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import { chatsChanged } from "@/modules/workspaces/workspace-live";
 import type { Identity, Space } from "@/modules/shared/types";
@@ -130,7 +131,7 @@ export async function exportChannel(user: Identity, channelId: Parameters<typeof
   // the attachments and reactions of up to EXPORT_MAX messages as one JSON list parameter
   const rows = (
     await all<ChatMessageRow & { author: string | null }>(
-      "SELECT m.*,COALESCE(u.name,m.import_author) author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL AND m.cipher IS NULL ORDER BY m.seq DESC LIMIT ?",
+      "SELECT m.*,COALESCE(u.name,m.import_author,m.webhook_name) author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL AND m.cipher IS NULL ORDER BY m.seq DESC LIMIT ?",
       channel.id,
       EXPORT_MAX + 1,
     )
@@ -157,7 +158,8 @@ export async function exportChannel(user: Identity, channelId: Parameters<typeof
       seq: Number(m.seq),
       author: m.author ?? null,
       authorId: m.author_id,
-      text: m.text ? await readableText(user, channel.workspace_id, m.text) : "",
+      // A webhook's cards (modules/chat/chat-webhook-format.ts) as plain text after it.
+      text: [m.text ? await readableText(user, channel.workspace_id, m.text) : "", cardsPlainText(storedCards(m.webhook_cards))].filter(Boolean).join("\n\n"),
       createdAt: iso(Number(m.created_at)),
       ...(!!m.edited_at && { editedAt: iso(Number(m.edited_at)) }),
       threadId: m.thread_id,

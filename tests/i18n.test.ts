@@ -41,7 +41,7 @@ test("US English: chosen for US browsers, English texts with US dates and Sunday
   assert.equal(short("en-US"), "11/6/2026");
   assert.equal(short("en"), "06/11/2026");
   assert.equal(weekStart("en-US"), "sunday");
-  for (const locale of ["de", "en", "fr", "zh", "ru", "es"] as const) assert.equal(weekStart(locale), "monday", locale);
+  for (const locale of ["de", "en", "fr", "zh", "ru", "es", "hi"] as const) assert.equal(weekStart(locale), "monday", locale);
 });
 
 test("server messages have an English version, with values kept", async () => {
@@ -193,6 +193,29 @@ test("Spanish is not offered but keeps its catalogue, es-ES dates and the Englis
   assert.equal(translate("es")("Anmelden", "Sign in"), "Iniciar sesión");
 });
 
+// Hindi: standard Hindi in Devanagari, polite "आप"; dates and numbers in
+// hi-IN (Indian digit grouping, decimal point).
+test("Hindi is offered: every Hindi browser gets it, hi-IN dates, the English docs", async () => {
+  const { LOCALES, LANGUAGES, docsLanguage, isLocale, decimalComma } = await import("../modules/i18n/i18n");
+  assert.ok(LOCALES.includes("hi") && isLocale("hi"));
+  assert.equal(LANGUAGES.hi.name, "हिन्दी");
+  assert.equal(LANGUAGES.hi.flag, "🇮🇳");
+  assert.equal(localeTag("hi"), "hi-IN");
+  assert.equal(textLocale("hi"), "hi");
+  assert.equal(docsLanguage("hi"), "en");
+  assert.ok(!decimalComma("hi"));
+  assert.equal((1234567.5).toLocaleString(localeTag("hi")), "12,34,567.5");
+  for (const header of ["hi", "hi-IN", "hi-in", "hi_IN", "hi-IN,hi;q=0.9,en;q=0.8", "en-US;q=0.5,hi;q=0.9"]) assert.equal(pickLocale(undefined, header), "hi", header);
+  assert.equal(pickLocale(undefined, "en-IN,en;q=0.9"), "en");
+  assert.equal(pickLocale("de", "hi-IN"), "de");
+  assert.equal(pickLocale("hi", "de-DE"), "hi");
+  const { SERVER_CATALOGS } = await import("../modules/i18n/i18n-catalogs-server");
+  assert.ok(SERVER_CATALOGS.includes("hi"));
+  // Export file names keep Devanagari vowel signs (marks, not letters).
+  const { exportName } = await import("../modules/shared/export-name");
+  assert.equal(exportName("बैठक की योजना"), "बैठक की योजना");
+});
+
 test("catalogues keep the placeholders of their texts (missing translations are only reported)", async () => {
   const { readdirSync, readFileSync } = await import("node:fs");
   const english = Object.keys(JSON.parse(readFileSync("locales/en.json", "utf8")));
@@ -279,4 +302,16 @@ test("an English word with two meanings gets a context and two translations", ()
   // Without a translation the English word shows, never the context.
   assert.equal(translate("fr")("Etwas", "Something new||context"), "Something new");
   assert.equal(translate("de")("Offen", "Open||status"), "Offen");
+});
+
+test("a pattern with more fixed text wins over one with more placeholders", async () => {
+  const { registerCatalog, translateCatalog } = await import("../modules/i18n/i18n-catalogs");
+  registerCatalog("x-order", {
+    "{0} {1} of {2}": "{0} {1} / {2}",
+    "{0} of {1}": "{1} : {0}",
+    "The beginning of #{0}.": "Début de #{0}.",
+  });
+  // "{0} {1} of {2}" has the longer regex but only "of" as fixed text.
+  assert.equal(translateCatalog("x-order", "The beginning of #launch."), "Début de #launch.");
+  assert.equal(translateCatalog("x-order", "Page 3 of 7"), "Page 3 / 7");
 });

@@ -50,8 +50,8 @@ function prepare(locale: string) {
   }
   // More fixed text first: it is the more specific pattern. Counting the
   // placeholders too would put "{0} {1} of {2}" before "Open preview of “{0}”"
-  // and garble the text.
-  patterns.sort((a, b) => b.fixed - a.fixed);
+  // and garble the text. Equal fixed text: the longer regex first.
+  patterns.sort((a, b) => b.fixed - a.fixed || b.regex.source.length - a.regex.source.length);
   entry = { patterns, cache: new Map() };
   compiled.set(locale, entry);
   return entry;

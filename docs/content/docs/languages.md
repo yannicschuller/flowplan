@@ -1,11 +1,11 @@
 ---
-keywords: Sprache, Übersetzung, Deutsch, Englisch, Französisch, Chinesisch, Russisch, Polnisch, Portugiesisch, Spanisch, Español, traditionelles Chinesisch, 繁體中文, zh-Hant, Taiwan, Hongkong, übersetzen helfen, translate.flowplan.org, Community, Uhrzeit, 24 Stunden, 12 Stunden, AM/PM
+keywords: Sprache, Übersetzung, Deutsch, Englisch, Französisch, Chinesisch, Russisch, Polnisch, Portugiesisch, Spanisch, Español, Hindi, हिन्दी, Indien, traditionelles Chinesisch, 繁體中文, zh-Hant, Taiwan, Hongkong, übersetzen helfen, translate.flowplan.org, Community, Uhrzeit, 24 Stunden, 12 Stunden, AM/PM
 new: beim-uebersetzen-helfen 2026-11-17
 ---
 
 # Sprachen und Übersetzungen
 
-Flowplan gibt es in {{facts.languages|word}} Sprachen: **Deutsch, Englisch, Spanisch** (Español), **Französisch, Polnisch** (Polski), **europäisches Portugiesisch** (Português), **vereinfachtes Chinesisch** (简体中文), **Russisch** (Русский) **und traditionelles Chinesisch** (繁體中文, [Übersetzung in Arbeit](#traditionelles-chinesisch)). Englisch gibt es zusätzlich als **English (US)**: dieselben Texte, aber Datumsangaben mit dem Monat zuerst und Wochen ab Sonntag. Weitere Sprachen lassen sich ohne Änderungen am Code der App hinzufügen – mit jedem Übersetzungswerkzeug, das JSON-Dateien versteht.
+Flowplan gibt es in {{facts.languages|word}} Sprachen: **Deutsch, Englisch, Spanisch** (Español), **Französisch, Hindi** (हिन्दी), **Polnisch** (Polski), **europäisches Portugiesisch** (Português), **vereinfachtes Chinesisch** (简体中文), **Russisch** (Русский) **und traditionelles Chinesisch** (繁體中文, [Übersetzung in Arbeit](#traditionelles-chinesisch)). Englisch gibt es zusätzlich als **English (US)**: dieselben Texte, aber Datumsangaben mit dem Monat zuerst und Wochen ab Sonntag. Weitere Sprachen lassen sich ohne Änderungen am Code der App hinzufügen – mit jedem Übersetzungswerkzeug, das JSON-Dateien versteht.
 
 > [!TIP]
 > Hilf mit, Flowplan in deine Sprache zu bringen: Auf [translate.flowplan.org](https://translate.flowplan.org) übersetzt du direkt im Browser, angemeldet mit GitHub – [so geht’s](#beim-uebersetzen-helfen).
@@ -18,7 +18,9 @@ Chinesische Browser für Taiwan, Hongkong oder Macau (`zh-TW`, `zh-HK`, `zh-MO`)
 
 Spanisch (Español) ist ein neutrales Spanisch für Spanien und Lateinamerika, mit „tú“. Jeder spanische Browser bekommt es, gleich für welche Region (`es`, `es-ES`, `es-MX`, `es-419` …). {since=0.15.0}
 
-Datum, Uhrzeit und Zahlen folgen der Sprache (Französisch: `fr-FR`, z. B. „15 oct. 2026“ und „2 400,5“; Chinesisch: `zh-CN`, z. B. „2026年10月15日“; Russisch: `ru-RU`, z. B. „15 окт. 2026 г.“ und „2 400,5“; Polnisch: `pl-PL`; Portugiesisch: `pt-PT`; Spanisch: `es-ES`, z. B. „15 oct 2026“ und „2400,5“ {since=0.15.0}). Beim Rechnen in Notizen gilt das Dezimalkomma auch für Französisch, Polnisch, Portugiesisch, Russisch und Spanisch. Kalender beginnen die Woche in English (US) am Sonntag, in allen anderen Sprachen am Montag – sofern die Ansicht keinen eigenen Wochenbeginn hat.
+Hindi (हिन्दी) ist Standard-Hindi in Devanagari, mit der höflichen Anrede „आप“. Jeder Browser auf Hindi bekommt es (`hi`, `hi-IN`); Browser auf indischem Englisch (`en-IN`) bleiben bei Englisch. {since=0.15.0}
+
+Datum, Uhrzeit und Zahlen folgen der Sprache (Französisch: `fr-FR`, z. B. „15 oct. 2026“ und „2 400,5“; Chinesisch: `zh-CN`, z. B. „2026年10月15日“; Russisch: `ru-RU`, z. B. „15 окт. 2026 г.“ und „2 400,5“; Polnisch: `pl-PL`; Portugiesisch: `pt-PT`; Spanisch: `es-ES`, z. B. „15 oct 2026“ und „2400,5“ {since=0.15.0}; Hindi: `hi-IN`, z. B. „15 अक्टू॰ 2026“ und „12,34,567.5“ mit indischer Zifferngruppierung {since=0.15.0}). Beim Rechnen in Notizen gilt das Dezimalkomma auch für Französisch, Polnisch, Portugiesisch, Russisch und Spanisch. Kalender beginnen die Woche in English (US) am Sonntag, in allen anderen Sprachen am Montag – sofern die Ansicht keinen eigenen Wochenbeginn hat.
 
 ### Uhrzeit: 24 oder 12 Stunden {since=0.14.0}
 

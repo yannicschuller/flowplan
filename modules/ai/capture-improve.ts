@@ -40,7 +40,7 @@ const input = z.object({
   pageId: z.uuid(),
   text: z.string().max(IMPROVE_LIMITS.text),
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
+  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "hi", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
   device: z.boolean().default(false),
   // The Mac's answer, to be checked.
   answer: z.string().max(IMPROVE_LIMITS.text * 2).optional(),

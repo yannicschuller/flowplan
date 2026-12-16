@@ -35,6 +35,18 @@ async function documentReady(page: Page) {
   await loaded(page);
 }
 
+// The shares of "Partner handbook" (Settings → Freigaben, #1232), made once.
+async function sharingExample(ctx: SceneContext) {
+  const title = "Partner handbook";
+  const listed = (await (await ctx.api.get("/api/sharing")).json()) as { rows?: { title: string }[] };
+  if (listed.rows?.some((r) => r.title === title)) return;
+  const pageId = await ctx.fixture({ title });
+  const day = 86_400_000;
+  await ctx.command({ action: "share.create", pageId, name: "Agency", role: "editor", password: "gallery-example-password" });
+  await ctx.command({ action: "share.create", pageId, name: "Review until spring", role: "viewer", expiresAt: Math.max(Date.UTC(2027, 3, 30), Date.now() + 30 * day) });
+  await ctx.command({ action: "page.share", pageId, email: "partner@example.test", role: "viewer" });
+}
+
 // A flashcard deck of its own (Front/Back) with a study view.
 async function studyDeck(ctx: SceneContext, title: string, settings: Record<string, JsonValue | undefined> = {}) {
   const db = await ctx.fixture({ kind: "database", title });
@@ -579,6 +591,64 @@ const pages: Scene[] = [
       await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
+    },
+  },
+  // Incoming webhooks (#1234, modules/chat/chat-webhooks.ts): the channel settings'
+  // "Webhooks" section with one webhook in the list.
+  {
+    id: "chat-channel-webhooks",
+    group: "Dialogs",
+    title: "Chat – channel settings (incoming webhooks)",
+    covers: ["modules/chat/ui/channel-settings.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const known = list.channels.find((c: { name: string | null }) => c.name === "monitoring") as { id: string } | undefined;
+      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "monitoring", topic: "Alarme und Deployments" })) as { id: string });
+      const hooks = await (await ctx.api.get(`/api/chat/webhooks?channel=${channel.id}`)).json();
+      if (!hooks.webhooks.length) await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" });
+      await ctx.open(`#chat/${channel.id}`);
+      await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("tab", { name: /Webhooks/ }).click();
+    },
+  },
+  // A webhook's message in the channel: name, badge, text and a card with
+  // a coloured stripe and fields (Slack's attachments).
+  {
+    id: "chat-webhook-message",
+    group: "Pages",
+    title: "Chat – a message of an incoming webhook",
+    covers: ["modules/chat/ui/chat-message.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const known = list.channels.find((c: { name: string | null }) => c.name === "alarme") as { id: string; lastSeq: number } | undefined;
+      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "alarme" })) as { id: string; lastSeq?: number });
+      if (!channel.lastSeq) {
+        const made = (await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" })) as { url: string };
+        const token = made.url.split("/").pop();
+        await ctx.api.post(`/api/chat/webhooks/${token}`, {
+          headers: { "Content-Type": "application/json" },
+          data: {
+            text: "*Deploy* von `web` fertig: <https://ci.example.org/runs/42|Lauf 42> :white_check_mark:",
+            attachments: [
+              {
+                color: "danger",
+                title: "[FIRING:1] Festplatte fast voll",
+                title_link: "https://alerts.example.org/",
+                text: "Auf `db-1` sind nur noch 3 % frei.",
+                fields: [
+                  { title: "Schwere", value: "critical", short: true },
+                  { title: "Instanz", value: "db-1:9100", short: true },
+                ],
+                footer: "Prometheus",
+              },
+            ],
+          },
+        });
+      }
+      await ctx.open(`#chat/${channel.id}`);
     },
   },
   // A channel's call (#952): the card below the header's call button.
@@ -1379,6 +1449,19 @@ const editorScenes: Scene[] = [
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
       await page.locator(".text-menu, [role=toolbar]").first().waitFor();
+    },
+  },
+  {
+    id: "text-menu-context",
+    group: "Documents & editor",
+    title: "Text menu on right click (cut, copy, paste)",
+    devices: ["desktop"],
+    covers: ["modules/documents/ui/text-menu.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await selectText(page, "We ship the new version in the autumn.");
+      await editor(page).getByText("We ship the new version in the autumn.", { exact: true }).first().click({ button: "right" });
+      await page.locator(".text-menu.context").getByRole("group", { name: "Clipboard" }).waitFor();
     },
   },
   {
@@ -2256,6 +2339,31 @@ const databaseScenes: Scene[] = [
       await record.waitFor();
       await record.locator(".record-comment-kind").waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
+  // Settings → Freigaben (#1232): the seeded publications, link and form,
+  // plus a page with a protected edit link, a viewer link with an end date
+  // and an open invitation – seeded once, every variant reuses it.
+  {
+    id: "sharing-overview",
+    group: "Settings",
+    title: "Sharing – everything you shared",
+    covers: ["modules/settings/ui/user/sharing.tsx", "app/settings-sharing.css"],
+    steps: async (page, ctx) => {
+      await sharingExample(ctx);
+      await ctx.open("#settings/sharing");
+      await page.locator(".sharing-row").first().waitFor();
+    },
+  },
+  {
+    id: "sharing-overview-all",
+    group: "Settings",
+    title: "Sharing – everyone's (administrators)",
+    covers: ["modules/settings/ui/user/sharing.tsx"],
+    steps: async (page, ctx) => {
+      await sharingExample(ctx);
+      await ctx.open("#settings/sharing/all");
+      await page.locator(".sharing-row").first().waitFor();
     },
   },
   {

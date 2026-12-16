@@ -76,6 +76,29 @@ export async function manageShareLink(
   // A journal with a PIN is never shared by link (setting the PIN revoked
   // its links, modules/journal/journal-extras.ts).
   if (await inPinJournal(root)) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
+  // The right of an existing link (#1232, Settings → Freigaben): checked as
+  // for a new link with that right – the comments module for "commenter",
+  // who may share publicly, and an editing role on every page it opens.
+  if (input.action === "share.role") {
+    const token = z.string().uuid().parse(input.token);
+    const role = z.enum(["viewer", "commenter", "editor"]).parse(input.role);
+    if (!(await one("SELECT 1 FROM share_links WHERE token=? AND root_id=? AND call_id IS NULL", token, pageId)))
+      throw new HttpError(404, "Link nicht gefunden.");
+    if (role === "commenter") await requireModule("comments");
+    await assertMayPublish(user, root.workspace_id);
+    const locked = await lockedPageIds(user, root.workspace_id);
+    for (const page of await all<{ id: string }>(
+      "SELECT s.page_id id FROM share_link_pages s JOIN pages p ON p.id=s.page_id WHERE s.token=? AND p.deleted_at IS NULL",
+      token,
+    )) {
+      await requirePage(user, page.id, true);
+      if (locked.has(page.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
+    }
+    await run("UPDATE share_links SET role=? WHERE token=?", role, token);
+    // Visitors on the link pick up the new right.
+    await dropLiveProjections([token]);
+    return { ok: true };
+  }
   const protection = protectionChanges({ password: input.password, expiresAt: input.expiresAt });
   const role = z.enum(["viewer", "commenter", "editor"]).parse(input.role);
   // "Lesen und kommentieren" only while comments are on (#794).

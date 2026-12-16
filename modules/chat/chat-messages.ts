@@ -73,6 +73,7 @@ import { callToAnnounce, ringForAnnouncement } from "./chat-calls";
 import { chatFileAttachable, purgeChatFilesOfMessages } from "./chat-files";
 import { noteActive } from "./chat-presence";
 import { stopTypingIn } from "./chat-typing";
+import { storedCards, type WebhookCard } from "./chat-webhook-format";
 import type { Identity, Page } from "@/modules/shared/types";
 
 // ---- Messages ----
@@ -284,6 +285,41 @@ export async function sendMessage(user: Identity, input: Parameters<typeof sendI
   return { message: await messageView(user, channel, access, message) };
 }
 
+// A message of an incoming webhook (#1234, modules/chat/chat-webhooks.ts): no
+// author – the webhook's name and emoji instead –, no mentions (its text is
+// neutralised, modules/chat/chat-webhook-format.ts) and none of the channel's rules
+// for people (a channel admin made the webhook; its own rate limit holds).
+// It notifies who wants every message of the channel, as any message does.
+export async function postWebhookMessage(
+  channel: ChatChannel,
+  post: { webhookId: string; name: string; icon: string | null; text: string; cards: WebhookCard[]; summary: string },
+  now = Date.now(),
+) {
+  await run("UPDATE chat_channels SET last_seq=last_seq+1,last_message_at=? WHERE id=?", now, channel.id);
+  const seq = Number((await one<{ last_seq: number }>("SELECT last_seq FROM chat_channels WHERE id=?", channel.id))!.last_seq);
+  const messageId = id();
+  await run(
+    "INSERT INTO chat_messages(id,channel_id,seq,author_id,thread_id,also_channel,text,cipher,mentions,created_at,webhook_id,webhook_name,webhook_icon,webhook_cards) VALUES(?,?,?,NULL,NULL,0,?,NULL,NULL,?,?,?,?,?)",
+    messageId,
+    channel.id,
+    seq,
+    post.text,
+    now,
+    post.webhookId,
+    post.name,
+    post.icon,
+    post.cards.length ? JSON.stringify(post.cards) : null,
+  );
+  await (await import("@/modules/admin/comms-stats")).noteChatMessage(channel.last_message_at, now).catch((error) => {
+    // The count only feeds the monitoring: the message is stored all the same.
+    console.error("Chat message count failed", { channelId: channel.id, error });
+  });
+  const message = (await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=?", messageId))!;
+  await notifyMessage({ id: "", name: post.name } as Identity, channel, message, { people: [], channel: false }, { excerpt: post.summary });
+  chatsChanged([channel.id]);
+  return messageId;
+}
+
 // Own messages stay editable for good; an edit notifies only who it newly
 // mentions.
 const editMessageInput = z.object({ messageId: uuid, ...content });
@@ -317,7 +353,8 @@ export async function deleteMessage(user: Identity, input: Parameters<typeof del
   const { message, channel, access } = await requireMessage(user, b.messageId);
   if (message.deleted_at) return { ok: true };
   const own = message.author_id === user.id && user.apiScope !== "read";
-  if (!own && !access.admin) fail(403, CHAT_TEXTS.noDelete);
+  // A webhook's message (modules/chat/chat-webhooks.ts): also channel admins, who manage the webhooks.
+  if (!own && !access.admin && !(message.webhook_id && access.channelAdmin)) fail(403, CHAT_TEXTS.noDelete);
   // Files uploaded into the conversation go with their message (modules/chat/chat-files.ts).
   await purgeChatFilesOfMessages([message.id]);
   await orm.update(chatMessagesTable).set({ text: null, cipher: null, mentions: null, deleted_at: Date.now() }).where(eq(chatMessagesTable.id, message.id));
@@ -484,9 +521,9 @@ async function notifyMessage(
   channel: ChatChannel,
   message: ChatMessageRow,
   mentions: { people: string[]; channel: boolean },
-  options: { parent?: ChatMessageRow; edit?: boolean; call?: boolean },
+  options: { parent?: ChatMessageRow; edit?: boolean; call?: boolean; excerpt?: string },
 ) {
-  const excerpt = message.text ? await plainExcerpt(message.text) : null;
+  const excerpt = options.excerpt !== undefined ? notificationExcerpt(options.excerpt) : message.text ? await plainExcerpt(message.text) : null;
   const label = await channelLabel(channel);
   // End-to-end encrypted: the notification says no more than that there is
   // a new message (no channel, no thread, no text).
@@ -611,9 +648,10 @@ export async function messageViews(user: Identity, channel: ChatChannel, access:
         .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}`, ...(clips.has(f.id) && { clip: true as const }) })),
       links: shownLinks,
       mayEdit: mine && !m.deleted_at && access.post,
-      mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin),
+      mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin || (!!m.webhook_id && access.channelAdmin)),
       ...(!!m.call_id && !m.deleted_at && { callId: m.call_id }),
       ...(!m.author_id && !!m.import_author && { importedAuthor: m.import_author }),
+      ...(!!m.webhook_name && { webhook: { name: m.webhook_name, icon: m.webhook_icon ?? null, cards: m.deleted_at ? [] : storedCards(m.webhook_cards) } }),
     });
   }
   return out;

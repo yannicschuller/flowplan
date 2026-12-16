@@ -13,7 +13,10 @@
 // the toolbar has all of it), calculating a selected
 // expression (insert or copy the result), a comment, copying. "Umwandeln in" changes the type
 // of the line (text, heading, list, quote, code) and keeps its text; it is
-// offered on right-click, so the menu over a selection stays small. In the
+// offered on right-click, so the menu over a selection stays small. The
+// right click (with a mouse – a long press has the system's own bar) also
+// has cut, copy and paste as small icons (modules/ui/text-menu-clipboard.ts): the
+// editor's own clipboard handling, as with the keys. In the
 // desktop app a right click on a misspelled word adds the spell checker's
 // suggestions at the top (the app's own menu does not appear over this one).
 import { z } from "zod";
@@ -32,6 +35,8 @@ import type { Editor } from "@tiptap/react";
 import {
   CalendarBlank,
   ChatCircle,
+  ClipboardText,
+  Scissors,
   Code,
   Copy,
   ChartLine,
@@ -101,6 +106,7 @@ import type { MathAction } from "@/modules/math/math-solve";
 import { showToast } from "@/modules/ui/ui/toast";
 import { safeCollisionPadding, safeInsets } from "@/modules/ui/ui/safe-area";
 import { textMenuMarks, textMenuSide, touchMenuTop, type MenuRect } from "@/modules/documents/text-menu-placement";
+import { cutOrCopy, emptyContent, pasteContent, pasteSource, readClipboard, type ClipboardCommand } from "@/modules/ui/text-menu-clipboard";
 import { toolbarLayout } from "@/modules/documents/toolbar-layout-client";
 import { followScroll, inView, keepInside, stopFollowing } from "@/modules/ui/scroll-follow";
 
@@ -307,8 +313,11 @@ export function TextMenu({
     // Only for presses that began in the text: a click elsewhere (a dialog
     // button that hands the focus back, a block handle) selects no text.
     let pressedInEditor = false;
+    // Only the main button: a right click opens the context menu. On Linux and
+    // macOS its contextmenu event comes on mousedown, so the mouseup after it
+    // would otherwise replace that menu with the selection's.
     const onMouseDown = (event: MouseEvent) => {
-      pressedInEditor = inEditor(event);
+      pressedInEditor = event.button === 0 && inEditor(event);
     };
     // Not for clicks in the menu itself (it closes after an action).
     const onMouseUp = (event: MouseEvent) => {
@@ -761,6 +770,60 @@ export function TextMenu({
       </button>
     </div>
   );
+  // Cut, copy and paste on right click: small icons like the formatting
+  // above, the keys in their tooltips. Cut and copy run the browser's own
+  // command on the editor (its copy handler: marks and blocks as with the
+  // keys); paste goes through the desktop app or the clipboard API into the
+  // editor's paste handling. Without either (an insecure page, an old
+  // browser) "Einfügen" stays disabled and names the keys.
+  const clipboardRow = place.mode === "context" && !place.touch;
+  const pasteFrom = clipboardRow ? pasteSource(desktopApp()?.edit, typeof navigator === "undefined" ? undefined : navigator.clipboard) : null;
+  const pasteKeys = keyHints.keys("Mod+V");
+  const pasteByKeys = pasteKeys ? t(`Mit ${pasteKeys} einfügen`, `Paste with ${pasteKeys}`) : t("Mit der Tastatur einfügen", "Paste with the keyboard");
+  const clip = (command: ClipboardCommand) => {
+    close();
+    void cutOrCopy(command, (c) => document.execCommand(c), desktopApp()?.edit).then((done) => {
+      if (!done)
+        showToast({
+          text: command === "cut" ? t("Ausschneiden nicht möglich.", "Cutting failed.") : t("Kopieren nicht möglich.", "Copying failed."),
+          tone: "error",
+        });
+    });
+  };
+  const paste = async () => {
+    close();
+    const failed = () => showToast({ text: t(`Einfügen nicht möglich. ${pasteByKeys}.`, `Pasting failed. ${pasteByKeys}.`), tone: "error" });
+    editor.view.focus();
+    const desktop = desktopApp()?.edit;
+    if (pasteFrom === "desktop" && desktop?.paste) {
+      if (!(await desktop.paste().catch(() => false))) failed();
+      return;
+    }
+    try {
+      const content = await readClipboard(navigator.clipboard);
+      if (editor.isDestroyed) return;
+      if (emptyContent(content)) return;
+      editor.view.focus();
+      if (!pasteContent(editor.view, content)) failed();
+    } catch {
+      failed();
+    }
+  };
+  const clipButton = (label: string, combo: string, icon: React.ReactNode, disabled: boolean, action: () => void, hint?: string) => (
+    <button
+      type="button"
+      role="menuitem"
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+      title={hint ?? label + keyHints.suffix(combo)}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        if (!disabled) action();
+      }}
+    >
+      {icon}
+    </button>
+  );
   return (
     <div
       ref={menu}
@@ -1032,6 +1095,13 @@ export function TextMenu({
           })}
         </div>
       )}
+      {clipboardRow && (
+        <div className="text-menu-format text-menu-turn text-menu-clipboard" role="group" aria-label={t("Zwischenablage", "Clipboard")}>
+          {clipButton(t("Ausschneiden", "Cut"), "Mod+X", <Scissors size={16} />, empty || !editable, () => clip("cut"))}
+          {clipButton(t("Kopieren", "Copy"), "Mod+C", <Copy size={16} />, empty, () => clip("copy"))}
+          {clipButton(t("Einfügen", "Paste"), "Mod+V", <ClipboardText size={16} />, !editable || !pasteFrom, () => void paste(), editable && !pasteFrom ? pasteByKeys : undefined)}
+        </div>
+      )}
       {editable && latex && (
         <div className="text-menu-calc display-grid gap-fixed-1 p-[theme(--spacing-fixed-4)_0] basis-full" role="group" aria-label={t("Formeln", "Formulas")}>
           <button
@@ -1174,7 +1244,7 @@ export function TextMenu({
             <Note size={15} /> <span className={compact ? "sr-only" : undefined}>{t("Fußnote", "Footnote")}</span>
           </button>
         )}
-        {!empty && (
+        {!empty && !clipboardRow && (
           <button
             type="button"
             role="menuitem"

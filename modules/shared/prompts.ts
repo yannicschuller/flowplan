@@ -9,10 +9,10 @@
 // preamble ("Hier ist …").
 import type { AiRunInput, PromptLink } from "./ai-run-types";
 
-export type AiLocale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "ja";
+export type AiLocale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "hi" | "ja";
 // Languages the answers are written in (a superset of the interface's: any
 // WRITE_LANGUAGES entry may be the language of the text being worked on).
-export type TextLanguage = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "ja";
+export type TextLanguage = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "hi" | "ja";
 
 // i18n-table: 2 4 – [id, German, English, German hint, English hint]
 export const WRITE_ACTIONS = [
@@ -51,6 +51,7 @@ export const WRITE_LANGUAGES = [
   ["en", "Englisch", "English"],
   ["fr", "Französisch", "French"],
   ["es", "Spanisch", "Spanish"],
+  ["hi", "Hindi", "Hindi"],
   ["it", "Italienisch", "Italian"],
   ["nl", "Niederländisch", "Dutch"],
   ["pl", "Polnisch", "Polish"],
@@ -78,7 +79,7 @@ const STOPWORDS = {
 // Characters only Chinese writes: simplified forms whose Japanese form
 // differs (们, 说 for 説, 发 for 発 …), traditional 們 這, and particles (吗 呢 吧).
 const CHINESE_ONLY = /[们們这這说个么麼发请读关应该样东车见实现进过开对头为时题问还吗呢吧嗎馈欢]/gu;
-// "de", "en", "fr", "pl", "pt", "es", "ja", "zh" or "ru" when the text clearly is in that language, else
+// "de", "en", "fr", "pl", "pt", "es", "ja", "zh", "ru" or "hi" when the text clearly is in that language, else
 // null (too short, mixed or another language: the model then keeps the text's
 // language by itself). With the Japanese interface (locale "ja") kanji
 // without kana stay ambiguous: a Japanese headline has none either.
@@ -101,6 +102,10 @@ export function guessLanguage(text: string, locale?: string): TextLanguage | nul
   // Mostly Cyrillic and none of the letters only Ukrainian has (і ї є ґ).
   const cyrillic = (text.match(/[\u0400-\u04ff]/g) || []).length;
   if (cyrillic >= 10 && cyrillic / letters > 0.5) return /[іїєґ]/i.test(text) ? null : "ru";
+  // Mostly Devanagari letters (vowel signs are marks, not letters) and no ळ,
+  // which Marathi uses often and Hindi hardly ever.
+  const devanagari = (text.match(/[\u0900-\u097f]/g) || []).filter((c) => /\p{L}/u.test(c)).length;
+  if (devanagari >= 10 && devanagari / letters > 0.5) return text.includes("ळ") ? null : "hi";
   const score = { de: 0, en: 0, fr: 0, pl: 0, pt: 0, es: 0 };
   for (const word of words.slice(0, 600))
     for (const lang of ["de", "en", "fr", "pl", "pt", "es"] as const) if (STOPWORDS[lang].has(word)) score[lang]++;
@@ -122,6 +127,7 @@ export function defaultTranslateTarget(text: string, locale: AiLocale): WriteLan
   if (locale === "pl") return lang === "pl" ? "en" : "pl";
   if (locale === "pt") return lang === "pt" ? "en" : "pt";
   if (locale === "es") return lang === "es" ? "en" : "es";
+  if (locale === "hi") return lang === "hi" ? "en" : "hi";
   return lang === "de" ? "en" : "de";
 }
 
@@ -309,6 +315,7 @@ export const SUMMARY_HEADINGS = {
   zh: { summary: "总结", points: "要点", tasks: "待办事项", none: "无" },
   ru: { summary: "Краткое содержание", points: "Ключевые моменты", tasks: "Открытые задачи", none: "Нет" },
   es: { summary: "Resumen", points: "Puntos clave", tasks: "Tareas pendientes", none: "Ninguna" },
+  hi: { summary: "सारांश", points: "मुख्य बिंदु", tasks: "खुले कार्य", none: "कोई नहीं" },
   ja: { summary: "要約", points: "要点", tasks: "未完了のタスク", none: "なし" },
 } satisfies Record<TextLanguage, { summary: string; points: string; tasks: string; none: string }>;
 
@@ -397,6 +404,7 @@ export const JOURNAL_SUMMARY_HEADINGS = {
   zh: { highlights: "亮点与成就", overview: "时间线概览", open: "待办与后续", none: "无" },
   ru: { highlights: "Главное и достижения", overview: "Хронологический обзор", open: "Открытые вопросы и дальнейшие шаги", none: "Нет" },
   es: { highlights: "Momentos destacados y logros", overview: "Resumen cronológico", open: "Puntos abiertos y próximos pasos", none: "Ninguno" },
+  hi: { highlights: "मुख्य अंश और उपलब्धियाँ", overview: "समयानुसार अवलोकन", open: "खुले मुद्दे और आगे के कदम", none: "कोई नहीं" },
   ja: { highlights: "ハイライトと成果", overview: "時系列の概要", open: "未完了の項目と次のステップ", none: "なし" },
 } satisfies Record<TextLanguage, { highlights: string; overview: string; open: string; none: string }>;
 

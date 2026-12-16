@@ -68,13 +68,13 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
     const channelId = createdResult(await command({ action: "chat.channel.create", spaceId: space.id, name: "projekt" })).id;
     createdResult(await command({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Projektplan" }));
 
-    // Olga: the dialog with its five sections.
+    // Olga (channel admin): the dialog with its six sections, Webhooks last (#1234).
     await enter(o.page, /^projekt/);
     await o.page.getByRole("button", { name: "Einstellungen der Unterhaltung" }).click({ timeout: 60_000 });
     const dialog = o.page.getByRole("dialog", { name: /Kanaleinstellungen/ });
     await expect(dialog).toBeVisible();
     const tabs = dialog.getByRole("tab");
-    await expect(tabs).toHaveText(["Allgemein", "Mitglieder", "Rechte", "Benachrichtigungen", "Verlauf"]);
+    await expect(tabs).toHaveText(["Allgemein", "Mitglieder", "Rechte", "Benachrichtigungen", "Verlauf", "Webhooks"]);
     // Renaming: the footer appears only with a change.
     await expect(dialog.getByRole("button", { name: "Speichern" })).toHaveCount(0);
     await dialog.getByLabel("Name", { exact: true }).fill("projekt-alpha");

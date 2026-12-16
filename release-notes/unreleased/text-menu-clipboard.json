@@ -1,0 +1,5 @@
+{
+  "section": "improvements",
+  "de": "Rechtsklick im Text: Das Textmenü hat jetzt Ausschneiden, Kopieren und Einfügen als kleine Symbole, mit Formatierung wie über die Tastatur. In der Desktop-App (ab 1.5.1) fügt Einfügen direkt ein, im Browser nach seiner Erlaubnis für die Zwischenablage.",
+  "en": "Right-click in text: the text menu now has cut, copy and paste as small icons, keeping the formatting like the keyboard does. In the desktop app (1.5.1 and newer) paste inserts directly, in a browser once it allows reading the clipboard."
+}

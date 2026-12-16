@@ -44878,6 +44878,26 @@
       "note": "Handle rejected retention changes through runSettingsAction."
     },
     {
+      "from": "modules/chat/ui/channel-settings.tsx",
+      "names": [
+        "WebhooksSection"
+      ],
+      "to": [
+        "modules/chat/ui/channel-settings.tsx"
+      ],
+      "note": "Upstream merge ae7c54eb: the webhook list loads through useAbortableTask with the request's AbortSignal instead of a useEffect (the fork's dialog has no useEffect), and the last use shows with displayDateTime like the rest of the fork's dates instead of formatDateTime(LOCALE_TAG, clockOptions)."
+    },
+    {
+      "from": "modules/notifications/ui/desktop-notification-test.tsx",
+      "names": [
+        "DesktopNotificationTest"
+      ],
+      "to": [
+        "modules/notifications/ui/desktop-notification-test.tsx"
+      ],
+      "note": "Tailwind (upstream merge ae7c54eb): modules/notifications/ui is converted, so the wrapper and button row use the push test's utilities (display-grid gap-2.5 min-w-0, cn(PUSH_ACTIONS, \"m-0\") from push-test.tsx) instead of the .push-test and .push-actions classes, whose rules the fork removed."
+    },
+    {
       "from": "modules/chat/ui/chat-conversation.tsx",
       "names": [
         "ChatConversation"

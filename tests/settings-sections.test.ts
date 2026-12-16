@@ -132,10 +132,11 @@ test("search targets of the personal and connection sections exist in their pane
     "modules/settings/ui/user/postpone-settings.tsx",
     "modules/settings/ui/user/usage.tsx",
     "modules/settings/ui/user/devices.tsx",
+    "modules/settings/ui/user/sharing.tsx",
   ]
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
-  for (const id of ["usage", "account", "appearance", "notifications", "devices", "api", "connections", "clipper", "about"])
+  for (const id of ["usage", "account", "sharing", "appearance", "notifications", "devices", "api", "connections", "clipper", "about"])
     for (const entry of findSection("settings", id)?.entries || [])
       if (entry.anchor) assert.match(sources, new RegExp(`(id|anchor)="${entry.anchor}"`), `settings/${id}/${entry.anchor} has no target`);
   assert.equal(parseSettingsHash("#settings/webhooks/new")?.anchor, "new");

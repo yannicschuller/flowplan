@@ -46,7 +46,7 @@ import type { SidebarTabsState } from "../sidebar/use-sidebar-tabs";
 export function useAddressNavigation({ core, dialogs, env, frames, navigation, newPageDraft, newPageFlow, pageOpening, paletteHandle, places, prefs, props, shortcutState, sidebarTabState }: { core: PageDataState; dialogs: ShellDialogs; env: ShellEnvironment; frames: ShellFrames; navigation: Navigation; newPageDraft: NewPageDraft; newPageFlow: NewPageFlow; pageOpening: PageOpening; paletteHandle: PaletteHandleState; places: Places; prefs: ShellPreferences; props: WorkspaceAppProps; shortcutState: ShortcutState; sidebarTabState: SidebarTabsState }) {
   "use no memo";
   const { boot, bootRef, currentId, currentWorkspace, dataRef, keepNavOnce, mutate, navigationPending, navigationVersion, notifyError, refreshInBackground, screen, screenRef, setBoot, setData, setOnline, setPageId, setRouteSettled, setScreen, setSignedOut } = core;
-  const { setCapture, setSetupCode } = dialogs;
+  const { setCapture, setSetupCode, setShare } = dialogs;
   const { hydrated, t } = env;
   const { presentingRef, setMobile } = frames;
   const { go, tabsRef } = navigation;
@@ -159,6 +159,15 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
         const target = parsePageLocation(location.hash);
         if (!target) {
           notifyError(t("Dieser Seitenlink ist ungültig.", "This page link is invalid."));
+          return;
+        }
+        // "Teilen-Dialog öffnen" (#1232, Settings → Freigaben): the page,
+        // then its share dialog; the parameter leaves the address.
+        if (target.share) {
+          const plain = { pageId: target.pageId };
+          window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}${pageLocationHash(plain)}`);
+          const opened = currentId.current !== target.pageId || screenRef.current !== "page" ? openPage(target.pageId, plain, keepNav) : Promise.resolve();
+          runWorkspaceAction(opened.then(() => setShare(true)));
           return;
         }
         if (currentId.current !== target.pageId || screenRef.current !== "page")
@@ -418,7 +427,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
       window.removeEventListener("offline", network);
       window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
     };
-  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t, setOnline, currentId, keepNavOnce, bootRef, dataRef, setSignedOut, setRouteSettled, currentWorkspace, setScreen, screenRef, printOpenPageRef, setCreate, favoriteOpenersRef, setLibraryPlace, sequenceHint, setDark, setMeetingId, setTheme, presentingRef, setCapture, setSetupCode, setCollectionId, setChatPlace, shortcutRef, setSubspaceId]);
+  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t, setOnline, currentId, keepNavOnce, bootRef, dataRef, setSignedOut, setRouteSettled, currentWorkspace, setScreen, screenRef, printOpenPageRef, setCreate, favoriteOpenersRef, setLibraryPlace, sequenceHint, setDark, setMeetingId, setTheme, presentingRef, setCapture, setSetupCode, setShare, setCollectionId, setChatPlace, shortcutRef, setSubspaceId]);
   useLayoutSync(() => {
     if (hydrated && navigationReady.current) window.dispatchEvent(new Event(WORKSPACE_READY));
   }, [hydrated]);

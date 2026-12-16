@@ -79,7 +79,7 @@ When signing in, Flowplan asks for the code from the app (or a recovery code) af
 **Settings → Security check** (`/#settings/security`) shows everyone how well their account is protected – tailored to how they sign in:
 
 - **The check:** second factor, passkey and recovery codes left (e-mail accounts), a confirmed e-mail address, devices unused for over a month, API tokens without an end date or unused for three months, edit links without a password and end date, whether security notices arrive by push or e-mail, and failed sign-ins on your own account. Open points come first, each with the way to fix it. With SSO and LDAP it points to the provider or the directory.
-- **What you shared:** your share links (with right and protection), public pages you created, and people or open invitations with their own access to your pages – each to delete, stop or remove right there.
+- **What you shared:** how many share links (edit links without protection named apart), public pages, people with access and open invitations you have. **All shares** leads to [Settings → Sharing](/sharing#everything-you-shared-at-a-glance), where you change, stop or remove each of them. {since=0.15.0}
 - **Sign-ins & changes** of the last 30 days with device and network, including failed attempts with your address.
 - **Tips** that fit the account.
 

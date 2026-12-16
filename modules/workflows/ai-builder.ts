@@ -35,14 +35,14 @@ import { draftOf, requireWorkflow } from "./store";
 import { databaseFields } from "./nodes/data";
 
 export const AI_BUILDER_LIMITS = { prompt: 1000, nodes: 30, pages: 300, databases: 40 } as const;
-type Locale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "ja";
-const LANGUAGE = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", ja: "Japanese" } satisfies Record<Locale, string>;
+type Locale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "hi" | "ja";
+const LANGUAGE = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi", ja: "Japanese" } satisfies Record<Locale, string>;
 const UUIDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 export const aiDraftInput = z.object({
   pageId: z.uuid(),
   prompt: z.string().trim().min(3).max(AI_BUILDER_LIMITS.prompt),
-  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
+  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "hi", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
 });
 
 // What the model answers: lenient ids, the rest checked afterwards.

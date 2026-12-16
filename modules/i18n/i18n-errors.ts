@@ -6,6 +6,12 @@ import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
 const exact = {
+  // Incoming chat webhooks (#1234, modules/chat/chat-webhooks.ts).
+  "Eingehende Webhooks verwalten nur Kanal-Admins.": "Only channel admins manage incoming webhooks.",
+  "Eingehende Webhooks gibt es nur in Kanälen.": "Incoming webhooks exist only in channels.",
+  "In verschlüsselten Bereichen gibt es keine eingehenden Webhooks: Der Server kann dort nichts schreiben.": "Encrypted spaces have no incoming webhooks: the server can't write there.",
+  "Diesen Webhook gibt es nicht (mehr).": "This webhook doesn't exist (any more).",
+  "Ein Kanal hat höchstens 20 eingehende Webhooks.": "A channel has at most 20 incoming webhooks.",
   // "PDF erzeugen" and POST /api/pdf-files (#1207, modules/workflows/nodes/pdf.ts, modules/import-export/pdf-files.ts).
   "Keine Datenbank gewählt.": "No database chosen.",
   "Keine Ansicht gewählt.": "No view chosen.",

@@ -19,6 +19,8 @@
 //   GET /api/chat/people?channel=            who is in the conversation, with its channel
 //                                            admins (modules/chat/chat-settings.ts)
 //   GET /api/chat/export?channel=&format=md|json  the history as a file (modules/chat/chat-settings.ts)
+//   GET /api/chat/webhooks?channel=      the channel's incoming webhooks, for channel
+//                                            admins (modules/chat/chat-webhooks.ts)
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
@@ -96,6 +98,8 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
           return await (await import("@/modules/chat/chat-typing")).channelTyping(user, q("channel"));
         case "people":
           return await (await import("@/modules/chat/chat-settings")).channelPeople(user, uuid.parse(q("channel")));
+        case "webhooks":
+          return await (await import("@/modules/chat/chat-webhooks")).listWebhooks(user, uuid.parse(q("channel")));
         case "retention":
           return await (await import("@/modules/chat/chat")).chatRetention(user, uuid.parse(q("workspace")));
         case "search":

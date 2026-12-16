@@ -1,5 +1,5 @@
 ---
-keywords: Teilen, Link, Freigabelink, Gäste, Einladen, Passwort, Ablaufdatum, Rechte, Besucher, extern, ohne Konto, öffentlicher Link, nur lesen
+keywords: Teilen, Link, Freigabelink, Gäste, Einladen, Passwort, Ablaufdatum, Rechte, Besucher, extern, ohne Konto, öffentlicher Link, nur lesen, Freigaben, Übersicht, alles Geteilte
 ---
 
 # Teilen
@@ -105,7 +105,21 @@ Besucher sehen Titel, Symbol, Cover, die gewählten Eigenschaften und das Dokume
 
 - Mitglieder erreichen den Eintrag wie bisher über die Datenbank und die [Rechte des Eintrags](/databases#rechte-pro-eintrag); Gäste einzelner Einträge gibt es nicht – dafür ist der Link da.
 - **Private** Einträge lassen sich nicht teilen; wird ein geteilter Eintrag privat, gelöscht, in eine andere Datenbank verschoben oder die Datenbank gelöscht, enden seine Links und seine Veröffentlichung sofort.
-- Deine Links erscheinen unter **Einstellungen → Sicherheitscheck** (Was du geteilt hast), alle unter **Einstellungen → Instanz → Angriffe & Vorfälle → Ereignisse & Sitzungen** {since=0.14.1} (Offene Zugänge).
+- Deine Links erscheinen unter **Einstellungen → Freigaben** ([Alles Geteilte im Überblick](#alles-geteilte-im-ueberblick)) {since=0.15.0}, alle unter **Einstellungen → Instanz → Angriffe & Vorfälle → Ereignisse & Sitzungen** {since=0.14.1} (Offene Zugänge).
+
+## Alles Geteilte im Überblick {since=0.15.0}
+
+**Einstellungen → Freigaben** (`/#settings/sharing`) listet alles, was du geteilt hast – aus allen deinen Arbeitsbereichen, eine Zeile pro Seite oder Datenbank mit jeder Art, wie sie geteilt ist:
+
+- **Web:** im Web veröffentlicht, mit eigener Domain, Passwort und Ablaufdatum; auch veröffentlichte Einträge.
+- **Links:** Name, Recht (Lesen, Kommentieren, Bearbeiten), Passwort, Ablaufdatum, seit wann und von wem; Bearbeiten-Links ohne Schutz sind markiert.
+- **Personen und Gruppen** mit eigenem Zugriff und ihrer Rolle, **offene Einladungen** und **öffentliche Formulare**.
+
+Dazu gehören Seiten, die du angelegt hast, und Seiten, auf denen du selbst einen Link erstellt oder die du veröffentlicht hast – solange du sie noch sehen darfst. Du siehst, was dir auch der Teilen-Dialog zeigt: Links, wenn du die Seite bearbeiten darfst; Adressen, Gruppen und Einladungen, wenn du sie mit Personen teilen darfst.
+
+Oben suchst du nach dem Seitentitel und filterst nach Art (Web, Links, Personen & Gruppen, Einladungen, Formulare), nach Arbeitsbereich oder Bereich und nach Recht; sortiert wird nach dem letzten Teilen oder nach Seite. Direkt in der Zeile beendest du eine Veröffentlichung, löschst einen Link oder änderst sein Recht, entziehst Personen oder Gruppen den Zugriff, ziehst Einladungen zurück und schließt ein Formular – mit denselben Rechten wie im Teilen-Dialog. **Seite öffnen** und **Teilen-Dialog öffnen** führen zur Seite.
+
+Administratoren schalten oben zwischen **Nur meine** und **Alle** um: **Alle** zeigt jede Freigabe der Instanz (`/#settings/sharing/all`, auch über **Alle Freigaben** bei Offene Zugänge). Links und Veröffentlichungen beenden sie dort auch auf Seiten, die sie selbst nicht sehen; alles andere nur mit ihren Rechten im Arbeitsbereich.
 
 ## Formulare
 

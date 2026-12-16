@@ -2,8 +2,8 @@
 // Settings → Sicherheitscheck (GET /api/security, modules/auth/my-security.ts): how
 // well one's own account is protected, with the next step for each point;
 // what one has shared (links, public pages, people with access to one's
-// pages) to close right here; the latest sign-ins and changes; tips that fit
-// this account; the HTML files whose scripts always run for this person
+// pages) as a summary – the list is Settings → Freigaben (#1232); the
+// latest sign-ins and changes; tips that fit this account; the HTML files whose scripts always run for this person
 // (#425, modules/viewers/html-scripts-trust.ts), to forget one or all.
 // Anchors: #settings/security/<checks|shared|html-scripts|activity|tips>.
 import { useState, type ReactNode } from "react";
@@ -22,6 +22,7 @@ import { ago, dateTime } from "../admin/monitoring-format";
 
 type T = (de: string, en: string) => string;
 const account = (anchor: string) => settingsHash({ area: "settings", section: "account", anchor });
+const sharing = settingsHash({ area: "settings", section: "sharing" });
 
 export default function SecuritySection() {
   const { mutate, onError } = useUserSettings();
@@ -54,7 +55,7 @@ export default function SecuritySection() {
   return (
     <div className="my-security" aria-busy={busy}>
       <Checks data={data} />
-      <Shared data={data} act={act} busy={busy} />
+      <Shared data={data} />
       <HtmlScripts data={data} act={act} busy={busy} />
       <Activity data={data} />
       <Tips data={data} />
@@ -163,8 +164,8 @@ function checkText(c: SecurityCheck, t: T): CheckText {
         ? { title: t("Bearbeiten-Links sind geschützt", "Edit links are protected"), text: t("Kein Link zum Bearbeiten ist ohne Passwort und Ablaufdatum offen.", "No edit link is open without a password and an end date.") }
         : {
             title: n === 1 ? t("1 Bearbeiten-Link ohne Schutz", "1 edit link without protection") : t(`${n} Bearbeiten-Links ohne Schutz`, `${n} edit links without protection`),
-            text: t("Wer den Link hat, kann ändern. Gib ihm ein Passwort oder ein Ablaufdatum – oder lösche ihn unten.", "Whoever has the link can change things. Give it a password or an end date – or delete it below."),
-            link: ["#settings/security/shared", t("Zu den Links", "To the links")],
+            text: t("Wer den Link hat, kann ändern. Gib ihm ein Passwort oder ein Ablaufdatum – oder lösche ihn unter Freigaben.", "Whoever has the link can change things. Give it a password or an end date – or delete it under Sharing."),
+            link: [sharing, t("Zu den Links", "To the links")],
           };
     case "notices":
       return c.state === "ok"
@@ -243,108 +244,45 @@ function Checks({ data }: { data: MySecurity }) {
 
 type Act = (body: SettingsCommand, question: string | { text: string; confirm: string }) => void;
 
-function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean }) {
+// A short summary; the list with its filters and actions is Settings →
+// Freigaben (#1232, modules/settings/ui/user/sharing.tsx).
+function Shared({ data }: { data: MySecurity }) {
   const t = useT();
-  const roles = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view") };
-  const roleLabel = (role: string) => role === "editor" || role === "commenter" || role === "viewer" ? roles[role] || role : role;
-  const page = (id: string, title: string) => <a href={`#page=${id}`}>{title || t("Ohne Titel", "Untitled")}</a>;
+  const invited = data.people.filter((p) => p.pending).length;
+  const people = data.people.length - invited;
+  const open = data.links.filter((l) => l.role === "editor" && !l.password && !l.expiresAt).length;
   const nothing = !data.links.length && !data.published.length && !data.people.length;
+  const counts: [number, string, string][] = [
+    [data.links.length, t("Freigabelinks", "Share links"), open ? (open === 1 ? t("1 Bearbeiten-Link ohne Schutz", "1 edit link without protection") : t(`${open} Bearbeiten-Links ohne Schutz`, `${open} edit links without protection`)) : ""],
+    [data.published.length, t("Öffentliche Seiten", "Public pages"), ""],
+    [people, t("Personen mit Zugriff", "People with access"), ""],
+    [invited, t("Offene Einladungen", "Open invitations"), ""],
+  ];
   return (
-    <SettingGroup id="shared" title={t("Was du geteilt hast", "What you shared")} description={t("Links, öffentliche Seiten und Personen mit eigenem Zugriff auf Seiten, die du angelegt hast. Was nicht mehr gebraucht wird, schließt du hier.", "Links, public pages and people with their own access to pages you created. Close what is no longer needed here.")}>
-      {nothing && (
+    <SettingGroup
+      id="shared"
+      title={t("Was du geteilt hast", "What you shared")}
+      description={t("Links, öffentliche Seiten und Personen mit eigenem Zugriff auf Seiten, die du angelegt hast. Alles einzeln ansehen und schließen kannst du unter Freigaben.", "Links, public pages and people with their own access to pages you created. See and close each of them under Sharing.")}
+      actions={
+        <a className="button" href={sharing}>
+          {t("Alle Freigaben", "All shares")}
+        </a>
+      }
+    >
+      {nothing ? (
         <EmptyState icon={<ShieldCheck size={20} />} title={t("Nichts geteilt", "Nothing shared")}>
           {t("Du hast keine Freigabelinks, öffentlichen Seiten oder einzeln geteilten Seiten.", "You have no share links, public pages or individually shared pages.")}
         </EmptyState>
-      )}
-      {!!data.links.length && (
-        <>
-          <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t(`Freigabelinks (${data.links.length})`, `Share links (${data.links.length})`)}</h3>
-          <ResponsiveTable
-            label={t("Freigabelinks", "Share links")}
-            rows={data.links}
-            rowKey={(l) => l.token}
-            columns={[
-              { key: "page", header: t("Seite", "Page"), primary: true, render: (l) => page(l.pageId, l.page) },
-              { key: "name", header: t("Link", "Link"), render: (l) => l.name + (l.subpages ? t(" · mit Unterseiten", " · with subpages") : "") },
-              { key: "role", header: t("Recht", "Right"), render: (l) => (l.role === "editor" ? <StatusBadge tone="warn">{roles.editor}</StatusBadge> : roleLabel(l.role)) },
-              {
-                key: "protection",
-                header: t("Schutz", "Protection"),
-                render: (l) =>
-                  l.password || l.expiresAt ? (
-                    [l.password && t("Passwort", "Password"), l.expiresAt && t(`bis ${dateTime(l.expiresAt)}`, `until ${dateTime(l.expiresAt)}`)].filter(Boolean).join(" · ")
-                  ) : (
-                    <StatusBadge tone={l.role === "editor" ? "warn" : "off"}>{t("ohne", "none")}</StatusBadge>
-                  ),
-              },
-              {
-                key: "action",
-                header: "",
-                render: (l) => (
-                  <button type="button" className="text-button danger" disabled={busy} onClick={() => act(l.rowId ? { action: "record.share.revoke", pageId: l.pageId, rowId: l.rowId, token: l.token } : { action: "share.revoke", pageId: l.pageId, token: l.token }, { text: t(`Den Link „${l.name}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${l.name}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
-                    {t("Löschen", "Delete")}
-                  </button>
-                ),
-              },
-            ]}
-          />
-        </>
-      )}
-      {!!data.published.length && (
-        <>
-          <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t(`Öffentliche Seiten (${data.published.length})`, `Public pages (${data.published.length})`)}</h3>
-          <ResponsiveTable
-            label={t("Öffentliche Seiten", "Public pages")}
-            rows={data.published}
-            rowKey={(p) => p.pageId}
-            columns={[
-              { key: "page", header: t("Seite", "Page"), primary: true, render: (p) => page(p.pageId, p.page) },
-              {
-                key: "action",
-                header: "",
-                render: (p) => (
-                  <button type="button" className="text-button danger" disabled={busy} onClick={() => act({ action: "page.publish", pageId: p.pageId, enabled: false }, { text: t(`„${p.page}“ nicht mehr veröffentlichen? Die öffentliche Adresse funktioniert dann nicht mehr.`, `Stop publishing “${p.page}”? The public address stops working.`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
-                    {t("Veröffentlichung beenden", "Stop publishing")}
-                  </button>
-                ),
-              },
-            ]}
-          />
-        </>
-      )}
-      {!!data.people.length && (
-        <>
-          <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t(`Personen mit Zugriff auf deine Seiten (${data.people.length})`, `People with access to your pages (${data.people.length})`)}</h3>
-          <ResponsiveTable
-            label={t("Personen mit Zugriff", "People with access")}
-            rows={data.people}
-            rowKey={(p) => `${p.pageId}:${p.userId || p.email}`}
-            columns={[
-              { key: "who", header: t("Person", "Person"), primary: true, render: (p) => <span>{p.name || p.email} {p.guest && <StatusBadge tone="info">{p.pending ? t("eingeladen", "invited") : t("Gast", "Guest")}</StatusBadge>}</span> },
-              { key: "page", header: t("Seite", "Page"), render: (p) => page(p.pageId, p.page) },
-              { key: "role", header: t("Recht", "Right"), render: (p) => roleLabel(p.role) },
-              {
-                key: "action",
-                header: "",
-                render: (p) => (
-                  <button
-                    type="button"
-                    className="text-button danger"
-                    disabled={busy}
-                    onClick={() =>
-                      act(
-                        { action: "page.shareUpdate", pageId: p.pageId, role: "remove", ...(p.userId ? { userId: p.userId } : { email: p.email }) },
-                        { text: t(`${p.name || p.email} den Zugriff auf „${p.page}“ entziehen?`, `Remove the access of ${p.name || p.email} to “${p.page}”?`), confirm: t("Entfernen", "Remove") },
-                      )
-                    }
-                  >
-                    {t("Entfernen", "Remove")}
-                  </button>
-                ),
-              },
-            ]}
-          />
-        </>
+      ) : (
+        <ul className="my-security-shared">
+          {counts.map(([n, label, warn]) => (
+            <li key={label}>
+              <strong>{n}</strong>
+              <span>{label}</span>
+              {warn && <StatusBadge tone="warn">{warn}</StatusBadge>}
+            </li>
+          ))}
+        </ul>
       )}
     </SettingGroup>
   );

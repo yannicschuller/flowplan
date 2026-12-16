@@ -131,6 +131,11 @@ export function nativeHaptic(kind: "light" | "success" | "warning" | "error" = "
 // fetches new notifications itself (GET /api/notifications) and shows them as
 // system notifications with the badge on its icon. Older versions of the app
 // have no bridge; they still name themselves in the user agent.
+// What the desktop app's test notification did: whether the system has
+// notifications at all, whether it took this one (Windows reports a failure;
+// a notification it drops silently still counts as shown), whether the app's
+// notifications are on, and whether it was refused for coming too soon.
+export type DesktopNotificationTestResult = { supported: boolean; shown: boolean; enabled: boolean; throttled?: boolean };
 type FlowplanDesktop = {
   ai?: unknown;
   platform: "desktop";
@@ -140,6 +145,9 @@ type FlowplanDesktop = {
     setEnabled: (on: boolean) => Promise<boolean>;
     // Asks again at once (the badge after reading notifications).
     refresh?: () => void;
+    // One system notification on this computer (desktop 1.5.1 and newer,
+    // flowplan#1241): the push test does not reach the desktop app.
+    test?: () => Promise<DesktopNotificationTestResult>;
   };
   // The app's spell checker (Electron's, in the languages chosen in the
   // app): the text menu offers its suggestions for a misspelled word – the
@@ -149,6 +157,11 @@ type FlowplanDesktop = {
     check: (word: string) => { misspelled: boolean; suggestions: string[] };
     addWord: (word: string) => Promise<boolean>;
   };
+  // Cut, copy and paste as the app's own commands on this page (desktop
+  // newer than 1.5.0): the text menu's right-click row – paste gets the real
+  // clipboard, HTML and images too. Only right after the person's click;
+  // true when it ran (modules/ui/text-menu-clipboard.ts).
+  edit?: import("./text-menu-clipboard").DesktopEdit;
   // A page of this instance in a window of its own (desktop 1.1 and newer).
   openWindow?: (url: string) => void;
   // Back and forward (#125, modules/settings-kit/history-nav.ts): the page reports whether

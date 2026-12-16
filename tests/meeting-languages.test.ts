@@ -66,6 +66,10 @@ const SAMPLES = {
     "Bence ekip cuma gününe kadar bir cevap alamazsa son tarihi yetiştiremeyiz, bu yüzden bu çok önemli.",
   ],
   ja: ["来四半期の予算について話し合い、アンナが顧客向けのプレゼンテーションを担当します。", "金曜日までにチームが回答を得られなければ、締め切りに間に合わないと思います。"],
+  hi: [
+    "हमने अगली तिमाही के बजट पर चर्चा की और अन्ना ग्राहक के लिए प्रस्तुति तैयार करेंगी।",
+    "मुझे लगता है कि अगर टीम को शुक्रवार तक जवाब नहीं मिला तो हम समय सीमा पूरी नहीं कर पाएँगे।",
+  ],
 } satisfies Record<MeetingLanguage, string[]>;
 
 test("every meeting language has every label, a name and a prompt name", () => {
@@ -81,9 +85,10 @@ test("every meeting language has every label, a name and a prompt name", () => {
   }
   assert.deepEqual(MEETING_TEXT.es.decisions, "Decisiones");
   assert.deepEqual([MEETING_TEXT.es.summary, MEETING_TEXT.es.actions, MEETING_TEXT.es.questions], ["Resumen", "Acciones", "Preguntas abiertas"]);
+  assert.deepEqual([MEETING_TEXT.hi.summary, MEETING_TEXT.hi.decisions, MEETING_TEXT.hi.questions], ["सारांश", "निर्णय", "खुले प्रश्न"]);
   assert.deepEqual([MEETING_TEXT.ja.summary, MEETING_TEXT.ja.decisions, MEETING_TEXT.ja.actions, MEETING_TEXT.ja.questions], ["要約", "決定事項", "アクションアイテム", "未解決の質問"]);
   // The API enums are this list.
-  for (const language of ["es", "it", "nl", "cs", "tr", "ja"]) assert.equal(meetingLanguageSchema.parse(language), language);
+  for (const language of ["es", "it", "nl", "cs", "tr", "ja", "hi"]) assert.equal(meetingLanguageSchema.parse(language), language);
   assert.throws(() => meetingLanguageSchema.parse("xx"));
 });
 
@@ -112,6 +117,9 @@ test("close languages do not fold into each other", () => {
   // Too short or not clear: no guess.
   assert.equal(detectMeetingLanguage("okay"), null);
   assert.equal(detectMeetingLanguage(""), null);
+  // Marathi (with its ळ) is not Hindi; Hindi only when it is among them.
+  assert.equal(detectMeetingLanguage("आम्ही पुढच्या तिमाहीच्या बजेटवर चर्चा केली आणि सगळी कामं वेळेत पूर्ण होतील असं ठरलं."), null);
+  assert.equal(detectMeetingLanguage(SAMPLES.hi.join(" "), ["es", "en"]), null);
   // Ukrainian is not Russian.
   assert.equal(detectMeetingLanguage("Ми обговорили бюджет на наступний квартал, і Анна підготує презентацію для клієнта."), null);
 });
