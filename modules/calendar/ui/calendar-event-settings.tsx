@@ -14,7 +14,6 @@ import {
   eventValues,
   titleAffix,
   type EventTextConfig,
-  type EventTextStyle,
 } from "@/modules/database-model/calendar-event-text";
 import type { Field } from "@/modules/shared/types";
 
@@ -90,7 +89,10 @@ export function CalendarEventSettings({
               aria-label={t("Darstellung im Titel", "Style in the title")}
               disabled={disabled}
               value={style}
-              onChange={(e) => update({ style: e.target.value as EventTextStyle })}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === "brackets" || value === "hash" || value === "suffix") update({ style: value });
+              }}
             >
               <option value="brackets">{t("[POST] Titel", "[POST] Title")}</option>
               <option value="hash">{t("#POST Titel", "#POST Title")}</option>

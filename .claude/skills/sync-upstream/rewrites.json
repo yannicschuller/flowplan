@@ -82667,6 +82667,16 @@
         "modules/auth/local-auth.ts"
       ],
       "note": "Accept null user handles in authenticators’ JSON and pass the optional handle to SimpleWebAuthn."
+    },
+    {
+      "from": "modules/calendar/ui/calendar-event-settings.tsx",
+      "names": [
+        "CalendarEventSettings"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-event-settings.tsx"
+      ],
+      "note": "The fork updates calendar-event-settings to use inferred types and checked values at the assertion sites."
     }
   ]
 }
