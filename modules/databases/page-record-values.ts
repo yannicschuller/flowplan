@@ -150,7 +150,7 @@ export async function convertPageValue(field: Field, fields: Field[], source: Pa
       return n === null ? null : { value: n };
     }
     case "date": {
-      const value = typed(source, "date") && validDateValue(source.value) ? (source.value as string) : dateFrom(text);
+      const value = typed(source, "date") && validDateValue(source.value) ? (source.value) : dateFrom(text);
       if (!value) return null;
       return { value: field.noTime ? value.slice(0, 10) : value };
     }

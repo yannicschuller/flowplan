@@ -1,3 +1,4 @@
+import { storedObject } from "@/modules/shared/stored-object";
 // The activity of a database record (#1091): who changed which property
 // when (old → new), and when it was created, duplicated, moved, imported,
 // deleted and restored – shown beside its comments ("Aktivität").
@@ -22,6 +23,7 @@
 // to the trash with it and come back with it. Not part of the workspace
 // export (an import would name other people's accounts); instance backups
 // have it like every table.
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { all, one, run, sql, inSavepoint } from "@/modules/platform/db";
 import { dbContext } from "@/modules/platform/db-driver/context";
 import { HttpError } from "@/modules/platform/http-error";
@@ -73,7 +75,7 @@ const empty = (v: JsonValue | undefined) => v === undefined || v === null || v =
 const same = (a: JsonValue | undefined, b: JsonValue | undefined) => (empty(a) && empty(b)) || JSON.stringify(a) === JSON.stringify(b);
 const parse = (text: string | null) => {
   try {
-    return text ? (JSON.parse(text) as { [key: string]: JsonValue | undefined }) : {};
+    return text ? (storedObject.parse(JSON.parse(text))) : {};
   } catch {
     return {};
   }
@@ -116,8 +118,15 @@ async function noteChange(rowId: string, fieldId: string, from: string | null, t
   await insert(rowId, "change", at, userId, via, fieldId, from, to);
 }
 
+const activityVia = z.discriminatedUnion("k", [
+  z.object({ k: z.literal("automation"), workflow: z.string().optional(), name: z.string().optional() }),
+  z.object({ k: z.literal("duplicate"), from: z.string() }),
+  z.object({ k: z.literal("restore"), by: z.string().nullable(), at: z.number() }),
+  z.object({ k: z.enum(["import", "tickets", "version"]) }),
+]) satisfies z.ZodType<ActivityVia>;
+
 async function apply(note: Note, fieldsOf: (pageId: string) => Promise<Map<string, Field>>) {
-  const via = note.via ? (JSON.parse(note.via) as ActivityVia) : null;
+  const via = note.via ? (activityVia.parse(JSON.parse(note.via))) : null;
   // The automation's name is kept with the entry: it stays readable when
   // the workflow is renamed or deleted.
   let viaText = note.via;
@@ -162,7 +171,7 @@ export async function drainRowActivity(limit = 500) {
     let known = fields.get(pageId);
     if (!known) {
       const stored = (await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields;
-      known = new Map((JSON.parse(stored || "[]") as Field[]).map((f) => [f.id, f]));
+      known = new Map((storedFieldsSchema.parse(JSON.parse(stored || "[]"))).map((f) => [f.id, f]));
       fields.set(pageId, known);
     }
     return known;
@@ -275,7 +284,7 @@ async function readablePage(r: Reader, pageId: string) {
     const role = asked?.status === "fulfilled" ? asked.value : null;
     if (!page || !role) r.pages.set(pageId, null);
     else {
-      const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];
+      const fields = storedFieldsSchema.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]"));
       r.pages.set(pageId, { page, hidden: page.kind === "database" ? await hiddenRowIds(r.user, page) : new Set(), title: page.title ?? null, titleField: fields[0]?.id || "title" });
     }
   }
@@ -329,7 +338,7 @@ async function display(r: Reader, f: Field, stored: string | null): Promise<Acti
       return texts(r.sprints.get(String(raw)) ?? raw);
     case "checklist":
       if (Array.isArray(raw)) {
-        const done = raw.filter((i) => (i as { done?: unknown })?.done === true).length;
+        const done = raw.filter((i) => storedObject.safeParse(i).data?.done === true).length;
         return { kind: "text", text: `${done}/${raw.length}` };
       }
       return texts(raw);
@@ -350,7 +359,7 @@ export async function rowActivity(user: Identity, pageId: string, rowId: string,
     cursor = { at: Number(m[1]), id: Number(m[2]) };
   }
   await drainRowActivity();
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
+  const fields = storedFieldsSchema.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]"));
   const byId = new Map(fields.map((f) => [f.id, f]));
   const hidden = await hiddenFieldsFor(user, page, fields);
   const sprintList = (await databaseSettings(page.id)).sprints || [];
@@ -385,7 +394,7 @@ async function present(r: Reader, page: Page, fields: Map<string, Field>, hidden
   let automation: string | undefined, version: boolean | undefined;
   if (e.via) {
     try {
-      const via = JSON.parse(e.via) as { k?: string; name?: string };
+      const via = z.object({ k: z.string().optional(), name: z.string().optional() }).parse(JSON.parse(e.via));
       if (via.k === "automation") automation = via.name || "";
       if (via.k === "version") version = true;
     } catch {}

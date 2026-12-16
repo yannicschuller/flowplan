@@ -45,7 +45,7 @@ import {
   viewHiddenFields,
 } from "@/modules/databases/view-toolbar";
 import type { Field, Filter, FilterGroup, Row, User, View } from "@/modules/shared/types";
-import { hasSortByChoice, sortByOf, type SortBy } from "@/modules/database-model/sort-by";
+import { hasSortByChoice, sortByOf } from "@/modules/database-model/sort-by";
 
 type GroupSettings = NonNullable<View["groupSettings"]>;
 
@@ -550,7 +550,7 @@ export function SortChipBody<Result>({
               aria-label={t("Sortieren nach", "Sort by")}
               onChange={(e) =>
                 updateView({
-                  sorts: view.sorts.map((x, j) => (j === i ? { ...x, by: e.target.value as SortBy } : x)),
+                  sorts: view.sorts.map((x, j) => (j === i ? { ...x, by: e.target.value === "name" ? "name" : "options" } : x)),
                 })
               }
             >

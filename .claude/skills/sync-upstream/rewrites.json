@@ -82861,6 +82861,86 @@
         "modules/database-model/record-placeholders.ts"
       ],
       "note": "The fork updates record-placeholders to check declared types at their source."
+    },
+    {
+      "from": "modules/databases/page-record-values.ts",
+      "names": [
+        "convertPageValue"
+      ],
+      "to": [
+        "modules/databases/page-record-values.ts"
+      ],
+      "note": "The fork updates page-record-values to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/databases/page-to-record-values.ts",
+      "names": [
+        "originOf",
+        "matchForDatabase",
+        "addOptions"
+      ],
+      "to": [
+        "modules/databases/page-to-record-values.ts"
+      ],
+      "note": "The fork updates page-to-record-values to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/databases/requester-records.ts",
+      "names": [
+        "cellsOf"
+      ],
+      "to": [
+        "modules/databases/requester-records.ts"
+      ],
+      "note": "The fork updates requester-records to validate values before consuming them."
+    },
+    {
+      "from": "modules/databases/row-activity.ts",
+      "names": [
+        "parse",
+        "activityVia",
+        "apply",
+        "drainRowActivity",
+        "readablePage",
+        "display",
+        "rowActivity",
+        "present"
+      ],
+      "to": [
+        "modules/databases/row-activity.ts"
+      ],
+      "note": "The fork updates row-activity to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/databases/ui/database-toolbar.tsx",
+      "names": [
+        "SortChipBody"
+      ],
+      "to": [
+        "modules/databases/ui/database-toolbar.tsx"
+      ],
+      "note": "The fork updates database-toolbar to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/databases/ui/sticky-table-foot.ts",
+      "names": [
+        "useStickyTableFoot"
+      ],
+      "to": [
+        "modules/databases/ui/sticky-table-foot.ts"
+      ],
+      "note": "The fork updates sticky-table-foot to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/databases/record-template-apply.ts",
+      "names": [
+        "formatFor",
+        "builtinValue"
+      ],
+      "to": [
+        "modules/databases/record-template-apply.ts"
+      ],
+      "note": "The fork updates record-template-apply to check declared types at their source."
     }
   ]
 }

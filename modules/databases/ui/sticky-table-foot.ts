@@ -115,7 +115,8 @@ export function useStickyTableFoot() {
     };
     // The stand-in scrollbar and the table follow each other sideways.
     const fromBar = (e: Event) => {
-      const proxy = e.target as HTMLElement;
+      const proxy = e.target;
+      if (!(proxy instanceof HTMLElement)) return;
       if (Math.abs(scroll.scrollLeft - proxy.scrollLeft) >= 1) scroll.scrollLeft = proxy.scrollLeft;
     };
     const fromTable = () => {

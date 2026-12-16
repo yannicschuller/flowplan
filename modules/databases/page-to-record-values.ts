@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Moving a page into a database keeps its property values (#1098): what a
 // page brings (its page properties and the list "In Seite umwandeln" left
 // at the top of its text), matched to the database's properties
@@ -10,6 +11,7 @@
 //   properties; their properties are the database's).
 // A page that stays a page below a new record (a whiteboard …) keeps its
 // own properties; the record gets the matched values only.
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { Fragment, Node as PMNode } from "@tiptap/pm/model";
 import { all, one, run } from "@/modules/platform/db";
 import { requirePage } from "@/modules/workspaces/permissions";
@@ -24,14 +26,14 @@ import { rewriteDocument, rewriteSchema } from "@/modules/document-model/documen
 import { ct } from "@/modules/platform/content-locale";
 import { carriedList, listValues, matchPageValues, type MatchResult, type OriginField, type PageValue, type ValueContext } from "./page-record-values";
 import { ensureRowDocument } from "@/modules/document-model/row-document";
-import type { Field, Identity, Page, Row } from "@/modules/shared/types";
+import type { Identity, Page, Row } from "@/modules/shared/types";
 
 type Origin = { database: string; fields: OriginField[] };
 async function originOf(pageId: string): Promise<Origin | null> {
   const row = await one<{ database_id: string; fields: string }>("SELECT database_id,fields FROM page_record_origins WHERE page_id=?", pageId);
   if (!row) return null;
   try {
-    return { database: row.database_id, fields: JSON.parse(row.fields) as OriginField[] };
+    return { database: row.database_id, fields: z.array(z.object({ id: z.string(), name: z.string(), type: z.string(), text: z.string(), value: z.unknown(), relationPage: z.string().optional() })).parse(JSON.parse(row.fields)) };
   } catch {
     return null;
   }
@@ -82,8 +84,8 @@ export async function pageValues(page: Page): Promise<{ values: PageValue[]; lis
 // Matches a page's values to a database for this person.
 export async function matchForDatabase(user: Identity, page: Page, database: Page, brought?: { values: PageValue[]; list: boolean }) {
   const { values, list } = brought ?? (await pageValues(page));
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))?.fields || "[]") as Field[];
-  if (!values.length) return { match: { cells: {}, options: {}, matched: [], unmatched: [] } as MatchResult, list, fields };
+  const fields = storedFieldsSchema.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))?.fields || "[]"));
+  if (!values.length) return { match: { cells: {}, options: {}, matched: [], unmatched: [] } satisfies MatchResult, list, fields };
   const unwritable = await unwritableFieldIds(user, database, fields);
   const hidden = await hiddenFieldsFor(user, database, fields);
   const ok = new Set(fields.filter((f) => !unwritable.has(f.id) && !hidden.has(f.id)).map((f) => f.id));
@@ -131,7 +133,7 @@ export async function valuesPreview(user: Identity, pages: Page[], database: Pag
 export async function addOptions(database: Page, options: Record<string, string[]>) {
   if (!Object.keys(options).length) return;
   const stored = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id);
-  const fields = JSON.parse(stored!.fields) as Field[];
+  const fields = storedFieldsSchema.parse(JSON.parse(stored!.fields));
   for (const f of fields) if (options[f.id]) f.options = [...(f.options || []), ...options[f.id].filter((o) => !(f.options || []).includes(o))];
   await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(fields), database.id);
 }

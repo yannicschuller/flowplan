@@ -1,4 +1,4 @@
-import { withLookups, type Awaitable } from "@/modules/shared/resolve-ahead";
+import { withLookups, type LookupPass } from "@/modules/shared/resolve-ahead";
 // Applying a record template with its placeholders (modules/database-model/record-placeholders.ts):
 // to a new record (row.create, capture, scheduled rules), to an existing one
 // by hand (row.template.apply) or by an automation ("apply template").
@@ -94,17 +94,17 @@ const names = async (ids: string[]) =>
     : new Map<string, string>();
 
 // How values become text for `actor` (modules/shared/resolve-ahead.ts lookups).
-export function formatFor(actor: Identity | null, zone: string): Awaitable<PlaceholderFormat> {
+export function formatFor(actor: Identity | null, zone: string) {
   const people = new Map<string, string>();
-  return {
+  return (pass: LookupPass): PlaceholderFormat => ({
     tag: localeTag(contentLocale()),
     zone,
-    person: async (uid) => {
+    person: pass.read(async (uid: string) => {
       if (!people.has(uid)) people.set(uid, (await names([uid])).get(uid) || "");
       return people.get(uid)!;
-    },
+    }),
     // Titles of the related records the person may see.
-    relation: async (field, ids) => {
+    relation: pass.read(async (field: Field, ids: string[]) => {
       if (!field.relationPage || !ids.length) return [];
       // Raw: read as a Page.
       const target = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", field.relationPage);
@@ -118,12 +118,12 @@ export function formatFor(actor: Identity | null, zone: string): Awaitable<Place
           .where(and(eq(rowsTable.page_id, target.id), inArray(rowsTable.id, ids)))).map((r) => [r.id, cellText(JSON.parse(r.cells)[titleId])]),
       );
       return ids.filter((rid) => rows.has(rid) && !hidden.has(rid)).map((rid) => rows.get(rid)!);
-    },
-    file: async (url) => {
+    }),
+    file: pass.read(async (url: string) => {
       const fid = /^\/api\/files\/([0-9a-f-]{36})$/i.exec(url)?.[1];
       return (fid && (await orm.select({ name: filesTable.name }).from(filesTable).where(eq(filesTable.id, fid)).limit(1))[0]?.name) || url.split("/").pop() || url;
-    },
-  };
+    }),
+  });
 }
 
 type PlaceholderRecord = Pick<Row, "id" | "page_id" | "created_by" | "created_at" | "updated_at" | "updated_by"> & {
@@ -177,7 +177,7 @@ export function builtinValue(builtin: Builtin, values: BuiltinValues, fmt: Place
     case "now":
       return placeholderDate(values.now.toString({ smallestUnit: "minute" }), fmt);
     case "creator":
-      return values.creator ? fmt.person!(values.creator) : "";
+      return values.creator ? fmt.person?.(values.creator) ?? undefined : "";
     case "me":
       return values.actor?.name || "";
     case "database":

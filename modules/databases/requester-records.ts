@@ -7,6 +7,7 @@
 // imports them, so importing capture would close a cycle. The token of the
 // inbound addresses (newInboundToken) and the inbound domain (inboundDomain)
 // came along from modules/capture/inbound-mail.ts, which re-exports them.
+import { storedObject } from "@/modules/shared/stored-object";
 import { createHash, randomBytes } from "node:crypto";
 import { all, nowText, one, run } from "@/modules/platform/db";
 import { cellText } from "@/modules/shared/cell-text";
@@ -39,7 +40,7 @@ export const fieldsOf = async (pageId: string): Promise<Field[]> =>
   JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]");
 export const cellsOf = (row: Pick<Row, "cells">) => {
   const text = z.string().safeParse(row.cells);
-  return (text.success ? JSON.parse(text.data) : row.cells) as Row["cells"];
+  return storedObject.parse((text.success ? JSON.parse(text.data) : row.cells));
 };
 
 // 32 characters of a–z and 0–9 (160 bits): safe in a URL and in the local
