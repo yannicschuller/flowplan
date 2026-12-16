@@ -1,4 +1,5 @@
 "use client";
+import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEffectEvent, useId, useMemo, useRef, useState, type ComponentType } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
@@ -114,7 +115,7 @@ export function SlashMenu({
   const closeOutside = useEffectEvent(onClose);
   useSubscription(() => {
     const outside = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) closeOutside();
+      if (!box.current?.contains(nodeOf(event.target))) closeOutside();
     };
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
@@ -154,7 +155,7 @@ export function SlashMenu({
       if (startY === null || event.touches.length !== 1 || Math.abs(event.touches[0].clientY - startY) < 8) return;
       startY = null;
       const field = el.querySelector("input");
-      if (field && document.activeElement === field && (event.target as Element | null)?.closest(".slash-menu-list")) field.blur();
+      if (field && document.activeElement === field && elementOf(event.target)?.closest(".slash-menu-list")) field.blur();
     };
     const up = (event: TouchEvent) => {
       if (event.touches.length) return;
@@ -250,7 +251,7 @@ export function SlashMenu({
       aria-label={search !== undefined ? label : undefined}
       // Clicks keep the caret in the text.
       onMouseDown={(event) => {
-        if (!(event.target as HTMLElement).closest("input"))
+        if (!elementOf(event.target)?.closest("input"))
           event.preventDefault();
       }}
     >

@@ -128,7 +128,7 @@ export function staleLinkTargets(pageIds: readonly string[]) {
 }
 if (typeof window !== "undefined")
   window.addEventListener("flowplan:workspace-changed", (event) => {
-    const detail = (event as CustomEvent<unknown>).detail;
+    const detail = (event instanceof CustomEvent ? event.detail : undefined);
     staleLinkTargets(Array.isArray(detail) ? detail.filter((p): p is string => typeof p === "string") : []);
   });
 

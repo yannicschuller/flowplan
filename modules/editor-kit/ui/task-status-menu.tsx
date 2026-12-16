@@ -25,7 +25,10 @@ export function TaskStatusIcon({ status }: { status: TaskStatus }) {
 export function TaskStatusItems({ current, onChoose }: { current: TaskStatus; onChoose: (status: TaskStatus) => void }) {
   const t = useT();
   return (
-    <Dropdown.RadioGroup value={current} onValueChange={(value) => onChoose(value as TaskStatus)}>
+    <Dropdown.RadioGroup value={current} onValueChange={(value) => {
+        const status = TASK_STATUSES.find((item) => item === value);
+        if (status) onChoose(status);
+      }}>
       {TASK_STATUSES.map((status) => (
         <Dropdown.RadioItem key={status} value={status} className="dropdown-item task-status-item">
           <TaskStatusIcon status={status} />

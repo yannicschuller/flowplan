@@ -51,3 +51,12 @@ export type LiveCursor = { key: string; peer: { id: string; cursor: null } | Cur
 // a guest's shared page its guest key.
 export const PRESENCE_EVENT = "flowplan:presence";
 export const guestPresenceKey = (pageId: string, rowId?: string | null) => `guest:${pageId}:${rowId || ""}`;
+
+declare global {
+  interface WindowEventMap {
+    [AUDIENCE_EVENT]: CustomEvent<LiveState>;
+    [LIVE_EVENT]: CustomEvent<LiveState>;
+    [CURSOR_EVENT]: CustomEvent<LiveCursor>;
+    [PRESENCE_EVENT]: CustomEvent<string>;
+  }
+}

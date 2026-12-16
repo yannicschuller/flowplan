@@ -4,6 +4,7 @@
 // or by Escape (the editor gets the focus back). What it changes goes to its
 // task where that task is now (node-target.ts): a task someone else inserted
 // above it meanwhile, now at the old position, is left alone.
+import { nodeOf } from "@/modules/ui/dom-target";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { validBlockId } from "@/modules/document-model/block-find";
@@ -77,7 +78,7 @@ export function openTaskPopover(
   };
   const close = () => finish(false);
   const outside = (event: Event) => {
-    if (!box.contains(event.target as Node)) finish(false);
+    if (!box.contains(nodeOf(event.target))) finish(false);
   };
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;

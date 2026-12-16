@@ -7,6 +7,7 @@
 // click in the outline, undo, joining from the next block), when find on the
 // page or a jump goes to something in it (FOLD_UNFOLD_EVENT) – so editing
 // never happens out of sight.
+import { z } from "zod";
 import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -196,7 +197,7 @@ export function headingFoldsPlugin(key: string) {
           });
           sections = next;
         }
-        const meta = trn.getMeta(headingFoldsKey) as FoldMeta | undefined;
+        const meta = z.union([z.object({ all: z.boolean() }), z.object({ unfoldAt: z.number() }), z.object({ toggle: z.number().optional() })]).safeParse(trn.getMeta(headingFoldsKey)).data;
         if (meta && "toggle" in meta) {
           const s = sections.find((x) => x.pos === meta.toggle);
           if (s) {
@@ -263,7 +264,7 @@ export function headingFoldsPlugin(key: string) {
       };
       const onAll = (event: Event) => {
         if (!isTarget(view.dom)) return;
-        setAllFolded(view, !!(event as CustomEvent<{ fold?: boolean }>).detail?.fold);
+        setAllFolded(view, !!(event instanceof CustomEvent ? event.detail : undefined)?.fold);
       };
       view.dom.addEventListener(FOLD_UNFOLD_EVENT, onUnfold);
       window.addEventListener(FOLD_ALL_EVENT, onAll);

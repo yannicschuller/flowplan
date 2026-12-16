@@ -83848,6 +83848,297 @@
         "modules/drawio/ui/drawio-editor.tsx"
       ],
       "note": "The fork updates drawio-editor to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/editor-kit/auto-link-plugin.ts",
+      "names": [
+        "skipped",
+        "autoLinkPlugin"
+      ],
+      "to": [
+        "modules/editor-kit/auto-link-plugin.ts"
+      ],
+      "note": "The fork updates auto-link-plugin to validate values before consuming them."
+    },
+    {
+      "from": "modules/editor-kit/block-shortcuts.ts",
+      "names": [
+        "prepareSlide",
+        "moveSelectedBlock"
+      ],
+      "to": [
+        "modules/editor-kit/block-shortcuts.ts"
+      ],
+      "note": "The fork updates block-shortcuts to validate values before consuming them."
+    },
+    {
+      "from": "modules/editor-kit/collaboration-cursors.ts",
+      "names": [
+        "mergePushed",
+        "localCursor",
+        "collaborationCursors"
+      ],
+      "to": [
+        "modules/editor-kit/collaboration-cursors.ts"
+      ],
+      "note": "The fork updates collaboration-cursors to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/editor-kit/date-chip-parse.ts",
+      "names": [
+        "whole"
+      ],
+      "to": [
+        "modules/editor-kit/date-chip-parse.ts"
+      ],
+      "note": "The fork updates date-chip-parse to validate values before consuming them."
+    },
+    {
+      "from": "modules/editor-kit/heading-folds-plugin.ts",
+      "names": [
+        "headingFoldsPlugin"
+      ],
+      "to": [
+        "modules/editor-kit/heading-folds-plugin.ts"
+      ],
+      "note": "The fork updates heading-folds-plugin to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "modules/editor-kit/live-state.ts",
+      "names": [
+        "global"
+      ],
+      "to": [
+        "modules/editor-kit/live-state.ts"
+      ],
+      "note": "The fork updates live-state to check declared types at their source."
+    },
+    {
+      "from": "modules/editor-kit/node-target.ts",
+      "names": [
+        "mapping",
+        "beginUndoStep"
+      ],
+      "to": [
+        "modules/editor-kit/node-target.ts"
+      ],
+      "note": "The fork updates node-target to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/editor-kit/remote-selection.ts",
+      "names": [
+        "positionAlive"
+      ],
+      "to": [
+        "modules/editor-kit/remote-selection.ts"
+      ],
+      "note": "The fork updates remote-selection to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/editor-kit/slash-commands.ts",
+      "names": [
+        "flattenCommands",
+        "slashSections"
+      ],
+      "to": [
+        "modules/editor-kit/slash-commands.ts"
+      ],
+      "note": "The fork updates slash-commands to check declared types at their source."
+    },
+    {
+      "from": "modules/editor-kit/target.ts",
+      "names": [
+        "aiTargetPlugin"
+      ],
+      "to": [
+        "modules/editor-kit/target.ts"
+      ],
+      "note": "The fork updates target to validate values before consuming them."
+    },
+    {
+      "from": "modules/editor-kit/task-due-picker.ts",
+      "names": [
+        "CHOICES",
+        "pickDate"
+      ],
+      "to": [
+        "modules/editor-kit/task-due-picker.ts"
+      ],
+      "note": "The fork updates task-due-picker to validate values before consuming them."
+    },
+    {
+      "from": "modules/editor-kit/task-due-plugin.ts",
+      "names": [
+        "chip"
+      ],
+      "to": [
+        "modules/editor-kit/task-due-plugin.ts"
+      ],
+      "note": "The fork updates task-due-plugin to validate values before consuming them."
+    },
+    {
+      "from": "modules/editor-kit/task-popover.ts",
+      "names": [
+        "openTaskPopover"
+      ],
+      "to": [
+        "modules/editor-kit/task-popover.ts"
+      ],
+      "note": "The fork updates task-popover to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/editor-kit/ticket-ref-plugin.ts",
+      "names": [
+        "ticketMeta",
+        "ticketPrefixes",
+        "resolve",
+        "TicketRefs"
+      ],
+      "to": [
+        "modules/editor-kit/ticket-ref-plugin.ts"
+      ],
+      "note": "The fork updates ticket-ref-plugin to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/editor-kit/ui/block-captions-view.ts",
+      "names": [
+        "slotDom"
+      ],
+      "to": [
+        "modules/editor-kit/ui/block-captions-view.ts"
+      ],
+      "note": "The fork updates block-captions-view to check declared types at their source."
+    },
+    {
+      "from": "modules/editor-kit/ui/consent-embed.tsx",
+      "names": [
+        "ConsentEmbedView"
+      ],
+      "to": [
+        "modules/editor-kit/ui/consent-embed.tsx"
+      ],
+      "note": "The fork updates consent-embed to validate values before consuming them."
+    },
+    {
+      "from": "modules/editor-kit/ui/editor-editable.ts",
+      "names": [
+        "nodeViewStopsEvent"
+      ],
+      "to": [
+        "modules/editor-kit/ui/editor-editable.ts"
+      ],
+      "note": "The fork updates editor-editable to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/editor-kit/ui/expand-host.tsx",
+      "names": [
+        "ExpandHost",
+        "global"
+      ],
+      "to": [
+        "modules/editor-kit/ui/expand-host.tsx"
+      ],
+      "note": "The fork updates expand-host to check declared types at their source."
+    },
+    {
+      "from": "modules/editor-kit/ui/expand-viewer.tsx",
+      "names": [
+        "ExpandViewer"
+      ],
+      "to": [
+        "modules/editor-kit/ui/expand-viewer.tsx"
+      ],
+      "note": "The fork updates expand-viewer to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/editor-kit/ui/marketplace.tsx",
+      "names": [
+        "PublishForm",
+        "MarketplaceReceiver"
+      ],
+      "to": [
+        "modules/editor-kit/ui/marketplace.tsx"
+      ],
+      "note": "The fork updates marketplace to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/editor-kit/ui/mermaid-editor.tsx",
+      "names": [
+        "mermaidNodeView"
+      ],
+      "to": [
+        "modules/editor-kit/ui/mermaid-editor.tsx"
+      ],
+      "note": "The fork updates mermaid-editor to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/editor-kit/ui/metric-view.ts",
+      "names": [
+        "mountMetric",
+        "MetricView"
+      ],
+      "to": [
+        "modules/editor-kit/ui/metric-view.ts"
+      ],
+      "note": "The fork updates metric-view to validate values before consuming them."
+    },
+    {
+      "from": "modules/editor-kit/ui/page-link-icons-store.tsx",
+      "names": [],
+      "to": [
+        "modules/editor-kit/ui/page-link-icons-store.tsx"
+      ],
+      "note": "The fork updates page-link-icons-store to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/editor-kit/ui/plugin-block.ts",
+      "names": [
+        "pluginInfo",
+        "pagePlugins",
+        "sharedPlugin"
+      ],
+      "to": [
+        "modules/editor-kit/ui/plugin-block.ts"
+      ],
+      "note": "The fork updates plugin-block to validate values before consuming them."
+    },
+    {
+      "from": "modules/editor-kit/ui/slash-menu.tsx",
+      "names": [
+        "SlashMenu"
+      ],
+      "to": [
+        "modules/editor-kit/ui/slash-menu.tsx"
+      ],
+      "note": "The fork updates slash-menu to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/editor-kit/ui/task-status-menu.tsx",
+      "names": [
+        "TaskStatusItems"
+      ],
+      "to": [
+        "modules/editor-kit/ui/task-status-menu.tsx"
+      ],
+      "note": "The fork updates task-status-menu to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/editor-kit/yjs-positions.ts",
+      "names": [
+        "liveBinding"
+      ],
+      "to": [
+        "modules/editor-kit/yjs-positions.ts"
+      ],
+      "note": "The fork updates yjs-positions to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/editor-kit/ui/plugin-block.ts",
+      "names": [],
+      "to": [
+        "modules/editor-kit/ui/plugin-block.ts"
+      ],
+      "note": "The fork updates plugin-block to validate values before consuming them."
     }
   ]
 }

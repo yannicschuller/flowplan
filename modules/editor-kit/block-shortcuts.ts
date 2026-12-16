@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import { Plugin, TextSelection, type Transaction } from "@tiptap/pm/state";
@@ -22,8 +23,7 @@ export function applyBlockChange(editor: Editor, transaction: Transaction) {
 // room smoothly. Web Animations change no DOM attributes, so the editor
 // and collaboration never see them.
 function prepareSlide(editor: Editor, transaction: Transaction) {
-  const move = transaction.getMeta(BLOCK_MOVE_META) as
-    { from: number; to: number } | undefined;
+  const move = z.object({ from: z.number(), to: z.number() }).safeParse(transaction.getMeta(BLOCK_MOVE_META)).data;
   const root = editor.view.dom;
   if (
     !move ||
@@ -53,7 +53,7 @@ function prepareSlide(editor: Editor, transaction: Transaction) {
       movedEls = new Set<Element>();
     const easing = "cubic-bezier(0.2, 0.8, 0.2, 1)";
     (
-      transaction.getMeta(BLOCK_SELECTION_META) as number[] | undefined
+      z.array(z.number()).safeParse(transaction.getMeta(BLOCK_SELECTION_META)).data
     )?.forEach((pos, i) => {
       const el = editor.view.nodeDOM(pos),
         from = moved[i];
@@ -99,7 +99,7 @@ export function moveSelectedBlock(editor: Editor | null, direction: -1 | 1) {
     const tr = changeBlocks(editor.state, positions, "move", target);
     // The caret stays where it was in the moved text, so the next press
     // moves the block on and typing goes on there (#467).
-    const moved = (tr.getMeta(BLOCK_SELECTION_META) as number[] | undefined)?.[0];
+    const moved = (z.array(z.number()).safeParse(tr.getMeta(BLOCK_SELECTION_META)).data)?.[0];
     if (selection instanceof TextSelection && moved !== undefined) {
       const from = moved + selection.from - block.pos,
         to = moved + selection.to - block.pos;

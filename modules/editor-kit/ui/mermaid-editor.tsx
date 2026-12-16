@@ -1,4 +1,5 @@
 "use client";
+import { elementOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { tr } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -35,7 +36,7 @@ export function mermaidNodeView(onEdit: (target: DiagramTarget) => void) {
         };
         const edit = (event: Event) => {
           if (!editor.isEditable) return;
-          if ((event.target as Element | null)?.closest?.(".diagram-tools"))
+          if (elementOf(event.target)?.closest(".diagram-tools"))
             return;
           event.preventDefault();
           event.stopPropagation();
@@ -60,7 +61,7 @@ export function mermaidNodeView(onEdit: (target: DiagramTarget) => void) {
           stopEvent: (event) =>
             event.type === "click" ||
             (event.type === "keydown" &&
-              ["Enter", " "].includes((event as KeyboardEvent).key)),
+              event instanceof KeyboardEvent && ["Enter", " "].includes(event.key)),
         };
       };
     },

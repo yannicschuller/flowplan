@@ -6,6 +6,7 @@
 // (modules/databases/ui/record-repeat.tsx): daily, every weekday, weekly on chosen
 // days, monthly on the due date's day or the last day, yearly, every N …,
 // counted from the due date or from when it was ticked off.
+import { z } from "zod";
 import { tr } from "@/modules/i18n/locale-tag";
 import { localToday, dueLabel } from "@/modules/document-model/task-due";
 import { REPEAT_WEEKDAYS, firstTaskDue, formatTaskRepeat, nextTaskDue, parseTaskRepeat, type TaskRepeat } from "@/modules/document-model/task-repeat";
@@ -19,7 +20,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text 
   return node;
 };
 // i18n-table: 2 4 – [value, German, English, German unit, English unit]
-const CHOICES: [string, string, string, string, string][] = [
+const CHOICES: [TaskRepeat["freq"] | "weekdays" | "", string, string, string, string][] = [
   ["", "Nicht wiederholen", "Does not repeat", "", ""],
   ["daily", "Täglich", "Daily", "Tage", "days"],
   ["weekdays", "Werktags (Mo–Fr)", "Every weekday (Mon–Fri)", "Wochen", "weeks"],
@@ -46,7 +47,7 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   });
   if (!popover) return;
   const { box, task, patch, finish } = popover;
-  const current = (task()?.attrs.due as string | null) || null;
+  const current = ((z.string().safeParse(task()?.attrs.due).data ?? null)) || null;
   const dateRow = el("div", "task-due-row");
   const input = el("input", "task-due-picker");
   input.type = "date";
@@ -87,7 +88,7 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
     const node = task();
     if (!node) return finish(false);
     const rule = parseTaskRepeat(node.attrs.repeat);
-    const due = (node.attrs.due as string | null) || null;
+    const due = ((z.string().safeParse(node.attrs.due).data ?? null)) || null;
     repeatBox.replaceChildren();
     const head = el("label", "task-repeat-head");
     const icon = el("span", "task-due-icon", "🔁");
@@ -102,14 +103,15 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
       select.append(option);
     }
     select.addEventListener("change", () => {
-      const key = select.value;
+      const key = CHOICES.find(([key]) => key === select.value)?.[0];
+      if (key === undefined) return;
       const day = Number((due || localToday()).slice(8, 10));
       saveRule(
         !key
           ? null
           : key === "weekdays"
             ? { freq: "weekly", interval: 1, weekdays: [1, 2, 3, 4, 5], done: rule?.done }
-            : { freq: key as TaskRepeat["freq"], interval: 1, day: key === "monthly" || key === "yearly" ? day : undefined, done: rule?.done },
+            : { freq: key, interval: 1, day: key === "monthly" || key === "yearly" ? day : undefined, done: rule?.done },
       );
     });
     head.append(icon, select);

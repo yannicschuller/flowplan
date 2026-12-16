@@ -205,7 +205,10 @@ export function mountMetric(
         tr("Berechnung", "Calculation"),
         aggregates.filter(([k]) => k === "count" || source.numbers.length).map(([k, de, en]) => [k, tr(de, en)]),
         config.aggregate || "count",
-        (v) => update({ ...config, aggregate: v as MetricConfig["aggregate"], field: v === "count" ? "" : config.field || source.numbers[0]?.id }),
+        (v) => {
+          const aggregate = aggregates.find(([key]) => key === v)?.[0];
+          if (aggregate) update({ ...config, aggregate, field: aggregate === "count" ? "" : config.field || source.numbers[0]?.id });
+        },
       );
       if ((config.aggregate || "count") !== "count")
         select(
@@ -259,7 +262,7 @@ export const MetricView = MetricBlock.extend<{ pageId: string }>({
     const pageId = this.options.pageId;
     return ({ node, editor, getPos }) => {
       let current = node;
-      let saved = node.attrs.metric as string;
+      let saved = z.string().safeParse(node.attrs.metric).data;
       const dom = document.createElement("div");
       dom.contentEditable = "false";
       const mount = () =>

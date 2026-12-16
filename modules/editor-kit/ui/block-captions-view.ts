@@ -113,7 +113,7 @@ const fit = (field: HTMLTextAreaElement) => {
 const lineHeight = (field: HTMLTextAreaElement) => parseFloat(getComputedStyle(field).lineHeight) || 20;
 
 function slotDom(view: EditorView, getPos: () => number | undefined) {
-  const slot = document.createElement("div") as Slot;
+  const slot: Slot = document.createElement("div");
   slot.className = "block-caption";
   slot.captionView = view;
   slot.captionPos = getPos;

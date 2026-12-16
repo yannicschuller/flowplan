@@ -2,6 +2,8 @@
 // the workspace uses that prefix. Nothing is stored – the text stays plain,
 // so references written before the ID property existed work too. A click
 // opens the record, hovering shows its title and status.
+import { z } from "zod";
+import { elementOf } from "@/modules/ui/dom-target";
 import { keyboardHints } from "@/modules/ui/keyboard-hints";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
@@ -11,6 +13,7 @@ import { TICKET_REF } from "@/modules/database-model/ticket-ids";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { tr } from "@/modules/i18n/locale-tag";
 
+const ticketMeta = z.object({ prefixes: z.set(z.string()).optional(), titles: z.map(z.string(), z.string()).optional() });
 type State = { prefixes: Set<string>; titles: Map<string, string>; decorations: DecorationSet };
 const key = new PluginKey<State>("ticketRefs");
 
@@ -43,7 +46,7 @@ const prefixCache = new Map<string, { at: number; list: Promise<{ prefix: string
 export function ticketPrefixes(pageId: string, now = Date.now(), load = (id: string) => fetch(`/api/ticket-refs?page=${id}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : []))) {
   const hit = prefixCache.get(pageId);
   if (hit && now - hit.at < PREFIX_TTL_MS) return hit.list;
-  const list = (load(pageId) as Promise<{ prefix: string }[]>).catch(() => {
+  const list = load(pageId).then((result) => z.array(z.object({ prefix: z.string() })).parse(result)).catch(() => {
     prefixCache.delete(pageId);
     return [];
   });
@@ -53,7 +56,7 @@ export function ticketPrefixes(pageId: string, now = Date.now(), load = (id: str
 
 async function resolve(pageId: string, ticket: string) {
   const response = await fetch(`/api/ticket-ref?page=${pageId}&key=${encodeURIComponent(ticket)}`, { cache: "no-store" });
-  return response.ok ? ((await response.json()) as { pageId: string; rowId: string; title: string; status: string; database: string }) : null;
+  return response.ok ? (z.object({ pageId: z.string(), rowId: z.string(), title: z.string(), status: z.string(), database: z.string() }).parse(await response.json())) : null;
 }
 
 export const TicketRefs = Extension.create<{ pageId: string }>({
@@ -69,7 +72,7 @@ export const TicketRefs = Extension.create<{ pageId: string }>({
         state: {
           init: (_, state) => ({ prefixes: new Set<string>(), titles: new Map(), decorations: decorate(state.doc, new Set(), new Map()) }),
           apply(tr, value, _old, state) {
-            const meta = tr.getMeta(key) as Partial<Pick<State, "prefixes" | "titles">> | undefined;
+            const meta = ticketMeta.safeParse(tr.getMeta(key)).data;
             if (!tr.docChanged && !meta) return value;
             const next = { ...value, ...meta };
             return { ...next, decorations: decorate(state.doc, next.prefixes, next.titles) };
@@ -79,7 +82,7 @@ export const TicketRefs = Extension.create<{ pageId: string }>({
           decorations: (state) => key.getState(state)?.decorations,
           handleDOMEvents: {
             mouseover(view, event) {
-              const target = (event.target as HTMLElement).closest?.(".ticket-ref") as HTMLElement | null;
+              const target = elementOf(event.target)?.closest<HTMLElement>(".ticket-ref");
               const ticket = target?.dataset.ticket;
               const titles = key.getState(view.state)?.titles;
               if (!ticket || !titles || titles.has(ticket) || !pageId) return false;
@@ -103,7 +106,7 @@ export const TicketRefs = Extension.create<{ pageId: string }>({
               return false;
             },
             click(view, event) {
-              const target = (event.target as HTMLElement).closest?.(".ticket-ref") as HTMLElement | null;
+              const target = elementOf(event.target)?.closest<HTMLElement>(".ticket-ref");
               if (!target || !pageId) return false;
               // While writing a plain click places the cursor; Cmd/Ctrl-click
               // (or any click when reading) opens the record.

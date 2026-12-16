@@ -11,17 +11,9 @@ import type * as Y from "yjs";
 
 type Mapping = Parameters<typeof relativePositionToAbsolutePosition>[3];
 export type LiveBinding = { doc: Y.Doc; type: Y.XmlFragment; mapping: Mapping; isChangeOrigin: boolean };
-type SyncState = {
-  doc: Y.Doc;
-  type: Y.XmlFragment;
-  binding?: { mapping: Mapping } | null;
-  isChangeOrigin?: boolean;
-  snapshot?: unknown;
-  prevSnapshot?: unknown;
-};
 
 export function liveBinding(state: EditorState): LiveBinding | null {
-  const sync = ySyncPluginKey.getState(state) as SyncState | undefined;
+  const sync = ySyncPluginKey.getState(state);
   if (!sync?.binding?.mapping.size || sync.snapshot || sync.prevSnapshot) return null;
   return { doc: sync.doc, type: sync.type, mapping: sync.binding.mapping, isChangeOrigin: !!sync.isChangeOrigin };
 }

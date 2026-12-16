@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
@@ -5,6 +6,8 @@ import { isStructuralTransaction, ySyncPluginKey } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 import {
   cursorColor,
+  cursorSchema,
+  textCursorSchema,
   HEARTBEAT_ALONE_MS,
   HEARTBEAT_WITH_PEERS_MS,
   POLL_ALONE_WITHOUT_LIVE_MS,
@@ -56,7 +59,7 @@ export function mergeAnswer(current: Peer[], answer: Peer[], pushedAt: ReadonlyM
 export function mergePushed(current: Peer[], peer: LiveCursor["peer"], now = Date.now()) {
   const rest = current.filter((p) => p.id !== peer.id);
   if (!peer.cursor) return rest;
-  const pushed = peer as CursorPeer;
+  const pushed = peer;
   const at = current.findIndex((p) => p.id === peer.id);
   const next = { ...pushed, deadline: leaseDeadline(pushed.expiresInMs, now) };
   if (at < 0) return [...rest, next];
@@ -146,7 +149,7 @@ function localCursor(view: EditorView): Cursor | null {
   if (!view.hasFocus() || !binding) return null;
   const anchor = toRelative(binding, view.state.selection.anchor),
     head = toRelative(binding, view.state.selection.head);
-  return anchor && head ? ({ anchor: Y.relativePositionToJSON(anchor), head: Y.relativePositionToJSON(head) } as Cursor) : null;
+  return anchor && head ? (cursorSchema.parse({ anchor: Y.relativePositionToJSON(anchor), head: Y.relativePositionToJSON(head) })) : null;
 }
 
 // Presence is intentionally separate from Y.Doc: no cursor data enters content,
@@ -196,7 +199,8 @@ export function collaborationCursors(
                 for (const caret of view.dom.querySelectorAll<HTMLElement>(
                   ".collaborator-cursor",
                 )) {
-                  const label = caret.firstElementChild as HTMLElement;
+                  const label = caret.firstElementChild;
+                  if (!(label instanceof HTMLElement)) continue;
                   const right =
                     caret.getBoundingClientRect().left >
                     window.innerWidth - 160;
@@ -308,9 +312,7 @@ export function collaborationCursors(
                     stopped = true;
                   throw new Error("Presence unavailable");
                 }
-                const result = (await response.json()) as {
-                  peers: CursorPeer[];
-                };
+                const result = z.object({ peers: z.array(z.object({ id: z.string(), name: z.string(), userId: z.string(), cursor: cursorSchema.optional(), text: textCursorSchema.optional(), expiresInMs: z.number() })) }).parse(await response.json());
                 if (controller === ownController && active())
                   answered(result.peers, started);
               } catch {
@@ -382,12 +384,12 @@ export function collaborationCursors(
             // A guest moved (guests come as text addresses, only by asking):
             // ask for the current cursors now.
             const ping = (event: Event) => {
-              if ((event as CustomEvent<string>).detail === liveKey) schedule(0);
+              if ((event instanceof CustomEvent ? event.detail : undefined) === liveKey) schedule(0);
             };
             // Someone else's cursor from the live channel: drawn without a
             // request. A newcomer gets this cursor in return.
-            const pushed = (event: Event) => {
-              const detail = (event as CustomEvent<LiveCursor>).detail;
+            const pushed = (event: CustomEvent<LiveCursor>) => {
+              const detail = event.detail;
               if (detail?.key !== liveKey || !active()) return;
               const current = peersNow();
               const known = current.some((p) => p.id === detail.peer.id);
@@ -396,12 +398,12 @@ export function collaborationCursors(
               if (!known && detail.peer.cursor) schedule(0);
             };
             // Someone else opened the document: this cursor goes to them.
-            const audience = (event: Event) => {
-              const state = (event as CustomEvent<LiveState>).detail;
+            const audience = (event: CustomEvent<LiveState>) => {
+              const state = event.detail;
               if (state?.key === liveKey && state.open) schedule(0);
             };
-            const liveState = (event: Event) => {
-              const state = (event as CustomEvent<LiveState>).detail;
+            const liveState = (event: CustomEvent<LiveState>) => {
+              const state = event.detail;
               if (state?.key !== liveKey || state.open === liveOpen) return;
               liveOpen = state.open;
               // Opened: one request now (what was missed); closed: back to asking.

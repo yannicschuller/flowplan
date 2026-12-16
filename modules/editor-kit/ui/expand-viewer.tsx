@@ -22,6 +22,7 @@
 // properties (strict CSP, app/expand-viewer.css). Images are shown from
 // their own file; a diagram is its vector picture drawn at the shown size,
 // so it stays sharp at any zoom. Nothing here changes the document.
+import { htmlElementOf } from "@/modules/ui/dom-target";
 import { useEffectEvent, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
@@ -315,7 +316,7 @@ export default function ExpandViewer({
     }
   });
   useSubscription(() => {
-    const before = document.activeElement as HTMLElement | null;
+    const before = htmlElementOf(document.activeElement);
     // Back to the button or image it opened from when that can take the focus.
     const origin = from instanceof HTMLElement && from.matches(FOCUSABLE) ? from : before;
     close.current?.focus();

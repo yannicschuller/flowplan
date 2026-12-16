@@ -241,7 +241,7 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
     const s = defaultSummary(d.kind, name);
     setSummaryDe(s.de.slice(0, PACKAGE_LIMITS.summary));
     setSummaryEn(s.en.slice(0, PACKAGE_LIMITS.summary));
-    setCategory(templateCategoryIds.includes(d.category as never) ? d.category : "other");
+    setCategory(templateCategoryIds.some((category) => category === d.category) ? d.category : "other");
   };
   const showDraftError = (cause: unknown) => setLoadError(editorFailure(cause, t("Das hat nicht geklappt.", "That didn't work.")));
   const loadDraft = useCallback(async (): Promise<Draft> => {
@@ -753,7 +753,7 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
     if (!config) return () => {};
     let active = true;
     const onFile = (event: Event) => {
-      const file = (event as CustomEvent<File>).detail;
+      const file = (event instanceof CustomEvent ? event.detail : undefined);
       if (!(file instanceof File)) return;
       if (file.size > MAX_PACKAGE_BYTES) {
         showToast({ text: t("Die Vorlage darf höchstens 25 MB groß sein.", "The template may be 25 MB at most."), tone: "error" });

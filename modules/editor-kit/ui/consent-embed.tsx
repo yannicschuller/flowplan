@@ -8,6 +8,7 @@
 // "always load" (modules/shared/google-embeds-pref.ts), never on published pages,
 // exports or print. Switched off by the administrators, the card stays a
 // plain link card without the button.
+import { z } from "zod";
 import { createRoot, type Root } from "react-dom/client";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { ArrowSquareOut, FileDoc, GoogleDriveLogo, ListChecks, PresentationChart, Table } from "@phosphor-icons/react";
@@ -99,7 +100,7 @@ export function ConsentEmbed({ src, title, published = false }: { src: string; t
 
 // The block in the editor.
 export function ConsentEmbedView({ node, selected }: NodeViewProps) {
-  const { src, title, width } = node.attrs as { src: string; title: string; width: number };
+  const { src, title, width } = z.object({ src: z.string().catch(""), title: z.string().catch(""), width: z.coerce.number().catch(0) }).parse(node.attrs);
   return (
     <NodeViewWrapper
       className={`consent-embed${selected ? " is-selected" : ""}`}

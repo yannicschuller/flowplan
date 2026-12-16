@@ -6,6 +6,7 @@
 // shape and the nonce handed over at start; writing needs edit rights and
 // the "write:block" permission, database queries a granted database and a
 // signed-in reader (never on published pages).
+import { z } from "zod";
 import { PluginBlock } from "@/modules/document-model/plugin-node";
 import { onEditableChange, nodeViewStopsEvent } from "./editor-editable";
 import { cn } from "@/modules/ui/cn";
@@ -24,7 +25,7 @@ import {
   trustedSource,
   type HostMessage,
 } from "@/modules/document-model/plugin-protocol";
-import type { JsonValue } from "@/modules/shared/json-value";
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 
 export type PluginInfo = {
   id: string;
@@ -36,6 +37,11 @@ export type PluginInfo = {
   settings: Record<string, JsonValue | undefined>;
 };
 
+const pluginInfo = z.object({
+  id: z.string(), name: z.string(), version: z.string(),
+  blocks: z.array(z.object({ type: z.string(), label: z.string(), icon: z.string(), description: z.string(), entry: z.string() })),
+  permissions: z.array(z.string()), size: z.object({ height: z.number(), maxHeight: z.number() }), settings: z.record(z.string(), parsedJson),
+});
 // The plugins of a page's workspace, fetched once per page for a minute.
 const pageCache = new Map<string, { at: number; list: Promise<PluginInfo[]> }>();
 export function pagePlugins(pageId: string): Promise<PluginInfo[]> {
@@ -45,8 +51,7 @@ export function pagePlugins(pageId: string): Promise<PluginInfo[]> {
     .then(async (response) => {
       await checkEditorResponse(response);
       const data: { plugins?: PluginInfo[] } = await response.json();
-      if (!Array.isArray(data.plugins)) throw new TypeError();
-      return data.plugins;
+      return z.array(pluginInfo).parse(data.plugins);
     })
     .catch(() => {
       if (pageCache.get(pageId)?.list === list) pageCache.delete(pageId);
@@ -56,12 +61,15 @@ export function pagePlugins(pageId: string): Promise<PluginInfo[]> {
   return list;
 }
 async function sharedPlugin(token: string, pluginId: string): Promise<PluginInfo | null> {
+  let data: unknown;
   try {
     const response = await fetch(`/api/share/${encodeURIComponent(token)}/plugins/${encodeURIComponent(pluginId)}`, { cache: "no-store" });
-    return response.ok ? ((await response.json()) as PluginInfo) : null;
+    if (!response.ok) return null;
+    data = await response.json();
   } catch {
     return null;
   }
+  return pluginInfo.parse(data);
 }
 
 type MountOptions = {

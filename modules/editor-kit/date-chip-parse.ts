@@ -8,6 +8,7 @@
 // While a word is still being typed ("mor", "übermo", "fre", from three
 // letters) its date is offered too, after the other hits. "gestern" and
 // "yesterday" as well, which a due date never needs.
+import { z } from "zod";
 import { tokens } from "@/modules/database-model/capture-parse";
 import { cleanDateChip, type DateChipValue } from "@/modules/document-model/date-chip";
 
@@ -45,7 +46,7 @@ function whole(text: string, context: DateChipContext): DateChipValue | null {
   if (found.length !== 1) return null;
   const [token] = found;
   if (token.kind !== "date" || token.start !== 0 || token.end !== text.length) return null;
-  const value = token.value as { date: string; time?: string };
+  const value = z.object({ date: z.string(), time: z.string().optional() }).parse(token.value);
   return cleanDateChip({ date: value.date, time: value.time || "", zone: context.zone });
 }
 

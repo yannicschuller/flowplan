@@ -31,5 +31,5 @@ export function useEditorEditable(editor: Editor): boolean {
 // editor; only a drag that starts at the block's handle (data-drag-handle)
 // goes to the editor, which moves the block.
 export function nodeViewStopsEvent(event: Event): boolean {
-  return !(event.type === "dragstart" && (event.target as HTMLElement)?.dataset?.dragHandle !== undefined);
+  return !(event.type === "dragstart" && event.target instanceof HTMLElement && event.target.dataset.dragHandle !== undefined);
 }

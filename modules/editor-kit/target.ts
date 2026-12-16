@@ -4,6 +4,7 @@
 // transaction's mapping, changes of others through Yjs positions (a remote
 // change replaces the whole document in ProseMirror, a mapping would lose
 // the place). The answer is inserted where the range is then.
+import { z } from "zod";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
@@ -38,12 +39,12 @@ export const aiTargetPlugin = new Plugin<Target | null>({
   state: {
     init: () => null,
     apply(tr: Transaction, value, oldState, newState) {
-      const meta = tr.getMeta(key) as { set: { from: number; to: number } } | { clear: true } | undefined;
+      const meta = z.union([z.object({ clear: z.literal(true) }), z.object({ set: z.object({ from: z.number(), to: z.number() }) })]).safeParse(tr.getMeta(key)).data;
       if (meta && "clear" in meta) return null;
       if (meta && "set" in meta) return clamp(newState, { ...meta.set, rel: relative(oldState, meta.set.from, meta.set.to) });
       if (!value || !tr.docChanged) return value;
       // Changes of others: back from the Yjs positions.
-      if ((tr.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean } | undefined)?.isChangeOrigin) {
+      if ((z.object({ isChangeOrigin: z.boolean().optional() }).safeParse(tr.getMeta(ySyncPluginKey)).data)?.isChangeOrigin) {
         const back = absolute(oldState, value.rel);
         if (back) return clamp(newState, { ...value, ...back });
       }

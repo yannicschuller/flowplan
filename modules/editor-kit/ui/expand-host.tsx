@@ -7,6 +7,7 @@
 // opens it as well. Mounted once in the root layout, like the viewer of
 // Files images (modules/databases/ui/file-image-viewer.tsx); the viewer itself is
 // loaded on first use.
+import { elementOf } from "@/modules/ui/dom-target";
 import { useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { EXPAND_EVENT, expandableImage, isDocumentImage, resolveExpand, type ExpandOpen, type ExpandRequest } from "@/modules/ui/expand-items";
@@ -23,10 +24,10 @@ export function ExpandHost() {
         setOpen({ ...found, key: count });
       }
     };
-    const onRequest = (event: Event) => show((event as CustomEvent<ExpandRequest>).detail);
+    const onRequest = (event: CustomEvent<ExpandRequest>) => show(event.detail);
     // View mode only: in edit mode a double click marks the image up (#404).
     const onDoubleClick = (event: MouseEvent) => {
-      const img = event.target as Element | null;
+      const img = elementOf(event.target);
       if (!(img instanceof HTMLImageElement) || img.closest('[contenteditable="true"]')) return;
       if (!isDocumentImage(img) || !expandableImage(img)) return;
       event.preventDefault();
@@ -42,4 +43,10 @@ export function ExpandHost() {
   }, []);
   const close = () => setOpen(null);
   return open ? <ExpandViewer key={open.key} items={open.items} index={open.index} from={open.from} onClose={close} /> : null;
+}
+
+declare global {
+  interface WindowEventMap {
+    [EXPAND_EVENT]: CustomEvent<ExpandRequest>;
+  }
 }

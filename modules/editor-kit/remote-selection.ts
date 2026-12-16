@@ -33,7 +33,7 @@ export function positionAlive(doc: Y.Doc, position: Y.RelativePosition) {
     const struct = Y.getItem(doc.store, id);
     if (!(struct instanceof Y.Item)) return false;
     // Before an item: its parent type; at the end of a type: that type.
-    const type = position.item ? (struct.parent as Y.AbstractType<unknown> | null)?._item : struct;
+    const type = position.item ? (struct.parent instanceof Y.AbstractType ? struct.parent._item : undefined) : struct;
     if (type === undefined) return false;
     return type === null || !type.deleted;
   } catch {

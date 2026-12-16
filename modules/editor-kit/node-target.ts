@@ -16,7 +16,7 @@ type Mapping = Map<YElement, ProseMirrorNode | ProseMirrorNode[]>;
 export type OpenedNode = { node: ProseMirrorNode; element: YElement | null };
 
 function mapping(state: EditorState): Mapping | null {
-  const sync = ySyncPluginKey.getState(state) as { binding?: { mapping?: Mapping } | null } | undefined;
+  const sync = ySyncPluginKey.getState(state);
   return sync?.binding?.mapping ?? null;
 }
 
@@ -71,5 +71,5 @@ export function nodeTargetPosition(
 // insert (or after typing) was undone together with it – the whole diagram
 // went.
 export function beginUndoStep(state: EditorState) {
-  (yUndoPluginKey.getState(state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
+  (yUndoPluginKey.getState(state))?.undoManager?.stopCapturing();
 }

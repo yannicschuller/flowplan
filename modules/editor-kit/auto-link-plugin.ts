@@ -10,6 +10,7 @@
 // is looked at (capped, modules/editor-kit/auto-link.ts AUTO_LINK_SCAN), never remote
 // changes, undo/redo or content loaded by the program. Not inside code,
 // existing links, math or anything else that is not plain text.
+import { z } from "zod";
 import { Extension, combineTransactionSteps } from "@tiptap/core";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -26,7 +27,7 @@ export const autoLinkKey = new PluginKey<State>("autoLinkRules");
 // Remote changes (y-sync), undo/redo, content set by the program and
 // transactions that ask for it are never linked.
 function skipped(tr: Transaction) {
-  const sync = tr.getMeta("y-sync$") as { isChangeOrigin?: boolean } | undefined;
+  const sync = z.object({ isChangeOrigin: z.boolean().optional() }).safeParse(tr.getMeta("y-sync$")).data;
   return (
     !!sync?.isChangeOrigin ||
     isHistoryTransaction(tr) ||
@@ -74,7 +75,7 @@ export function autoLinkPlugin(options: { rules?: () => readonly CompiledRule[];
     state: {
       init: () => ({ added: null }),
       apply(tr, value) {
-        const meta = tr.getMeta(autoLinkKey) as { added?: Range[]; undone?: boolean } | undefined;
+        const meta = z.object({ added: z.array(z.object({ from: z.number(), to: z.number() })).optional(), undone: z.boolean().optional() }).safeParse(tr.getMeta(autoLinkKey)).data;
         if (meta?.added) return { added: meta.added };
         if (meta?.undone) return { added: null };
         if (!value.added) return value;

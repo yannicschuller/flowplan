@@ -6,6 +6,7 @@
 // (modules/editor-kit/task-due-picker.ts). The people a task is given to (#998,
 // modules/document-model/task-assignee.ts) show as avatars before the date; clicking one opens
 // its menu (modules/editor-kit/task-assignee-menu.ts).
+import { z } from "zod";
 import { tr } from "@/modules/i18n/locale-tag";
 import { dueLabel, dueState } from "@/modules/document-model/task-due";
 import { parseTaskRepeat, taskRepeatText } from "@/modules/document-model/task-repeat";
@@ -46,7 +47,7 @@ export function pickTaskDue(view: EditorView, anchor: HTMLElement) {
 }
 
 function chip(view: EditorView, pos: number, node: PMNode, editable: boolean) {
-  const due = node.attrs.due as string | null;
+  const due = (z.string().safeParse(node.attrs.due).data ?? null);
   const rule = parseTaskRepeat(node.attrs.repeat);
   const el = document.createElement(editable ? "button" : "span");
   el.contentEditable = "false";

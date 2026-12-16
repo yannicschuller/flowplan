@@ -70,16 +70,16 @@ export function rankCommands<T extends SlashCommand>(
 }
 
 // Every command and every second-level entry, in menu order.
-export function flattenCommands<T extends SlashCommand>(commands: T[]): T[] {
-  return commands.flatMap((command) => [command, ...((command.children as T[] | undefined) || [])]);
+export function flattenCommands<T extends Omit<SlashCommand, "children">>(commands: (T & { children?: T[] })[]): T[] {
+  return commands.flatMap((command) => [command, ...(command.children || [])]);
 }
 
 // The sections of the menu. Without a query: the recently used blocks first,
 // then every group in its order. With a query: the matches (second-level
 // entries included, so "/tip" finds the tip callout right away) grouped, the
 // groups ordered by their best match, so the first entry is the best one.
-export function slashSections<T extends SlashCommand>(
-  commands: T[],
+export function slashSections<T extends Omit<SlashCommand, "children">>(
+  commands: (T & { children?: T[] })[],
   query: string,
   recents: string[] = [],
 ): SlashSection<T>[] {
