@@ -1,4 +1,5 @@
 "use client";
+import { errorText } from "@/modules/platform/error-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useCallback, useRef, useState } from "react";
@@ -74,7 +75,7 @@ export function CommentHub({
         setError("");
       })
       .catch((e) => {
-        if (current()) setError((e as Error).message);
+        if (current()) setError(errorText(e));
       });
   }, [pageId, textComments]);
   useAbortableTask(load, { onError: (e) => setError(e.message) });
@@ -128,7 +129,7 @@ export function CommentHub({
         <Select
           aria-label={t("Status der Kommentare", "Status of comments")}
           value={status}
-          onChange={(e) => setStatus(e.target.value as typeof status)}
+          onChange={(e) => { const value = e.target.value; if (value === "open" || value === "resolved" || value === "all") setStatus(value); }}
         >
           <option value="open">{t("Offen", "Open||status")}</option>
           <option value="resolved">{t("Erledigt", "Resolved")}</option>

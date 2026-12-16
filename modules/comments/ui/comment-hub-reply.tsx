@@ -5,6 +5,7 @@
 // modules/comments/ui/inline-comment-thread.tsx), so the conversation goes on
 // without scrolling to the passage. Loaded with the first text comment the
 // panel shows, not with the page.
+import { errorText } from "@/modules/platform/error-message";
 import { useState } from "react";
 import { commentReady, type CommentNode } from "@/modules/document-model/comment-content";
 import type { InlineMessage, InlineThread } from "@/modules/document-model/inline-comment-types";
@@ -40,7 +41,7 @@ export default function CommentHubReply({
       const all = await api<InlineThread[]>(threadsUrl(pageId, undefined, thread.id));
       setReplies(all.find((x) => x.id === thread.id)?.messages.slice(1) || []);
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setLoading(false);
     }
@@ -79,7 +80,7 @@ export default function CommentHubReply({
               if (replies) await loadReplies();
             } catch (err) {
               // The text stays in the field; the same id makes a retry safe.
-              setError((err as Error).message);
+              setError(errorText(err));
             } finally {
               setBusy(false);
             }

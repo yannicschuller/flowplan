@@ -27,7 +27,7 @@ export function watchThreads(pageId: string, rowId: string | undefined, load: (s
     load(false);
   }, POLL_MS);
   const signal = (event: Event) => {
-    if ((event as CustomEvent<string>).detail !== threadsKey(pageId, rowId)) return;
+    if (!(event instanceof CustomEvent) || event.detail !== threadsKey(pageId, rowId)) return;
     last = Date.now();
     load(true);
   };

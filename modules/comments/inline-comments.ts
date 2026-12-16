@@ -1,6 +1,6 @@
 import { commentEvent } from "@/modules/workflows/hooks";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
-import { commentRecipients, mayHearComment } from "@/modules/document-model/comment-recipients";
+import { commentRecipients, mayHear, mayHearComment } from "@/modules/document-model/comment-recipients";
 import { mentionWebhook } from "@/modules/notifications/webhooks";
 import {
   richCommentSchema,
@@ -55,7 +55,7 @@ import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 // null/absent for the default. Anything else is refused.
 const commentColorSchema = z.enum(COMMENT_COLORS).nullable().optional();
 // The emojis a reaction may be (the picker's, with every skin tone).
-const emojis = new Set((english as { emoji: string; skins?: { emoji: string }[] }[]).flatMap((e) => [e.emoji, ...(e.skins || []).map((s) => s.emoji)]));
+const emojis = new Set((english).flatMap((e) => [e.emoji, ...(e.skins || []).map((s) => s.emoji)]));
 const bodySchema = z.string().trim().min(1).max(MAX_COMMENT_TEXT);
 const versionSchema = z.number().int().positive();
 // The threads of a document, or of one record's document (row_id NULL: the
@@ -107,7 +107,7 @@ export async function inlineThreads(
     return {
       ...t,
       // Set by the column's default, never NULL.
-      created_at: t.created_at as string,
+      created_at: z.string().parse(t.created_at),
       color: storedCommentColor(t.color),
       anchor: { ...anchor, quote: anchor.quote.slice(0, brief ? 240 : 4000) },
       messageCount: await messageCount(t.id),
@@ -122,7 +122,7 @@ export async function inlineThreads(
               .innerJoin(usersTable, eq(usersTable.id, inlineReactionsTable.user_id))
               .where(eq(inlineReactionsTable.message_id, m.id))
               .orderBy(asc(inlineReactionsTable.emoji), asc(usersTable.name));
-        const imported = (brief ? [] : (JSON.parse(m.imported_reactions) as { emoji: string; names: string[] }[])).map((r) => ({
+        const imported = (brief ? [] : (z.array(z.object({ emoji: z.string(), names: z.array(z.string()) })).parse(JSON.parse(m.imported_reactions)))).map((r) => ({
           ...r,
           emoji: emojiPresentation(r.emoji),
         }));
@@ -140,7 +140,7 @@ export async function inlineThreads(
           body: shown.body.slice(0, brief ? 160 : MAX_COMMENT_TEXT),
           version: m.version,
           deleted: m.deleted,
-          created_at: m.created_at as string,
+          created_at: z.string().parse(m.created_at),
           edited_at: m.edited_at,
           reactions: Array.from(new Set([...reactions.map((r) => r.emoji), ...imported.map((r) => r.emoji)])).map((emoji) => {
             const members = reactions.filter((r) => r.emoji === emoji);
@@ -234,7 +234,7 @@ export async function messageInput(
         .from(usersTable)
         .innerJoin(membersTable, eq(membersTable.user_id, usersTable.id))
         .where(and(eq(usersTable.id, userId), eq(membersTable.workspace_id, page.workspace_id), eq(usersTable.disabled, 0)));
-      if (!member || !(await pageRole({ id: userId } as Identity, page)))
+      if (!member || !(await mayHear(userId, page, null)))
         throw new HttpError(
           400,
           "Eine erwähnte Person hat keinen Zugriff mehr. Bitte entferne die Erwähnung oder wähle eine berechtigte Person.",

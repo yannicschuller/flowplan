@@ -28,7 +28,7 @@ export function readCommentDrafts(key: string): z.infer<typeof schema> {
     return Date.now() - data.time < MAX_AGE_MS ? data : empty;
   } catch (error) {
     // Unreadable (storage blocked, or written by another version): no draft.
-    console.warn("Comment drafts could not be read.", (error as Error).name);
+    console.warn("Comment drafts could not be read.", (error instanceof Error ? error.name : undefined));
     return empty;
   }
 }

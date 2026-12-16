@@ -212,7 +212,7 @@ export default function CommentPopover({
       // Before the comment fields see it (their editor takes Escape); an
       // open list of people to mention closes first.
       onKeyDownCapture={(e) => {
-        if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest?.('[aria-expanded="true"]')) return;
+        if (e.key !== "Escape" || e.defaultPrevented || e.target instanceof Element && e.target.closest('[aria-expanded="true"]')) return;
         e.preventDefault();
         e.stopPropagation();
         onClose();

@@ -82734,6 +82734,92 @@
         "modules/chat/sidebar-tabs.ts"
       ],
       "note": "The fork updates sidebar-tabs to check declared types at their source."
+    },
+    {
+      "from": "modules/comments/comment-drafts.ts",
+      "names": [
+        "readCommentDrafts"
+      ],
+      "to": [
+        "modules/comments/comment-drafts.ts"
+      ],
+      "note": "The fork updates comment-drafts to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/comments/inline-comment-plugin.ts",
+      "names": [
+        "commentAttrs",
+        "CommentAttrs",
+        "blockMove",
+        "commentMarkedNodeView",
+        "inlineCommentExtension"
+      ],
+      "to": [
+        "modules/comments/inline-comment-plugin.ts"
+      ],
+      "note": "The fork updates inline-comment-plugin to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/comments/inline-comments.ts",
+      "names": [
+        "emojis",
+        "inlineThreads",
+        "messageInput"
+      ],
+      "to": [
+        "modules/comments/inline-comments.ts"
+      ],
+      "note": "The fork updates inline-comments to validate values before consuming them."
+    },
+    {
+      "from": "modules/comments/ui/comment-hub-reply.tsx",
+      "names": [
+        "CommentHubReply"
+      ],
+      "to": [
+        "modules/comments/ui/comment-hub-reply.tsx"
+      ],
+      "note": "The fork updates comment-hub-reply to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/comments/ui/comment-hub.tsx",
+      "names": [
+        "CommentHub"
+      ],
+      "to": [
+        "modules/comments/ui/comment-hub.tsx"
+      ],
+      "note": "The fork updates comment-hub to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/comments/ui/comment-margin.tsx",
+      "names": [
+        "CommentMargin"
+      ],
+      "to": [
+        "modules/comments/ui/comment-margin.tsx"
+      ],
+      "note": "The fork updates comment-margin to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/comments/ui/comment-popover.tsx",
+      "names": [
+        "CommentPopover"
+      ],
+      "to": [
+        "modules/comments/ui/comment-popover.tsx"
+      ],
+      "note": "The fork updates comment-popover to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/comments/ui/thread-feed.ts",
+      "names": [
+        "watchThreads"
+      ],
+      "to": [
+        "modules/comments/ui/thread-feed.ts"
+      ],
+      "note": "The fork updates thread-feed to narrow DOM elements and event targets."
     }
   ]
 }

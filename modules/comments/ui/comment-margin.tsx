@@ -152,7 +152,7 @@ export default function CommentMargin({
   useSubscription(() => {
     if (!active) return () => {};
     const down = (event: PointerEvent) => {
-      const target = event.target as Element | null;
+      const target = (event.target instanceof Element ? event.target : null);
       if (!target?.closest || !root.current || !outsideCard(root.current, target)) return;
       deactivate();
     };
@@ -208,7 +208,7 @@ export default function CommentMargin({
             onKeyDownCapture={
               open
                 ? (e) => {
-                    if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest?.('[aria-expanded="true"]')) return;
+                    if (e.key !== "Escape" || e.defaultPrevented || e.target instanceof Element && e.target.closest('[aria-expanded="true"]')) return;
                     e.preventDefault();
                     e.stopPropagation();
                     onActivate(null);

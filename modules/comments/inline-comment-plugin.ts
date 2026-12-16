@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Extension, type Editor, type NodeViewRenderer } from "@tiptap/core";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -11,7 +12,6 @@ import {
   commentAnchor,
   commentQuote,
   movedCommentRange,
-  type BlockMove,
   type CommentBinding,
 } from "@/modules/document-model/comment-positions";
 // Send positions with the exact Yjs update that created them. A later
@@ -106,12 +106,11 @@ export function setCommentHighlights(
   if (!editor.isDestroyed)
     editor.view.dispatch(editor.state.tr.setMeta(key, { threads, active }));
 }
-type CommentAttrs = {
-  class: string;
-  "data-comment-thread": string;
-  "data-comment-color": string;
-  "data-comment-count"?: string;
-};
+const commentAttrs = z.object({
+  class: z.string(), "data-comment-thread": z.string(), "data-comment-color": z.string(), "data-comment-count": z.string().optional(),
+});
+type CommentAttrs = z.infer<typeof commentAttrs>;
+const blockMove = z.object({ from: z.number(), to: z.number(), start: z.number().optional(), end: z.number().optional() });
 // The number shown after a passage (#450): every message of the thread, the
 // first one included – a new comment's own highlight (no messages yet)
 // shows none.
@@ -155,8 +154,7 @@ export function commentMarkedNodeView(
           : null;
     if (!target) return nodeView;
     const mark = (decos: readonly Decoration[]) => {
-      const attrs = decos.find((d) => d.spec.comment)?.spec.comment as
-        CommentAttrs | undefined;
+      const attrs = commentAttrs.safeParse(decos.find((d) => d.spec.comment)?.spec.comment).data;
       target.classList.toggle("inline-comment-mark", !!attrs);
       target.classList.toggle(
         "inline-comment-active",
@@ -220,7 +218,7 @@ export function inlineCommentExtension(generation: string) {
                 active = meta ? meta.active : prev.active;
               const sync = ySyncPluginKey.getState(state),
                 remote = sync?.isChangeOrigin;
-              const move = tr.getMeta(BLOCK_MOVE_META) as BlockMove | undefined;
+              const move = blockMove.safeParse(tr.getMeta(BLOCK_MOVE_META)).data;
               // Yjs and its mapping still describe the document before
               // this transaction: where the passages were.
               const before = move && !remote ? syncBinding(sync, old.doc) : null;
@@ -351,7 +349,8 @@ export function inlineCommentExtension(generation: string) {
           props: {
             decorations: (state) => key.getState(state)?.marks,
             handleClick(view, _pos, event) {
-              const target = (event.target as HTMLElement).closest<HTMLElement>(
+              if (!(event.target instanceof Element)) return false;
+              const target = event.target.closest<HTMLElement>(
                 "[data-comment-thread]",
               );
               if (!target) return false;
