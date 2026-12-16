@@ -54,7 +54,7 @@ export const pdfSelectionFields = {
   viewId: z.string().min(1).max(64).optional(),
   query: z.string().max(200).optional(),
   // The search only in this property (#1171), as the view shows it.
-  searchIn: z.string().min(1).max(64).optional(),
+  searchIn: z.string().min(1).max(200).optional(),
   print: parsedJson.optional(),
   templateId: z.string().uuid().optional(),
 };

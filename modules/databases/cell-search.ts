@@ -382,6 +382,8 @@ export async function searchCells(
       return null;
     }
     const texts = hit.text.split(SEP);
+    // Every entry holds one text per name; anything else is damaged too.
+    if (names.length !== texts.length) return null;
     if (names.some((id, i) => counts(id) && texts[i]?.includes(q))) ids.add(hit.row_id);
   }
   // Names: people, related records, sprints – only where one contains it.

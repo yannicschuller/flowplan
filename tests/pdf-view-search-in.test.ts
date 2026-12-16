@@ -13,8 +13,9 @@ const { id, run } = await import("../modules/platform/db");
 const { bootstrap, command } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { viewRowIds } = await import("../modules/databases/view-rows");
-const { pdfSelectionOf } = await import("../modules/import-export/pdf-files");
+const { pdfSelectionOf, pdfSelectionChecks, pdfSelectionFields } = await import("../modules/import-export/pdf-files");
 const { collectExportContent } = await import("../modules/import-export/export-content");
+const { z } = await import("zod");
 const { createdResult } = await import("./helpers/created-result");
 
 const uid = id();
@@ -44,4 +45,19 @@ test("a view searched in one property gives the PDF only the records it shows", 
     content.pages.map((entry) => entry.rowId),
     [inTitle],
   );
+});
+
+test("a long property id reaches the search whole, not cut to a shorter id that shares its start", async () => {
+  const short = "p".repeat(64),
+    long = `${short}x`;
+  const longFields = [{ id: "title", name: "Name", type: "text" }, { id: short, name: "Kurz", type: "text" }, { id: long, name: "Lang", type: "text" }] satisfies Field[];
+  const db = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Lang", kind: "database" })).id;
+  await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(longFields), JSON.stringify(views), db);
+  const inLong = id(),
+    inShort = id();
+  await run("INSERT INTO rows(id,page_id,cells,position,created_by) VALUES(?,?,?,?,?)", inLong, db, JSON.stringify({ title: "A", [long]: "needle" }), 0, ana.id);
+  await run("INSERT INTO rows(id,page_id,cells,position,created_by) VALUES(?,?,?,?,?)", inShort, db, JSON.stringify({ title: "B", [short]: "needle" }), 1, ana.id);
+  const body = pdfSelectionChecks(z.object(pdfSelectionFields).strict()).parse({ pageId: db, viewId: "all", query: "needle", searchIn: long });
+  const selection = pdfSelectionOf(body);
+  assert.deepEqual(await viewRowIds(ana, db, "all", selection.view?.query, selection.view?.searchIn), [inLong]);
 });

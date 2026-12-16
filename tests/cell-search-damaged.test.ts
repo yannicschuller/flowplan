@@ -46,3 +46,11 @@ test("a damaged entry hands the search to the records", async () => {
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
   assert.equal(await searchCells(page, fields, new Set(), "zebra"), null);
 });
+
+test("an entry with fewer names than texts hands the search to the records", async () => {
+  const pid = await database("Projekte", ["Zebra AG"]);
+  assert.ok(await syncCellSearch(pid));
+  await run("UPDATE cell_search SET fields=? WHERE page_id=? AND row_id<>''", "[]", pid);
+  const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
+  assert.equal(await searchCells(page, fields, new Set(), "zebra"), null);
+});

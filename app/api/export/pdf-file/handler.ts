@@ -38,7 +38,7 @@ export const GET = exportRoute(async (user, query, job) => {
     {
       ...base,
       rowId: row ? uuid.parse(row) : undefined,
-      view: view ? { id: z.string().min(1).max(64).parse(view), query: (query.get("q") || "").slice(0, 200), searchIn: query.get("in")?.slice(0, 64) || undefined } : undefined,
+      view: view ? { id: z.string().min(1).max(64).parse(view), query: (query.get("q") || "").slice(0, 200), searchIn: z.string().min(1).max(200).optional().parse(query.get("in") || undefined) } : undefined,
     },
     printOptionsFromQuery(query.get("print")),
     job,
