@@ -1978,6 +1978,19 @@ function migrate(d: DatabaseSync) {
   migrateBranding(d);
   // Schema 206 – PDF templates (#1206, lib/pdf-templates.ts): pdf_templates.
   migratePdfTemplates(d);
+  // Given-up e-mails an administrator acknowledged (#1208,
+  // lib/mail-failures.ts): mail_queue.failed_at, acked_at and acked_by. An
+  // older version ignores the columns and counts acknowledged failures as
+  // given up again, so no new number.
+  migrateMailFailureAck(d);
+  // "Verwandte Seiten" and "Verlinkt von" folded below pages (#1201,
+  // lib/discovery-folds.ts): users.discovery_folds. An older version
+  // ignores the column and shows both open, so no new number.
+  migrateDiscoveryFolds(d);
+  // The earlier names of a renamed file (#1143, lib/file-live-names.ts):
+  // files.former_names. An older version ignores the column (blocks show
+  // the name they were made with), so no new number.
+  migrateFileFormerNames(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3701,6 +3714,17 @@ export function migratePdfTemplates(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS pdf_templates(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,database_id TEXT REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,source TEXT NOT NULL,logo TEXT NOT NULL DEFAULT '',is_default INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS pdf_templates_scope ON pdf_templates(workspace_id,database_id);`);
 }
+// mail_queue (#1208, lib/mail-failures.ts): failed_at, when the last attempt
+// failed; acked_at and acked_by, when and by whom an administrator marked a
+// given-up e-mail as resolved (acked_by NULL: resolved by itself, a later
+// e-mail to the same address went out). Acknowledged ones no longer count
+// as given up; they are removed 30 days after the acknowledgement.
+export function migrateMailFailureAck(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(mail_queue)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("failed_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN failed_at INTEGER");
+  if (!columns.includes("acked_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN acked_at INTEGER");
+  if (!columns.includes("acked_by")) d.exec("ALTER TABLE mail_queue ADD COLUMN acked_by TEXT");
+}
 export function migratePageRecordOrigins(d: DatabaseSync) {
   d.exec("CREATE TABLE IF NOT EXISTS page_record_origins(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,database_id TEXT NOT NULL,fields TEXT NOT NULL,at INTEGER NOT NULL)");
 }
@@ -3712,6 +3736,12 @@ export function migrateFileCreditLicense(d: DatabaseSync) {
   if (!columns.includes("title")) d.exec("ALTER TABLE file_credits ADD COLUMN title TEXT NOT NULL DEFAULT ''");
   if (!columns.includes("license")) d.exec("ALTER TABLE file_credits ADD COLUMN license TEXT NOT NULL DEFAULT ''");
   if (!columns.includes("license_url")) d.exec("ALTER TABLE file_credits ADD COLUMN license_url TEXT NOT NULL DEFAULT ''");
+}
+// files.former_names (#1143): the names a file had before it was renamed,
+// as a JSON list (oldest first); NULL for a file never renamed.
+export function migrateFileFormerNames(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "former_names"))
+    d.exec("ALTER TABLE files ADD COLUMN former_names TEXT");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");
@@ -3825,6 +3855,13 @@ export function migrateRowChanges(d: DatabaseSync) {
 // (tests/db-indexes-383.test.ts).
 export function migrateRowOrder(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS rows_page_position ON rows(page_id,position,id)");
+}
+// users.discovery_folds (#1201, lib/discovery-folds.ts): which of
+// "Verwandte Seiten" and "Verlinkt von" the person keeps folded below pages
+// ({ related, backlinks } as JSON; NULL: never chosen, both open).
+export function migrateDiscoveryFolds(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "discovery_folds"))
+    d.exec("ALTER TABLE users ADD COLUMN discovery_folds TEXT");
 }
 // Schema 193 – the panels below pages and records (#1015,
 // lib/discovery-panels.ts): users.discovery_panels, the person's own choice

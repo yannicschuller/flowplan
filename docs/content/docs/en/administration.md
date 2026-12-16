@@ -79,6 +79,8 @@ Choose pages and databases for the Markdown export, switch on the Git export of 
 
 **Sending e-mail** shows the configured server, the sender, the queue and the last error; without SMTP a note with the variables ([E-mail (SMTP)](/configuration-integrations#e-mail-smtp)). **Test e-mail** checks the connection right away.
 
+{since=0.15.0} **Given-up e-mails**: send again, mark as resolved or discard – see [Given-up e-mails](/troubleshooting#given-up-e-mails).
+
 ## Push notifications
 
 Whether notifications can reach the apps and through which service (`/#settings/instance/push`). The tile under **Monitoring → Health** shows the relay with a green, yellow or red badge – e.g. “Reachable (85 ms)” – and the deliveries of the last 24 hours.

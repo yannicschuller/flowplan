@@ -50,14 +50,18 @@ test("CSV export and import round-trip formula-like text and tags with commas", 
   expect(csv).toContain(`"${both}, ${day}"`);
 
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({ name: "Dienste.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  // Every column has its property, but the database has records: the step
+  // asks how to import (#1175); adding is the default.
+  const mapping = page.getByRole("dialog", { name: "Spalten zuordnen" });
+  await expect(mapping.getByRole("radio", { name: "Neue Einträge hinzufügen" })).toBeChecked();
+  await mapping.getByRole("button", { name: "Importieren" }).click();
   const rows = async () =>
     ((await (await page.request.get(`/api/pages/${database}`)).json()).rows as { cells: Record<string, unknown> }[]).map((r) => ({
       [title]: r.cells[title],
       schicht: r.cells.schicht ?? [],
     }));
   await expect.poll(async () => (await rows()).length).toBe(6);
-  // Every column has its property: no mapping step was asked (#779).
-  await expect(page.getByRole("dialog", { name: "Spalten zuordnen" })).toHaveCount(0);
+  await expect(mapping).toHaveCount(0);
   const sorted = (list: Record<string, unknown>[]) => list.map((r) => JSON.stringify(r)).sort();
   expect(sorted(await rows())).toEqual(sorted([...values, ...values]));
   // No tags split off the one with a comma.

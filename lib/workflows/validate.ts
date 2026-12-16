@@ -27,6 +27,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: string; runner: Identity | null; pageId?: string }): Promise<GraphIssue[]> {
   const issues = checkGraph(graph);
+  const limits = await workflowLimits();
   await waveTwoChecks(graph, ctx, issues);
   const pages = new Map<string, Page | null>();
   const pageOf = async (id: string) => {
@@ -157,6 +158,41 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
       else if (!j || j.kind !== "journal" || j.workspace_id !== ctx.workspaceId || (await behindJournalPin(j)) || (await isEncryptedPage(j)) || (ctx.runner && !(await pageRole(ctx.runner, j))))
         issues.push({ level: "error", code: "unknown_journal", nodeId: n.id });
       if (c.day === "date" && !String(c.date || "").trim()) issues.push({ level: "error", code: "no_journal_date", nodeId: n.id });
+    }
+    // "PDF erzeugen" (#1207): something to make it of, a target that fits,
+    // a template of this workspace (and of the database, if it is one's).
+    if (n.type === "action.pdf.create") {
+      const source = String(c.source || "record"),
+        save = String(c.save || "record");
+      const target = db ?? (source === "record" && !String(c.record || "").trim() ? [...triggerDatabase.values()][0] : undefined);
+      if (!limits.pdfsPerHour) issues.push({ level: "error", code: "pdf_off", nodeId: n.id });
+      if (source === "record" && !String(c.record || "").trim() && !triggerDatabase.size) issues.push({ level: "error", code: "no_record_trigger", nodeId: n.id });
+      if ((source === "page" && !String(c.page || "").trim()) || (source === "records" && !String(c.records || "").trim()) || (source === "view" && !db))
+        issues.push({ level: "error", code: "no_pdf_source", nodeId: n.id });
+      if (source === "view" && !String(c.view || "")) issues.push({ level: "error", code: "no_pdf_view", nodeId: n.id });
+      else if (source === "view" && db && UUID.test(db)) {
+        const views = JSON.parse((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", db))?.views || "[]") as { id: string }[];
+        if (!views.some((v) => v.id === c.view)) issues.push({ level: "error", code: "unknown_view", nodeId: n.id });
+      }
+      if (save === "record" && source !== "record") issues.push({ level: "error", code: "pdf_save_record", nodeId: n.id });
+      if (save === "record" && target && UUID.test(target)) {
+        await checkPage(n.id, target, true, true);
+        const files = (await fields(target)).filter((f) => f.type === "files");
+        if (c.field ? !files.some((f) => f.id === c.field) : files.length !== 1) issues.push({ level: "error", code: c.field ? "unknown_field" : "no_files_field", nodeId: n.id, params: { field: String(c.field || "") } });
+      }
+      if (save === "page") {
+        if (String(c.targetPage || "").trim()) await checkPage(n.id, c.targetPage, true);
+        else if (source !== "page") issues.push({ level: "error", code: "no_target_page", nodeId: n.id });
+        else await checkPage(n.id, c.page, true);
+      }
+      const templateId = String(c.template || "");
+      if (templateId) {
+        const template = UUID.test(templateId) ? await one<{ workspace_id: string; database_id: string | null }>("SELECT workspace_id,database_id FROM pdf_templates WHERE id=?", templateId) : undefined;
+        // A database's template fits only its own database's records.
+        const fits = !!template && template.workspace_id === ctx.workspaceId && (!template.database_id || (source !== "page" && (!target || template.database_id === target)));
+        if (!fits) issues.push({ level: "error", code: "unknown_template", nodeId: n.id });
+        if (source === "page" && c.children) issues.push({ level: "error", code: "pdf_template_children", nodeId: n.id });
+      }
     }
     if (n.type === "notify.person")
       for (const to of (c.to as string[]) || [])

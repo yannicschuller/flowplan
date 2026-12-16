@@ -59,7 +59,9 @@ Eine Datenbank kann sich mit den Issues eines GitHub-, GitLab- oder Forgejo/Gite
 
 Die Synchronisierung handelt als die Person, die die Verbindung eingerichtet hat: Sie braucht Bearbeitungsrechte an der Datenbank, und Einträge, die sie nicht lesen darf, werden übersprungen. Ist sie nicht mehr Eigentümer des Arbeitsbereichs, pausiert die Verbindung, bis jemand das Token neu speichert.
 
-**Datenbank zuordnen**: **… → Issues synchronisieren** in der Datenbank. Dort wählst du Verbindung, Repository und Richtung (*beide*, *nur Issues → Datenbank*, *nur Datenbank → Issues*) und ordnest Eigenschaften zu:
+**Datenbank zuordnen**: **… → Issues synchronisieren** in der Datenbank. Der Dialog ist wie die Einstellungen in Karten gegliedert: **Verbindung** (Verbindung und Repository), **Zuordnung**, **Synchronisierung** (Richtung *beide*, *nur Issues → Datenbank* oder *nur Datenbank → Issues*, Kommentare) und, sobald verbunden, **Status**. {since=0.15.0}
+
+Unter **Zuordnung** ordnest du Eigenschaften zu:
 
 | Issue | Eigenschaft |
 | --- | --- |
@@ -71,11 +73,17 @@ Die Synchronisierung handelt als die Person, die die Verbindung eingerichtet hat
 | Fälligkeit des Meilensteins | ein Datum (gesetzt wird ein vorhandener Meilenstein mit diesem Datum) |
 | Nummer und Adresse | Zahl/Text bzw. URL – nur lesen |
 
+**Fehlende Eigenschaften anlegen**: Hat ein Teil des Issues noch keine passende Eigenschaft, legt **Eigenschaft anlegen** sie mit dem richtigen Typ an und ordnet sie gleich zu; **Alle fehlenden anlegen** macht das für alle auf einmal. Es entstehen Text für Titel und Beschreibung, eine Auswahl *Offen*/*Geschlossen* (dazu die Status-Labels des Repositorys wie `in progress` oder `wontfix`), eine Mehrfachauswahl mit den übrigen Labels des Repositorys, eine Person mit *Mehrere Personen* für die Zuständigen, ein Datum für den Meilenstein, eine Zahl für die Nummer und eine URL für die Adresse. Dafür brauchst du das Recht, die Eigenschaften der Datenbank zu ändern. {since=0.15.0}
+
+**offen/geschlossen vorausgefüllt**: Status, die unter **Statusregeln und Erledigt** als erledigt gelten oder *Erledigt*, *Geschlossen* oder *Abgebrochen* heißen (auch *Done*, *Closed*, *Cancelled*), schließen das Issue; alle anderen lassen es offen. Weitere Status mit demselben Zustand bekommen das passende Label des Repositorys, wenn es eines gibt (z. B. *In Arbeit* → `in progress`, *In Review* → `review`). Du kannst alles ändern; einmal gespeicherte Einträge bleiben, wie sie sind. {since=0.15.0}
+
 Dazu kommen zwei Schalter für **Kommentare**: Issue-Kommentare erscheinen als Kommentare am Eintrag (mit Name und Link), und Kommentare am Eintrag gehen als Issue-Kommentare hinaus. **Auch bestehende Issues übernehmen** holt beim ersten Lauf alle vorhandenen Issues; sonst nur, was sich nach dem Speichern ändert. Neue Einträge werden zu Issues, sobald die Zuordnung gespeichert ist – ältere Einträge bleiben, wie sie sind.
 
 **Konflikte**: Wurden Eintrag und Issue seit dem letzten Abgleich beide geändert, gewinnt die spätere Änderung. Die Entscheidung steht im Prüfprotokoll. Jeder Eintrag ist höchstens mit einem Issue verknüpft; der Eintrag zeigt dann einen Chip wie **GitHub #123** mit Link.
 
 **Status**: Der Dialog zeigt den letzten Abruf und die letzte Übertragung, Konflikte, übersprungene Einträge und Fehler; **Jetzt synchronisieren** startet einen Lauf sofort. Meldet der Anbieter ein Ratenlimit, wartet Flowplan die angegebene Zeit ab. Ein Repository lässt sich nur mit einer Datenbank verbinden. **Trennen** beendet den Abgleich; Einträge und Issues bleiben.
+
+**Schon verbunden**: Ist das Repository schon mit einer anderen Datenbank verbunden, nennt der Dialog sie und verlinkt sie samt ihrer Synchronisierung, wenn du sie öffnen darfst. Sonst heißt es nur, dass es schon mit einer anderen Datenbank verbunden ist – Name und Ort einer Datenbank ohne Zugriff verrät Flowplan nicht. {since=0.15.0}
 
 Pull Requests übernimmt der Abgleich nicht. Eigene Server (GitHub Enterprise, selbst betriebenes GitLab, eigenes Forgejo oder Gitea) gibt die Administration mit [`ISSUE_SYNC_ALLOWED_HOSTS`](/configuration-integrations#integrationen) frei.
 

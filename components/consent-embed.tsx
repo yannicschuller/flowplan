@@ -1,6 +1,7 @@
 "use client";
 // Click-to-load embeds (#1095; providers with `consent` in
-// lib/embed-providers.ts – Google Drive, Docs, Sheets, Slides and Forms).
+// lib/embed-providers.ts – Google Drive, Docs, Sheets, Slides and Forms,
+// Google Maps and My Maps).
 // The document stores a card with the original's link
 // (div[data-consent-embed], lib/document-schema.ts); here it shows the
 // provider, the link, "Load from Google", "Open in Google" and a note that
@@ -11,7 +12,7 @@
 import { useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { ArrowSquareOut, FileDoc, GoogleDriveLogo, ListChecks, PresentationChart, Table } from "@phosphor-icons/react";
+import { ArrowSquareOut, FileDoc, GoogleDriveLogo, ListChecks, MapTrifold, PresentationChart, Table } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "./i18n";
 import { embedOpenUrl, embedProvider } from "@/lib/embed-providers";
 import { consentView, markEmbedLoaded, setEmbedConsent, useEmbedConsent } from "@/lib/embed-consent";
@@ -22,7 +23,7 @@ import type { Locale } from "@/lib/i18n";
 const SANDBOX = "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox allow-forms";
 
 function ProviderIcon({ name }: { name: string }) {
-  const Icon = name === "Google Sheets" ? Table : name === "Google Slides" ? PresentationChart : name === "Google Forms" ? ListChecks : name === "Google Docs" ? FileDoc : GoogleDriveLogo;
+  const Icon = name === "Google Sheets" ? Table : name === "Google Slides" ? PresentationChart : name === "Google Forms" ? ListChecks : name === "Google Docs" ? FileDoc : name === "Google Maps" || name === "Google My Maps" ? MapTrifold : GoogleDriveLogo;
   return <Icon size={26} weight="duotone" />;
 }
 // The address as shown on the card: host and path, without the scheme.

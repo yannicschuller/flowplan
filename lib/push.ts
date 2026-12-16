@@ -12,8 +12,9 @@ import { HttpError } from "./auth";
 import { pageRole } from "./permissions";
 import type { Identity, Page } from "./types";
 import { userLocale } from "./user-locale";
-import { localizedMessage } from "./i18n-errors";
-import { translate } from "./i18n";
+import { notificationBody } from "./notification-body";
+import { userClockHours } from "./user-clock";
+import { translate, type Locale } from "./i18n";
 import { focusSilences } from "./mobile-focus";
 import { lockedNotification } from "./journal-extras";
 import { openSecret } from "./secret-box";
@@ -176,6 +177,10 @@ async function inboxNotice(userId: string, kind?: string | null) {
   if (kind === "study") return say("Deine Lernkarten warten auf dich.", "Your flashcards are waiting for you.");
   return say("Du hast eine neue Benachrichtigung im Posteingang.", "You have a new notification in your inbox.");
 }
+// The notification's text in the person's language and clock (#1157).
+async function pushText(job: { user_id: string; body: string | null; subtype?: string | null; params?: string | null }, locale: Locale) {
+  return notificationBody(job, locale, await userClockHours(job.user_id, locale));
+}
 // One message to the apps through Expo's push service (lib/mobile-devices.ts).
 export type ExpoMessage = {
   to: string;
@@ -312,12 +317,13 @@ export async function flushPushQueue(
     kind: string | null;
     link: string | null;
     subtype: string | null;
+    params: string | null;
     device_id: string | null;
     relay_token: string | null;
     public_key: string | null;
     push_enabled: number | null;
   }>(
-    "SELECT d.id,d.subscription_id,d.notification_id,d.attempts,s.user_id,s.endpoint,s.p256dh,s.auth,n.page_id,n.row_id,n.thread_id,n.read_at,n.body,n.kind,n.link,n.subtype,md.id device_id,r.relay_token,r.public_key,md.push_enabled FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription_id JOIN notifications n ON n.id=d.notification_id LEFT JOIN mobile_devices md ON md.push_subscription_id=s.id LEFT JOIN mobile_push_relay r ON r.device_id=md.id WHERE d.delivered_at IS NULL AND d.attempts<5 AND d.available_at<=? ORDER BY d.id LIMIT 20",
+    "SELECT d.id,d.subscription_id,d.notification_id,d.attempts,s.user_id,s.endpoint,s.p256dh,s.auth,n.page_id,n.row_id,n.thread_id,n.read_at,n.body,n.kind,n.link,n.subtype,n.params,md.id device_id,r.relay_token,r.public_key,md.push_enabled FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription_id JOIN notifications n ON n.id=d.notification_id LEFT JOIN mobile_devices md ON md.push_subscription_id=s.id LEFT JOIN mobile_push_relay r ON r.device_id=md.id WHERE d.delivered_at IS NULL AND d.attempts<5 AND d.available_at<=? ORDER BY d.id LIMIT 20",
     now,
   );
   const relay = relayConfig();
@@ -433,7 +439,7 @@ export async function flushPushQueue(
           await sendExpo({
             to: job.endpoint.slice(EXPO_ENDPOINT.length),
             title: "Flowplan",
-            body: content && job.body && !(await (await lockedNotification())(job)) ? localizedMessage(job.body, locale).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
+            body: content && job.body && !(await (await lockedNotification())(job)) ? (await pushText(job, locale)).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
             // A ring (#951): marked as a call, so the app can show a call screen.
             data: { url: notificationUrl(job), notificationId: job.notification_id, ...(approvalId ? { approvalId } : {}), ...(job.subtype === "call_ring" ? ((await ringData(job)) ?? { type: "call" as const }) : {}) },
             categoryId,
@@ -517,6 +523,7 @@ type RelayJob = {
   kind: string | null;
   link: string | null;
   subtype?: string | null;
+  params?: string | null;
   device_id: string | null;
   relay_token: string | null;
   public_key: string | null;
@@ -534,7 +541,7 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
   const plaintext = plaintextJson({
     title: "Flowplan",
     // Behind a journal PIN not entered: only the general notice.
-    body: content && job.body && !(await (await lockedNotification())(job)) ? localizedMessage(job.body, locale).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
+    body: content && job.body && !(await (await lockedNotification())(job)) ? (await pushText(job, locale)).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
     url: new URL(notificationUrl(job), `${instance}/`).toString(),
     id: job.notification_id,
     category,

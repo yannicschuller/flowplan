@@ -3,8 +3,8 @@
 // from (lib/plugins.ts) and whether owners may serve publications under
 // their own domain (lib/custom-domains.ts), and whether the instance uses
 // the Flowplan Marketplace (lib/marketplace-config.ts), and the image
-// library for covers (#831, #1128, lib/image-library.ts), and whether Google Drive
-// and Docs may be embedded (#1095, lib/embed-providers.ts).
+// library for covers (#831, #1128, lib/image-library.ts), and whether Google Drive,
+// Docs and Maps may be embedded (#1095, #1220, lib/embed-providers.ts).
 import { useT } from "../../i18n";
 import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
@@ -122,8 +122,8 @@ export default function ExtensionsSection() {
         id="google-embeds"
         title={t("Google-Einbettungen", "Google embeds")}
         description={t(
-          "Dateien aus Google Drive sowie Google Docs, Tabellen, Präsentationen und Formulare in Seiten und Whiteboards. Sie zeigen zuerst eine Karte; erst ein Klick lädt sie von Google.",
-          "Files from Google Drive and Google Docs, Sheets, Slides and Forms in pages and whiteboards. They show a card first; only a click loads them from Google.",
+          "Dateien aus Google Drive, Google Docs, Tabellen, Präsentationen und Formulare sowie Google Maps und My Maps in Seiten und Whiteboards. Sie zeigen zuerst eine Karte; erst ein Klick lädt sie von Google.",
+          "Files from Google Drive, Google Docs, Sheets, Slides and Forms as well as Google Maps and My Maps in pages and whiteboards. They show a card first; only a click loads them from Google.",
         )}
       >
         <InstanceSwitch

@@ -24,6 +24,7 @@
 // (area "admin") have no level: admins see all of them.
 // tests/settings-level.test.ts checks that every level is valid.
 import { entryLevel, sectionMinLevel, type SettingsLevel } from "./settings-level";
+import type { DesktopSettingsSection } from "./desktop-settings";
 
 export type SettingsArea = "settings" | "admin";
 export type Text = { de: string; en: string };
@@ -32,7 +33,13 @@ export type Text = { de: string; en: string };
 // Konto & Sicherheit). `anchor` is the id of an element in the section the
 // result scrolls to (#settings/account/passkeys); without it the section
 // opens at the top.
-export type SettingsEntry = { title: Text; keywords?: Text; anchor?: string; level?: SettingsLevel };
+//
+// Inside the desktop app only (flowplan#1191, lib/desktop-settings.ts):
+// `desktopOnly` entries are found only there (their anchor exists only
+// there), and `desktop` entries are settings of the app itself – the
+// result opens the app's own settings window at that section instead of a
+// section here.
+export type SettingsEntry = { title: Text; keywords?: Text; anchor?: string; level?: SettingsLevel; desktopOnly?: boolean; desktop?: DesktopSettingsSection };
 
 export type SectionMeta = {
   id: string;
@@ -234,7 +241,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       },
       {
         title: { de: "Google-Einbettungen immer laden", en: "Always load Google embeds" },
-        keywords: { de: "google drive docs tabellen präsentationen einbettung laden karte datenschutz", en: "google drive docs sheets slides embed load card privacy" },
+        keywords: { de: "google drive docs tabellen präsentationen maps karten einbettung laden karte datenschutz", en: "google drive docs sheets slides maps my maps embed load card privacy" },
         anchor: "google-embeds",
         level: "normal",
       },
@@ -376,6 +383,56 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     entries: [
       { title: { de: "Offline-Nutzung", en: "Offline use" }, anchor: "offline", level: "normal" },
       { title: { de: "Apps für iPhone, iPad, Android und Computer", en: "Apps for iPhone, iPad, Android and computers" }, keywords: { de: "app herunterladen app store apk android iphone ipad desktop", en: "app download app store apk android iphone ipad desktop" }, anchor: "apps" },
+      // The desktop app (flowplan#1191): its card, and its own settings,
+      // which open in the app's settings window (lib/desktop-settings.ts).
+      {
+        title: { de: "Desktop-App", en: "Desktop app" },
+        keywords: { de: "desktop computer einstellungen app-einstellungen menüleiste alt datei", en: "desktop computer settings app settings menu bar alt file" },
+        anchor: "desktop-app",
+        desktopOnly: true,
+      },
+      {
+        title: { de: "Leiste mit Instanzen", en: "Instance rail" },
+        keywords: { de: "leiste instanzen profile seitenleiste links kacheln wechseln entladen", en: "rail instances profiles sidebar left tiles switch unload" },
+        anchor: "desktop-app",
+        desktop: "rail",
+      },
+      {
+        title: { de: "Symbol in Taskleiste und Menüleiste", en: "Tray and menu bar icon" },
+        keywords: { de: "symbol icon tray infobereich taskleiste menüleiste hintergrund", en: "icon tray notification area taskbar menu bar background" },
+        anchor: "desktop-app",
+        desktop: "tray",
+      },
+      {
+        title: { de: "Beim Anmelden starten", en: "Launch at login" },
+        keywords: { de: "autostart start anmelden hochfahren ohne fenster", en: "autostart start login startup without window" },
+        anchor: "desktop-app",
+        desktop: "start",
+      },
+      {
+        title: { de: "Kurzbefehl für Schnell erfassen", en: "Quick capture shortcut" },
+        keywords: { de: "schnell erfassen kurzbefehl tastenkürzel tastenkombination global", en: "quick capture shortcut keyboard key combination global hotkey" },
+        anchor: "desktop-app",
+        desktop: "capture",
+      },
+      {
+        title: { de: "Offline-Platz der Desktop-App", en: "Desktop app offline room" },
+        keywords: { de: "offline platz speicher größe grenze warteschlange", en: "offline room storage size limit queue" },
+        anchor: "desktop-app",
+        desktop: "offline",
+      },
+      {
+        title: { de: "Updates und Beta-Versionen", en: "Updates and beta versions" },
+        keywords: { de: "update aktualisieren version beta vorabversion neuigkeiten", en: "update version beta pre-release what's new" },
+        anchor: "desktop-app",
+        desktop: "updates",
+      },
+      {
+        title: { de: "Speicherort der App-Daten", en: "App data folder" },
+        keywords: { de: "speicherort ordner daten festplatte verschieben", en: "storage location folder data disk move" },
+        anchor: "desktop-app",
+        desktop: "data",
+      },
     ],
   },
   // ------------------------------------------------------------- connections
@@ -821,8 +878,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "EnvelopeSimple",
     title: { de: "E-Mail", en: "E-mail" },
     description: { de: "Versand über SMTP, die Warteschlange und eine Test-E-Mail.", en: "Sending over SMTP, the queue and a test e-mail." },
-    keywords: { de: "e-mail smtp versand test warteschlange", en: "email smtp sending test queue" },
-    entries: [{ title: { de: "Test-E-Mail senden", en: "Send test email" }, anchor: "test" }],
+    keywords: { de: "e-mail smtp versand test warteschlange aufgegeben", en: "email smtp sending test queue given up" },
+    entries: [
+      { title: { de: "Test-E-Mail senden", en: "Send test email" }, anchor: "test" },
+      // #1208: shown while there are given-up e-mails.
+      { title: { de: "Aufgegebene E-Mails", en: "Given-up e-mails" }, keywords: { de: "fehlgeschlagen erneut senden erledigt verwerfen", en: "failed send again resolved discard" }, anchor: "given-up" },
+    ],
   },
   {
     id: "push",
@@ -892,12 +953,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "PuzzlePiece",
     title: { de: "Erweiterungen & Domains", en: "Extensions & domains" },
     description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace, Google-Einbettungen und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace, Google embeds and the image library." },
-    keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen google drive docs einbettungen bildbibliothek pexels pixabay openverse fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates google drive docs embeds image library pexels pixabay openverse photos cover" },
+    keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen google drive docs maps einbettungen bildbibliothek pexels pixabay openverse fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates google drive docs maps embeds image library pexels pixabay openverse photos cover" },
     entries: [
       { title: { de: "Block-Erweiterungen von jeder HTTPS-Adresse", en: "Block extensions from any HTTPS address" }, anchor: "plugins" },
       { title: { de: "Eigene Domains für Veröffentlichungen", en: "Custom domains for publications" }, anchor: "domains" },
       { title: { de: "Marketplace", en: "Marketplace" }, keywords: { de: "vorlagen veröffentlichen teilen ausschalten", en: "templates publish share switch off" }, anchor: "marketplace" },
-      { title: { de: "Google-Einbettungen erlauben", en: "Allow Google embeds" }, keywords: { de: "google drive docs tabellen präsentationen formulare einbetten datenschutz", en: "google drive docs sheets slides forms embed privacy" }, anchor: "google-embeds" },
+      { title: { de: "Google-Einbettungen erlauben", en: "Allow Google embeds" }, keywords: { de: "google drive docs tabellen präsentationen formulare maps karten einbetten datenschutz", en: "google drive docs sheets slides forms maps my maps embed privacy" }, anchor: "google-embeds" },
       { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels pixabay openverse anbieter fotos cover titelbild api-schlüssel lizenz", en: "pexels pixabay openverse provider photos cover api key license" }, anchor: "image-library" },
     ],
   },
@@ -1220,7 +1281,9 @@ export function matchesQuery(haystack: string[], query: string) {
 // at every level (#294): `level` is the result's, for its mark when above
 // the person's (personal settings only).
 export type SettingsSearchResult<S extends SectionMeta = SectionMeta> = { section: S; entry?: SettingsEntry; anchor?: string; level?: SettingsLevel };
-export function searchSettings<S extends SectionMeta>(sections: S[], query: string, pick: (text: Text) => string): SettingsSearchResult<S>[] {
+// `desktop`: the page runs in the desktop app with its settings
+// (lib/desktop-settings.ts) – only then are its entries found.
+export function searchSettings<S extends SectionMeta>(sections: S[], query: string, pick: (text: Text) => string, options: { desktop?: boolean } = {}): SettingsSearchResult<S>[] {
   const out: SettingsSearchResult<S>[] = [];
   if (!query.trim()) return out;
   for (const s of sections) {
@@ -1228,6 +1291,7 @@ export function searchSettings<S extends SectionMeta>(sections: S[], query: stri
     const own = [pick(s.title), s.title.de, s.title.en, pick(s.description), s.keywords.de, s.keywords.en, pick(s.keywords)];
     if (matchesQuery(own, query)) out.push({ section: s, level: levelled ? sectionMinLevel(s) : undefined });
     for (const e of s.entries || []) {
+      if ((e.desktop || e.desktopOnly) && !options.desktop) continue;
       const texts = [pick(e.title), e.title.de, e.title.en, ...(e.keywords ? [e.keywords.de, e.keywords.en, pick(e.keywords)] : [])];
       if (matchesQuery(texts, query)) out.push({ section: s, entry: e, anchor: e.anchor, level: levelled ? entryLevel(s, e) : undefined });
     }

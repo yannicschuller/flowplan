@@ -53,6 +53,7 @@ import * as exportEpub from "../export/epub/handler";
 import * as exportJira from "../export/jira/handler";
 import * as exportPdf from "../export/pdf/handler";
 import * as exportPdfFile from "../export/pdf-file/handler";
+import * as fileNames from "../file-names/handler";
 import * as filesIdHtml from "../files/[id]/html/handler";
 import * as filesIdInk from "../files/[id]/ink/handler";
 import * as filesIdName from "../files/[id]/name/handler";
@@ -90,6 +91,7 @@ import * as openapiJson from "../openapi.json/handler";
 import * as pagesIdInk from "../pages/[id]/ink/handler";
 import * as pagesIdRecordings from "../pages/[id]/recordings/handler";
 import * as pdfTemplatesPreview from "../pdf-templates/preview/handler";
+import * as pdfFiles from "../pdf-files/handler";
 import * as printToken from "../print/[token]/handler";
 import * as print from "../print/handler";
 import * as publicTemplatesIdFilesFileId from "../public-templates/[id]/files/[fileId]/handler";
@@ -160,6 +162,7 @@ const routes = apiRoutes([
   ["export/jira", exportJira],
   ["export/pdf", exportPdf],
   ["export/pdf-file", exportPdfFile],
+  ["file-names", fileNames],
   ["files/[id]/html", filesIdHtml],
   ["files/[id]/ink", filesIdInk],
   ["files/[id]/name", filesIdName],
@@ -197,6 +200,7 @@ const routes = apiRoutes([
   ["pages/[id]/ink", pagesIdInk],
   ["pages/[id]/recordings", pagesIdRecordings],
   ["pdf-templates/preview", pdfTemplatesPreview],
+  ["pdf-files", pdfFiles],
   ["print/[token]", printToken],
   ["print", print],
   ["public-templates/[id]/files/[fileId]", publicTemplatesIdFilesFileId],

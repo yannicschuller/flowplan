@@ -17,6 +17,7 @@
 // - A batch that fails stops the import: the batches before it stay, the
 //   outcome names how many records came in and which ones failed. Cancel
 //   stops before the next batch (the one under way still completes).
+import { addSummaries, emptySummary, type ImportSummary } from "./import-keys";
 import { isTagField } from "./page-properties";
 import type { Field } from "./types";
 
@@ -40,12 +41,18 @@ export const IMPORT_CONTENT_MAX = 100_000;
 
 type Cells = Record<string, unknown>;
 export type NewOptions = { id: string; name: string; options: string[] }[];
-export type BatchAnswer = { imported?: number; newOptions?: NewOptions } | null | undefined;
+// With `match` (#1175, lib/import-keys.ts) a batch also answers what it
+// updated and skipped.
+export type BatchAnswer = ({ imported?: number; newOptions?: NewOptions } & Partial<Pick<ImportSummary, "updated" | "unchanged" | "skipped">>) | null | undefined;
 export type ImportProgress = { done: number; total: number };
 export type BatchOutcome = {
   imported: number;
   total: number;
   newOptions: NewOptions;
+  // Rows of the file sent and answered (imported, updated or skipped).
+  processed?: number;
+  // With `match`: updated, added and skipped rows of the batches so far.
+  summary?: ImportSummary;
   // The records (counted from 1) of the batch that failed, and why.
   failed?: { from: number; to: number; message: string };
   cancelled?: boolean;
@@ -137,7 +144,7 @@ export async function importInBatches({
   bytes?: number;
 }): Promise<BatchOutcome> {
   const total = records.length;
-  const outcome: BatchOutcome = { imported: 0, total, newOptions: [] };
+  const outcome: BatchOutcome = { imported: 0, total, newOptions: [], processed: 0 };
   onProgress?.({ done: 0, total });
   for (const [from, to] of importBatches(records, rows, bytes, contents)) {
     if (signal?.aborted) return { ...outcome, cancelled: true };
@@ -153,9 +160,12 @@ export async function importInBatches({
     } catch (e) {
       return { ...outcome, failed: { from: from + 1, to, message: (e as Error)?.message || String(e) } };
     }
-    outcome.imported += typeof answer?.imported === "number" ? answer.imported : to - from;
+    const added = typeof answer?.imported === "number" ? answer.imported : to - from;
+    outcome.imported += added;
+    outcome.processed = to;
+    if (answer && (answer.updated !== undefined || answer.skipped)) outcome.summary = addSummaries(outcome.summary ?? emptySummary(), { ...answer, added });
     mergeOptions(outcome.newOptions, answer?.newOptions);
-    onProgress?.({ done: outcome.imported, total });
+    onProgress?.({ done: to, total });
   }
   return outcome;
 }

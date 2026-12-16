@@ -27,7 +27,7 @@
 // requests go through lib/safe-fetch.ts (resolved and pinned addresses, no
 // redirects with credentials).
 import { personCell, personIds } from "./person-values";
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { z } from "zod";
 import { all, audit, id, one, run, transaction, nowText, lockFor } from "./db";
@@ -50,6 +50,8 @@ import { mapAsync } from "./each-async";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { moduleOff } from "./instance-modules";
+import { databaseSettings } from "./database-settings";
+import { completeStatusMap, CREATE_TYPE, ISSUE_FIELD_TYPES, ISSUE_FIELDS, newStatusOptions, type IssueField } from "./issue-sync-mapping";
 
 export type IssueProvider = "github" | "gitlab" | "forgejo";
 export const ISSUE_PROVIDERS = ["github", "gitlab", "forgejo"] as const;
@@ -587,6 +589,12 @@ function issueApi(client: Client) {
       const c = await call(client, "POST", gl ? `${repo}/issues/${number}/notes` : `${repo}/issues/${number}/comments`, { body });
       return { id: String(c?.id ?? ""), author: "", body, url: gl ? "" : str(c?.html_url) };
     },
+    // The repository's labels (#1184: options of a new labels property and
+    // the status labels); one page on GitHub and GitLab is enough for that.
+    async labels(): Promise<string[]> {
+      const data = fj ? await pagedList(`${repo}/labels`, 5) : await call(client, "GET", `${repo}/labels?per_page=100`);
+      return [...new Set((Array.isArray(data) ? data : []).map((l: any) => str(typeof l === "string" ? l : l?.name)).filter(Boolean))];
+    },
     async milestones() {
       const data = fj ? await pagedList(`${repo}/milestones?state=all`, 10) : await call(client, "GET", `${repo}/milestones?${gh ? "state=all&" : ""}per_page=100`);
       return (Array.isArray(data) ? data : []).map((m: any) => ({ id: Number(gh ? m.number : m.id), due: str(gh || fj ? m.due_on : m.due_date).slice(0, 10) || null }));
@@ -778,16 +786,7 @@ export const issueRateLimited = limited;
 
 /* ---------- Mapping ---------- */
 
-const fieldTypes: Record<string, string[]> = {
-  title: ["text", "url", "email", "phone"],
-  body: ["text"],
-  status: ["select"],
-  labels: ["multiselect"],
-  assignee: ["person"],
-  milestone: ["date"],
-  number: ["number", "text"],
-  url: ["url", "text"],
-};
+const fieldTypes: Record<IssueField, readonly string[]> = ISSUE_FIELD_TYPES;
 function checkConfig(fields: Field[], config: IssueSyncConfig) {
   const want = (key: keyof typeof fieldTypes, value: string) => {
     if (!value || (key === "body" && value === "@document")) return;
@@ -830,7 +829,13 @@ async function saveMapping(user: Identity, raw: unknown) {
     repo,
     page.id,
   );
-  if (taken) throw new HttpError(409, "Dieses Repository ist schon mit einer anderen Datenbank verbunden.");
+  if (taken) throw await repositoryTaken(user, taken.page_id);
+  // Statuses without an entry (a new mapping sent without one, options
+  // added since): the suggestion – "Erledigt" closes, the rest stays open.
+  if (config.status) {
+    const field = (await databaseFields(page.id)).find((f) => f.id === config.status!.field)!;
+    config.status.map = completeStatusMap(field, config.status.map, [], (await databaseSettings(page.id)).done);
+  }
   const existing = await one<MapRow>("SELECT * FROM issue_sync_maps WHERE page_id=?", page.id);
   // Another repository starts over: links of the old one no longer apply.
   if (existing && (existing.repo !== repo || existing.connection_id !== connection.id)) {
@@ -853,6 +858,25 @@ async function saveMapping(user: Identity, raw: unknown) {
   );
   await audit(user.id, "issueSync.map", page.id, `${connection.provider}:${repo} ${config.direction}`);
   return { ok: true };
+}
+
+// "Dieses Repository ist schon mit einer anderen Datenbank verbunden." (#1184):
+// with the database (id and title, for a link to it and its sync settings)
+// only for a person who may open it; for anyone else the neutral message
+// alone – nothing about another database's name or place.
+export const REPOSITORY_TAKEN = "Dieses Repository ist schon mit einer anderen Datenbank verbunden.";
+export class RepositoryTaken extends HttpError {
+  constructor(public extra: { database?: { id: string; title: string } }) {
+    super(409, REPOSITORY_TAKEN);
+  }
+}
+async function repositoryTaken(user: Identity, pageId: string) {
+  try {
+    const other = await requirePage(user, pageId);
+    return new RepositoryTaken({ database: { id: other.id, title: other.title } });
+  } catch {
+    return new RepositoryTaken({});
+  }
 }
 
 // Commands (lib/api.ts): issueSync.connect, .disconnect, .map, .unmap.
@@ -958,6 +982,115 @@ export async function issueSyncDatabase(user: Identity, pageId: string) {
       : null,
   };
 }
+/* ---------- Properties for the mapping (#1184) ---------- */
+
+// A database the person may map: an unlocked database they may edit, in a
+// workspace where they manage the connections.
+async function mappableDatabase(user: Identity, pageId: string) {
+  const page = await requirePage(user, pageId, true);
+  if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
+  await requireUnlocked(user, page);
+  await requireConnectionManager(user, page.workspace_id);
+  return page;
+}
+// The labels of the repository a mapping would use; none when the
+// provider cannot be asked (the properties are still created).
+async function repositoryLabels(page: Page, connectionId: string, rawRepo: string | undefined) {
+  const connection = await connectionRow(page.workspace_id, connectionId);
+  const repo = checkedRepo(connection.provider, rawRepo?.trim() || connection.repo);
+  try {
+    return (await issueApi(clientFor(connection, repo)).labels()).slice(0, 300);
+  } catch {
+    return [];
+  }
+}
+const labelsInput = z.object({ pageId: z.string().uuid(), connectionId: z.string().uuid(), repo: z.string().max(300).optional() });
+// POST /api/issue-sync { op: "labels" }: for the suggested status labels.
+export async function issueSyncLabels(user: Identity, raw: unknown) {
+  const input = labelsInput.parse(raw);
+  const page = await mappableDatabase(user, input.pageId);
+  return { labels: await repositoryLabels(page, input.connectionId, input.repo) };
+}
+const createInput = labelsInput.extend({
+  connectionId: z.string().uuid().optional(),
+  fields: z.array(z.enum(ISSUE_FIELDS)).min(1).max(ISSUE_FIELDS.length),
+  // The names in the person's language (the dialog's texts).
+  names: z.partialRecord(z.enum(ISSUE_FIELDS), z.string().trim().min(1).max(200)).default({}),
+  states: z.object({ open: z.string().trim().min(1).max(100), closed: z.string().trim().min(1).max(100) }).default({ open: "Offen", closed: "Geschlossen" }),
+});
+const defaultNames: Record<IssueField, string> = {
+  title: "Titel",
+  body: "Beschreibung",
+  status: "Status",
+  labels: "Labels",
+  assignee: "Zuständig",
+  milestone: "Meilenstein fällig",
+  number: "Issue-Nummer",
+  url: "Issue-Adresse",
+};
+// POST /api/issue-sync { op: "createFields" }: a property of the right
+// type for each named issue field ("Eigenschaft anlegen", "Alle fehlenden
+// anlegen") – through the property dialog's command ("database.update",
+// lib/api.ts) with all of its checks – and, when the database is already
+// mapped, mapped at once. Returns the new property per field, and the
+// status mapping of a new status property.
+export async function createIssueSyncFields(user: Identity, raw: unknown) {
+  const input = createInput.parse(raw);
+  const page = await mappableDatabase(user, input.pageId);
+  const wanted = [...new Set(input.fields)];
+  // Labels only from the provider, before any write (no request inside a transaction).
+  const labels = input.connectionId && (wanted.includes("labels") || wanted.includes("status")) ? await repositoryLabels(page, input.connectionId, input.repo) : [];
+  const { command, database } = await import("./api");
+  const { readableDatabase } = await import("./field-access");
+  const stored = await database(page.id);
+  const fields = (await readableDatabase(user, page, stored)).fields.map((f) => structuredClone(f));
+  const taken = new Set(fields.map((f) => f.name.trim().toLocaleLowerCase()));
+  const unique = (name: string) => {
+    let next = name;
+    for (let n = 2; taken.has(next.toLocaleLowerCase()); n++) next = `${name.slice(0, 190)} ${n}`;
+    taken.add(next.toLocaleLowerCase());
+    return next;
+  };
+  const created: Partial<Record<IssueField, string>> = {};
+  const properties: Field[] = [];
+  let status: { field: string; map: { value: string; state: "open" | "closed"; label: string }[] } | null = null;
+  const statusOptions = newStatusOptions(labels, input.states);
+  for (const key of wanted) {
+    const field: Field = { id: randomUUID(), name: unique(input.names[key] || defaultNames[key]), type: CREATE_TYPE[key] };
+    if (key === "status") {
+      field.options = statusOptions.options;
+      status = { field: field.id, map: statusOptions.map };
+    }
+    if (key === "labels") {
+      // The repository's labels, without those that stand for a status.
+      const own = new Set(wanted.includes("status") ? statusOptions.map.map((m) => m.label).filter(Boolean) : []);
+      field.options = labels.filter((l) => !own.has(l)).map((l) => l.slice(0, 100)).filter((l, i, all) => all.indexOf(l) === i).slice(0, 200);
+    }
+    // Several assignees on GitHub, GitLab and Forgejo: several people.
+    if (key === "assignee") field.multiPerson = true;
+    fields.push(field);
+    properties.push(field);
+    created[key] = field.id;
+  }
+  await command(user, { action: "database.update", pageId: page.id, version: stored.version, fields, views: stored.views });
+  // An existing mapping takes the new properties for its unmapped fields.
+  const map = await one<MapRow>("SELECT * FROM issue_sync_maps WHERE page_id=?", page.id);
+  if (map) {
+    const config = issueSyncConfigSchema.parse(parse(map.config, {}));
+    for (const key of wanted) {
+      if (key === "status") {
+        if (!config.status && status) config.status = status;
+      } else if (!config[key]) config[key] = created[key]!;
+    }
+    checkConfig(await databaseFields(page.id), config);
+    await run("UPDATE issue_sync_maps SET config=? WHERE page_id=?", JSON.stringify(config), page.id);
+  }
+  await audit(user.id, "issueSync.createFields", page.id, wanted.join(","));
+  // As stored (option colours), for the dialog until the database reloads.
+  const saved = await database(page.id);
+  return { fields: created, properties: properties.map((f) => saved.fields.find((s) => s.id === f.id) || f), status };
+}
+
 // "GitHub #123" on a record.
 export async function issueLinkOf(user: Identity, pageId: string, rowId: string) {
   await requirePage(user, pageId);

@@ -22,16 +22,19 @@ import { useT } from "./i18n";
 import { ClipPlayer } from "./clip-player";
 import { ConsentEmbedView } from "./consent-embed";
 import { embedProvider } from "@/lib/embed-providers";
+import { useLiveFileName } from "./file-live-names";
 
 function PdfCard({ node, selected }: NodeViewProps) {
   const t = useT();
-  const { src, title, width } = node.attrs as { src: string; title: string; width: number };
+  const { src, title: stored, width } = node.attrs as { src: string; title: string; width: number };
+  // The file's current name unless the block has a label of its own (#1143).
+  const title = useLiveFileName(src, stored);
   const display = fileBlockDisplay(node.attrs.display);
   return (
     <NodeViewWrapper
       className={`pdf-block${selected ? " is-selected" : ""}`}
       data-pdf={src}
-      data-title={title}
+      data-title={stored}
       data-display={display}
       style={width && width !== 100 ? { width: `${width}%` } : undefined}
       contentEditable={false}
@@ -60,7 +63,7 @@ function ModelCard({ node, selected }: NodeViewProps) {
   const t = useT();
   // A card of its own size: no width (and no style attribute).
   const { src, title } = node.attrs as { src: string; title: string };
-  const name = title || "3D";
+  const name = useLiveFileName(src, title) || "3D";
   const format = modelFormatOf(name);
   const drawing = isDrawingFormat(format);
   return (
@@ -95,7 +98,7 @@ function ModelCard({ node, selected }: NodeViewProps) {
 function HtmlCard({ node, selected }: NodeViewProps) {
   const t = useT();
   const { src, title } = node.attrs as { src: string; title: string };
-  const name = title || "HTML";
+  const name = useLiveFileName(src, title) || "HTML";
   return (
     <NodeViewWrapper className={`html-block${selected ? " is-selected" : ""}`} data-display={fileBlockDisplay(node.attrs.display)} data-html-file="true" data-title={title} contentEditable={false}>
       <button type="button" className="model-card html-card" onClick={() => openHtml(src, name)} aria-label={t(`Vorschau von „${name}“ öffnen`, `Open preview of “${name}”`)}>
@@ -113,7 +116,8 @@ function HtmlCard({ node, selected }: NodeViewProps) {
 
 // A video clip (lib/clips.ts): the player with speeds and its transcript.
 function ClipBlock({ node, selected }: NodeViewProps) {
-  const { src, title } = node.attrs as { src: string; title: string };
+  const { src, title: stored } = node.attrs as { src: string; title: string };
+  const title = useLiveFileName(src, stored);
   return (
     <NodeViewWrapper className={`clip-block${selected ? " is-selected" : ""}`} data-clip="true" contentEditable={false}>
       <ClipPlayer src={src} name={title} />

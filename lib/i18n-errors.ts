@@ -6,6 +6,23 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // "PDF erzeugen" and POST /api/pdf-files (#1207, lib/workflows/nodes/pdf.ts, lib/pdf-files.ts).
+  "Keine Datenbank gewählt.": "No database chosen.",
+  "Keine Ansicht gewählt.": "No view chosen.",
+  "Keine Einträge angegeben.": "No records given.",
+  "Die Beispieldaten nennen keine echten Einträge.": "The sample data names no real records.",
+  "Die Einträge gibt es nicht (mehr).": "The records do not exist (any more).",
+  "Die Einträge eines PDFs stammen aus einer Datenbank.": "The records of a PDF come from one database.",
+  "In eine Dateien-Eigenschaft lässt sich nur das PDF eines Eintrags legen.": "Only the PDF of a record goes into a Files property.",
+  "Kein Dokument für die Datei angegeben.": "No document given for the file.",
+  "Keine Workflow-Seite.": "No workflow page.",
+  "Die PDF-Vorlage gibt es nicht (mehr).": "The PDF template does not exist (any more).",
+  "PDFs aus Workflows sind auf dieser Instanz abgeschaltet.": "PDFs from workflows are switched off on this instance.",
+  "Die gewählte Druckvorlage gibt es nicht mehr; das PDF nutzt die Standardoptionen.": "The chosen print preset no longer exists; the PDF uses the default options.",
+  "Die Seite liegt in einem verschlüsselten Bereich, dort kann der Server nichts speichern.": "The page is in an encrypted space, where the server cannot store anything.",
+  "Ein Eintrag gehört zu einer Datenbank.": "A record belongs to a database.",
+  "Eine PDF-Datei kommt in ein Dokument oder in die Dateien-Eigenschaft eines Eintrags.": "A PDF file goes into a document or into a record's Files property.",
+  "Diese Dateien-Eigenschaft gibt es nicht mehr.": "This Files property no longer exists.",
   // Renaming a file (#1138, lib/file-rename-server.ts).
   "Bitte gib einen Namen ein.": "Please enter a name.",
   "Der Name darf keine Schrägstriche (/ oder \\) und keine Steuerzeichen enthalten.": "The name can't contain slashes (/ or \\) or control characters.",
@@ -13,6 +30,8 @@ const exact: Record<string, string> = {
   "Der Name darf höchstens 200 Zeichen lang sein (mit Endung).": "The name can be at most 200 characters long (with the extension).",
   "In verschlüsselten Bereichen lassen sich Dateien nicht umbenennen.": "Files can't be renamed in encrypted spaces.",
   "Dateien aus dem Chat lassen sich nicht umbenennen.": "Files from the chat can't be renamed.",
+  // Given-up e-mails (#1208, lib/mail-failures.ts).
+  "Diese E-Mail ist nicht mehr in der Liste.": "This e-mail is no longer in the list.",
   // Branding (#1127, lib/branding.ts, lib/brand-images.ts).
   "Höchstens 1 MB.": "At most 1 MB.",
   "Höchstens 2 MB.": "At most 2 MB.",
@@ -986,6 +1005,9 @@ const exact: Record<string, string> = {
   "Einstellung verweist auf eine unbekannte Eigenschaft.": "A setting refers to an unknown property.",
   "Eine Datenbank hat höchstens eine ID-Eigenschaft.": "A database has at most one ID property.",
   "Nummern übernimmt nur eine Text- oder Zahl-Eigenschaft, die zur Ticketnummer wird.": "Only a text or number property that becomes the ticket number can keep its numbers.",
+  // Import by a key column (#1175, lib/import-update.ts).
+  "Die Schlüsselspalte muss eine Text-, Zahl-, Datums-, Auswahl-, URL-, E-Mail- oder Telefon-Eigenschaft sein.": "The key column must be a text, number, date, select, URL, e-mail or phone property.",
+  "Ticketnummern übernimmt nur ein Import, der neue Einträge hinzufügt.": "Only an import that adds new records takes over ticket numbers.",
   "Die nächste Nummer muss eine ganze Zahl von 1 bis 9999999 sein.": "The next number must be a whole number from 1 to 9999999.",
   "Die Datenbank hat keine Ticketnummer.": "The database has no ticket number.",
   "Anfrage nicht gefunden.": "Request not found.",
@@ -2392,6 +2414,8 @@ const patterns: [RegExp, string][] = [
   [/^Diese Zugangsdaten gelten nur für (.+)\.$/, "This credential only applies to $1."],
   [/^Höchstens (\d+) Empfänger je Schritt\.$/, "At most $1 recipients per step."],
   [/^Höchstens (\d+) E-Mails je Workflow und Tag\.$/, "At most $1 e-mails per workflow and day."],
+  [/^Höchstens (\d+) PDFs je Arbeitsbereich und Stunde aus Workflows\.$/, "At most $1 PDFs per workspace and hour from workflows."],
+  [/^Höchstens (\d+) Einträge in einem PDF\.$/, "At most $1 records in one PDF."],
   [/^Länger als (\d+) Tage warten geht nicht\.$/, "Waiting longer than $1 days is not possible."],
   [/^Weiterleitung auf (.+), der auf dieser Instanz nicht erlaubt ist\.$/, "Redirect to $1, which is not allowed on this instance."],
   [/^„(.+)“ ist keine E-Mail-Adresse\.$/, "“$1” is not an e-mail address."],
@@ -2614,7 +2638,15 @@ const patterns: [RegExp, string][] = [
   [/^Der Notfallzugriff von (.+) ist abgelaufen\.$/, "The emergency access of $1 has expired."],
   [/^(.+) hat deinen Notfallzugriff beendet\.$/, "$1 ended your emergency access."],
   [/^(.+) hat deine Inhalte über den Notfallzugriff exportiert \(„(.+)“\)\.$/, "$1 exported your content through emergency access (“$2”)."],
+  // A date property's reminder (lib/date-reminders.ts) and a page's or
+  // record's (lib/page-reminders.ts, #810) – also the "!" of My tasks and
+  // quick capture (#973, #1116), whose note is the task (#1157): the title,
+  // and the note where there is one.
+  [/^Erinnerung: „Ohne Titel“ – ([\s\S]+)$/, "Reminder: “Untitled” – $1"],
+  [/^Erinnerung: „Ohne Titel“$/, "Reminder: “Untitled”"],
   [/^Erinnerung: „(.+)“ – (.+): (.+)$/, "Reminder: “$1” – $2: $3"],
+  [/^Erinnerung: „(.+?)“ – ([\s\S]+)$/, "Reminder: “$1” – $2"],
+  [/^Erinnerung: „(.+)“$/, "Reminder: “$1”"],
   [/^Die Besprechung „(.+)“ beginnt gleich\.$/, "The meeting “$1” starts soon."],
   // The daily study reminder (lib/study-reminders.ts reminderText).
   [/^1 Karte wartet auf dich – „(.+)“\.$/, "1 card is waiting for you – “$1”."],

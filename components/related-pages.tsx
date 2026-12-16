@@ -8,6 +8,10 @@
 // Seiten · 3"): folded unless the person opened it, one choice per database
 // kept in the account (lib/page-view-prefs.ts, command
 // database.collapseRelated).
+//
+// Below a page it folds the same way (#1201), but open unless the person
+// folded it: one choice for all pages, kept in the account
+// (lib/discovery-folds.ts, command profile.discoveryFold).
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { useEffect, useId, useState } from "react";
 import { CaretRight, Sparkle, Warning } from "@phosphor-icons/react";
@@ -17,6 +21,9 @@ import { appCache, pageKey } from "@/lib/swr-cache";
 import { pageLocationHash } from "@/lib/page-location";
 import type { RelatedItem, RelatedReason, SimilarItem } from "@/lib/related-pages";
 import { recordPart } from "@/lib/record-context-client";
+import { saveDiscoveryFold, useDiscoveryFolds } from "@/lib/discovery-folds-client";
+
+const command = (body: Record<string, unknown>) => api("/api/command", body);
 
 const go = (pageId: string, rowId?: string) => {
   location.hash = pageLocationHash({ pageId, rowId });
@@ -31,6 +38,7 @@ export function RelatedPages({
   rowId,
   onOpen = go,
   fold,
+  pageFold,
 }: {
   pageId: string;
   rowId?: string;
@@ -38,11 +46,15 @@ export function RelatedPages({
   // Below a record: foldable, with the person's stored choice for the
   // database (null or undefined: none – folded).
   fold?: { choice: boolean | null | undefined };
+  // Below a page: foldable, with the person's one choice for all pages
+  // (open unless folded).
+  pageFold?: boolean;
 }) {
   const t = useT();
   const bodyId = useId();
   const [toggled, setToggled] = useState<boolean | null>(null);
-  const collapsed = !!fold && (toggled ?? foldChoices.get(pageId) ?? fold.choice ?? true);
+  const pageFolded = useDiscoveryFolds().related;
+  const collapsed = fold ? (toggled ?? foldChoices.get(pageId) ?? fold.choice ?? true) : !!pageFold && pageFolded;
   const [data, setData] = useState<{ items: RelatedItem[]; semantic: boolean } | null>(null);
   useEffect(() => {
     let live = true;
@@ -68,6 +80,7 @@ export function RelatedPages({
     })[r];
   const toggle = () => {
     const next = !collapsed;
+    if (!fold) return void saveDiscoveryFold(command, "related", next);
     foldChoices.set(pageId, next);
     setToggled(next);
     // The kept copy of the database opens records the same way next time.
@@ -79,7 +92,7 @@ export function RelatedPages({
     void api("/api/command", { action: "database.collapseRelated", pageId, collapsed: next }).catch(() => {});
   };
   const heading = t("Verwandte Seiten", "Related pages");
-  if (fold)
+  if (fold || pageFold)
     return (
       <section className={`related-pages foldable${collapsed ? " collapsed" : ""}`} aria-label={heading}>
         <h3>

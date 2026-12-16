@@ -217,6 +217,12 @@ On the ⋮⋮ handle of a record (table, list, feed, board, gallery, sprints):
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move the record up/down one place right away |
 | <kbd>Enter</kbd> | (not lifted) Open the **Move record** dialog |
 
+### In an open record {since=0.15.0}
+
+| Shortcut | Effect |
+| --- | --- |
+| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>K</kbd> / <kbd>J</kbd> | Previous/next record of the view (not while typing) |
+
 ### In formatted text properties
 
 In a text property (table cell, record; see [Formatted text](/database-properties#formatted-text)):

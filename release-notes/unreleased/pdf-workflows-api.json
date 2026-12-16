@@ -1,0 +1,9 @@
+{
+  "section": "features",
+  "de": "PDF ohne Klick: Der Workflow-Schritt „PDF erzeugen“ legt das PDF eines Eintrags, einer Seite oder einer Ansicht in eine Dateien-Eigenschaft oder ein Dokument; POST /api/pdf-files tut das für Skripte. PDF-Dateien setzen jetzt auch chinesischen Text.",
+  "en": "PDFs without a click: the workflow step “Generate PDF” stores the PDF of a record, a page or a view in a Files property or a document; POST /api/pdf-files does it for scripts. PDF files now set Chinese text too.",
+  "issues": [
+    1203,
+    1207
+  ]
+}

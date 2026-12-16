@@ -110,6 +110,7 @@ import { MANIFEST_LIMIT, MANIFEST_TOO_LARGE, MAX_ARCHIVE_ROWS } from "./archive-
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { publishUpload, uploadSource } from "./storage";
 import { withOptionColors } from "./option-colors";
+import { FORMER_NAMES_MAX, formerNames } from "./file-live-names";
 
 export const ARCHIVE_LIMIT = 100 * 1024 * 1024;
 // Workspace archives stream files from and to disk, so they may be large.
@@ -437,6 +438,8 @@ export const archiveSchema = z.object({
         sha256: z.string().regex(/^[a-f0-9]{64}$/),
         // Handwriting and highlights on a PDF (lib/ink-store.ts).
         ink: fileInkSchema.optional(),
+        // The names it had before a rename (#1143, lib/file-live-names.ts).
+        former_names: z.array(z.string().max(1000)).max(FORMER_NAMES_MAX).optional(),
       }),
     )
     .max(MAX_ARCHIVE_FILES),
@@ -811,8 +814,9 @@ async function snapshotFor(user: Identity, wid: string) {
         name: string;
         mime: string;
         size: number;
+        former_names: string | null;
       }>(
-        "SELECT id,page_id,name,mime,size FROM files WHERE page_id=?",
+        "SELECT id,page_id,name,mime,size,former_names FROM files WHERE page_id=?",
         p.id,
       )).filter((f) => !hiddenFiles.has(f.id)), async (f) => {
         const path = (await uploadSource(f.id));
@@ -834,7 +838,9 @@ async function snapshotFor(user: Identity, wid: string) {
         // Files are streamed into the ZIP; only their checksum is computed here.
         const data: Spooled = { path, size, sha256: fileDigest(path) };
         binaries.set(`files/${f.id}`, data);
-        return { ...f, size: data.size, sha256: data.sha256, ...(await exportFileInk(f.id)) };
+        const { former_names, ...file } = f;
+        const former = formerNames(former_names);
+        return { ...file, size: data.size, sha256: data.sha256, ...(former.length ? { former_names: former } : {}), ...(await exportFileInk(f.id)) };
       }),
     ),
   };
@@ -1902,13 +1908,14 @@ async function importEntries(
       }
       for (const f of data.files)
         await run(
-          "INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)",
+          "INSERT INTO files(id,page_id,name,mime,size,created_by,former_names) VALUES(?,?,?,?,?,?,?)",
           fileMap.get(f.id)!,
           pageMap.get(f.page_id)!,
           f.name,
           f.mime,
           f.size,
           user.id,
+          f.former_names?.length ? JSON.stringify(f.former_names) : null,
         );
       for (const f of data.files) await importFileInk(fileMap.get(f.id)!, f.ink, user.id);
       // Notebook recordings once their files are there (lib/notebook-audio.ts).

@@ -58,9 +58,13 @@ test("the mention dialog is used with the arrow keys, Enter and Escape", async (
   await expect(dialog).toBeVisible();
 
   // Enter inserts the highlighted page; the caret is back in the text.
+  // The editor takes the focus back a frame after the dialog closed (and
+  // the search field a moment after "@"): keys typed before that were lost
+  // or went to the wrong field (#1214), so each step waits for the focus.
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveCount(0);
   await expect(editor.getByRole("link", { name: second })).toHaveCount(1);
+  await expect(editor).toBeFocused();
   await page.keyboard.type(" weiter");
   await expect(editor).toContainText(`${second} weiter`);
 
@@ -74,11 +78,13 @@ test("the mention dialog is used with the arrow keys, Enter and Escape", async (
   await expect(selected).toContainText(`Wartung ${tag}`);
   await page.keyboard.press("Enter");
   await expect(editor.getByRole("link", { name: `Wartung ${tag}` })).toHaveAttribute("href", `/#page=${notes}&row=${row}`);
+  await expect(editor).toBeFocused();
 
   // Without a hit Enter types the "@" and the search into the text; the
   // caret is back in the text behind them.
   await page.keyboard.type(" ");
   await page.keyboard.press("@");
+  await expect(search).toBeFocused();
   await page.keyboard.type(`nichts ${tag}`);
   await expect(selected).toHaveCount(0);
   await page.keyboard.press("Enter");
@@ -106,6 +112,7 @@ test("the mention dialog is used with the arrow keys, Enter and Escape", async (
   // goes to the last one of the long list.
   await page.keyboard.type(" ");
   await page.keyboard.press("@");
+  await expect(search).toBeFocused();
   await expect(selected).toHaveCount(1);
   await page.keyboard.press("ArrowUp");
   await expect(selected).toBeInViewport();

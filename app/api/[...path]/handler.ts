@@ -1,4 +1,5 @@
 import { currentRequestId, serverError } from "@/lib/request-context";
+import { RepositoryTaken } from "@/lib/issue-sync";
 import { requireModule } from "@/lib/instance-modules";
 import { e2eBuild } from "@/lib/e2e-build";
 import { e2eFailure, failForE2e } from "@/lib/e2e-failure";
@@ -74,6 +75,7 @@ import { listApiTokens } from "@/lib/api-tokens";
 import { createWebhook, listWebhooks, testWebhook, updateWebhook, webhookEvents } from "@/lib/webhooks";
 import { listSsoMappings, ssoSources } from "@/lib/sso-mappings";
 import { mailStatus, sendTestMail } from "@/lib/mail";
+import { mailFailures } from "@/lib/mail-failures";
 import { runScheduledBackup, scheduledBackupStatus } from "@/lib/scheduled-backup";
 import { encryptExisting, encryptionOverview } from "@/lib/encryption-status";
 import { recordActivity, userActivity } from "@/lib/user-activity";
@@ -245,6 +247,8 @@ function error(e: unknown) {
           ? e.message
           : "Die Anfrage konnte nicht verarbeitet werden.",
       ...(requestId ? { requestId } : {}),
+      // The database a repository is already synced with, for a person who may open it (#1184).
+      ...(e instanceof RepositoryTaken ? e.extra : {}),
     },
     { status },
   );
@@ -501,7 +505,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         { headers: { "Cache-Control": "no-store" } },
       );
     if (path.length === 1 && path[0] === "notifications")
-      return NextResponse.json(await notificationFeed(user, parseSince(url.searchParams.get("since")), { pushOnly: url.searchParams.get("push") === "1" }), {
+      return NextResponse.json(await notificationFeed(user, parseSince(url.searchParams.get("since")), { pushOnly: url.searchParams.get("push") === "1", acceptLanguage: req.headers.get("accept-language") }), {
         headers: { "Cache-Control": "no-store" },
       });
     // Tags and property definitions of pages (#70); /api/tags/<id> also
@@ -1718,7 +1722,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         users: await all(
           "SELECT id,name,email,disabled,disabled_reason,created_at,last_login_at,deletion_due_at,last_open_at,update_notes,settings_level,modules,COALESCE(last_active_at,(SELECT max(s.last_seen) FROM sessions s WHERE s.user_id=users.id)) last_active_at FROM users WHERE demo_until IS NULL AND subject NOT LIKE 'deleted:%' ORDER BY created_at DESC",
         ),
-        mail: await mailStatus(),
+        // With the given-up e-mails, open and resolved (#1208, lib/mail-failures.ts).
+        mail: { ...(await mailStatus()), failures: await mailFailures() },
         backup: await scheduledBackupStatus(),
         markdownExport: await markdownExportStatus(),
         spaceGitExport: await spaceGitOverview(),
@@ -2208,7 +2213,7 @@ async function handlePOST(
     if (path.length === 2 && path[0] === "capture") {
       if (path[1] === "preview") {
         const text = await readTextLimited(req, 100_000);
-        return NextResponse.json(await capturePreview(user, JSON.parse(text || "{}")), { headers: { "Cache-Control": "no-store" } });
+        return NextResponse.json(await capturePreview(user, JSON.parse(text || "{}"), req.headers.get("accept-language")), { headers: { "Cache-Control": "no-store" } });
       }
       if (path[1] === "undo") return NextResponse.json(await captureUndo(user, await req.json()));
       if (path[1] === "save") {

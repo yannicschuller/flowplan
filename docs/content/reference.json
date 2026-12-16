@@ -2174,6 +2174,18 @@
         ]
       },
       {
+        "type": "action.pdf.create",
+        "category": "pages",
+        "name": [
+          "PDF erzeugen",
+          "Generate PDF"
+        ],
+        "description": [
+          "Macht ein PDF aus einem Eintrag, einer Seite oder den Einträgen einer Ansicht – im Standardlayout oder mit einer PDF-Vorlage – und legt es als Datei ab: in eine Dateien-Eigenschaft, in ein Dokument oder nur zum Weitergeben.",
+          "Makes a PDF of a record, a page or the records of a view – in the standard layout or with a PDF template – and stores it as a file: in a Files property, in a document or only to pass on."
+        ]
+      },
+      {
         "type": "notify.person",
         "category": "notify",
         "name": [
@@ -2342,6 +2354,7 @@
     "FLOWPLAN_CALDAV_ALLOWED_HOSTS",
     "FLOWPLAN_CALDAV_ALLOW_PRIVATE",
     "FLOWPLAN_CALDAV_SYNC",
+    "FLOWPLAN_CJK_FONT_DIR",
     "FLOWPLAN_CLUSTER",
     "FLOWPLAN_COUNTRY_HEADER",
     "FLOWPLAN_DATA_DIR",
@@ -2439,6 +2452,7 @@
     "FLOWPLAN_WORKFLOW_MAILS_PER_DAY",
     "FLOWPLAN_WORKFLOW_MAX_WAIT_DAYS",
     "FLOWPLAN_WORKFLOW_PARALLEL_RUNS",
+    "FLOWPLAN_WORKFLOW_PDFS_PER_HOUR",
     "FLOWPLAN_WORKFLOW_POLL_MS",
     "FLOWPLAN_WORKFLOW_RUNS_KEPT",
     "FLOWPLAN_WORKFLOW_RUNS_PER_MINUTE",

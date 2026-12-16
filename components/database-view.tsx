@@ -27,6 +27,9 @@ import { recordsClipboard, type ClipboardContext } from "@/lib/database-clipboar
 import { suggestedPrefix } from "@/lib/ticket-ids";
 import { NextTicketNumber, TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { importTicketNumbers } from "@/lib/import-mapping";
+import { addSummaries, emptySummary, fileKeys, importKey, updateCells, type MatchAnswer } from "@/lib/import-keys";
+import type { MappedImport, MatchPreview } from "./import-mapping";
+import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
@@ -92,7 +95,10 @@ import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
 import { plainClick, relationClick } from "@/lib/related-record";
 import { RelatedRecord, useRelatedRecord } from "./related-record";
 import { shownPageIcon } from "@/lib/page-link-icons";
-import { leaveTo } from "@/lib/history-nav";
+import { leaveTo, replaceHash } from "@/lib/history-nav";
+import { cameFrom, recordPosition, type LastPlace } from "@/lib/record-step";
+import { RecordCameFrom, RecordPager } from "./record-pager";
+import { useHistorySteps } from "./history-buttons";
 import { NEW_TIMELINE, scheduleFields } from "@/lib/database-timeline";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, usePointerDrag, type DragPoint, type RecordDropDetail } from "./pointer-drag";
 import { keyboardStep, nearestIndex, placementIn, slotFor, type KeyPosition } from "@/lib/pointer-drag";
@@ -792,7 +798,9 @@ function DatabaseViewBody({
   // The record last opened: its row or card takes the focus back after closing.
   const lastOpened = useRef<string | null>(null);
   // `as`: opened as chosen in the right-click menu or the record's head (#859).
-  function setRowId(id: string | null, occurrence?: string, zone?: string, as?: RecordOpenMode) {
+  // `replace`: the record before or after it (#1200) takes the open one's
+  // entry in the history instead of adding a step.
+  function setRowId(id: string | null, occurrence?: string, zone?: string, as?: RecordOpenMode, replace?: boolean) {
     if (id) lastOpened.current = id;
     setRecordOpenAs(id ? (as ?? (rowId ? recordOpenAs : null)) : null);
     const mode = as ? modeOnScreen(as) : openMode;
@@ -811,7 +819,8 @@ function DatabaseViewBody({
       // Closing goes back to the database it was opened from – no step of
       // its own in the history; opened by a link from elsewhere, the
       // database is a new step (lib/history-nav.ts).
-      if (id) location.hash = hash;
+      if (id && replace) replaceHash(hash);
+      else if (id) location.hash = hash;
       else leaveTo(hash);
     }
   }
@@ -1574,6 +1583,16 @@ function DatabaseViewBody({
     const pageHash = pageLocationHash({ pageId: page.id, rowId: row.id, full: true });
     return (
       <>
+        {stepPosition && stepPosition.total > 1 && (
+          <>
+            <RecordPager
+              onPrevious={stepPosition.previous ? () => stepTo(stepPosition.previous!) : null}
+              onNext={stepNext}
+              also={docked ? () => boardRef.current : undefined}
+            />
+            <span className="modal-heading-divider" aria-hidden="true" />
+          </>
+        )}
         {pageRecord ? (
           openMode !== "full" && (
             <button
@@ -2048,6 +2067,43 @@ function DatabaseViewBody({
   const phonePosition = phoneRecord && selected ? pagerPosition(viewOrder().map((r) => r.id), selected.id) : null;
   const phoneGo = (id: string | null | undefined) => (id ? () => setRowId(id) : null);
   useRecordSwipe(phoneRecord ? phoneRecordEl : null, phoneGo(phonePosition?.previous), phoneGo(phonePosition?.next));
+  // Elsewhere (#1200): the arrows at the top of the record, Alt+↑ / Alt+↓
+  // and K / J – the record before or after it in the view's order. A
+  // record that left the order (edited out of the filter) keeps the
+  // neighbours of its last place; at the end of a large database's
+  // window, "next" loads the next window first.
+  const lastPlace = useRef<LastPlace | null>(null);
+  const stepIds = selected && !record && !phoneRecord ? viewOrder().map((r) => r.id) : null;
+  const stepAt = stepIds && selected ? stepIds.indexOf(selected.id) : -1;
+  const stepPosition = stepIds && selected ? recordPosition(stepIds, selected.id, lastPlace.current) : null;
+  useEffect(() => {
+    if (selected && stepAt >= 0) lastPlace.current = { id: selected.id, index: stepAt };
+  });
+  const moreAhead = paging.window && shownCount > data.rows.length;
+  const pendingStep = useRef<string | null>(null);
+  const stepTo = (id: string) => {
+    pendingStep.current = null;
+    setRowId(id, undefined, undefined, undefined, true);
+    // The view behind (a side peek beside it) shows where it is.
+    boardRef.current?.querySelector(`[data-row-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  const stepNext = stepPosition?.next
+    ? () => stepTo(stepPosition.next!)
+    : stepPosition && moreAhead && selected
+      ? () => {
+          pendingStep.current = selected.id;
+          void paging.loadMore();
+        }
+      : null;
+  useEffect(() => {
+    if (!pendingStep.current) return;
+    if (selected?.id !== pendingStep.current) pendingStep.current = null;
+    else if (stepPosition?.next) stepTo(stepPosition.next);
+  });
+  // Opened from somewhere else (a page linking it, a mention, the search):
+  // "Zurück zu …" at its top.
+  const historySteps = useHistorySteps();
+  const backStep = routeNavigation && !record && selected ? cameFrom(historySteps, page.id, selected.id) : null;
   const deeperFields = subField
     ? deeperGroupingFields(fields, view, [groupField, subField])
     : [];
@@ -2112,24 +2168,26 @@ function DatabaseViewBody({
   // (lib/import-batches.ts) with its progress in the dialog; the view
   // reloads once at the end. Refused before anything was imported: throws
   // (the dialog stays open with the message).
+  // With `match` (#1175, lib/import-keys.ts): rows whose key matches a
+  // record update it. Rows without a key and keys the file has more than
+  // once stay here (counted as skipped); with "Leere Zellen leeren" off,
+  // empty cells are left out, so the records keep those values.
   async function importCsvRows(
-    result: { rows: Record<string, string>[]; columns: string[]; newFields: Field[]; ticket?: { fieldId: string; values: string[] }; contents?: (string | null)[] },
+    result: MappedImport,
     progress?: (p: ImportProgress) => void,
     signal?: AbortSignal,
   ) {
     const columns = new Set(result.columns);
     const all = [...fields, ...result.newFields];
-    const records = await mapInSlices(
-      result.rows,
-      csvImporter(
-        all.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name)),
-        all,
-        csvContext(),
-      ),
-      2000,
-      signal,
-    );
-    if (!records) return;
+    const importFields = all.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name));
+    const mapped = await mapInSlices(result.rows, csvImporter(importFields, all, csvContext()), 2000, signal);
+    if (!mapped) return;
+    const match = result.match;
+    const keyProperty = match ? all.find((f) => f.id === match.fieldId) : undefined;
+    if (match && (!keyProperty || result.ticket)) throw new Error(t("Die Schlüsselspalte passt nicht.", "The key column does not fit."));
+    const file = keyProperty ? fileKeys(mapped.map((cells) => importKey(cells[keyProperty.id], keyProperty, all))) : null;
+    const records = file && match ? file.unique.map((i) => updateCells(mapped[i], result.rows[i], importFields, match.fieldId, match.clearEmpty)) : mapped;
+    if (file) result = { ...result, ...(result.contents ? { contents: file.unique.map((i) => result.contents![i]) } : {}) };
     // A column for the ticket number (#1087): its numbers go with the
     // records, the file's highest with every batch.
     const ticket = result.ticket ? importTicketNumbers(result.ticket.values) : null;
@@ -2161,28 +2219,60 @@ function DatabaseViewBody({
       onProgress: progress,
       signal,
       send: async (batch) =>
-        (await rowChange({ action: "rows.import", ...batch, timeZone, ...(ticket ? { ticketFloor: ticket.floor } : {}) }, (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }))) as BatchAnswer,
+        (await rowChange(
+          {
+            action: "rows.import",
+            ...batch,
+            timeZone,
+            ...(ticket ? { ticketFloor: ticket.floor } : {}),
+            ...(match ? { match: { fieldId: match.fieldId, addMissing: match.addMissing } } : {}),
+          },
+          (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }),
+        )) as BatchAnswer,
     });
     const count = (n: number) => n.toLocaleString(LOCALE_TAG);
-    if (outcome.failed && !outcome.imported) throw new Error(outcome.failed.message);
-    if (outcome.imported) await onRefresh().catch(() => {});
-    if (outcome.failed) {
-      const { from, to, message } = outcome.failed;
-      onError(
-        t(
-          `Import gestoppt: ${count(outcome.imported)} von ${count(outcome.total)} Datensätzen sind importiert. Die Datensätze ${count(from)}–${count(to)} der Datei konnten nicht importiert werden (${message}); die folgenden wurden nicht mehr versucht.`,
-          `Import stopped: ${count(outcome.imported)} of ${count(outcome.total)} records were imported. Records ${count(from)}–${count(to)} of the file could not be imported (${message}); the ones after them were not attempted.`,
-        ),
-      );
-    } else if (outcome.cancelled)
-      showToast({
-        text: t(
-          `Import abgebrochen: ${count(outcome.imported)} von ${count(outcome.total)} Datensätzen sind importiert.`,
-          `Import cancelled: ${count(outcome.imported)} of ${count(outcome.total)} records were imported.`,
-        ),
+    // The result of an update by key: updated, added, skipped and why.
+    if (file) {
+      const summary = addSummaries(outcome.summary ?? emptySummary(), {
+        skipped: { duplicateInFile: file.duplicates.reduce((n, d) => n + d.rows.length, 0), noKey: file.noKey.length, duplicateInDatabase: 0, readOnly: 0, notAdded: 0 },
       });
-    else if (outcome.total > IMPORT_BATCH_ROWS)
-      showToast({ text: t(`${count(outcome.imported)} Datensätze importiert.`, `${count(outcome.imported)} records imported.`) });
+      if (outcome.failed && !outcome.processed) throw new Error(outcome.failed.message);
+      if (outcome.processed) await onRefresh().catch(() => {});
+      const unchanged = summary.unchanged
+        ? t(` ${count(summary.unchanged)} passende Einträge hatten schon dieselben Werte.`, ` ${count(summary.unchanged)} matching records already had the same values.`)
+        : "";
+      const head = outcome.failed
+        ? t(
+            `Import gestoppt nach ${count(outcome.processed ?? 0)} von ${count(outcome.total)} Zeilen (${outcome.failed.message}).`,
+            `Import stopped after ${count(outcome.processed ?? 0)} of ${count(outcome.total)} rows (${outcome.failed.message}).`,
+          )
+        : outcome.cancelled
+          ? t(`Import abgebrochen nach ${count(outcome.processed ?? 0)} von ${count(outcome.total)} Zeilen.`, `Import cancelled after ${count(outcome.processed ?? 0)} of ${count(outcome.total)} rows.`)
+          : t("Import fertig.", "Import finished.");
+      const text = `${head} ${summaryLine(t, summary)}.${unchanged} ${skippedReasons(t, summary).join(" ")}`.trim();
+      if (outcome.failed) onError(text);
+      else showToast({ text });
+    } else {
+      if (outcome.failed && !outcome.imported) throw new Error(outcome.failed.message);
+      if (outcome.imported) await onRefresh().catch(() => {});
+      if (outcome.failed) {
+        const { from, to, message } = outcome.failed;
+        onError(
+          t(
+            `Import gestoppt: ${count(outcome.imported)} von ${count(outcome.total)} Datensätzen sind importiert. Die Datensätze ${count(from)}–${count(to)} der Datei konnten nicht importiert werden (${message}); die folgenden wurden nicht mehr versucht.`,
+            `Import stopped: ${count(outcome.imported)} of ${count(outcome.total)} records were imported. Records ${count(from)}–${count(to)} of the file could not be imported (${message}); the ones after them were not attempted.`,
+          ),
+        );
+      } else if (outcome.cancelled)
+        showToast({
+          text: t(
+            `Import abgebrochen: ${count(outcome.imported)} von ${count(outcome.total)} Datensätzen sind importiert.`,
+            `Import cancelled: ${count(outcome.imported)} of ${count(outcome.total)} records were imported.`,
+          ),
+        });
+      else if (outcome.total > IMPORT_BATCH_ROWS)
+        showToast({ text: t(`${count(outcome.imported)} Datensätze importiert.`, `${count(outcome.imported)} records imported.`) });
+    }
     // Values that were not options yet were added as options: say where.
     const added = outcome.newOptions;
     if (added.length)
@@ -2196,6 +2286,18 @@ function DatabaseViewBody({
           .join(" "),
       });
   }
+  // The preview of an update by key (#1175): the file's keys as the
+  // import reads them, and what the server says about the unique ones.
+  const previewMatch: MatchPreview = async (mapped, fieldId) => {
+    const all = [...fields, ...mapped.newFields];
+    const keyProperty = all.find((f) => f.id === fieldId);
+    if (!keyProperty) throw new Error("key");
+    const cells = (await mapInSlices(mapped.rows, csvImporter([keyProperty], all, csvContext()), 5000)) || [];
+    const keys = cells.map((c) => importKey(c[fieldId], keyProperty, all));
+    const unique = fileKeys(keys).unique.map((i) => keys[i]);
+    const answer = (await mutate({ pageId: page.id, action: "rows.import.match", fieldId, keys: unique }, { refresh: false })) as MatchAnswer;
+    return { keys, answer };
+  };
   const copiedMessage = (count: number) =>
     count === 1 ? t("1 Eintrag kopiert", "1 record copied") : t(`${count} Einträge kopiert`, `${count} records copied`);
   async function copySelection() {
@@ -6504,6 +6606,7 @@ function DatabaseViewBody({
             data={importing}
             fields={fields}
             canCreate={editable && allowFieldChanges}
+            previewMatch={editable && (data.rowsPaged || data.rows.length > 0) ? previewMatch : undefined}
             onClose={() => setImporting(null)}
             onError={onError}
             onImport={async (mapped, progress, signal) => {
@@ -8607,6 +8710,7 @@ function DatabaseViewBody({
                 </button>
               </div>
             )}
+            {backStep && <RecordCameFrom step={backStep} />}
             {record && (
               // Opened from a relation in another view (#192): where the
               // record lives, and the way there.

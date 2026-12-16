@@ -41,7 +41,7 @@ At the start of a line or after a space, `/` opens the block menu right at the c
 | Table of contents, sub-pages, recently updated {since=0.13.0} | `/toc`, `/sub-pages`, `/recent` | The page's headings, its sub-pages or the pages changed last – live ([more](/blocks#table-of-contents-sub-pages-and-recently-updated)) |
 | Status badge {since=0.13.0} | `/status` | A coloured label in the text ([Status badge](/blocks#status-badge)) |
 | Columns | `/columns` | Two or three columns side by side ([Columns](#columns)) |
-| Embed | `/embed` | Players for YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive and Docs on a click; a link card otherwise |
+| Embed | `/embed` | Players for YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive, Docs and Maps on a click; a link card otherwise |
 | Spoiler | `/spoiler` | Hidden text, revealed by a click |
 | Voice note | `/voice` | Record (up to two hours) and insert as audio, optionally also as a transcript |
 | Synced block | `/sync` | Content that stays the same on several pages |

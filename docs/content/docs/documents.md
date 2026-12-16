@@ -41,7 +41,7 @@ Am Zeilenanfang oder nach einem Leerzeichen öffnet `/` das Blockmenü direkt an
 | Inhaltsverzeichnis, Unterseiten, Zuletzt geändert {since=0.13.0} | `/inhaltsverzeichnis`, `/unterseiten`, `/zuletzt` | Überschriften der Seite, ihre Unterseiten oder die zuletzt geänderten Seiten – live ([mehr](/blocks#inhaltsverzeichnis-unterseiten-und-zuletzt-geaendert)) |
 | Status-Badge {since=0.13.0} | `/status` | Farbiges Etikett im Text ([Status-Badge](/blocks#status-badge)) |
 | Spalten | `/spalten` | Zwei oder drei Spalten nebeneinander ([Spalten](#spalten)) |
-| Einbetten | `/embed` | Player für YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive und Docs per Klick; sonst Linkkarte |
+| Einbetten | `/embed` | Player für YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive, Docs und Maps per Klick; sonst Linkkarte |
 | Spoiler | `/spoiler` | Verdeckter Text, per Klick sichtbar |
 | Sprachnotiz | `/sprachnotiz` | Aufnehmen (bis zu zwei Stunden) und als Audio, auf Wunsch auch als Transkript einfügen |
 | Synchronisierter Block | `/sync` | Inhalt, der auf mehreren Seiten gleich bleibt |

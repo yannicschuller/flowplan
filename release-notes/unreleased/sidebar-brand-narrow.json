@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Der Kopf der Seitenleiste passt sich ihrer Breite an: Schmal gezogen, oder in der Desktop-App auf dem Mac neben den Fensterknöpfen, weichen erst der Name der Instanz und dann der Schriftzug, Logo und Knopf zum Ausblenden bleiben ganz sichtbar und werden nicht mehr abgeschnitten.",
+  "en": "The sidebar's header adapts to its width: dragged narrow, or in the desktop app on the Mac beside the window buttons, first the instance's name and then the wordmark make room, the logo and the hide button stay fully visible and are no longer cut off.",
+  "issues": [
+    1196
+  ]
+}

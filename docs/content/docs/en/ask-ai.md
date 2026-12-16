@@ -68,3 +68,5 @@ Below a page and in a database record, **Related pages** shows up to eight pages
 - **With semantic search**, pages with similar content are added ("by meaning"). Only the vectors already stored are compared – no request goes to the provider, no text leaves the server. The open page must be readable for the AI; every hit passes the same rules as **Ask AI**.
 
 Only what you may read is shown – no private spaces of others, no hidden records, nothing from the trash or locked journals.
+
+Below a page, the arrow before **Related pages · 3** folds and unfolds the list, like **Unlinked mentions**. Open is the default; Flowplan remembers your choice for all pages in your account, on all devices. Below a record's properties the choice is per database. {since=0.15.0}

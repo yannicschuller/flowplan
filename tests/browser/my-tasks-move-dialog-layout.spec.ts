@@ -44,6 +44,18 @@ test("the move dialog stays tidy with a long task title", async ({ page }, info)
     const dialog = page.getByRole("dialog", { name: /In Seite verschieben/ });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("option").first()).toBeVisible({ timeout: 15_000 });
+    // On phones the sheet rises from the bottom edge (app/mobile-ux.css,
+    // sheet-in): measured while it moved, the buttons (measured later) came
+    // out a fraction of a pixel above the heading's end (#1214). Measured
+    // once it stands still.
+    await dialog.evaluate((el) =>
+      Promise.all(
+        el
+          .getAnimations({ subtree: true })
+          .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+          .map((a) => a.finished),
+      ),
+    );
 
     // No sideways scrolling, inside the window.
     const overflow = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);

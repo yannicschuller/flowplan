@@ -31,7 +31,6 @@
     "components/inbox-sort.tsx",
     "components/ink/ai-convert.tsx",
     "components/ink/ink-style-picker.tsx",
-    "components/issue-sync-database.tsx",
     "components/link-question.tsx",
     "components/markdown-records-import.tsx",
     "components/marketplace.tsx",

@@ -88,7 +88,7 @@ When someone signs in with a device not seen for 90 days, a security notice arri
 With OIDC, Flowplan checks the discovery, issuer, audience, signature, PKCE, state and nonce. Sessions are random tokens, stored hashed in SQLite; cookies are `HttpOnly`, `SameSite=Lax` and `Secure` with HTTPS. Groups or roles are never taken from browser data.
 
 - An account deactivated under **Settings → Instance → Users** loses all sessions immediately; open live connections are closed within 15 seconds at the latest, as they are when read access is withdrawn.
-- Every page carries a **content security policy**: scripts only run with a nonce that is new for every request, frames only come from the supported players (YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive and Docs while [Google embeds](/media-and-files#google-embeds) are allowed). The reverse proxy sets HSTS (usually active with Traefik/Coolify).
+- Every page carries a **content security policy**: scripts only run with a nonce that is new for every request, frames only come from the supported players (YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive, Docs and Maps while [Google embeds](/media-and-files#google-embeds) are allowed). The reverse proxy sets HSTS (usually active with Traefik/Coolify).
 - Sessions can be revoked individually under **Settings → Instance → Users**.
 - Invitations to an e-mail address are only assigned after a sign-in with a confirmed address (`email_verified=true` with OIDC, the confirmation link for e-mail accounts).
 

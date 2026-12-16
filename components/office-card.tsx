@@ -10,11 +10,13 @@ import { isPresentationKind, officeKindOf } from "@/lib/office-files";
 import { openOffice } from "./office-viewer";
 import { useT } from "./i18n";
 import { fileBlockDisplay } from "@/lib/file-blocks";
+import { useLiveFileName } from "./file-live-names";
 
 export function OfficeCard({ node, selected }: NodeViewProps) {
   const t = useT();
   const { src, title } = node.attrs as { src: string; title: string };
-  const name = title || "Office";
+  // The file's current name unless the block has a label of its own (#1143).
+  const name = useLiveFileName(src, title) || "Office";
   const kind = officeKindOf(name);
   const slides = isPresentationKind(kind);
   const icon = (

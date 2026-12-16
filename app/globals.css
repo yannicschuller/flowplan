@@ -447,6 +447,20 @@ kbd,
   color: var(--secondary);
   flex-shrink: 0;
 }
+/* A link styled as an icon button (download, open, switch off): the same
+   centred box as a <button>, which gets it from the button base rule –
+   without it the icon sat on the text baseline, too high (#1164). */
+a.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+}
+@media (hover: hover) {
+  a.icon-button:hover {
+    background: var(--hover);
+  }
+}
 .icon-button.active {
   color: var(--blue);
   background: var(--blue-light);
@@ -687,9 +701,11 @@ kbd,
   font-size: var(--text-md);
   cursor: pointer;
 }
-.sidebar-tab:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .sidebar-tab:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .sidebar-tab.active {
   flex: 1 1 auto;
@@ -1135,8 +1151,12 @@ kbd,
   height: 30px;
   color: var(--secondary);
 }
-.page-nav:hover {
-  background: var(--hover);
+/* Only with a mouse (#1155): iOS keeps :hover on the row a finger last
+   touched – the one where a scroll of the tree began stayed grey. */
+@media (hover: hover) {
+  .page-nav:hover {
+    background: var(--hover);
+  }
 }
 /* The whole row reacts to the mouse, so it shows the pointer (#544). */
 .page-nav {
@@ -1195,8 +1215,10 @@ kbd,
   margin-right: 3px;
   flex-shrink: 0;
 }
-.page-nav:hover .nav-add {
-  opacity: 1;
+@media (hover: hover) {
+  .page-nav:hover .nav-add {
+    opacity: 1;
+  }
 }
 /* Touch devices drag pages with this handle; mouse users drag the row.
    Held to lift (#166): a swipe over it scrolls, no callout or selection. */
@@ -1321,9 +1343,11 @@ kbd,
   border-radius: 7px;
   color: var(--secondary);
 }
-.sidebar-tools > button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .sidebar-tools > button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .avatar {
   display: inline-flex;
@@ -7891,6 +7915,11 @@ mark[data-color],
 }
 .file-name-field-error {
   font-size: 12px;
+}
+/* A link that names a renamed file (#1143, components/file-live-names.ts):
+   the current name is shown, the stored text stays in the document. */
+.ProseMirror .file-live-name-stored {
+  display: none;
 }
 .files-actions input[type="url"] {
   flex: 1;
@@ -21868,8 +21897,10 @@ button.task-assignee {
   text-transform: inherit;
   cursor: pointer;
 }
-.my-tasks-group-toggle:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .my-tasks-group-toggle:hover {
+    background: var(--hover);
+  }
 }
 .my-tasks-group-caret {
   flex-shrink: 0;
@@ -25679,6 +25710,44 @@ h3 .block-reactions {
   height: 18px;
   margin: 0 6px;
   background: var(--border);
+}
+/* The record before and after it in the view (#1200, components/record-
+   pager.tsx): two arrows in front of the record's actions. */
+.record-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.record-pager .icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* "Zurück zu …": where the record was opened from, above its title. */
+.record-came-from {
+  margin: 0 0 10px;
+  font-size: 13px;
+  min-width: 0;
+}
+.record-came-from > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 6px 2px 4px;
+  margin-left: -4px;
+  color: var(--secondary);
+  border-radius: 6px;
+  text-decoration: none;
+}
+.record-came-from > a > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-came-from > a:hover {
+  color: var(--text);
+  background: var(--hover);
 }
 .modal-heading-actions .icon-button {
   width: 32px;
@@ -31084,6 +31153,50 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     gap: 4px;
   }
 }
+/* The import's mode (#1175): add, or update by a key column, with the
+   preview of what is updated, added and skipped. */
+.import-mode {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.import-mode legend {
+  padding: 0 4px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+/* The options are rows (.checkbox-label: the control beside its text, left
+   aligned), not the form label's column; no form label margin below. */
+.import-mode label {
+  margin: 0;
+}
+.import-mode .checkbox-label > input {
+  height: 16px;
+  margin: 0;
+}
+.import-mode p {
+  margin: 0;
+}
+/* What belongs to "Update": under its option, in line with its text
+   (16 px control + 9 px gap). */
+.import-mode-update {
+  display: grid;
+  gap: 8px;
+  padding-left: 25px;
+}
+/* The key column: its name above the select, both left aligned. */
+.import-mode-key {
+  gap: 6px;
+  font-size: var(--text-md);
+}
+.import-mode-preview {
+  display: grid;
+  gap: 2px;
+}
 /* "Vorhandene Nummern übernehmen?" (#1087): the preview and the choices
    when values become ticket numbers (components/ticket-numbers.tsx). */
 .ticket-takeover {
@@ -35096,6 +35209,43 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     display: grid;
   }
 }
+/* Below a page (#1201): "Verwandte Seiten · 3" and "Verlinkt von · 4" fold
+   with the same chevron, in the look of "Nicht verlinkte Erwähnungen"
+   between them (.unlinked-toggle). */
+.backlinks .related-pages-toggle {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.backlinks .related-pages-toggle:hover {
+  color: var(--text);
+}
+.backlinks .related-pages-label {
+  font-weight: inherit;
+}
+.backlinks .related-pages-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+.linked-from h3 {
+  display: flex;
+  align-items: center;
+  margin: 15px 0 4px;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.linked-from.collapsed h3 {
+  margin-bottom: 0;
+}
+.linked-from-list[hidden] {
+  display: none;
+}
+@media print {
+  .linked-from-list[hidden] {
+    display: block;
+  }
+}
 .related-pages ul {
   display: grid;
   /* One column as wide as the list: an implicit column would grow to the
@@ -35870,6 +36020,58 @@ td.ai-filled {
 }
 .sidebar-top {
   padding-right: 11px;
+}
+/* The head shrinks with the sidebar (#1196): dragged narrow, or with the
+   desktop app's traffic lights on its left (88 px, app/desktop-chrome.css),
+   first the instance's name goes, then the word "flowplan" gets smaller,
+   then it goes too; the mark (or the own logo) and the hide button always
+   show in full, clear of the resize handle. The steps are the room the
+   parts take (mark 28, word 80 or 69, "Hosted" 33, gaps, button 30): with
+   the traffic lights the word fits from the default width (246 px), the
+   name too from about 300 px; in a browser everything fits from 228 px.
+   Between the steps (a longer name, another font) the name gives way
+   before the word. */
+.sidebar-top {
+  container: sidebar-top / inline-size;
+  gap: 6px;
+}
+.sidebar-top .brand {
+  min-width: 0;
+}
+.sidebar-top .brand > .brand-mark {
+  flex-shrink: 0;
+}
+.sidebar-top .brand > :is(span, .instance-name) {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sidebar-top .brand > span:first-of-type,
+.sidebar-top .brand > .brand-logo {
+  flex-shrink: 0.01;
+}
+.sidebar-top .brand > .brand-logo {
+  min-width: 0;
+  object-position: left center;
+}
+@container sidebar-top (width < 197px) {
+  .sidebar-top .instance-name {
+    display: none;
+  }
+}
+@container sidebar-top (width < 154px) {
+  .sidebar-top .brand {
+    gap: 8px;
+  }
+  .sidebar-top .brand > span:first-of-type {
+    font-size: 18px;
+  }
+}
+@container sidebar-top (width < 141px) {
+  .sidebar-top .brand > span:first-of-type {
+    display: none;
+  }
 }
 .workspace-switch {
   padding-right: 9px;
@@ -37887,29 +38089,105 @@ html.hide-keyboard-fab-shown .modal {
 /* ======================= end of error presentation / mobile shell ======== */
 
 /* ---------- GitHub/GitLab issue sync (components/issue-sync-*.tsx) ---------- */
-.issue-sync-dialog > p svg {
-  vertical-align: -2px;
+/* The settings of a database's sync (#1184): cards as in Settings. */
+.issue-sync-dialog {
+  display: grid;
+  gap: 16px;
+}
+.issue-sync-dialog > p {
+  margin: 0;
+}
+.issue-sync-dialog .setting-group {
+  margin-bottom: 0;
+}
+.issue-sync-dialog .modal-actions {
+  margin-top: 0;
+}
+.issue-sync-dialog .setting-control > svg {
+  flex: none;
 }
 .issue-sync-databases {
   margin: 0;
   padding-left: 18px;
   font-size: 13px;
 }
-.issue-sync-grid {
+.issue-sync-mapping {
+  min-width: 0;
+}
+.issue-sync-mapping .responsive-table tr:last-child td {
+  border-bottom: 0;
+}
+.issue-sync-mapping .responsive-table td.end .button {
+  white-space: nowrap;
+}
+.issue-sync-field {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px 14px;
+  gap: 2px;
 }
-.issue-sync-status {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+.issue-sync-field strong {
+  font-weight: 550;
 }
-.issue-sync-status th,
-.issue-sync-status td {
-  padding: 4px 6px;
-  border-top: 1px solid var(--border);
-  text-align: left;
+.issue-sync-field small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.issue-sync-taken {
+  display: grid;
+  gap: 4px;
+}
+.issue-sync-taken p {
+  margin: 0;
+}
+.issue-sync-taken a {
+  color: var(--blue);
+  font-weight: 500;
+}
+/* Phones: each mapping line becomes a small card (the dialog is outside
+   the main container the settings tables answer to). */
+@media (max-width: 700px) {
+  .issue-sync-mapping .responsive-table thead {
+    display: none;
+  }
+  .issue-sync-mapping .responsive-table,
+  .issue-sync-mapping .responsive-table tbody,
+  .issue-sync-mapping .responsive-table tr,
+  .issue-sync-mapping .responsive-table td {
+    display: block;
+  }
+  .issue-sync-mapping .responsive-table tr {
+    display: grid;
+    gap: 6px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .issue-sync-mapping .responsive-table tr:last-child {
+    border-bottom: 0;
+  }
+  .issue-sync-mapping .responsive-table td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .issue-sync-mapping .responsive-table td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .issue-sync-mapping .responsive-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .issue-sync-mapping .responsive-table td.end {
+    text-align: left;
+  }
+  .issue-sync-mapping .responsive-table td[data-label=""]::before {
+    content: none;
+  }
+  .issue-sync-mapping :is(.control-sm, .control-md, .control-lg) {
+    width: 100%;
+  }
 }
 .issue-sync-chip {
   display: inline-flex;
@@ -42590,8 +42868,10 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   font-size: var(--text-md);
   min-width: 0;
 }
-.home-list li > a:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .home-list li > a:hover {
+    background: var(--hover);
+  }
 }
 .home-list li > :is(button, a) > span:not(.page-emoji) {
   flex: 1;
@@ -42620,8 +42900,10 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   padding: 3px 4px;
   border-radius: 6px;
 }
-.home-tasks li:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .home-tasks li:hover {
+    background: var(--hover);
+  }
 }
 .home-tasks li > .home-task-text {
   flex: 1;

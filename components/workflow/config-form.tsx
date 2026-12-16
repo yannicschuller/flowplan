@@ -70,6 +70,8 @@ export function initialConfig(type: string, context: { database?: string } = {})
   if (type === "notify.email") out.to = ["@runner"];
   if (type === "ai.classify") out.categories = [{ name: "", description: "" }];
   if (type === "ai.extract") out.fields = [{ name: "name", type: "text", description: "" }];
+  // "PDF erzeugen" (#1207): the triggering record into its Files property.
+  if (type === "action.pdf.create") Object.assign(out, { source: "record", save: "record", page: "", records: "", targetPage: "" });
   return out;
 }
 export const newCaseId = () => Math.random().toString(36).slice(2, 10);
@@ -205,6 +207,18 @@ const TYPE_KEY_TEXT: Record<string, [string, string]> = {
   "ai.title:source": ["Titel aus", "Title from"],
   "ai.title:fields": ["Eigenschaften (leer: alle außer dem Titel)", "Properties (empty: all but the title)"],
   "ai.title:language": ["Sprache des Titels", "Language of the title"],
+  "action.pdf.create:source": ["PDF aus", "PDF of"],
+  "action.pdf.create:page": ["Seite (oder Platzhalter)", "Page (or placeholder)"],
+  "action.pdf.create:children": ["Mit Unterseiten", "With sub-pages"],
+  "action.pdf.create:records": ["Einträge (Platzhalter auf eine Liste, z. B. aus „Einträge finden“)", "Records (a placeholder on a list, e.g. from “Find records”)"],
+  "action.pdf.create:view": ["Ansicht", "View"],
+  "action.pdf.create:template": ["Layout", "Layout"],
+  "action.pdf.create:preset": ["Druckvorlage", "Print preset"],
+  "action.pdf.create:save": ["Ablegen", "Store"],
+  "action.pdf.create:field": ["Dateien-Eigenschaft", "Files property"],
+  "action.pdf.create:targetPage": ["Dokument (leer: die Seite selbst)", "Document (empty: the page itself)"],
+  "action.pdf.create:replace": ["Vorhandene Dateien der Eigenschaft ersetzen", "Replace the property’s existing files"],
+  "action.pdf.create:fileName": ["Dateiname (optional, mit Platzhaltern)", "File name (optional, with placeholders)"],
 };
 // i18n-table: 1 – [German, English] pairs (choices)
 const ENUM_TEXT: Record<string, [string, string]> = {
@@ -301,6 +315,13 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "source.both": ["Dokument und Eigenschaften", "Document and properties"],
   "overwrite.default": ["Nur wenn leer oder ein Standardtitel", "Only if empty or a default title"],
   "overwrite.always": ["Immer", "Always"],
+  "action.pdf.create:source.record": ["Einem Eintrag", "A record"],
+  "action.pdf.create:source.page": ["Einer Seite", "A page"],
+  "action.pdf.create:source.records": ["Einträgen eines vorigen Schritts", "Records of an earlier step"],
+  "action.pdf.create:source.view": ["Den Einträgen einer Ansicht", "The records of a view"],
+  "save.record": ["In der Dateien-Eigenschaft des Eintrags", "In the record’s Files property"],
+  "save.page": ["Am Ende eines Dokuments", "At the end of a document"],
+  "save.workflow": ["Nur weitergeben (Datei der Workflow-Seite)", "Pass on only (a file of the workflow page)"],
 };
 // i18n-table: 1 – [German, English] pairs (page types)
 const KIND_TEXT: Record<string, [string, string]> = {
@@ -399,6 +420,18 @@ function visible(type: string, key: string, c: Record<string, unknown>) {
     if (key === "database") return !page && !!String(c.record || "").trim();
     if (key === "languageCode") return c.language === "fixed";
   }
+  // "PDF erzeugen" (#1207): the settings of the chosen source and target.
+  if (type === "action.pdf.create") {
+    const source = c.source || "record";
+    if (key === "record") return source === "record";
+    if (key === "page" || key === "children") return source === "page";
+    if (key === "records") return source === "records";
+    if (key === "view") return source === "view";
+    if (key === "database") return source === "view" || (source === "record" && !!String(c.record || "").trim());
+    if (key === "preset") return !c.template;
+    if (key === "field" || key === "replace") return (c.save || "record") === "record";
+    if (key === "targetPage") return c.save === "page";
+  }
   if (type === "http.request" && (key === "bodyKind" || key === "body")) return (c.method || "GET") !== "GET" && (key === "bodyKind" || (c.bodyKind && c.bodyKind !== "none"));
   return true;
 }
@@ -461,6 +494,22 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
         <small className="muted">{t("„…“ ist der erzeugte Teil, {Eigenschaft} der Wert einer Eigenschaft des Eintrags – z. B. „[{Kategorie}] …“.", "“…” is the generated part, {Property} the value of a property of the record – e.g. “[{Category}] …”.")}</small>
       </>
     );
+  if (type === "action.pdf.create") {
+    if (name === "field")
+      return <Labeled id={id} label={label}><FieldSelect id={id} fields={(info?.fields || []).filter((f) => f.type === "files")} value={String(value || "")} disabled={ctx.disabled} empty={t("Die einzige Dateien-Eigenschaft", "The only Files property")} onChange={onChange} t={t} /></Labeled>;
+    if (name === "view")
+      return (
+        <Labeled id={id} label={label}>
+          <Select id={id} value={String(value || "")} disabled={ctx.disabled} onChange={(e) => onChange(e.target.value)}>
+            <option value="">{t("Ansicht wählen …", "Choose a view …")}</option>
+            {(info?.views || []).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          </Select>
+        </Labeled>
+      );
+    if (name === "template") return <PdfTemplateSelect id={id} label={label} value={String(value || "")} ctx={ctx} database={config.source === "page" ? null : db || null} onChange={onChange} t={t} />;
+    if (name === "preset") return <PrintPresetSelect id={id} label={label} value={String(value || "")} ctx={ctx} onChange={onChange} t={t} />;
+    if (name === "targetPage") return <PageRef label={label} value={String(value ?? "")} ctx={ctx} onChange={onChange} t={t} />;
+  }
   if (name === "field" && type === "ai.classify")
     return <Labeled id={id} label={label}><FieldSelect id={id} fields={(info?.fields || []).filter((f) => f.type === "select" || f.type === "multiselect")} value={String(value || "")} disabled={ctx.disabled} onChange={onChange} t={t} /></Labeled>;
   if (name === "tags" && (type === "action.page.tag" || type === "trigger.page.tagged")) return <TagPicker label={keyLabel("tags", t).replace(/ \(IDs\)| \(ids\)/, "")} value={(value as string[]) || []} ctx={ctx} onChange={onChange} t={t} />;
@@ -1060,7 +1109,7 @@ export function useResources(pageId: string | undefined) {
     if (!pageId) return;
     let live = true;
     if (tick) resourceCache.delete(pageId);
-    if (!resourceCache.has(pageId)) resourceCache.set(pageId, api<Resources>(`/api/workflows/${pageId}/resources`).catch(() => ({ chatHooks: [], addresses: [], journals: [] })));
+    if (!resourceCache.has(pageId)) resourceCache.set(pageId, api<Resources>(`/api/workflows/${pageId}/resources`).catch(() => ({ chatHooks: [], addresses: [], journals: [], pdfTemplates: [], printPresets: [] })));
     void resourceCache.get(pageId)!.then((r) => live && setRes(r));
     return () => {
       live = false;
@@ -1093,6 +1142,35 @@ function ResourceSelect({ id, label, kind, value, ctx, onChange, t, empty: empty
             : t("Noch keine Adresse, die an diesen Workflow geht: Eigentümer legen sie in den Einstellungen unter E-Mail-Eingang an (Ziel: diese Seite).", "No address goes to this workflow yet: owners create one in the settings under Inbound e-mail (target: this page).")}
         </small>
       )}
+    </Labeled>
+  );
+}
+
+// "PDF erzeugen" (#1207): the standard layout or a PDF template of the
+// workspace or of the source's database; the workspace's print presets.
+function PdfTemplateSelect({ id, label, value, ctx, database, onChange, t }: { id: string; label: string; value: string; ctx: FormContext; database: string | null; onChange: (v: string) => void; t: T }) {
+  const { res } = useResources(ctx.pageId);
+  const items = (res?.pdfTemplates || []).filter((x) => !x.databaseId || x.databaseId === database);
+  return (
+    <Labeled id={id} label={label}>
+      <Select id={id} value={value} disabled={ctx.disabled} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{t("Standardlayout", "Standard layout")}</option>
+        {value && !items.some((x) => x.id === value) && <option value={value}>{t("Nicht (mehr) verfügbar", "Not available (any more)")}</option>}
+        {items.map((x) => <option key={x.id} value={x.id}>{x.databaseId ? x.name : `${x.name} · ${t("Arbeitsbereich", "Workspace")}`}</option>)}
+      </Select>
+    </Labeled>
+  );
+}
+function PrintPresetSelect({ id, label, value, ctx, onChange, t }: { id: string; label: string; value: string; ctx: FormContext; onChange: (v: string) => void; t: T }) {
+  const { res } = useResources(ctx.pageId);
+  const items = res?.printPresets || [];
+  return (
+    <Labeled id={id} label={label}>
+      <Select id={id} value={value} disabled={ctx.disabled} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{t("Standard des Arbeitsbereichs", "The workspace’s default")}</option>
+        {value && !items.some((x) => x.id === value) && <option value={value}>{t("Nicht (mehr) verfügbar", "Not available (any more)")}</option>}
+        {items.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+      </Select>
     </Labeled>
   );
 }
