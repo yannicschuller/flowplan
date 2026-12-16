@@ -4844,7 +4844,8 @@ export default function DocumentEditor({
             {t("Link (YouTube, Vimeo, Loom, Spotify, Figma, CodePen oder jede andere Seite als Vorschaukarte)", "Link (YouTube, Vimeo, Loom, Spotify, Figma, CodePen or any other page as a preview card)")}
             <input
               autoFocus
-              type="url"
+              type="text"
+              inputMode="url"
               value={embedUrl}
               onChange={(e) => setEmbedUrl(e.target.value)}
             />

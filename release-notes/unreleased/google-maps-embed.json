@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Google Maps und My Maps lassen sich in Seiten und Whiteboards einbetten: Adresse oder Code aus „Teilen → Karte einbetten“ einfügen. Wie Google Drive und Docs zeigen sie zuerst eine Karte und laden erst nach einem Klick; die Administration steuert sie mit „Google-Einbettungen erlauben“.",
+  "en": "Google Maps and My Maps can be embedded in pages and whiteboards: paste the address or the code from “Share → Embed a map”. Like Google Drive and Docs, they show a card first and load only after a click; administrators control them with “Allow Google embeds”.",
+  "issues": [
+    1220
+  ]
+}

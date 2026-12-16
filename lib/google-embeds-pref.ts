@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // "Google-Einbettungen immer laden" (#1095, Settings → Appearance &
 // language → Editor, or the checkbox on an embed's card): whether Google
-// embeds (Drive, Docs, Sheets, Slides, Forms; lib/embed-providers.ts) load
+// embeds (Drive, Docs, Sheets, Slides, Forms, Maps; lib/embed-providers.ts) load
 // right away instead of showing their card first. Off by default: loading
 // contacts Google. Stored per person on the server (users.google_embeds:
 // NULL = the default, 0 = off, 1 = on), so the choice follows the person to

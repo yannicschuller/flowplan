@@ -234,7 +234,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       },
       {
         title: { de: "Google-Einbettungen immer laden", en: "Always load Google embeds" },
-        keywords: { de: "google drive docs tabellen präsentationen einbettung laden karte datenschutz", en: "google drive docs sheets slides embed load card privacy" },
+        keywords: { de: "google drive docs tabellen präsentationen maps karten einbettung laden karte datenschutz", en: "google drive docs sheets slides maps my maps embed load card privacy" },
         anchor: "google-embeds",
         level: "normal",
       },
@@ -892,12 +892,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "PuzzlePiece",
     title: { de: "Erweiterungen & Domains", en: "Extensions & domains" },
     description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace, Google-Einbettungen und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace, Google embeds and the image library." },
-    keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen google drive docs einbettungen bildbibliothek pexels pixabay openverse fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates google drive docs embeds image library pexels pixabay openverse photos cover" },
+    keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen google drive docs maps einbettungen bildbibliothek pexels pixabay openverse fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates google drive docs maps embeds image library pexels pixabay openverse photos cover" },
     entries: [
       { title: { de: "Block-Erweiterungen von jeder HTTPS-Adresse", en: "Block extensions from any HTTPS address" }, anchor: "plugins" },
       { title: { de: "Eigene Domains für Veröffentlichungen", en: "Custom domains for publications" }, anchor: "domains" },
       { title: { de: "Marketplace", en: "Marketplace" }, keywords: { de: "vorlagen veröffentlichen teilen ausschalten", en: "templates publish share switch off" }, anchor: "marketplace" },
-      { title: { de: "Google-Einbettungen erlauben", en: "Allow Google embeds" }, keywords: { de: "google drive docs tabellen präsentationen formulare einbetten datenschutz", en: "google drive docs sheets slides forms embed privacy" }, anchor: "google-embeds" },
+      { title: { de: "Google-Einbettungen erlauben", en: "Allow Google embeds" }, keywords: { de: "google drive docs tabellen präsentationen formulare maps karten einbetten datenschutz", en: "google drive docs sheets slides forms maps my maps embed privacy" }, anchor: "google-embeds" },
       { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels pixabay openverse anbieter fotos cover titelbild api-schlüssel lizenz", en: "pexels pixabay openverse provider photos cover api key license" }, anchor: "image-library" },
     ],
   },

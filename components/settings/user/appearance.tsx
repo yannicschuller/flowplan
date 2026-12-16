@@ -847,8 +847,8 @@ export default function AppearanceSection() {
                   anchor="google-embeds"
                   label={t("Google-Einbettungen immer laden", "Always load Google embeds")}
                   description={t(
-                    "Eingebettete Dateien aus Google Drive, Docs, Tabellen und Präsentationen laden sofort statt erst nach einem Klick. Dabei werden Daten an Google übertragen. Veröffentlichte Seiten, Exporte und Druck laden nie von selbst. Gilt auf allen Geräten.",
-                    "Embedded files from Google Drive, Docs, Sheets and Slides load right away instead of after a click. This sends data to Google. Published pages, exports and print never load on their own. Applies on all devices.",
+                    "Eingebettete Dateien aus Google Drive, Docs, Tabellen und Präsentationen sowie Google Maps laden sofort statt erst nach einem Klick. Dabei werden Daten an Google übertragen. Veröffentlichte Seiten, Exporte und Druck laden nie von selbst. Gilt auf allen Geräten.",
+                    "Embedded files from Google Drive, Docs, Sheets and Slides as well as Google Maps load right away instead of after a click. This sends data to Google. Published pages, exports and print never load on their own. Applies on all devices.",
                   )}
                 >
                   <SaveState status={googleStatus} />
