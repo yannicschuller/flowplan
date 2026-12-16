@@ -97,7 +97,8 @@ test("a card moved to another column, a removed property, a resolved comment", (
   assert.equal(removed.message, "Eigenschaft „Status“ entfernt");
   const now = state();
   now.data!.database!.version = 5;
-  assert.deepEqual(removed.commands(now), [{ action: "database.update", pageId: "db", version: 5, fields, views: [] }]);
+  // The values come back from the version kept before the removal.
+  assert.deepEqual(removed.commands(now), [{ action: "database.update", pageId: "db", version: 5, fields, views: [], restoreValues: true }]);
   assert.equal(undoFor({ action: "database.update", pageId: "db", version: 4, fields, views: [] }, state()), null, "nothing removed");
   const resolved = undoFor({ action: "comment.resolve", pageId: "db", commentId: "c", resolved: true }, state())!;
   assert.deepEqual(resolved.commands(state()), [{ action: "comment.resolve", pageId: "db", commentId: "c", resolved: false }]);

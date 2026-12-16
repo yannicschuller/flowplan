@@ -11,6 +11,7 @@ import { z } from "zod";
 import { HttpError } from "./auth";
 import { command, database } from "./api";
 import { databaseSnapshot } from "./database-operations";
+import { holdsValues } from "./removed-field-values";
 import { readableDatabase } from "./field-access";
 import { dateFormats, formulaFormats, numberFormats } from "./field-format";
 import { LINK_FORMAT, linkIconOffered } from "./cell-links";
@@ -384,8 +385,10 @@ export async function deleteProperty(user: Identity, page: Page, key: string) {
   if (db.fields[0]?.id === gone.id) throw new HttpError(400, "Die Titel-Eigenschaft lässt sich nicht löschen.");
   // The database as it was is kept as a version (Versionsverlauf →
   // Wiederherstellen): with the property and its values. In the browser
-  // the same deletion can be undone right after it.
-  await databaseSnapshot(user, page);
+  // the same deletion can be undone right after it. With values,
+  // database.update keeps that version itself before dropping them
+  // (lib/removed-field-values.ts).
+  if (!(await holdsValues(page.id, [gone.id]))) await databaseSnapshot(user, page);
   await save(user, page, db, db.fields.filter((f) => f.id !== gone.id));
   return gone;
 }
