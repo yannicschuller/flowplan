@@ -3,6 +3,7 @@
 // on PostgreSQL (DATABASE_URL=postgres://…). SQL keeps `?` placeholders;
 // the Postgres driver numbers them ($1, $2, …). What differs between the two
 // dialects goes through `db.dialect` (modules/platform/db-driver/dialect.ts).
+import type { TxOptions } from "./context";
 import type { Dialect } from "./dialect";
 
 export type Param = string | number | null | Uint8Array;
@@ -11,16 +12,7 @@ export type Row = Record<string, PositionalRow[number]>;
 export type RunResult = { changes: number };
 export type Backend = "sqlite" | "postgres";
 
-export type TxOptions = {
-  // Serialises transactions with the same key. SQLite needs nothing (BEGIN
-  // IMMEDIATE already serialises every writer); Postgres takes a
-  // transaction-scoped advisory lock, since READ COMMITTED alone would let
-  // two "is this the first account?" checks both pass.
-  lock?: string;
-  // Who changes the data (modules/shared/types.ts Identity): passed to the relation
-  // sync that runs before the commit (modules/platform/db.ts transaction()).
-  actor?: unknown;
-};
+export type { TxOptions } from "./context";
 
 export interface Db {
   readonly backend: Backend;

@@ -4718,7 +4718,8 @@
         "FeatureModulesBoot"
       ],
       "importers": [
-        "modules/shared/types.ts"
+        "modules/shared/types.ts",
+        "modules/instance/feature-modules-schema.ts"
       ]
     },
     {
@@ -5590,6 +5591,22 @@
       "names": [
         "undoSchema"
       ]
+    },
+    {
+      "from": "modules/platform/db-driver/types.ts",
+      "to": "modules/platform/db-driver/context.ts",
+      "names": [
+        "TxOptions"
+      ],
+      "importers": []
+    },
+    {
+      "from": "modules/tasks/doc-tasks.ts",
+      "to": "modules/tasks/removed-task-schema.ts",
+      "names": [
+        "removedTaskSchema"
+      ],
+      "importers": []
     }
   ],
   "packages": [

@@ -6,7 +6,17 @@ import { isMainThread, workerData } from "node:worker_threads";
 
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import type { TxOptions } from "./types";
+
+export type TxOptions = {
+  // Serialises transactions with the same key. SQLite needs nothing (BEGIN
+  // IMMEDIATE already serialises every writer); Postgres takes a
+  // transaction-scoped advisory lock, since READ COMMITTED alone would let
+  // two "is this the first account?" checks both pass.
+  lock?: string;
+  // Who changes the data (modules/shared/types.ts Identity): passed to the relation
+  // sync that runs before the commit (modules/platform/db.ts transaction()).
+  actor?: unknown;
+};
 
 type AfterTransaction = () => void;
 type Transaction = {

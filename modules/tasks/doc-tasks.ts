@@ -45,6 +45,7 @@ import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } fr
 import { firstTaskDue, parseTaskRepeat, taskRepeatValue } from "../document-model/task-repeat";
 import { nextRepeatTask } from "../document-model/task-repeat-node";
 import { removeTaskAt, restoreTask, type RemovedTask } from "./doc-task-remove";
+import { removedTaskSchema } from "./removed-task-schema";
 import { cleanTaskText, editTaskLine } from "./task-line-edit";
 import { parseTaskAssignees, taskAssigneesValue, TASK_ASSIGNEES_MAX, type TaskAssignee } from "@/modules/document-model/task-assignee";
 import { localToday } from "@/modules/document-model/task-due";
@@ -751,13 +752,7 @@ export async function deleteDocTask(user: Identity, input: Parameters<typeof tas
   return { publish: result.publish, removed };
 }
 // "Rückgängig" after task.delete: the removed node back at its place.
-// The removed node as the client sends it back (also modules/api/my-task-move.ts).
-const RESTORE_MAX = 200_000;
-export const removedTaskSchema = z.object({
-  path: z.array(z.number().int().min(0).max(100_000)).min(1).max(64),
-  node: z.record(z.string(), z.unknown()).refine((node) => JSON.stringify(node).length <= RESTORE_MAX, { message: "too large" }),
-  placeholder: z.boolean().optional(),
-});
+export { removedTaskSchema };
 export const taskRestoreSchema = z.object({
   pageId: z.uuid(),
   rowId: z.uuid().nullable().optional(),

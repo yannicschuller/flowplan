@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FEATURE_MODULES } from "./feature-modules";
+import { FEATURE_MODULES } from "@/modules/shared/feature-modules-types";
 
 // What the server accepts as switched-off features (#378,
 // modules/instance/feature-modules.ts): known features, each once. Apart from the

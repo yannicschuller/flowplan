@@ -10,7 +10,7 @@
 // one empty paragraph in its place (`placeholder`). The removed node is kept
 // with the path of child indexes it had, and restoring inserts it there
 // again, or refuses when the document no longer fits.
-import type { removedTaskSchema } from "./doc-tasks";
+import type { removedTaskSchema } from "./removed-task-schema";
 import { Fragment, Node as PMNode, type Schema } from "@tiptap/pm/model";
 
 export type RemovedTask = {
