@@ -2,7 +2,7 @@ import { localUpload, uploadPath } from "@/modules/platform/storage";
 import { open, readFile } from "node:fs/promises";
 import { isPlainView, viewFromParams } from "./image-view";
 import { drawImageView, viewableMime } from "./image-view-render";
-import { Readable } from "node:stream";
+import { webReadable } from "@/modules/platform/web-readable";
 import { HttpError } from "@/modules/platform/http-error";
 
 export async function fileResponse(
@@ -97,7 +97,7 @@ export async function fileResponse(
     // into memory as a whole (a player asks for "bytes=0-" first).
     const stream = handle.createReadStream({ start, end, autoClose: true });
     streaming = true;
-    return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, { status, headers });
+    return new Response(webReadable(stream), { status, headers });
   } finally {
     // A stream closes the file itself when it ends or is cancelled.
     if (!streaming) await handle.close();

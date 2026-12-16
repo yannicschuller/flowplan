@@ -84139,6 +84139,144 @@
         "modules/editor-kit/ui/plugin-block.ts"
       ],
       "note": "The fork updates plugin-block to validate values before consuming them."
+    },
+    {
+      "from": "modules/files/dropped-files.ts",
+      "names": [
+        "resolveDropped"
+      ],
+      "to": [
+        "modules/files/dropped-files.ts"
+      ],
+      "note": "The fork updates dropped-files to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/files/file-access.ts",
+      "names": [],
+      "to": [
+        "modules/files/file-access.ts"
+      ],
+      "note": "The fork updates file-access to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/file-hashes.ts",
+      "names": [],
+      "to": [
+        "modules/files/file-hashes.ts"
+      ],
+      "note": "The fork updates file-hashes to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/file-link-access.ts",
+      "names": [],
+      "to": [
+        "modules/files/file-link-access.ts"
+      ],
+      "note": "The fork updates file-link-access to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/file-page-uploads.ts",
+      "names": [
+        "filePageUploads"
+      ],
+      "to": [
+        "modules/files/file-page-uploads.ts"
+      ],
+      "note": "The fork updates file-page-uploads to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/file-response.ts",
+      "names": [
+        "fileResponse"
+      ],
+      "to": [
+        "modules/files/file-response.ts"
+      ],
+      "note": "The fork updates file-response to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/file-trash.ts",
+      "names": [],
+      "to": [
+        "modules/files/file-trash.ts"
+      ],
+      "note": "The fork updates file-trash to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/image-library-cache.ts",
+      "names": [],
+      "to": [
+        "modules/files/image-library-cache.ts"
+      ],
+      "note": "The fork updates image-library-cache to check declared types at their source."
+    },
+    {
+      "from": "modules/files/image-library.ts",
+      "names": [],
+      "to": [
+        "modules/files/image-library.ts"
+      ],
+      "note": "The fork updates image-library to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/image-provider-openverse.ts",
+      "names": [
+        "isLicense"
+      ],
+      "to": [
+        "modules/files/image-provider-openverse.ts"
+      ],
+      "note": "The fork updates image-provider-openverse to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/import-limit.ts",
+      "names": [
+        "importErrorText"
+      ],
+      "to": [
+        "modules/files/import-limit.ts"
+      ],
+      "note": "The fork updates import-limit to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/multipart-stream.ts",
+      "names": [
+        "readMultipartStream"
+      ],
+      "to": [
+        "modules/files/multipart-stream.ts"
+      ],
+      "note": "The fork updates multipart-stream to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/sheet-database-place.ts",
+      "names": [],
+      "to": [
+        "modules/files/sheet-database-place.ts"
+      ],
+      "note": "The fork updates sheet-database-place to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/files/ui/file-rename.ts",
+      "names": [
+        "onFileRenamed"
+      ],
+      "to": [
+        "modules/files/ui/file-rename.ts"
+      ],
+      "note": "The fork updates file-rename to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/files/file-page-uploads.ts",
+      "names": [
+        "uploadAnswer",
+        "Answer",
+        "sendFilePage"
+      ],
+      "to": [
+        "modules/files/file-page-uploads.ts"
+      ],
+      "note": "The fork updates file-page-uploads to validate values before consuming them."
     }
   ]
 }

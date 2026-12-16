@@ -122,7 +122,7 @@ const imageSchema = z.object({
   mature: z.boolean().nullish(),
 });
 type Work = z.infer<typeof imageSchema>;
-const isLicense = (value: string): value is License => (LICENSES as readonly string[]).includes(value);
+const isLicense = (value: string): value is License => LICENSES.some((entry) => entry === value);
 // The licence's name and deed ("CC BY 2.0", creativecommons.org/licenses/by/2.0/).
 export function licenseOf(license: string, version: string | null | undefined, url: string | null | undefined) {
   if (!isLicense(license)) return null;

@@ -104,15 +104,17 @@ export async function reusableFile(
   if (!upload.sha256) return null;
   const f = filesTable,
     p = pagesTable;
-  const candidates = (await orm
+  const candidates = await orm
     .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, size: f.size, deleted_at: f.deleted_at })
     .from(f)
     .innerJoin(p, eq(p.id, f.page_id))
     .where(and(eq(f.sha256, upload.sha256), eq(f.size, upload.size), isNull(f.deleted_at), eq(p.workspace_id, target.workspace_id), isNull(p.deleted_at)))
     .orderBy(sql`case when ${f.page_id} = ${target.id} then 0 else 1 end`, asc(f.created_at), asc(f.seq))
-    .limit(20)) as LinkedFile[];
+    .limit(20);
   const { readableFile } = await import("./file-access");
-  for (const file of candidates) {
+  for (const row of candidates) {
+    if (!row.page_id || row.name === null || row.size === null) continue;
+    const file = { ...row, page_id: row.page_id, name: row.name, size: row.size, mime: row.mime ?? "application/octet-stream" };
     if ((file.name || "").toLocaleLowerCase() !== upload.name.toLocaleLowerCase()) continue;
     if (isPdfFile(file)) continue;
     // Raw: read as a Page.

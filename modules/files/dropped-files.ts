@@ -74,7 +74,7 @@ export async function resolveDropped(dropped: Dropped): Promise<{ files: File[];
       const { zipPackage } = await import("./package-zip");
       files.push(await zipPackage(item.folder));
     } catch (error) {
-      errors.push(error as Error);
+      errors.push(error instanceof Error ? error : new Error(String(error)));
     }
   }
   return { files, errors };

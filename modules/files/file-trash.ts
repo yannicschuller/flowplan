@@ -42,12 +42,13 @@ const f = filesTable;
 // people's private records, journals behind a PIN, unreadable pages) are
 // simply missing.
 async function visibleFile(user: Identity, fileId: string, trashed: boolean) {
-  const [file] = (await orm
+  const [row] = await orm
     .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, size: f.size, deleted_at: f.deleted_at })
     .from(f)
     .where(eq(f.id, fileId))
-    .limit(1)) as FileRow[];
-  if (!file || !!file.deleted_at !== trashed) throw new HttpError(404, "Datei fehlt.");
+    .limit(1);
+  if (!row?.page_id || !!row.deleted_at !== trashed) throw new HttpError(404, "Datei fehlt.");
+  const file = { ...row, page_id: row.page_id, name: row.name ?? row.id, mime: row.mime ?? "application/octet-stream", size: row.size ?? 0 };
   // Raw: read as a Page.
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", file.page_id);
   if (!page || page.deleted_at || !(await pageRole(user, page)) || (await journalLocked(user, page)))
@@ -134,10 +135,10 @@ export async function restoreFile(user: Identity, input: FileCommand) {
 // it commits (pending_file_deletions), the object storage copy by the
 // storage worker (trigger on files); extracted text, handwriting and guest
 // upload marks go with the row (foreign keys).
-export async function purgeFiles(files: Pick<FileRow, "id" | "page_id">[]) {
+export async function purgeFiles(files: { id: string; page_id: string | null }[]) {
   for (const file of files) {
     await orm.insert(pendingFileDeletionsTable).values({ id: file.id }).onConflictDoNothing();
-    await removeEntry(file.page_id, `f:${file.id}`);
+    if (file.page_id) await removeEntry(file.page_id, `f:${file.id}`);
     await orm.delete(f).where(eq(f.id, file.id));
   }
 }
@@ -199,10 +200,10 @@ export async function listFileTrash(user: Identity, workspaceId: string): Promis
 // Retention (modules/documents/trash.ts expireTrash): files longer than `days` in the
 // trash (`cutoff`: daysAgoText(days)). Inside a transaction.
 export async function expireTrashedFiles(cutoff: string) {
-  const files = (await orm
+  const files = await orm
     .select({ id: f.id, page_id: f.page_id })
     .from(f)
-    .where(and(isNotNull(f.deleted_at), lt(f.deleted_at, cutoff)))) as Pick<FileRow, "id" | "page_id">[];
+    .where(and(isNotNull(f.deleted_at), lt(f.deleted_at, cutoff)));
   await purgeFiles(files);
   return files.length;
 }

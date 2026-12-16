@@ -15,7 +15,6 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { open, type FileHandle } from "node:fs/promises";
 import { resolve } from "node:path";
-import { Readable } from "node:stream";
 import { HttpError } from "@/modules/platform/http-error";
 
 export type StreamedFile = {
@@ -256,7 +255,7 @@ export async function readMultipartStream(body: ReadableStream<Uint8Array> | nul
   };
 
   try {
-    for await (const chunk of Readable.fromWeb(body as import("node:stream/web").ReadableStream<Uint8Array>)) {
+    for await (const chunk of body) {
       if (parser.state === "done") continue;
       buffer = buffer.length ? Buffer.concat([buffer, chunk]) : Buffer.from(chunk);
       while (await step());

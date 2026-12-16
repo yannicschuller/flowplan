@@ -8,6 +8,8 @@
 // file-page-uploads.tsx shows it) so the tests can drive it.
 // Files dropped on a database view (#905) go the same queue as records:
 // a place with `record` (POST /api/upload, purpose "record").
+import { z } from "zod";
+import { errorText } from "@/modules/platform/error-message";
 import { isCancelled, sendWithProgress, type Progress } from "@/modules/ui/upload-progress";
 
 export type RecordPlace = { databaseId: string; fileField?: string; createFileField?: boolean };
@@ -26,7 +28,11 @@ export type FilePageUpload = {
   place: FilePagePlace;
 };
 
-type Answer = { page?: CreatedFilePage; record?: CreatedRecord };
+const uploadAnswer = z.object({
+  page: z.object({ id: z.string(), title: z.string(), spaceId: z.string(), parentId: z.string().nullable() }).optional(),
+  record: z.object({ pageId: z.string(), rowId: z.string(), fileField: z.string() }).optional(),
+});
+type Answer = z.infer<typeof uploadAnswer>;
 export type Sender = (form: FormData, options: { size: number; onProgress: (progress: Progress) => void }) => { done: Promise<Answer>; cancel(): void };
 
 // The form of one file: where the page goes before the file, so a place
@@ -90,7 +96,7 @@ export function filePageUploads(options: {
           if (answer.page) options.onCreated?.(answer.page, items.find((i) => i.key === key)!);
         } catch (error) {
           if (isCancelled(error) || items.find((i) => i.key === key)?.state === "cancelled") patch(key, { state: "cancelled" });
-          else patch(key, { state: "failed", error: (error as Error).message });
+          else patch(key, { state: "failed", error: errorText(error) });
         } finally {
           current = null;
         }
@@ -136,8 +142,10 @@ export type FilePageUploader = ReturnType<typeof filePageUploads>;
 // The real sender: POST /api/upload with the upload's progress.
 export const sendFilePage =
   (headers: () => Record<string, string>, onStatus?: (status: number) => void): Sender =>
-  (form, { size, onProgress }) =>
-    sendWithProgress<Answer>("/api/upload", form, { headers: headers(), size, onProgress, onStatus });
+  (form, { size, onProgress }) => {
+    const request = sendWithProgress("/api/upload", form, { headers: headers(), size, onProgress, onStatus });
+    return { cancel: request.cancel, done: request.done.then((data) => uploadAnswer.parse(data)) };
+  };
 
 // Files of a drag from the computer (not pages or text dragged in the app).
 export const carriesFiles = (types: readonly string[] | DOMStringList) => Array.from(types).includes("Files");

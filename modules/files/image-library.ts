@@ -146,11 +146,11 @@ export type LibraryPhoto = {
 // Answers are kept per provider, query and page for the provider's time
 // (modules/files/image-library-cache.ts).
 const photoList = (provider: ImageProvider, ctx: ProviderContext, query: string, page: number) =>
-  cached(`list\n${provider.id}\n${query}\n${page}`, provider.listCacheMs, () => provider.list(ctx, query, page));
+  cached(`list\n${provider.id}\n${query}\n${page}`, provider.listCacheMs, (value) => value !== null && "photos" in value, () => provider.list(ctx, query, page));
 const onePhoto = (provider: ImageProvider, ctx: ProviderContext, id: number | string, fresh = false) => {
   const key = `photo\n${provider.id}\n${id}`;
   if (fresh) forgetCached(key);
-  return cached(key, provider.photoCacheMs, () => provider.photo(ctx, id));
+  return cached(key, provider.photoCacheMs, (value): value is ProviderPhoto | null => value === null || "downloads" in value, () => provider.photo(ctx, id));
 };
 function shown(photo: ProviderPhoto, pageId: string): LibraryPhoto {
   return {

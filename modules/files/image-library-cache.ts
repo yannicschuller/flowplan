@@ -4,11 +4,14 @@
 // for), at most 500 of them. Cut out so saving a key
 // (modules/files/image-library-key.ts) can drop them without loading the
 // search and import machinery.
-const cache = new Map<string, { until: number; value: unknown }>();
+import type { ProviderList, ProviderPhoto } from "./image-provider";
+
+type Answer = ProviderList | ProviderPhoto | null;
+const cache = new Map<string, { until: number; value: Answer }>();
 const CACHE_ENTRIES = 500;
-export async function cached<T>(key: string, ms: number, load: () => Promise<T>): Promise<T> {
+export async function cached<T extends Answer>(key: string, ms: number, matches: (value: Answer) => value is T, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
-  if (hit && hit.until > Date.now()) return hit.value as T;
+  if (hit && hit.until > Date.now() && matches(hit.value)) return hit.value;
   const value = await load();
   if (ms > 0) {
     cache.delete(key);

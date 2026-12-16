@@ -13,19 +13,21 @@ import { fileContainers, hiddenFileIds } from "./file-containers";
 import { readableThroughLink, type LinkedFile } from "./file-link-access";
 import type { Identity } from "@/modules/shared/types";
 
-export type StoredFile = { id: string; page_id: string; name: string; mime: string };
-type FileRow = LinkedFile & { chat_channel_id?: string | null; created_by?: string | null };
+export type StoredFile = { id: string; page_id: string | null; name: string; mime: string };
+
 
 export async function readableFile(user: Identity, fileId: string): Promise<LinkedFile> {
   // Every column, as the chat check reads chat_channel_id, created_by and deleted_at.
-  const [file] = (await orm.select().from(filesTable).where(eq(filesTable.id, fileId)).limit(1)) as FileRow[];
-  if (!file) throw new HttpError(404, "Datei fehlt.");
+  const [row] = await orm.select().from(filesTable).where(eq(filesTable.id, fileId)).limit(1);
+  if (!row) throw new HttpError(404, "Datei fehlt.");
+  const file = { ...row, name: row.name ?? fileId, mime: row.mime ?? "application/octet-stream", size: row.size ?? 0 };
   // Uploaded into a chat conversation (#951, modules/chat/chat-files.ts): no page,
   // only the conversation's readers (before it is sent: its uploader).
   if (!file.page_id && file.chat_channel_id) {
     if (await fileContainers().readableChatFile(user, file)) return file;
     throw new HttpError(404, "Datei fehlt.");
   }
+  if (!file.page_id) throw new HttpError(404, "Datei fehlt.");
   try {
     const owner = await requirePage(user, file.page_id);
     await requireUnlocked(user, owner);

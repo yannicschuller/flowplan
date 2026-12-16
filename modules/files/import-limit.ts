@@ -1,6 +1,7 @@
 // The size limit of imports in the browser (#855) and what a refused
 // import says – pure, for modules/files/ui/import-client.ts and its callers
 // (Settings → Import & Export, the introduction) and the tests.
+import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
 import type { Bootstrap } from "@/modules/shared/types";
 
@@ -75,7 +76,7 @@ export function importErrorText(t: T, cause: unknown, limit: ImportLimit | null)
       : t("Die Datei ist zu groß für den Import.", "The file is too large for the import.");
     return `${tooLarge} ${remedy(t, limit)}`;
   }
-  const message = (cause as Error | null)?.message;
+  const message = errorMessage(cause);
   if (message === "network") return t("Keine Verbindung zum Server.", "No connection to the server.");
   return message || t("Import fehlgeschlagen.", "Import failed.");
 }

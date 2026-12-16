@@ -97,7 +97,11 @@ export function useFileRename(url: string | null | undefined) {
 
 // Calls `renamed` whenever a file is renamed on this page.
 export function onFileRenamed(renamed: (file: FileRenamed) => void) {
-  const listener = (event: Event) => renamed((event as CustomEvent<FileRenamed>).detail);
+  const listener = (event: Event) => {
+    if (!(event instanceof CustomEvent)) return;
+    const payload = z.object({ id: z.string(), url: z.string(), name: z.string() }).safeParse(event.detail);
+    if (payload.success) renamed(payload.data);
+  };
   window.addEventListener(FILE_RENAMED_EVENT, listener);
   return () => window.removeEventListener(FILE_RENAMED_EVENT, listener);
 }

@@ -23,6 +23,7 @@ export async function requireDatabaseRights(user: Identity, page: Page) {
 // Where the database of a file's sheet goes, if this person may create a
 // page there: beside the file's page.
 export async function databasePlace(user: Identity, file: StoredFile) {
+  if (!file.page_id) throw new HttpError(404, "Seite nicht gefunden.");
   const page = await requirePage(user, file.page_id);
   await requireDatabaseRights(user, page);
   const parentId = page.journal_date ? null : page.parent_id;
