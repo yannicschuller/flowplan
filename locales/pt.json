@@ -14794,6 +14794,7 @@
   "Someone comments on a page or record.": "Alguém comenta numa página ou num registo.",
   "Someone drew at the same time; both are kept.": "Alguém desenhou ao mesmo tempo; ambos são mantidos.",
   "Someone edits a page you follow – also your own pages, which you follow when creating them.": "Alguém edita uma página que segue – incluindo as suas próprias páginas, que passa a seguir ao criá-las.",
+  "Someone else changed the PDF template after the activation. Please check it and activate the workflow again.": "",
   "Someone granted or removed admin rights – also through the SSO or directory group at sign-in – or changed who may sign in (directory, provisioning, restore, extensions, domains). This is how attackers get lasting access or lock the other admins out.": "Alguém concedeu ou removeu direitos de administrador – também através do SSO ou grupo de diretório ao iniciar sessão – ou alterou quem pode iniciar sessão (diretório, aprovisionamento, restauro, extensões, domínios). É assim que os atacantes obtêm acesso permanente ou bloqueiam o acesso aos outros administradores.",
   "Someone is mentioned in a page, record or comment.": "Alguém é mencionado numa página, num registo ou num comentário.",
   "Someone is trying passwords for your account. A second factor or a passkey keeps them out.": "Alguém está a tentar palavras-passe na sua conta. Um segundo fator ou uma chave de acesso mantém-nos de fora.",

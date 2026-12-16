@@ -14794,6 +14794,7 @@
   "Someone comments on a page or record.": "Someone comments on a page or record.",
   "Someone drew at the same time; both are kept.": "Someone drew at the same time; both are kept.",
   "Someone edits a page you follow – also your own pages, which you follow when creating them.": "Someone edits a page you follow – also your own pages, which you follow when creating them.",
+  "Someone else changed the PDF template after the activation. Please check it and activate the workflow again.": "Someone else changed the PDF template after the activation. Please check it and activate the workflow again.",
   "Someone granted or removed admin rights – also through the SSO or directory group at sign-in – or changed who may sign in (directory, provisioning, restore, extensions, domains). This is how attackers get lasting access or lock the other admins out.": "Someone granted or removed admin rights – also through the SSO or directory group at sign-in – or changed who may sign in (directory, provisioning, restore, extensions, domains). This is how attackers get lasting access or lock the other admins out.",
   "Someone is mentioned in a page, record or comment.": "Someone is mentioned in a page, record or comment.",
   "Someone is trying passwords for your account. A second factor or a passkey keeps them out.": "Someone is trying passwords for your account. A second factor or a passkey keeps them out.",

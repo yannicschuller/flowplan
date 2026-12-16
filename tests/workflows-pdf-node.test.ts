@@ -167,6 +167,49 @@ test("records of “Find records” with a PDF template, passed on", async () =>
   assert.equal((await fileRow(out.file.id))!.page_id, pageId);
 });
 
+test("a template someone else changed after the activation is not compiled over the runner's data until it is activated again", async () => {
+  const template = (await act({
+    action: "pdfTemplate.save",
+    template: { databaseId: dbId, name: "Nur Titel", source: '#import "/flowplan.typ": *\n#for r in data.records [ = #r.title ]' },
+  })) as { id: string; version: number };
+  const t = node("trigger.manual", {}, "Start");
+  const find = node("action.record.find", { database: dbId, filter: { kind: "group", join: "and", rules: [] }, limit: 10 }, "Finden");
+  const pdf = node("action.pdf.create", { source: "records", records: `{{${find.id}.records}}`, template: template.id, save: "workflow" }, "PDF");
+  const { pageId } = await workflow("Vorlage nach Aktivierung", chain(t, find, pdf));
+  await manual(pageId);
+  await drainWorkflows();
+  assert.equal((await lastRun(pageId)).status, "succeeded", (await lastRun(pageId)).error || "");
+  // A database editor changes the template the owner activated.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const changed = (await act({
+    action: "pdfTemplate.save",
+    template: { id: template.id, version: template.version, databaseId: dbId, name: "Nur Titel", source: '#import "/flowplan.typ": *\n#for r in data.records [ = #r.title (geändert) ]' },
+  }, editor)) as { version: number };
+  const files = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM files WHERE page_id=?", pageId))!.n);
+  await manual(pageId);
+  await drainWorkflows();
+  const refused = await lastRun(pageId);
+  assert.equal(refused.status, "failed");
+  assert.equal(refused.error_kind ?? (await stepsOf(refused.id)).find((s) => s.node_id === pdf.id)?.error_kind, "permission");
+  assert.match(refused.error || (await stepsOf(refused.id)).find((s) => s.node_id === pdf.id)?.error || "", /neu aktivieren/);
+  assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM files WHERE page_id=?", pageId))!.n), files);
+  // The runner's own change needs no new activation; after the editor's, activating again approves it.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await act({ action: "workflow.activate", pageId });
+  await manual(pageId);
+  await drainWorkflows();
+  assert.equal((await lastRun(pageId)).status, "succeeded", (await lastRun(pageId)).error || "");
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await act({
+    action: "pdfTemplate.save",
+    template: { id: template.id, version: changed.version, databaseId: dbId, name: "Nur Titel", source: '#import "/flowplan.typ": *\n#for r in data.records [ = #r.title (Besitzer) ]' },
+  });
+  await manual(pageId);
+  await drainWorkflows();
+  assert.equal((await lastRun(pageId)).status, "succeeded", (await lastRun(pageId)).error || "");
+  await act({ action: "workflow.pause", pageId });
+});
+
 test("the editor's check: a source, a Files property, a template of this database, a view", async () => {
   const t = node("trigger.manual", {}, "Start");
   const bad = [

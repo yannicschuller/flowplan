@@ -14794,6 +14794,7 @@
   "Someone comments on a page or record.": "有人评论了页面或条目。",
   "Someone drew at the same time; both are kept.": "有人同时画了；两者都保留了。",
   "Someone edits a page you follow – also your own pages, which you follow when creating them.": "有人编辑了你关注的页面——也包括你自己的页面，当你创建它们时你也会关注。",
+  "Someone else changed the PDF template after the activation. Please check it and activate the workflow again.": "",
   "Someone granted or removed admin rights – also through the SSO or directory group at sign-in – or changed who may sign in (directory, provisioning, restore, extensions, domains). This is how attackers get lasting access or lock the other admins out.": "有人授予或撤销了管理员权限——包括登录时通过 SSO 或目录群组——或更改了谁可以登录（目录、预配、恢复、扩展、域名）。攻击者正是这样获得持久访问权，或把其他管理员拒之门外。",
   "Someone is mentioned in a page, record or comment.": "有人在页面、条目或评论中被提及。",
   "Someone is trying passwords for your account. A second factor or a passkey keeps them out.": "有人正在尝试你的账户密码。第二因素或通行密钥可以阻止他们。",
