@@ -134,7 +134,7 @@ test("test runs clear record targets on source, trigger and open changes while r
   const render = panel(t);
   const nodes = ["n_first1", "n_other2"].map((id) => workflowNodeSchema.parse({ id, type: "trigger.record.created", label: id, config: { database: "db" } }));
   const graph = { ...emptyGraph(), nodes };
-  const databases = new Map([["db", { fields: [], templates: [], rows: [{ id: "row", title: "One" }] }]]);
+  const databases = new Map([["db", { fields: [], templates: [], rows: [{ id: "row", title: "One" }], views: [] }]]);
   const show = (open: boolean) => render(h(TestDialog, { open, graph, ws, pageId: "page", databases, mode: "dry", flush: async () => {}, onClose: noop, onError: noop, onStarted: noop }));
   await show(true);
   await choose(1, "record");
