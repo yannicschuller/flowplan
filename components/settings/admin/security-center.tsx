@@ -982,7 +982,18 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
   const t = useT();
   const roles: Record<string, string> = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view") };
   return (
-    <SettingGroup id="access" title={t("Offene Zugänge", "Open ways in")} description={t("API-Tokens, Freigabelinks und öffentliche Seiten der ganzen Instanz – was nicht mehr gebraucht wird, schließt du hier.", "API tokens, share links and public pages of the whole instance – close what is no longer needed here.")}>
+    <SettingGroup
+      id="access"
+      title={t("Offene Zugänge", "Open ways in")}
+      description={t("API-Tokens, Freigabelinks und öffentliche Seiten der ganzen Instanz – was nicht mehr gebraucht wird, schließt du hier.", "API tokens, share links and public pages of the whole instance – close what is no longer needed here.")}
+      actions={
+        // Every share of the instance with people, groups, invitations and
+        // forms too, filtered (#1232, Settings → Freigaben → Alle).
+        <a className="button" href="#settings/sharing/all">
+          {t("Alle Freigaben", "All shares")}
+        </a>
+      }
+    >
       <h3 className="security-sub">{t(`API-Tokens (${d.tokens.length})`, `API tokens (${d.tokens.length})`)}</h3>
       <ResponsiveTable
         label={t("API-Tokens", "API tokens")}

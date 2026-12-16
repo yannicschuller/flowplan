@@ -160,7 +160,7 @@ export const commandActionNames = [
   "thread.create", "thread.reply", "thread.resolve", "thread.color", "thread.reanchor", "thread.edit", "thread.deleteMessage", "thread.react",
   "comment.create", "comment.resolve", "comment.edit", "comment.delete", "comment.remove", "comment.react", "reminder.set", "pageReminder.set", "pageReminder.delete", "pageReminder.list",
   "notification.prefs", "notification.read", "notification.mark", "notification.delete", "notification.bulk",
-  "share.create", "share.revoke", "share.protect", "publication.protect", "publication.copy", "publication.theme",
+  "share.create", "share.revoke", "share.protect", "share.role", "publication.protect", "publication.copy", "publication.theme",
   "record.shares", "record.share.create", "record.share.revoke", "record.share.protect", "record.share.fields", "record.publish", "record.publication.protect",
   "domain.add", "domain.remove", "plugin.update", "plugin.delete",
   "form.update", "form.submit", "survey.save",

@@ -4641,6 +4641,7 @@ async function runCommand(
       case "share.create":
       case "share.revoke":
       case "share.protect":
+      case "share.role":
         result = await manageShareLink(user, b);
         break;
       // Sharing and publishing a single record (#231, lib/record-share.ts).
