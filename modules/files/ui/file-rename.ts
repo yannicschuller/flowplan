@@ -9,8 +9,9 @@ import type { JsonValue } from "@/modules/shared/json-value";
 import { FILE_NAME_MAX, fileNameProblem, fileNameProblemText, splitFileName } from "@/modules/files/file-rename";
 import { fileIdOf } from "@/modules/shared/file-cells";
 import { promptText } from "@/modules/ui/ui/confirm-dialog";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { api, reportError } from "@/modules/ui/ui/ui";
 import { z } from "zod";
 
@@ -76,22 +77,20 @@ export async function renameFileAt(url: string, shownName: string, t: (de: strin
 export function useFileRename(url: string | null | undefined) {
   // Kept with the address it answers, so another file shows nothing until its own answer.
   const [state, setState] = useState<{ url: string; value: FileNameState | null } | null>(null);
-  useSubscription(() => {
-    let live = true;
-    if (url && renamableFileId(url))
-      fileNameState(url)
-        .then((value) => {
-          if (live) setState({ url, value });
-        })
-        .catch(console.error);
-    const stop = onFileRenamed((file) => {
-      if (file.url === url) setState((current) => (current?.url === file.url && current.value ? { url: current.url, value: { ...current.value, name: file.name } } : current));
-    });
-    return () => {
-      live = false;
-      stop();
-    };
-  }, [url]);
+  const load = useCallback(async () => (url && renamableFileId(url) ? { url, value: await fileNameState(url) } : null), [url]);
+  useAbortableTask(load, {
+    onSuccess: (loaded) => {
+      if (loaded) setState(loaded);
+    },
+    onError: console.error,
+  });
+  useSubscription(
+    () =>
+      onFileRenamed((file) => {
+        if (file.url === url) setState((current) => (current?.url === file.url && current.value ? { url: current.url, value: { ...current.value, name: file.name } } : current));
+      }),
+    [url],
+  );
   return url && state?.url === url ? state.value : null;
 }
 

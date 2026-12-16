@@ -1,6 +1,6 @@
 import { dirname, resolve } from "node:path"
 
-import type { Context, ESTree, Variable } from "@oxlint/plugins"
+import type { Context, Definition, ESTree, Variable } from "@oxlint/plugins"
 
 import { canonicalPath } from "./canonical-path.ts"
 import { z } from "zod"
@@ -49,7 +49,7 @@ export function createEffectTracker(context: Context) {
   const bound = new Set<Variable>()
   const declarators: ESTree.VariableDeclarator[] = []
   const aliases: Violation[] = []
-  const stateSetters = new Set<string>()
+  const stateSetters = new Set<Variable>()
 
   function moduleOf(value: string | number | bigint | boolean | RegExp | null | undefined): Module | undefined {
     if (value === "react") return "react"
@@ -163,7 +163,8 @@ export function createEffectTracker(context: Context) {
   function recordDeclarator(node: ESTree.VariableDeclarator) {
     if (node.id.type === "ArrayPattern" && node.init?.type === "CallExpression" && stateHooks.has(hookName(node.init.callee) ?? "")) {
       const setter = node.id.elements[1]
-      if (setter?.type === "Identifier") stateSetters.add(setter.name)
+      const variable = setter?.type === "Identifier" ? sourceCode.getDeclaredVariables(node).find((candidate) => candidate.name === setter.name) : undefined
+      if (variable !== undefined) stateSetters.add(variable)
       return true
     }
     const binding = bindingOf(node.init)
@@ -180,6 +181,64 @@ export function createEffectTracker(context: Context) {
       if (next.length === pending.length) return
       pending = next
     }
+  }
+
+  function variableOf(node: Identifier) {
+    let scope: ReturnType<typeof sourceCode.getScope> | null = sourceCode.getScope(node)
+    while (scope !== null) {
+      const variable = scope.set.get(node.name)
+      if (variable !== undefined) return variable
+      scope = scope.upper
+    }
+    return undefined
+  }
+
+  function isStateSetter(node: Identifier) {
+    const variable = variableOf(node)
+    return variable !== undefined && stateSetters.has(variable)
+  }
+
+  function sourceName(node: Identifier) {
+    const definition = variableOf(node)?.defs[0]
+    if (definition === undefined || definition.type === "ImportBinding") return node.name
+    let binding: ESTree.Node = definition.name
+    if (binding.parent?.type === "AssignmentPattern" && binding.parent.left === binding) binding = binding.parent
+    const property = binding.parent
+    if (property?.type === "Property" && property.value === binding && property.parent?.type === "ObjectPattern") {
+      return staticKeyName(property.key, property.computed) ?? node.name
+    }
+    const declarator = definition.node
+    if (definition.type === "Variable" && declarator.type === "VariableDeclarator" && declarator.id === definition.name) {
+      const init = unwrapType(declarator.init)
+      if (init?.type === "MemberExpression") return staticKeyName(init.property, init.computed) ?? node.name
+    }
+    return node.name
+  }
+
+  function isModuleFunction(node: Identifier) {
+    let scope: ReturnType<typeof sourceCode.getScope> | null = sourceCode.getScope(node)
+    while (scope !== null) {
+      const variable = scope.set.get(node.name)
+      if (variable !== undefined) return (scope.type === "module" || scope.type === "global") && variable.defs.some(isFunctionDefinition)
+      scope = scope.upper
+    }
+    return false
+  }
+
+  // An imported function, or one declared at the top of the file that returns
+  // something (no return type of void): what a subscription API looks like.
+  // A prop, a local or an unknown name is a parent callback.
+  function isSubscriptionApi(node: Identifier) {
+    let scope: ReturnType<typeof sourceCode.getScope> | null = sourceCode.getScope(node)
+    while (scope !== null) {
+      const variable = scope.set.get(node.name)
+      if (variable !== undefined) {
+        if (variable.defs.some((definition) => definition.type === "ImportBinding")) return true
+        return (scope.type === "module" || scope.type === "global") && variable.defs.some((definition) => isFunctionDefinition(definition) && returnsValue(definition))
+      }
+      scope = scope.upper
+    }
+    return false
   }
 
   function readBinding(node: Identifier) {
@@ -228,15 +287,42 @@ export function createEffectTracker(context: Context) {
     hookName,
     readBinding,
     isGlobal,
+    isModuleFunction,
+    isStateSetter,
+    sourceName,
+    isSubscriptionApi,
     effectFunction,
     isEffectCall,
     isNamedEffectCall,
     aliases,
-    stateSetters,
   }
 }
 
 export type EffectTracker = ReturnType<typeof createEffectTracker>
+type EffectNames = Pick<EffectTracker, "isStateSetter" | "isModuleFunction" | "isSubscriptionApi" | "sourceName">
+
+function isFunctionDefinition(definition: Definition) {
+  if (definition.type === "FunctionName") return true
+  const declaration = definition.parent
+  return (
+    definition.type === "Variable" &&
+    declaration?.type === "VariableDeclaration" &&
+    declaration.kind === "const" &&
+    definition.node.type === "VariableDeclarator" &&
+    !!definition.node.init &&
+    isFunction(definition.node.init)
+  )
+}
+
+function returnsValue(definition: Definition) {
+  const fn = definition.type === "FunctionName" ? definition.node : definition.node.type === "VariableDeclarator" ? definition.node.init : null
+  if (!fn || !isFunction(fn)) return false
+  const returnType = fn.returnType?.typeAnnotation.type
+  if (returnType === "TSVoidKeyword" || returnType === "TSUndefinedKeyword") return false
+  if (fn.body === null) return false
+  if (fn.body.type !== "BlockStatement") return true
+  return ownNodes(fn.body).some((node) => node.type === "ReturnStatement" && node.argument !== null)
+}
 
 export function isRawEffectName(name: string) {
   return effectHooks.has(name)
@@ -330,6 +416,12 @@ function unwrapCall(node: ESTree.Node | null | undefined): ESTree.CallExpression
   return node.type === "CallExpression" ? node : undefined
 }
 
+function callsNotifier(call: ESTree.CallExpression, names: EffectNames) {
+  const callee = unwrapType(call.callee)
+  if (notifyCallee.test(calleeName(call) ?? "")) return true
+  return callee?.type === "Identifier" && notifyCallee.test(names.sourceName(callee))
+}
+
 function calleeName(call: ESTree.CallExpression) {
   const callee = call.callee
   if (callee.type === "Identifier") return callee.name
@@ -354,8 +446,7 @@ function splitBody(effect: EffectFunction) {
 function isCurrentAssignment(node: ESTree.Node, value?: boolean) {
   const expression = node.type === "ExpressionStatement" ? node.expression : node
   if (expression.type !== "AssignmentExpression" || expression.left.type !== "MemberExpression") return false
-  const property = expression.left.property
-  if (property.type !== "Identifier" || property.name !== "current") return false
+  if (staticKeyName(expression.left.property, expression.left.computed) !== "current") return false
   return value === undefined || (expression.right.type === "Literal" && expression.right.value === value)
 }
 
@@ -377,12 +468,17 @@ function leafStatements(statements: readonly ESTree.Node[]) {
   return leaves
 }
 
-function isSetterStatement(node: ESTree.Node, stateSetters: ReadonlySet<string>) {
+// A set* function declared at the top of the file writes a module store, not
+// React state, unless it is handed a state setter.
+function isSetterStatement(node: ESTree.Node, names: EffectNames) {
   if (node.type !== "ExpressionStatement") return false
   const call = unwrapCall(node.expression)
   if (call?.callee.type !== "Identifier") return false
   const name = call.callee.name
-  return stateSetters.has(name) || (setterCallee.test(name) && !timerSetters.has(name))
+  if (names.isStateSetter(call.callee)) return true
+  if (!setterCallee.test(name) || timerSetters.has(name)) return false
+  if (!names.isModuleFunction(call.callee)) return true
+  return call.arguments.some((argument) => argument.type === "Identifier" && names.isStateSetter(argument))
 }
 
 function hasAsyncWork(nodes: readonly ESTree.Node[], effect: EffectFunction) {
@@ -422,9 +518,66 @@ export function hasCleanup(effect: EffectFunction) {
   return returnsCleanup(body)
 }
 
-export function classifyEffect(effect: EffectFunction, stateSetters: ReadonlySet<string>): RemovableEffect | undefined {
+function isInsideHook(effect: EffectFunction) {
+  let node: ESTree.Node | null | undefined = effect.parent
+  while (node && !isFunction(node)) node = node.parent
+  if (!node) return false
+  const name = node.type === "FunctionDeclaration" ? node.id?.name : node.parent?.type === "VariableDeclarator" && node.parent.id.type === "Identifier" ? node.parent.id.name : undefined
+  return /^use[A-Z0-9]/.test(name ?? "")
+}
+
+function isCurrentRead(node: ESTree.Node) {
+  if (node.type !== "MemberExpression" || staticKeyName(node.property, node.computed) !== "current") return false
+  return !(node.parent?.type === "AssignmentExpression" && node.parent.left === node)
+}
+
+// A hook has no element of its own for a ref callback: its unmount cleanup may
+// release what a ref holds (a drag, a follower started by a handler or effect).
+// A cleanup that sets a ref's .current is a mounted flag, whatever else it reads.
+function releasesRefOnUnmount(effect: EffectFunction, cleanup: EffectFunction) {
+  if (!isInsideHook(effect) || cleanup.body === null) return false
+  const nodes = [cleanup.body, ...ownNodes(cleanup.body)]
+  if (nodes.some((node) => isCurrentAssignment(node))) return false
+  return nodes.some((node) => node.type === "CallExpression" && [node, ...ownNodes(node)].some(isCurrentRead))
+}
+
+// The names the effect's cleanup is: returned as it is, or called in the returned function.
+function cleanupNames(effect: EffectFunction) {
+  const names = new Set<string>()
+  const body = effect.body
+  if (body === null || body.type !== "BlockStatement") return names
+  const returns = ownNodes(body).flatMap((node) => (node.type === "ReturnStatement" && node.argument ? [unwrapType(node.argument)] : []))
+  for (const returned of returns) {
+    if (returned?.type === "Identifier") names.add(returned.name)
+    if (!returned || !isFunction(returned) || returned.body === null) continue
+    for (const node of [returned.body, ...ownNodes(returned.body)]) {
+      const call = unwrapCall(node)
+      const callee = call && unwrapType(call.callee)
+      if (callee?.type === "Identifier") names.add(callee.name)
+    }
+  }
+  return names
+}
+
+// onX(listener) from a subscription API whose result is the cleanup subscribes;
+// a parent callback's result is no cleanup.
+function isSubscribeCall(call: ESTree.CallExpression, effect: EffectFunction, names: EffectNames, cleanup: ReadonlySet<string>) {
+  const callee = unwrapType(call.callee)
+  if (callee?.type !== "Identifier" || !names.isSubscriptionApi(callee)) return false
+  let node: ESTree.Node = call
+  while (node.parent && (node.parent.type === "ChainExpression" || unwrapType(node.parent) !== node.parent)) node = node.parent
+  const parent = node.parent
+  if (parent === effect) return names.isModuleFunction(callee)
+  if (parent?.type === "ReturnStatement") return true
+  if (parent?.type !== "VariableDeclarator" || parent.init !== node || parent.id.type !== "Identifier") return false
+  return parent.parent?.type === "VariableDeclaration" && parent.parent.kind === "const" && cleanup.has(parent.id.name)
+}
+
+export function classifyEffect(effect: EffectFunction, names: EffectNames): RemovableEffect | undefined {
   const { setup, cleanup } = splitBody(effect)
-  if (cleanup && setup.every((statement) => isCurrentAssignment(statement, true))) return "unmountOnly"
+  if (cleanup && setup.every((statement) => isCurrentAssignment(statement, true)) && !(setup.length === 0 && releasesRefOnUnmount(effect, cleanup))) {
+    return "unmountOnly"
+  }
   const leaves = leafStatements(setup)
   if (!cleanup && leaves.length > 0 && leaves.every((statement) => isCurrentAssignment(statement))) return "latestRef"
 
@@ -433,9 +586,10 @@ export function classifyEffect(effect: EffectFunction, stateSetters: ReadonlySet
   if (calls.some((call) => call.callee.type === "Identifier" && navigationCallees.has(call.callee.name))) return "navigation"
   if (calls.some((call) => calleeName(call) === "navigate")) return "navigation"
   if (hasAsyncWork(nodes, effect)) return "asyncWork"
-  if (calls.some((call) => notifyCallee.test(calleeName(call) ?? ""))) return "notifyParent"
+  const cleanupCalls = cleanupNames(effect)
+  if (calls.some((call) => callsNotifier(call, names) && !isSubscribeCall(call, effect, names, cleanupCalls))) return "notifyParent"
   if (calls.some((call) => call.callee.type === "MemberExpression" && calleeName(call) === "reset")) return "resetOnChange"
 
-  if (!cleanup && leaves.length > 0 && leaves.every((statement) => isSetterStatement(statement, stateSetters))) return "derivedState"
+  if (!cleanup && leaves.length > 0 && leaves.every((statement) => isSetterStatement(statement, names))) return "derivedState"
   return undefined
 }

@@ -14,7 +14,7 @@
 //
 // The instance never contacts the marketplace: everything goes through
 // this browser.
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { DownloadSimple, Storefront, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -76,6 +76,11 @@ function setMarketplace(config: MarketplaceClientConfig | null) {
   if (current?.origin === config?.origin && current?.version === config?.version) return;
   current = config;
   listeners.forEach((l) => l());
+}
+// The receiver's configuration while it is mounted.
+function provideMarketplace(config: MarketplaceClientConfig | null) {
+  setMarketplace(config);
+  return () => setMarketplace(null);
 }
 export function useMarketplace() {
   return useSyncExternalStore(
@@ -672,10 +677,9 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
   const signedIn = !!boot;
   const origin = config?.origin ?? null;
   const guest = !!boot?.workspace.guest;
-  useEffect(() => {
-    // Guests never publish (the server refuses as well).
-    setMarketplace(boot && config && !guest ? config : null);
-  }, [boot, config, guest]);
+  // Guests never publish (the server refuses as well).
+  const provided = boot && config && !guest ? config : null;
+  useSubscription(() => provideMarketplace(provided), [provided]);
 
   // #marketplace-import: ready to the opener, the template from it.
   const latestReceiver = useEffectEvent(() => ({ config, signedIn, t }));

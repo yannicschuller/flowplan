@@ -24,7 +24,8 @@
 // the layout the previous move's hint dirtied. The release flushes a frame
 // still waiting, so the caller has seen the last position before onDrop.
 import { nodeOf } from "@/modules/ui/dom-target";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
+import { useSubscription } from "./effects";
 import { nativeApp } from "@/modules/ui/native-app";
 import {
   autoScrollStep,
@@ -679,7 +680,7 @@ export function touchHold(
  */
 export function usePointerDrag() {
   const current = useRef<(() => void) | null>(null);
-  useEffect(() => () => current.current?.(), []);
+  useSubscription(() => () => current.current?.(), []);
   return useCallback((event: Press, options: PointerDragOptions) => {
     current.current?.();
     current.current = startPointerDrag(event, options);

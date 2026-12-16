@@ -19,6 +19,7 @@ import { runWorkspaceAction, refreshFailed } from "../background-tasks";
 import { BulkMoveDialog } from "../page-selection/bulk-move-dialog";
 import type { ShellModel } from "../shell-model";
 import type { Bootstrap } from "@/modules/shared/types";
+const runCommand = (body: Parameters<typeof api>[1]) => api("/api/command", body);
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -143,7 +144,7 @@ export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
         workspace={boot.printPresets}
         workspaceId={boot.workspace.id}
         owner={boot.workspace.role === "owner" && !boot.workspace.guest}
-        command={(body) => api("/api/command", body)}
+        command={runCommand}
       />
       {/* "Neu in Flowplan" (#223): once after an update, and on request. */}
       <WhatsNew

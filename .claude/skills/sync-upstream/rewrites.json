@@ -88497,17 +88497,6 @@
       "note": "Drizzle: the file name read of propertyValue (#1206) is the query builder over filesTable, like propertyText's. Its value is a Row cell (Row[\"cells\"][string], anti-slop/no-unknown-parameters) and it returns JsonValue; created and edited times are ISO text only for text cells (isCellText), else null; the checklist items are read without a type assertion. collect's record times are sqlTimestampToIso of the string columns without `as string | null`."
     },
     {
-      "from": "modules/import-export/ui/print-dialog.tsx",
-      "names": [
-        "PrintDialog",
-        "Command"
-      ],
-      "to": [
-        "modules/import-export/ui/print-dialog.tsx"
-      ],
-      "note": "PDF templates (#1206): pdfTemplate.list is a PrintCommand of the typed Command; its answer is read with the zod schema pdfTemplateList (no `as Promise<…>`). The list loads in a useSubscription keyed by the database and workspace id, the command call is a useEffectEvent (no raw useEffect, no exhaustive-deps disable). runPrint passes the chosen template id to request.run. The template field carries print-field's utilities (display-grid gap-fixed-4 m-[0] min-w-[0])."
-    },
-    {
       "from": "app/api/pdf-templates/preview/handler.ts",
       "names": [
         "POST",
@@ -89224,6 +89213,67 @@
         "modules/whiteboards/ui/rich-text.tsx"
       ],
       "note": "The eslint-disable comment for @next/next/no-img-element is gone: the fork lints with oxlint, which has no such rule enabled."
+    },
+    {
+      "from": "modules/import-export/ui/print-dialog.tsx",
+      "names": [
+        "PrintDialog",
+        "Command"
+      ],
+      "to": [
+        "modules/import-export/ui/print-dialog.tsx"
+      ],
+      "note": "PDF templates (#1206): pdfTemplate.list is a PrintCommand of the typed Command; its answer is read with the zod schema pdfTemplateList (no `as Promise<…>`). The list loads through useAbortableTask (modules/ui/ui/use-abortable-task.ts) with a task keyed by the command and the database and workspace id (anti-slop/no-removable-effect), so the host passes the same command on every render (workspace-dialogs keeps it at module level). runPrint passes the chosen template id to request.run. The template field carries print-field's utilities (display-grid gap-fixed-4 m-[0] min-w-[0])."
+    },
+    {
+      "from": "modules/files/ui/file-rename.ts",
+      "names": [
+        "useFileRename"
+      ],
+      "to": [
+        "modules/files/ui/file-rename.ts"
+      ],
+      "note": "The stored name loads through useAbortableTask (modules/ui/ui/use-abortable-task.ts) instead of a live flag in the effect, and the rename listener is its own useSubscription (anti-slop/no-removable-effect); same results per address."
+    },
+    {
+      "from": "modules/documents/ui/page-embed-view.tsx",
+      "names": [
+        "PageEmbedView"
+      ],
+      "to": [
+        "modules/documents/ui/page-embed-view.tsx"
+      ],
+      "note": "The section found by its heading is kept where a result arrives (useAbortableTask onSuccess, reload) through the new onSection prop, not by an effect calling onChange (anti-slop/no-removable-effect); load returns the current result with the page, block and heading it asked for (EmbedSection to onSection). A stale result no longer writes its section after the picker or a collaborator chose another page or heading."
+    },
+    {
+      "from": "modules/documents/ui/page-embed-node.tsx",
+      "names": [
+        "EmbedNodeView"
+      ],
+      "to": [
+        "modules/documents/ui/page-embed-node.tsx"
+      ],
+      "note": "EmbedNodeView takes PageEmbedView's onSection: it writes the found section id while the node has none, and while the editor is read-only keeps it until onEditableChange reports editable, as the removed effect in PageEmbedView did on the edit toggle. A found section is kept only while the node still asks for the page and heading it was found for."
+    },
+    {
+      "from": "modules/editor-kit/ui/marketplace.tsx",
+      "names": [
+        "MarketplaceReceiver"
+      ],
+      "to": [
+        "modules/editor-kit/ui/marketplace.tsx"
+      ],
+      "note": "The receiver provides its configuration to useMarketplace through useSubscription(provideMarketplace) instead of a raw useEffect (anti-slop/effect-hooks-only); it is cleared when the receiver unmounts."
+    },
+    {
+      "from": "modules/ui/ui/pointer-drag.ts",
+      "names": [
+        "usePointerDrag"
+      ],
+      "to": [
+        "modules/ui/ui/pointer-drag.ts"
+      ],
+      "note": "The unmount cleanup that stops a running drag is a useSubscription instead of a raw useEffect (anti-slop/effect-hooks-only)."
     }
   ]
 }
