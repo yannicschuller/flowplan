@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { defaultToolbarLayout, sameToolbarLayout, toolbarLayoutOf, type ToolbarLayout } from "@/modules/shared/toolbar-layout";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
@@ -63,7 +64,7 @@ export type ToolbarLayoutSave<Answer = CommandAnswer> = {
   // absent: the reloaded layout is shown and the refusal passed on.
   redo?: ((fresh: ToolbarLayout, standard: ToolbarLayout) => ToolbarLayout) | null;
 };
-const isStale = (cause: unknown) => (cause as { status?: unknown } | null)?.status === 409;
+const isStale = (cause: unknown) => (z.object({ status: z.unknown().optional() }).safeParse(cause).data)?.status === 409;
 // `next` at once here, then on the server; back to the previous layout
 // when that fails – but refused as made on an older layout (409), the
 // layout is loaded again and the change made again on it (`redo`).
@@ -72,7 +73,7 @@ export function saveToolbarLayout<Answer>(next: ToolbarLayout, { save, reload, r
   setToolbarLayoutLocal(next);
   const send = async () => {
     const answer = await save(current.layout, confirmed);
-    const stated = answer as ToolbarLayoutAnswer;
+    const stated = z.object({ toolbarLayout: z.json().optional() }).safeParse(answer).data;
     if (stated?.toolbarLayout !== undefined) confirmed = toolbarLayoutOf(stated.toolbarLayout, current.standard);
     return answer;
   };
@@ -84,14 +85,14 @@ export function saveToolbarLayout<Answer>(next: ToolbarLayout, { save, reload, r
       if (!isStale(e)) throw e;
       const fresh = await reload();
       adopt(fresh?.toolbarLayout, fresh?.standard, fresh?.custom);
-      if (!redo) throw Object.assign(e as object, { reloaded: true });
+      if (!redo) throw Object.assign(Object(e), { reloaded: true });
       const reloaded = current.layout;
       setToolbarLayoutLocal(redo(reloaded, current.standard));
       try {
         return await send();
       } catch (again) {
         setToolbarLayoutLocal(reloaded);
-        throw Object.assign(again as object, { reloaded: true });
+        throw Object.assign(Object(again), { reloaded: true });
       }
     }
   });
@@ -99,7 +100,7 @@ export function saveToolbarLayout<Answer>(next: ToolbarLayout, { save, reload, r
   return done
     .catch((e) => {
       // Reloaded: what is shown is the server's layout, not the old one.
-      if (!(e as { reloaded?: boolean }).reloaded) setToolbarLayoutLocal(before);
+      if (!z.object({ reloaded: z.boolean().optional() }).safeParse(e).data?.reloaded) setToolbarLayoutLocal(before);
       throw e;
     })
     .finally(() => {

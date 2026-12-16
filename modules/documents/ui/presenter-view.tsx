@@ -3,6 +3,7 @@
 // window of its own: the current slide, the next one, the speaker notes and
 // the time. Everything arrives over the BroadcastChannel of the presentation
 // in the other window (same origin only); steps taken here go back to it.
+import { elementOf } from "@/modules/ui/dom-target";
 import { useEffectEvent, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, ArrowRight, Timer } from "@phosphor-icons/react";
@@ -67,7 +68,7 @@ export function PresenterView({ deckId }: { deckId: string }) {
       End: count - 1,
     };
     const isStepKey = (name: string): name is keyof typeof step => Object.hasOwn(step, name);
-    if (!isStepKey(e.key) || (e.key === " " && (e.target as HTMLElement | null)?.closest?.("button"))) return;
+    if (!isStepKey(e.key) || (e.key === " " && elementOf(e.target)?.closest("button"))) return;
     e.preventDefault();
     go(step[e.key]);
   });

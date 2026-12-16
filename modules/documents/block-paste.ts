@@ -62,7 +62,10 @@ export function blockPaste(state: EditorState, slice: Slice): Transaction | null
 // ProseMirror would use the caret from before. Its DOM observer reads the
 // current one (a handler of handleDOMEvents: lets the event go on).
 export function syncDomSelection(view: EditorView) {
-  (view as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
+  if ("domObserver" in view) {
+    const observer = view.domObserver;
+    if (observer instanceof Object && "flush" in observer && observer.flush instanceof Function) observer.flush();
+  }
   return false;
 }
 // The same before a key: a click right after the document appeared can

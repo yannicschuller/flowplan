@@ -1,4 +1,5 @@
 "use client";
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useId, useRef, useState, type KeyboardEvent, type RefObject, useMemo } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
@@ -64,7 +65,7 @@ export function TagSuggestList({
     const reposition = () => anchor.current && setPlace(placeAt(anchor.current, 220));
     reposition();
     const onScroll = (e: Event) => {
-      if (!list.current?.contains(e.target as Node)) reposition();
+      if (!list.current?.contains(nodeOf(e.target))) reposition();
     };
     window.addEventListener("resize", reposition);
     window.visualViewport?.addEventListener("resize", reposition);

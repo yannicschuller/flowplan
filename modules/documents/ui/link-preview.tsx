@@ -1,4 +1,5 @@
 "use client";
+import { elementOf } from "@/modules/ui/dom-target";
 import { documentError } from "./document-action";
 import { pdfPageLink } from "@/modules/ui/pdf-clip";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -36,7 +37,7 @@ type Card =
 // Spoiler text – and a flashcard's gap (modules/document-model/cloze-mark.ts) – in read-only
 // content opens (and closes) with a click; while writing it stays readable.
 export function revealSpoiler(event: MouseEvent | React.MouseEvent) {
-  const spoiler = (event.target as Element | null)?.closest?.("[data-spoiler], [data-cloze]");
+  const spoiler = elementOf(event.target)?.closest("[data-spoiler], [data-cloze]");
   // Inside editors the editor's own plugin opens spoilers.
   if (!spoiler || spoiler.closest(".ProseMirror")) return false;
   event.preventDefault();
@@ -55,7 +56,7 @@ const inSideFrame = (origin: Element | null) => !!origin?.closest?.(".split-pane
 export function openReference(href: string, event?: MouseEvent) {
   if (!href) return;
   const hash = href.indexOf("#page=");
-  const origin = (event?.target as Element | null) ?? null;
+  const origin = elementOf(event?.target);
   if (hash >= 0 && !(event?.metaKey || event?.ctrlKey)) {
     if (inSideFrame(origin) && requestOpen(href.slice(hash), "here", origin)) return;
     location.hash = href.slice(hash);
@@ -188,17 +189,17 @@ export function LinkPreview({
       return target;
     };
     const over = (event: Event) => {
-      const target = previewTarget(event.target as Element | null);
+      const target = previewTarget(elementOf(event.target));
       if (!target || target.closest(".sidebar, .link-preview")) return;
       show(target);
     };
     const out = (event: MouseEvent | FocusEvent) => {
-      const related = event.relatedTarget as Element | null;
+      const related = elementOf(event.relatedTarget);
       if (current.current && related && current.current.contains(related))
         return;
       // A contact card can be entered (its links are clickable).
       if (related?.closest?.(".link-preview.contact-preview")) return;
-      if (previewTarget(event.target as Element | null)) clear();
+      if (previewTarget(elementOf(event.target))) clear();
     };
     // Links and mentions inside editable text do not react to clicks by
     // themselves: page links open the page, other links a new tab, people
@@ -206,7 +207,7 @@ export function LinkPreview({
     const click = (event: MouseEvent) => {
       if (event.button !== 0 || event.defaultPrevented) return;
       if (revealSpoiler(event)) return;
-      const target = (event.target as Element | null)?.closest?.(
+      const target = elementOf(event.target)?.closest(
         "a[href], span[data-mention]",
       );
       if (!target || target.closest(".sidebar, .link-preview")) return;

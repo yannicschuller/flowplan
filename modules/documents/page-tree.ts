@@ -1,3 +1,4 @@
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { copyWorkflow } from "@/modules/platform/workflow-page-hooks";
 import { reconcileTagFields } from "@/modules/databases/tag-fields";
 import { ct } from "@/modules/platform/content-locale";
@@ -309,7 +310,7 @@ export async function duplicatePages(
             .limit(1)
         )[0]!;
         await orm.update(databasesTable).set({ record_layout: source.record_layout || "{}" }).where(eq(databasesTable.page_id, target));
-        const fields = JSON.parse(source.fields) as Field[];
+        const fields = storedFieldsSchema.parse(JSON.parse(source.fields));
         await orm.update(databasesTable).set({
           fields: JSON.stringify(
             fields.map((f) => ({

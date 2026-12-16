@@ -8,6 +8,7 @@
 // The settings are declarative (modules/document-model/query-block.ts): a collection or the
 // collections' filter builder, list/table/cards, sort, group and limit;
 // or the tasks filter.
+import { z } from "zod";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
@@ -303,13 +304,15 @@ function Results({
   return (
     <>
       {groups.map((group) => {
-        const inGroup = group ? entries.filter((e) => e.group === group.key) : entries;
-        if (!inGroup.length) return null;
+        const withinGroup = <T extends { group?: string },>(rows: T[]) => group ? rows.filter((row) => row.group === group.key) : rows;
+        const tasks = result.mode === "tasks" ? withinGroup(result.tasks) : null;
+        const items = result.mode === "items" ? withinGroup(result.items) : [];
+        if (!(tasks ?? items).length) return null;
         const body =
-          result.mode === "tasks" ? (
-            <TaskList tasks={inGroup as QueryTask[]} ticked={ticked} onTick={onTick} t={t} />
+          tasks ? (
+            <TaskList tasks={tasks} ticked={ticked} onTick={onTick} t={t} />
           ) : (
-            <ItemList config={config} items={inGroup as QueryItem[]} t={t} />
+            <ItemList config={config} items={items} t={t} />
           );
         return group ? (
           <section key={group.key || "\u0000"} className="query-group">
@@ -498,7 +501,7 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
         </label>
         <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
           <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Richtung", "Direction")}</span>
-          <Select value={config.dir} onChange={(e) => set({ dir: e.target.value as "asc" | "desc" })}>
+          <Select value={config.dir} onChange={(e) => set({ dir: z.enum(["asc", "desc"]).parse(e.target.value) })}>
             <option value="asc">{t("Aufsteigend", "Ascending")}</option>
             <option value="desc">{t("Absteigend", "Descending")}</option>
           </Select>
@@ -532,7 +535,7 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
         </label>
         <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
           <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Anzahl", "Show")}</span>
-          <Select value={String(config.limit)} onChange={(e) => set({ limit: Number(e.target.value) as QueryBlockConfig["limit"] })}>
+          <Select value={String(config.limit)} onChange={(e) => set({ limit: z.literal([10, 25, 50]).parse(Number(e.target.value)) })}>
             {QUERY_LIMITS.map((n) => (
               <option key={n} value={n}>
                 {n}
@@ -680,7 +683,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
     <div className="query-settings-row flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] min-w-[0]">
       <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Status", "Status")}</span>
-        <Select value={f.status} onChange={(e) => setTasks({ status: e.target.value as QueryTaskFilter["status"] })}>
+        <Select value={f.status} onChange={(e) => setTasks({ status: z.enum(["all", "done", "open"]).parse(e.target.value) })}>
           <option value="open">{t("Offen", "Open")}</option>
           <option value="done">{t("Erledigt", "Done")}</option>
           <option value="all">{t("Alle", "All")}</option>
@@ -688,7 +691,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
       </label>
       <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Fällig", "Due")}</span>
-        <Select value={f.due} onChange={(e) => setTasks({ due: e.target.value as QueryTaskFilter["due"] })}>
+        <Select value={f.due} onChange={(e) => setTasks({ due: z.enum(["any", "dated", "overdue", "range", "today", "undated", "week"]).parse(e.target.value) })}>
           <option value="any">{t("Egal", "Any time")}</option>
           <option value="overdue">{t("Überfällig", "Overdue")}</option>
           <option value="today">{t("Bis heute", "By today")}</option>
@@ -738,7 +741,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
       </label>
       <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Wo", "Where")}</span>
-        <Select value={f.scope} onChange={(e) => setTasks({ scope: e.target.value as QueryTaskFilter["scope"], scopeId: "" })}>
+        <Select value={f.scope} onChange={(e) => setTasks({ scope: z.enum(["page", "space", "this", "workspace"]).parse(e.target.value), scopeId: "" })}>
           <option value="workspace">{t("Im ganzen Arbeitsbereich", "Whole workspace")}</option>
           <option value="this">{t("Diese Seite und Unterseiten", "This page and sub-pages")}</option>
           <option value="space">{t("In einem Bereich", "In a space")}</option>
@@ -760,7 +763,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
       )}
       <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Priorität", "Priority")}</span>
-        <Select value={f.priority} onChange={(e) => setTasks({ priority: e.target.value as QueryTaskFilter["priority"] })}>
+        <Select value={f.priority} onChange={(e) => setTasks({ priority: z.enum(["any", "high", "low", "medium"]).parse(e.target.value) })}>
           <option value="any">{t("Egal", "Any")}</option>
           <option value="high">{t("Hoch", "High")}</option>
           <option value="medium">{t("Mittel", "Medium")}</option>
@@ -769,7 +772,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
       </label>
       <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Aus", "From")}</span>
-        <Select value={f.sources} onChange={(e) => setTasks({ sources: e.target.value as QueryTaskFilter["sources"] })}>
+        <Select value={f.sources} onChange={(e) => setTasks({ sources: z.enum(["all", "databases", "documents"]).parse(e.target.value) })}>
           <option value="all">{t("Dokumenten und Datenbanken", "Documents and databases")}</option>
           <option value="documents">{t("Nur Dokumenten", "Documents only")}</option>
           <option value="databases">{t("Nur Aufgaben-Datenbanken", "Task databases only")}</option>

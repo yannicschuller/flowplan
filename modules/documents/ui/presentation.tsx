@@ -6,6 +6,7 @@
 // slide holds speaker notes, shown in the presenter view – a second window
 // (app/presenter) kept in step over a BroadcastChannel. The slides print as
 // one landscape page each through the usual print path.
+import { elementOf } from "@/modules/ui/dom-target";
 import { enterFullscreen, leaveFullscreen } from "@/modules/shared/fullscreen";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import { useEffectEvent, useRef, useState } from "react";
@@ -153,7 +154,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
       }
       if (!isStepKey(e.key)) return;
       // Buttons of the controls keep Enter and Space.
-      if ((e.key === "Enter" || e.key === " ") && (e.target as HTMLElement | null)?.closest?.("button, a")) return;
+      if ((e.key === "Enter" || e.key === " ") && elementOf(e.target)?.closest("button, a")) return;
       e.preventDefault();
       e.stopPropagation();
       goFromEvent(step[e.key]);
@@ -212,7 +213,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
   const reducedMotion = reducedMotionAt(index);
   const slide = deck.slides[index];
   const interactive = (target: EventTarget | null) =>
-    !!(target as HTMLElement | null)?.closest?.("a, button, input, textarea, select, summary, video, audio, iframe, details, .presentation-controls");
+    !!elementOf(target)?.closest("a, button, input, textarea, select, summary, video, audio, iframe, details, .presentation-controls");
   return (
     <div
       ref={root}

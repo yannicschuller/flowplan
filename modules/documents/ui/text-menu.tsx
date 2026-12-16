@@ -16,6 +16,8 @@
 // offered on right-click, so the menu over a selection stays small. In the
 // desktop app a right click on a misspelled word adds the spell checker's
 // suggestions at the top (the app's own menu does not appear over this one).
+import { z } from "zod";
+import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { documentFailed } from "./document-action";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { desktopApp } from "@/modules/ui/native-app";
@@ -291,7 +293,7 @@ export function TextMenu({
       if (longPress) settle();
     };
     // In this editor (its element can be replaced while the editor lives).
-    const inEditor = (event: Event) => mounted() && editor.view.dom.contains(event.target as Node);
+    const inEditor = (event: Event) => mounted() && editor.view.dom.contains(nodeOf(event.target));
     const onPointerDown = (event: PointerEvent) => {
       // Comment controls preserve the selection and editor focus. A pending
       // selection menu must not reopen over the control just pressed.
@@ -312,7 +314,7 @@ export function TextMenu({
     const onMouseUp = (event: MouseEvent) => {
       if (!pressedInEditor) return;
       pressedInEditor = false;
-      if ((event.target as HTMLElement | null)?.closest?.(".text-menu")) return;
+      if (elementOf(event.target)?.closest(".text-menu")) return;
       later();
     };
     const onKeyUp = (event: KeyboardEvent) => {
@@ -345,11 +347,11 @@ export function TextMenu({
       if (event.shiftKey || event.defaultPrevented || !inEditor(event)) return;
       // Images, videos and embedded files keep the browser's own menu
       // (copy image, save image …).
-      if ((event.target as HTMLElement | null)?.closest?.("img, video, audio, canvas, iframe, object, embed")) return;
+      if (elementOf(event.target)?.closest("img, video, audio, canvas, iframe, object, embed")) return;
       // A long press (#917): the browser selects the word and shows its
       // handles and its own bar – nothing of that is prevented, and the
       // menu waits until the selection has settled (settle).
-      if (longPressContext((event as Partial<PointerEvent>).pointerType, lastInput)) {
+      if (longPressContext("pointerType" in event ? z.string().safeParse(event.pointerType).data : undefined, lastInput)) {
         longPress = { x: event.clientX, y: event.clientY };
         setPlace(null);
         settle();
@@ -406,14 +408,13 @@ export function TextMenu({
   useSubscription(() => {
     if (!place) return () => {};
     const outside = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
       // Its lists open beside it (modules/documents/ui/text-menu.tsx subMenu).
-      if (!menu.current?.contains(target) && !target?.closest?.(".text-menu-sub")) close();
+      if (!menu.current?.contains(nodeOf(event.target)) && !elementOf(event.target)?.closest(".text-menu-sub")) close();
     };
-    const key = (event: KeyboardEvent) => event.key === "Escape" && !(event.target as HTMLElement | null)?.closest?.(".text-menu-sub") && close();
+    const key = (event: KeyboardEvent) => event.key === "Escape" && !elementOf(event.target)?.closest(".text-menu-sub") && close();
     const typing = (event: KeyboardEvent) => {
       // Not for keys in the menu's own lists (their type-ahead).
-      if (menu.current?.contains(event.target as Node) || (event.target as HTMLElement | null)?.closest?.(".text-menu-sub")) return;
+      if (menu.current?.contains(nodeOf(event.target)) || elementOf(event.target)?.closest(".text-menu-sub")) return;
       if (place.mode === "selection" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && event.key.length === 1) close();
     };
     document.addEventListener("mousedown", outside, true);
@@ -667,7 +668,7 @@ export function TextMenu({
       case "paragraph":
         return c.clearNodes().run();
       case "heading":
-        return c.clearNodes().setHeading({ level: kind.level as 1 | 2 | 3 }).run();
+        return c.clearNodes().setHeading({ level: z.literal([1, 2, 3]).parse(kind.level) }).run();
       case "bulletList":
         return c.clearNodes().toggleBulletList().run();
       case "orderedList":
@@ -768,7 +769,7 @@ export function TextMenu({
       role="menu"
       aria-label={t("Textmenü", "Text menu")}
       onMouseDown={(e) => {
-        if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
+        if (!elementOf(e.target)?.closest("input")) e.preventDefault();
       }}
     >
       {editable && place.mode === "context" && spelling && (
@@ -1006,7 +1007,7 @@ export function TextMenu({
               ["task", t("Aufgabe", "Task"), <CheckSquare key="k" size={16} />, () => editor.isActive("taskList"), (c) => c.toggleTaskList()],
               ["quote", t("Zitat", "Quote"), <Quotes key="q" size={16} />, () => editor.isActive("blockquote"), (c) => c.toggleBlockquote()],
               ["code", t("Codeblock", "Code block"), <CodeBlock key="c" size={16} />, () => editor.isActive("codeBlock"), (c) => c.setCodeBlock()],
-            ] as [string, string, React.ReactNode, () => boolean, (c: ReturnType<Editor["chain"]>) => ReturnType<Editor["chain"]>][]
+            ] satisfies [string, string, React.ReactNode, () => boolean, (c: ReturnType<Editor["chain"]>) => ReturnType<Editor["chain"]>][]
           ).map(([key, label, icon, isActive, apply]) => {
             const plain = !["heading", "bulletList", "orderedList", "taskList", "blockquote", "codeBlock"].some((n) => editor.isActive(n));
             const active = key === "paragraph" ? plain : isActive();

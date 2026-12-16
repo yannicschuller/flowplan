@@ -8,6 +8,7 @@
 //   fetched again when the settings change and when the workspace's live
 //   signal says pages or the tree changed (debounced).
 // Published pages and share links show no sub-pages or recent pages.
+import { z } from "zod";
 import { documentError, documentFailed } from "./document-action";
 import { useEffectEvent, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -43,7 +44,10 @@ function readHeadings(max: number, editor?: Editor | null, root?: HTMLElement | 
         found.push({
           level,
           text,
-          go: () => (editor.view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView?.({ block: "start", behavior: "smooth" }),
+          go: () => {
+            const element = editor.view.nodeDOM(pos);
+            if (element instanceof Element) element.scrollIntoView?.({ block: "start", behavior: "smooth" });
+          },
         });
       return false;
     });
@@ -241,7 +245,7 @@ function Settings({ kind, config, onChange }: { kind: PageBlockKind; config: str
       <div className="page-list-settings">
         <label>
           {t("Tiefe", "Depth")}
-          <Select value={String(c.depth)} onChange={(e) => set({ depth: Number(e.target.value) as 1 | 2 | 3 })}>
+          <Select value={String(c.depth)} onChange={(e) => set({ depth: z.literal([1, 2, 3]).parse(Number(e.target.value)) })}>
             {[1, 2, 3].map((n) => (
               <option key={n} value={n}>
                 {n === 1 ? t("Nur direkte Unterseiten", "Direct sub-pages only") : t(`${n} Ebenen`, `${n} levels`)}
@@ -251,7 +255,7 @@ function Settings({ kind, config, onChange }: { kind: PageBlockKind; config: str
         </label>
         <label>
           {t("Sortierung", "Sort")}
-          <Select value={c.sort} onChange={(e) => set({ sort: e.target.value as typeof c.sort })}>
+          <Select value={c.sort} onChange={(e) => set({ sort: z.enum(["title", "tree", "updated"]).parse(e.target.value) })}>
             <option value="tree">{t("Wie im Seitenbaum", "As in the page tree")}</option>
             <option value="title">{t("Nach Titel", "By title")}</option>
             <option value="updated">{t("Zuletzt geändert zuerst", "Last changed first")}</option>
@@ -270,7 +274,7 @@ function Settings({ kind, config, onChange }: { kind: PageBlockKind; config: str
     <div className="page-list-settings">
       <label>
         {t("Wo", "Where")}
-        <Select value={c.scope} onChange={(e) => set({ scope: e.target.value as typeof c.scope })}>
+        <Select value={c.scope} onChange={(e) => set({ scope: z.enum(["space", "workspace"]).parse(e.target.value) })}>
           <option value="space">{t("Dieser Bereich", "This space")}</option>
           <option value="workspace">{t("Ganzer Arbeitsbereich", "Whole workspace")}</option>
         </Select>

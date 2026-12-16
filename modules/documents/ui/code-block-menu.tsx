@@ -1,4 +1,5 @@
 "use client";
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -81,10 +82,10 @@ export function CodeBlockMenu({
     if (!open) return () => {};
     panel.current?.querySelector<HTMLElement>("input, select, button")?.focus({ preventScroll: true });
     const outside = (e: PointerEvent) => {
-      if (!panel.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) close(false);
+      if (!panel.current?.contains(nodeOf(e.target)) && !button.current?.contains(nodeOf(e.target))) close(false);
     };
     const reposition = (e: Event) => {
-      if (!panel.current?.contains(e.target as Node)) position();
+      if (!panel.current?.contains(nodeOf(e.target))) position();
     };
     document.addEventListener("pointerdown", outside, true);
     window.addEventListener("resize", position);

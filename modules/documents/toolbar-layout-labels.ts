@@ -95,7 +95,7 @@ export function toolbarPresetLabel(preset: ToolbarGroupPreset, t: T): string {
 
 // A group's name: a preset's name, else the names of its buttons.
 export function toolbarGroupLabel(group: readonly GroupableItem[], labelOf: (item: GroupableItem) => string, t: T): string {
-  for (const preset of Object.keys(TOOLBAR_GROUP_PRESETS) as ToolbarGroupPreset[]) {
+  for (const preset of ["lists", "scripts"] as const) {
     const items: readonly string[] = TOOLBAR_GROUP_PRESETS[preset];
     if (group.length === items.length && group.every((item) => items.includes(item))) return toolbarPresetLabel(preset, t);
   }

@@ -5,10 +5,11 @@
 // follows the edits (local ones through the transaction's mapping, those of
 // others through a Yjs relative position), and the finished file is
 // inserted there.
+import { z } from "zod";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import type * as Y from "yjs";
+import * as Y from "yjs";
 import { liveBinding, toAbsolute, toRelative } from "@/modules/editor-kit/yjs-positions";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { sizeText } from "@/modules/shared/size-text";
@@ -33,7 +34,11 @@ export const uploadPlaceholderPlugin = new Plugin<Map<string, Entry>>({
   state: {
     init: () => new Map(),
     apply(tr, previous, _old, state) {
-      const meta = tr.getMeta(key) as Meta | undefined;
+      const value: unknown = tr.getMeta(key);
+      const meta = value && globalThis.HTMLElement ? z.union([
+        z.object({ add: z.object({ id: z.string(), pos: z.number(), anchor: z.instanceof(Y.RelativePosition).nullable(), element: z.instanceof(HTMLElement) }) }),
+        z.object({ remove: z.string() }),
+      ]).safeParse(value).data : undefined;
       if (!tr.docChanged && !meta) return previous;
       const next = new Map<string, Entry>();
       for (const [id, entry] of previous) next.set(id, tr.docChanged ? move(entry, tr, state) : entry);

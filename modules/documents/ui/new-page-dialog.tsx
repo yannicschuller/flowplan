@@ -181,7 +181,7 @@ export function NewPageDialog({
   // languages left and right swap.
   const arrows = (e: KeyboardEvent<HTMLDivElement>) => {
     const buttons = [...(tiles.current?.querySelectorAll<HTMLButtonElement>("[role=radio]") ?? [])];
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const at = buttons.findIndex((item) => item === document.activeElement);
     if (at < 0) return;
     const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
     const n = buttons.length;

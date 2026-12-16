@@ -166,7 +166,7 @@ export async function listContent(user: Identity, input: z.input<typeof contentQ
     const path: string[] = [];
     let parent = row.parent_id ? tree.get(row.parent_id) : undefined;
     while (parent && path.length < 20) {
-      if (!(await pageRole(user, parent as Page))) break;
+      if (!parent.workspace_id || !(await pageRole(user, { ...parent, workspace_id: parent.workspace_id, created_by: parent.created_by ?? "" }))) break;
       path.unshift(parent.title);
       parent = parent.parent_id ? tree.get(parent.parent_id) : undefined;
     }

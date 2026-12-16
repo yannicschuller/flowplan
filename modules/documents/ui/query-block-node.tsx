@@ -3,6 +3,7 @@
 // the editor; the results and the settings (modules/documents/ui/query-block-view.tsx)
 // load when a page has such a block. Settings are saved as the node's
 // attribute, so they travel through Yjs and undo like every other change.
+import { z } from "zod";
 import { useState } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
@@ -34,7 +35,7 @@ function QueryNodeView({ node, editor, getPos, extension }: NodeViewProps) {
   };
   return (
     <NodeViewWrapper className="query-block" contentEditable={false}>
-      <QueryBlockView pageId={(extension.options as { pageId: string }).pageId} config={String(node.attrs.config || "")} editable={editable} startOpen={startOpen} onChange={save} />
+      <QueryBlockView pageId={z.string().parse(extension.options.pageId)} config={String(node.attrs.config || "")} editable={editable} startOpen={startOpen} onChange={save} />
     </NodeViewWrapper>
   );
 }

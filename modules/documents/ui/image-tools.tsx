@@ -8,6 +8,7 @@
 // deleting. It replaces the "Add caption" button under the image
 // (#241) and the image buttons of the formatting toolbar, so they stay
 // reachable with the toolbar hidden (#235). The resize handles stay.
+import { elementOf } from "@/modules/ui/dom-target";
 import { useReducer, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
@@ -148,7 +149,7 @@ export function ImageTools({
     let moved: Element | null = null;
     const onMove = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
-      moved = event.target as Element | null;
+      moved = elementOf(event.target);
       if (!moveFrame) moveFrame = requestAnimationFrame(hover);
     };
     const hover = () => {
@@ -164,7 +165,7 @@ export function ImageTools({
     // change when the keyboard comes up); a tap elsewhere ends them.
     const onDown = (event: PointerEvent) => {
       if (event.pointerType !== "touch" || editor.isDestroyed) return;
-      const target = event.target as Element | null;
+      const target = elementOf(event.target);
       if (!target || layer?.contains(target) || target.closest?.(".block-menu-sheet, .image-viewer")) return;
       const image = target.closest?.("[data-resize-container], img") ? imageAtDom(editor, target) : null;
       setHovered(image);
@@ -240,7 +241,7 @@ export function ImageTools({
           { heading: t("Drehen", "Rotate") },
           ...rotateItems(pos).filter((item) => item !== "separator"),
           "separator",
-        ] as BlockMenuItem[])
+        ] satisfies BlockMenuItem[])
       : []),
     {
       icon: <PencilSimpleLine />,
@@ -281,7 +282,7 @@ export function ImageTools({
     { icon: <FlipVertical />, label: t("Vertikal spiegeln", "Flip vertically"), run: () => turn(pos, (view) => flipView(view, "v")) },
     ...(isPlainView(viewOf(editor.state.doc.nodeAt(pos)?.attrs))
       ? []
-      : (["separator", { icon: <ImageSquare />, label: t("Zurücksetzen", "Reset"), run: () => turn(pos, () => PLAIN_VIEW) }] as BlockMenuItem[])),
+      : (["separator", { icon: <ImageSquare />, label: t("Zurücksetzen", "Reset"), run: () => turn(pos, () => PLAIN_VIEW) }] satisfies BlockMenuItem[])),
   ];
   const button = (label: string, icon: React.ReactNode, action: (e: React.MouseEvent<HTMLButtonElement>) => void, extra: React.ComponentProps<"button"> = {}) => (
     <button type="button" aria-label={label} title={label} onPointerDown={keep} onMouseDown={keep} onClick={action} {...extra}>

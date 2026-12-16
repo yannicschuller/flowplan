@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { hiddenFieldsFor, stripCells } from "@/modules/record-access/field-access";
 import { and, asc, eq } from "drizzle-orm";
@@ -25,7 +27,7 @@ import type { Field, Identity } from "@/modules/shared/types";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { versionHtml, type StoredVersionContent } from "@/modules/document-model/version-payload";
-import type { JsonValue } from "@/modules/shared/json-value";
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 
 export { htmlParagraphs } from "@/modules/document-model/text-diff";
 import type { DatabaseChanges, DocumentChanges } from "@/modules/document-model/version-changes";
@@ -39,6 +41,10 @@ function documentChanges(before: string, after: string): DocumentChanges {
     : { kind: "document", changes: result.changes, words: result.words };
 }
 
+const snapshotContents = z.object({
+  database: z.object({ fields: storedFieldsSchema }).nullish(),
+  rows: z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson), access: z.string().optional(), created_by: z.string().nullish() })).nullish(),
+});
 type DatabaseState = {
   database: { fields: Field[] };
   rows: { id: string; cells: Record<string, JsonValue | undefined> }[];
@@ -122,7 +128,7 @@ export async function snapshotChanges(
         : state;
     };
     const parse = async (html: string): Promise<DatabaseState> => {
-      const parsed = JSON.parse(html || "{}") as Partial<DatabaseState>;
+      const parsed = snapshotContents.parse(JSON.parse(html || "{}"));
       return await withoutHidden({
         database: parsed.database || { fields: [] },
         rows: (parsed.rows || []).filter((r) => visible(r)),

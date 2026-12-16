@@ -2,7 +2,7 @@
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEditorEditable } from "@/modules/editor-kit/ui/editor-editable";
-import { useId, useRef, useState, type ClipboardEvent, type CSSProperties } from "react";
+import { useId, useRef, useState, type ClipboardEvent  } from "react";
 import {
   NodeViewWrapper,
   NodeViewContent,
@@ -45,7 +45,7 @@ export function CodeViewSwitch({ view, onChange }: { view: CodeView; onChange: (
   } satisfies Record<CodeView, string>;
   return (
     <span className="code-view-switch" role="group" aria-label={t("Ansicht", "View")}>
-      {(["code", "preview", "split"] as CodeView[]).map((option) => (
+      {(["code", "preview", "split"] satisfies CodeView[]).map((option) => (
         <button key={option} type="button" aria-pressed={view === option} onClick={() => onChange(option)}>
           {labels[option]}
         </button>
@@ -149,7 +149,7 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
       data-language={language}
       data-view={view}
       data-collapsed={collapsed ? "true" : undefined}
-      style={{ "--code-gutter": `${digits}ch`, "--code-collapsed-lines": limit } as CSSProperties}
+      style={{ "--code-gutter": `${digits}ch`, "--code-collapsed-lines": limit }}
       onPaste={(event: ClipboardEvent) => {
         if (!editable || !plain) return;
         const text = event.clipboardData?.getData("text/plain") || "";

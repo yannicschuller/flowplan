@@ -73,7 +73,7 @@ export const pageReviewInput = z.object({
   done: z.literal(true).optional(),
 });
 export async function setPageReview(user: Identity, b: z.output<typeof pageReviewInput>) {
-  const page = (await requirePage(user, b.pageId, true)) as Page & { review_at: string | null; review_every_days: number | null };
+  const page = await requirePage(user, b.pageId, true);
   // Not reviewed (nor verified) unseen: behind a journal PIN or a
   // protection this session has not opened (#950).
   const { requireUnlocked } = await import("@/modules/page-locks/page-locks");
@@ -103,7 +103,6 @@ export async function setPageReview(user: Identity, b: z.output<typeof pageRevie
   return { ok: true, reviewAt: at, everyDays: every, verified: verified ? today() : null };
 }
 
-type Due = { id: string; title: string; review_at: string; owner_id: string; review_notified: string | null };
 
 // Pages whose review is due, owned by this person (the "waiting for review"
 // list; bootstrap carries it for the start page).
@@ -132,7 +131,7 @@ export async function processPageReviews(now = Date.now()) {
         isNull(p.archived_at),
         sql`${p.review_notified} is distinct from ${p.review_at}`,
       ),
-    )) as Due[];
+    ));
   for (const d of due) {
     // Raw: a whole user and page, they go to pageRole.
     const owner = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0", d.owner_id);

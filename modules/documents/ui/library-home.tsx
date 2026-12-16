@@ -7,6 +7,7 @@
 // person may see (the bootstrap's, modules/document-model/library.ts); no permissions of its
 // own: "Wer sieht dieses Regal?" leads to the space's access, a book's to
 // its page sharing. Loaded when the library opens.
+import { elementOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useCallback, useId, useRef, useState, type KeyboardEvent, useMemo } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -284,13 +285,13 @@ function LibrarySearchBox({ workspaceId, query, onQuery }: { workspaceId: string
   const move = (from: Element | null, step: 1 | -1 | "first" | "last") => {
     const items = [...(results.current?.querySelectorAll<HTMLElement>(NAV) ?? [])];
     if (!items.length) return;
-    const at = from ? items.indexOf(from as HTMLElement) : -1;
+    const at = from ? items.findIndex((item) => item === from) : -1;
     const next = step === "first" ? 0 : step === "last" ? items.length - 1 : at + step;
     if (next < 0) input.current?.focus();
     else items[Math.min(next, items.length - 1)]?.focus();
   };
   const onResultsKey = (e: KeyboardEvent) => {
-    const target = (e.target as HTMLElement).closest(NAV);
+    const target = elementOf(e.target)?.closest(NAV);
     if (!target) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
       e.preventDefault();

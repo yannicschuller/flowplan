@@ -9,6 +9,7 @@
 // (modules/app-shell/ui/workspace-app.tsx openSubspace()). Loaded with the screen.
 // Only what the person sees is given (the bootstrap's spaces and pages);
 // property values come from GET /api/space-cards, for readable pages only.
+import { z } from "zod";
 import { documentFailed } from "./document-action";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { useState, useMemo } from "react";
@@ -490,7 +491,7 @@ function CardFieldsMenu({ fields, defs, onChange }: { fields: CardFields; defs: 
           </Dropdown.CheckboxItem>
           <Dropdown.Separator className="dropdown-separator" />
           <Dropdown.Label className="subspace-cards-menu-label">{t("Datum", "Date")}</Dropdown.Label>
-          <Dropdown.RadioGroup value={fields.date} onValueChange={(date) => onChange({ ...fields, date: date as CardFields["date"] })}>
+          <Dropdown.RadioGroup value={fields.date} onValueChange={(date) => onChange({ ...fields, date: z.enum(["", "created", "updated"]).parse(date) })}>
             {(
               [
                 ["updated", t("Zuletzt geändert", "Recently changed")],

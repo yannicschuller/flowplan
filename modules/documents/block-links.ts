@@ -4,6 +4,7 @@
 // the block ids other texts link to (kept by the Markdown export).
 // Everything answers only with what the person may read; end-to-end
 // encrypted pages have no text on the server, so they have no preview.
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import * as Y from "yjs";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
@@ -27,7 +28,7 @@ import { documentChanged, publishDocumentUpdate } from "@/modules/document-model
 import { documentKey } from "@/modules/shared/live-key";
 import { searchWorkspace } from "@/modules/platform/search-port";
 import { blockText, findBlock, linkableBlocks, newBlockId, validBlockId } from "../document-model/block-ids";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Identity, Page } from "@/modules/shared/types";
 import { z } from "zod";
 
 const htmlDoc = (html: string) => PMNode.fromJSON(rewriteSchema(), htmlJson(cleanHtml(html || "<p></p>")));
@@ -36,7 +37,7 @@ const htmlDoc = (html: string) => PMNode.fromJSON(rewriteSchema(), htmlJson(clea
 async function readableDocument(user: Identity, pageId: string, rowId?: string | null) {
   if (rowId) {
     const { page, row } = await requireRow(user, pageId, rowId);
-    const fields = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]") as Field[];
+    const fields = storedFieldsSchema.parse(JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]"));
     const stored = z.string().safeParse(row.cells);
     const cells = stored.success ? JSON.parse(stored.data) : row.cells;
     const html =
@@ -89,11 +90,11 @@ export async function ensureBlockIds(user: Identity, pageId: string, rowId: stri
         .select({ state: documentsTable.state, html: documentsTable.html, generation: documentsTable.generation })
         .from(documentsTable)
         .where(eq(documentsTable.page_id, page.id))
-        .limit(1)) as { state: Uint8Array | null; html: string; generation: string }[];
-  if (!stored) throw new HttpError(404, "Dokument nicht gefunden.");
+        .limit(1));
+  if (!stored?.generation) throw new HttpError(404, "Dokument nicht gefunden.");
   const ydoc = new Y.Doc();
   try {
-    Y.applyUpdate(ydoc, stored.state || htmlState(stored.html));
+    Y.applyUpdate(ydoc, stored.state || htmlState(stored.html ?? ""));
     const before = Y.encodeStateVector(ydoc);
     const doc = PMNode.fromJSON(rewriteSchema(), yDocToProsemirrorJSON(ydoc, "default"));
     const blocks = linkableBlocks(doc);

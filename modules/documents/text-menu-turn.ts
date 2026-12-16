@@ -41,8 +41,8 @@ export function currentTextBlock(state: EditorState): { kind: TextBlockKind; pos
 // Whether a kind is the one shown.
 export const sameKind = (a: TextBlockKind, b: TextBlockKind) =>
   a.type === b.type &&
-  (a.type !== "heading" || a.level === (b as { level: number }).level) &&
-  (a.type !== "toggle" || toggleHeading(a.heading) === toggleHeading((b as { heading: number | null }).heading));
+  (a.type !== "heading" || (b.type === "heading" && a.level === b.level)) &&
+  (a.type !== "toggle" || (b.type === "toggle" && toggleHeading(a.heading) === toggleHeading(b.heading)));
 
 // The marks "Formatierung entfernen" takes off the selection. Links,
 // comments, suggestions and other marks that carry content stay.

@@ -52,9 +52,9 @@ export async function rescuePageDocument(user: Identity, page: Page, body: { upd
     .from(documentsTable)
     .where(eq(documentsTable.page_id, page.id))
     .limit(1)
-    .for("update")) as { state: Uint8Array | null; html: string; generation: string }[];
-  if (!existing) throw new HttpError(404, "Seite nicht gefunden.");
-  const current = existing.state || htmlState(existing.html);
+    .for("update"));
+  if (!existing?.generation) throw new HttpError(404, "Seite nicht gefunden.");
+  const current = existing.state || htmlState(existing.html ?? "");
   const found = merge(current, b.update);
   if (found.outcome === "none") return { outcome: "none", generation: existing.generation };
   if (found.outcome === "merged") {

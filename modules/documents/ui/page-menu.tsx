@@ -89,7 +89,7 @@ export function Root({
 // Up, Down, Home and End move between the entries, as in the dropdown.
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role^='menuitem']:not([aria-disabled='true'])")];
-  const next = nextMenuIndex(event.key, items.indexOf(document.activeElement as HTMLElement), items.length);
+  const next = nextMenuIndex(event.key, items.findIndex((item) => item === document.activeElement), items.length);
   if (next === null) return;
   event.preventDefault();
   items[next].focus();

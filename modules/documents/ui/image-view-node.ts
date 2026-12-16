@@ -11,7 +11,7 @@ import { showView } from "@/modules/files/image-view-dom";
 import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 
-type Resize = { directions?: ("left" | "right" | "bottom-left" | "bottom-right")[]; minWidth?: number; minHeight?: number } | false;
+type Resize = { directions?: import("@tiptap/core").ResizableNodeViewDirection[]; minWidth?: number; minHeight?: number } | false;
 const hasView = (node: PMNode) => !isPlainView(viewOf(node.attrs));
 // What draws the box anew rather than updating it in place.
 const GEOMETRY = ["src", "crop", "rotate", "flip", "width", "height"] as const;

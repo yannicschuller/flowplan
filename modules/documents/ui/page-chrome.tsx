@@ -123,7 +123,7 @@ export function PageHeader({
   }
   useSubscription(() => {
     if (!titles) return () => {};
-    const open = (e: Event) => (e as CustomEvent<string>).detail === page.id && setSuggest(true);
+    const open = (e: Event) => (e instanceof CustomEvent ? e.detail : undefined) === page.id && setSuggest(true);
     window.addEventListener("flowplan:suggest-title", open);
     return () => window.removeEventListener("flowplan:suggest-title", open);
   }, [titles, page.id]);

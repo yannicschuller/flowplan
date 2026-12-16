@@ -5,6 +5,8 @@
 // (modules/documents/ui/status-badge-popover.tsx) load when a page uses them.
 // Settings and badges are the nodes' attributes, so they travel through
 // Yjs and undo like every other change.
+import { z } from "zod";
+import { elementOf } from "@/modules/ui/dom-target";
 import { useState } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
@@ -45,7 +47,7 @@ function BlockView(props: NodeViewProps) {
     <NodeViewWrapper className={`page-list-block page-list-${kind}`} contentEditable={false} data-drag-handle="">
       <PageBlockView
         kind={kind}
-        pageId={(extension.options as { pageId: string }).pageId}
+        pageId={z.string().parse(extension.options.pageId)}
         config={String(node.attrs.config || "")}
         editable={editable}
         editor={editor}
@@ -123,7 +125,7 @@ export const pageBlockNodes = (pageId: string) => [
   blockView(RecentPagesBlock).configure({ pageId }),
   StatusBadge.extend({
     addNodeView() {
-      return ReactNodeViewRenderer(BadgeView, { as: "span", stopEvent: ({ event }) => !!(event.target as HTMLElement)?.closest?.(".status-popover") });
+      return ReactNodeViewRenderer(BadgeView, { as: "span", stopEvent: ({ event }) => !!elementOf(event.target)?.closest(".status-popover") });
     },
   }),
 ];

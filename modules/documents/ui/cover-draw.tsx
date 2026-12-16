@@ -31,7 +31,7 @@ async function renderCover(ink: InkDoc): Promise<Blob> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error();
   const bytes = pngWithInk(new Uint8Array(await blob.arrayBuffer()), { ...ink, pages: { [COVER_DRAWING_PAGE]: ink.pages[COVER_DRAWING_PAGE] || [] } });
-  return new Blob([bytes as BlobPart], { type: "image/png" });
+  return new Blob([new Uint8Array(bytes)], { type: "image/png" });
 }
 
 export default function CoverDraw({

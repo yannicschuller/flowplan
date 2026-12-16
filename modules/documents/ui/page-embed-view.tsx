@@ -199,7 +199,7 @@ export default function PageEmbedView({
     let timer: number | null = null,
       last = 0;
     const changed = (event: Event) => {
-      const detail = (event as CustomEvent<unknown>).detail;
+      const detail = (event instanceof CustomEvent ? event.detail : undefined);
       const one = z.string().safeParse(detail).data;
       const ids = Array.isArray(detail) ? detail : one !== undefined ? [one] : [];
       if (ids.length && !ids.includes(pageId)) return;

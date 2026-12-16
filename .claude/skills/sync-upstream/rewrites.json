@@ -83064,6 +83064,760 @@
         "modules/document-model/task-repeat.ts"
       ],
       "note": "Accept a missing done flag and normalize legacy object-form repeat rules one property at a time."
+    },
+    {
+      "from": "modules/documents/append-html.ts",
+      "names": [
+        "appendHtmlToPage"
+      ],
+      "to": [
+        "modules/documents/append-html.ts"
+      ],
+      "note": "The fork updates append-html to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/authorship-plugin.ts",
+      "names": [
+        "authorshipMeta",
+        "Authorship"
+      ],
+      "to": [
+        "modules/documents/authorship-plugin.ts"
+      ],
+      "note": "The fork updates authorship-plugin to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/bibliography-server.ts",
+      "names": [
+        "bibliography",
+        "importBibliography"
+      ],
+      "to": [
+        "modules/documents/bibliography-server.ts"
+      ],
+      "note": "The fork updates bibliography-server to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/block-bookmarks.ts",
+      "names": [
+        "captureBlockSelection"
+      ],
+      "to": [
+        "modules/documents/block-bookmarks.ts"
+      ],
+      "note": "The fork updates block-bookmarks to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/documents/block-links.ts",
+      "names": [
+        "readableDocument",
+        "ensureBlockIds"
+      ],
+      "to": [
+        "modules/documents/block-links.ts"
+      ],
+      "note": "The fork updates block-links to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/block-paste.ts",
+      "names": [
+        "syncDomSelection"
+      ],
+      "to": [
+        "modules/documents/block-paste.ts"
+      ],
+      "note": "The fork updates block-paste to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/documents/chat-paste.ts",
+      "names": [
+        "chatTextToHtml",
+        "mathFromPastedHtml"
+      ],
+      "to": [
+        "modules/documents/chat-paste.ts"
+      ],
+      "note": "The fork updates chat-paste to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/content-manager.ts",
+      "names": [
+        "listContent"
+      ],
+      "to": [
+        "modules/documents/content-manager.ts"
+      ],
+      "note": "The fork updates content-manager to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/document-rescue.ts",
+      "names": [
+        "rescuePageDocument"
+      ],
+      "to": [
+        "modules/documents/document-rescue.ts"
+      ],
+      "note": "The fork updates document-rescue to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/editor-presence.ts",
+      "names": [
+        "editorPresence"
+      ],
+      "to": [
+        "modules/documents/editor-presence.ts"
+      ],
+      "note": "The fork updates editor-presence to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/image-markup-edit.ts",
+      "names": [
+        "validShape"
+      ],
+      "to": [
+        "modules/documents/image-markup-edit.ts"
+      ],
+      "note": "The fork updates image-markup-edit to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/library-pages.ts",
+      "names": [
+        "libraryPages"
+      ],
+      "to": [
+        "modules/documents/library-pages.ts"
+      ],
+      "note": "The fork updates library-pages to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/link-edit.ts",
+      "names": [
+        "linkTarget"
+      ],
+      "to": [
+        "modules/documents/link-edit.ts"
+      ],
+      "note": "The fork updates link-edit to check declared types at their source."
+    },
+    {
+      "from": "modules/documents/meta-scope-server.ts",
+      "names": [
+        "CopySource",
+        "createCopy",
+        "relinkValues",
+        "tagDatabasesOf",
+        "recordTagNames",
+        "applyMovePlan",
+        "ScopeItem",
+        "scopeItem",
+        "metaUsage",
+        "changeScope",
+        "templateRow",
+        "templatePayload",
+        "TemplatePayload",
+        "templateDependencies",
+        "resolveTemplatePayload",
+        "createTemplateCopies"
+      ],
+      "to": [
+        "modules/documents/meta-scope-server.ts"
+      ],
+      "note": "The fork updates meta-scope-server to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/documents/page-graph.ts",
+      "names": [
+        "readableRecords",
+        "recordInfo",
+        "linkMention"
+      ],
+      "to": [
+        "modules/documents/page-graph.ts"
+      ],
+      "note": "The fork updates page-graph to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/page-properties-server.ts",
+      "names": [
+        "filteredPageIds"
+      ],
+      "to": [
+        "modules/documents/page-properties-server.ts"
+      ],
+      "note": "The fork updates page-properties-server to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/page-review.ts",
+      "names": [
+        "setPageReview",
+        "processPageReviews"
+      ],
+      "to": [
+        "modules/documents/page-review.ts"
+      ],
+      "note": "The fork updates page-review to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/page-transfer.ts",
+      "names": [
+        "transferPages"
+      ],
+      "to": [
+        "modules/documents/page-transfer.ts"
+      ],
+      "note": "The fork updates page-transfer to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/page-tree.ts",
+      "names": [
+        "duplicatePages"
+      ],
+      "to": [
+        "modules/documents/page-tree.ts"
+      ],
+      "note": "The fork updates page-tree to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/related-pages.ts",
+      "names": [
+        "linkingTo",
+        "relatedPages"
+      ],
+      "to": [
+        "modules/documents/related-pages.ts"
+      ],
+      "note": "The fork updates related-pages to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/text-menu-turn.ts",
+      "names": [
+        "sameKind"
+      ],
+      "to": [
+        "modules/documents/text-menu-turn.ts"
+      ],
+      "note": "The fork updates text-menu-turn to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/toolbar-format.ts",
+      "names": [
+        "alignmentAt",
+        "blockStyleAt"
+      ],
+      "to": [
+        "modules/documents/toolbar-format.ts"
+      ],
+      "note": "The fork updates toolbar-format to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/toolbar-layout-client.ts",
+      "names": [
+        "isStale",
+        "saveToolbarLayout"
+      ],
+      "to": [
+        "modules/documents/toolbar-layout-client.ts"
+      ],
+      "note": "The fork updates toolbar-layout-client to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/toolbar-layout-labels.ts",
+      "names": [
+        "toolbarGroupLabel"
+      ],
+      "to": [
+        "modules/documents/toolbar-layout-labels.ts"
+      ],
+      "note": "The fork updates toolbar-layout-labels to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/trash.ts",
+      "names": [
+        "trashedTemplates",
+        "purgeTemplate"
+      ],
+      "to": [
+        "modules/documents/trash.ts"
+      ],
+      "note": "The fork updates trash to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/code-block-menu.tsx",
+      "names": [
+        "CodeBlockMenu"
+      ],
+      "to": [
+        "modules/documents/ui/code-block-menu.tsx"
+      ],
+      "note": "The fork updates code-block-menu to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/code-block-static.ts",
+      "names": [
+        "enhanceCodeBlock"
+      ],
+      "to": [
+        "modules/documents/ui/code-block-static.ts"
+      ],
+      "note": "The fork updates code-block-static to check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/code-block.tsx",
+      "names": [
+        "CodeViewSwitch",
+        "CodeView"
+      ],
+      "to": [
+        "modules/documents/ui/code-block.tsx"
+      ],
+      "note": "The fork updates code-block to check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/code-language-picker.tsx",
+      "names": [
+        "CodeLanguagePicker"
+      ],
+      "to": [
+        "modules/documents/ui/code-language-picker.tsx"
+      ],
+      "note": "The fork updates code-language-picker to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/content-manager.tsx",
+      "names": [
+        "ContentManager"
+      ],
+      "to": [
+        "modules/documents/ui/content-manager.tsx"
+      ],
+      "note": "The fork updates content-manager to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/cover-draw.tsx",
+      "names": [
+        "renderCover"
+      ],
+      "to": [
+        "modules/documents/ui/cover-draw.tsx"
+      ],
+      "note": "The fork updates cover-draw to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/cover-picker.tsx",
+      "names": [
+        "libraryEnabled"
+      ],
+      "to": [
+        "modules/documents/ui/cover-picker.tsx"
+      ],
+      "note": "The fork updates cover-picker to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/document-block-controls.tsx",
+      "names": [
+        "DocumentBlockControls"
+      ],
+      "to": [
+        "modules/documents/ui/document-block-controls.tsx"
+      ],
+      "note": "The fork updates document-block-controls to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/document-outline.tsx",
+      "names": [
+        "DocumentOutline"
+      ],
+      "to": [
+        "modules/documents/ui/document-outline.tsx"
+      ],
+      "note": "The fork updates document-outline to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/focus-bar.tsx",
+      "names": [
+        "FocusBar"
+      ],
+      "to": [
+        "modules/documents/ui/focus-bar.tsx"
+      ],
+      "note": "The fork updates focus-bar to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/format-menus.tsx",
+      "names": [
+        "HeadingMenu"
+      ],
+      "to": [
+        "modules/documents/ui/format-menus.tsx"
+      ],
+      "note": "The fork updates format-menus to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/image-annotator.tsx",
+      "names": [
+        "ImageForm"
+      ],
+      "to": [
+        "modules/documents/ui/image-annotator.tsx"
+      ],
+      "note": "The fork updates image-annotator to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/image-tools.tsx",
+      "names": [
+        "ImageTools"
+      ],
+      "to": [
+        "modules/documents/ui/image-tools.tsx"
+      ],
+      "note": "The fork updates image-tools to check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/image-view-node.ts",
+      "names": [
+        "Resize"
+      ],
+      "to": [
+        "modules/documents/ui/image-view-node.ts"
+      ],
+      "note": "The fork updates image-view-node to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/keep-caret.ts",
+      "names": [
+        "keepCaretAboveKeyboard"
+      ],
+      "to": [
+        "modules/documents/ui/keep-caret.ts"
+      ],
+      "note": "The fork updates keep-caret to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/documents/ui/library-home.tsx",
+      "names": [
+        "LibrarySearchBox"
+      ],
+      "to": [
+        "modules/documents/ui/library-home.tsx"
+      ],
+      "note": "The fork updates library-home to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/library-view.tsx",
+      "names": [
+        "LibraryTitle"
+      ],
+      "to": [
+        "modules/documents/ui/library-view.tsx"
+      ],
+      "note": "The fork updates library-view to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/link-preview.tsx",
+      "names": [
+        "revealSpoiler",
+        "openReference",
+        "LinkPreview"
+      ],
+      "to": [
+        "modules/documents/ui/link-preview.tsx"
+      ],
+      "note": "The fork updates link-preview to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/new-page-dialog.tsx",
+      "names": [
+        "NewPageDialog"
+      ],
+      "to": [
+        "modules/documents/ui/new-page-dialog.tsx"
+      ],
+      "note": "The fork updates new-page-dialog to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/page-aliases.tsx",
+      "names": [
+        "PageAliases"
+      ],
+      "to": [
+        "modules/documents/ui/page-aliases.tsx"
+      ],
+      "note": "The fork updates page-aliases to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/page-blocks-node.tsx",
+      "names": [
+        "BlockView",
+        "pageBlockNodes"
+      ],
+      "to": [
+        "modules/documents/ui/page-blocks-node.tsx"
+      ],
+      "note": "The fork updates page-blocks-node to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/page-blocks-view.tsx",
+      "names": [
+        "readHeadings",
+        "Settings"
+      ],
+      "to": [
+        "modules/documents/ui/page-blocks-view.tsx"
+      ],
+      "note": "The fork updates page-blocks-view to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/page-chrome.tsx",
+      "names": [
+        "PageHeader"
+      ],
+      "to": [
+        "modules/documents/ui/page-chrome.tsx"
+      ],
+      "note": "The fork updates page-chrome to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/page-embed-view.tsx",
+      "names": [
+        "PageEmbedView"
+      ],
+      "to": [
+        "modules/documents/ui/page-embed-view.tsx"
+      ],
+      "note": "The fork updates page-embed-view to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/documents/ui/page-graph.tsx",
+      "names": [
+        "WorkspaceGraph"
+      ],
+      "to": [
+        "modules/documents/ui/page-graph.tsx"
+      ],
+      "note": "The fork updates page-graph to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/page-menu.tsx",
+      "names": [
+        "moveFocus"
+      ],
+      "to": [
+        "modules/documents/ui/page-menu.tsx"
+      ],
+      "note": "The fork updates page-menu to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/page-properties.tsx",
+      "names": [
+        "PagePropertyBar",
+        "PropertyRow",
+        "PropertyValue",
+        "PropertyDialog"
+      ],
+      "to": [
+        "modules/documents/ui/page-properties.tsx"
+      ],
+      "note": "The fork updates page-properties to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/page-review.tsx",
+      "names": [
+        "PageReview"
+      ],
+      "to": [
+        "modules/documents/ui/page-review.tsx"
+      ],
+      "note": "The fork updates page-review to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/pdf-node.tsx",
+      "names": [
+        "PdfCard",
+        "ModelCard",
+        "HtmlCard",
+        "ClipBlock",
+        "withPdfView"
+      ],
+      "to": [
+        "modules/documents/ui/pdf-node.tsx"
+      ],
+      "note": "The fork updates pdf-node to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/presentation.tsx",
+      "names": [
+        "Presentation"
+      ],
+      "to": [
+        "modules/documents/ui/presentation.tsx"
+      ],
+      "note": "The fork updates presentation to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/presenter-view.tsx",
+      "names": [
+        "PresenterView"
+      ],
+      "to": [
+        "modules/documents/ui/presenter-view.tsx"
+      ],
+      "note": "The fork updates presenter-view to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/query-block-node.tsx",
+      "names": [
+        "QueryNodeView"
+      ],
+      "to": [
+        "modules/documents/ui/query-block-node.tsx"
+      ],
+      "note": "The fork updates query-block-node to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/query-block-view.tsx",
+      "names": [
+        "Results",
+        "QuerySettings",
+        "TaskSettings"
+      ],
+      "to": [
+        "modules/documents/ui/query-block-view.tsx"
+      ],
+      "note": "The fork updates query-block-view to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/status-badge-popover.tsx",
+      "names": [
+        "StatusBadgePopover"
+      ],
+      "to": [
+        "modules/documents/ui/status-badge-popover.tsx"
+      ],
+      "note": "The fork updates status-badge-popover to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/subspace-overview.tsx",
+      "names": [
+        "CardFieldsMenu"
+      ],
+      "to": [
+        "modules/documents/ui/subspace-overview.tsx"
+      ],
+      "note": "The fork updates subspace-overview to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/synced-block.tsx",
+      "names": [
+        "SyncedView",
+        "syncedBlockNode"
+      ],
+      "to": [
+        "modules/documents/ui/synced-block.tsx"
+      ],
+      "note": "The fork updates synced-block to check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/table-controls.tsx",
+      "names": [
+        "measure",
+        "TableControls"
+      ],
+      "to": [
+        "modules/documents/ui/table-controls.tsx"
+      ],
+      "note": "The fork updates table-controls to check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/tag-suggestions.tsx",
+      "names": [
+        "TagSuggestList"
+      ],
+      "to": [
+        "modules/documents/ui/tag-suggestions.tsx"
+      ],
+      "note": "The fork updates tag-suggestions to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/tag-view.tsx",
+      "names": [
+        "TagView"
+      ],
+      "to": [
+        "modules/documents/ui/tag-view.tsx"
+      ],
+      "note": "The fork updates tag-view to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/text-menu.tsx",
+      "names": [
+        "TextMenu"
+      ],
+      "to": [
+        "modules/documents/ui/text-menu.tsx"
+      ],
+      "note": "The fork updates text-menu to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/trash-view.tsx",
+      "names": [
+        "WorkspaceTrash"
+      ],
+      "to": [
+        "modules/documents/ui/trash-view.tsx"
+      ],
+      "note": "The fork updates trash-view to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/documents/ui/unlock-watch.ts",
+      "names": [
+        "watchUnlock",
+        "global"
+      ],
+      "to": [
+        "modules/documents/ui/unlock-watch.ts"
+      ],
+      "note": "The fork updates unlock-watch to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/documents/ui/use-unlock-watch.ts",
+      "names": [
+        "useUnlockWatch"
+      ],
+      "to": [
+        "modules/documents/ui/use-unlock-watch.ts"
+      ],
+      "note": "The fork updates use-unlock-watch to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/upload-placeholders.ts",
+      "names": [
+        "uploadPlaceholderPlugin"
+      ],
+      "to": [
+        "modules/documents/upload-placeholders.ts"
+      ],
+      "note": "The fork updates upload-placeholders to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/version-history.ts",
+      "names": [
+        "snapshotContents",
+        "snapshotChanges"
+      ],
+      "to": [
+        "modules/documents/version-history.ts"
+      ],
+      "note": "The fork updates version-history to validate values before consuming them."
+    },
+    {
+      "from": "modules/documents/ui/text-menu.tsx",
+      "names": [
+        "TextMenu"
+      ],
+      "to": [
+        "modules/documents/ui/text-menu.tsx"
+      ],
+      "note": "Use node containment and element ancestry so clicks on SVG controls remain inside the text menu."
     }
   ]
 }

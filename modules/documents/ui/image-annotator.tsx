@@ -20,6 +20,8 @@
 // Delete removes, Esc lets go, a double-click or double-tap edits a text in
 // its own colour and size. Tab goes from marking to marking. Each change is
 // one undo step.
+import { z } from "zod";
+import { elementOf } from "@/modules/ui/dom-target";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, useDocumentScope } from "./document-action";
@@ -561,7 +563,7 @@ function ImageForm({
     }
   }
   function onDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (!ready || !canvas.current || (event.target as Element).closest("input, .annotator-handle")) return;
+    if (!ready || !canvas.current || elementOf(event.target)?.closest("input, .annotator-handle")) return;
     notePenActivity(event);
     if (notePen(event)) penOnly.current = true;
     if (event.pointerType === "touch") {
@@ -761,15 +763,16 @@ function ImageForm({
     };
     // Safari (trackpad on the Mac): `scale` counts from the gesture's start.
     // On iOS fingers are handled as pointers; the page itself never zooms.
-    type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number };
+    const coords = z.object({ clientX: z.number(), clientY: z.number() });
     let start: (FrameView & { mid: XY }) | null = null;
     const onGestureStart = (event: Event) => {
       event.preventDefault();
-      start = touches.current.size ? null : { ...viewRef.current, mid: at(event as GestureEvent) };
+      const point = coords.safeParse(event).data;
+      start = touches.current.size || !point ? null : { ...viewRef.current, mid: at(point) };
     };
     const onGestureChange = (event: Event) => {
       event.preventDefault();
-      if (start) show(framePinch(start, start.mid, (event as GestureEvent).scale || 1, MARKUP_ZOOM, frame()));
+      if (start) show(framePinch(start, start.mid, z.object({ scale: z.number() }).safeParse(event).data?.scale || 1, MARKUP_ZOOM, frame()));
     };
     const onGestureEnd = (event: Event) => {
       event.preventDefault();
@@ -832,7 +835,7 @@ function ImageForm({
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    const target = event.target as Element | null;
+    const target = elementOf(event.target);
     // + / − / 0: zoom in, out and fit (not while typing in a field).
     if (target?.closest?.("input, textarea, [contenteditable=true]")) return;
     // The selected marking: the arrow keys move it, Delete removes it
@@ -1068,7 +1071,7 @@ function ImageForm({
                 aria-checked={color === c}
                 aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
                 className={`annotator-color${color === c ? " active" : ""}`}
-                style={{ "--swatch": c } as React.CSSProperties}
+                style={{ "--swatch": c } }
                 onClick={() => pickColor(c)}
               />
             ))}

@@ -225,7 +225,8 @@ export function TagView({
         <>
           <div className="tag-view-filters">
             {also.map((id) => {
-              const x = tags.find((y) => y.id === id) as PageTag;
+              const x = tags.find((y) => y.id === id);
+              if (!x) return null;
               return <TagChip key={id} tag={x} onRemove={() => setAlso((list) => list.filter((y) => y !== id))} />;
             })}
             <label className="tag-view-search">

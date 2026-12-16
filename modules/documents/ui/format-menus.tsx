@@ -6,6 +6,7 @@
 // hear "menu" and the checked entry. Used by the app's toolbar
 // (modules/screens/ui/editor.tsx) and the one of shared pages
 // (modules/publishing/ui/shared-editor.tsx).
+import { z } from "zod";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
 import { turnIntoText } from "@/modules/documents/block-turn";
 import type { Editor } from "@tiptap/react";
@@ -268,7 +269,7 @@ export function HeadingMenu({ editor }: { editor: Editor | null }) {
         if (!editor) return;
         const chain = chainAt(editor, selection);
         if (value === "paragraph") chain.command(turnIntoText).run();
-        else chain.setHeading({ level: Number(value) as 1 | 2 | 3 | 4 }).run();
+        else chain.setHeading({ level: z.literal([1, 2, 3, 4]).parse(Number(value)) }).run();
       }}
     />
   );

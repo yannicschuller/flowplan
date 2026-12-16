@@ -108,7 +108,7 @@ export function chatTextToHtml(text: string): string {
       },
     },
   });
-  const html = marked.parse(out.join("\n")) as string;
+  const html = marked.parse(out.join("\n"), { async: false });
   const tex = (i: string) => escapeHtml(formulas[Number(i)] ?? "");
   return html
     .replace(new RegExp(`<p>\\s*${OPEN}(\\d+)${CLOSE}\\s*</p>`, "g"), (_, i: string) => `<div data-math="${tex(i)}"></div>`)
@@ -163,7 +163,7 @@ export function mathFromPastedHtml(html: string): string {
   // Formulas inside text become inline formulas.
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (hasLatexText(n.nodeValue || "") && !n.parentElement?.closest("pre, code, [data-math]")) texts.push(n as Text);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n instanceof Text && hasLatexText(n.nodeValue || "") && !n.parentElement?.closest("pre, code, [data-math]")) texts.push(n);
   for (const node of texts) {
     const value = node.nodeValue || "";
     const pieces: (string | Element)[] = [];

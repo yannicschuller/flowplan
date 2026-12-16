@@ -26,7 +26,7 @@ export function captureBlockSelection(
       {
         pos,
         type: block.node.type.name,
-        element: entry?.[0] as Y.XmlElement | undefined,
+        element: entry?.[0] instanceof Y.XmlElement ? entry[0] : undefined,
       },
     ];
   });

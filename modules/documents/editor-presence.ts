@@ -13,6 +13,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { requirePage, pageRole } from "@/modules/workspaces/permissions";
 import {
   cursorRequestSchema,
+  cursorSchema,
   CURSOR_LEASE_MS,
   HEARTBEAT_WITH_PEERS_MS,
   type CursorPeer,
@@ -137,7 +138,7 @@ export async function editorPresence(
     throw signedIn ? new HttpError(404, "Dokument nicht gefunden.") : new HttpError(401, "Bitte melde dich an.");
   }
   const peers = (await orm
-    .select({ id: ep.id, user_id: sessionsTable.user_id, name: usersTable.name, cursor: ep.cursor, seen: ep.seen })
+    .select({ id: ep.id, user_id: usersTable.id, name: usersTable.name, cursor: ep.cursor, seen: ep.seen })
     .from(ep)
     .innerJoin(sessionsTable, eq(sessionsTable.token, ep.session_token))
     .innerJoin(usersTable, eq(usersTable.id, sessionsTable.user_id))
@@ -154,7 +155,7 @@ export async function editorPresence(
       ),
     )
     .orderBy(desc(ep.seen))
-    .limit(200)) as { id: string; user_id: string; name: string; cursor: string; seen: number }[];
+    .limit(200));
   // Guests on share links see members by text address, members see guests.
   const prefix = presencePrefix(page.id, data.rowId);
   const textChanged =
@@ -200,7 +201,7 @@ export async function editorPresence(
         id: p.id,
         userId: p.user_id,
         name: p.name.slice(0, 100),
-        cursor: JSON.parse(p.cursor),
+        cursor: cursorSchema.parse(JSON.parse(p.cursor ?? "null")),
         expiresInMs: Math.max(0, p.seen + CURSOR_LEASE_MS - now),
       })),
     ],

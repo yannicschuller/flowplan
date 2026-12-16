@@ -393,7 +393,7 @@ function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageI
             if (saving || e.nativeEvent.isComposing) return;
             if (e.key === "Enter") {
               e.preventDefault();
-              (e.target as HTMLInputElement).blur();
+              e.currentTarget.blur();
             } else if (e.key === "Escape") {
               e.preventDefault();
               setDraft(null);

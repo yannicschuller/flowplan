@@ -37,7 +37,7 @@ export function keepCaretAboveKeyboard(view: EditorView) {
   let inner: Element | null = null;
   try {
     const at = view.domAtPos(head).node;
-    inner = at.nodeType === 1 ? (at as Element) : at.parentElement;
+    inner = at instanceof Element ? at : at.parentElement;
   } catch {}
   for (let el = inner; el && el !== pane && pane.contains(el); el = el.parentElement) {
     if (el.scrollWidth <= el.clientWidth + 1 || !/^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowX)) continue;

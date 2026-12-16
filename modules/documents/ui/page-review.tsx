@@ -37,7 +37,7 @@ export function PageReview({ page, members, editable, act, userId }: { page: Pag
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   useSubscription(() => {
-    const listen = (e: Event) => (e as CustomEvent<string>).detail === page.id && setOpen(true);
+    const listen = (e: Event) => (e instanceof CustomEvent ? e.detail : undefined) === page.id && setOpen(true);
     window.addEventListener("flowplan:page-review", listen);
     return () => window.removeEventListener("flowplan:page-review", listen);
   }, [page.id]);

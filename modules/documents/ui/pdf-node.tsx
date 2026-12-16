@@ -7,6 +7,7 @@
 // DWG drawing gets the same card for the drawing viewer. Video,
 // audio and embeds keep their normal output; click-to-load embeds (#1095)
 // show their card (modules/editor-kit/ui/consent-embed.tsx).
+import { z } from "zod";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { Node as TiptapNode } from "@tiptap/core";
@@ -25,7 +26,7 @@ import { embedProvider } from "@/modules/document-model/embed-providers";
 
 function PdfCard({ node, selected }: NodeViewProps) {
   const t = useT();
-  const { src, title, width } = node.attrs as { src: string; title: string; width: number };
+  const { src, title, width } = z.object({ src: z.string().catch(""), title: z.string().catch(""), width: z.coerce.number().catch(0) }).parse(node.attrs);
   const display = fileBlockDisplay(node.attrs.display);
   return (
     <NodeViewWrapper
@@ -59,7 +60,7 @@ function PdfCard({ node, selected }: NodeViewProps) {
 function ModelCard({ node, selected }: NodeViewProps) {
   const t = useT();
   // A card of its own size: no width (and no style attribute).
-  const { src, title } = node.attrs as { src: string; title: string };
+  const { src, title } = z.object({ src: z.string().catch(""), title: z.string().catch("") }).parse(node.attrs);
   const name = title || "3D";
   const format = modelFormatOf(name);
   const drawing = isDrawingFormat(format);
@@ -94,7 +95,7 @@ function ModelCard({ node, selected }: NodeViewProps) {
 
 function HtmlCard({ node, selected }: NodeViewProps) {
   const t = useT();
-  const { src, title } = node.attrs as { src: string; title: string };
+  const { src, title } = z.object({ src: z.string().catch(""), title: z.string().catch("") }).parse(node.attrs);
   const name = title || "HTML";
   return (
     <NodeViewWrapper className={`html-block${selected ? " is-selected" : ""}`} data-display={fileBlockDisplay(node.attrs.display)} data-html-file="true" data-title={title} contentEditable={false}>
@@ -113,7 +114,7 @@ function HtmlCard({ node, selected }: NodeViewProps) {
 
 // A video clip (modules/calls/clips.ts): the player with speeds and its transcript.
 function ClipBlock({ node, selected }: NodeViewProps) {
-  const { src, title } = node.attrs as { src: string; title: string };
+  const { src, title } = z.object({ src: z.string().catch(""), title: z.string().catch("") }).parse(node.attrs);
   return (
     <NodeViewWrapper className={`clip-block${selected ? " is-selected" : ""}`} data-clip="true" contentEditable={false}>
       <ClipPlayer src={src} name={title} />
@@ -121,7 +122,7 @@ function ClipBlock({ node, selected }: NodeViewProps) {
   );
 }
 
-export function withPdfView<T extends TiptapNode>(media: T): T {
+export function withPdfView<Options, Storage>(media: TiptapNode<Options, Storage>) {
   return media.extend({
     addNodeView() {
       const pdf = ReactNodeViewRenderer(PdfCard);
@@ -146,5 +147,5 @@ export function withPdfView<T extends TiptapNode>(media: T): T {
         return { dom };
       };
     },
-  }) as T;
+  });
 }

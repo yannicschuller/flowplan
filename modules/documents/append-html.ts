@@ -58,11 +58,11 @@ export async function appendHtmlToPage(user: Identity, args: { pageId: string; h
     .where(eq(documentsTable.page_id, page.id))
     .limit(1);
   if (!stored) throw new HttpError(404, "Dokument nicht gefunden.");
-  const update = documentUpdate(stored.state, stored.html as string, args.html, "append");
+  const update = documentUpdate(stored.state, stored.html ?? "", args.html, "append");
   await registeredCommandRunner()(user, {
     action: "document.sync",
     pageId: page.id,
-    generation: stored.generation as string,
+    generation: stored.generation,
     update: Buffer.from(update).toString("base64"),
   });
   return { ok: true, pageId: page.id, url: pageLink(page.id) };

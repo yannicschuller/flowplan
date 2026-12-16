@@ -4,6 +4,7 @@
 // request or the live channel refused – without a reload. The watch
 // (modules/documents/ui/unlock-watch.ts) is loaded only for such a page; `check`
 // loads the page again.
+import { z } from "zod";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useEffectEvent } from "react";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
@@ -17,7 +18,7 @@ export function useUnlockWatch(data: Parameters<typeof shieldWatch>[0], check: (
     let retry: ReturnType<typeof setTimeout> | undefined;
     let gone = false;
     if (shield) {
-      const { keys, ids, until } = JSON.parse(shield) as { keys: string[]; ids: string[]; until: number | null };
+      const { keys, ids, until } = z.object({ keys: z.array(z.string()), ids: z.array(z.string()), until: z.number().nullable() }).parse(JSON.parse(shield));
       const start = () => {
         import("./unlock-watch")
           .then(({ watchUnlock }) => {

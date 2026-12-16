@@ -28,11 +28,14 @@ export function linkTarget(state: EditorState): LinkTarget {
   const { from, to, empty, $from, $to } = state.selection;
   const type = state.schema.marks.link;
   if (!type || !$from.sameParent($to) || !$from.parent.inlineContent) {
-    const found = { mark: null as Mark | null };
+    const found: Mark[] = [];
     state.doc.nodesBetween(from, to, (node) => {
-      if (!found.mark && node.isText) found.mark = linkOf(node.marks);
+      if (!found.length && node.isText) {
+        const mark = linkOf(node.marks);
+        if (mark) found.push(mark);
+      }
     });
-    return { from, to, text: state.doc.textBetween(from, to, "\n"), href: String(found.mark?.attrs.href || ""), attrs: found.mark ? { ...found.mark.attrs } : null, textEditable: false };
+    return { from, to, text: state.doc.textBetween(from, to, "\n"), href: String(found[0]?.attrs.href || ""), attrs: found[0] ? { ...found[0].attrs } : null, textEditable: false };
   }
   const parent = $from.parent;
   const base = $from.start();

@@ -39,7 +39,7 @@ export async function libraryPages(user: Identity, workspaceId: string) {
     await all<Space>(`SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL${nav.library ? "" : " AND library=1"} ORDER BY ${SPACE_ORDER}`, workspaceId),
     nav,
   );
-  if (!spaces.length) return { spaces, pages: [] as Page[] };
+  if (!spaces.length) return { spaces, pages: [] };
   const pages = await readable(
     user,
     workspaceId,

@@ -85,11 +85,11 @@ export function watchUnlock(w: UnlockWatch): () => void {
   }
   const about = (detail: LockedDetail | undefined) =>
     !!detail && ((!!detail.pageId && w.ids.includes(detail.pageId)) || w.ids.some((id) => detail.url.includes(id)));
-  const onLocked = (event: Event) => {
-    if (about((event as CustomEvent<LockedDetail>).detail)) check();
+  const onLocked = (event: CustomEvent<LockedDetail>) => {
+    if (about(event.detail)) check();
   };
   const onMessage = (event: MessageEvent) => {
-    if (matchesLock(w.keys, (event.data as { lock?: z.JSONType } | null)?.lock)) check();
+    if (matchesLock(w.keys, (z.object({ lock: z.json().optional() }).safeParse(event.data).data)?.lock)) check();
   };
   const onStorage = (event: StorageEvent) => {
     if (event.key !== UNLOCK_CHANNEL || !event.newValue) return;
@@ -121,4 +121,10 @@ export function watchUnlock(w: UnlockWatch): () => void {
     window.removeEventListener("focus", onShown);
     document.removeEventListener("visibilitychange", onShown);
   };
+}
+
+declare global {
+  interface WindowEventMap {
+    [LOCKED_EVENT]: CustomEvent<LockedDetail>;
+  }
 }

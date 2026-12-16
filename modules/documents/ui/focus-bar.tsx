@@ -1,6 +1,7 @@
 "use client";
 // Writing without distraction: sidebar and page chrome fade away, a small
 // bar counts words towards an optional goal (kept per page on this device).
+import { elementOf } from "@/modules/ui/dom-target";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useState } from "react";
@@ -51,7 +52,7 @@ export function FocusBar({
     };
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      const target = event.target as Element | null;
+      const target = elementOf(event.target);
       // Not event.defaultPrevented: the editor takes every Escape (it
       // chooses the block, #237), and that one still ends the mode.
       if (layered || target?.closest?.(LAYERS)) return;

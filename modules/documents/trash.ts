@@ -184,7 +184,6 @@ export async function trashCounts(user: Identity, workspaceId: string) {
 
 // Templates: the same rights as moving one to the template trash
 // (modules/shared/template-rules.ts, mayManageTemplate).
-type TemplateRow = { id: string; workspace_id: string; visibility: string; created_by: string; deleted_at: string | null; version: number };
 const TEMPLATE_ROW = {
   id: templatesTable.id,
   workspace_id: templatesTable.workspace_id,
@@ -198,7 +197,7 @@ async function trashedTemplates(user: Identity, workspaceId: string) {
   return ((await orm
     .select(TEMPLATE_ROW)
     .from(templatesTable)
-    .where(and(eq(templatesTable.workspace_id, workspaceId), isNotNull(templatesTable.deleted_at)))) as TemplateRow[]).filter((t) => mayManageTemplate(user, role, t, workspaceId));
+    .where(and(eq(templatesTable.workspace_id, workspaceId), isNotNull(templatesTable.deleted_at))))).filter((t) => mayManageTemplate(user, role, t, workspaceId));
 }
 // template.purge: one template from the template trash, with its stored files.
 export async function purgeTemplate(user: Identity, input: { workspaceId?: unknown; templateId?: unknown; version?: unknown }) {
@@ -208,7 +207,7 @@ export async function purgeTemplate(user: Identity, input: { workspaceId?: unkno
     .select(TEMPLATE_ROW)
     .from(templatesTable)
     .where(and(eq(templatesTable.id, uuid.parse(input.templateId)), eq(templatesTable.workspace_id, workspaceId)))
-    .limit(1)) as TemplateRow[];
+    .limit(1));
   if (!template || (template.visibility === "private" && template.created_by !== user.id))
     throw new HttpError(404, "Vorlage fehlt.");
   const refusal = templateManageRefusal(user, role, template, workspaceId);

@@ -1,4 +1,5 @@
 "use client";
+import { elementOf } from "@/modules/ui/dom-target";
 import { documentError } from "./document-action";
 import { ApiError } from "@/modules/ui/ui/ui";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -39,9 +40,8 @@ type Loaded = {
   };
 };
 
-function SyncedView({ node, deleteNode, extension, editor, selected }: NodeViewProps) {
+function SyncedView({ node, deleteNode, editor, selected, context }: NodeViewProps & { context: SyncedContext }) {
   const t = useT();
-  const context = (extension.options as { context: () => SyncedContext }).context();
   const pageId = String(node.attrs.pageId || "");
   const [loaded, setData] = useState<{ value: Loaded; userId: string } | null>(null);
   const data = loaded?.userId === context.userId && loaded.value.page.id === pageId ? loaded.value : null;
@@ -128,9 +128,9 @@ export const syncedBlockNode = (context: () => SyncedContext) =>
       return { context };
     },
     addNodeView() {
-      return ReactNodeViewRenderer(SyncedView, {
+      return ReactNodeViewRenderer((props) => <SyncedView {...props} context={this.options.context()} />, {
         // The inner editor handles its own keys, clicks and changes.
-        stopEvent: ({ event }) => !(event.target as HTMLElement)?.closest?.(".synced-block-bar"),
+        stopEvent: ({ event }) => !elementOf(event.target)?.closest(".synced-block-bar"),
         ignoreMutation: () => true,
       });
     },

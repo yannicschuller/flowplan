@@ -8,6 +8,7 @@
 // open text comments in the margin)
 // the list gives way: its button opens it as a popover that closes again
 // on a heading, Escape or a click elsewhere (useOutline).
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
 import { useEffectEvent, useState } from "react";
 import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
@@ -202,7 +203,7 @@ export function DocumentOutline({
       button?.focus({ preventScroll: true });
     };
     const down = (e: PointerEvent) => {
-      const target = e.target as Node;
+      const target = nodeOf(e.target);
       // Its own buttons (the toggle, the toolbar's) toggle it themselves.
       if (nav.contains(target) || button?.contains(target) || (target instanceof Element && target.closest("[data-outline-toggle]"))) return;
       closeFromListener();

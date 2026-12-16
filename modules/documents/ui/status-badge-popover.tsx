@@ -2,6 +2,7 @@
 // The status badge's small popover (#807, modules/documents/ui/page-blocks-node.tsx):
 // its text and one of the option colours, or remove it. Loaded the first
 // time a badge is edited; it sits right below the badge (CSS only).
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useEffectEvent, useRef, useState } from "react";
 import { Trash } from "@phosphor-icons/react";
@@ -35,7 +36,7 @@ export default function StatusBadgePopover({
     input.current?.focus();
     input.current?.select();
     const outside = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) commitOutside();
+      if (!box.current?.contains(nodeOf(event.target))) commitOutside();
     };
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);

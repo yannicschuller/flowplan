@@ -2,6 +2,9 @@
 // embedded boards and databases) as a graph, and documents that name a page
 // or record without linking it ("unlinked mentions"), which can be turned
 // into a link with one click.
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
+import { z } from "zod";
+import { parsedJson } from "@/modules/shared/json-value";
 import { Transform } from "@tiptap/pm/transform";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { and, eq, isNull, sql as q } from "drizzle-orm";
@@ -24,7 +27,6 @@ import { contentLocale } from "@/modules/platform/content-locale";
 import { localeTag } from "@/modules/i18n/i18n";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
-import type { JsonValue } from "@/modules/shared/json-value";
 
 // A link to a page, a record (#page=…&row=…) or an embedded board, database
 // or synced block. In stored HTML the "&" before row= is "&amp;".
@@ -38,21 +40,21 @@ async function readableRecords(user: Identity, workspaceId: string, readable: (p
   const records = new Map<string, RecordSource & { title: string; database: Page }>();
   const r = rowsTable;
   const sources = (await orm
-    .select({ id: r.id, page_id: r.page_id, cells: r.cells, access: r.access, created_by: r.created_by, html: q<string>`coalesce(${rowDocumentsTable.html},${r.content},'')` })
+    .select({ id: r.id, page_id: pagesTable.id, cells: r.cells, access: r.access, created_by: r.created_by, html: q<string>`coalesce(${rowDocumentsTable.html},${r.content},'')` })
     .from(r)
     .innerJoin(pagesTable, eq(pagesTable.id, r.page_id))
     .leftJoin(rowDocumentsTable, eq(rowDocumentsTable.row_id, r.id))
-    .where(and(eq(pagesTable.workspace_id, workspaceId), isNull(pagesTable.deleted_at), isNull(pagesTable.archived_at)))) as RecordSource[];
+    .where(and(eq(pagesTable.workspace_id, workspaceId), isNull(pagesTable.deleted_at), isNull(pagesTable.archived_at))));
   for (const row of sources) {
     if (!databases.has(row.page_id)) {
       // Raw: a whole page, it goes to pageRole and rowRoleResolver.
       const page = (await one<Page>("SELECT * FROM pages WHERE id=?", row.page_id))!;
-      const fields = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]") as Field[];
+      const fields = storedFieldsSchema.parse(JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]"));
       databases.set(page.id, (await readable(page)) ? { page, fields, visible: await rowRoleResolver(user, page) } : null);
     }
     const database = databases.get(row.page_id);
     if (!database || !database.visible(row)) continue;
-    const cells = JSON.parse(row.cells) as Record<string, JsonValue | undefined>;
+    const cells = z.record(z.string(), parsedJson).parse(JSON.parse(row.cells));
     records.set(row.id, { ...row, database: database.page, title: cellText(cells[database.fields[0]?.id || "title"]) });
   }
   return records;
@@ -192,9 +194,9 @@ type Target = { page: Page; rowId?: string };
 type Mention = { id: string; rowId?: string; pageTitle?: string; title: string; icon: string; snippet: string; alias?: string };
 async function recordInfo(page: Page, rowId: string) {
   const [row] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(and(eq(rowsTable.id, rowId), eq(rowsTable.page_id, page.id))).limit(1);
-  if (!row) return { title: "", aliases: [] as string[] };
-  const fields = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]") as Field[];
-  const cells = JSON.parse(row.cells) as Record<string, JsonValue | undefined>;
+  if (!row) return { title: "", aliases: [] };
+  const fields = storedFieldsSchema.parse(JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]"));
+  const cells = z.record(z.string(), parsedJson).parse(JSON.parse(row.cells));
   return { title: cellText(cells[fields[0]?.id || "title"]), aliases: recordAliases(fields, cells) };
 }
 const recordTitle = async (page: Page, rowId: string) => (await recordInfo(page, rowId)).title;
@@ -310,20 +312,21 @@ export async function linkMention(
   // The first mention by the title, else by an alias; the text stays as
   // written ("PAC" links to "Chauffage" and still reads "PAC").
   const result = await rewriteDocument(sourcePage.id, source.rowId ?? null, user.id, (doc) => {
-    let range: { from: number; to: number } | null = null;
+    const ranges: { from: number; to: number }[] = [];
     for (const name of names) {
       doc.descendants((node: PMNode, pos: number) => {
-        if (range) return false;
+        if (ranges.length) return false;
         if (!node.isText || !node.text) return true;
         if (node.marks.some((mark) => mark.type.name === "link" || mark.type.name === "code")) return false;
         const at = nameIndex(node.text, name);
-        if (at >= 0) range = { from: pos + at, to: pos + at + name.text.length };
+        if (at >= 0) ranges.push({ from: pos + at, to: pos + at + name.text.length });
         return false;
       });
-      if (range) break;
+      if (ranges.length) break;
     }
+    const range = ranges[0];
     if (!range) return null;
-    const { from, to } = range as { from: number; to: number };
+    const { from, to } = range;
     // A chip (#466) with the text as written and its formatting.
     const chip = doc.type.schema.nodes.pageLink;
     const $from = doc.resolve(from);

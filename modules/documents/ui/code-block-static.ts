@@ -42,7 +42,8 @@ const started = new WeakMap<HTMLElement, () => () => void>();
 // numbers, highlighting, the preview and collapsing – the reader's choices
 // stay in the page. Returns what stops it.
 export function enhanceCodeBlock(code: HTMLElement, isUnmounted: () => boolean) {
-  const pre = code.parentElement as HTMLElement;
+  const pre = code.parentElement;
+  if (!pre) return () => {};
   const text = code.textContent || "";
   const language = Array.from(code.classList).find((c) => c.startsWith("language-"))?.slice(9) || null;
   const options = optionsFromAttributes((name) => pre.getAttribute(name), language);
@@ -131,7 +132,7 @@ export function enhanceCodeBlock(code: HTMLElement, isUnmounted: () => boolean) 
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", tr("Ansicht", "View"));
     const names = { code: tr("Code", "Code"), preview: tr("Vorschau", "Preview"), split: tr("Geteilt", "Split") } satisfies Record<CodeView, string>;
-    for (const option of ["code", "preview", "split"] as CodeView[]) {
+    for (const option of ["code", "preview", "split"] satisfies CodeView[]) {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = names[option];

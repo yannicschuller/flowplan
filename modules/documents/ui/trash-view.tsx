@@ -135,7 +135,7 @@ function WorkspaceTrash({
       s.spaces && (s.spaces === 1 ? t("1 Bereich", "1 space") : t(`${s.spaces} Bereiche`, `${s.spaces} spaces`)),
       s.records && (s.records === 1 ? t("1 Eintrag", "1 record") : t(`${s.records} Einträge`, `${s.records} records`)),
       s.files && (s.files === 1 ? t("1 Datei", "1 file") : t(`${s.files} Dateien`, `${s.files} files`)),
-    ].filter(Boolean) as string[];
+    ].filter((label): label is string => !!label);
   const purgeCount = purging ? subpages(purging) : 0;
   return (
     <div className="utility-content trash-view">

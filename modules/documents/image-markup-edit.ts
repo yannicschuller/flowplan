@@ -42,8 +42,8 @@ export const textSize = (mark: Extract<Shape, { type: "text" }>, unit: number) =
 
 // A stored marking that can be drawn and edited (anything else is dropped).
 export function validShape(value: JsonValue | undefined): value is Shape {
-  if (!value || typeof value !== "object") return false;
-  const s = value as Record<string, JsonValue | undefined>;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const s = value;
   if (typeof s.color !== "string" || !Number.isFinite(s.width)) return false;
   if (s.type === "pen" || s.type === "marker") return Array.isArray(s.points) && s.points.length > 0 && s.points.every(isPoint);
   if (s.type === "arrow" || s.type === "rect" || s.type === "ellipse") return isPoint(s.from) && isPoint(s.to);

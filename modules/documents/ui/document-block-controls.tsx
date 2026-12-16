@@ -1,4 +1,5 @@
 "use client";
+import { syncDomSelection } from "../block-paste";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { documentError, documentFailed } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -71,7 +72,7 @@ import { frameBatch, touchHold } from "@/modules/ui/ui/pointer-drag";
 import { dragMemo, dropCommitted, dropTicker, sameHint } from "@/modules/ui/drag-feedback";
 import { blockToMath, blockToToggle, blocksToColumns, colorable, setBlockColors, toggleToBlock, turnIntoText, type TitleBlock } from "@/modules/documents/block-turn";
 import { blocksToTabs, tabsToBlocks } from "@/modules/document-model/tabs-commands";
-import { BLOCK_COLOR_NAMES, blockColor, blockColorLabels, type BlockColorName } from "@/modules/document-model/block-colors";
+import { BLOCK_COLOR_NAMES, blockColor, blockColorLabels  } from "@/modules/document-model/block-colors";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
 import * as pmView from "@tiptap/pm/view";
@@ -413,7 +414,7 @@ export function DocumentBlockControls({
       // same animation, so both move as one.
       const gliding = new Map<Element, Animation>();
       for (const a of editor.view.dom.getAnimations?.({ subtree: true }) ?? []) {
-        const target = (a.effect as KeyframeEffect | null)?.target;
+        const target = (a.effect && "target" in a.effect && a.effect.target instanceof Element ? a.effect.target : null);
         if (
           target &&
           !("animationName" in a) &&
@@ -795,7 +796,8 @@ export function DocumentBlockControls({
         // a toggle's arrow come before).
         const child = geometry.current.find((b) => b.parentPos === inner.pos || byPos.get(b.parentPos)?.parentPos === inner.pos);
         const line = child ? child.left : inner.left + 26;
-        const open = inner.node.type.name !== "toggle" || !!editor.view.nodeDOM(inner.pos) && (editor.view.nodeDOM(inner.pos) as HTMLDetailsElement).open !== false;
+        const dom = editor.view.nodeDOM(inner.pos);
+        const open = inner.node.type.name !== "toggle" || !!dom && (!(dom instanceof HTMLDetailsElement) || dom.open);
         if (open) levels.push({ target: inner.end - 1, line, min: line + 28 });
       }
       // A level reaches left over its own handle: dragging by a handle keeps
@@ -937,7 +939,7 @@ export function DocumentBlockControls({
       const animation = block.glide;
       if (!animation || animation.playState !== "running") continue;
       const handle = layer.querySelector(`[data-block-pos="${block.pos}"]`);
-      const effect = animation.effect as KeyframeEffect | null;
+      const effect = animation.effect instanceof KeyframeEffect ? animation.effect : null;
       if (!(handle instanceof HTMLElement) || !effect) continue;
       // One replay per handle and glide (a new measurement during the
       // glide must not stack another one).
@@ -1554,7 +1556,7 @@ export function DocumentBlockControls({
           handleKeyDown(view, event) {
             if (event.key !== "Escape" || event.isComposing || event.shiftKey || selectingRef.current || pickingRef.current) return false;
             // A click just before may not have reached the editor's selection yet.
-            (view as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
+            syncDomSelection(view);
             const blocks = handledBlocks();
             const known = new Set(blocks.map((b) => b.pos));
             const { selection } = view.state;
@@ -1588,7 +1590,7 @@ export function DocumentBlockControls({
       // (Chromium sends its selectionchange up to a frame later): without
       // this, ⌘A right after a click chose the text of the block the caret
       // was in before.
-      (editor.view as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
+      syncDomSelection(editor.view);
       const { selection } = editor.state;
       const { $from, $to } = selection;
       event.preventDefault();
@@ -1724,8 +1726,8 @@ export function DocumentBlockControls({
     const level = name === "heading" ? Number(block.node.attrs.level) : 0;
     const toggleLevel = name === "toggle" ? toggleHeading(block.node.attrs.heading) : null;
     const headingIcons = [<TextHOne key="i" />, <TextHTwo key="i" />, <TextHThree key="i" />, <TextHFour key="i" />];
-    const headingTurns = (change: (n: number) => Change, active: (n: number) => boolean): Turn[] =>
-      [1, 2, 3, 4].map((n) => ({
+    const headingTurns = (change: (n: 1 | 2 | 3 | 4) => Change, active: (n: number) => boolean): Turn[] =>
+      ([1, 2, 3, 4] as const).map((n) => ({
         label: t(`Überschrift ${n}`, `Heading ${n}`),
         en: `heading ${n} h${n} überschrift`,
         icon: headingIcons[n - 1],
@@ -1740,7 +1742,7 @@ export function DocumentBlockControls({
         en: `toggle heading ${n} aufklappbar überschrift`,
         icon: <CaretCircleRight key="i" />,
         active: active(n),
-        change: ((c) => c.command(({ tr }) => blockToToggle(tr, block.pos, n))) as Change,
+        change: ((c) => c.command(({ tr }) => blockToToggle(tr, block.pos, n))) satisfies Change,
       })),
     ];
     let turns: Turn[] = [];
@@ -1749,7 +1751,7 @@ export function DocumentBlockControls({
     if (textLike && !listItems.includes(parent || ""))
       turns = [
         { label: t("Text", "Text"), en: "text paragraph absatz", icon: <TextT key="i" />, active: name === "paragraph", change: (c) => c.setParagraph(), shortcut: "Mod+Alt+0" },
-        ...headingTurns((n) => (c) => c.setHeading({ level: n as 1 | 2 | 3 | 4 }), (n) => level === n),
+        ...headingTurns((n) => (c) => c.setHeading({ level: n }), (n) => level === n),
         { label: t("Aufzählung", "Bulleted list"), en: "bulleted list bullet", icon: <ListBullets key="i" />, change: (c) => c.setParagraph().toggleBulletList(), shortcut: "Mod+Shift+8" },
         { label: t("Nummerierte Liste", "Numbered list"), en: "numbered list ordered", icon: <ListNumbers key="i" />, change: (c) => c.setParagraph().toggleOrderedList(), shortcut: "Mod+Shift+7" },
         { label: t("Aufgabenliste", "Task list"), en: "task list todo checkbox", icon: <CheckSquare key="i" />, change: (c) => c.setParagraph().toggleTaskList(), shortcut: "Mod+Shift+9" },
@@ -1915,7 +1917,7 @@ export function DocumentBlockControls({
       setTick((n) => n + 1);
     };
     const entry = (value: string | null, background: boolean): BlockMenuItem => {
-      const name = value?.replace("-background", "") as BlockColorName | undefined;
+      const name = BLOCK_COLOR_NAMES.find((name) => name === value?.replace("-background", ""));
       return {
         icon: (
           <span className={`block-menu-color inline-grid place-items-center w-fixed-20 h-fixed-20 [font-size:var(--text-fixed-sm)] [font-weight:600] [line-height:1]${background ? " background" : ""}`} data-block-color-swatch={name || "default"} aria-hidden>

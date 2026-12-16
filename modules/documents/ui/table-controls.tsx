@@ -16,6 +16,7 @@
 // cell with the cursor (a tap into a cell), the menu opens as a sheet.
 // Everything sits on a layer over the editor's content (positioned from the
 // table's cells), never over the block after the table.
+import { elementOf } from "@/modules/ui/dom-target";
 import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -44,7 +45,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { showToast } from "@/modules/ui/ui/toast";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
 import { editCaption } from "@/modules/editor-kit/ui/block-captions-view";
-import { BLOCK_COLOR_NAMES, blockColorLabels, type BlockColorName } from "@/modules/document-model/block-colors";
+import { BLOCK_COLOR_NAMES, blockColorLabels  } from "@/modules/document-model/block-colors";
 import {
   appendLine,
   cellColor,
@@ -88,7 +89,7 @@ function measure(editor: Editor, tablePos: number, origin: DOMRect) {
   if (!(host instanceof HTMLElement)) return null;
   const element = host.matches("table") ? host : host.querySelector("table");
   if (!element) return null;
-  const wrapper = (element.closest(".tableWrapper") as HTMLElement | null) || element;
+  const wrapper = (element.closest<HTMLElement>(".tableWrapper")) || element;
   const rel = (r: DOMRect): Box => ({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top });
   const { map } = table;
   const cellBox = (row: number, column: number) => {
@@ -175,7 +176,7 @@ export function TableControls({
   useEventListener(coarse ? null : globalThis.document, "pointermove", (event) => {
     if (event.pointerType === "touch" || dragRef.current || editor.isDestroyed) return;
     const view = editor.view;
-    const target = event.target as Element | null;
+    const target = elementOf(event.target);
     if (target && layer?.contains(target)) return;
     const cell = target?.closest?.("td, th");
     if (cell && view.dom.contains(cell)) {
@@ -348,7 +349,7 @@ export function TableControls({
     const labels = blockColorLabels(t);
     const current = cellColor(editor.state, tablePos, rect);
     const entry = (value: string | null, background: boolean): BlockMenuItem => {
-      const name = value?.replace("-background", "") as BlockColorName | undefined;
+      const name = BLOCK_COLOR_NAMES.find((name) => name === value?.replace("-background", ""));
       return {
         icon: (
           <span className={`block-menu-color inline-grid place-items-center w-fixed-20 h-fixed-20 [font-size:var(--text-fixed-sm)] [font-weight:600] [line-height:1]${background ? " background" : ""}`} data-block-color-swatch={name || "default"} aria-hidden>

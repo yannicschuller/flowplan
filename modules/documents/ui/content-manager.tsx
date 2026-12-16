@@ -7,6 +7,7 @@
 // change are skipped and counted). Opened from a space's "…" menu
 // ("Inhaltspflege …", "Archiv"), the space settings and Settings →
 // Arbeitsbereich. Loaded only when opened (modules/app-shell/ui/workspace-app.tsx).
+import { z } from "zod";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
@@ -139,7 +140,7 @@ export default function ContentManager({
     setStatus("");
     const work = async () => {
       try {
-        const result = (await act({ action: "pages.bulk", workspaceId, operation, pageIds: target, ...extra })) as { count?: number; skipped?: number } | null;
+        const result = z.object({ count: z.number().optional(), skipped: z.number().optional() }).safeParse(await act({ action: "pages.bulk", workspaceId, operation, pageIds: target, ...extra })).data;
         if (!scope() || !result) return;
         const count = result.count ?? 0,
           skipped = result.skipped ?? 0;

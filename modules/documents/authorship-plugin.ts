@@ -1,12 +1,12 @@
 // "Autoren anzeigen": colours the text by who wrote it (modules/document-model/authorship.ts).
 // Only decorations – the document itself is never touched. Switched on and
 // off with a meta transaction carrying the sessions → people table.
+import { z } from "zod";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
-import type * as Y from "yjs";
 import { attributeRuns, authorColor, authorRuns, authorShares } from "@/modules/document-model/authorship";
 
 export type AuthorshipInfo = {
@@ -15,6 +15,10 @@ export type AuthorshipInfo = {
   names: Record<string, string>;
   earlier: string;
 };
+const authorshipMeta = z.object({
+  info: z.object({ clients: z.record(z.string(), z.string()), self: z.object({ client: z.number(), userId: z.string() }), names: z.record(z.string(), z.string()), earlier: z.string() }).nullable().optional(),
+  decorations: z.instanceof(DecorationSet).optional(),
+});
 type State = { info: AuthorshipInfo | null; decorations: DecorationSet };
 export const authorshipKey = new PluginKey<State>("authorship");
 export type AuthorShares = { shares: [string | null, number][]; unknown: number[] };
@@ -32,9 +36,9 @@ export const Authorship = Extension.create<{ onShares?: (result: AuthorShares) =
         state: {
           init: () => ({ info: null, decorations: DecorationSet.empty }),
           apply(tr, value) {
-            const meta = tr.getMeta(authorshipKey) as Partial<State> | undefined;
+            const meta = authorshipMeta.safeParse(tr.getMeta(authorshipKey)).data;
             if (meta && "info" in meta && !meta.info) return { info: null, decorations: DecorationSet.empty };
-            if (meta) return { ...value, ...meta };
+            if (meta) return { info: meta.info ?? value.info, decorations: meta.decorations ?? value.decorations };
             return tr.docChanged ? { ...value, decorations: value.decorations.map(tr.mapping, tr.doc) } : value;
           },
         },
@@ -48,7 +52,7 @@ export const Authorship = Extension.create<{ onShares?: (result: AuthorShares) =
           const compute = () => {
             timer = undefined;
             const info = authorshipKey.getState(view.state)?.info;
-            const binding = (ySyncPluginKey.getState(view.state) as { binding?: { type: Y.XmlFragment; mapping: Map<Y.AbstractType<unknown>, PMNode | PMNode[]> } } | undefined)?.binding;
+            const binding = ySyncPluginKey.getState(view.state)?.binding;
             if (!info || !binding || view.isDestroyed) return;
             const doc = view.state.doc;
             const runs = authorRuns(binding.type, doc, binding.mapping);

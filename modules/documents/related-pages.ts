@@ -130,13 +130,13 @@ async function linkingTo(workspaceId: string, needle: string, limit = 40) {
       .where(and(eq(p.workspace_id, workspaceId), isNull(p.deleted_at), sql`${documentsTable.html} like ${like} escape '\\'`))
       .limit(limit)),
     ...(await orm
-      .select({ page_id: rowsTable.page_id, row_id: rowsTable.id })
+      .select({ page_id: p.id, row_id: rowsTable.id })
       .from(rowDocumentsTable)
       .innerJoin(rowsTable, eq(rowsTable.id, rowDocumentsTable.row_id))
       .innerJoin(p, eq(p.id, rowsTable.page_id))
       .where(and(eq(p.workspace_id, workspaceId), isNull(p.deleted_at), sql`${rowDocumentsTable.html} like ${like} escape '\\'`))
       .limit(limit)),
-  ] as { page_id: string; row_id: string }[];
+  ];
 }
 const linkNeedle = (pageId: string, rowId?: string | null) => (rowId ? `row=${rowId}` : `#page=${pageId}`);
 
@@ -190,7 +190,10 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
   const fields = rowId ? (await fieldsOf(pageId)) : [];
   const own = rowId ? (await cellsOf(rowId)) : {};
   const hiddenFields = rowId ? await hiddenFieldsFor(user, page, fields) : new Set<string>();
-  const tagFields = fields.filter((f) => f.type === "multiselect" && !hiddenFields.has(f.id) && Array.isArray(own[f.id]) && (own[f.id] as unknown[]).length);
+  const tagFields = fields.flatMap((f) => {
+    const mine = own[f.id];
+    return f.type === "multiselect" && !hiddenFields.has(f.id) && Array.isArray(mine) && mine.length ? [{ id: f.id, mine }] : [];
+  });
   if (tagFields.length)
     for (const row of await orm.select({ id: rowsTable.id, cells: rowsTable.cells }).from(rowsTable).where(and(eq(rowsTable.page_id, pageId), ne(rowsTable.id, rowId!))).limit(3000)) {
       let cells: Record<string, JsonValue | undefined> = {};
@@ -199,8 +202,8 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
       } catch {}
       let shared = 0;
       for (const f of tagFields) {
-        const mine = own[f.id] as unknown[];
-        if (Array.isArray(cells[f.id])) shared += (cells[f.id] as unknown[]).filter((v) => mine.includes(v)).length;
+        const values = cells[f.id];
+        if (Array.isArray(values)) shared += values.filter((v) => f.mine.includes(v)).length;
       }
       if (shared) add(pageId, row.id, Math.min(3, shared), "tags");
     }

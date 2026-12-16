@@ -654,7 +654,7 @@ export async function filteredPageIds(user: Identity, workspaceId: string, parse
         const passing = new Set<string>();
         for (const pid of own) {
           const info = await pageInfo(pid);
-          const value = { created_at: info.createdAt, updated_at: info.updatedAt, created_by: info.createdBy, updated_by: info.updatedBy }[def.type as "created_at"];
+          const value = { created_at: info.createdAt, updated_at: info.updatedAt, created_by: info.createdBy, updated_by: info.updatedBy }[def.type];
           if (matchesPropertyFilter(def, value, filter, people, user.id)) passing.add(pid);
         }
         return passing;

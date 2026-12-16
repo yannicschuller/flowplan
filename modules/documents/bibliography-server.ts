@@ -2,6 +2,7 @@
 // resolves DOIs into it): CSL-JSON items by citation key, filled by
 // BibTeX/CSL-JSON imports (Zotero). Citations in documents carry a copy of
 // their item, so documents, exports and shared pages work without this table.
+import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { and, asc, count as countOf, eq } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
@@ -24,7 +25,11 @@ export async function bibliography(user: Identity, workspaceId: string) {
   // Guests see only the pages shared with them, not the whole library.
   if (await isGuest(user, workspaceId)) return [];
   return (await orm.select({ item: bibliographyTable.item }).from(bibliographyTable).where(eq(bibliographyTable.workspace_id, workspaceId)).orderBy(asc(bibliographyTable.key))).map(
-    (row) => JSON.parse(row.item) as CslItem,
+    (row) => {
+      const item = sanitizeItem(JSON.parse(row.item));
+      if (!item) throw new TypeError("Invalid bibliography item");
+      return item;
+    },
   );
 }
 // Adds or updates items (same key: replaced). Inside a transaction.
@@ -67,7 +72,7 @@ export async function importBibliography(user: Identity, input: { workspaceId?: 
   try {
     items = parseReferences(text);
   } catch (error) {
-    throw new HttpError(400, (error as Error).message || "Die Literaturdatei ist ungültig.");
+    throw new HttpError(400, errorMessage(error) || "Die Literaturdatei ist ungültig.");
   }
   if (!items.length) throw new HttpError(400, "Keine Literaturangaben gefunden (BibTeX oder CSL-JSON).");
   return await addToBibliography(user, workspaceId, items);

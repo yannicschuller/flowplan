@@ -2,6 +2,8 @@
 // The workspace as a graph: pages are dots, links between them are lines.
 // A small force layout places linked pages close together; drag to pan,
 // scroll or pinch to zoom, click a page to open it.
+import { z } from "zod";
+import { elementOf } from "@/modules/ui/dom-target";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { documentError } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -231,7 +233,7 @@ function WorkspaceGraph({
         </label>
         <label className="graph-option flex-row items-center gap-fixed-6 m-[0] [font-weight:400] graph-days">
           {t("Journaltage", "Journal days")}
-          <Select aria-label={t("Journaltage im Graph", "Journal days in the graph")} value={days} onChange={(e) => chooseDays(e.target.value as DaysMode)}>
+          <Select aria-label={t("Journaltage im Graph", "Journal days in the graph")} value={days} onChange={(e) => chooseDays(z.enum(["hide", "month", "show"]).parse(e.target.value))}>
             <option value="hide">{t("ausblenden", "hide")}</option>
             <option value="month">{t("je Monat ein Punkt", "one dot per month")}</option>
             <option value="show">{t("einzeln zeigen", "show each day")}</option>
@@ -252,9 +254,9 @@ function WorkspaceGraph({
           role="img"
           aria-label={t(`Graph mit ${nodes.length} Seiten`, `Graph with ${nodes.length} pages`)}
           onPointerDown={(e) => {
-            if ((e.target as Element).closest("[data-node]")) return;
+            if (elementOf(e.target)?.closest("[data-node]")) return;
             drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
-            (e.target as Element).setPointerCapture?.(e.pointerId);
+            if (e.target instanceof Element) e.target.setPointerCapture?.(e.pointerId);
           }}
           onPointerMove={(e) => {
             const d = drag.current;

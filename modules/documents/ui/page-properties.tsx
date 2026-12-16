@@ -12,6 +12,7 @@
 // bar starts collapsed when the page shows more than four properties
 // (modules/document-model/page-properties.ts isBarCollapsed), decided when the page opens so it
 // never folds away while one is filling it in.
+import { z } from "zod";
 import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useQuerySession } from "@/modules/ui/ui/query-boundary";
@@ -210,9 +211,7 @@ export function PagePropertyBar({
   // the whole workspace.
   const addTag = async (ref: string, scope?: "workspace", color?: PageTagColor) => {
     if (scope !== "workspace" && !color) return act({ action: "page.properties", pageId: page.id, addTags: [ref] });
-    const made = (await act({ action: "tag.save", workspaceId: page.workspace_id, name: ref, spaceId: scope === "workspace" ? null : page.space_id, ...(!!color && { color }) })) as {
-      id?: string;
-    } | null;
+    const made = z.object({ id: z.string().optional() }).safeParse(await act({ action: "tag.save", workspaceId: page.workspace_id, name: ref, spaceId: scope === "workspace" ? null : page.space_id, ...(!!color && { color }) })).data;
     return made?.id ? act({ action: "page.properties", pageId: page.id, addTags: [made.id] }) : null;
   };
   const removeTag = (tagId: string) => act({ action: "page.properties", pageId: page.id, removeTags: [tagId] });
@@ -443,7 +442,7 @@ function PropertyRow({
           <CellInput
             field={field}
             value={value ?? (def.type === "multiselect" ? [] : def.type === "checkbox" ? false : "")}
-            members={members as User[]}
+            members={members}
             related={{}}
             links={isLinkField(def.type)}
             placeholder={t("Leer", "Empty")}
@@ -470,7 +469,7 @@ function PropertyValue({ def, value, members }: { def: PagePropertyDef; value: u
   if (def.type === "checkbox") return <>{t("Ja", "Yes")}</>;
   if (def.type === "date") return <>{formatDateValue(value)}</>;
   if (def.type === "person") return <>{members.find((m) => m.id === value)?.name ?? t("Unbekannt", "Unknown")}</>;
-  if (isLinkField(def.type)) return <LinkValue type={def.type as "url"} value={value} />;
+  if (isLinkField(def.type)) return <LinkValue type={def.type} value={value} />;
   if (def.type === "select" || def.type === "multiselect")
     return (
       <span className="tags">
@@ -635,14 +634,14 @@ export function PropertyDialog({
   const save = async () => {
     setBusy(true);
     try {
-      const result = (await act({
+      const result = z.object({ id: z.string().optional() }).safeParse(await act({
         action: "property.save",
         workspaceId,
         ...(def ? { propertyId: def.id } : { spaceId }),
         name,
         type,
         ...(choices && { options: options.split(/\n|,/).map((o) => o.trim()).filter(Boolean) }),
-      })) as { id?: string } | null;
+      })).data;
       if (result?.id) {
         onSaved?.(result.id);
         onClose();

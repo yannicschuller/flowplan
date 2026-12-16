@@ -17,6 +17,8 @@
 // - Templates of a space used in another one ("template.dependencies",
 //   `meta` of page.create/template.apply/template.copy): their space's tags
 //   and definitions are mapped, copied or removed the same way.
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
+import { parsedJson } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { and, eq, ne } from "drizzle-orm";
@@ -49,11 +51,11 @@ import {
   type MetaTable,
   type TagRow,
 } from "./page-properties-server";
-import { cleanName, cleanTagName, MAX_OPTIONS, MAX_PROPERTY_NAME, MAX_TAG_NAME, type PortableMeta } from "../document-model/page-properties";
+import { cleanName, cleanTagName, MAX_OPTIONS, MAX_PROPERTY_NAME, MAX_TAG_NAME, PAGE_TAG_COLORS, PAGE_PROPERTY_TYPES } from "../document-model/page-properties";
 import { isTagField } from "@/modules/shared/tag-field";
 import { foldName } from "@/modules/shared/fold-name";
 import { rewriteTagValues, syncTagFieldOptions } from "@/modules/databases/tag-fields";
-import { choiceFor, metaKey, type ForeignMeta, type MetaChoice, type MetaKind, type MetaPlan } from "@/modules/document-model/meta-scope";
+import { choiceFor, metaKey, type ForeignMeta, type MetaKind, type MetaPlan } from "@/modules/document-model/meta-scope";
 import type { Field, Identity, Page, Space } from "@/modules/shared/types";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 import type { JsonValue } from "@/modules/shared/json-value";
@@ -94,19 +96,20 @@ async function freeName(kind: MetaKind, workspaceId: string, spaceId: string | n
 }
 // A copy of a tag or definition in a scope (as part of a move, template or
 // scope change the person may make; the rights are those of that command).
-async function createCopy(kind: MetaKind, source: TagRow | DefRow, workspaceId: string, spaceId: string | null, userId: string | null) {
-  const name = await freeName(kind, workspaceId, spaceId, source.name, await spaceName(source.space_id));
+type CopySource = Pick<TagRow, "name" | "space_id" | "color"> & Partial<Pick<TagRow, "color_auto" | "icon">> | { name: string; space_id: string | null; type: string; options: string };
+async function createCopy(source: CopySource, workspaceId: string, spaceId: string | null, userId: string | null) {
+  const name = await freeName("color" in source ? "tag" : "property", workspaceId, spaceId, source.name, await spaceName(source.space_id));
   const newId = id();
-  if (kind === "tag")
+  if ("color" in source)
     await orm.insert(pageTagsTable).values({
       id: newId,
       workspace_id: workspaceId,
       space_id: spaceId,
       name,
       // The copy looks the same: colour (chosen or not) and icon (#948).
-      color: (source as TagRow).color,
-      color_auto: (source as TagRow).color_auto === 0 ? 0 : 1,
-      icon: (source as TagRow).icon ?? null,
+      color: source.color,
+      color_auto: source.color_auto === 0 ? 0 : 1,
+      icon: source.icon ?? null,
       position: nextPosition(pageTagsTable, workspaceId),
       created_by: userId,
       created_at: Date.now(),
@@ -117,8 +120,8 @@ async function createCopy(kind: MetaKind, source: TagRow | DefRow, workspaceId: 
       workspace_id: workspaceId,
       space_id: spaceId,
       name,
-      type: (source as DefRow).type,
-      options: (source as DefRow).options,
+      type: source.type,
+      options: source.options,
       position: nextPosition(pagePropertyDefsTable, workspaceId),
       created_by: userId,
       created_at: Date.now(),
@@ -153,7 +156,7 @@ async function relinkValues(pageIds: string[], from: DefRow, to: DefRow | null) 
     let target = asDef(to);
     if (["select", "multiselect"].includes(target.type)) {
       const wanted = values.flatMap((v) => {
-        const value = JSON.parse(v.value) as unknown;
+        const value: unknown = JSON.parse(v.value);
         return (Array.isArray(value) ? value : [value]).filter((x): x is string => typeof x === "string");
       });
       const merged = cleanOptions([...target.options, ...wanted].slice(0, MAX_OPTIONS));
@@ -187,8 +190,8 @@ async function tagDatabasesOf(pageIds: string[]): Promise<TagDb[]> {
     `SELECT p.*,d.fields db_fields FROM databases d JOIN pages p ON p.id=d.page_id WHERE p.id IN ${sql.jsonValues()} AND ${sql.instr("d.fields", `'"tagOptions":true'`)}>0`,
     json(pageIds),
   )).flatMap(({ db_fields, ...page }) => {
-    const fields = (JSON.parse(db_fields) as Field[]).filter(isTagField);
-    return fields.length ? [{ page: page as Page, fields }] : [];
+    const fields = (storedFieldsSchema.parse(JSON.parse(db_fields))).filter(isTagField);
+    return fields.length ? [{ page: page, fields }] : [];
   });
 }
 // Folded tag name → how many records of these databases carry it.
@@ -196,7 +199,7 @@ async function recordTagNames(dbs: TagDb[]) {
   const counts = new Map<string, { name: string; records: number; spaceId: string; workspaceId: string }[]>();
   for (const db of dbs)
     for (const row of await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.page_id, db.page.id))) {
-      const cells = JSON.parse(row.cells) as Record<string, JsonValue | undefined>;
+      const cells = z.record(z.string(), parsedJson).parse(JSON.parse(row.cells));
       const names = new Set<string>();
       for (const f of db.fields) {
         const value = cells[f.id];
@@ -307,7 +310,8 @@ export async function applyMovePlan(user: Identity, pageIds: string[], items: Fo
   const choices = items.map((item) => ({ item, choice: choiceFor(item, plan) }));
   if (choices.some((c) => !c.choice)) throw new HttpError(409, needsPlanMessage(choices.filter((c) => !c.choice).map((c) => c.item)));
   const dbs = new Set((await tagDatabasesOf(pageIds)).map((db) => db.page.id));
-  for (const { item, choice } of choices as { item: ForeignMeta; choice: MetaChoice }[]) {
+  for (const { item, choice } of choices) {
+    if (!choice) throw new HttpError(409, needsPlanMessage([item]));
     if (item.kind === "tag") {
       // Raw: whole tag and definition rows (TagRow, DefRow; here and below).
       const source = await one<TagRow>("SELECT * FROM page_tags WHERE id=?", item.id);
@@ -317,7 +321,7 @@ export async function applyMovePlan(user: Identity, pageIds: string[], items: Fo
         const mapped = item.candidates.find((c) => c.id === choice.to);
         if (!mapped) throw new HttpError(400, `„${item.name}“: Dieses Ziel gibt es dort nicht.`);
         to = mapped;
-      } else if (choice.action === "copy") to = await createCopy("tag", source, target.workspaceId, target.spaceId, user.id);
+      } else if (choice.action === "copy") to = await createCopy(source, target.workspaceId, target.spaceId, user.id);
       await relinkTag(pageIds, source.id, to?.id ?? null);
       // Records keep tag names: renamed where the target has another name.
       if (dbs.size && (!to || foldName(to.name) !== foldName(source.name))) await rewriteTagValues(user, target.workspaceId, source.name, to?.name ?? null, null, dbs);
@@ -328,7 +332,7 @@ export async function applyMovePlan(user: Identity, pageIds: string[], items: Fo
       if (choice.action === "map") {
         if (!item.candidates.some((c) => c.id === choice.to)) throw new HttpError(400, `„${item.name}“: Wähle eine Eigenschaft desselben Typs am Ziel.`);
         to = (await one<DefRow>("SELECT * FROM page_property_defs WHERE id=?", choice.to))!;
-      } else if (choice.action === "copy") to = (await one<DefRow>("SELECT * FROM page_property_defs WHERE id=?", (await createCopy("property", source, target.workspaceId, target.spaceId, user.id)).id))!;
+      } else if (choice.action === "copy") to = (await one<DefRow>("SELECT * FROM page_property_defs WHERE id=?", (await createCopy(source, target.workspaceId, target.spaceId, user.id)).id))!;
       await relinkValues(pageIds, source, to);
     }
   }
@@ -338,12 +342,12 @@ export async function applyMovePlan(user: Identity, pageIds: string[], items: Fo
 
 // ---- Changing a scope ----
 
-type ScopeItem = (TagRow | DefRow) & { kind: MetaKind };
+type ScopeItem = (TagRow & { kind: "tag" }) | (DefRow & { kind: "property" });
 async function scopeItem(kind: MetaKind, workspaceId: string, itemId: string): Promise<ScopeItem> {
   // Raw: a whole row of the table of `kind` (here and in clashesIn).
   const row = await one<TagRow | DefRow>(`SELECT * FROM ${tableOf(kind)} WHERE id=? AND workspace_id=?`, itemId, workspaceId);
   if (!row) throw new HttpError(404, kind === "tag" ? "Schlagwort (Tag) nicht gefunden." : "Eigenschaft nicht gefunden.");
-  return { ...row, kind };
+  return "color" in row ? { ...row, kind: "tag" } : { ...row, kind: "property" };
 }
 export type ScopeUsage = { spaceId: string; spaceName: string; pages: number; records: number; titles: string[] };
 // Where an item is used outside `target` (null: nowhere – the whole
@@ -403,7 +407,7 @@ export async function metaUsage(user: Identity, input: { workspaceId?: unknown; 
   const item = await scopeItem(b.kind, b.workspaceId, b.id);
   return {
     usage: await usageOutside(item, b.spaceId, user),
-    clashes: await mapAsync(await clashesIn(item, b.spaceId), async (c) => ({ id: c.id, spaceId: c.space_id, spaceName: await spaceName(c.space_id), type: (c as DefRow).type })),
+    clashes: await mapAsync(await clashesIn(item, b.spaceId), async (c) => ({ id: c.id, spaceId: c.space_id, spaceName: await spaceName(c.space_id), type: "type" in c ? c.type : undefined })),
   };
 }
 
@@ -432,7 +436,7 @@ export async function changeScope(user: Identity, kind: MetaKind, input: { works
     const where = (await mapAsync(clashes, async (c) => (c.space_id ? `„${await spaceName(c.space_id)}“` : "Arbeitsbereich"))).join(", ");
     throw new HttpError(409, `Gleichnamige gibt es schon (${where}). Wähle „Gleichnamige zusammenführen“ oder benenne sie um.`);
   }
-  if (kind === "property" && clashes.some((c) => (c as DefRow).type !== (item as DefRow).type))
+  if (item.kind === "property" && clashes.some((c) => !("type" in c) || c.type !== item.type))
     throw new HttpError(409, "Gleichnamige Eigenschaften eines anderen Typs lassen sich nicht zusammenführen.");
   // Uses outside the target space: copied for the other spaces, removed
   // there, or the change is refused.
@@ -448,8 +452,8 @@ export async function changeScope(user: Identity, kind: MetaKind, input: { works
         ? await orm.select({ id: pageTagLinksTable.page_id }).from(pageTagLinksTable).where(eq(pageTagLinksTable.tag_id, clash.id))
         : await orm.select({ id: pagePropertyValuesTable.page_id }).from(pagePropertyValuesTable).where(eq(pagePropertyValuesTable.property_id, clash.id))
     ).map((p) => p.id);
-    if (kind === "tag") await relinkTag(pageIds, clash.id, item.id);
-    else await relinkValues(pageIds, clash as DefRow, item as DefRow);
+    if (item.kind === "tag") await relinkTag(pageIds, clash.id, item.id);
+    else if ("type" in clash) await relinkValues(pageIds, clash, item);
     // Records name the tag: the same name, now the promoted one.
     if (kind === "tag") await orm.delete(pageTagsTable).where(eq(pageTagsTable.id, clash.id));
     else await orm.delete(pagePropertyDefsTable).where(eq(pagePropertyDefsTable.id, clash.id));
@@ -462,15 +466,15 @@ export async function changeScope(user: Identity, kind: MetaKind, input: { works
     const pageIds = (await orm.select({ id: pagesTable.id }).from(pagesTable).where(eq(pagesTable.space_id, use.spaceId))).map((p) => p.id);
     const dbs = new Set(pageIds);
     if (b.resolve === "copy") {
-      const copy = await createCopy(kind, item, b.workspaceId, use.spaceId, user.id);
-      if (kind === "tag") {
+      const copy = await createCopy(item, b.workspaceId, use.spaceId, user.id);
+      if (item.kind === "tag") {
         await relinkTag(pageIds, item.id, copy.id);
         if (foldName(copy.name) !== foldName(item.name)) await rewriteTagValues(user, b.workspaceId, item.name, copy.name, use.spaceId, dbs);
-      } else await relinkValues(pageIds, item as DefRow, (await one<DefRow>("SELECT * FROM page_property_defs WHERE id=?", copy.id))!);
-    } else if (kind === "tag") {
+      } else await relinkValues(pageIds, item, (await one<DefRow>("SELECT * FROM page_property_defs WHERE id=?", copy.id))!);
+    } else if (item.kind === "tag") {
       await relinkTag(pageIds, item.id, null);
       await rewriteTagValues(user, b.workspaceId, item.name, null, use.spaceId, dbs);
-    } else await relinkValues(pageIds, item as DefRow, null);
+    } else await relinkValues(pageIds, item, null);
   }
   if (kind === "tag") await syncTagFieldOptions(b.workspaceId);
   await audit(user.id, `${kind}.scope`, item.id, `${item.name}: ${item.space_id ?? "workspace"} → ${b.spaceId ?? "workspace"}`);
@@ -479,12 +483,17 @@ export async function changeScope(user: Identity, kind: MetaKind, input: { works
 
 // ---- Templates ----
 
-type TemplatePayload = {
-  meta?: PortableMeta;
-  database?: { fields: Field[] };
-  rows?: { cells: Record<string, JsonValue | undefined> }[];
-  rowTemplates?: { cells: Record<string, JsonValue | undefined> }[];
-};
+const templateRow = z.looseObject({ cells: z.record(z.string(), parsedJson).optional() });
+const templatePayload = z.looseObject({
+  meta: z.looseObject({
+    tags: z.array(z.looseObject({ name: z.string(), color: z.string().optional(), space: z.boolean().optional() })).optional(),
+    properties: z.array(z.looseObject({ name: z.string(), type: z.enum(PAGE_PROPERTY_TYPES), space: z.boolean().optional(), options: z.array(z.string()).optional() })).optional(),
+  }).optional(),
+  database: z.looseObject({ fields: storedFieldsSchema }).optional(),
+  rows: z.array(templateRow).optional(),
+  rowTemplates: z.array(templateRow).optional(),
+});
+type TemplatePayload = z.infer<typeof templatePayload>;
 // Every tag name a template carries in its records (tag-backed properties).
 function payloadRecordTags(payload: TemplatePayload) {
   const fields = (payload.database?.fields ?? []).filter(isTagField);
@@ -510,7 +519,7 @@ function payloadRecordTags(payload: TemplatePayload) {
 // templates of the whole workspace or of the target space itself.
 export async function templateDependencies(template: { space_id?: string | null; payload: string }, target: MoveTarget): Promise<ForeignMeta[]> {
   if (!template.space_id || template.space_id === target.spaceId || await isEncryptedPage({ space_id: target.spaceId })) return [];
-  const payload = JSON.parse(template.payload) as TemplatePayload;
+  const payload = templatePayload.parse(JSON.parse(template.payload));
   const out: ForeignMeta[] = [];
   const from = { spaceId: template.space_id, spaceName: await spaceName(template.space_id) };
   const tags = await contextTags(target.workspaceId, target.spaceId);
@@ -525,7 +534,7 @@ export async function templateDependencies(template: { space_id?: string | null;
       kind: "tag",
       id: key,
       name: cleanTagName(tag.name),
-      ...(!!tag.color && { color: asTag({ color: tag.color } as TagRow).color }),
+      ...(!!tag.color && { color: PAGE_TAG_COLORS.find((c) => c === tag.color) ?? "gray" }),
       ...from,
       pages: tag.records ? 0 : 1,
       records: records.get(foldName(tag.name))?.records ?? 0,
@@ -551,7 +560,7 @@ export type TemplateCopy = { kind: MetaKind; name: string; color?: string; type?
 export async function resolveTemplatePayload(payload: string, items: ForeignMeta[], plan: MetaPlan | undefined, target?: MoveTarget) {
   const copies: TemplateCopy[] = [];
   if (!items.length) return { payload, createProperties: new Set<string>(), copies };
-  const data = JSON.parse(payload) as TemplatePayload;
+  const data = templatePayload.parse(JSON.parse(payload));
   const createProperties = new Set<string>();
   const tagNames = new Map<string, string | null>();
   const copyName = async (item: ForeignMeta) =>
@@ -586,7 +595,7 @@ export async function resolveTemplatePayload(payload: string, items: ForeignMeta
   for (const row of [...(data.rows ?? []), ...(data.rowTemplates ?? [])])
     for (const f of fields) {
       const value = row.cells?.[f.id];
-      if (Array.isArray(value))
+      if (row.cells && Array.isArray(value))
         row.cells[f.id] = value.flatMap<JsonValue>((v) => {
           const name = z.string().safeParse(v);
           return name.success ? (rename(name.data) ?? []) : [v];
@@ -600,11 +609,10 @@ export async function createTemplateCopies(userId: string, copies: TemplateCopy[
   for (const copy of copies) {
     if (await scopeClash(tableOf(copy.kind), target.workspaceId, target.spaceId, copy.name)) continue;
     if (copy.kind === "tag")
-      await createCopy("tag", { name: copy.name, color: copy.color ?? "gray", space_id: null } as TagRow, target.workspaceId, target.spaceId, userId);
+      await createCopy({ name: copy.name, color: copy.color ?? "gray", space_id: null }, target.workspaceId, target.spaceId, userId);
     else
       await createCopy(
-        "property",
-        { name: copy.name, type: copy.type ?? "text", options: JSON.stringify(copy.options ?? []), space_id: null } as DefRow,
+        { name: copy.name, type: copy.type ?? "text", options: JSON.stringify(copy.options ?? []), space_id: null },
         target.workspaceId,
         target.spaceId,
         userId,

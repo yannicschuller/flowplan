@@ -1,6 +1,7 @@
 // Moving pages into another workspace. The pages keep their ids (links keep
 // working); everything tied to the old workspace is checked or cleaned up.
 // Runs inside the command transaction.
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { and, eq, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { audit } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -22,7 +23,7 @@ import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { todayFavoritesTable } from "@/modules/platform/db-schema/today-favorites";
 import { HttpError } from "@/modules/platform/http-error";
 import { enforceQuota } from "@/modules/instance/workspace-quota";
-import type { Field, Identity } from "@/modules/shared/types";
+import type { Identity } from "@/modules/shared/types";
 
 export async function transferPages(
   user: Identity,
@@ -37,7 +38,7 @@ export async function transferPages(
     .from(databasesTable)
     .innerJoin(pagesTable, eq(pagesTable.id, databasesTable.page_id))
     .where(eq(pagesTable.workspace_id, fromWorkspace))) {
-    for (const field of JSON.parse(db.fields) as Field[]) {
+    for (const field of storedFieldsSchema.parse(JSON.parse(db.fields))) {
       if (field.type !== "relation" || !field.relationPage) continue;
       if (moving.has(db.page_id) !== moving.has(field.relationPage)) {
         const inside = moving.has(db.page_id)

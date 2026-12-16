@@ -1,4 +1,5 @@
 "use client";
+import { z } from "zod";
 import { documentError, useDocumentScope } from "./document-action";
 import { UnreadableFile } from "@/modules/ui/unreadable-file";
 import { postUpload } from "@/modules/ui/upload-progress";
@@ -52,7 +53,7 @@ function libraryEnabled() {
     libraryKnown = {
       at: Date.now(),
       enabled: fetch("/api/image-library/status", { cache: "no-store" })
-        .then(async (response) => response.ok && !!((await response.json()) as { enabled?: boolean }).enabled)
+        .then(async (response) => response.ok && !!(z.object({ enabled: z.boolean().optional() }).parse(await response.json())).enabled)
         .catch(() => false),
     };
   return libraryKnown.enabled;

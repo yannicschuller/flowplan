@@ -20,7 +20,7 @@ export const openPageAliases = (pageId: string) => window.dispatchEvent(new Cust
 export function PageAliases({ page, editable, act }: { page: Page; editable: boolean; act: Act }) {
   const [open, setOpen] = useState(false);
   useSubscription(() => {
-    const listen = (e: Event) => (e as CustomEvent<string>).detail === page.id && setOpen(true);
+    const listen = (e: Event) => (e instanceof CustomEvent ? e.detail : undefined) === page.id && setOpen(true);
     window.addEventListener("flowplan:page-aliases", listen);
     return () => window.removeEventListener("flowplan:page-aliases", listen);
   }, [page.id]);

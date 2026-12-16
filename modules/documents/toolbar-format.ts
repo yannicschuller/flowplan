@@ -23,7 +23,7 @@ const ALIGNABLE = ["paragraph", "heading"];
 export function alignmentAt(state: EditorState): Alignment | null {
   const block = state.selection.$from.parent;
   if (!ALIGNABLE.includes(block.type.name)) return null;
-  const value = block.attrs.textAlign as string | null | undefined;
+  const value: unknown = block.attrs.textAlign;
   return isOneOf(ALIGNMENTS, value) ? value : "left";
 }
 
@@ -42,7 +42,7 @@ export function blockStyleAt(state: EditorState): BlockStyle | null {
   if (block.type.name === "paragraph") return "paragraph";
   if (block.type.name !== "heading") return null;
   const level = Number(block.attrs.level);
-  return (HEADING_LEVELS as readonly number[]).includes(level) ? (level as BlockStyle) : null;
+  return HEADING_LEVELS.find((candidate) => candidate === level) ?? null;
 }
 
 // The short name on the button: "Aa" for text, "H1" … "H4" – two
