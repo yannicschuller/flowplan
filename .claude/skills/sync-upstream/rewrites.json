@@ -84445,6 +84445,27 @@
         "modules/mobile/mobile-widget-kinds.ts"
       ],
       "note": "The fork updates mobile-widget-kinds to check declared types at their source."
+    },
+    {
+      "from": "modules/notifications/notification-sound-client.ts",
+      "names": [
+        "scheduleTones"
+      ],
+      "to": [
+        "modules/notifications/notification-sound-client.ts"
+      ],
+      "note": "The fork updates notification-sound-client to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/notifications/ui/notification-settings.tsx",
+      "names": [
+        "offeredThresholds",
+        "NotificationSettings"
+      ],
+      "to": [
+        "modules/notifications/ui/notification-settings.tsx"
+      ],
+      "note": "The fork updates notification-settings to use inferred types and checked values at the assertion sites."
     }
   ]
 }

@@ -94,7 +94,7 @@ const kindHints = {
 // The severities the rules use (modules/i18n/security-kinds.ts): "from warning on"
 // only makes sense once a rule reports less than a warning.
 const offeredThresholds = incidentThresholds.filter(
-  (th) => th !== "warn" || Object.values(securityRules).some((r) => (r.severity as string) === "info"),
+  (th) => th !== "warn" || Object.values(securityRules).some((r) => ["info"].includes(r.severity)),
 );
 
 type Channels = NotificationChannels;
@@ -244,7 +244,7 @@ export function NotificationSettings({
     >
       <div className="notif-matrix display-grid" data-columns={channels.length} role="group" aria-label={t("Benachrichtigungsarten", "Notification kinds")}>
         <div
-          className={cn(ROW, COLUMNS[channels.length as 3 | 4], "py-2.25 text-muted-foreground text-sm font-[550] [&>span:not(:first-child)]:text-center settings-narrow:hidden")}
+          className={cn(ROW, COLUMNS[messenger ? 4 : 3], "py-2.25 text-muted-foreground text-sm font-[550] [&>span:not(:first-child)]:text-center settings-narrow:hidden")}
           aria-hidden
         >
           <span>{t("Art", "Kind")}</span>
@@ -255,7 +255,7 @@ export function NotificationSettings({
         {kinds.map((kind) => (
           // id: the inbox's "Turn off …" leads to a kind's row (#1040).
           <div
-            className={cn("notif-kind", ROW, COLUMNS[channels.length as 3 | 4], channels.length === 4 ? "settings-narrow:grid-cols-2" : "settings-narrow:grid-cols-3")}
+            className={cn("notif-kind", ROW, COLUMNS[messenger ? 4 : 3], channels.length === 4 ? "settings-narrow:grid-cols-2" : "settings-narrow:grid-cols-3")}
             key={kind}
             id={`kind-${kind}`}
           >

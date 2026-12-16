@@ -128,7 +128,7 @@ function scheduleTones(ctx: AudioContext, tones: readonly Tone[]): boolean {
         output.disconnect();
       } catch {}
     };
-    if (last) (last as OscillatorNode).onended = release;
+    if (last) (last).onended = release;
     setTimeout(release, (tonesLength(tones) + 5) * 1000);
     return true;
   } catch {
