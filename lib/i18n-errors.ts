@@ -23,6 +23,7 @@ const exact: Record<string, string> = {
   "Kein Dokument für die Datei angegeben.": "No document given for the file.",
   "Keine Workflow-Seite.": "No workflow page.",
   "Die PDF-Vorlage gibt es nicht (mehr).": "The PDF template does not exist (any more).",
+  "Die PDF-Vorlage wurde nach dem Aktivieren von jemand anderem geändert. Bitte prüfen und den Workflow neu aktivieren.": "Someone else changed the PDF template after the activation. Please check it and activate the workflow again.",
   "PDFs aus Workflows sind auf dieser Instanz abgeschaltet.": "PDFs from workflows are switched off on this instance.",
   "Die gewählte Druckvorlage gibt es nicht mehr; das PDF nutzt die Standardoptionen.": "The chosen print preset no longer exists; the PDF uses the default options.",
   "Die Seite liegt in einem verschlüsselten Bereich, dort kann der Server nichts speichern.": "The page is in an encrypted space, where the server cannot store anything.",

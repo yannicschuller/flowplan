@@ -145,8 +145,20 @@ export const pdfCreate: NodeImpl = async (ctx) => {
   const target = await targetOf(ctx, c, source);
   const templateId = c.template.trim() || null;
   if (templateId) {
-    const template = await one<{ workspace_id: string; database_id: string | null }>("SELECT workspace_id,database_id FROM pdf_templates WHERE id=?", templateId);
+    const template = await one<{ workspace_id: string; updated_by: string | null; updated_at: number }>("SELECT workspace_id,updated_by,updated_at FROM pdf_templates WHERE id=?", templateId);
     if (!template || template.workspace_id !== ctx.run.workspaceId) throw new StepError("Die PDF-Vorlage gibt es nicht (mehr).", "validation");
+    // What runs in the runner's name changes only with an activation
+    // (docs/specs/workflows.md §9.1): a template someone else changed since
+    // the runner activated the workflow is not compiled over their data.
+    if (ctx.run.mode === "live" && template.updated_by !== runner.id) {
+      const approved = await one<{ runner_id: string | null; activated_at: number | null; version_at: number | null }>(
+        "SELECT w.runner_id,w.activated_at,v.activated_at version_at FROM workflow_runs r JOIN workflows w ON w.page_id=r.page_id LEFT JOIN workflow_versions v ON v.id=r.version_id WHERE r.id=?",
+        ctx.run.id,
+      );
+      const since = approved ? (approved.runner_id === runner.id ? approved.activated_at : approved.version_at) : null;
+      if (!since || template.updated_at > since)
+        throw new StepError("Die PDF-Vorlage wurde nach dem Aktivieren von jemand anderem geändert. Bitte prüfen und den Workflow neu aktivieren.", "permission");
+    }
   }
   const print = templateId ? DEFAULT_PRINT_OPTIONS : await printOptions(ctx, c.preset);
   const fileName = renderText(c.fileName || "", ctx.scope).replace(/\s+/g, " ").trim().slice(0, 200);

@@ -114,7 +114,7 @@ docker compose up -d
 - **Lokale KI (optional):** `docker compose --profile ai up -d` startet Ollama neben Flowplan; `OLLAMA_URL=http://ollama:11434` setzen und unter **Einstellungen → Instanz → KI** ein Modell wählen ([KI](https://docs.flowplan.org/de/ai)).
 - **TURN für Anrufe (optional):** `docker compose --profile calls up -d` startet coturn; `TURN_SECRET` und `TURN_URLS` setzen, damit Anrufe auch hinter strengen Firewalls verbinden ([Anrufe](https://docs.flowplan.org/de/calls)).
 - **Medienserver für Anrufe (optional):** dasselbe Profil startet LiveKit und ein lokales Whisper; mit `LIVEKIT_URL`, `LIVEKIT_API_KEY` und `LIVEKIT_API_SECRET` haben Anrufe bis zu 100 Personen (`CALLS_MAX_PARTICIPANTS`), Webinare und Breakout-Räume und – mit `--profile recording` (LiveKit Egress) – Aufzeichnungen mit Transkript und KI-Zusammenfassung ([Medienserver](https://docs.flowplan.org/de/media-server)).
-- **Kubernetes:** das Helm-Chart in [`deploy/helm/flowplan`](deploy/helm/flowplan/README.md) (ein Pod mit Volume, wie SQLite es braucht; mehrere Pods im [Cluster-Modus](https://docs.flowplan.org/de/cluster#kubernetes-helm)).
+- **Kubernetes:** das Helm-Chart, mit jedem Release (ab 0.15.0) veröffentlicht als `oci://ghcr.io/yannicschuller/charts/flowplan`: `helm upgrade --install flowplan oci://ghcr.io/yannicschuller/charts/flowplan --version <version>`. Quellen und Werte in [`deploy/helm/flowplan`](deploy/helm/flowplan/README.md) (ein Pod mit Volume, wie SQLite es braucht; mehrere Pods im [Cluster-Modus](https://docs.flowplan.org/de/cluster#kubernetes-helm)).
 - **Single Sign-on:** beim OIDC-Anbieter einen vertraulichen Web-Client mit der Weiterleitungsadresse `https://<deine-domain>/api/auth/callback` anlegen ([Anmeldung](https://docs.flowplan.org/de/sign-in)).
 
 - **Größere Teams:** Statt SQLite kann Flowplan [PostgreSQL](https://docs.flowplan.org/de/postgresql) nutzen (mit `pgvector` für die semantische Suche) – und mit PostgreSQL, Redis und S3 mehrere Instanzen hinter einem Load Balancer im [Cluster-Modus](https://docs.flowplan.org/de/cluster). Eine bestehende Instanz [wechselt zwischen SQLite und PostgreSQL](https://docs.flowplan.org/de/database-migration) in beide Richtungen; welcher Aufbau zu wie vielen Personen passt, steht unter [Dimensionierung](https://docs.flowplan.org/de/sizing). Für **Hochverfügbarkeit** laufen zwei Server aktiv/passiv oder mehrere Instanzen im Cluster-Modus hinter einem Load Balancer – [Hochverfügbarkeit](https://docs.flowplan.org/de/high-availability) beschreibt beides, mit einem vollständigen Beispiel für Hetzner in [`deploy/compose/hetzner`](deploy/compose/hetzner).
@@ -572,15 +572,15 @@ Deutsch und Englisch stehen direkt im Code; jede weitere Sprache ist ein JSON-Ka
 <!-- i18n:start -->
 | Sprache | Code | Übersetzt | Stand |
 | --- | --- | ---: | --- |
-| 🇩🇪 Deutsch (im Code) | `de` | 19.704 / 19.704 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
-| 🇬🇧 English (im Code) | `en` | 19.704 / 19.704 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
-| 🇺🇸 English (US) (im Code) | `en-US` | 19.704 / 19.704 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
-| 🇫🇷 Français | `fr` | 19.660 / 19.704 | [![Français](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=fr)](https://translate.flowplan.org/c/flowplan-web/fr) |
-| 🇵🇱 Polski | `pl` | 19.660 / 19.704 | [![Polski](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pl)](https://translate.flowplan.org/c/flowplan-web/pl) |
-| 🇵🇹 Português | `pt` | 19.660 / 19.704 | [![Português](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pt)](https://translate.flowplan.org/c/flowplan-web/pt) |
-| 🇨🇳 简体中文 | `zh` | 19.660 / 19.704 | [![简体中文](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=zh)](https://translate.flowplan.org/c/flowplan-web/zh) |
-| 🇷🇺 Русский | `ru` | 19.660 / 19.704 | [![Русский](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=ru)](https://translate.flowplan.org/c/flowplan-web/ru) |
-| 🇹🇼 繁體中文 | `zh-Hant` | 19.660 / 19.704 | [![繁體中文](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=zh-Hant)](https://translate.flowplan.org/c/flowplan-web/zh-Hant) |
+| 🇩🇪 Deutsch (im Code) | `de` | 19.709 / 19.709 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
+| 🇬🇧 English (im Code) | `en` | 19.709 / 19.709 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
+| 🇺🇸 English (US) (im Code) | `en-US` | 19.709 / 19.709 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
+| 🇫🇷 Français | `fr` | 19.660 / 19.709 | [![Français](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=fr)](https://translate.flowplan.org/c/flowplan-web/fr) |
+| 🇵🇱 Polski | `pl` | 19.660 / 19.709 | [![Polski](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pl)](https://translate.flowplan.org/c/flowplan-web/pl) |
+| 🇵🇹 Português | `pt` | 19.660 / 19.709 | [![Português](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pt)](https://translate.flowplan.org/c/flowplan-web/pt) |
+| 🇨🇳 简体中文 | `zh` | 19.660 / 19.709 | [![简体中文](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=zh)](https://translate.flowplan.org/c/flowplan-web/zh) |
+| 🇷🇺 Русский | `ru` | 19.660 / 19.709 | [![Русский](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=ru)](https://translate.flowplan.org/c/flowplan-web/ru) |
+| 🇹🇼 繁體中文 | `zh-Hant` | 19.660 / 19.709 | [![繁體中文](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=zh-Hant)](https://translate.flowplan.org/c/flowplan-web/zh-Hant) |
 
 Hilf beim Übersetzen auf [translate.flowplan.org](https://translate.flowplan.org) – mit deinem GitHub-Konto, jede Änderung kommt als Pull Request.
 

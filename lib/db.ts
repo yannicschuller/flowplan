@@ -1995,6 +1995,10 @@ function migrate(d: DatabaseSync) {
   // text of every cell in cell_search. An older version leaves it alone and
   // the index catches up from row_changes (schema 196), so no new number.
   migrateCellSearch(d);
+  // SCIM links an existing account only by users.email_verified: the
+  // administrators with e-mail and password from before get it in the data
+  // step admin-email-verified-206 (lib/data-steps.ts, on both databases).
+  // No table changes, so no new number.
   // Schema 207 – incoming webhooks of chat channels (#1234,
   // lib/chat-webhooks.ts): chat_webhooks and the webhook columns of
   // chat_messages.
