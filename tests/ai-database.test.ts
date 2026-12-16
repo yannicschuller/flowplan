@@ -93,7 +93,8 @@ test("prompt templates: the content reference in every UI language", async () =>
     assert.ok(CONTENT_REFERENCES.includes(word), `${file}: "${word}" missing from CONTENT_REFERENCES`);
     assert.equal(contentReferenceFor(word), word);
   }
-  assert.equal(contentReferenceFor("Contenido"), "Content");
+  assert.equal(contentReferenceFor("Contenido"), "Contenido");
+  assert.equal(contentReferenceFor("Contenuto"), "Content");
 });
 
 test("prompt templates: values by property name, content, emptiness", async () => {

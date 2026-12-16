@@ -43,6 +43,12 @@ test("language: German, English and French text are recognised; short or mixed t
   // Russian: mostly Cyrillic; Ukrainian (і, ї, є, ґ) is not taken for Russian.
   assert.equal(prompts.guessLanguage("Это короткая заметка о плане на неделю, и мы готовы продолжать."), "ru");
   assert.equal(prompts.guessLanguage("Це коротка нотатка про план на тиждень, і ми готові продовжувати."), null);
+  // Spanish (#1244) and Portuguese, close as they are, are told apart.
+  assert.equal(prompts.guessLanguage("Mañana nos vemos con el equipo y hablamos del plan, pero todavía no está todo listo."), "es");
+  assert.equal(prompts.guessLanguage("¿Dónde están los informes que los clientes pidieron ayer? Ya hay una reunión."), "es");
+  assert.equal(prompts.guessLanguage("Amanhã encontramo-nos com a equipa e falamos do plano, mas ainda não está tudo pronto."), "pt");
+  assert.equal(prompts.defaultTranslateTarget("Mañana nos vemos con el equipo y hablamos del plan.", "es"), "en");
+  assert.equal(prompts.defaultTranslateTarget("We meet tomorrow and discuss the plan with the team.", "es"), "es");
   // Translating: German to English, everything else to German.
   assert.equal(prompts.defaultTranslateTarget("Wir treffen uns morgen und besprechen den Plan.", "en"), "en");
   assert.equal(prompts.defaultTranslateTarget("We meet tomorrow and discuss the plan with the team.", "de"), "de");
