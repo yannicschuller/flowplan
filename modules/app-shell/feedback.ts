@@ -167,8 +167,9 @@ const norm = (s: string) => s.normalize("NFC").trim().toLowerCase().replace(/\s+
 
 type PrefillField = { id: string; name: string; type: string; options?: string[] };
 type Params = { get(name: string): string | null } | Record<string, string | string[] | undefined>;
+const hasGetter = (params: Params): params is { get(name: string): string | null } => typeof params.get === "function";
 const param = (params: Params, name: string): string => {
-  const value = typeof (params as { get?: unknown }).get === "function" ? (params as { get(name: string): string | null }).get(name) : (params as Record<string, string | string[] | undefined>)[name];
+  const value = hasGetter(params) ? params.get(name) : params[name];
   return Array.isArray(value) ? "" : (value ?? "");
 };
 

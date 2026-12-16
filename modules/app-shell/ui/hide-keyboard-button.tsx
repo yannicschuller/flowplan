@@ -7,6 +7,7 @@
 // the dialogs; placed from the top like the docked toolbar (app/globals.css,
 // .hide-keyboard-fab – iOS 26 places bottom: against the height from before
 // the keyboard).
+import { htmlElementOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { CaretDown, Keyboard } from "@phosphor-icons/react";
@@ -135,7 +136,7 @@ export function HideKeyboardButton() {
       aria-label={label}
       onClick={() => {
         // Ending the input closes the keyboard; the text stays.
-        const active = document.activeElement as HTMLElement | null;
+        const active = htmlElementOf(document.activeElement);
         if (active?.isContentEditable) window.getSelection()?.removeAllRanges();
         active?.blur();
         setShown(false);

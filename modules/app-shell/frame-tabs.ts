@@ -254,7 +254,7 @@ export function go(layout: Layout, frame: number, delta: number): Layout {
 // The steps of the active tab of `frame`: before (nearest first) and after.
 export function tabSteps(layout: Layout, frame: number) {
   const f = layout.frames[frame];
-  if (!f) return { tab: null, back: [] as { place: string; delta: number }[], forward: [] as { place: string; delta: number }[] };
+  if (!f) return { tab: null, back: [], forward: [] };
   const tab = tabOf(f);
   const back = tab.stack.slice(0, tab.index).map((place, i) => ({ place, delta: i - tab.index })).reverse();
   const forward = tab.stack.slice(tab.index + 1).map((place, i) => ({ place, delta: i + 1 }));
@@ -702,8 +702,8 @@ export function restore(value: z.JSONType | undefined, valid: (place: string) =>
         if (position <= at) index = stack.length - 1;
       }
       if (!stack.length) continue;
-      const extra = t as { pinned?: unknown; group?: unknown };
-      const group = Number.isInteger(extra.group) ? groups[extra.group as number] : undefined;
+      const extra = t;
+      const group = extra.group !== undefined && Number.isInteger(extra.group) ? groups[extra.group] : undefined;
       const tab: Tab = {
         id: newTabId(),
         stack,

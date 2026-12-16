@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { elementOf } from "@/modules/ui/dom-target";
 import { syncThemeColor } from "@/modules/appearance/theme";
 import { transitionView } from "@/modules/app-shell/view-transition";
 import type { CollectionInfo } from "@/modules/search/collections";
@@ -37,7 +39,7 @@ export function useNavigation({ core, env, frames, pageOpening, places }: { core
   // the three ways (modules/app-shell/ui/open-as-menu.tsx).
   const [openAsMenu, setOpenAsMenu] = useState<{ x: number; y: number; id: string; title: string; origin: HTMLElement } | null>(null);
   useDocumentListener("contextmenu", (event) => {
-    const origin = (event.target as Element | null)?.closest?.<HTMLElement>("[data-open-page]");
+    const origin = elementOf(event.target)?.closest<HTMLElement>("[data-open-page]");
     const id = origin?.dataset.openPage;
     if (!origin || !id || event.defaultPrevented) return;
     event.preventDefault();
@@ -72,7 +74,7 @@ export function useNavigation({ core, env, frames, pageOpening, places }: { core
   };
   const newCollection = (query = "") => setCollectionDraft({ name: "", icon: "", query, shared: false });
   const duplicateCollection = async (c: CollectionInfo) => {
-    const result = (await act({ action: "collection.duplicate", collectionId: c.id })) as { id: string } | null;
+    const result = z.object({ id: z.string() }).safeParse(await act({ action: "collection.duplicate", collectionId: c.id })).data;
     if (result?.id) openCollection(result.id);
   };
   const deleteCollection = async (c: CollectionInfo) => {

@@ -1,3 +1,4 @@
+import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { SidebarResize } from "@/modules/ui/ui/sidebar-resize";
@@ -264,7 +265,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
                 if (spaceDrop?.id !== space.id || spaceDrop.placement !== placement) setSpaceDrop({ id: space.id, placement });
               }}
               onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                if (!e.currentTarget.contains(nodeOf(e.relatedTarget))) {
                   setSpaceDrop((d) => (d?.id === space.id ? null : d));
                   setFileDrop((d) => (d === `s:${space.id}` ? null : d));
                 }
@@ -290,7 +291,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
                 className="nav-section-title"
                 draggable={reorderable}
                 onDragStart={(e) => {
-                  if (!reorderable || (e.target as HTMLElement).closest(".nav-section-tools")) {
+                  if (!reorderable || elementOf(e.target)?.closest(".nav-section-tools")) {
                     e.preventDefault();
                     return;
                   }
@@ -310,7 +311,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
                     // With the document list (#1010) the space becomes its
                     // place: unfolded, and folded only by a second click
                     // (on phones its list shows; the caret folds).
-                    if (docList && !(phone && (e.target as Element).closest(".space-caret"))) {
+                    if (docList && !(phone && elementOf(e.target)?.closest(".space-caret"))) {
                       const chosen = docPlaceChosen?.kind === "space" && docPlaceChosen.id === space.id;
                       if (placeFromTree({ kind: "space", id: space.id })) return;
                       if (!chosen) {
@@ -323,7 +324,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
                 >
                   <CaretRight size={10} className="space-caret" aria-hidden="true" />
                   <SpaceIcon icon={space.icon} color={space.icon_color} />
-                  {(space as { encrypted?: number }).encrypted ? (
+                  {space.encrypted ? (
                     <LockKey size={12} weight="fill" className="e2ee-space-icon" aria-label={t("Verschlüsselter Bereich", "Encrypted space")} />
                   ) : space.visibility === "private" && (
                     <Lock size={12} aria-label={t("Privater Bereich", "Private space")} />
@@ -335,7 +336,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
                 {/* The tools wrap under a long name instead of squeezing it; Export
                     is in the … menu (#674), one icon fewer to wrap. */}
                 <span className="nav-section-tools">
-                  {(space as { encrypted?: number }).encrypted ? (
+                  {space.encrypted ? (
                     <button
                       className="icon-button"
                       title={t(`Mitglieder und Schlüssel von ${space.name}`, `Members and keys of ${space.name}`)}
@@ -408,7 +409,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
                           {/* The space export lives here, not as a fourth icon in the
                               header, so the tools fit next to the name (#674).
                               Encrypted spaces cannot be exported (docs/e2ee-design.md). */}
-                          {!(space as { encrypted?: number }).encrypted && (
+                          {!space.encrypted && (
                             <>
                               <Dropdown.Separator className="dropdown-separator" />
                               <Dropdown.Item className="dropdown-item" onSelect={() => setSpaceExport(space.id)}>
@@ -431,7 +432,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
                           {offlineKeep.enabled && (
                             <>
                               <Dropdown.Separator className="dropdown-separator" />
-                              {(space as { encrypted?: number }).encrypted ? (
+                              {space.encrypted ? (
                                 <Dropdown.Item className="dropdown-item" disabled>
                                   <CloudCheck />
                                   {t("Offline behalten", "Keep offline")}

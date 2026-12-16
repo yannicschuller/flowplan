@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { SpaceExportDialog } from "@/modules/import-export/ui/space-export";
 import { FindInPage } from "../find-in-page";
 import { AppPromo } from "@/modules/mobile/ui/app-promo";
@@ -185,7 +186,7 @@ export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
           parent={newSubspace}
           onClose={() => setNewSubspace(null)}
           onCreate={async (input) => {
-            const r = (await act({ action: "space.create", workspaceId: boot.workspace.id, name: input.name, private: input.private, parentId: newSubspace.id })) as { id: string } | null;
+            const r = z.object({ id: z.string() }).safeParse(await act({ action: "space.create", workspaceId: boot.workspace.id, name: input.name, private: input.private, parentId: newSubspace.id })).data;
             if (!r) return false;
             folds.change({ [`so:${r.id}`]: true });
             location.hash = subspaceHash(r.id);

@@ -3,6 +3,7 @@
 // (#947, modules/databases/media-reuse.ts): where the file goes – a database (with its
 // Files property, as files dropped onto a database, #905) or a page whose
 // end gets the file's block. The file is not copied.
+import { errorMessage } from "@/modules/platform/error-message";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import "@/modules/files/ui/media-reuse.css";
 import { useMemo, useState } from "react";
@@ -85,7 +86,7 @@ export function MediaTargetDialog({
         targetId,
       );
     } catch (e) {
-      setError(serverMessage((e as Error).message) || t("Das hat nicht geklappt.", "That didn't work."));
+      setError(serverMessage(errorMessage(e) ?? "") || t("Das hat nicht geklappt.", "That didn't work."));
     }
     setBusy(false);
   }

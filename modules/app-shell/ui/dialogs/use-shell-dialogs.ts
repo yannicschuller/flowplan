@@ -82,7 +82,7 @@ export function useShellDialogs({ props }: { props: WorkspaceAppProps }) {
   const [templateTitle, setTemplateTitle] = useState("");
   // The share dialog loads with its first opening and stays mounted.
   if (share && !shareMounted) setShareMounted(true);
-  useWindowListener(PAGE_REMINDER_EVENT, (event) => setReminderFor((event as CustomEvent<PageReminderTarget>).detail));
+  useWindowListener(PAGE_REMINDER_EVENT, (event) => setReminderFor(event.detail));
   const [versionChanges, setVersionChanges] = useState<{
     id: string;
     label: string;
@@ -90,3 +90,9 @@ export function useShellDialogs({ props }: { props: WorkspaceAppProps }) {
   return { aiCards, setAiCards, studyDeck, setStudyDeck, ask, setAsk, capture, setCapture, customizeHome, setCustomizeHome, toRecord, setToRecord, toRecords, setToRecords, tasksToDatabase, setTasksToDatabase, share, setShare, shareMounted, setShareMounted, pageExport, setPageExport, pageQr, setPageQr, inboxSort, setInboxSort, sourcePage, setSourcePage, spaceExport, setSpaceExport, contentManager, setContentManager, onboarding, setOnboarding, onboardingStep, setOnboardingStep, setupCode, setSetupCode, firstIntro, setFirstIntro, find, setFind, spaceManager, setSpaceManager, history, setHistory, reminderFor, setReminderFor, comments, setComments, aiSummary, setAiSummary, focusMode, setFocusMode, iconPicker, setIconPicker, coverPicker, setCoverPicker, newWorkspace, setNewWorkspace, importWizard, setImportWizard, ankiImport, setAnkiImport, newSpace, setNewSpace, spaceName, setSpaceName, spaceIcon, setSpaceIcon, spaceColor, setSpaceColor, privateSpace, setPrivateSpace, encryptedSpace, setEncryptedSpace, encryptTitles, setEncryptTitles, e2eeDialog, setE2eeDialog, spaceKeys, setSpaceKeys, epoch, setEpoch, move, setMove, templateName, setTemplateName, templateTitle, setTemplateTitle, versionChanges, setVersionChanges };
 }
 export type ShellDialogs = ReturnType<typeof useShellDialogs>;
+
+declare global {
+  interface WindowEventMap {
+    [PAGE_REMINDER_EVENT]: CustomEvent<PageReminderTarget>;
+  }
+}

@@ -8,6 +8,7 @@
 // Up and down (and a slanted swipe) are left alone. The list follows the
 // finger a little (--sidebar-swipe-x) and the new tab slides in – neither
 // with reduced motion (the system's or Settings → Animationen).
+import { elementOf } from "@/modules/ui/dom-target";
 import { useEffectEvent, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { canScrollBack, canScrollForward, type SidewaysBox } from "@/modules/app-shell/sideways-scroll";
@@ -64,7 +65,7 @@ export function useSidebarTabSwipe(
       start = null;
       claimed = null;
       if (!phone.matches || e.touches.length !== 1) return;
-      const target = e.target as Element | null;
+      const target = elementOf(e.target);
       const touch = e.touches[0];
       start = { x: touch.clientX, y: touch.clientY, t: performance.now(), target };
       last = { x: touch.clientX, t: start.t };

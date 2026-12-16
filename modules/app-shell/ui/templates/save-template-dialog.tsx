@@ -1,3 +1,4 @@
+import { errorMessage } from "@/modules/platform/error-message";
 import type { Dispatch, SetStateAction } from "react";
 import type { Command } from "@/modules/app-shell/optimistic-commands";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
@@ -68,7 +69,7 @@ export function SaveTemplateDialog({
           } catch (error) {
             // A workspace template with tags of this space: say which, and
             // offer to save it without them.
-            const message = (error as Error).message;
+            const message = (errorMessage(error) ?? "");
             if (templateScope === "workspace" && !templateSpaceRefs && isSpaceRefsRefusal(error)) {
               setTemplateSpaceRefs(message);
               return;

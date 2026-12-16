@@ -5,6 +5,7 @@
 // keyboard). Matches are painted with the CSS Custom Highlight API, so the
 // document (and the editor's DOM) stays untouched; without it the current
 // match is only scrolled to. The text follows changes while the bar is open.
+import { elementOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useEffectEvent, useRef, useState } from "react";
 import { CaretDown, CaretUp, X } from "@phosphor-icons/react";
@@ -14,9 +15,8 @@ import { isFolded, unfoldElement } from "@/modules/ui/heading-folds";
 const MAX = 2000;
 const SKIP = "script, style, noscript, textarea, input, select, .find-bar, [aria-hidden='true'], [hidden]";
 
-type HighlightRegistry = { set: (name: string, h: globalThis.Highlight) => void; delete: (name: string) => void };
-const registry = () => (globalThis.CSS as { highlights?: HighlightRegistry } | undefined)?.highlights;
-const Highlight = () => (globalThis as { Highlight?: new (...r: Range[]) => globalThis.Highlight }).Highlight;
+const registry = () => (globalThis.CSS)?.highlights;
+const Highlight = () => (globalThis).Highlight;
 
 // Where to look: the open screen, not the sidebar or the bars around it.
 function findRoot() {
@@ -140,7 +140,7 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
     if (!open) return () => {};
     let timer = 0;
     const observer = new MutationObserver((records) => {
-      if (records.every((r) => (r.target as Element).closest?.(".find-bar"))) return;
+      if (records.every((r) => elementOf(r.target)?.closest(".find-bar"))) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => search(true), 250);
     });

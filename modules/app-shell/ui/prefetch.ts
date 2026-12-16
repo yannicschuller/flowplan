@@ -10,6 +10,7 @@
 // connection, none for notebooks (their PDFs are large) and nothing larger
 // than 1.5 MB is kept. Prefetch requests say so (X-Flowplan-Prefetch): the
 // server does not count them as a visit or as presence on the page.
+import { elementOf } from "@/modules/ui/dom-target";
 import { appCache, onAppCacheClear, pageKey, recordCachePolicy, rowKey, type CachePolicy, type PolicyData } from "@/modules/shared/swr-cache";
 import { parsePageLocation } from "@/modules/ui/page-location";
 import { pageRequest, withPageRows } from "@/modules/database-model/ui/page-rows";
@@ -48,9 +49,10 @@ export function configurePrefetch(next: Context | null) {
   stopClear = next ? onAppCacheClear(() => configurePrefetch(null)) : undefined;
 }
 
+declare global { interface Navigator { connection?: Connection } }
 type Connection = { saveData?: boolean; effectiveType?: string };
 // Data saver or a very slow connection: nothing is loaded ahead.
-export function prefetchAllowed(connection: Connection | undefined = typeof navigator === "undefined" ? undefined : (navigator as { connection?: Connection }).connection) {
+export function prefetchAllowed(connection: Connection | undefined = typeof navigator === "undefined" ? undefined : navigator.connection) {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
   if (!connection) return true;
   return !connection.saveData && !/(^|-)2g$/.test(connection.effectiveType || "");
@@ -157,10 +159,9 @@ function prefetchElement(el: Element | null) {
 export function installPrefetch(root: Document | HTMLElement = document) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let hovered: Element | null = null;
-  const over = (e: Event) => {
-    const event = e as PointerEvent;
-    if (event.pointerType && event.pointerType !== "mouse") return;
-    const el = event.target as Element | null;
+  const over = (event: Event) => {
+    if ("pointerType" in event && event.pointerType && event.pointerType !== "mouse") return;
+    const el = elementOf(event.target);
     if (!el?.closest) return;
     const target = el.closest('[data-prefetch-page], [data-row-id], a[href*="#page="]');
     if (target === hovered) return;
@@ -169,15 +170,15 @@ export function installPrefetch(root: Document | HTMLElement = document) {
     if (target) timer = setTimeout(() => prefetchElement(target), INTENT_DELAY);
   };
   const out = (e: Event) => {
-    const related = (e as PointerEvent).relatedTarget as Element | null;
+    const related = "relatedTarget" in e && e.relatedTarget instanceof Element ? e.relatedTarget : null;
     if (hovered && related && hovered.contains(related)) return;
     hovered = null;
     clearTimeout(timer);
   };
-  const touch = (e: Event) => prefetchElement(e.target as Element | null);
+  const touch = (e: Event) => prefetchElement(elementOf(e.target));
   const focus = (e: Event) => {
     clearTimeout(timer);
-    const el = e.target as Element | null;
+    const el = elementOf(e.target);
     timer = setTimeout(() => prefetchElement(el), INTENT_DELAY);
   };
   root.addEventListener("pointerover", over, { passive: true });

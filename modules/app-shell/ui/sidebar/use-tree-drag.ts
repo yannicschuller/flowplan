@@ -1,3 +1,4 @@
+import { elementOf } from "@/modules/ui/dom-target";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, startPointerDrag, type RecordDropDetail, type RecordOverDetail } from "@/modules/ui/ui/pointer-drag";
 import { useCallback, useMemo, useRef } from "react";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
@@ -43,7 +44,7 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
     const items = treeItems();
     treeMove.current = {
       layout: treeLayout,
-      at: flipList(root, items, (el) => (el as HTMLElement).dataset.pageId, null),
+      at: flipList(root, items, (el) => el.getAttribute("data-page-id") ?? undefined, null),
       order: items.map((el) => el.dataset.pageId!),
       time: Date.now(),
     };
@@ -51,7 +52,7 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
   // Touch devices drag pages with a handle; the drop target is found under
   // the finger. The top and bottom 35 % of a row reorder, the middle 30 %
   // nests (#637): a finger moving along the list mostly reorders.
-  function touchTarget(x: number, y: number) {
+  function touchTarget(x: number, y: number): { row: HTMLElement; id: string; placement: "before" | "after" | "inside" } | null {
     const row = document
       .elementFromPoint(x, y)
       ?.closest<HTMLElement>(".page-nav[data-page-id]");
@@ -65,7 +66,7 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
         ? "before"
         : ratio > 0.65
           ? "after"
-          : "inside") as "before" | "after" | "inside",
+          : "inside"),
     };
   }
   // Marks one row (or none) as the drop target, on the element itself.
@@ -170,14 +171,14 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
     }));
   };
   useWindowListener(RECORD_OVER_EVENT, (e) => {
-    const id = (e as CustomEvent<RecordOverDetail>).detail.targetPageId;
+    const id = e.detail.targetPageId;
     setTreeDrop((current) =>
       id ? { id, placement: "records" } : current?.placement === "records" ? null : current,
     );
   });
   useWindowListener(RECORD_DROP_EVENT, (e) => {
     setTreeDrop(null);
-    recordDropRef.current((e as CustomEvent<RecordDropDetail>).detail);
+    recordDropRef.current(e.detail);
   });
   // Touch: holding a page for half a second opens its menu (phones have no
   // right click); moving the finger scrolls instead.
@@ -191,7 +192,7 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
       // showed it did nothing, #1082).
       clearTimeout(press.current?.timer);
       press.current = null;
-      if (e.pointerType !== "touch" || (e.target as HTMLElement).closest(".nav-drag, .nav-add, .nav-more, .tree-toggle")) return;
+      if (e.pointerType !== "touch" || elementOf(e.target)?.closest(".nav-drag, .nav-add, .nav-more, .tree-toggle")) return;
       const { clientX: x, clientY: y } = e;
       press.current = {
         x,
@@ -239,3 +240,10 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
   return { treeLayout, treeMove, treeItems, markTreeMove, draggedPages, dropOnDatabase, moveInTree, dropTreeHandle, startTreeHandleDrag, recordDropRef, dropRecord, pressMenu, pressOpen };
 }
 export type TreeDrag = ReturnType<typeof useTreeDrag>;
+
+declare global {
+  interface WindowEventMap {
+    [RECORD_OVER_EVENT]: CustomEvent<RecordOverDetail>;
+    [RECORD_DROP_EVENT]: CustomEvent<RecordDropDetail>;
+  }
+}

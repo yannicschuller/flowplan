@@ -61,7 +61,7 @@ export function useWorkspaceServices({ core, env, props }: { core: PageDataState
       pageCachePolicy(
         value,
         bootRef.current.pages,
-        bootRef.current.spaces.filter((s) => (s as { encrypted?: number }).encrypted).map((s) => s.id),
+        bootRef.current.spaces.filter((s) => s.encrypted).map((s) => s.id),
       ),
     [bootRef],
   );

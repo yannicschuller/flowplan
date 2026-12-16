@@ -23,9 +23,10 @@ export const RAPID_MS = 350;
 type Transition = { finished: Promise<void>; ready?: Promise<void>; skipTransition: () => void };
 type StartViewTransition = (update: () => void) => Transition;
 
-const state = {
-  active: null as Transition | null,
-  pending: null as { run: () => void; done: boolean } | null,
+type TransitionState = { active: Transition | null; pending: { run: () => void; done: boolean } | null; last: number; installed: boolean; off: number };
+const state: TransitionState = {
+  active: null,
+  pending: null,
   last: -Infinity,
   installed: false,
   off: 0,

@@ -82008,6 +82008,547 @@
         "modules/api/openapi.ts"
       ],
       "note": "The fork updates openapi to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/page-tree-row.tsx",
+      "names": [
+        "useStableActions",
+        "PageTreeRow",
+        "PageTreeRowActions"
+      ],
+      "to": [
+        "modules/app-shell/ui/page-tree-row.tsx"
+      ],
+      "note": "Forward each sidebar action with its checked signature and type the tree indentation custom property."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar/use-space-tree.tsx",
+      "names": [
+        "useSpaceTree"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/use-space-tree.tsx"
+      ],
+      "note": "Check DOM event targets and read encryption flags from the space type."
+    },
+    {
+      "from": "modules/app-shell/document-list.ts",
+      "names": [
+        "parsePlace"
+      ],
+      "to": [
+        "modules/app-shell/document-list.ts"
+      ],
+      "note": "The fork updates document-list to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/feedback.ts",
+      "names": [
+        "hasGetter",
+        "param"
+      ],
+      "to": [
+        "modules/app-shell/feedback.ts"
+      ],
+      "note": "The fork updates feedback to check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/frame-tabs.ts",
+      "names": [
+        "tabSteps",
+        "restore"
+      ],
+      "to": [
+        "modules/app-shell/frame-tabs.ts"
+      ],
+      "note": "The fork updates frame-tabs to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/jump.ts",
+      "names": [
+        "byBlockId"
+      ],
+      "to": [
+        "modules/app-shell/jump.ts"
+      ],
+      "note": "The fork updates jump to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/app-shell/optimistic-commands.ts",
+      "names": [
+        "pageFlag",
+        "pageUpdate",
+        "commandOverlay"
+      ],
+      "to": [
+        "modules/app-shell/optimistic-commands.ts"
+      ],
+      "note": "The fork updates optimistic-commands to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/pane-scroll.ts",
+      "names": [
+        "keepPosition"
+      ],
+      "to": [
+        "modules/app-shell/pane-scroll.ts"
+      ],
+      "note": "The fork updates pane-scroll to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/split-tree.ts",
+      "names": [
+        "parseTree"
+      ],
+      "to": [
+        "modules/app-shell/split-tree.ts"
+      ],
+      "note": "The fork updates split-tree to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/ui/command-palette.tsx",
+      "names": [
+        "PaletteBody"
+      ],
+      "to": [
+        "modules/app-shell/ui/command-palette.tsx"
+      ],
+      "note": "The fork updates command-palette to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/ui/dialogs/page-dialogs.tsx",
+      "names": [
+        "PageDialogs"
+      ],
+      "to": [
+        "modules/app-shell/ui/dialogs/page-dialogs.tsx"
+      ],
+      "note": "The fork updates page-dialogs to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/dialogs/use-dialog-events.ts",
+      "names": [
+        "useDialogEvents",
+        "global"
+      ],
+      "to": [
+        "modules/app-shell/ui/dialogs/use-dialog-events.ts"
+      ],
+      "note": "The fork updates use-dialog-events to check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/dialogs/use-shell-dialogs.ts",
+      "names": [
+        "useShellDialogs",
+        "global"
+      ],
+      "to": [
+        "modules/app-shell/ui/dialogs/use-shell-dialogs.ts"
+      ],
+      "note": "The fork updates use-shell-dialogs to check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/dialogs/workspace-dialogs.tsx",
+      "names": [
+        "WorkspaceDialogs"
+      ],
+      "to": [
+        "modules/app-shell/ui/dialogs/workspace-dialogs.tsx"
+      ],
+      "note": "The fork updates workspace-dialogs to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/ui/document-list.tsx",
+      "names": [
+        "DocumentList"
+      ],
+      "to": [
+        "modules/app-shell/ui/document-list.tsx"
+      ],
+      "note": "The fork updates document-list to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/drawer-swipe.ts",
+      "names": [
+        "useDrawerSwipe"
+      ],
+      "to": [
+        "modules/app-shell/ui/drawer-swipe.ts"
+      ],
+      "note": "The fork updates drawer-swipe to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/find-in-page.tsx",
+      "names": [
+        "registry",
+        "Highlight",
+        "FindInPage"
+      ],
+      "to": [
+        "modules/app-shell/ui/find-in-page.tsx"
+      ],
+      "note": "The fork updates find-in-page to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/forward-swipe.ts",
+      "names": [
+        "useForwardSwipe"
+      ],
+      "to": [
+        "modules/app-shell/ui/forward-swipe.ts"
+      ],
+      "note": "The fork updates forward-swipe to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/frame-tabs.tsx",
+      "names": [
+        "boxVars",
+        "useFrameTabs",
+        "TabBar",
+        "global"
+      ],
+      "to": [
+        "modules/app-shell/ui/frame-tabs.tsx"
+      ],
+      "note": "The fork updates frame-tabs to check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/hide-keyboard-button.tsx",
+      "names": [
+        "HideKeyboardButton"
+      ],
+      "to": [
+        "modules/app-shell/ui/hide-keyboard-button.tsx"
+      ],
+      "note": "The fork updates hide-keyboard-button to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/journal/use-journal-openers.ts",
+      "names": [
+        "useJournalOpeners"
+      ],
+      "to": [
+        "modules/app-shell/ui/journal/use-journal-openers.ts"
+      ],
+      "note": "The fork updates use-journal-openers to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/ui/media-target-dialog.tsx",
+      "names": [
+        "MediaTargetDialog"
+      ],
+      "to": [
+        "modules/app-shell/ui/media-target-dialog.tsx"
+      ],
+      "note": "The fork updates media-target-dialog to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/mobile-tab-bar.tsx",
+      "names": [
+        "typing",
+        "watchKeyboard"
+      ],
+      "to": [
+        "modules/app-shell/ui/mobile-tab-bar.tsx"
+      ],
+      "note": "The fork updates mobile-tab-bar to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/app-shell/ui/navigation/use-address-navigation.ts",
+      "names": [
+        "useAddressNavigation"
+      ],
+      "to": [
+        "modules/app-shell/ui/navigation/use-address-navigation.ts"
+      ],
+      "note": "The fork updates use-address-navigation to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/ui/navigation/use-navigation.ts",
+      "names": [
+        "useNavigation"
+      ],
+      "to": [
+        "modules/app-shell/ui/navigation/use-navigation.ts"
+      ],
+      "note": "The fork updates use-navigation to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/navigation/use-open-page.ts",
+      "names": [
+        "useOpenPage"
+      ],
+      "to": [
+        "modules/app-shell/ui/navigation/use-open-page.ts"
+      ],
+      "note": "The fork updates use-open-page to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/new-page/new-page-dialogs.tsx",
+      "names": [
+        "NewPageDialogs"
+      ],
+      "to": [
+        "modules/app-shell/ui/new-page/new-page-dialogs.tsx"
+      ],
+      "note": "The fork updates new-page-dialogs to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/new-page/use-add-page.ts",
+      "names": [
+        "useAddPage"
+      ],
+      "to": [
+        "modules/app-shell/ui/new-page/use-add-page.ts"
+      ],
+      "note": "The fork updates use-add-page to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/new-page/use-new-page-flow.ts",
+      "names": [
+        "useNewPageFlow"
+      ],
+      "to": [
+        "modules/app-shell/ui/new-page/use-new-page-flow.ts"
+      ],
+      "note": "The fork updates use-new-page-flow to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/ui/page-selection/use-page-selection.tsx",
+      "names": [
+        "usePageSelection"
+      ],
+      "to": [
+        "modules/app-shell/ui/page-selection/use-page-selection.tsx"
+      ],
+      "note": "The fork updates use-page-selection to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/ui/prefetch.ts",
+      "names": [
+        "global",
+        "prefetchAllowed",
+        "installPrefetch"
+      ],
+      "to": [
+        "modules/app-shell/ui/prefetch.ts"
+      ],
+      "note": "The fork updates prefetch to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/record-tree-item.tsx",
+      "names": [
+        "RecordTreeItem"
+      ],
+      "to": [
+        "modules/app-shell/ui/record-tree-item.tsx"
+      ],
+      "note": "The fork updates record-tree-item to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/shell-data/use-page-data.ts",
+      "names": [
+        "usePageData"
+      ],
+      "to": [
+        "modules/app-shell/ui/shell-data/use-page-data.ts"
+      ],
+      "note": "The fork updates use-page-data to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/ui/shell-data/use-workspace-services.ts",
+      "names": [
+        "useWorkspaceServices"
+      ],
+      "to": [
+        "modules/app-shell/ui/shell-data/use-workspace-services.ts"
+      ],
+      "note": "The fork updates use-workspace-services to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/shell-data/use-workspace-view.ts",
+      "names": [
+        "useWorkspaceView"
+      ],
+      "to": [
+        "modules/app-shell/ui/shell-data/use-workspace-view.ts"
+      ],
+      "note": "The fork updates use-workspace-view to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tab-swipe.ts",
+      "names": [
+        "useSidebarTabSwipe"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tab-swipe.ts"
+      ],
+      "note": "The fork updates sidebar-tab-swipe to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tabs.tsx",
+      "names": [
+        "SidebarTabBar"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tabs.tsx"
+      ],
+      "note": "The fork updates sidebar-tabs to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tools.tsx",
+      "names": [
+        "SidebarToolsPopover"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tools.tsx"
+      ],
+      "note": "The fork updates sidebar-tools to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar/shell-sidebar.tsx",
+      "names": [
+        "ShellSidebar"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/shell-sidebar.tsx"
+      ],
+      "note": "The fork updates shell-sidebar to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar/use-sidebar-model.tsx",
+      "names": [
+        "useSidebarModel"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/use-sidebar-model.tsx"
+      ],
+      "note": "The fork updates use-sidebar-model to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar/use-sidebar-places.ts",
+      "names": [
+        "useSidebarPlaces",
+        "global"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/use-sidebar-places.ts"
+      ],
+      "note": "The fork updates use-sidebar-places to check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar/use-tree-drag.ts",
+      "names": [
+        "useTreeDrag",
+        "global"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/use-tree-drag.ts"
+      ],
+      "note": "The fork updates use-tree-drag to check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/start-gate.tsx",
+      "names": [
+        "StartGate"
+      ],
+      "to": [
+        "modules/app-shell/ui/start-gate.tsx"
+      ],
+      "note": "The fork updates start-gate to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/app-shell/ui/templates/save-template-dialog.tsx",
+      "names": [
+        "SaveTemplateDialog"
+      ],
+      "to": [
+        "modules/app-shell/ui/templates/save-template-dialog.tsx"
+      ],
+      "note": "The fork updates save-template-dialog to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/templates/use-template-flows.ts",
+      "names": [
+        "useTemplateFlows"
+      ],
+      "to": [
+        "modules/app-shell/ui/templates/use-template-flows.ts"
+      ],
+      "note": "The fork updates use-template-flows to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/use-center-page.ts",
+      "names": [
+        "useCenterPage"
+      ],
+      "to": [
+        "modules/app-shell/ui/use-center-page.ts"
+      ],
+      "note": "The fork updates use-center-page to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/use-file-page-drops.ts",
+      "names": [
+        "useFilePageDrops"
+      ],
+      "to": [
+        "modules/app-shell/ui/use-file-page-drops.ts"
+      ],
+      "note": "The fork updates use-file-page-drops to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "global",
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx"
+      ],
+      "note": "The fork updates workspace-app to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/app-shell/undo.ts",
+      "names": [
+        "undoFor"
+      ],
+      "to": [
+        "modules/app-shell/undo.ts"
+      ],
+      "note": "The fork updates undo to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/user-shortcuts.ts",
+      "names": [
+        "shortcutsInput",
+        "saveShortcuts"
+      ],
+      "to": [
+        "modules/app-shell/user-shortcuts.ts"
+      ],
+      "note": "The fork updates user-shortcuts to validate values before consuming them."
+    },
+    {
+      "from": "modules/app-shell/view-transition.ts",
+      "names": [
+        "TransitionState",
+        "state"
+      ],
+      "to": [
+        "modules/app-shell/view-transition.ts"
+      ],
+      "note": "The fork updates view-transition to check declared types at their source."
+    },
+    {
+      "from": "modules/app-shell/ui/mobile-tab-bar.tsx",
+      "names": [
+        "typing"
+      ],
+      "to": [
+        "modules/app-shell/ui/mobile-tab-bar.tsx"
+      ],
+      "note": "Check keyboard input targets with the owning document’s input constructor."
     }
   ]
 }

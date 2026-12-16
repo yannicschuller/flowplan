@@ -7,7 +7,7 @@ import { orm } from "@/modules/platform/orm";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { userShortcutsTable } from "@/modules/platform/db-schema/user-shortcuts";
 import { HttpError } from "@/modules/platform/http-error";
-import { ALL_SHORTCUTS, cleanOverrides, MAX_COMBOS, normalizeFor, type AnyShortcut, type KeymapOverrides } from "@/modules/ui/keymap";
+import { ALL_SHORTCUTS, cleanOverrides, MAX_COMBOS, normalizeFor, type KeymapOverrides } from "@/modules/ui/keymap";
 import type { Identity } from "@/modules/shared/types";
 
 export async function userShortcuts(user: Pick<Identity, "id">): Promise<KeymapOverrides> {
@@ -24,18 +24,18 @@ const combos = z.array(z.string().max(40)).max(MAX_COMBOS);
 export const shortcutsInput = z
   .object({
     // The whole set of own shortcuts; {} resets everything to the defaults.
-    bindings: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), combos).optional(),
+    bindings: z.partialRecord(z.enum(ALL_SHORTCUTS), combos).optional(),
     // Only what changed (#945): per action its combinations, null for its
     // default – merged into the set as it is stored now, so a tab does not
     // write back shortcuts another tab or app changed meanwhile.
-    set: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), combos.nullable()).optional(),
+    set: z.partialRecord(z.enum(ALL_SHORTCUTS), combos.nullable()).optional(),
   })
   .refine((b) => (b.bindings === undefined) !== (b.set === undefined), "Either bindings or set.");
 
 export async function saveShortcuts(user: Identity, b: z.output<typeof shortcutsInput>): Promise<{ bindings: KeymapOverrides }> {
   // A digit chord (modules/ui/keymap.ts DIGIT_ACTIONS) needs Ctrl, ⌘ or Alt.
-  for (const [action, list] of [...Object.entries(b.bindings ?? {}), ...Object.entries(b.set ?? {})])
-    if (list?.some((c) => !normalizeFor(action as AnyShortcut, c))) throw new HttpError(400, "Ungültige Eingabe.");
+  for (const action of ALL_SHORTCUTS)
+    if ((b.set ?? b.bindings)?.[action]?.some((c) => !normalizeFor(action, c))) throw new HttpError(400, "Ungültige Eingabe.");
   let whole: KeymapOverrides | undefined = b.bindings;
   if (b.set) {
     // The person's row locked (PostgreSQL): two merges at once do not both

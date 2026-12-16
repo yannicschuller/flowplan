@@ -69,7 +69,7 @@ export function RecordTreeItem({
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
-        style={{ "--sidebar-tree-level": level } as React.CSSProperties}
+        style={{ "--sidebar-tree-level": level } }
       >
         <button
           className="tree-toggle"

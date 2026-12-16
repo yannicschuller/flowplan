@@ -51,7 +51,7 @@ export function StartGate(props: WorkspaceProps) {
     decided.current = true;
     let navigation: string | undefined;
     try {
-      navigation = (window.performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
+      navigation = window.performance.getEntriesByType("navigation").find((entry) => entry instanceof PerformanceNavigationTiming)?.type;
     } catch {}
     setMode(
       startDecision({

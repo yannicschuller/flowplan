@@ -12,6 +12,7 @@
 // modules/shared/sidebar-tools-pref.ts): a right click – on touch screens a long
 // press – on a symbol offers to hide it or to customize the row in
 // Settings.
+import { nodeOf } from "@/modules/ui/dom-target";
 import { Fragment, useRef, useState, type ReactElement, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Popover } from "@base-ui/react/popover";
@@ -78,11 +79,11 @@ export function SidebarToolsPopover(props: ToolProps) {
             style={{ maxWidth: "var(--anchor-width)", maxHeight: "var(--available-height)", transformOrigin: "var(--transform-origin)" }}
             finalFocus={false}
             onKeyDownCapture={(e) => {
-              if (!e.currentTarget.contains(e.target as Node) || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+              if (!e.currentTarget.contains(nodeOf(e.target)) || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
               e.preventDefault();
               e.stopPropagation();
               const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("[data-sidebar-tool]"));
-              const index = items.indexOf(document.activeElement as HTMLButtonElement);
+              const index = items.findIndex((item) => item === document.activeElement);
               if (e.key === "Home") items[0]?.focus();
               else if (e.key === "End") items.at(-1)?.focus();
               else if (e.key === "ArrowDown") (items[index + 1] ?? items[0])?.focus();

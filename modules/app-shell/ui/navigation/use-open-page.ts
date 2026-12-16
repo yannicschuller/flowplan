@@ -43,7 +43,7 @@ export function useOpenPage({ core, dialogs, env, frames, journalDay, newPageDra
     const b = bootRef.current;
     // The catalog is loaded on demand (modules/templates/template-catalog-client.ts).
     const template = change.starterTemplate ? (await loadCatalog(CATALOG_LOCALE))[change.starterTemplate] : undefined;
-    return buildLocalPage(change, { ...localPageOf(change, b.user.id, state) }, tr, template) as PageData;
+    return buildLocalPage(change, { ...localPageOf(change, b.user.id, state) }, tr, template);
   }, [bootRef]);
   const openPage = useCallback(
     async (id: string, target?: PageLocation, keepNav = false) => {

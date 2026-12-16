@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { offlineStore } from "@/modules/ui/offline-store";
 import { pageUrl } from "@/modules/offline/offline-plan";
@@ -45,7 +46,7 @@ export function useJournalOpeners({ core, env, frames, journalDay, pageOpening, 
     if (writable && deviceOffline()) return openOfflineDay(journalId, today);
     if (writable) {
       try {
-        const result = (await rollJournal(journalId, today)) as { dayId?: string; trashed?: boolean } | null;
+        const result = z.object({ dayId: z.string().optional(), trashed: z.boolean().optional() }).safeParse(await rollJournal(journalId, today)).data;
         if (result?.dayId && !result.trashed) return openPage(result.dayId);
       } catch (error) {
         // The connection went while asking.
@@ -115,7 +116,7 @@ export function useJournalOpeners({ core, env, frames, journalDay, pageOpening, 
   // carried tasks when the journal has none for that date yet.
   async function openJournalDate(journalId: string, date: string) {
     if (deviceOffline()) return openOfflineDay(journalId, date);
-    const result = (await act({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journalId, date: localDay(), zone: localZone(), day: date })) as { dayId?: string } | null;
+    const result = z.object({ dayId: z.string().optional() }).safeParse(await act({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journalId, date: localDay(), zone: localZone(), day: date })).data;
     if (result?.dayId) return openPage(result.dayId);
   }
   function openLastJournalToday() {

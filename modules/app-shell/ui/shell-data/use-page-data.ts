@@ -268,8 +268,8 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
       const targetId = z.string().safeParse(b.pageId).data;
       const localTarget = targetId !== undefined ? localWaiting(targetId) : null;
       if (localTarget && targetId !== undefined) {
-        const patch = (b.patch || {}) as Record<string, unknown>;
-        if (b.action === "page.update" && Object.keys(patch).every((k) => k === "title" || k === "icon")) {
+        const patch = z.record(z.string(), z.unknown()).safeParse(b.patch || {}).data;
+        if (b.action === "page.update" && patch && Object.keys(patch).every((k) => k === "title" || k === "icon")) {
           offlineQueue.renamePage(targetId, patch);
           const title = z.string().safeParse(patch.title).data;
           const icon = z.string().safeParse(patch.icon).data;

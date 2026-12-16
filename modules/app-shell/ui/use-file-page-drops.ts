@@ -90,7 +90,7 @@ export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackg
   });
   const filePagesAllowed = (sid: string, parentId: string | null) => {
     if (!canCreate) return false;
-    const space = boot.spaces.find((s) => s.id === sid) as { encrypted?: number; encrypt_titles?: number } | undefined;
+    const space = boot.spaces.find((s) => s.id === sid);
     if (!space) return false;
     if (space.encrypted || space.encrypt_titles) {
       showNotice(

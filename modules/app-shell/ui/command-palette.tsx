@@ -6,6 +6,7 @@
 // (#610). The workspace opens it through a handle (`open`, `close`, `hide`)
 // and hands in what the palette shows and does: the commands of the moment
 // as a function of the query, and what choosing a hit or command means.
+import { z } from "zod";
 import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import { displayDateTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -584,7 +585,7 @@ function PaletteBody({
             if (!step) return;
             event.preventDefault();
             const choices = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-            const next = choices[(choices.indexOf(event.target as HTMLButtonElement) + step + choices.length) % choices.length];
+            const next = choices[(choices.findIndex((choice) => choice === event.target) + step + choices.length) % choices.length];
             next.focus();
             next.click();
           }}
@@ -725,7 +726,7 @@ function PaletteBody({
                     ? t("1 Treffer", "1 hit")
                     : t(`${paletteResults.length} Treffer`, `${paletteResults.length} hits`)}
               </small>
-              <Select aria-label={t("Sortierung", "Sort order")} className="palette-sort" value={sort} onChange={(e) => setSort(e.target.value as SearchSort)}>
+              <Select aria-label={t("Sortierung", "Sort order")} className="palette-sort" value={sort} onChange={(e) => setSort(z.enum(["relevance", "edited", "created"]).parse(e.target.value))}>
                 <option value="relevance">{t("Beste Treffer", "Best match")}</option>
                 <option value="edited">{t("Zuletzt bearbeitet", "Last edited")}</option>
                 <option value="created">{t("Zuletzt erstellt", "Recently created")}</option>

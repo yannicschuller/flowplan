@@ -1,3 +1,4 @@
+import { htmlElementOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useRef, useState } from "react";
 import { pageOpen as pageOpenPref } from "@/modules/database-model/page-open-pref-client";
@@ -63,7 +64,7 @@ export function useCenterPage({
   const openPageAs = (id: string, mode: PageOpenPref) => {
     if (mode === "center") {
       if (!centerId) {
-        const active = document.activeElement as HTMLElement | null;
+        const active = htmlElementOf(document.activeElement);
         centerFrom.current = { id, element: active && active !== document.body ? active : null };
       }
       return setCenterId(id);

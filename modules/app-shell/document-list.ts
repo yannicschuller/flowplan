@@ -153,7 +153,7 @@ export function docListPrefsOf(value: z.JSONType | undefined): DocListPrefs {
 // The place as kept for this window ("space:<id>" or "page:<id>").
 export function parsePlace(value: string | null | undefined): DocPlace | null {
   const match = /^(space|page):([0-9a-f-]{36})$/i.exec(value || "");
-  return match ? { kind: match[1] as DocPlace["kind"], id: match[2] } : null;
+  return match ? { kind: match[1].toLowerCase() === "page" ? "page" : "space", id: match[2] } : null;
 }
 export const placeKey = (place: DocPlace) => `${place.kind}:${place.id}`;
 

@@ -113,7 +113,7 @@ export function NewPageDialogs({ shell }: { shell: ShellModel }) {
           // connection is back (#370). Not offline: journals, dashboards,
           // workflows, saved templates, AI databases, PDF notebooks, pages
           // of encrypted spaces: they need the server, the note says so.
-          const space = boot.spaces.find((s) => s.id === spaceId) as { encrypted?: number } | undefined;
+          const space = boot.spaces.find((s) => s.id === spaceId);
           if (deviceOffline() || (parent && isPendingPage(parent))) {
             const catalog = catalogNow();
             const starter = starterTemplate ? catalog[starterTemplate] : undefined;
@@ -159,7 +159,7 @@ export function NewPageDialogs({ shell }: { shell: ShellModel }) {
           const form = e.currentTarget;
           // Encrypted titles: the page starts with the placeholder, then
           // gets its title encrypted in the browser.
-          const titleEncrypted = !!(boot.spaces.find((s) => s.id === spaceId) as { encrypt_titles?: number } | undefined)?.encrypt_titles;
+          const titleEncrypted = !!(boot.spaces.find((s) => s.id === spaceId))?.encrypt_titles;
           if (titleEncrypted && !e2eeState.unlocked) return setE2eeDialog("unlock");
           const result = await act({
             action: "page.create",

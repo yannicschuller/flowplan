@@ -65,8 +65,8 @@ export function useSidebarPlaces({ core, env, frames, navigation, places, prefs,
     [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, boot.instance?.mail, boot.myLimits?.mediaServer, hiddenModules],
   );
   const meetingDatabases = useMemo(() => activePages.filter((p) => p.kind === "database").map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") })), [activePages, t]);
-  useWindowListener(PLAN_MEETING_EVENT, (event) => setPlanning((event as CustomEvent<PlanMeeting>).detail ?? {}));
-  useWindowListener(CONNECT_CALENDAR_EVENT, (event) => setConnectingCalendar((event as CustomEvent<ConnectCalendar>).detail ?? {}));
+  useWindowListener(PLAN_MEETING_EVENT, (event) => setPlanning(event.detail ?? {}));
+  useWindowListener(CONNECT_CALENDAR_EVENT, (event) => setConnectingCalendar(event.detail ?? {}));
   // "Kalender verbinden": the journals and databases one may change here.
   const calendarTargets = useMemo(() => {
     const writable = (p: (typeof activePages)[number]) => boot.workspace.role !== "viewer" && (!writableSpaces || writableSpaces.has(p.space_id));
@@ -89,3 +89,10 @@ export function useSidebarPlaces({ core, env, frames, navigation, places, prefs,
   return { chatCtx, meetingCtx, meetingDatabases, calendarTargets, inboxAction, openChatPlace };
 }
 export type SidebarPlaces = ReturnType<typeof useSidebarPlaces>;
+
+declare global {
+  interface WindowEventMap {
+    [PLAN_MEETING_EVENT]: CustomEvent<PlanMeeting>;
+    [CONNECT_CALENDAR_EVENT]: CustomEvent<ConnectCalendar>;
+  }
+}

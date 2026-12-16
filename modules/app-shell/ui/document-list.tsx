@@ -220,7 +220,8 @@ export function DocumentList({
             aria-label={t("Sortieren", "Sort")}
             value={sortValue}
             onChange={(e) => {
-              const [by, dir] = e.target.value.split("-") as [DocListPrefs["by"], DocListPrefs["dir"]];
+              const [by, dir] = e.target.value.split("-");
+              if ((by !== "updated" && by !== "title") || (dir !== "asc" && dir !== "desc")) return;
               setPrefs({ by, dir });
             }}
           >

@@ -68,20 +68,31 @@ function useTreeDropAt(store: TreeDropStore, id: string) {
   );
 }
 
-type Handler = (...args: never[]) => void;
 /**
  * One object whose functions stay the same from render to render and always
  * call the latest `actions` – so a memoized row is not re-rendered for new
  * closures. The functions must not be called during a render.
  */
-export function useStableActions<T extends Record<string, Handler>>(actions: T): T {
+export function useStableActions(actions: PageTreeRowActions) {
   const latestRef = useLiveRef(actions);
-  const [stable] = useState(() => {
-    const out: Record<string, Handler> = {};
-    for (const name of Object.keys(actions))
-      out[name] = (...args: never[]) => latestRef.current?.[name](...args);
-    return out as T;
-  });
+  const [stable] = useState(() => ({
+    focus: (...args) => latestRef.current?.focus(...args),
+    key: (...args) => latestRef.current?.key(...args),
+    menu: (...args) => latestRef.current?.menu(...args),
+    press: (...args) => latestRef.current?.press(...args),
+    pointerDownCapture: (...args) => latestRef.current?.pointerDownCapture(...args),
+    dragStart: (...args) => latestRef.current?.dragStart(...args),
+    dragEnd: (...args) => latestRef.current?.dragEnd(...args),
+    dragOver: (...args) => latestRef.current?.dragOver(...args),
+    dragLeave: (...args) => latestRef.current?.dragLeave(...args),
+    drop: (...args) => latestRef.current?.drop(...args),
+    fold: (...args) => latestRef.current?.fold(...args),
+    select: (...args) => latestRef.current?.select(...args),
+    open: (...args) => latestRef.current?.open(...args),
+    auxOpen: (...args) => latestRef.current?.auxOpen(...args),
+    handleDown: (...args) => latestRef.current?.handleDown(...args),
+    add: (...args) => latestRef.current?.add(...args),
+  } satisfies PageTreeRowActions));
   return stable;
 }
 
@@ -97,7 +108,7 @@ export type PageTreeRowActions = {
     onPointerCancel: () => void;
     onMouseDownCapture: (e: MouseEvent) => void;
     onClickCapture: (e: MouseEvent) => void;
-  };
+  } | undefined;
   pointerDownCapture: (e: PointerEvent) => void;
   dragStart: (e: DragEvent<HTMLDivElement>, page: Page) => void;
   dragEnd: () => void;
@@ -112,6 +123,10 @@ export type PageTreeRowActions = {
   handleDown: (e: PointerEvent<HTMLButtonElement>, id: string) => void;
   add: (page: Page) => void;
 };
+
+function treeIndent(level: number): React.CSSProperties & { "--sidebar-tree-level": number } {
+  return { "--sidebar-tree-level": level };
+}
 
 export const PageTreeRow = memo(function PageTreeRow({
   page: p,
@@ -205,12 +220,12 @@ export const PageTreeRow = memo(function PageTreeRow({
         e.preventDefault();
         actions.menu(p, e.clientX, e.clientY);
       }}
-      onPointerDown={(e) => actions.press(p).onPointerDown(e)}
-      onPointerMove={(e) => actions.press(p).onPointerMove(e)}
-      onPointerUp={() => actions.press(p).onPointerUp()}
-      onPointerCancel={() => actions.press(p).onPointerCancel()}
-      onMouseDownCapture={(e) => actions.press(p).onMouseDownCapture(e)}
-      onClickCapture={(e) => actions.press(p).onClickCapture(e)}
+      onPointerDown={(e) => actions.press(p)?.onPointerDown(e)}
+      onPointerMove={(e) => actions.press(p)?.onPointerMove(e)}
+      onPointerUp={() => actions.press(p)?.onPointerUp()}
+      onPointerCancel={() => actions.press(p)?.onPointerCancel()}
+      onMouseDownCapture={(e) => actions.press(p)?.onMouseDownCapture(e)}
+      onClickCapture={(e) => actions.press(p)?.onClickCapture(e)}
       onPointerDownCapture={actions.pointerDownCapture}
       draggable={draggable}
       onDragStart={(e) => actions.dragStart(e, p)}
@@ -220,7 +235,7 @@ export const PageTreeRow = memo(function PageTreeRow({
       onDragOver={(e) => actions.dragOver(e, p)}
       onDragLeave={(e) => actions.dragLeave(e, p)}
       onDrop={(e) => actions.drop(e, p)}
-      style={{ "--sidebar-tree-level": level } as React.CSSProperties}
+      style={treeIndent(level)}
     >
       {(children || empty) && !root ? (
         <button
@@ -320,7 +335,7 @@ export const PageTreeRow = memo(function PageTreeRow({
     <>
       {row}
       {empty && emptyOpen && (
-        <div id={`tree-empty-${p.id}`} className="tree-empty" role="status" style={{ "--sidebar-tree-level": level + 1 } as React.CSSProperties}>
+        <div id={`tree-empty-${p.id}`} className="tree-empty" role="status" style={treeIndent(level + 1)}>
           {t("Keine Seiten", "No pages")}
         </div>
       )}

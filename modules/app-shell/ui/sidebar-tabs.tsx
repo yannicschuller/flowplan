@@ -12,6 +12,7 @@
 // hides each tab (one stays) and moves the tab it was opened on; the tabs
 // are dragged into another order (with the mouse, or on touch screens held
 // first), and Alt + ← / → move the focused tab.
+import { elementOf } from "@/modules/ui/dom-target";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, Files, Rows, Square, Star } from "@phosphor-icons/react";
@@ -159,7 +160,7 @@ export function SidebarTabBar({
     clearPress();
     const touch = e.pointerType === "touch";
     const el = e.currentTarget;
-    const state = { tab, id: e.pointerId, x: e.clientX, y: e.clientY, touch, held: false, dragging: false, timer: null as ReturnType<typeof setTimeout> | null };
+    const state: NonNullable<typeof press.current> = { tab, id: e.pointerId, x: e.clientX, y: e.clientY, touch, held: false, dragging: false, timer: null };
     if (touch)
       state.timer = setTimeout(() => {
         if (press.current !== state) return;
@@ -228,10 +229,11 @@ export function SidebarTabBar({
         // neighbouring tab on phones, dragging after a hold), not the drawer.
         data-no-edge-swipe=""
         onKeyDown={(e) => {
-          const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-sidebar-tab]")?.dataset.sidebarTab as SidebarTab | undefined;
+          const key = elementOf(e.target)?.closest<HTMLElement>("[data-sidebar-tab]")?.dataset.sidebarTab;
+            const tab = tabs.find((entry) => entry === key);
           if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
             e.preventDefault();
-            const box = (e.target as HTMLElement).getBoundingClientRect();
+            const box = e.target instanceof Element ? e.target.getBoundingClientRect() : e.currentTarget.getBoundingClientRect();
             openMenu(tab ?? null, box.left + 8, box.bottom);
             return;
           }
@@ -255,10 +257,11 @@ export function SidebarTabBar({
           e.preventDefault();
           // A touch held on a tab opens the menu when let go (or drags).
           if (press.current?.touch) return;
-          const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-sidebar-tab]")?.dataset.sidebarTab as SidebarTab | undefined;
+          const key = elementOf(e.target)?.closest<HTMLElement>("[data-sidebar-tab]")?.dataset.sidebarTab;
+            const tab = tabs.find((entry) => entry === key);
           // From the keyboard the browser gives no place: below the tab.
           if (!e.clientX && !e.clientY) {
-            const box = (e.target as HTMLElement).getBoundingClientRect();
+            const box = e.target instanceof Element ? e.target.getBoundingClientRect() : e.currentTarget.getBoundingClientRect();
             openMenu(tab ?? null, box.left + 8, box.bottom);
           } else if (!menu) openMenu(tab ?? null, e.clientX, e.clientY);
         }}

@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { elementOf } from "@/modules/ui/dom-target";
 import { applyTheme, themeChoice, watchTheme } from "@/modules/appearance/theme";
 import { parseSettingsHash, redirectedSettingsHash } from "@/modules/settings-kit/settings-sections";
 import { firstRun } from "@/modules/mobile/app-shortcuts";
@@ -25,7 +27,6 @@ import { parseChatHash } from "@/modules/chat/chat-client";
 import { parseMeetingHash, parseMeetingJoinHash } from "@/modules/calls/meeting-rules";
 import { CATALOG_LOCALE } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
-import type { Screen } from "../screen";
 import { openQuickCapture } from "../open-quick-capture";
 import { isTyping, inKeyWidget } from "../shortcuts/key-targets";
 import type { PageDataState } from "../shell-data/use-page-data";
@@ -259,7 +260,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
         // instance's part of the settings now: replaced, no new step.
         const moved = redirectedSettingsHash(fragment);
         if (moved && fragment.startsWith("admin")) window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}${moved}`);
-        const base = (parseSettingsHash(fragment) ? "settings" : fragment.split("/")[0]) as Screen;
+        const base = z.enum(["collection", "home", "inbox", "tasks", "graph", "trash", "media", "settings", "tags", "study"]).parse(parseSettingsHash(fragment) ? "settings" : fragment.split("/")[0]);
         if (base === "collection") setCollectionId(fragment.split("/")[1]);
         if (screenRef.current !== base) {
           screenRef.current = base;
@@ -339,7 +340,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
       const mac = isMacPlatform(),
         keymap = activeKeymap();
       const digitAllowed = () =>
-        !(editorDigit(e, mac) && (e.target as Element | null)?.closest?.('[contenteditable="true"]')) &&
+        !(editorDigit(e, mac) && elementOf(e.target)?.closest('[contenteditable="true"]')) &&
         !document.querySelector('[role="dialog"][aria-modal="true"]') &&
         !ownDigitShortcut(e, keymap, mac);
       const nth = e.defaultPrevented ? null : familyShortcut(e, "workspaces", mac, keymap);
@@ -433,7 +434,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
     window.history.replaceState(null, "", location.pathname + location.hash);
     const applyTemplate = async () => {
       const space = boot.spaces.find((s) =>
-        ["owner", "editor"].includes((s as { role?: string }).role || "editor"),
+        ["owner", "editor"].includes(("role" in s && z.string().safeParse(s.role).data) || "editor"),
       );
       // The "New page" dialog with the template chosen: the name first,
       // the template's as a start (#213).

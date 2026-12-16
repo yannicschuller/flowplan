@@ -12,6 +12,7 @@
 // edge – "back" in Safari, the person's choice in the iOS app – decides
 // modules/app-shell/edge-swipe.ts; where back owns it, the swipe that opens starts a
 // little further in, where back never begins.
+import { elementOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import "@/modules/app-shell/ui/drawer-swipe.css";
 import { useEffectEvent } from "react";
@@ -45,9 +46,8 @@ export function useDrawerSwipe(
     // From where a swipe to the right opens (modules/app-shell/edge-swipe.ts; the app's
     // back swipe is on only while there is a step back, modules/settings-kit/app-back.ts).
     const from = () => {
-      const nav = (
-        window as { FlowplanNavigation?: { canGoBack?: () => boolean } }
-      ).FlowplanNavigation;
+      const host: Window & { FlowplanNavigation?: { canGoBack?: () => boolean } } = window;
+      const nav = host.FlowplanNavigation;
       return openFrom({
         ios,
         inApp,
@@ -111,7 +111,7 @@ export function useDrawerSwipe(
       dragging = false;
       if (e.touches.length !== 1) return;
       const touch = e.touches[0];
-      const target = e.target as Element | null;
+      const target = elementOf(e.target);
       if (target?.closest(IGNORE)) return;
       const open = drawerOpen();
       if (!open && !applies()) return;
@@ -139,20 +139,22 @@ export function useDrawerSwipe(
       // it leaves the document (a re-rendered block handle), and then never
       // reach the document – the drawer would stay where it was.
       unlisten?.();
-      const el = e.target as EventTarget;
-      el.addEventListener("touchmove", move as EventListener, {
+      const el = e.target;
+      if (!el) return;
+      el.addEventListener("touchmove", move, {
         passive: false,
       });
-      el.addEventListener("touchend", up as EventListener);
-      el.addEventListener("touchcancel", up as EventListener);
+      el.addEventListener("touchend", up);
+      el.addEventListener("touchcancel", up);
       unlisten = () => {
-        el.removeEventListener("touchmove", move as EventListener);
-        el.removeEventListener("touchend", up as EventListener);
-        el.removeEventListener("touchcancel", up as EventListener);
+        el.removeEventListener("touchmove", move);
+        el.removeEventListener("touchend", up);
+        el.removeEventListener("touchcancel", up);
         unlisten = null;
       };
     };
-    const move = (e: TouchEvent) => {
+    const move = (e: Event) => {
+      if (!(e instanceof TouchEvent)) return;
       if (!start) return;
       const touch = e.touches[0];
       const dx = touch.clientX - start.x,
@@ -188,7 +190,8 @@ export function useDrawerSwipe(
         : Math.min(1, Math.max(0, dx) / width);
       place(shown);
     };
-    const up = (e?: TouchEvent) => {
+    const up = (e?: Event) => {
+      if (e && !(e instanceof TouchEvent)) return;
       if (!start) return;
       const was = start;
       start = null;
@@ -234,7 +237,7 @@ export function useDrawerSwipe(
     // of it (a block handle in the document would otherwise drag along).
     const pointerDown = (e: PointerEvent) => {
       if (e.pointerType === "touch" && e.isPrimary)
-        pointer = { id: e.pointerId, target: e.target as Element | null };
+        pointer = { id: e.pointerId, target: elementOf(e.target) };
     };
     const swallow = (e: PointerEvent) => {
       if (dragging && e.pointerType === "touch") e.stopImmediatePropagation();

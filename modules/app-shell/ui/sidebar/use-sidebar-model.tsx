@@ -1,3 +1,4 @@
+import { elementOf } from "@/modules/ui/dom-target";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { parsePageLocation, notificationUrl } from "@/modules/ui/page-location";
 import { Tag as TagIcon, type Icon, Images, Cards, Trash, GearSix, ShieldCheck, Scales, Sun, Moon, SquaresFour, Graph, Gift, Question, Info as InfoIcon } from "@phosphor-icons/react";
@@ -203,7 +204,7 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   const stackedPress = {
     ...stackedPressAll,
     onPointerDown: (e: React.PointerEvent) => {
-      if ((e.target as HTMLElement).closest(".nav-section-title")) stackedPressAll.onPointerDown(e);
+      if (elementOf(e.target)?.closest(".nav-section-title")) stackedPressAll.onPointerDown(e);
     },
   };
   const hasFavorites = favorites.length > 0 || todayFavorites.length > 0 || !!boot.favoriteRows?.length;

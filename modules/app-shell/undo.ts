@@ -130,7 +130,7 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
     // The tasks of a document moved into a database (#420): the task lists
     // back into the document, the new records into the trash – one step.
     case "page.tasksToDatabase": {
-      const done = result as { databaseId?: unknown; rowIds?: unknown; restore?: unknown } | undefined;
+      const done = z.object({ databaseId: z.unknown().optional(), rowIds: z.unknown().optional(), restore: z.unknown().optional() }).safeParse(result).data;
       const databaseId = str(done?.databaseId);
       const rowIds = Array.isArray(done?.rowIds) ? done.rowIds.filter((x): x is string => typeof x === "string") : [];
       if (!pageId || !databaseId || !rowIds.length) return null;
@@ -154,7 +154,7 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
     }
     case "rows.bulk": {
       const ids = (Array.isArray(b.rows) ? b.rows : [])
-        .map((r) => str((r as { id?: unknown })?.id))
+        .map((r) => str(((z.object({ id: z.unknown().optional() }).safeParse(r).data ?? {}))?.id))
         .filter((x): x is string => !!x);
       if (!pageId || !ids.length) return null;
       if (b.operation === "delete")
@@ -204,7 +204,7 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
             action: "row.update",
             pageId,
             rowId,
-            version: versionAfter(now, pageId, rowId, row.version, b.cells as Record<string, unknown>),
+            version: versionAfter(now, pageId, rowId, row.version, changed),
             cells: Object.fromEntries(cleared.map(([fieldId]) => [fieldId, row.cells[fieldId]])),
           },
         ],
@@ -246,7 +246,7 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
     // a page made of it with "page.toRecord" (the reverse of record.toPage).
     // A new title or text stays; its old state is a version of the record.
     case "inbox.apply": {
-      const done = (result || {}) as { kind?: unknown; pageId?: unknown; rowId?: unknown; inboxId?: unknown };
+      const done = (z.object({ kind: z.unknown().optional(), pageId: z.unknown().optional(), rowId: z.unknown().optional(), inboxId: z.unknown().optional() }).safeParse((result || {})).data ?? {});
       const inbox = str(done.inboxId),
         moved = str(done.pageId);
       if (!inbox || !moved) return null;
@@ -265,7 +265,7 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
     case "row.move": {
       // A record dragged into another column or group.
       const rowId = str(b.rowId);
-      const group = b.group as { from?: string; to?: string } | undefined;
+      const group = z.object({ from: z.string().optional(), to: z.string().optional() }).safeParse(b.group).data;
       if (!pageId || !rowId || !data?.rows || !group || group.from === group.to) return null;
       const row = data.rows.find((r) => r.id === rowId);
       if (!row) return null;
@@ -294,7 +294,7 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
       // A property removed: the definition comes back (the records kept
       // their values).
       if (!pageId || !data?.database || !Array.isArray(b.fields) || b.relation) return null;
-      const kept = new Set((b.fields as { id: string }[]).map((f) => f.id));
+      const kept = new Set((z.array(z.object({ id: z.string() })).parse(b.fields)).map((f) => f.id));
       const removed = data.database.fields.filter((f) => !kept.has(f.id));
       if (!removed.length) return null;
       const { fields, views } = data.database;
@@ -315,12 +315,12 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
       };
     }
     case "row.schedule":
-      if ((b.change as { operation?: unknown } | undefined)?.operation === "clear") return unschedulePlan(b, data);
+      if ((z.object({ operation: z.unknown().optional() }).safeParse(b.change).data)?.operation === "clear") return unschedulePlan(b, data);
     // falls through
     case "timeline.cascade": {
       // Records moved along in a timeline (#395): one undo puts every
       // moved record back, the one dragged included.
-      const moved = Number((result as { moved?: unknown } | undefined)?.moved) || 0;
+      const moved = Number((z.object({ moved: z.unknown().optional() }).safeParse(result).data)?.moved) || 0;
       // A conflict resolved by its button counts the record it moved.
       const count = moved + (b.action === "row.schedule" && b.resolve === true ? 1 : 0);
       const viewId = str(b.viewId);
@@ -352,7 +352,7 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
       const viewId = str(b.viewId),
         from = str(b.from),
         to = str(b.to);
-      if (!pageId || !viewId || !from || !to || !(result as { removed?: unknown } | undefined)?.removed) return null;
+      if (!pageId || !viewId || !from || !to || !(z.object({ removed: z.unknown().optional() }).safeParse(result).data)?.removed) return null;
       return {
         message: tr("Abhängigkeit entfernt", "Dependency removed"),
         commands: (now) => [

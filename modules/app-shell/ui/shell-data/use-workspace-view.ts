@@ -193,7 +193,7 @@ export function useWorkspaceView({ core, dialogs, env, pageView, places }: { cor
   useWindowListener("flowplan:pages-changed", refreshInBackground);
   // The person picked another AI model (#538, modules/ai/ui/ai-model-choice.tsx).
   useWindowListener("flowplan:ai-changed", refreshInBackground);
-  const encryptedSpaces = useMemo(() => new Set(boot.spaces.filter((sp) => (sp as { encrypted?: number }).encrypted).map((sp) => sp.id)), [boot.spaces]);
+  const encryptedSpaces = useMemo(() => new Set(boot.spaces.filter((sp) => sp.encrypted).map((sp) => sp.id)), [boot.spaces]);
   return { titledPages, recordView, setRecordView, recordFull, e2eeState, browserTabTitle, librarySpace, hasLibrary, manageableSpaces, writableSpaces, pageLibrary, boardFull, compactHead, activePages, databaseLabels, treeIndex, recordItems, editable, sourceOpen, blockRoom, canCreate, writesIn, favorites, todayFavorites, todayJournal, shareSpace, encryptedSpaces };
 }
 export type WorkspaceView = ReturnType<typeof useWorkspaceView>;

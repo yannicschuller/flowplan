@@ -11,6 +11,7 @@
 // Only the active tab of a frame is mounted: switching tabs in the main
 // frame is a navigation of the main view (the address is replaced), the
 // other frames show their active tab's page (modules/app-shell/ui/split-pane.tsx).
+import { elementOf } from "@/modules/ui/dom-target";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { Fragment, useCallback, useEffectEvent, useRef, useState } from "react";
@@ -167,7 +168,7 @@ export function boxVars(r: Rect, gap = 4): React.CSSProperties {
     "--frame-right": edge(1 - r.x - r.w, r.x + r.w < 1 - 1e-6),
     "--frame-bottom": edge(1 - r.y - r.h, r.y + r.h < 1 - 1e-6),
     "--frame-share": Math.round(r.h * 1000) / 1000,
-  } as React.CSSProperties;
+  } ;
 }
 
 // The place an in-app link leads to (page links, records, screens), or null.
@@ -349,7 +350,7 @@ export function useFrameTabs({
   // says where there is one.
   useSubscription(() => {
     if (!enabled) return () => {};
-    const nav = (window as { navigation?: EventTarget & { currentEntry?: { index: number } | null } }).navigation;
+    const nav = (window).navigation;
     // The last navigation and where it went: a replaceState() is one too,
     // without a hashchange – its type must not stick to the next change.
     let change: { how: Change; url: string } | null = null;
@@ -410,7 +411,7 @@ export function useFrameTabs({
 
   // The frame worked in: where the pointer or the focus went last.
   const mark = (e: Event) => {
-    const frame = frameOfElement(e.target as Element | null);
+    const frame = frameOfElement(elementOf(e.target));
     const l = ref.current;
     if (frame === null || !l || l.focused === frame || !l.frames[frame]) return;
     commit(focus(l, frame), { address: false });
@@ -453,8 +454,8 @@ export function useFrameTabs({
   );
 
   // Requests of links, the page tree and the search (modules/settings-kit/open-place.ts).
-  const request = (e: Event) => {
-    const { place, mode, origin } = (e as CustomEvent<OpenRequest>).detail;
+  const request = (e: CustomEvent<OpenRequest>) => {
+    const { place, mode, origin } = e.detail;
     if (openPlace(place, mode, origin ? frameOfElement(origin) : null)) e.preventDefault();
   };
   // In-app links everywhere: ⌘/Ctrl-click and the middle button open a
@@ -462,7 +463,7 @@ export function useFrameTabs({
   // stays there. Links of the editors are answered before (link-preview).
   const click = (e: MouseEvent) => {
     if (e.defaultPrevented || (e.button !== 0 && e.button !== 1)) return;
-    const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+    const anchor = elementOf(e.target)?.closest<HTMLAnchorElement>("a[href]");
     if (!anchor || (anchor.target === "_blank" && e.button === 0 && !(e.metaKey || e.ctrlKey))) return;
     if (anchor.closest(".link-preview") || (e.button === 0 && anchor.closest('[contenteditable="true"]'))) return;
     const place = linkPlace(anchor);
@@ -474,7 +475,7 @@ export function useFrameTabs({
     if (openPlace(place, mode, frame)) e.preventDefault();
   };
   const middleDown = (e: MouseEvent) => {
-    if (e.button === 1 && (e.target as Element | null)?.closest?.("a[href], [data-open-place]")) e.preventDefault();
+    if (e.button === 1 && elementOf(e.target)?.closest("a[href], [data-open-place]")) e.preventDefault();
   };
   useEventListener(enabled ? globalThis.window : null, OPEN_PLACE_EVENT, request);
   useEventListener(frameDocument, "click", click, true);
@@ -944,7 +945,7 @@ export function TabBar({
               }
             }}
             onPointerDown={(e) => {
-              if (e.button !== 0 || (e.target as Element).closest(".frame-tab-close")) return;
+              if (e.button !== 0 || elementOf(e.target)?.closest(".frame-tab-close")) return;
               pressed.current = { id: tab.id, x: e.clientX, y: e.clientY, pointer: e.pointerId, dragging: false };
             }}
             onPointerMove={(e) => {
@@ -1216,7 +1217,10 @@ export function TabBar({
                   </Dropdown.SubTrigger>
                   <Dropdown.Portal>
                     <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
-                      <Dropdown.RadioGroup value={group.color} onValueChange={(color) => tabs.updateGroup(index, group.id, { color: color as GroupColor })}>
+                      <Dropdown.RadioGroup value={group.color} onValueChange={(value) => {
+                        const color = GROUP_COLORS.find((entry) => entry === value);
+                        if (color) tabs.updateGroup(index, group.id, { color });
+                      }}>
                         {GROUP_COLORS.map((color) => (
                           <Dropdown.RadioItem key={color} value={color} className="dropdown-item">
                             <span className={`option-swatch opt-${color}`} aria-hidden="true" />
@@ -1287,4 +1291,10 @@ export function FrameDrop({ tabs }: { tabs: FrameTabs }) {
       </div>
     </div>
   );
+}
+
+declare global {
+  interface WindowEventMap {
+    [OPEN_PLACE_EVENT]: CustomEvent<OpenRequest>;
+  }
 }

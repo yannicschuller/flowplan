@@ -10,6 +10,7 @@
 // selection). The app learns whether the edge goes forward now
 // (FlowplanApp.forwardState): on Android it then keeps a strip of the right
 // edge from the system's back gesture.
+import { elementOf } from "@/modules/ui/dom-target";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { atRightEdge, CHEVRON, FORWARD_EDGE, forwardCommits, forwardSwipeOn, forwardTravel } from "@/modules/ui/forward-swipe";
@@ -105,7 +106,7 @@ export function useForwardSwipe(drawerOpen: boolean) {
       const touch = e.touches[0];
       if (!atRightEdge(touch.clientX, window.innerWidth)) return;
       if (!forwardSwipeOn(env())) return;
-      const target = e.target as Element | null;
+      const target = elementOf(e.target);
       if (target?.closest(FORWARD_IGNORE)) return;
       // A table (board, timeline …) that scrolls on to the right scrolls –
       // also when the finger starts in the margin beside it.
@@ -121,18 +122,20 @@ export function useForwardSwipe(drawerOpen: boolean) {
       armed = false;
       // On the touch's own target, as the drawer's swipe does.
       unlisten?.();
-      const el = e.target as EventTarget;
-      el.addEventListener("touchmove", move as EventListener, { passive: false });
-      el.addEventListener("touchend", up as EventListener);
-      el.addEventListener("touchcancel", cancel as EventListener);
+      const el = e.target;
+      if (!el) return;
+      el.addEventListener("touchmove", move, { passive: false });
+      el.addEventListener("touchend", up);
+      el.addEventListener("touchcancel", cancel);
       unlisten = () => {
-        el.removeEventListener("touchmove", move as EventListener);
-        el.removeEventListener("touchend", up as EventListener);
-        el.removeEventListener("touchcancel", cancel as EventListener);
+        el.removeEventListener("touchmove", move);
+        el.removeEventListener("touchend", up);
+        el.removeEventListener("touchcancel", cancel);
         unlisten = null;
       };
     };
-    const move = (e: TouchEvent) => {
+    const move = (e: Event) => {
+      if (!(e instanceof TouchEvent)) return;
       if (!start) return;
       const touch = e.touches[0];
       const dx = touch.clientX - start.x,
@@ -155,7 +158,8 @@ export function useForwardSwipe(drawerOpen: boolean) {
       last = { x: touch.clientX, t: now };
       place(-dx);
     };
-    const finish = (commit: boolean, e?: TouchEvent) => {
+    const finish = (commit: boolean, e?: Event) => {
+      if (e && !(e instanceof TouchEvent)) return;
       if (!start) return;
       const was = start;
       start = null;
@@ -168,8 +172,8 @@ export function useForwardSwipe(drawerOpen: boolean) {
       hide();
       if (go) goForward();
     };
-    const up = (e?: TouchEvent) => finish(true, e);
-    const cancel = (e?: TouchEvent) => finish(false, e);
+    const up = (e?: Event) => finish(true, e);
+    const cancel = (e?: Event) => finish(false, e);
     document.addEventListener("touchstart", down, { passive: true });
     return () => {
       unHistory();

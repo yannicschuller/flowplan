@@ -3,6 +3,10 @@
 // of the open page, used as layers by modules/app-shell/ui/workspace-app.tsx (see
 // modules/tasks/optimistic.ts). Only commands whose result is known in advance get
 // one; everything else waits for the server as before.
+import { coverSchema, iconSizeSchema, pageIconSchema } from "@/modules/ui/page-appearance";
+import { recordLayoutSchema } from "@/modules/shared/record-layout-schema";
+import { view as databaseView } from "@/modules/databases/database-schema";
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { util, z } from "zod";
 import { storedObject } from "@/modules/shared/stored-object";
 import { cellText } from "@/modules/shared/cell-text";
@@ -12,6 +16,12 @@ import { orderedGroupRows, orderedRowIds } from "@/modules/database-model/row-or
 import { orderWorkspaces } from "@/modules/workspaces/workspace-order";
 import type { Bootstrap, Comment, Database, Page, Reaction, Row, View } from "@/modules/shared/types";
 
+const pageFlag = z.union([z.boolean(), z.literal([0, 1])]).transform(Number).optional();
+const pageUpdate = z.object({
+  title: z.string().optional(), icon: pageIconSchema.optional(), cover: coverSchema.optional(),
+  cover_position: z.number().optional(), locked: pageFlag, full_width: pageFlag, caption_numbers: pageFlag,
+  font: z.enum(["sans", "serif", "mono"]).optional(), icon_size: iconSizeSchema.optional(),
+});
 export type Command = Record<string, unknown>;
 // The parts of a page's data the layers change.
 export type PageLike = {
@@ -240,11 +250,8 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
       };
     }
     case "page.update": {
-      const given = storedObject.safeParse(b.patch).data;
-      if (!pageId || !given) return null;
-      const patch = Object.fromEntries(
-        Object.entries(given).map(([k, v]) => [k, v === true || v === false ? Number(v) : v]),
-      ) as Partial<Page>;
+      const patch = pageUpdate.safeParse(b.patch).data;
+      if (!pageId || !patch) return null;
       const title = str(patch.title);
       if (title !== undefined && !title.trim()) return null;
       return {
@@ -447,7 +454,7 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
                   {
                     id: rowId,
                     page_id: pageId,
-                    cells: withDefaults(data.database?.fields || [], { ...filterCells, ...(given as Record<string, unknown>) }, {
+                    cells: withDefaults(data.database?.fields || [], { ...filterCells, ...(given) }, {
                       creator: ctx.userId,
                       now: now.getTime(),
                       timeZone: str(b.timeZone),
@@ -467,7 +474,7 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
     }
     case "rows.bulk": {
       const ids = new Set(
-        (Array.isArray(b.rows) ? b.rows : []).map((r) => str((r as { id?: unknown })?.id)).filter((x): x is string => !!x),
+        (Array.isArray(b.rows) ? b.rows : []).map((r) => str(storedObject.safeParse(r).data?.id)).filter((x): x is string => !!x),
       );
       if (!pageId || !ids.size) return null;
       if (b.operation === "delete") return { page: onPage((data) => ({ ...data, rows: data.rows?.filter((r) => !ids.has(r.id)) })) };
@@ -484,8 +491,9 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
       if (!pageId || !Array.isArray(b.fields) || !Array.isArray(b.views)) return null;
       // Relations to other databases change those too: left to the server.
       if (b.relation) return null;
-      const fields = b.fields as Database["fields"],
-        views = b.views as Database["views"];
+      const fields = storedFieldsSchema.safeParse(b.fields).data;
+      const views = z.array(databaseView).safeParse(b.views).data;
+      if (!fields || !views) return null;
       return {
         page: onPage((data) => (data.database ? { ...data, database: { ...data.database, fields, views } } : data)),
       };
@@ -493,12 +501,12 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
     case "database.recordLayout": {
       // The record page's layout and property order (#305) at once; the
       // server's answer (unknown properties dropped) replaces it.
-      const layout = storedObject.safeParse(b.layout).data;
+      const layout = recordLayoutSchema.safeParse(b.layout).data;
       if (!pageId || !layout) return null;
       return {
         page: onPage((data) =>
           data.database
-            ? { ...data, database: { ...data.database, recordLayout: layout as Database["recordLayout"] } }
+            ? { ...data, database: { ...data.database, recordLayout: layout } }
             : data,
         ),
       };

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { useRef, useMemo, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { Page, Bootstrap } from "@/modules/shared/types";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -160,7 +161,7 @@ export function usePageSelection({ treeIndex, setSelectedPages, lastSelected, bo
         ...(await Promise.all(
           leaving.slice(i, i + 8).map((pageId) =>
             api<{ foreign: ForeignMeta[] }>("/api/command", { action: "page.moveCheck", workspaceId: boot.workspace.id, pageId, spaceId: target }).catch(
-              () => ({ foreign: [] as ForeignMeta[] }),
+              () => ({ foreign: [] }),
             ),
           ),
         )),
@@ -250,13 +251,13 @@ export function usePageSelection({ treeIndex, setSelectedPages, lastSelected, bo
       });
       if (result && operation === "archive") {
         // Archived pages leave the tree (#806): the selection goes with them.
-        const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
+        const { count = 0, skipped = 0 } = (z.object({ count: z.number().optional(), skipped: z.number().optional() }).safeParse(result).data ?? {});
         clearSelection();
         const done = t(`${pagesLabel(count)} archiviert.`, `${pagesLabel(count)} archived.`);
         notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} ohne Bearbeitungsrechte übersprungen.`, `${pagesLabel(skipped)} without edit rights skipped.`)}` : done);
       } else if (result && ["lock", "unlock", "favorite", "unfavorite"].includes(operation)) {
         // The selection stays: another action for the same pages may follow.
-        const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
+        const { count = 0, skipped = 0 } = (z.object({ count: z.number().optional(), skipped: z.number().optional() }).safeParse(result).data ?? {});
         const done =
           operation === "lock"
             ? t(`${pagesLabel(count)} gesperrt.`, `${pagesLabel(count)} locked.`)

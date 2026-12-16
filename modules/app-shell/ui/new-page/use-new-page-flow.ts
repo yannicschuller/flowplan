@@ -1,5 +1,5 @@
 import { offlineTemplate } from "@/modules/offline/offline-create";
-import type { PageKind } from "@/modules/shared/types";
+import { z } from "zod";
 import { needsConnection } from "@/modules/ui/ui/ui";
 import type { MetaPlan } from "@/modules/document-model/meta-scope";
 import { catalogNow, CATALOG_LOCALE } from "../lazy-views";
@@ -75,7 +75,7 @@ export function useNewPageFlow({ core, newPageDraft }: { core: PageDataState; ne
     }
     setStarterTemplate("starter" in template ? template.starter : null);
     setSavedTemplate("saved" in template ? { id: template.saved, name: template.name, meta: template.meta, metaSpace: sid } : null);
-    setNewKind(template.kind as PageKind);
+    setNewKind(z.enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"]).parse(template.kind));
     setSpaceId(sid);
     setParent(parentId);
     setCreate(true);

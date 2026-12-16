@@ -15,7 +15,7 @@ import { localDay } from "@/modules/journal/ui/journal-view";
 import { JournalTreeItem, monthLabel } from "@/modules/journal/ui/journal-nav";
 import { childSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/modules/workspaces/subspace-tree";
 import { RecordTreeItem } from "../record-tree-item";
-import { PageTreeRow, treeHaptic, useStableActions, type PageTreeRowActions } from "../page-tree-row";
+import { PageTreeRow, treeHaptic, useStableActions } from "../page-tree-row";
 import { hasListedChildren } from "@/modules/app-shell/document-list";
 import { allDaysKey, DEFAULT_SIDEBAR_MODE, isFolderKey, journalSidebar, shownTreeIds, todayKey, type SidebarEntry } from "@/modules/shared/journal-nav";
 import { carriesFiles } from "@/modules/files/file-page-uploads";
@@ -66,7 +66,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
   const { activePages, canCreate, manageableSpaces, recordFull, recordItems, recordView, treeIndex, writesIn } = view;
   // What a page's row in the tree does (modules/app-shell/ui/page-tree-row.tsx): one
   // stable object, so the memoized rows skip the workspace's renders.
-  const treeRowActions = useStableActions<PageTreeRowActions>({
+  const treeRowActions = useStableActions({
     focus: (id) => setTreeFocus(id),
     key: (e, p, children, closed, parentTree, root) => treeKey(e, p, children, closed, parentTree, root),
     menu: (page, x, y, focusBack) => setPageMenu({ page, x, y, focusBack }),
@@ -84,7 +84,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
       // On phones a held row opens its menu and pages move by the handle
       // alone: the browser's own drag of the row (iOS lifts it after a long
       // press) would mark rows it never unmarks (#618).
-      if ((e.target as HTMLElement).closest(".nav-drag") || (phone && rowPressedByTouchRef.current)) {
+      if (e.target instanceof Element && e.target.closest(".nav-drag") || (phone && rowPressedByTouchRef.current)) {
         e.preventDefault();
         return;
       }
@@ -138,7 +138,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
       // passes onto a button of the row: still over the row, it stays marked.
       const box = e.currentTarget.getBoundingClientRect(),
         over = e.clientX > box.left && e.clientX < box.right && e.clientY > box.top && e.clientY < box.bottom;
-      if (!over && !e.currentTarget.contains(e.relatedTarget as Node)) {
+      if (!over && !(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) {
         // Only this row's mark: the next row may hold it already.
         setTreeDrop((current) => (current?.id === p.id ? null : current));
         setFileDrop((d) => (d === `p:${p.id}` ? null : d));
@@ -227,7 +227,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
       order = items.map((el) => el.dataset.pageId!);
     if (sameRelativeOrder(move.order, order) && order.length === move.order.length) return;
     treeMoveRef.current = null;
-    flipList(root, items, (el) => (el as HTMLElement).dataset.pageId, move.at, { duration: 220 });
+    flipList(root, items, (el) => el.getAttribute("data-page-id") ?? undefined, move.at, { duration: 220 });
   }, [treeItems, treeLayout, treeMoveRef, treeRoot]);
   // The pages of a level of the tree, in order.
   const treeLevel = (parentId: string | null, sid: string) =>
@@ -400,7 +400,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
                   ...pressOpen(menuAt),
                   draggable: reorderable && !coarsePointer,
                   onDragStart: (e) => {
-                    if (!reorderable || (e.target as HTMLElement).closest(".tree-toggle, .subspace-more")) {
+                    if (!reorderable || e.target instanceof Element && e.target.closest(".tree-toggle, .subspace-more")) {
                       e.preventDefault();
                       return;
                     }
@@ -426,7 +426,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
                     if (subspaceDrop?.id !== sub.id || subspaceDrop.placement !== placement) setSubspaceDrop({ id: sub.id, placement });
                   },
                   onDragLeave: (e) => {
-                    if (!e.currentTarget.contains(e.relatedTarget as Node)) setSubspaceDrop((d) => (d?.id === sub.id ? null : d));
+                    if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setSubspaceDrop((d) => (d?.id === sub.id ? null : d));
                   },
                   onDrop: (e) => {
                     const source = subspaceDragSource.current;
@@ -462,7 +462,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
           })}
         {/* Only once, at the end of a space: deeper sub-spaces are added
             from a sub-space's overview ("Unterbereich hinzufügen" there). */}
-        {level === 0 && writesIn(parentId) && !filterMatches && depth < SUBSPACE_DEPTH && !(boot.spaces.find((sp) => sp.id === parentId) as { encrypted?: number } | undefined)?.encrypted && (
+        {level === 0 && writesIn(parentId) && !filterMatches && depth < SUBSPACE_DEPTH && !boot.spaces.find((sp) => sp.id === parentId)?.encrypted && (
           <button type="button" role="treeitem" aria-selected={false} className="page-nav add-subspace" onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}>
             <span className="tree-toggle" aria-hidden="true" />
             <Plus size={15} aria-hidden />
@@ -480,7 +480,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     const close = () => setSubspaceMenu(null);
     const order = childSpaces(boot.spaces, parentId).map((s) => s.id);
     const chain = [sub, ...spaceAncestors(boot.spaces, sub)];
-    const encrypted = chain.some((s) => (s as { encrypted?: number }).encrypted);
+    const encrypted = chain.some((s) => s.encrypted);
     const manage = manageableSpaces.has(sub.id);
     const item = { kind: "space" as const, id: sub.id };
     return (
@@ -678,7 +678,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
           setRecordDrop(key);
         }}
         onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node)) setRecordDrop(null);
+          if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setRecordDrop(null);
         }}
         onDrop={(e) => {
           if (e.dataTransfer.types.includes("application/x-flowplan-space")) return;

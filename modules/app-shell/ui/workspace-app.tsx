@@ -1,4 +1,8 @@
 "use client";
+declare global {
+  interface Window { __flowplanWorkspaceRenders?: number }
+}
+
 import { WorkspaceQueryScope } from "@/modules/ui/ui/query-boundary";
 import { InstanceBanners } from "@/modules/admin/ui/instance-banners";
 import { MaintenanceBanner } from "@/modules/admin/ui/maintenance-banner";
@@ -101,7 +105,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   // quick search opens and filters without it (#610).
   const countWorkspaceRender = (node: HTMLDivElement | null) => {
     if (!node) return;
-    (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders = ((window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? 0) + 1;
+    window.__flowplanWorkspaceRenders = (window.__flowplanWorkspaceRenders ?? 0) + 1;
   };
   const core = usePageData({ env, props });
   const { setBoot, pageId, screen, missingPage, signedOut, busy, refreshRef, offlineQueue, boot, data, currentWorkspace, screenRef, notify, notifyError, readHtml, refresh, refreshInBackground, dataRef, missingRef, bootRef, busyRef, undoRef, act, visitedPage, setVisitedPage } = core;
@@ -271,7 +275,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
               ...(!!sidebarWidth && { "--sidebar-width": `${sidebarWidth}px` }),
               ...(!!askWidth && { "--ask-width": `${askWidth}px` }),
               ...(!!overlayWidth && { "--overlay-width": `${overlayWidth}px` }),
-            } as React.CSSProperties)
+            } )
           : undefined
       }
       inert={switching || !!presenting}

@@ -288,14 +288,15 @@ export function parseTree(value: z.JSONType | undefined, n: number): SplitTree |
     const { direction, sizes, children } = stored;
     if ((direction !== "row" && direction !== "column") || !Array.isArray(children) || !Array.isArray(sizes)) return null;
     if (!children.length || children.length !== sizes.length || children.length > n) return null;
-    if (!sizes.every((s) => z.number().positive().safeParse(s).success)) return null;
+    const sharesInput = z.array(z.number().positive()).safeParse(sizes);
+    if (!sharesInput.success) return null;
     const kids: SplitTree[] = [];
     for (const child of children) {
       const kid = visit(child, depth + 1);
       if (kid === null) return null;
       kids.push(kid);
     }
-    const shares = normalised(sizes as number[]).map((s) => Math.max(MIN_STORED, s));
+    const shares = normalised(sharesInput.data).map((s) => Math.max(MIN_STORED, s));
     return node(direction, kids, normalised(shares));
   };
   const tree = visit(value, 0);

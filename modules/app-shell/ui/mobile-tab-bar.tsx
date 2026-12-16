@@ -3,6 +3,7 @@
 // New, Inbox and Menu (the drawer with the full page tree). It steps aside
 // while the on-screen keyboard is open, so the formatting toolbar that docks
 // at the bottom of a document never shares the space with it.
+import { htmlElementOf, inputElementOf } from "@/modules/ui/dom-target";
 import { Bell, House, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
 import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
@@ -17,10 +18,11 @@ import { keyboardMoved, scrollPane, setKeyboardMeasure } from "@/modules/ui/ui/k
 const TEXT_INPUT = /^(text|search|email|url|tel|password|number|date|datetime-local|month|time|week)$/;
 // Whether a text field has the focus (the on-screen keyboard is up for it).
 export function typing() {
-  const el = document.activeElement as HTMLElement | null;
+  const el = htmlElementOf(document.activeElement);
   if (!el) return false;
   if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
-  return el.tagName === "INPUT" && TEXT_INPUT.test((el as HTMLInputElement).type || "text");
+  const input = inputElementOf(el);
+  return !!input && TEXT_INPUT.test(input.type || "text");
 }
 
 // The tallest viewport seen at the current width (kept across remounts, so a
@@ -70,8 +72,8 @@ function watchKeyboard() {
     shellViewportApplies({
       userAgent: navigator.userAgent,
       maxTouchPoints: navigator.maxTouchPoints || 0,
-      app: isMobileApp(window as { FlowplanApp?: unknown }, navigator.userAgent),
-      standalone: window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true,
+      app: isMobileApp(window, navigator.userAgent),
+      standalone: window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true,
     });
   let shell: number | null = null;
   const measure = () => {

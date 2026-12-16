@@ -108,7 +108,7 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
       showNotice(offlineNoteText());
       return null;
     }
-    const encrypted = !!(boot.spaces.find((s) => s.id === sid) as { encrypt_titles?: number } | undefined)?.encrypt_titles;
+    const encrypted = !!(boot.spaces.find((s) => s.id === sid))?.encrypt_titles;
     if (encrypted && !e2eeState.unlocked) {
       setE2eeDialog("unlock");
       return null;
@@ -138,7 +138,7 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
         (deviceOffline() ? undefined : (await api<{ page: Page }>(`/api/pages/${hostId}`)).page);
       if (!host) throw new Error(t("Die Seite wurde nicht gefunden.", "The page was not found."));
       const title = t("Ohne Titel", "Untitled");
-      const space = boot.spaces.find((s) => s.id === host.space_id) as { encrypted?: number; encrypt_titles?: number } | undefined;
+      const space = boot.spaces.find((s) => s.id === host.space_id);
       if (deviceOffline() || isPendingPage(host.id)) {
         if (rowId || space?.encrypted || space?.encrypt_titles) {
           showNotice(offlineNoteText());

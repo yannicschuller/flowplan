@@ -167,7 +167,7 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
       {importWizard && (
         <ImportWizard
           workspace={{ id: boot.workspace.id, name: boot.workspace.name }}
-          spaces={liveSpaces.filter((sp) => !(sp as { encrypted?: number }).encrypted && !(sp as { encrypt_titles?: number }).encrypt_titles)}
+          spaces={liveSpaces.filter((sp) => !sp.encrypted && !sp.encrypt_titles)}
           pages={boot.pages}
           spaceId={currentSpaceId}
           canWrite={boot.workspace.role !== "viewer"}
@@ -424,7 +424,7 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
       <FilePageUploadDialog
         open={fileUploadDialog}
         onClose={() => setFileUploadDialog(false)}
-        spaces={liveSpaces.filter((sp) => !(sp as { encrypted?: number }).encrypted && !(sp as { encrypt_titles?: number }).encrypt_titles)}
+        spaces={liveSpaces.filter((sp) => !sp.encrypted && !sp.encrypt_titles)}
         pages={activePages}
         spaceId={currentSpaceId}
         onPick={(sid, parentId) => {

@@ -36,7 +36,7 @@ export function useTemplateFlows({ create, spaceId, boot }: {
   const templateFieldsSpace = savedTemplate && create ? spaceId : null;
   const templateFieldsMeta = savedTemplate?.meta && savedTemplate.metaSpace === spaceId ? savedTemplate.meta : undefined;
   // Pages of encrypted spaces carry no properties.
-  const templateSpaceEncrypted = !!(boot.spaces.find((s) => s.id === templateFieldsSpace) as { encrypted?: number } | undefined)?.encrypted;
+  const templateSpaceEncrypted = !!(boot.spaces.find((s) => s.id === templateFieldsSpace))?.encrypted;
   const templateFieldsKey = { savedTemplate, templateFieldsSpace, templateFieldsMeta, templateSpaceEncrypted, workspaceId: boot.workspace.id };
   const [templateFieldsFor, setTemplateFieldsFor] = useState(templateFieldsKey);
   if (

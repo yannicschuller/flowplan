@@ -28,7 +28,11 @@ export function paneTarget(kept: ReadonlyMap<string, Kept>, key: string | null, 
 export function keepPosition(kept: Map<string, Kept>, key: string, place: string, top: number, size = KEPT_ENTRIES) {
   kept.delete(key);
   kept.set(key, { place, top });
-  while (kept.size > size) kept.delete(kept.keys().next().value as string);
+  while (kept.size > size) {
+    const oldest = kept.keys().next();
+    if (oldest.done) break;
+    kept.delete(oldest.value);
+  }
 }
 
 // `place` is null while it is not known yet (a page loading): the pane
