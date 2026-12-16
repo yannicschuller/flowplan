@@ -30,7 +30,6 @@ async function setUp(page: Page, name: string) {
 }
 
 test("a folded group stays folded after a reload; the header shows its count", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const { text } = await setUp(page, `Falten ${info.project.name}`);
   await page.goto("/#tasks");
   const row = page.locator(".my-tasks-group li", { hasText: text });
@@ -56,7 +55,6 @@ test("a folded group stays folded after a reload; the header shows its count", a
 });
 
 test("a double click edits a task's text: Enter saves, Escape cancels", async ({ page }, info) => {
-  test.setTimeout(120_000);
   test.skip(info.project.name.includes("mobile") || info.project.name.includes("phone"), "double click is for mouse and pen");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -93,7 +91,6 @@ test("a double click edits a task's text: Enter saves, Escape cancels", async ({
 // stay as they are and are back once the search is cleared; a group folded
 // by hand during the search is folded only for that search.
 test("a search unfolds the groups with hits; clearing it restores the stored folds", async ({ page }, info) => {
-  test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();

@@ -18,7 +18,6 @@ const shell = (page: Page) => page.locator(".app-shell");
 const sidebar = (page: Page) => page.locator(".app-shell > .sidebar");
 
 test("a sidebar hidden and resized online stays so after a restart offline (#641)", async ({ page, context }, info) => {
-  test.setTimeout(300_000);
   test.skip(info.project.name !== "desktop", "One service-worker run covers the shared code path.");
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });

@@ -13,7 +13,6 @@ keepInstanceAi();
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.DEVICE_AI_SCREENSHOTS || "";
-test.setTimeout(120_000);
 
 type DeviceCall = { op: string; id: string; schema?: boolean };
 type Mode = "ok" | "slow" | "off";
@@ -201,6 +200,6 @@ test("the settings line where the device can", async ({ page }, info) => {
   }
 });
 
-function assert(value: unknown): asserts value {
+function assert<T>(value: T): asserts value {
   expect(value).toBeTruthy();
 }

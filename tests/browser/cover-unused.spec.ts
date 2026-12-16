@@ -9,7 +9,6 @@ const png = Buffer.from(
 );
 
 test("a replaced cover shows as unused in the cover dialog and is removed into the trash (#396)", async ({ page }, testInfo) => {
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

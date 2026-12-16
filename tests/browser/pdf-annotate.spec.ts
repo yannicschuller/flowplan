@@ -343,7 +343,6 @@ test("two fingers zoom the pages smoothly around the pinch, the ink stays on the
 
 test("screenshots: iPad and desktop", async ({ page }, info) => {
   test.skip(!shots || info.project.name !== "desktop", "Only when screenshots are asked for.");
-  test.setTimeout(240_000);
   for (const [name, viewport] of [
     ["ipad", { width: 1024, height: 1366 }],
     ["desktop", { width: 1440, height: 1000 }],

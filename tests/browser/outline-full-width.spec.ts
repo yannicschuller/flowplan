@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // makes room for the list instead of running under it.
 test("full-width page leaves room for the open table of contents", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The list sits beside the text on wide screens only.");
-  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 900 });
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });

@@ -17,22 +17,24 @@ export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "
 
 // Trimmed, empty ones dropped, duplicates (ignoring case) removed. Lenient:
 // imports pass anything, and a string is split at commas.
-const aliasName = z.union([z.string(), anyNumber]);
-export function aliasList(value: unknown): string[] {
-  const raw = Array.isArray(value) ? value : (z.string().safeParse(value).data?.split(",") ?? []);
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const item of raw) {
-    const name = aliasName.safeParse(item);
-    if (!name.success) continue;
-    const alias = String(name.data).replace(/\s+/g, " ").trim().slice(0, MAX_ALIAS_LENGTH);
-    if (!alias || seen.has(fold(alias))) continue;
-    seen.add(fold(alias));
-    out.push(alias);
-    if (out.length >= MAX_ALIASES) break;
-  }
-  return out;
-}
+const aliasName = z.union([z.string(), anyNumber]).optional().catch(undefined);
+const aliasInput = z
+  .union([z.array(aliasName), z.string().transform((text) => text.split(","))])
+  .catch([])
+  .transform((raw) => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of raw) {
+      if (item === undefined) continue;
+      const alias = String(item).replace(/\s+/g, " ").trim().slice(0, MAX_ALIAS_LENGTH);
+      if (!alias || seen.has(fold(alias))) continue;
+      seen.add(fold(alias));
+      out.push(alias);
+      if (out.length >= MAX_ALIASES) break;
+    }
+    return out;
+  });
+export const aliasList = aliasInput.parse;
 
 export const aliasField = (fields: Field[]) => fields.find((f) => f.type === "aliases");
 export const recordAliases = (fields: Field[], cells: Record<string, unknown>) => {

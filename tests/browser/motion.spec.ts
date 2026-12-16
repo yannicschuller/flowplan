@@ -106,7 +106,6 @@ test.afterEach(async ({ page }) => {
 
 test("the text menu appears at its final place: it fades and scales, nothing travels", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "selecting with a mouse and right clicks");
-  test.setTimeout(120_000);
   const { newPage } = await setup(page);
   await reset(page);
   const doc = await newPage(`Bewegung ${Date.now()}`);
@@ -145,7 +144,6 @@ test("the text menu appears at its final place: it fades and scales, nothing tra
 
 test("menus and dialogs share one timing; none of them slides", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "phones show dialogs as bottom sheets, which slide up from the edge");
-  test.setTimeout(120_000);
   const { newPage } = await setup(page);
   await reset(page);
   const doc = await newPage(`Menüs ${Date.now()}`);
@@ -172,7 +170,6 @@ test("menus and dialogs share one timing; none of them slides", async ({ page },
 });
 
 test("“Animationen: Aus” lets nothing animate; “Reduziert” only fades", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const { command, newPage } = await setup(page);
   const [one, two] = await Promise.all([newPage(`Ruhe ${Date.now()}`), newPage(`Stille ${Date.now()}`)]);
   await command({ action: "profile.motion", motion: "off" });
@@ -253,7 +250,6 @@ test("“Animationen: Aus” lets nothing animate; “Reduziert” only fades", 
 });
 
 test("the setting is under Darstellung and applies at once", async ({ page }) => {
-  test.setTimeout(120_000);
   await setup(page);
   await reset(page);
   await page.goto("/#settings/appearance");

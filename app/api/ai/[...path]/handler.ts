@@ -6,6 +6,7 @@
 // only with the permission "KI und Transkription" (#199,
 // modules/ai/token-access.ts); settings and everything that changes content
 // stay with the browser.
+import type { JsonValue } from "@/modules/shared/json-value";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
@@ -347,7 +348,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
         const progress = pullModel(config, model, req.signal)[Symbol.asyncIterator]();
         const first = await progress.next();
         const encoder = new TextEncoder();
-        const line = (data: unknown) => encoder.encode(JSON.stringify(data) + "\n");
+        const line = (data: JsonValue | undefined) => encoder.encode(JSON.stringify(data) + "\n");
         const stream = new ReadableStream<Uint8Array>({
           start(c) {
             if (first.done) {

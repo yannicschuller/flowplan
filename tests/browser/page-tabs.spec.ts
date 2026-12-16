@@ -27,7 +27,6 @@ const pageOf = async (page: Page, id: string) => (await (await page.request.get(
 const hashPage = (page: Page) => new URL(page.url()).hash.match(/page=([0-9a-f-]{36})/)?.[1] ?? null;
 
 test("/page makes a linked sub-page of the page and of a record and opens it", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await demo(page);
@@ -117,7 +116,6 @@ const mainTitle = (page: Page) => page.locator(".split-primary textarea.page-tit
 test("new tab with Alt+T and +, pinned tabs", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Tabs are for tablets and computers.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { a, b } = await tabsUser(page);
@@ -223,7 +221,6 @@ test("new tab with Alt+T and +, pinned tabs", async ({ page }, info) => {
 test("tab groups: create from the menu, rename, add, colour, collapse and expand, reload, close", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Tabs are for tablets and computers.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { a, b, c, d } = await tabsUser(page);

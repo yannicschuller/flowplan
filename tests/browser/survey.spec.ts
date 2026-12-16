@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 
 // A survey from the template: build, share publicly, answer, see results.
 test("survey builder, public survey and results", async ({ page, browser }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

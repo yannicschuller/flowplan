@@ -51,7 +51,7 @@ export function createEffectTracker(context: Context) {
   const aliases: Violation[] = []
   const stateSetters = new Set<string>()
 
-  function moduleOf(value: unknown): Module | undefined {
+  function moduleOf(value: string | number | bigint | boolean | RegExp | null | undefined): Module | undefined {
     if (value === "react") return "react"
     const parsed = z.string().safeParse(value)
     if (!parsed.success) return undefined

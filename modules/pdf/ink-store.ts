@@ -4,6 +4,7 @@
 // new version (file_ink_versions); a save based on an older version than
 // the stored one still wins, and the answer says who saved in between.
 // Format and API: modules/notebooks/ink/README.md.
+import type { JsonValue } from "@/modules/shared/json-value";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { audit, transaction } from "@/modules/platform/db";
@@ -134,7 +135,7 @@ export async function publicFileInk(token: string, fileId: string): Promise<InkS
 }
 
 export type SaveInkResult = { version: number; conflict: { by: string | null; at: number; version: number } | null };
-const inkInput = z.custom<{ base?: unknown; doc?: unknown; version?: unknown; recognized?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+const inkInput = z.custom<{ base?: JsonValue; doc?: JsonValue; version?: JsonValue; recognized?: JsonValue }>((value) => z.util.isObject(value) || Array.isArray(value));
 export async function saveFileInk(user: Identity, fileId: string, input: Parameters<typeof inkInput.safeParse>[0], now = Date.now()): Promise<SaveInkResult> {
   const body = inkInput.safeParse(input).data ?? {};
   const base = Number(body.base);

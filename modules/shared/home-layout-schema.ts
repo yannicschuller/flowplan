@@ -244,7 +244,7 @@ export function defaultLayout(): HomeLayout {
 // Any stored or received value as a valid layout. Version 0 (before the
 // version field) was a plain list of widgets; a newer version than this
 // code knows falls back to the default instead of losing data on save.
-export function parseLayout(raw: unknown): HomeLayout {
+export function parseLayout(raw: JsonValue | undefined): HomeLayout {
   let value = raw;
   const text = z.string().safeParse(value);
   if (text.success) {
@@ -277,7 +277,7 @@ export function parseLayout(raw: unknown): HomeLayout {
     appearance: appearance.success ? appearance.data : repairAppearance(input.appearance),
   };
 }
-function parseWidget(item: z.JSONType | undefined): HomeWidget | null {
+function parseWidget(item: JsonValue | undefined): HomeWidget | null {
   const parsed = widgetSchema.safeParse(item);
   if (parsed.success) return parsed.data as HomeWidget;
   const w = storedObject.safeParse(item).data;
@@ -295,7 +295,7 @@ function parseWidget(item: z.JSONType | undefined): HomeWidget | null {
   const config = schema.safeParse(kept);
   return config.success ? ({ id, kind, size, config: config.data } as HomeWidget) : null;
 }
-function repairAppearance(raw: unknown): HomeAppearance {
+function repairAppearance(raw: JsonValue | undefined): HomeAppearance {
   const out = appearanceDefaults();
   const stored = storedObject.safeParse(raw).data;
   if (!stored) return out;

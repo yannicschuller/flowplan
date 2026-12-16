@@ -26,7 +26,6 @@ async function setup(page: Page) {
 const crumbs = (page: Page) => page.locator(".topbar .breadcrumb-path");
 
 test("a record opens as a page of its own, with its address, history and favourite", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const mobile = info.project.name === "mobile";
@@ -148,7 +147,6 @@ test("a record opens as a page of its own, with its address, history and favouri
 });
 
 test("a long path folds into …; guests see no titles of private pages above", async ({ page, browser }, info) => {
-  test.setTimeout(120_000);
   test.skip(info.project.name !== "desktop", "The phone form is covered above.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

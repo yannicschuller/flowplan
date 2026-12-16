@@ -66,7 +66,6 @@ const bell = (row: Locator) => row.locator(":scope > .my-task-bell");
 
 test("#1108: a record's bell shows on hover, to the keyboard and while set", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "a mouse and a keyboard: the desktop; the phone has its own test below");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { quiet, ringing } = await setUp(page);
@@ -103,7 +102,6 @@ test("#1108: a record's bell shows on hover, to the keyboard and while set", asy
 
 test("#1108: on a phone a record's bell shows only while set, 40 px to hit", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "touch: the phone");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { quiet, ringing } = await setUp(page);

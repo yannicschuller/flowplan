@@ -45,7 +45,7 @@ const call = async (origin: string, cookie: string, path: string, body?: z.JSONT
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { status: response.status, data: (decoded.status === "fulfilled" ? decoded.value : null) as any };
 };
-async function until<T>(fn: () => Promise<T>, ok: (value: T) => boolean, ms = 120_000) {
+async function until<T>(fn: () => Promise<T>, ok: (value: T) => boolean, ms = 30_000) {
   let value!: T;
   try {
     await expect.poll(async () => ok((value = await fn())), { timeout: ms, intervals: [500] }).toBe(true);
@@ -57,7 +57,6 @@ async function until<T>(fn: () => Promise<T>, ok: (value: T) => boolean, ms = 12
 
 test("phase 1: prepare on the source, pull, pre-flight, final sync and apply on the target", async () => {
   test.skip(phase !== "move");
-  test.setTimeout(300_000);
   const cookie = adminSession(sourceDir, "Quelle Admin");
   // Opening the app creates the person's workspace.
   await fetch(`${source}/`, { headers: { cookie } });

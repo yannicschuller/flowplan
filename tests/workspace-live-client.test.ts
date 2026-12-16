@@ -235,9 +235,11 @@ test("a signed-out tab stops its background requests (#513)", async () => {
   const ping = readFileSync(new URL("../modules/auth/ui/activity-share.ts", import.meta.url), "utf8");
   assert.match(ping, /status !== 401/, "the activity ping notices a 401");
   assert.match(ping, /stopTimers\(\)/, "and stops its timers");
-  const app = readFileSync(new URL("../modules/app-shell/ui/workspace-app.tsx", import.meta.url), "utf8");
+  const source = (path: string) => readFileSync(new URL(`../modules/app-shell/ui/${path}`, import.meta.url), "utf8");
+  const app = source("workspace-app.tsx");
   assert.match(app, /\{!signedOut && <ActivityPing /, "no ping behind the signed-out banner");
-  assert.match(app, /useWorkspaceSignals\([^)]*!signedOut\)/, "no live stream behind the banner");
+  assert.match(app, /useLiveSignals\(\{ core, /, "the live stream reads the shell's own signed-out state");
+  assert.match(source("shell-data/use-live-signals.ts"), /useWorkspaceSignals\([^)]*!signedOut\)/, "no live stream behind the banner");
 });
 
 // A clock with timers that run when the test moves it on.

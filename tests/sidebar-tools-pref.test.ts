@@ -5,6 +5,7 @@
 // hidden Settings moves into the workspace menu.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -104,7 +105,7 @@ test("documented as a command, found in the settings search, and the row has its
   assert.match(row, /pointerType !== "touch"/, "a long press on touch screens");
   assert.match(row, /t\("Aus Leiste ausblenden", "Hide from toolbar"\)/);
   assert.match(row, /t\("Leiste anpassen …", "Customize toolbar…"\)/);
-  const app = ["modules/app-shell/ui/workspace-app.tsx", "modules/app-shell/ui/sidebar/account-menu.tsx"].map((file) => readFileSync(file, "utf8")).join("\n");
+  const app = shellSource();
   assert.match(app, /toolRowOf\(sidebarTools, hiddenTools\)/);
   assert.match(app, /moreSheetOf\(sidebarTools, hiddenTools\)/);
   assert.match(app, /settingsInMenu\(hiddenTools\)/);

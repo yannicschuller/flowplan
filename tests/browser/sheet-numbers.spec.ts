@@ -49,7 +49,6 @@ async function cardMenu(page: Page, name: string) {
 }
 
 test("a Numbers file in a document: the card, the viewer with its sheets, Convert to table", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { NUMBERS_BOOK } = await import("../helpers/numbers.fixture");

@@ -41,7 +41,6 @@ async function centre(locator: Locator) {
 }
 
 test("#676: \"select all\" stands right above the rows' checkboxes", async ({ page }) => {
-  test.setTimeout(120_000);
   const { boot, command, read } = await fixture(page);
   const id = createdResult(await command({
     action: "page.create",
@@ -111,7 +110,6 @@ test("#677: a checkbox with an explanation is centred on the first line", async 
 });
 
 test("#677: a record in My tasks has a 16 px box on the title's first line", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { boot, command } = await fixture(page);
   const workspaceId = bootstrapId(boot.workspace);
   const name = `Projekt 677 ${info.project.name} ${Date.now()}`;
@@ -141,7 +139,6 @@ test("#677: a record in My tasks has a 16 px box on the title's first line", asy
 });
 
 test("#677: multi-select chips keep their height on phones, hit in 40 px", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { boot, command } = await fixture(page);
   const workspaceId = bootstrapId(boot.workspace);
   // A page property of the multi-select type (modules/documents/ui/page-properties.tsx

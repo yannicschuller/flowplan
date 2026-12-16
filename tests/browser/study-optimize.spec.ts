@@ -35,7 +35,6 @@ async function signedIn(page: Page) {
 }
 
 test("FSRS parameters are optimised from the own log, applied, shown and reset", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signedIn(page);

@@ -3,7 +3,6 @@ import { test, expect } from "@playwright/test";
 // A collection with more than 500 matches (#270): the first 500 show, "Mehr
 // laden" appends the rest – in the list and in the table.
 test("Mehr laden reaches every match of a large collection", async ({ page }, testInfo) => {
-  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

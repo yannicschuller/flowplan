@@ -6,7 +6,6 @@ import { createdResult } from "../helpers/created-result";
 // lets the timer that starting it stopped run on – in a view's ▶️ and in the
 // record's timer.
 test("#1030: undo a started timer", async ({ page }, info) => {
-  test.setTimeout(150_000);
   test.skip(info.project.name !== "desktop", "a keyboard shortcut: the desktop");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

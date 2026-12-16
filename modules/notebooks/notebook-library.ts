@@ -18,6 +18,7 @@
 // storage), so sheets keep their pictures and paper when a sticker or
 // template is deleted, and share links, publications, copies and exports
 // treat them like every other file of the page.
+import { parsedJson } from "@/modules/shared/json-value";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
@@ -193,7 +194,7 @@ async function roomForSticker(user: Identity, workspaceId: string, bytes: number
 }
 // Ink as a sticker: its items moved to the top left (0, 0). Pictures of
 // files are left out (their file belongs to a page); built-in stickers stay.
-const stickerItems = z.array(z.unknown()).min(1).max(NOTEBOOK_LIBRARY_LIMITS.stickerItems);
+const stickerItems = z.array(parsedJson).min(1).max(NOTEBOOK_LIBRARY_LIMITS.stickerItems);
 export function stickerInk(raw: Parameters<typeof stickerItems.parse>[0]) {
   const list = stickerItems.parse(raw);
   // Without recording marks: a sticker is placed anywhere, any time.

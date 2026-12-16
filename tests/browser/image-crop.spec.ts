@@ -67,7 +67,6 @@ async function setup(page: Page, title: string) {
 }
 
 test("images: crop by dragging and by keyboard, turn, mirror, keep after a reload and reset (#804)", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { pageId, upload } = await setup(page, "Zuschneiden");
@@ -199,7 +198,6 @@ test("images: crop by dragging and by keyboard, turn, mirror, keep after a reloa
 });
 
 test("covers: crop and turn in the cover dialog, kept with the page (#804)", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { pageId, upload } = await setup(page, "Cover zuschneiden");

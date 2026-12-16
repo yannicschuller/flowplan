@@ -3,8 +3,6 @@ import { test, expect } from "@playwright/test";
 // Databases as note collections (issues #26, #27, #28): the kind on
 // creation, quick capture and sharing into a database, Markdown import.
 test("databases for notes: kind on creation, capture, share and Markdown import", async ({ page }, info) => {
-  // Several pages and dialogs, each loaded for the first time.
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

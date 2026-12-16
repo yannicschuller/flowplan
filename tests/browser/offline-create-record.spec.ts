@@ -54,7 +54,6 @@ const rowOf = async (page: Page, dbId: string, name: string) => {
 };
 
 test("offline: a new record opens with an empty document; its text and title reach the server once online (#370)", async ({ page, context }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { db, entry } = await setUp(page, `Offline-Einträge ${info.project.name} ${Date.now()}`);
@@ -94,7 +93,6 @@ test("offline: a new record opens with an empty document; its text and title rea
 });
 
 test("offline with a full device: a new record's document works in this window and says it is not kept (#370)", async ({ page, context }, info) => {
-  test.setTimeout(180_000);
   test.skip(info.project.name !== "desktop", "One run covers the shared code path.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

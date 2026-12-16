@@ -123,3 +123,4 @@ export function useDocListPlace({ boot, mobile, screen, pageId, activePages, doc
     auxOpenFromList,
   };
 }
+export type DocListPlace = ReturnType<typeof useDocListPlace>;

@@ -1,3 +1,4 @@
+import type { JsonValue } from "../../modules/shared/json-value";
 import { test, expect, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -17,7 +18,6 @@ const shots = process.env.BOOKSTACK_SCREENSHOTS || "";
 const TOKEN_ID = "BrowserTokenId0123456789abcdefAB";
 const TOKEN_SECRET = "BrowserTokenSecret0123456789abcd";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
-test.setTimeout(120_000);
 
 type Mock = { base: string; auth: string[]; close: () => Promise<void> };
 async function startMock(tag: string): Promise<Mock> {
@@ -37,7 +37,7 @@ async function startMock(tag: string): Promise<Mock> {
     attachments: [{ id: 5000, name: "plan.txt", extension: "txt", uploaded_to: 1001, external: false, order: 0, content: Buffer.from("Plan").toString("base64") }],
   };
   const isListed = (kind: string): kind is keyof typeof items => Object.hasOwn(items, kind);
-  const send = (res: ServerResponse, status: number, body: unknown) => {
+  const send = (res: ServerResponse, status: number, body: JsonValue) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body).replaceAll("BASE", mock.base));
   };

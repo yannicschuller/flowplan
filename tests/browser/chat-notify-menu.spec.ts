@@ -15,7 +15,6 @@ import { join } from "node:path";
 // bell. Light and dark, desktop and phone.
 test("chat: the bell's menu below the bell, opaque, aligned, by keyboard", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(240_000);
   const phone = info.project.name !== "desktop";
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

@@ -34,7 +34,6 @@ async function record(page: Page) {
 
 test("a clip is recorded, re-recorded and sent in the chat, and plays at 1.5×", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Same recorder on phones.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -75,7 +74,6 @@ test("a clip is recorded, re-recorded and sent in the chat, and plays at 1.5×",
 
 test("/Clip on a page inserts a clip block that stays one after reloading", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Same recorder on phones.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

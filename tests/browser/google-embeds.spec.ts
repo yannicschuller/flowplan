@@ -25,7 +25,6 @@ test.afterEach(async ({ page }) => {
 test("a Google embed shows its card first and loads the preview only after a click", async ({ page }, info) => {
   const dir = process.env.FLOWPLAN_DATA_DIR;
   test.skip(!dir || dir === "./data", "Braucht einen eigenen Datenordner.");
-  test.setTimeout(120_000);
   const google: string[] = [];
   await page.route(/^https:\/\/(docs|drive)\.google\.com\//, (route) => {
     google.push(route.request().url());

@@ -28,7 +28,6 @@ async function selectWord(page: Page, paragraph: Locator, word: string) {
 // highlight to the toolbar.
 fixedToolbarTest("the text menu does not cover the formatting toolbar and leaves underline, strikethrough and highlight to it", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "selecting with a mouse");
-  test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async <Input extends { action: string }>(data: Input) => {

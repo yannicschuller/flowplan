@@ -6,6 +6,7 @@ import { MAX_CHOSEN_ROWS } from "@/modules/import-export/export-content";
 import { attachment, exportRoute, jsonBody, selection, uuid } from "@/modules/import-export/export-route";
 import { printOptionsFromQuery, printOptionsOf, type PrintOptions } from "@/modules/shared/print-options";
 import type { Identity } from "@/modules/shared/types";
+import { parsedJson } from "@/modules/shared/json-value";
 import type { PoolJobOptions } from "@/modules/platform/worker-pool";
 import { trackJob } from "@/modules/platform/background-jobs";
 // "PDF herunterladen" (#1205): a real PDF file made on the server
@@ -49,7 +50,7 @@ const body = z
     rowIds: z.array(z.string().uuid()).min(1).max(MAX_CHOSEN_ROWS).optional(),
     viewId: z.string().min(1).max(64).optional(),
     query: z.string().max(200).optional(),
-    print: z.unknown().optional(),
+    print: parsedJson.optional(),
   })
   .strict()
   .refine((o) => !!o.pageId !== !!o.spaceId, { message: "page or space" })

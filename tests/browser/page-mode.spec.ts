@@ -35,7 +35,6 @@ test.afterEach(async ({ request }) => {
 });
 
 test("a space that opens for reading; switching a page keeps the choice", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await setup(page);
@@ -86,7 +85,6 @@ test("a space that opens for reading; switching a page keeps the choice", async 
 });
 
 test("records follow their database's space; a switch beats it", async ({ page }, info) => {
-  test.setTimeout(180_000);
   test.skip(info.project.name !== "desktop", "The record dialog is the same on phones; once is enough.");
   const { boot, command } = await setup(page);
   const tag = `${Date.now()}`;
@@ -108,7 +106,6 @@ test("records follow their database's space; a switch beats it", async ({ page }
 });
 
 test("Settings → Appearance: open pages for reading; a page made here opens for editing", async ({ page }, info) => {
-  test.setTimeout(180_000);
   test.skip(info.project.name !== "desktop", "The settings and the new-page dialog are covered on a computer.");
   const { boot, command } = await setup(page);
   const tag = `${Date.now()}`;

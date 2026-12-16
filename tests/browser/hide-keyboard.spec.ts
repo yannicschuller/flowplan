@@ -32,7 +32,6 @@ const focusInEditor = (page: Page) =>
 
 test("the docked toolbar hides the on-screen keyboard on a touch phone", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-  test.setTimeout(120_000);
   const editor = await openNewPage(page);
   const hide = page.getByRole("button", { name: "Tastatur ausblenden" });
   await expect(hide).toHaveCount(0);
@@ -67,7 +66,6 @@ test("the docked toolbar hides the on-screen keyboard on a touch phone", async (
 
 fixedToolbarTest("there is no hide-keyboard button on a desktop", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Desktop layout.");
-  test.setTimeout(120_000);
   const editor = await openNewPage(page);
   await editor.click();
   await page.keyboard.type("Am Schreibtisch");
@@ -127,7 +125,6 @@ const shots = process.env.KB120_SHOTS;
 
 test("iOS: the toolbar sits above a keyboard that only shrinks the visual viewport", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-  test.setTimeout(120_000);
   await fakeVisualViewport(page);
   const editor = await openNewPage(page);
   const toolbar = page.getByRole("toolbar", { name: "Textformatierung" });
@@ -166,7 +163,6 @@ test("iOS: the toolbar sits above a keyboard that only shrinks the visual viewpo
 
 test("app: the toolbar sits above a keyboard that resizes the web view", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-  test.setTimeout(120_000);
   const editor = await openNewPage(page);
   const toolbar = page.getByRole("toolbar", { name: "Textformatierung" });
   const hide = page.getByRole("button", { name: "Tastatur ausblenden" });
@@ -252,7 +248,6 @@ async function expectFabAboveKeyboard(page: Page, visibleBottom: number) {
 
 test("iOS: a record's content docks its toolbar with the hide button above the keyboard", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-  test.setTimeout(120_000);
   await fakeVisualViewport(page);
   const { db, row } = await openDatabase(page);
   await page.evaluate(([p, r]) => (location.hash = `page=${p}&row=${r}`), [db.id, row.id]);
@@ -303,7 +298,6 @@ test("iOS: a record's content docks its toolbar with the hide button above the k
 
 test("iOS: titles and other fields get a floating hide button above the keyboard", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-  test.setTimeout(120_000);
   await fakeVisualViewport(page);
   const { db, row } = await openDatabase(page);
   const visibleBottom = 844 - KEYBOARD;
@@ -381,7 +375,6 @@ test("iOS: titles and other fields get a floating hide button above the keyboard
 
 test("iOS: the new-page dialog's title over a document gets the floating button, not the toolbar's", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-  test.setTimeout(120_000);
   await fakeVisualViewport(page);
   await openNewPage(page);
   const visibleBottom = 844 - KEYBOARD;
@@ -405,7 +398,6 @@ test("iOS: the new-page dialog's title over a document gets the floating button,
 
 test("iOS: in a document only the toolbar's hide button shows", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-  test.setTimeout(120_000);
   await fakeVisualViewport(page);
   const editor = await openNewPage(page);
   const hide = page.getByRole("button", { name: "Tastatur ausblenden" });
@@ -471,7 +463,6 @@ test("a reached word goal leaves both exit focus mode and hide keyboard usable",
 
 test("there is no floating hide-keyboard button on a desktop", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Desktop layout.");
-  test.setTimeout(120_000);
   await fakeVisualViewport(page);
   await openDatabase(page);
   const title = page.getByLabel("Seitentitel", { exact: true });

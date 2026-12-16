@@ -46,7 +46,6 @@ async function setup(page: Page, title: string) {
 // records; the text menu over a selection carries the whole set.
 test("hiding the formatting toolbar: no toolbar, the text menu offers every format", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "selecting with a mouse; on a phone the keyboard row stays");
-  test.setTimeout(120_000);
   const { command, host } = await setup(page, "Leiste ausblenden");
   try {
     // Explicitly pin first so the setting is exercised with either default.
@@ -126,7 +125,6 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
 // On a phone the row docked on the keyboard stays even when hidden.
 test("hidden, a phone keeps the formatting row on the keyboard", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "phone only");
-  test.setTimeout(120_000);
   const { command, host } = await setup(page, "Leiste Handy");
   try {
     await command({ action: "profile.formattingToolbar", formattingToolbar: "hide" });

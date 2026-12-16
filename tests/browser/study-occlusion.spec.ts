@@ -1,3 +1,4 @@
+import type { JsonValue } from "../../modules/shared/json-value";
 import { test, expect, type Page } from "@playwright/test";
 import { diagramPng } from "../helpers/png";
 import { createdResult } from "../helpers/created-result";
@@ -35,7 +36,7 @@ async function signedIn(page: Page) {
 }
 // A flashcards database with one image occlusion record whose document
 // holds the diagram (with `masks`, if given).
-async function occlusionRecord(page: Page, title: string, masks?: unknown) {
+async function occlusionRecord(page: Page, title: string, masks?: JsonValue) {
   const { boot, command } = await signedIn(page);
   const pageId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "flashcards" })).id;
   const row = await command({ action: "row.create", pageId, cells: { title: "Welche Region ist markiert?", back: "Atlas, Seite 12", type: "Bildverdeckung" } });
@@ -73,7 +74,6 @@ async function at(page: Page, x: number, y: number) {
 }
 
 test("the mask editor: drawing, moving, resizing, keyboard, groups, labels and mode", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { pageId, rowId, total } = await occlusionRecord(page, `Bildverdeckung ${info.project.name} ${Date.now()}`);
@@ -172,7 +172,6 @@ test("the mask editor: drawing, moving, resizing, keyboard, groups, labels and m
 });
 
 test("an image occlusion card in the focus mode: covered, highlighted, revealed", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const masks = {

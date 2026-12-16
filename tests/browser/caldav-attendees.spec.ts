@@ -6,7 +6,6 @@ import { test, expect } from "@playwright/test";
 // invitations – from e-mail, person and relation properties. Saved in the
 // view (view.eventText.location / .attendees).
 test("choosing location and attendees for synced events", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

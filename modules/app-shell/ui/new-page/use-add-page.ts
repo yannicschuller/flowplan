@@ -1,0 +1,207 @@
+import { pageChange } from "@/modules/offline/offline-create";
+import { isPendingPage } from "@/modules/ui/offline-pending";
+import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
+import { pageLocationHash } from "@/modules/ui/page-location";
+import { frameOfElement } from "../frame-tabs";
+import { setSubPageCreator, type SubPageCreator } from "@/modules/documents/ui/sub-page-create";
+import { useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import type { Page, PageKind } from "@/modules/shared/types";
+import { api, deviceOffline, offlineNotice as offlineNoteText, showNotice, needsConnection } from "@/modules/ui/ui/ui";
+import { encryptTitle, openSpace } from "@/modules/auth/ui/e2ee-store";
+import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
+import { useFilePageDrops } from "../use-file-page-drops";
+import type { TitleFocus } from "./use-title-focus";
+import type { WorkspaceView } from "../shell-data/use-workspace-view";
+import type { ShellEnvironment } from "../use-shell-environment";
+import type { PageOpening } from "../navigation/use-open-page";
+import { rememberedDatabaseKind } from "@/modules/databases/ui/database-kind-picker";
+import type { PageDataState } from "../shell-data/use-page-data";
+import type { ShellDialogs } from "../dialogs/use-shell-dialogs";
+import type { ShellFrames } from "../frames/use-shell-frames";
+import type { NewPageDraft } from "./use-new-page-draft";
+import type { NewPageFlow } from "./use-new-page-flow";
+import type { TreeBranch } from "../sidebar/use-tree-branch";
+import type { TreeFolds } from "../sidebar/use-tree-folds";
+export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFlow, pageOpening, titleFocus, treeBranchState, treeFolds, view }: { core: PageDataState; dialogs: ShellDialogs; frames: ShellFrames; newPageDraft: NewPageDraft; newPageFlow: NewPageFlow; treeBranchState: TreeBranch; treeFolds: TreeFolds; pageOpening: PageOpening; env: ShellEnvironment; view: WorkspaceView; titleFocus: TitleFocus }) {
+  "use no memo";
+  const { focusTitleOf: focusTitleOfRef } = titleFocus;
+  const { activePages, canCreate, e2eeState } = view;
+  const { t } = env;
+  const { openPage } = pageOpening;
+  const { act, boot, data, notifyError, offlineQueue, refreshInBackground, screen } = core;
+  const { setE2eeDialog, setNewSpace } = dialogs;
+  const { setMobile, tabs } = frames;
+  const { setCreate, setDatabaseChoice, setNewKind, setNewTitle, setParent, setParentRow, setSpaceId } = newPageDraft;
+  const { setSavedTemplate, setStarterTemplate, setSuggestedTitle } = newPageFlow;
+  const { openSpaceId } = treeBranchState;
+  const { foldPage, foldSpace, folds } = treeFolds;
+  // The space one is in (#317) – where the template gallery looks and a page
+  // made from a template goes: the open page's, else the one of the page
+  // opened last in this visit, else the first space open in the sidebar,
+  // else the first space.
+  const [lastSpaceId, setLastSpaceId] = useState<string | null>(null);
+  const shownSpaceId = openSpaceId ?? (screen === "page" ? data?.page.space_id : undefined);
+  if (shownSpaceId && shownSpaceId !== lastSpaceId) setLastSpaceId(shownSpaceId);
+  const liveSpaces = boot.spaces.filter((sp) => !sp.deleted_at);
+  const currentSpaceId =
+    [shownSpaceId, lastSpaceId].find((sid) => sid && liveSpaces.some((sp) => sp.id === sid)) ??
+    liveSpaces.find((sp) => !folds.has(`s:${sp.id}`))?.id ??
+    liveSpaces[0]?.id ??
+    "";
+  function newPageFromNavigation() {
+    setMobile(false);
+    // Prefer the open page's space when the reader can edit there.
+    addPage("document", null, screen === "page" && data && ["editor", "owner"].includes(data.role) ? data.page.space_id : undefined);
+  }
+  function addPage(
+    kind: PageKind = "document",
+    parentId: string | null = null,
+    sid?: string,
+    // Below this record of the parent database (#231).
+    rowId: string | null = null,
+  ) {
+    // Offline the dialog opens too (#370): what can be made on the device
+    // is made there; the rest says it needs the connection when chosen.
+    if (rowId && needsConnection()) return;
+    setParentRow(rowId);
+    if (!boot.spaces.length) {
+      setNewSpace(true);
+      return;
+    }
+    setNewKind(kind);
+    setDatabaseChoice(rememberedDatabaseKind());
+    setStarterTemplate(null);
+    setSavedTemplate(null);
+    setSuggestedTitle(null);
+    setParent(parentId);
+    setSpaceId(
+      sid ||
+        boot.spaces.find((s) => s.visibility === "team")?.id ||
+        boot.spaces[0]?.id ||
+        "",
+    );
+    setNewTitle("");
+    setCreate(true);
+  }
+  const {
+    filePagesCreated,
+    filePages,
+    setSheetDatabases,
+    filesDrop,
+    setFilesDrop,
+    dropFilesOnDatabase,
+    sheetDatabases,
+    fileDrop,
+    setFileDrop,
+    fileUploadDialog,
+    setFileUploadDialog,
+    uploadFilePages,
+    pickFilePages,
+  } = useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackground, t, act, notifyError, canCreate, boot });
+  // A book, chapter or page from a library's own small dialog (#329,
+  // modules/documents/ui/library-view.tsx): a document with the given name; the
+  // library then shows where it goes. Titles of an encrypted space are
+  // encrypted here as in "Neue Seite"; offline it needs the connection.
+  async function createLibraryPage(sid: string, parentId: string | null, title: string): Promise<string | null> {
+    if (deviceOffline()) {
+      showNotice(offlineNoteText());
+      return null;
+    }
+    const encrypted = !!(boot.spaces.find((s) => s.id === sid) as { encrypt_titles?: number } | undefined)?.encrypt_titles;
+    if (encrypted && !e2eeState.unlocked) {
+      setE2eeDialog("unlock");
+      return null;
+    }
+    const result = await act({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sid, parentId, title: encrypted ? ENCRYPTED_TITLE : title, kind: "document" });
+    const id = result?.id ? String(result.id) : null;
+    if (id && encrypted)
+      try {
+        await openSpace(sid);
+        await act({ action: "e2ee.title", pageId: id, cipher: await encryptTitle(sid, id, title) });
+      } catch (error) {
+        notifyError(error);
+      }
+    return id;
+  }
+  // "/Seite" in the editor (#444, modules/documents/ui/sub-page-create.ts): an empty
+  // sub-page of the page (of a record: below the record, #231) – offline
+  // made on this device as from "Neue Seite" (#370; a record's sub-page
+  // and pages of encrypted spaces need the connection), encrypted titles
+  // as there – and opened where the editor is, its title focused.
+  const subPageImpl = useRef<SubPageCreator | null>(null);
+  const subPageCreator: SubPageCreator = {
+    create: async (hostId, rowId) => {
+      // A page the list does not have yet (made elsewhere a moment ago): asked for.
+      const host =
+        activePages.find((p) => p.id === hostId) ??
+        (deviceOffline() ? undefined : (await api<{ page: Page }>(`/api/pages/${hostId}`)).page);
+      if (!host) throw new Error(t("Die Seite wurde nicht gefunden.", "The page was not found."));
+      const title = t("Ohne Titel", "Untitled");
+      const space = boot.spaces.find((s) => s.id === host.space_id) as { encrypted?: number; encrypt_titles?: number } | undefined;
+      if (deviceOffline() || isPendingPage(host.id)) {
+        if (rowId || space?.encrypted || space?.encrypt_titles) {
+          showNotice(offlineNoteText());
+          return null;
+        }
+        const id = crypto.randomUUID();
+        offlineQueue.addPage(
+          pageChange({
+            id,
+            workspaceId: host.workspace_id,
+            spaceId: host.space_id,
+            parentId: host.id,
+            kind: "document",
+            title,
+            newId: () => crypto.randomUUID(),
+            key: newIdempotencyKey(),
+            at: Date.now(),
+          }),
+        );
+        return { id, title };
+      }
+      const encrypted = !!space?.encrypt_titles;
+      if (encrypted && !e2eeState.unlocked) {
+        setE2eeDialog("unlock");
+        return null;
+      }
+      const result = await act({
+        action: "page.create",
+        workspaceId: host.workspace_id,
+        spaceId: host.space_id,
+        parentId: host.id,
+        ...(!!rowId && { parentRowId: rowId }),
+        title: encrypted ? ENCRYPTED_TITLE : title,
+        kind: "document",
+      });
+      const id = result?.id ? String(result.id) : null;
+      if (!id) return null;
+      if (encrypted)
+        try {
+          await openSpace(host.space_id);
+          await act({ action: "e2ee.title", pageId: id, cipher: await encryptTitle(host.space_id, id, title) });
+        } catch (error) {
+          notifyError(error);
+        }
+      window.dispatchEvent(new Event("flowplan:pages-changed"));
+      return { id, title };
+    },
+    open: (id, origin) => {
+      // In another frame than the main one it stays there.
+      const from = frameOfElement(origin);
+      if (tabs.on && from && tabs.openPlace(`page=${id}`, "here", from)) return;
+      focusTitleOfRef.current = id;
+      location.hash = pageLocationHash({ pageId: id });
+    },
+  };
+  useSubscription(
+    () =>
+      setSubPageCreator({
+        create: (hostId, rowId) => subPageImpl.current!.create(hostId, rowId),
+        open: (id, origin) => subPageImpl.current!.open(id, origin),
+      }),
+    [],
+  );
+  return { liveSpaces, currentSpaceId, newPageFromNavigation, addPage, filePagesCreated, filePages, setSheetDatabases, filesDrop, setFilesDrop, dropFilesOnDatabase, sheetDatabases, fileDrop, setFileDrop, fileUploadDialog, setFileUploadDialog, uploadFilePages, pickFilePages, createLibraryPage, subPageImpl, subPageCreator };
+}
+export type AddPage = ReturnType<typeof useAddPage>;

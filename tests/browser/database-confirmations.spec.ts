@@ -5,7 +5,6 @@ test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 // Confirmations of the database view ("Link kopiert", "… verschoben") are
 // info toasts: not a red error, and not swallowed by the dialog that closes.
 test("database confirmations show as info toasts, not as errors", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

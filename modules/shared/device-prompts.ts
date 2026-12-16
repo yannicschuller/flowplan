@@ -6,6 +6,7 @@
 // JSON, turned into the same Markdown the server's summaries have.
 //
 // Plain functions, no server imports: everything here runs in the browser.
+import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { storedObject } from "@/modules/shared/stored-object";
 import { CAPTURE_RULES, guessLanguage, SUMMARY_HEADINGS, WRITE_LANGUAGES, type AiLocale, type TextLanguage, type WriteRequest } from "./prompts";
@@ -251,12 +252,12 @@ export function devicePartPrompt(content: string, part: number, parts: number, l
   };
 }
 
-const clean = (value: unknown, max = 2_000) => z.string().safeParse(value).data?.replace(/\s+/g, " ").trim().slice(0, max) ?? "";
+const clean = (value: JsonValue | undefined, max = 2_000) => z.string().safeParse(value).data?.replace(/\s+/g, " ").trim().slice(0, max) ?? "";
 
 // The guided answer as the Markdown of a summary (modules/ai/prompts.ts
 // summaryPrompt: the three sections), so parseSummary, the callout and the
 // checklist work the same.
-export function deviceSummaryMarkdown(json: unknown, language: TextLanguage): string {
+export function deviceSummaryMarkdown(json: JsonValue | undefined, language: TextLanguage): string {
   const h = SUMMARY_HEADINGS[language];
   const value = storedObject.safeParse(json).data ?? {};
   const points = (Array.isArray(value.points) ? value.points : []).map((p) => clean(p, 500)).filter(Boolean).slice(0, 8);

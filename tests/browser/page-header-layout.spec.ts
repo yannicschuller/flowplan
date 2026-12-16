@@ -85,7 +85,6 @@ async function ipad(browser: Browser, inApp: boolean) {
 for (const inApp of [true, false])
   test(`iPad ${inApp ? "app" : "Safari"}: the title keeps its size with the sidebar shown or hidden and wraps (#643)`, async ({ browser }, info) => {
     test.skip(info.project.name !== "desktop", "Opens an iPad of its own.");
-    test.setTimeout(120_000);
     const { context, page } = await ipad(browser, inApp);
     const f = await openPage(page, "inline");
     const shell = page.locator(".app-shell");
@@ -127,7 +126,6 @@ test("desktop: a long title wraps within the column (#643)", async ({ page }, in
 for (const place of ["above", "inline"] as const)
   test(`phone (${place}): the same margin left and right, the handle in it (#645)`, async ({ page }, info) => {
     test.skip(info.project.name !== "mobile", "Phones only.");
-    test.setTimeout(120_000);
     await asApp(page);
     const f = await openPage(page, place);
     const title = await titleState(page);

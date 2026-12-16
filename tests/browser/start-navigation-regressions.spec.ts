@@ -25,7 +25,6 @@ for (const url of ["/", "/login"]) {
 }
 
 test("online workspace links bypass the saved shell while offline navigation keeps it", async ({ page, context, baseURL }) => {
-  test.setTimeout(180_000)
   const headers = { origin: new URL(baseURL!).origin }
   await expect(await page.request.post("/api/auth/demo", { headers })).toBeOK()
   const { workspace, spaces } = await (await page.request.get("/api/bootstrap")).json()

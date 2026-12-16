@@ -3,7 +3,6 @@ import { test, expect } from "@playwright/test";
 // A metric card in a document: choose a database and a calculation, the
 // number appears and is saved with the page.
 test("insert a metric from a database into a document", async ({ page }) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

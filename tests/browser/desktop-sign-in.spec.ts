@@ -6,7 +6,6 @@ import { ensureAccount, openPasswordForm } from "./sign-in-form";
 // The desktop app signs in through the browser: a one-time code that only
 // the holder of the verifier can redeem, once.
 test("the desktop app signs in through the browser", async ({ browser }, testInfo) => {
-  test.setTimeout(180_000);
   test.skip(testInfo.project.name !== "desktop", "One run covers the flow.");
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   // "Mit Passkey anmelden" only once the instance has an account.
@@ -247,7 +246,6 @@ test("the mobile app signs in with passkeys and SSO through the browser", async 
 // sign-in with password and the code from the authenticator app – where
 // password managers fill in both – ends in the hand-off to the app.
 test("the mobile app signs in with password and two-factor code through the browser", async ({ browser }, testInfo) => {
-  test.setTimeout(120_000);
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(testInfo.project.name !== "mobile", "One run covers it; the instance setting is global.");
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

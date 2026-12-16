@@ -24,7 +24,6 @@ async function openNavigation(page: Page, info: TestInfo) {
 }
 
 test("offline: today's journal entry opens and is created later, records wait, new pages say why not (#333)", async ({ page, context }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
@@ -136,7 +135,6 @@ test("offline: today's journal entry opens and is created later, records wait, n
 });
 
 test("offline: the journal page's own 'Heute' opens the entry kept on this device (#333)", async ({ page, context }, info) => {
-  test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
   const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });

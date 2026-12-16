@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type APIResponse } from "@playwright/test";
 
 // The fork offers Japanese (the default) and English (with its US variant)
 // only. The language is chosen from a small menu with flags (sign-in page)
@@ -90,44 +90,42 @@ test.describe("Japanese by default", () => {
     await page.screenshot({ path: `test-results/language-menu/${info.project.name}-workspace-ja.png` });
   });
 
+  // The demo account is shared: left in English, the following German specs
+  // turn English. A hook resets it, with time of its own after a timeout.
+  let reset: (() => Promise<APIResponse>) | undefined;
+  test.afterEach(async () => {
+    await reset?.();
+    reset = undefined;
+  });
   test("English in the settings switches the interface; automatic goes back to Japanese", async ({ page }, info) => {
-    // Room for the reset below after a step that waits its full time: the
-    // demo account is shared, and left in English it turns the following
-    // German specs English.
-    test.setTimeout(150_000);
     const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
     await page.request.post("/api/auth/demo", { headers: { origin, "Accept-Language": "es-ES,es;q=0.9" } });
-    // The demo account is shared: its profile language is reset whatever happens.
     const boot = await (await page.request.get("/api/bootstrap")).json();
-    const reset = () => page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, action: "profile.language", language: null } });
+    reset = () => page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, action: "profile.language", language: null } });
     await reset();
-    try {
-      await page.goto("/#settings/appearance");
-      const select = page.getByRole("combobox", { name: "言語" });
-      await expect(select).toBeAttached({ timeout: 60_000 });
-      await page.locator(".language-select").click();
-      await page.locator(".fp-select-list").getByText("🇬🇧 English", { exact: true }).click();
-      await expect(page.locator("html")).toHaveAttribute("lang", "en", { timeout: 30_000 });
-      const english = page.getByRole("combobox", { name: "Language" });
-      await expect(english).toBeAttached({ timeout: 30_000 });
-      await expect(english).toHaveValue("en");
-      await expect(page.getByText("Language and appearance").first()).toBeVisible();
-      await page.screenshot({ path: `test-results/language-menu/${info.project.name}-settings-en.png` });
-      // The workspace in English.
-      await page.goto("/");
-      await expect(page.locator("html")).toHaveAttribute("lang", "en", { timeout: 30_000 });
-      await expect(page.getByRole("button", { name: "Search" }).first()).toBeVisible({ timeout: 30_000 });
-      // Back to automatic: the Spanish browser gets Japanese.
-      // A new document: a hash change right after "/" can lose to the
-      // workspace opening its start page.
-      await page.goto("about:blank");
-      await page.goto("/#settings/appearance");
-      await expect(english).toBeAttached({ timeout: 60_000 });
-      await page.locator(".language-select").click();
-      await page.locator(".fp-select-list").getByText(/^🌐/).click();
-      await expect(page.locator("html")).toHaveAttribute("lang", "ja", { timeout: 30_000 });
-    } finally {
-      await reset();
-    }
+    await page.goto("/#settings/appearance");
+    const select = page.getByRole("combobox", { name: "言語" });
+    await expect(select).toBeAttached({ timeout: 60_000 });
+    await page.locator(".language-select").click();
+    await page.locator(".fp-select-list").getByText("🇬🇧 English", { exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en", { timeout: 30_000 });
+    const english = page.getByRole("combobox", { name: "Language" });
+    await expect(english).toBeAttached({ timeout: 30_000 });
+    await expect(english).toHaveValue("en");
+    await expect(page.getByText("Language and appearance").first()).toBeVisible();
+    await page.screenshot({ path: `test-results/language-menu/${info.project.name}-settings-en.png` });
+    // The workspace in English.
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en", { timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Search" }).first()).toBeVisible({ timeout: 30_000 });
+    // Back to automatic: the Spanish browser gets Japanese.
+    // A new document: a hash change right after "/" can lose to the
+    // workspace opening its start page.
+    await page.goto("about:blank");
+    await page.goto("/#settings/appearance");
+    await expect(english).toBeAttached({ timeout: 60_000 });
+    await page.locator(".language-select").click();
+    await page.locator(".fp-select-list").getByText(/^🌐/).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "ja", { timeout: 30_000 });
   });
 });

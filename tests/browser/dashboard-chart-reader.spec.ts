@@ -8,7 +8,6 @@ import { createdResult } from "../helpers/created-result";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 test("a reader sees no “Configure chart”, but keeps the CSV", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

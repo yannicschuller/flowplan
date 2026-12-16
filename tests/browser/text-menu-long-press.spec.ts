@@ -50,7 +50,6 @@ async function documentWithText(page: Page) {
 
 test("a long press selects the word; the text menu follows after the finger lifts, below the selection", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Long press on a phone.");
-  test.setTimeout(120_000);
   await documentWithText(page);
   const menu = page.locator(".text-menu");
 

@@ -14,7 +14,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("print on iPhone prints a lean copy in the page right away", async ({ page }) => {
-  test.setTimeout(90_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -78,7 +77,6 @@ test("print on iPhone prints a lean copy in the page right away", async ({ page 
 // Apps on the home screen cannot print at all: the print view (with own
 // pictures as data) opens in the browser, which has no session there.
 test("print in the home screen app hands a print view to the browser", async ({ page, browser }) => {
-  test.setTimeout(90_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

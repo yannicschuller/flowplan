@@ -38,12 +38,14 @@ import { propertyPlan, propertyValue, relationValue, type PropertyContext } from
 import { fileUrls } from "@/modules/shared/file-cells";
 import type { archiveSchema } from "../archive";
 import { z } from "zod";
+import { parsedJson } from "@/modules/shared/json-value";
 import type { Field } from "@/modules/shared/types";
 
 export type NotionArchive = z.infer<typeof archiveSchema>;
 type ArchivePage = NotionArchive["pages"][number];
 type ArchiveRow = NonNullable<ArchivePage["database"]>["rows"][number];
 const createdItem = z.object({ id: z.string().min(1) });
+const cellJson = parsedJson.optional().catch(undefined);
 const appendedBlocks = z.object({ results: z.array(createdItem) });
 const uploadError = z.object({ code: z.string().regex(/^[a-z_]{1,40}$/) });
 type Properties = Record<string, NonNullable<ReturnType<typeof propertyValue>>>;
@@ -320,7 +322,7 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
       fields.forEach((field, i) => {
         const plan = propertyPlan(field, i === 0);
         if (plan.kind !== "title" && plan.kind !== "plain") return;
-        const value = propertyValue(field, row.cells[field.id], propertyContext, i === 0);
+        const value = propertyValue(field, cellJson.parse(row.cells[field.id]), propertyContext, i === 0);
         if (value !== undefined) properties[fieldNames.get(field.id)!] = value;
       });
       try {
@@ -345,7 +347,7 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
       if (plan.kind !== "relation" || !databases.has(plan.target)) continue;
       const value = row.cells[field.id];
       if (value === undefined || value === null || (Array.isArray(value) && !value.length)) continue;
-      properties[names.get(page.id)!.get(field.id)!] = relationValue(value, propertyContext);
+      properties[names.get(page.id)!.get(field.id)!] = relationValue(cellJson.parse(value), propertyContext);
     }
     if (!Object.keys(properties).length) continue;
     current = page.title;

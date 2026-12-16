@@ -4,6 +4,7 @@
 // (GET /api/workspace-icon/<id>, modules/workspaces/workspace-icon-file.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -96,7 +97,7 @@ test("reports once all is known, once per state, and only with a bridge of versi
 });
 
 test("wired into the workspace, the call and the status dialog; nothing about others", () => {
-  const shell = read("modules/app-shell/ui/workspace-app.tsx");
+  const shell = shellSource();
   // Loaded only inside an app with the rail: the shell renders the hook's
   // component, the module comes with it.
   assert.match(shell, /\{identityRail && <DesktopIdentity workspace=\{boot\.workspace\} accent=\{shownLook\?\.theme\?\.accent\} \/>\}/);

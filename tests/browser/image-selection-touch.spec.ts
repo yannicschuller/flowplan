@@ -54,7 +54,6 @@ function looks(image: Locator) {
 const unselected = { handles: 0, frames: "none|none|none / none|none|none / none|none|none", selected: false };
 
 test("images look selected only when tapped or clicked, in a record and on a page", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const phone = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

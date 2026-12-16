@@ -56,7 +56,6 @@ async function hitArea(target: Locator) {
 
 test("a phone's view chips have the view's menu: rename, duplicate, delete the duplicate", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The view chips are a phone's.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { id, viewNames } = await fixture(page);
@@ -156,7 +155,6 @@ test("a phone's view chips have the view's menu: rename, duplicate, delete the d
 
 test("who may only read gets no view menu on a phone", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The view chips are a phone's.");
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command, id, viewNames } = await fixture(page);

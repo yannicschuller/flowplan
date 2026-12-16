@@ -71,7 +71,6 @@ const wordAt = (page: Page, index: number, from: number, to: number) =>
 // on screen, its rows wrapping instead of leaving the edge.
 test("with Always the selection menu follows a touch selection and stays on screen", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch selection on a phone.");
-  test.setTimeout(120_000);
   await documentWithText(page, "always");
   const menu = page.locator(".text-menu.selection");
   const inside = async () => {
@@ -96,7 +95,6 @@ test("with Always the selection menu follows a touch selection and stays on scre
 // a comment button) take over; a right click still opens the menu.
 test("by default a touch selection on a phone shows no text menu; the toolbar comments, a right click opens the menu", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch selection on a phone.");
-  test.setTimeout(120_000);
   const editor = await documentWithText(page, "computer");
   // A finger in the text first, then the handles select.
   const word = await wordAt(page, 0, 0, 5);
@@ -133,7 +131,6 @@ test("by default a touch selection on a phone shows no text menu; the toolbar co
 // menu; "Nie" shows nothing on selecting, and a right click still opens it.
 test("on a computer the mouse selection shows the menu by default; with Never only a right click opens it", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Mouse selection on a computer.");
-  test.setTimeout(120_000);
   await documentWithText(page, "computer");
   const menu = page.locator(".text-menu.selection");
   const word = await wordAt(page, 1, 0, 7);

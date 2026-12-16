@@ -16,7 +16,6 @@ async function command<Input extends { action: string }>(page: Page, data: Input
 
 test("Tab in Aufgabe hinzufügen searches the destination, as in quick capture", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "a keyboard on a computer");
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

@@ -76,7 +76,6 @@ function gboard(page: Page, cdp: CDPSession) {
 
 test("Markdown shortcuts from Gboard format the text and end after the closing delimiter", async ({ page, context }, info) => {
   test.skip(info.project.name !== "mobile", "Android keyboards: the mobile project");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await context.addInitScript(() => {

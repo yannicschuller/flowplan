@@ -10,7 +10,7 @@ const css = registerHooks({
     return url.endsWith(".css") ? { shortCircuit: true, format: "module", source: "" } : next(url, context);
   },
 });
-const { usePageDragEnd } = await import("../modules/app-shell/ui/workspace-app");
+const { usePageDragEnd } = await import("../modules/app-shell/ui/frames/use-page-drag-end");
 css.deregister();
 
 test("page drag recovery captures Escape, dragend and released buttons but lets children consume drops", async (t) => {

@@ -33,7 +33,7 @@ export type CommandOverlay<D extends PageLike = PageLike> = {
   page?: (data: D) => D;
 };
 
-const str = (value: unknown) => z.string().safeParse(value).data;
+const str = z.string().optional().catch(undefined).parse;
 const commentContent = z.custom<NonNullable<Comment["content"]>>((value) => storedObject.safeParse(value).success);
 // The server's CURRENT_TIMESTAMP format (UTC, without "T").
 export const sqlNow = (now = new Date()) => now.toISOString().replace("T", " ").slice(0, 19);

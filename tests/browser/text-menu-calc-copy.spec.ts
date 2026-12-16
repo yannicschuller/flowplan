@@ -5,7 +5,6 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // A selected calculation in the text menu: the row inserts the result after
 // the selection, the button at its end copies the result as shown.
 test("a calculation's result is copied with the button at the end of its row; the row still inserts", async ({ page, context, baseURL }, info) => {
-  test.setTimeout(120_000);
   const phone = info.project.name === "mobile";
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
   await page.request.post("/api/auth/demo", { headers: { origin } });

@@ -1,3 +1,4 @@
+import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { storedObject } from "@/modules/shared/stored-object";
 // Text recognised in handwriting (on the device, modules/notebooks/ink/recognition.ts).
@@ -13,7 +14,7 @@ export const RECOGNIZED_LIMITS = {
   convert: 2000,
 };
 
-export function cleanRecognizedText(value: unknown, max = RECOGNIZED_LIMITS.surface): string {
+export function cleanRecognizedText(value: JsonValue | undefined, max = RECOGNIZED_LIMITS.surface): string {
   const text = z.string().safeParse(value);
   if (!text.success) return "";
   return (
@@ -31,7 +32,7 @@ export function cleanRecognizedText(value: unknown, max = RECOGNIZED_LIMITS.surf
 }
 
 // Page key → text (PDF files: one entry per page). Keys like ink page keys.
-export function cleanRecognizedMap(value: unknown, total = RECOGNIZED_LIMITS.file): Record<string, string> {
+export function cleanRecognizedMap(value: JsonValue | undefined, total = RECOGNIZED_LIMITS.file): Record<string, string> {
   const stored = storedObject.safeParse(value);
   if (!stored.success) return {};
   const entries: [string, string][] = [];

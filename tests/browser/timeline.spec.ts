@@ -327,7 +327,6 @@ test("timeline scales persist, mouse and touch shift and resize ranges, keyboard
     ).toBe(false);
     expect(errors).toEqual([]);
   } finally {
-    test.setTimeout(90_000);
     await f.cleanup();
   }
 });
@@ -364,7 +363,6 @@ test("dragging either edge of a three-day bar onto the other makes it a one-day 
     await expect(timeline.getByRole("alert")).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
-    test.setTimeout(90_000);
     await f.cleanup();
   }
 });
@@ -417,7 +415,6 @@ test("one-day records as bars (#823): the setting turns the diamond into a one-d
     await expect(timeline.getByRole("alert")).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
-    test.setTimeout(90_000);
     await f.cleanup();
   }
 });
@@ -512,7 +509,6 @@ test("timeline conflicts retain date drafts, remote changes cancel active gestur
     expect((await f.read()).database.views[0].timeline.scale).toBe("month");
   } finally {
     await page.mouse.up();
-    test.setTimeout(90_000);
     await f.cleanup();
   }
 });
@@ -602,7 +598,6 @@ test("linked timelines keep independent zoom and update source dates while calen
       )
       .toMatchObject({ start: `${month}-13`, end: `${month}-15` });
   } finally {
-    test.setTimeout(90_000);
     await f.cleanup();
   }
 });

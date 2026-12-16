@@ -1,6 +1,7 @@
 // A local stand-in for Pexels (#831, modules/files/image-library.ts): answers the
 // image library's requests in place of api.pexels.com and images.pexels.com
 // (setPexelsFetch), records every request and never touches the network.
+import type { JsonValue } from "../modules/shared/json-value";
 import type { PexelsFetch } from "../modules/files/image-library";
 
 // A 1×1 PNG with an eXIf chunk (metadata the upload path strips).
@@ -32,7 +33,7 @@ export const photo = (id: number, extra: Partial<MockPhoto> = {}) => ({
 export function pexelsMock(options: { photos?: ReturnType<typeof photo>[]; curated?: ReturnType<typeof photo>[]; status?: number } = {}) {
   const calls: { url: string; headers: Record<string, string>; maxBytes: number }[] = [];
   const state = { photos: options.photos ?? [photo(101), photo(102), photo(103)], curated: options.curated ?? [photo(201), photo(202)], status: options.status ?? 200, image: pngWithExif() };
-  const json = (value: unknown) => ({ status: state.status, type: "application/json", data: Buffer.from(JSON.stringify(value)) });
+  const json = (value: JsonValue) => ({ status: state.status, type: "application/json", data: Buffer.from(JSON.stringify(value)) });
   const fetch: PexelsFetch = async (raw, request) => {
     calls.push({ url: raw, headers: request.headers, maxBytes: request.maxBytes });
     const url = new URL(raw);

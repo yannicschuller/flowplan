@@ -6,7 +6,6 @@ import { test, expect, type Page } from "@playwright/test";
 // and deletes it again – its properties come back to the top.
 test("record properties are grouped in sections that fold and go away again", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

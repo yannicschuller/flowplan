@@ -124,7 +124,6 @@ async function expectUsable(page: Page, editor: ReturnType<Page["getByLabel"]>) 
 
 test("iOS keyboard: the / menu lies in the visible area at the caret and scrolls by touch", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-  test.setTimeout(180_000);
   await page.setViewportSize({ width: 320, height: 844 });
   await fakeIosKeyboard(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -189,7 +188,6 @@ test("iOS keyboard: the / menu lies in the visible area at the caret and scrolls
 // list puts the keyboard away, as lists in iOS apps do.
 test("toolbar \"+\": the block menu with its search field scrolls by touch while iOS moves the visible area", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch.");
-  test.setTimeout(180_000);
   await fakeIosKeyboard(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });

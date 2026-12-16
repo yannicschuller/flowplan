@@ -48,7 +48,6 @@ async function setup(page: Page) {
 }
 
 test("#904: Jetzt fills in today and the current time in the viewer's zone, editable afterwards", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { tr, cells } = await setup(page);
@@ -116,7 +115,6 @@ test("#904: Jetzt fills in today and the current time in the viewer's zone, edit
 });
 
 test("#904: Jetzt in the record's date property", async ({ page }) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { cells, db, row } = await setup(page);

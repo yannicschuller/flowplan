@@ -105,7 +105,6 @@ for (const variant of [
   { block: "p", markdown: "" },
 ]) {
   test(`#789: typing a new ${variant.block} in the middle of a long document keeps the page still`, async ({ page }, info) => {
-    test.setTimeout(120_000);
     const mobile = info.project.name === "mobile";
     if (mobile) await fakeIosKeyboard(page);
     const lines = 60;

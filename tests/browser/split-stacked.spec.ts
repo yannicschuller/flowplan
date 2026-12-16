@@ -41,7 +41,6 @@ const mainTitle = (page: Page) => page.locator(".split-primary textarea.page-tit
 test("split view stacked: bottom edge, tab menu, divider keys, reload", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The split view needs a wide window.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { a, b } = await setup(page);

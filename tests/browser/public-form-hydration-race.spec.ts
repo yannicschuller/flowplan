@@ -91,7 +91,6 @@ async function expectGuardedForm(form: Page) {
 }
 
 test("a public form blocks editing until hydration and saves all answers after it", async ({ page, browser }) => {
-  test.setTimeout(90_000);
   const fixture = await makePublicDateForm(page, `Hydration name ${Date.now()}`);
   const visitor = await browser.newContext({ locale: "en-US", timezoneId: "UTC" });
   const form = await visitor.newPage();
@@ -138,7 +137,6 @@ test("a public form blocks editing until hydration and saves all answers after i
 });
 
 test("an early public date-form submit saves every entered field instead of reloading an empty form", async ({ page, browser }) => {
-  test.setTimeout(90_000);
   const fixture = await makePublicDateForm(page, `Early date submit ${Date.now()}`);
   const visitor = await browser.newContext({ locale: "en-US", timezoneId: "UTC" });
   const form = await visitor.newPage();

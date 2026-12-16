@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 
 // A Trello export becomes a database with its cards.
 test("import a Trello board with the import assistant", async ({ page }) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

@@ -5,6 +5,7 @@
 // bottom edge of the dialog – on phones above the on-screen keyboard, the
 // sheet ends at it, as high as its content, and its middle scrolls when the
 // content does not fit (app/new-page-dialog.css).
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   FileText,
@@ -365,7 +366,7 @@ export type TemplateValues = {
   fields: TemplatePropertyField[];
   values: Record<string, unknown>;
   members: MemberProfile[];
-  onChange: (key: string, value: unknown) => void;
+  onChange: (key: string, value: JsonValue | undefined) => void;
 };
 // "Eigenschaftswerte" (#653): the template's page properties in its order,
 // each with the editor of its type (modules/databases/ui/cell-input.tsx, as on the
@@ -394,7 +395,7 @@ function TemplatePropertyValues({ fields, values, members, onChange }: TemplateV
               related={{}}
               commit="change"
               placeholder={t("Wert eingeben …", "Enter value…")}
-              onChange={(next) => onChange(property.key, next === "" ? null : next)}
+              onChange={(next) => onChange(property.key, parsedJson.optional().parse(next === "" ? null : next))}
             />
           );
           const name = (

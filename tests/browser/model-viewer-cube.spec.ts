@@ -47,7 +47,6 @@ async function press(target: Locator, mobile: boolean) {
 }
 
 test("the view cube turns the camera, the View menu and keys do the same, Maße shows the dimensions", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

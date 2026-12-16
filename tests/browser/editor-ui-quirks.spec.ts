@@ -27,7 +27,6 @@ const overlaps = (a: { x: number; y: number; width: number; height: number }, b:
   a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
 
 fixedToolbarTest("text style and alignment are menus in the toolbar", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const f = await fixture(page, `Menüs ${info.project.name} ${Date.now()}`, "<p>Erster Absatz</p><p>Zweiter Absatz</p>");
@@ -96,7 +95,6 @@ fixedToolbarTest("text style and alignment are menus in the toolbar", async ({ p
 });
 
 fixedToolbarTest("the suggest mode's label has a surface of its own and covers no button", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const f = await fixture(page, `Vorschlagen ${info.project.name} ${Date.now()}`, "<p>Ein Satz</p>");
   await page.goto(`/#page=${f.host.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
@@ -128,7 +126,6 @@ fixedToolbarTest("the suggest mode's label has a surface of its own and covers n
 });
 
 test("task boxes in reading mode cannot be ticked and show a focus ring", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const f = await fixture(page, `Lesen ${info.project.name} ${Date.now()}`, '<p>Vorher</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Angebot schreiben</p></li></ul>');
   await page.goto(`/#page=${f.host.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
@@ -188,7 +185,6 @@ test("task boxes in reading mode cannot be ticked and show a focus ring", async 
 });
 
 test("a callout has one handle, in the app and on a shared page", async ({ page, browser }, info) => {
-  test.setTimeout(150_000);
   test.skip(info.project.name !== "desktop", "Hover handles: mouse only.");
   const f = await fixture(page, `Hinweis ${Date.now()}`, '<p>Oben</p><aside data-callout="note"><p>Im Hinweis</p></aside><blockquote><p>Im Zitat</p></blockquote><p>Unten</p>');
   const visibleHandles = (p: Page) =>
@@ -220,7 +216,6 @@ test("a callout has one handle, in the app and on a shared page", async ({ page,
 });
 
 test("the shared page's editor: icon toolbar and the “/” menu behind “+”", async ({ page, browser }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   const f = await fixture(page, `Geteilt ${info.project.name} ${Date.now()}`, "<p>Oben</p><p>Unten</p>");
   const link = await f.command({ action: "share.create", pageId: f.host.id, role: "editor", name: "Quirks" });

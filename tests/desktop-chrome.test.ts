@@ -4,6 +4,7 @@
 // deep links #meeting/<id>?join=1 and #journal/today.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { optInDesktopChrome } from "../modules/ui/desktop-chrome";
@@ -33,7 +34,7 @@ test("the workspace opts in to the window frame: title bar and material, once pe
     }),
     false,
   );
-  assert.match(read("modules/app-shell/ui/workspace-app.tsx"), /useLayoutSync\(\(\) => \{\s*optInDesktopChrome\(desktopApp\(window\)\);\s*\}, \[\]\);/);
+  assert.match(shellSource(), /useLayoutSync\(\(\) => \{\s*optInDesktopChrome\(desktopApp\(window\)\);\s*\}, \[\]\);/);
 });
 
 test("the frame's CSS: only under the app's attributes, room at the top left, drag area, Mica behind the sidebar", () => {
@@ -81,7 +82,7 @@ test("deep links: #meeting/<id>?join=1 joins, #journal/today opens today's page"
   assert.deepEqual(parseMeetingHash(`meeting/${meeting}`), { id: meeting });
   assert.equal(stepOf(`meeting/${meeting}?join=1`), null);
   assert.equal(stepOf("journal/today"), null);
-  const app = read("modules/app-shell/ui/workspace-app.tsx");
+  const app = shellSource();
   assert.match(app, /\} else if \(parseMeetingJoinHash\(fragment\)\) \{/);
   assert.match(app, /joinCall\(\{ kind: "meeting", id \}/);
   assert.match(app, /\} else if \(fragment === "journal\/today"\) \{[\s\S]{0,400}shortcutRef\.current\("journalToday"\)/);

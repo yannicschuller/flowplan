@@ -46,7 +46,6 @@ async function setup(page: Page) {
 
 test("quotas: the administrator sets the default, the person sees what is left", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tables of the administration: the desktop run.");
-  test.setTimeout(120_000);
   const { command, userId } = await setup(page);
   try {
     await page.goto("/#settings/instance/ai/quota-limits");
@@ -89,7 +88,6 @@ test("quotas: the administrator sets the default, the person sees what is left",
 // left of the continuation once the quota is used up.
 test("quotas: the continuation after the quota has a limit, the person sees what is left of it", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tables of the administration: the desktop run.");
-  test.setTimeout(120_000);
   const { command, userId } = await setup(page);
   try {
     await command({ action: "admin.aiQuotas", rules: [{ scope: "default", target: "", exempt: false, limits: { month: 1000 } }] });

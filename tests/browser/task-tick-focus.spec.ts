@@ -22,7 +22,6 @@ async function fixture(page: Page, title: string, html: string) {
 const editorHasFocus = (page: Page) => page.evaluate(() => !!document.activeElement?.closest(".ProseMirror"));
 
 test("ticking a task leaves the focus where it was", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const host = await fixture(
     page,
     `Abhaken ${info.project.name} ${Date.now()}`,

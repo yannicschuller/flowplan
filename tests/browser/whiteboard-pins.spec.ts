@@ -25,7 +25,6 @@ async function setup(page: Page) {
 }
 
 test("a record card as a pin, and the record's way back to it", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const phone = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

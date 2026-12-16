@@ -9,7 +9,6 @@ import { join } from "node:path";
 // table's columns stay as they were. Readers see it without handles.
 test("record properties are reordered for everyone, apart from the table's columns", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

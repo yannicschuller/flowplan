@@ -3,6 +3,7 @@
 // presets and its default one in workspaces.print_presets (JSON, NULL =
 // none). Workspace presets are delivered to every member and guest in the
 // bootstrap and changed by owners only.
+import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { audit, id } from "@/modules/platform/db";
@@ -26,7 +27,7 @@ import {
 } from "@/modules/shared/print-options";
 import type { Identity } from "@/modules/shared/types";
 
-const printSettings = z.custom<{ last?: unknown; presets?: unknown; defaultId?: unknown }>(
+const printSettings = z.custom<{ last?: JsonValue; presets?: JsonValue; defaultId?: JsonValue }>(
   (value) => z.util.isObject(value) || Array.isArray(value),
 );
 

@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // text, undo brings the text back, "$$" + Enter opens the formula dialog,
 // and the dialog's keys (⌘/Ctrl+Enter, Esc, Enter in an inline formula).
 test("dollar formulas while typing and the formula dialog's keys", async ({ page }) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

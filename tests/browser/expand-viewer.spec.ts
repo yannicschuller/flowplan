@@ -56,7 +56,6 @@ async function documentWithPictures(page: Page) {
 }
 
 test("images and diagrams open in the viewer, with zoom, previous and next", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { pageId, command } = await documentWithPictures(page);
@@ -153,7 +152,6 @@ test("images and diagrams open in the viewer, with zoom, previous and next", asy
 });
 
 test("on a share link the images have an Expand button too", async ({ page, browser }, info) => {
-  test.setTimeout(120_000);
   const { pageId, command } = await documentWithPictures(page);
   const link = await command({ action: "share.create", pageId, name: "Expand link", role: "viewer" });
   const context = await browser.newContext({ viewport: page.viewportSize()!, isMobile: info.project.name === "mobile", hasTouch: info.project.name === "mobile" });

@@ -143,7 +143,6 @@ test("no restarts yet: an empty state", async ({ page }) => {
 // Many restarts: newest first, 20 a page, "Weitere laden", the filter
 // "Nur unerwartete" with its count, the count announced politely.
 test("a long history: pages of 20, 'Weitere laden', 'Nur unerwartete'", async ({ page, browser }, testInfo) => {
-  test.setTimeout(120_000);
   const origin = await signInAdmin(page);
   const now = Date.now();
   const db = database();

@@ -80,7 +80,6 @@ const openIncident = async (page: Page) => {
 
 test("an incident opened from the inbox goes back to the inbox", async ({ page }, testInfo) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
   const mobile = testInfo.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -122,7 +121,6 @@ test("an incident opened from the inbox goes back to the inbox", async ({ page }
 
 test("a settings link from a page goes back to the page; within the settings back goes to the start page", async ({ page }, testInfo) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
   const mobile = testInfo.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

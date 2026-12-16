@@ -113,7 +113,6 @@ const pointerAt = (page: Page, selector: string, type: string, x: number, y: num
   );
 
 test("a record dragged across a 200-row table: once per frame, boxes measured once, lands where dropped", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signIn(page);
@@ -177,7 +176,6 @@ test("a record dragged across a 200-row table: once per frame, boxes measured on
 });
 
 test("a block dragged in a long document: one lookup per frame, lands where dropped", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signIn(page);

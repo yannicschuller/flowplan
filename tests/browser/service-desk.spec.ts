@@ -3,7 +3,6 @@ import { test, expect } from "@playwright/test";
 // A customer sends a request through a form with the portal on, follows it
 // on its private page and replies; the team answers from the record.
 test("customer portal: request, status and conversation", async ({ page, browser }, testInfo) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

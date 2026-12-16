@@ -31,7 +31,6 @@ async function shot(page: Page, name: string, project: string) {
 }
 
 test("sub-pages under a record: create, show, move, delete with the record, restore, share", async ({ page, browser }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const desktop = info.project.name === "desktop";

@@ -316,7 +316,6 @@ test("the sidebar's groups: a divider above each, a heading in the text colour",
 });
 
 test("an admin: live panels on top of the tiles, only what is on, each linked", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const mobile = info.project.name === "mobile";
   const db = database();
   try {
@@ -421,7 +420,6 @@ test("an admin: live panels on top of the tiles, only what is on, each linked", 
 test("screenshots of the live panels", async ({ browser }, info) => {
   const dir = process.env.SETTINGS_SHOTS;
   test.skip(!dir || info.project.name !== "desktop", "SETTINGS_SHOTS=<folder>, once.");
-  test.setTimeout(180_000);
   mkdirSync(dir!, { recursive: true });
   const db = database();
   const now = Date.now(),

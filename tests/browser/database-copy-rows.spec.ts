@@ -13,7 +13,6 @@ const readClipboard = (page: Page) =>
 // Issue #119: selected records go to the clipboard as a table (TSV + HTML)
 // for Excel, Numbers or a document.
 test("selected records are copied to the clipboard as a table", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

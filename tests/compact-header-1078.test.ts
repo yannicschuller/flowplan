@@ -5,6 +5,7 @@
 // for an inline database in a document.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,12 +40,12 @@ test("a published database follows it: one class on the page's root", () => {
 });
 
 test("only the page frames pass a title into the view; inline databases stay as they were", () => {
-  assert.match(source("modules/app-shell/ui/workspace-app.tsx"), /headTitle=\{\s*compactHead \?/);
+  assert.match(shellSource(), /headTitle=\{\s*compactHead \?/);
   assert.match(source("modules/app-shell/ui/split-pane.tsx"), /headTitle=\{\s*compactHead \?/);
   for (const inline of ["modules/databases/ui/linked-database.tsx", "modules/home/ui/dashboard-view.tsx", "modules/databases/ui/related-record.tsx"])
     assert.doesNotMatch(source(inline), /headTitle/, inline);
   // The page menu's switch, in German and English.
-  assert.match(source("modules/app-shell/ui/workspace-app.tsx"), /t\("Kompakter Kopf", "Compact header"\)/);
+  assert.match(shellSource(), /t\("Kompakter Kopf", "Compact header"\)/);
   // Classes, never a style attribute (strict CSP).
   const css = source("app/globals.css");
   for (const cls of [`.page-content.database-page.${COMPACT_HEADER_CLASS}`, ".database-compact-head", ".compact-page-title", ".public-compact-head"])

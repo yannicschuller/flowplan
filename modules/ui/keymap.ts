@@ -17,6 +17,7 @@
 // sequence of bare keys never counts while typing.
 import { SHORTCUT_ACTIONS, type ShortcutAction, DIGIT_ACTIONS, type DigitAction, type AnyShortcut, type KeymapOverrides } from "@/modules/shared/shortcut-actions";
 export { SHORTCUT_ACTIONS, type ShortcutAction, DIGIT_ACTIONS, type DigitAction, type AnyShortcut, type KeymapOverrides } from "@/modules/shared/shortcut-actions";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { appleOS, currentOS } from "@/modules/shared/device-os";
 import { tr } from "@/modules/i18n/locale-tag";
 import { z } from "zod";
@@ -414,7 +415,7 @@ export function resolveKeymap(overrides?: KeymapOverrides | null): Keymap {
 
 // Overrides in their written form: unknown actions and invalid combinations
 // dropped, duplicates removed, entries equal to the default left out.
-export function cleanOverrides(input: unknown): KeymapOverrides {
+export function cleanOverrides(input: JsonValue | undefined): KeymapOverrides {
   const out: KeymapOverrides = {};
   const stored = storedObject.safeParse(input).data;
   if (!stored) return out;

@@ -34,7 +34,6 @@ async function swipe(page: Page, dx: number, dy: number) {
 }
 
 test("a database is set up as a deck and studied with keys or swipes, with limits and undo", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signedIn(page);
@@ -139,7 +138,6 @@ test("the template “Lernkarten-Datenbank” is a deck at once", async ({ page 
 
 test("a reader studies with their own state but cannot set up the cards", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
   const { boot, command } = await signedIn(page);
   const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Lesend ${info.project.name} ${Date.now()}`, kind: "database", databaseKind: "flashcards" });
   const pageId = createdResult(created).id;

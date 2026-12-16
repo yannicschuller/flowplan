@@ -55,7 +55,6 @@ async function toSearch(search: Locator, mobile: boolean) {
 }
 
 test("select cells: type to filter, Enter picks, a new option is created and set", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const mobile = info.project.name === "mobile";
@@ -130,7 +129,6 @@ test("select cells: type to filter, Enter picks, a new option is created and set
 });
 
 test("multi-select cells stay open: two options, one of them new", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const mobile = info.project.name === "mobile";
@@ -200,7 +198,6 @@ test("multi-select cells stay open: two options, one of them new", async ({ page
 // the empty search removes the last one, the arrow keys reach the chips,
 // Delete removes the focused one.
 test("chosen values above the search: Backspace, Delete and the chips' ✕", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const mobile = info.project.name === "mobile";
@@ -277,7 +274,6 @@ test("chosen values above the search: Backspace, Delete and the chips' ✕", asy
 // keeps the list, a tap on an option sets it, a tap elsewhere closes it.
 test("a phone: the record's select opens without the keyboard and stays open when it hides", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch screens only.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { db, row, cells } = await setup(page, `Telefon ${info.project.name} ${Date.now()}`, { status: "Offen" });
@@ -335,7 +331,6 @@ test("a phone: the record's select opens without the keyboard and stays open whe
 for (const mode of ["ios", "resize"] as const)
   test(`a phone (${mode}): with the keyboard up, the record's select list stays below the search and in view`, async ({ page }, info) => {
     test.skip(info.project.name !== "mobile", "Touch screens only.");
-    test.setTimeout(120_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const KEYBOARD = 336;
@@ -430,7 +425,6 @@ for (const mode of ["ios", "resize"] as const)
 // reaches only what it was on: the ✕ closes the sheet, nothing else opens.
 test("a phone: tapping ✕ with the record's select list open only closes the sheet", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch screens only.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { db, row, cells, command } = await setup(page, `Schließen ${info.project.name} ${Date.now()}`, { status: "Offen" });
@@ -484,7 +478,6 @@ test("a phone: tapping ✕ with the record's select list open only closes the sh
 
 test("readers see the values but cannot change them or create options", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   const { origin, boot, db, row, options } = await setup(page, `Lesend ${info.project.name} ${Date.now()}`, { status: "Offen", labels: ["Rot"] });

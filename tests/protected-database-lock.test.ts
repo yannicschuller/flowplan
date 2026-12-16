@@ -8,6 +8,7 @@
 // schiefgelaufen." instead of the password field.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { createdResult } from "./helpers/created-result";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -90,7 +91,7 @@ const before = (text: string, first: RegExp, then: RegExp, from = 0) => {
 };
 
 test("the main frame shows the lock screens before the database view", () => {
-  const app = source("modules/app-shell/ui/workspace-app.tsx");
+  const app = shellSource();
   const view = app.indexOf("<ViewBoundary key={`view-${data.page.id}`}>");
   assert.ok(view > 0);
   assert.ok(before(app, /data\.locked\?\.protected \? \(\s*<ProtectedLockScreen/, /isOpenDatabase\(data\) \? \(/, view));

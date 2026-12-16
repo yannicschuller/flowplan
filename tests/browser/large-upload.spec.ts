@@ -12,7 +12,6 @@ import { createdResult } from "../helpers/created-result";
 // store, and a file above the person's limit is refused with 413.
 test("a 50 MB upload streams to disk and comes back unchanged", async ({ browser }) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA busy_timeout=5000;");

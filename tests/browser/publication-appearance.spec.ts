@@ -36,7 +36,6 @@ test.afterEach(async ({ page }) => {
 
 test("a published page shows the icon where the publisher sees it; the dialog changes the publication", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "One run covers the dialog.");
-  test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   await command(page, { action: "profile.pageIcon", pageIcon: "inline" });

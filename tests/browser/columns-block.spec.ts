@@ -36,7 +36,6 @@ const box = async (page: Page, selector: string, index: number) => (await page.l
 const drawn = (canvas: HTMLCanvasElement) => canvas.style.aspectRatio !== "" && canvas.getBoundingClientRect().height > 0;
 
 test("columns from the slash menu with a PDF in each: resized, kept after a reload, stacked on phones", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const desktop = info.project.name === "desktop";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -143,7 +142,6 @@ test("columns from the slash menu with a PDF in each: resized, kept after a relo
 
 test("a PDF dropped at the edge of another PDF goes beside it", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Mouse drag on wide layouts.");
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { id, command, upload, read } = await setup(page, "PDFs nebeneinander");

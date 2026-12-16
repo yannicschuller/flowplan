@@ -38,7 +38,6 @@ async function append(page: Page, html: string) {
 const storedHtml = async (page: Page, id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).html as string;
 
 test("an embed from the slash menu shows a section; ![[Title]] embeds a page that follows its source live", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { create } = await setup(page);
@@ -111,7 +110,6 @@ const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 
 test("an embed of a page the reader may not read shows only “Kein Zugriff”", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { workspaceId, create } = await setup(page);

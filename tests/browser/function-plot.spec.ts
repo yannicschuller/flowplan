@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // the graph and saved with the page.
 test("draw a graph from a selected term and edit it live", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Selecting text with the mouse is desktop-only here.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -49,7 +48,6 @@ test("draw a graph from a selected term and edit it live", async ({ page }, info
 // Selected vectors are drawn as arrows; a vector can be added in the graph.
 test("draw selected vectors as arrows and add one in the graph", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Selecting text with the mouse is desktop-only here.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -92,7 +90,6 @@ test("draw selected vectors as arrows and add one in the graph", async ({ page }
 // Vectors in space turn the graph 3D; dragging turns the view and is saved.
 test("draw vectors in space and turn the view", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Selecting text with the mouse is desktop-only here.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

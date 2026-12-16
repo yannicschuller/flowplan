@@ -2,6 +2,7 @@
 // where the person may save, POST save stores a clip. Bearer tokens only
 // (scope "clipper" or "write"); CORS answers name browser-extension
 // origins only and never allow credentials.
+import type { JsonValue } from "@/modules/shared/json-value";
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
@@ -14,7 +15,7 @@ import { withIdempotency } from "@/modules/platform/idempotency";
 
 const MAX_BODY = 3_000_000;
 
-function answer(req: Request, status: number, body: unknown) {
+function answer(req: Request, status: number, body: JsonValue | undefined) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...clipperCors(req.headers.get("origin")) },

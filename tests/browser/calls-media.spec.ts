@@ -141,7 +141,6 @@ async function startCall(page: Page, boardId: string) {
 
 test("background blur, a picture behind the person, the fallbacks and the enhanced noise suppression switch on and off", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The same call screen on phones.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { board } = await setup(page);
@@ -208,7 +207,6 @@ test("background blur, a picture behind the person, the fallbacks and the enhanc
 
 test("without the model the oval stands in, with a notice; without the canvas's filter the blur still draws", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The same call screen on phones.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // Safari on iPhone: no CanvasRenderingContext2D.filter. And the model's runtime unreachable.
@@ -232,7 +230,6 @@ test("without the model the oval stands in, with a notice; without the canvas's 
 
 test("screens are shared with their sound, two at once, and each side hears the other's", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "The same call screen on phones.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   await page.addInitScript(fakeScreen);
   const { board, workspaceId, dataDir } = await setup(page);

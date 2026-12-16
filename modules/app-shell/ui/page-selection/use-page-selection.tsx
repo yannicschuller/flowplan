@@ -303,3 +303,4 @@ export function usePageSelection({ treeIndex, setSelectedPages, lastSelected, bo
     submitBulkMove,
   };
 }
+export type PageSelection = ReturnType<typeof usePageSelection>;

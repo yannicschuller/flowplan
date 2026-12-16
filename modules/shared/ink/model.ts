@@ -132,7 +132,7 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 const KEY = /^[\w.-]{1,64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STICKER = /^[a-z][a-z0-9-]{0,39}$/;
-const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+const finite = (n: JsonValue | undefined): n is number => typeof n === "number" && Number.isFinite(n);
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const ITEM_ID = /^[\w-]{1,40}$/;
 const storedRec = z.object({ id: z.string().regex(ITEM_ID), t: z.number() });
@@ -141,7 +141,7 @@ const storedSource = z.object({ file: z.string().regex(UUID), page: z.number().m
 const storedInk = z.object({ pages: z.record(z.string(), z.unknown()) });
 
 // The recording mark of a stored item, or null when it is unusable.
-export function cleanRec(raw: unknown): InkRec | null {
+export function cleanRec(raw: JsonValue | undefined): InkRec | null {
   const rec = storedRec.safeParse(raw).data;
   if (!rec) return null;
   return { id: rec.id, t: Math.round(clamp(rec.t, 0, INK_REC_MAX_MS)) };
@@ -168,7 +168,7 @@ export function inkId() {
 }
 
 // One item as stored, or null when it is unusable.
-export function cleanItem(raw: unknown): InkItem | null {
+export function cleanItem(raw: JsonValue | undefined): InkItem | null {
   const item = storedObject.safeParse(raw).data;
   if (!item) return null;
   const id = z.string().regex(ITEM_ID).safeParse(item.id).data ?? inkId();
@@ -242,7 +242,7 @@ function cleanImage(item: Record<string, JsonValue | undefined>, id: string): In
   if (file && source) out.source = source;
   return out;
 }
-export function cleanSource(raw: unknown): InkSource | null {
+export function cleanSource(raw: JsonValue | undefined): InkSource | null {
   const source = storedSource.safeParse(raw).data;
   if (!source) return null;
   const name = source.title?.replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 200) ?? "";
@@ -251,7 +251,7 @@ export function cleanSource(raw: unknown): InkSource | null {
 
 // Reads stored ink (an object or its JSON); anything unexpected is dropped.
 // Newer versions keep the item types this version knows.
-export function parseInk(value: unknown): InkDoc {
+export function parseInk(value: JsonValue | undefined): InkDoc {
   let raw = value;
   const text = z.string().safeParse(raw);
   if (text.success) {

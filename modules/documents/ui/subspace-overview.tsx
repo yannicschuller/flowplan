@@ -349,7 +349,7 @@ function Cards({
   const people = (id: string) => members?.find((m) => m.id === id)?.name;
   const shownPages = top.filter((p) => filter === "all" || (filter === "documents" && p.kind === "document") || (filter === "databases" && p.kind === "database"));
   const shownFolders = filter === "all" || filter === "folders" ? children : [];
-  const valueOf = (def: PagePropertyDef, value: unknown) =>
+  const valueOf = <T,>(def: PagePropertyDef, value: T) =>
     def.type === "date" ? formatDateValue(value) : def.type === "checkbox" ? def.name : propertyText(def, value, people);
   return (
     <>

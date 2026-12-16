@@ -6,7 +6,6 @@ import { animationsDone } from "./frame-signals";
 // while the content scrolls; a thin line below them appears only once the
 // content has scrolled.
 test("the record's heading stays at the top while the content scrolls", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

@@ -89,7 +89,6 @@ test("the quick path: an iCal link on the first step, refused in words when the 
 test("the whole way with CalDAV: access, calendar, view, summary – and the record is in the calendar", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Once is enough.");
-  test.setTimeout(120_000);
   const username = `anna${randomBytes(3).toString("hex")}`,
     password = randomBytes(18).toString("base64url");
   const mock = new CalDavMock(username, password);

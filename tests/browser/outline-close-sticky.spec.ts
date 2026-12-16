@@ -40,7 +40,6 @@ async function reachable(outline: Locator, close: Locator) {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`a long table of contents scrolled down can still be closed (${scheme})`, async ({ page }, info) => {
-    test.setTimeout(90_000);
     const phone = info.project.name === "mobile";
     await page.emulateMedia({ colorScheme: scheme });
     const { host, command } = await setup(page);

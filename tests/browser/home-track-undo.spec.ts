@@ -34,7 +34,6 @@ async function signIn(page: Page) {
 
 test("#1107: a timer started on the start page can be taken back", async ({ page }) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signIn(page);

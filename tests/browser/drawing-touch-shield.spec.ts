@@ -90,7 +90,6 @@ const strokes = (scope: ReturnType<Page["locator"]>) => scope.locator(".ink-stro
 
 test("touches outside an active drawing block are ignored until Done", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const id = await setup(page);
@@ -266,7 +265,6 @@ const touchCancelled = (page: Page, type: "stylus" | "direct") =>
 
 test("a new drawing block starts drawing without a caret in the text; afterwards a tap brings the keyboard back", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const id = await setup(page);
@@ -403,7 +401,6 @@ const pointer = (page: Page, selector: string, type: string, init: { pointerType
 
 test("the hovering pen: controls light up, a dot shows where it draws, a pen tap on Done feeds no Scribble", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const id = await setup(page);
@@ -504,7 +501,6 @@ const touchOn = (page: Page, selector: string) =>
 
 test("mouse users are not shielded: a click outside leaves drawing and does its work", async ({ browser }, info) => {
   test.skip(info.project.name !== "desktop", "One run is enough.");
-  test.setTimeout(120_000);
   // browser.newContext() takes this file's test.use() (a touch tablet): a
   // mouse-only device says so.
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, isMobile: false, hasTouch: false, locale: "de-DE", storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] } });
@@ -592,7 +588,6 @@ const menuDevices = [
 for (const device of menuDevices)
   test(`the drawing block's … menu moves, duplicates, resets the height and deletes it (${device.name})`, async ({ browser }, info) => {
     test.skip(info.project.name !== device.project, "One device per run.");
-    test.setTimeout(180_000);
     const context = await browser.newContext({ ...device.options, locale: "de-DE", storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] } });
     const page = await context.newPage();
     const errors: string[] = [];
@@ -701,7 +696,6 @@ for (const device of menuDevices)
 // changed after Done. Not again with the next new block; a tap dismisses it.
 test("the first new drawing block shows the height tip at its top, once", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const id = await setup(page);
   await page.goto(`/#page=${id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });

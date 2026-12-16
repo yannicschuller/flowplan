@@ -47,7 +47,6 @@ const dismissWelcome = async (page: Page) => {
 };
 
 test("an .xlsx into a database: the sheet asked for, its rows as records", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signIn(page);
@@ -121,7 +120,6 @@ async function drop(page: Page, files: { name: string; type: string; data: Buffe
 }
 
 test("the viewer's Als Datenbank: the shown sheet as a new database next to the page, opened", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signIn(page);

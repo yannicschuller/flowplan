@@ -2716,7 +2716,7 @@ const dialogScenes: Scene[] = [
     id: "search-palette",
     group: "Dialogs",
     title: "Search palette",
-    covers: ["modules/app-shell/ui/workspace-app.tsx"],
+    covers: ["modules/app-shell/ui/dialogs/workspace-dialogs.tsx"],
     path: "#home",
     steps: async (page) => {
       await page.keyboard.press("ControlOrMeta+k");

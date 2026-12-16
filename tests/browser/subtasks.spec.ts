@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 
 // Subtasks: added from the record, shown as a tree with rolled-up progress.
 test("subtasks in the record, as a tree and with progress", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

@@ -81,9 +81,9 @@ const HIGHLIGHT_HEX = {
   "#ffcaca": "red",
 } satisfies Record<string, NotionColor>;
 const hexColor = (palette: Record<string, NotionColor>, hex: string) => (Object.hasOwn(palette, hex) ? palette[hex] : undefined);
-const isNotionColor = (value: unknown): value is NotionColor => typeof value === "string" && (NOTION_COLORS as readonly string[]).includes(value);
+const isNotionColor = (value: JsonValue | undefined): value is NotionColor => typeof value === "string" && (NOTION_COLORS as readonly string[]).includes(value);
 // A colour as Flowplan stores it (a name or a hex value) as Notion's name.
-export function notionColor(value: unknown, background = false): string | undefined {
+export function notionColor(value: JsonValue | undefined, background = false): string | undefined {
   const text = z.string().min(1).safeParse(value);
   if (!text.success) return undefined;
   const key = text.data.trim().toLowerCase();
@@ -126,7 +126,7 @@ const LANGUAGE_ALIASES = {
   vb: "visual basic",
 };
 const isLanguageAlias = (key: string): key is keyof typeof LANGUAGE_ALIASES => Object.hasOwn(LANGUAGE_ALIASES, key);
-export function notionLanguage(value: unknown) {
+export function notionLanguage(value: JsonValue | undefined) {
   const key = (z.string().safeParse(value).data ?? "").trim().toLowerCase();
   const name = isLanguageAlias(key) ? LANGUAGE_ALIASES[key] : key;
   return CODE_LANGUAGES.has(name) ? name : "plain text";
@@ -278,7 +278,7 @@ function fileBlock(src: string, caption: string, kind: "image" | "video" | "audi
   }
   return block(kind, caption ? { ...file, caption: [{ type: "text", text: { content: caption.slice(0, MAX_TEXT) } }] } : file);
 }
-const mediaKind = (kind: unknown, src: string): "image" | "video" | "audio" | "pdf" | "file" => {
+const mediaKind = (kind: JsonValue | undefined, src: string): "image" | "video" | "audio" | "pdf" | "file" => {
   if (kind === "video" || kind === "audio" || kind === "image") return kind;
   return /\.pdf(?:$|[?#])/i.test(src) || kind === "pdf" ? "pdf" : "file";
 };

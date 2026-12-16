@@ -53,7 +53,6 @@ for (const [label, title, withCheck] of [
   ["numeric title without a checkbox", "67890", false],
 ] as const) {
   test(`#463: a new record keeps its ${label} beside an ID property`, async ({ page }) => {
-    test.setTimeout(120_000);
     const { read, errors } = await setup(page, "Titel 463");
     // A prefix is unique in the workspace: ABC and a few letters of its own.
     const prefix = `ABC${Date.now().toString(36).toUpperCase().slice(-4)}${Math.random().toString(36).toUpperCase().slice(2, 4)}`.replace(/[^A-Z0-9]/g, "");
@@ -94,7 +93,6 @@ for (const [label, title, withCheck] of [
 }
 
 test("#463: the title property cannot become an ID", async ({ page }) => {
-  test.setTimeout(120_000);
   const { read, errors } = await setup(page, "Titel 463 ID");
   const titleId = (await read()).database.fields[0].id;
   await page.locator(`th[data-field-id="${titleId}"] > button`).first().click();

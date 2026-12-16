@@ -480,15 +480,14 @@ test("tool panels: tap the pen again, favourites, eraser kinds and clearing the 
   await expect(lines).toHaveCount(1);
 });
 
-test("screenshots: iPad and desktop, light and dark", async ({ page }, info) => {
-  test.skip(!shots || info.project.name !== "desktop", "Only when screenshots are asked for.");
-  test.setTimeout(240_000);
-  const { create, command } = await setup(page);
-  for (const scheme of ["light", "dark"] as const)
-    for (const [name, viewport] of [
-      ["ipad", { width: 1024, height: 1366 }],
-      ["desktop", { width: 1440, height: 900 }],
-    ] as const) {
+for (const scheme of ["light", "dark"] as const)
+  for (const [name, viewport] of [
+    ["ipad", { width: 1024, height: 1366 }],
+    ["desktop", { width: 1440, height: 900 }],
+  ] as const)
+    test(`screenshots: ${name === "ipad" ? "iPad" : "desktop"}, ${scheme}`, async ({ page }, info) => {
+      test.skip(!shots || info.project.name !== "desktop", "Only when screenshots are asked for.");
+      const { create, command } = await setup(page);
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize(viewport);
       const id = await create(`Physik – Mechanik`, "notebook");
@@ -518,8 +517,11 @@ test("screenshots: iPad and desktop, light and dark", async ({ page }, info) => 
       await expect(controls.getByRole("status")).toHaveText("Gespeichert", { timeout: 10_000 });
       await tools.getByRole("radio", { name: "Stift", exact: true }).click();
       await page.screenshot({ path: `${shots}/notebook-${name}-${scheme}.png` });
-    }
-  // A drawing block in a document, and the paper dialog.
+    });
+
+test("screenshots: a drawing block in a document", async ({ page }, info) => {
+  test.skip(!shots || info.project.name !== "desktop", "Only when screenshots are asked for.");
+  const { create } = await setup(page);
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1440, height: 900 });
   const doc = await create("Besprechung", "document");

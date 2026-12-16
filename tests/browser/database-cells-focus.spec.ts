@@ -201,7 +201,6 @@ test("the grouped table keeps its group headers in view while it scrolls sideway
 });
 
 test("My tasks shows a record's status in its option's colour (#719)", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const stamp = `${info.project.name} ${Date.now()}`;
   const { boot, db, command, read } = await setup(page, `Status 719 ${stamp}`, [
     { id: "title", name: "Name", type: "text" },

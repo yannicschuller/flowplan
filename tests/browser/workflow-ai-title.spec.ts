@@ -16,7 +16,6 @@ async function open(page: Page, id: string) {
 
 test("the title node: added from the palette, its settings checked and saved with the draft", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

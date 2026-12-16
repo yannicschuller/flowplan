@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // unsaved changes are not lost by a reload); its link leads to the sign-in
 // page, keeping the page address, never to "Bitte melde dich an.".
 test("an ended session leads to the sign-in page", async ({ page, context }) => {
-  test.setTimeout(90_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   // A new account would see the introduction first.

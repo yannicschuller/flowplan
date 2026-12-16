@@ -292,7 +292,6 @@ test("diagram drafts follow moved blocks and survive concurrent changes and dele
   page,
   browser,
 }, info) => {
-  test.setTimeout(120_000); // Two tabs, each loading the editor and Mermaid.
   const f = await fixture(
     page,
     `Mermaid collaboration ${info.project.name} ${Date.now()}`,

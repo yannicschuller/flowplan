@@ -425,7 +425,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       });
     if (path.length === 2 && path[0] === "admin" && path[1] === "audit.csv") {
       requireAdmin(user);
-      const cell = (v: unknown) => {
+      const cell = (v: string | null) => {
         const text = String(v ?? "");
         // Spreadsheet programs must not run formulas from the log.
         const safe = CSV_FORMULA.test(text) ? `'${text}` : text;

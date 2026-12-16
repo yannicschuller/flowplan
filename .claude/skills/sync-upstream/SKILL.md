@@ -159,6 +159,8 @@ node --import tsx --import ./tests/helpers/cleanup.mjs --test "${(u)touched[@]}"
 | `unchecked` | A new `rewrites.json` entry: check the note, then accept it. |
 | `stale`, `gone` | The file is upstream's again, or upstream dropped it: remove the `rewrites.json` entry (`--write` drops the acceptance of a dropped file). |
 
+A browser spec the merge brings with a `test.setTimeout` (or `test.slow`) fails `anti-slop/no-flake-masking`: drop the line when the test runs well inside the default minute on CI, else split it or wait on its event; record and accept the file as above.
+
 Accept: `node .claude/skills/sync-upstream/upstream-tests.mjs --accept <test file>…` stores the upstream and fork blobs the note was checked against; commit `upstream-tests.json` with the note.
 
 Reading a failure of a touched upstream test: the test file is upstream's (or differs only as its note says), so the cause is in code. Code of a `moved`, `rewritten` or `gone` item from your list → missed port (step 4.2), the most likely case. Otherwise sort it as below.

@@ -60,7 +60,6 @@ async function drop(page: Page, file: { name: string; type: string; data: Buffer
 const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 
 test("a page attachment above the threshold goes up in parts and arrives whole", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await smallParts(page);
@@ -89,7 +88,6 @@ test("a page attachment above the threshold goes up in parts and arrives whole",
 });
 
 test("a part that fails is sent again and the upload completes", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await smallParts(page);
@@ -136,7 +134,6 @@ function writeZip(entries: Map<string, Buffer>) {
 }
 
 test("a Markdown ZIP above the threshold is imported after going up in parts", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await smallParts(page);

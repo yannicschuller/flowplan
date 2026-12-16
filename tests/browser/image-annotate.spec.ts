@@ -5,7 +5,6 @@ import { test, expect } from "@playwright/test";
 // with the markings, remove them and get the original back.
 test("mark up an image with the pen and remove the markings again", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Drawing with the mouse is desktop-only here.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

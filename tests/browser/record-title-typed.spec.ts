@@ -47,7 +47,6 @@ async function setup(page: Page, name: string, title: Record<string, JsonValue |
 }
 
 test("#529: a date title takes 23.11.2026 and explains what is no date", async ({ page }) => {
-  test.setTimeout(120_000);
   const { titles, errors } = await setup(page, "Termine 529", { name: "Tag", type: "date", format: "eu" });
   await page.getByRole("button", { name: "Neue Zeile" }).click();
   const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });
@@ -92,7 +91,6 @@ test("#529: a date title takes 23.11.2026 and explains what is no date", async (
 });
 
 test("#529: a number title with a unit takes 1.234,5 kg", async ({ page }) => {
-  test.setTimeout(120_000);
   const { titles, errors } = await setup(page, "Gewichte 529", { name: "Gewicht", type: "number", unit: "kg" });
   await page.getByRole("button", { name: "Neue Zeile" }).click();
   const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });

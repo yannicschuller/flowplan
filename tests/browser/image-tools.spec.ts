@@ -40,7 +40,6 @@ async function imagePage(page: Page, color: string) {
 
 // #240: a corner toolbar on images instead of the caption button below them.
 test("images: a corner toolbar with caption, download, full screen and more", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const { pageId, other } = await imagePage(page, "#4dabf7");
   await page.goto(`/#page=${pageId}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });

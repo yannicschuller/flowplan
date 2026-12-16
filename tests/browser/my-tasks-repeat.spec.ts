@@ -31,7 +31,6 @@ const shot = async (page: Page, name: string) => {
 };
 
 test("A document task: set, change and remove its repeat; the add bar's chip", async ({ page }, info) => {
-  test.setTimeout(120_000);
   test.skip(info.project.name !== "desktop", "the phone has its own test below");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -117,7 +116,6 @@ test("A document task: set, change and remove its repeat; the add bar's chip", a
 });
 
 test("A record: its rule through its menu, shown with 🔁", async ({ page }, info) => {
-  test.setTimeout(120_000);
   test.skip(info.project.name !== "desktop", "the phone has its own test below");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -171,7 +169,6 @@ test("A record: its rule through its menu, shown with 🔁", async ({ page }, in
 });
 
 test("Phones: 'Wiederholen …' from the long press opens a bottom sheet", async ({ page }, info) => {
-  test.setTimeout(120_000);
   test.skip(info.project.name !== "mobile", "a touch screen");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

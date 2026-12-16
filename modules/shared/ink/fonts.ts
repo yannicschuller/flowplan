@@ -6,7 +6,7 @@
 export type InkFont = "sans" | "serif" | "mono" | "caveat" | "patrick";
 export const INK_FONTS: InkFont[] = ["sans", "serif", "mono", "caveat", "patrick"];
 
-export const isInkFont = (value: unknown): value is InkFont => typeof value === "string" && (INK_FONTS as string[]).includes(value);
+export const isInkFont = <T>(value: T): value is T & InkFont => INK_FONTS.some((font) => font === value);
 
 // The face's own name (shown as is, in the face itself).
 export const INK_FONT_NAMES = {

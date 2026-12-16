@@ -27,7 +27,6 @@ async function shot(page: Page, name: string, project: string, prefix = "fc3") {
 }
 
 test("an Anki package through the wizard, and back out as .apkg", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await signedIn(page);
@@ -88,7 +87,6 @@ test("an Anki package through the wizard, and back out as .apkg", async ({ page 
 // #341: sub-decks as databases of their own, chosen in the wizard; a
 // suspended card that was never studied stays suspended.
 test("sub-decks as databases of their own, nested below the top-level deck", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await signedIn(page);

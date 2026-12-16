@@ -5539,6 +5539,13 @@
       ]
     },
     {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/frames/use-page-drag-end.ts",
+      "names": [
+        "usePageDragEnd"
+      ]
+    },
+    {
       "from": "modules/api/row-window.ts",
       "to": "modules/databases/view-rows.ts",
       "names": [

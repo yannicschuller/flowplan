@@ -5,6 +5,7 @@
 // recordings left on a shared device are offered only to their account.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -24,7 +25,7 @@ test("the central step removes the offline copy and the tab's keys of the person
 });
 
 test("every sign-out on this device runs it (account menu, demo, signed-in devices, two-factor screen, account deletion)", () => {
-  const app = source("modules/app-shell/ui/workspace-app.tsx");
+  const app = shellSource();
   assert.match(block(app, "const signOut = async () => {", 200), /await clearAccountData\(\);\s*const done = await fetch\("\/api\/auth\/logout"/);
   const endDemo = `onClick={async () => {
     try {
@@ -41,7 +42,7 @@ test("every sign-out on this device runs it (account menu, demo, signed-in devic
   assert.match(block(source("modules/auth/ui/delete-own-account.tsx"), "Signed out: nothing of the account", 200), /await clearAccountData\(\);\s*window\.location\.replace/);
   // No sign-out request without the step before it.
   for (const file of ["modules/app-shell/ui/workspace-app.tsx", "modules/auth/ui/two-factor.tsx"]) {
-    const text = source(file);
+    const text = file.startsWith("modules/app-shell/") ? shellSource() : source(file);
     for (let at = text.indexOf('"/api/auth/logout"'); at >= 0; at = text.indexOf('"/api/auth/logout"', at + 1))
       assert.match(text.slice(Math.max(0, at - 400), at), /clearAccountData\(\)/, file);
   }
@@ -102,5 +103,5 @@ test("a notebook recording left on the device is offered only to the account tha
   assert.match(audio, /pendingSessions\(userId, pageId\)/);
   assert.match(block(audio, "const session: StoredSession = {", 120), /userId,/);
   for (const [file, value] of [["modules/app-shell/ui/workspace-app.tsx", "boot.user.id"], ["modules/app-shell/ui/split-pane.tsx", "userId"]] as const)
-    assert.match(source(file), new RegExp(`<NotebookView key=\\{data\\.page\\.id\\} pageId=\\{data\\.page\\.id\\} userId=\\{${value.replace(".", "\\.")}\\}`), file);
+    assert.match(file.endsWith("workspace-app.tsx") ? shellSource() : source(file), new RegExp(`<NotebookView key=\\{data\\.page\\.id\\} pageId=\\{data\\.page\\.id\\} userId=\\{${value.replace(".", "\\.")}\\}`), file);
 });

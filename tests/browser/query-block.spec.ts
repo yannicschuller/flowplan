@@ -24,7 +24,6 @@ async function setup(page: Page) {
 }
 
 test("a query block from the slash menu shows matching pages, live and after a reload", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { create } = await setup(page);
@@ -72,7 +71,6 @@ test("a query block from the slash menu shows matching pages, live and after a r
 });
 
 test("a task query lists tasks and ticks them off at their source", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { workspaceId, spaceId, command, create } = await setup(page);

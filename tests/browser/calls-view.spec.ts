@@ -84,7 +84,6 @@ const blur = (p: Page) => p.evaluate(() => {
 
 test("views, pin, spotlight, full view, audio only, push to talk and pointers in a call", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "The same call screen on phones (screenshots cover them).");
-  test.setTimeout(240_000);
   const dataDir = process.env.FLOWPLAN_DATA_DIR || "";
   if (!dataDir.startsWith("/tmp/")) throw new Error("The call spec writes a second account into the server's database: it needs a throwaway data directory under /tmp.");
   const errors: string[] = [];

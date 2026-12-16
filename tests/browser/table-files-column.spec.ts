@@ -51,7 +51,6 @@ const overflow = (page: Page) =>
 
 test("#927: the Files column is not cut off on the right, with the sidebar shown or hidden", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "the sidebar shown and hidden on a wide screen");
-  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const command = async <Input extends { action: string }>(data: Input) => {

@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 // space and "Keep offline" for a space – its records are stored without
 // ever being opened and freed again when it is switched off.
 test("offline settings: budget, persistent storage, storage per space and keeping a space offline", async ({ page }, testInfo) => {
-  test.setTimeout(300_000);
   test.skip(testInfo.project.name !== "desktop", "One service-worker run covers the shared code path.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

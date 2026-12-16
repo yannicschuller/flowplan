@@ -11,7 +11,6 @@ import { test, expect, type Page, type Locator } from "@playwright/test";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
-test.setTimeout(90_000);
 
 // Running animations on the mark's parts, and their names.
 const running = (mark: Locator) =>

@@ -56,7 +56,6 @@ async function setup(page: Page, tag: string) {
 }
 
 test("a sub-space's symbol, all its pages on the wiki home, covers and chosen properties on the cards", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

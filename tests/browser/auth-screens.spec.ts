@@ -101,7 +101,6 @@ test.describe("pages before signing in", () => {
   });
 
   test("all of them use the sign-in's layout with the instance's name, the footer and the language switch", async ({ browser }, info) => {
-    test.setTimeout(120_000);
     const wide = info.project.name === "desktop";
     const context = await browser.newContext({ ...(wide ? { viewport: { width: 1440, height: 1000 } } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), locale: "de-DE" });
     const page = await context.newPage();
@@ -144,7 +143,6 @@ test.describe("pages before signing in", () => {
   });
 
   test("the required second factor and the demo use it as well", async ({ browser }, info) => {
-    test.setTimeout(120_000);
     const wide = info.project.name === "desktop";
     const viewport = wide ? { viewport: { width: 1440, height: 1000 } } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
     restore.push(setting("twoFactor", "admins"));
@@ -177,7 +175,6 @@ test.describe("pages before signing in", () => {
 
   test("reset, welcome and e-mail change forms come back after a request that does not get through", async ({ browser }, info) => {
     test.skip(info.project.name !== "desktop", "Once is enough.");
-    test.setTimeout(90_000);
     const context = await browser.newContext({ locale: "de-DE" });
     const page = await context.newPage();
     const errors: string[] = [];
@@ -274,7 +271,6 @@ async function accentColours(browser: Browser, url: string, colorScheme: "light"
 
 test("a publication's own accent stays readable in light and dark", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "Once is enough.");
-  test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });

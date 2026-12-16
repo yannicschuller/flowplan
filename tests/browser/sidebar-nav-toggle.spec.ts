@@ -16,7 +16,6 @@ async function check(page: Page) {
 
 for (const tabs of [false, true])
   test(`#1109: the navigation's caret is centred on its row (tabs ${tabs ? "on" : "off"})`, async ({ page }, info) => {
-    test.setTimeout(120_000);
     const phone = info.project.name === "mobile";
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

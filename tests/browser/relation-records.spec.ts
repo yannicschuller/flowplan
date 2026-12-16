@@ -69,7 +69,6 @@ async function setup(page: Page, tag: string) {
 }
 
 test("relation cells show record icons and open related records on top of the table", async ({ page, context }, testInfo) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const tag = `${testInfo.project.name}${Date.now()}`;

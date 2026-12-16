@@ -11,7 +11,6 @@ const catalogue = (requests: Request[]) => requests.map((r) => new URL(r.url()).
 
 test("the sign-in page and a settings section load their own parts", async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "One run covers it.");
-  test.setTimeout(120_000);
   const requests: Request[] = [];
   page.on("request", (request) => requests.push(request));
   const problems: string[] = [];

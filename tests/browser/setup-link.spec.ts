@@ -110,7 +110,6 @@ const linkGone = async (page: Page) => await expect.poll(() => page.url()).not.t
 
 test("an administrator: the proposal pre-filled from the link, nothing applied before Übernehmen and the question", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(180_000);
   const ada = account("Ada Admin", { groups: ["flowplan-admins"] });
   const { context: ctx, page, errors } = await context(browser, info, "de", ada.token);
   let before: Record<string, JsonValue | undefined> | null = null;
@@ -182,7 +181,6 @@ test("an administrator: the proposal pre-filled from the link, nothing applied b
 
 test("Als Link kopieren: the link round-trips into the same proposal; the settings file has the same lists", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(180_000);
   const olga = account("Olga Admin", { groups: ["flowplan-admins"] });
   const { context: ctx, page, errors } = await context(browser, info, "de", olga.token);
   let before: Record<string, JsonValue | undefined> | null = null;
@@ -249,7 +247,6 @@ test("Als Link kopieren: the link round-trips into the same proposal; the settin
 for (const language of ["de", "en"] as const)
   test(`someone who is no administrator (${language}): the note, and hiding the proposal's blocks for themselves only`, async ({ browser }, info) => {
     test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-    test.setTimeout(150_000);
     const mia = account(language === "de" ? "Mia Mitglied" : "Mia Member");
     const { context: ctx, page, errors } = await context(browser, info, language, mia.token);
     const say = (de: string, en: string) => (language === "de" ? de : en);
@@ -299,7 +296,6 @@ for (const language of ["de", "en"] as const)
 test("signed out: the link waits for the sign-in and opens afterwards", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(isMobile(info), "One run covers the redirect.");
-  test.setTimeout(150_000);
   const email = `setup-link-${Date.now()}@example.test`;
   const password = "ein-langes-passwort";
   const db = database();
@@ -341,7 +337,6 @@ test("signed out: the link waits for the sign-in and opens afterwards", async ({
 
 test("a broken link: a clear error and nothing else", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const ada = account("Bea Admin", { groups: ["flowplan-admins"] });
   const { context: ctx, page, errors } = await context(browser, info, "de", ada.token);
   try {

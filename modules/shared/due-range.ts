@@ -13,7 +13,7 @@ export type DueRange = (typeof DUE_RANGES)[number];
 
 export const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 // A day as a task or record keeps it, or null for anything else.
-export const isoDayOf = (value: unknown): string | null => z.string().regex(ISO_DAY).safeParse(value).data ?? null;
+export const isoDayOf = z.string().regex(ISO_DAY).nullable().catch(null).parse;
 
 export function addDays(day: string, days: number) {
   const d = new Date(`${day}T00:00:00Z`);

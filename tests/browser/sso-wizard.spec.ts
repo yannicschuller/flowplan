@@ -149,11 +149,10 @@ test("phones: the wizard fills the screen without sideways overflow", async ({ b
   }
 });
 
-test("screenshots: before and after, desktop and phone, light and dark", async ({ browser }, info) => {
-  test.skip(!shots || info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "SETUP_WIZARD_SHOTS only");
-  test.setTimeout(300_000);
-  for (const device of devices)
-    for (const theme of ["light", "dark"] as const) {
+for (const device of devices)
+  for (const theme of ["light", "dark"] as const)
+    test(`screenshots: before and after, ${device.id}, ${theme}`, async ({ browser }, info) => {
+      test.skip(!shots || info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "SETUP_WIZARD_SHOTS only");
       const { context, page, command } = await adminContext(browser, `sso-shots-${device.id}-${theme}`, device, theme);
       try {
         await command({ action: "workspace.create", name: `SSO-Ziel ${device.id} ${theme}` });
@@ -161,5 +160,4 @@ test("screenshots: before and after, desktop and phone, light and dark", async (
       } finally {
         await context.close();
       }
-    }
-});
+    });

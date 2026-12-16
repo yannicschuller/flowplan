@@ -67,7 +67,6 @@ const onScrollbar = async (wrapper: Locator, x: number) => {
 
 test("a wide table scrolls sideways: scrollbar thumb and track, shift+wheel, wheel, caret", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "scrollbars and a mouse");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { host } = await tablePage(page, wide("Eine breite Tabelle"));
@@ -162,7 +161,6 @@ test("a wide table scrolls sideways: scrollbar thumb and track, shift+wheel, whe
 });
 
 test("published: a wide table scrolls in its own box, not the whole page", async ({ page, browser }, info) => {
-  test.setTimeout(120_000);
   const { host, command } = await tablePage(page, wide("Veröffentlicht"));
   await command({ action: "page.publish", pageId: host.id, enabled: true });
   const token = (await (await page.request.get(`/api/pages/${host.id}`)).json()).page.public_token;

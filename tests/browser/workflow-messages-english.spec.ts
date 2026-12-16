@@ -27,7 +27,6 @@ const edge = { id: "e_1", from: { node: "n_trigger1", port: "out" }, to: { node:
 
 test("a dry run's errors are English in the English interface", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The editor is for tablets and computers.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, where } = await signIn(page);
