@@ -7916,6 +7916,11 @@ mark[data-color],
 .file-name-field-error {
   font-size: 12px;
 }
+/* A link that names a renamed file (#1143, components/file-live-names.ts):
+   the current name is shown, the stored text stays in the document. */
+.ProseMirror .file-live-name-stored {
+  display: none;
+}
 .files-actions input[type="url"] {
   flex: 1;
   min-width: 140px;

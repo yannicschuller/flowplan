@@ -1,7 +1,9 @@
 // Renaming uploaded files (#1138): the stored name changes, the extension,
 // id, address, content and links stay; validation, rights, encrypted
-// spaces; downloads, exports, search and the blocks that showed the old
-// name; the command, the MCP tool and the viewers' name endpoint.
+// spaces; downloads, exports and search; documents stay unchanged (their
+// blocks show the current name when shown, #1143,
+// tests/file-live-name-1143.test.ts); the command, the MCP tool and the
+// viewers' name endpoint.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -70,7 +72,7 @@ test("names: the extension is split off and kept, the rules of uploads apply", (
   assert.equal(fileNameProblem("x".repeat(197), ".pdf"), "long");
 });
 
-test("renaming keeps the extension, id, address and content; blocks with the old name follow, own labels stay", async () => {
+test("renaming keeps the extension, id, address and content; documents are not changed, the old name is kept", async () => {
   const doc = await page("Reise");
   const fid = await file(doc, "Scan 0042.pdf");
   const url = `/api/files/${fid}`;
@@ -84,11 +86,13 @@ test("renaming keeps the extension, id, address and content; blocks with the old
   const answer = await rename(editor, fid, "Booking confirmation");
   assert.deepEqual(answer, { ok: true, id: fid, name: "Booking confirmation.pdf", url });
   assert.equal(await stored(fid), "Booking confirmation.pdf");
-  const after = await html(doc);
-  assert.match(after, /data-title="Booking confirmation\.pdf"/);
-  assert.match(after, /<a [^>]+>Booking confirmation\.pdf<\/a> and <a [^>]+>the booking<\/a>/);
-  assert.match(after, /data-title="My own label"/);
-  assert.doesNotMatch(after, /Scan 0042/);
+  // The document stays as it was (#1143): its blocks read the name when shown.
+  const before = `<div data-pdf="${url}" data-title="Scan 0042.pdf" class="pdf-block"><a href="${url}">Scan 0042.pdf</a></div>`;
+  assert.ok((await html(doc)).startsWith(before));
+  const former = await one<{ former_names: string }>("SELECT former_names FROM files WHERE id=?", fid);
+  assert.deepEqual(JSON.parse(former!.former_names), ["Scan 0042.pdf"]);
+  // Its search entry is renewed.
+  assert.ok(await one("SELECT 1 FROM search_dirty WHERE page_id=? AND row_id=''", doc));
   // Still the same file at the same address.
   assert.equal((await one<{ n: number }>("SELECT COUNT(*) n FROM files WHERE id=?", fid))!.n, 1);
   // The download carries the new name.

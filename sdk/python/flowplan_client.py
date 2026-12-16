@@ -2390,7 +2390,7 @@ CommandFilePurgeResult = TypedDict("CommandFilePurgeResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Rename an uploaded file. Changes the file's stored name – the name of downloads (`Content-Disposition`), the media library, search, file cards and exports. The extension stays: `name` is the new name without it, or with the same extension (`Booking confirmation` and `Booking confirmation.pdf` both give `Booking confirmation.pdf`; another extension is kept as part of the name). Content, id, address (`/api/files/<id>`), rights and links stay. Not empty, no slashes or control characters, not starting with a dot, at most 200 characters with the extension; names need not be unique. Blocks that showed the old name (a file card's title, an image's alternative text, a link whose text was the name) show the new one; open editors receive the change. The same rights as `file.delete`. 409 for files of end-to-end encrypted spaces (their name is encrypted) and of chat messages.
+# Rename an uploaded file. Changes the file's stored name – the name of downloads (`Content-Disposition`), the media library, search, file cards and exports. The extension stays: `name` is the new name without it, or with the same extension (`Booking confirmation` and `Booking confirmation.pdf` both give `Booking confirmation.pdf`; another extension is kept as part of the name). Content, id, address (`/api/files/<id>`), rights and links stay. Not empty, no slashes or control characters, not starting with a dot, at most 200 characters with the extension; names need not be unique. Blocks that show the file under its name (a file card's title, an image's alternative text, a link whose text is the name) show the current name wherever they are shown, without a change to the documents (the earlier names are kept, see `GET /api/file-names`); a label of their own stays. Open views are told. The same rights as `file.delete`. 409 for files of end-to-end encrypted spaces (their name is encrypted) and of chat messages.
 CommandFileRename = TypedDict("CommandFileRename", {
     "action": Required[Literal["file.rename"]],
     "fileId": Required[str],
@@ -4394,6 +4394,10 @@ E2eeLogQuery = TypedDict("E2eeLogQuery", {
     "after": int,  # Last sequence number already known
 }, total=False)
 
+FileNamesQuery = TypedDict("FileNamesQuery", {
+    "ids": Required[str],  # Comma-separated file IDs
+}, total=False)
+
 SheetPreviewQuery = TypedDict("SheetPreviewQuery", {
     "sheet": int,  # Sheet number, from 0 (default 0)
 }, total=False)
@@ -5303,6 +5307,10 @@ class FlowplanClient:
     def get_file(self, file_id: str, headers: Optional[dict[str, str]] = None) -> bytes:
         """Download a file — Needs read access to the page the file belongs to. Supports `Range` requests. (GET /api/files/{fileId})"""
         return self._bytes("GET", "/api/files/" + _p(file_id), headers=headers)
+
+    def file_names(self, query: "FileNamesQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Current and earlier names of renamed files — For documents: a block that names an uploaded file with one of its earlier names (a file card's title, an image's alternative text, a link's text) shows its current `name` instead; any other label is the block's own. Only renamed files the caller may read (the same access as the download) are listed; others, files in the trash and files of end-to-end encrypted spaces are left out. At most 200 IDs. Answered with `Cache-Control: no-store`. (GET /api/file-names)"""
+        return self._json("GET", "/api/file-names", query=dict(query) if query else None, headers=headers)
 
     def file_name(self, file_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Stored name of a file and whether it may be renamed — The same access as the download. `name` is the stored name (with its extension), `canRename` whether the caller may rename it with the command `file.rename`; otherwise `blocked` says why: `read-only` (no edit rights on the file's page, or the file is only seen through another page), `locked`, `encrypted` (end-to-end encrypted space) or `chat` (a file of a chat message). (GET /api/files/{fileId}/name)"""

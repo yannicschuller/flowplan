@@ -63,6 +63,7 @@ import { uploadSource } from "./storage";
 import { offThread, type PoolJobOptions } from "./worker-pool";
 import { splitViewSource, viewFromParams, viewQuery, viewSource } from "./image-view";
 import { drawImageView, viewableMime } from "./image-view-render";
+import { withLiveFileNames } from "./file-live-names-server";
 export type MarkdownExportOptions = {
   // One page (with its sub-pages) or a whole space: every top-level page
   // in a folder of its own, named like the scheduled export
@@ -514,6 +515,9 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   async function render(html: string, ctx: AsyncMarkdownContext, host?: Page) {
     if (host && options.queryResults) html = await expandQueryBlocks(user, host, html, queryMemo);
     if (host && options.pageBlocks) html = await expandPageBlocks(user, host, html);
+    // Blocks that name a renamed file show its current name (#1143), for
+    // the files this person may take along.
+    html = await withLiveFileNames(html, { workspaceId, readable: async (id) => !!(await fileInfo(id)) });
     try {
       return await withLookups<MarkdownContext, string>(ctx, (lookups) => htmlToMarkdown(html, lookups, { directives: options.directives }));
     } catch (error) {

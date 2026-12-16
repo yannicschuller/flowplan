@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Dateikarten, Bilder und Links, die eine Datei mit ihrem Namen zeigen, zeigen nach dem Umbenennen immer den aktuellen Namen – auch auf geteilten und veröffentlichten Seiten, in Exporten und in der Suche –, ohne die Seiten zu ändern. Eigene Beschriftungen bleiben.",
+  "en": "File cards, images and links that show a file under its name always show its current name after a rename – on shared and published pages, in exports and in search too – without changing the pages. Labels of your own stay.",
+  "issues": [
+    1143
+  ]
+}

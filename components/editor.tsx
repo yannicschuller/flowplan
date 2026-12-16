@@ -271,6 +271,7 @@ import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } fr
 import { calloutDescriptions, calloutLabels } from "@/lib/callout-types";
 import { pageLocationHash } from "@/lib/page-location";
 import { withPdfView } from "./pdf-node";
+import { LiveFileNames } from "./file-live-names";
 import type { Page, User } from "@/lib/types";
 import { relatedRecordsView } from "@/lib/this-record";
 import {
@@ -1168,6 +1169,8 @@ export default function DocumentEditor({
         }),
         Tab,
         withPdfView(Media),
+        // Images and links that name a renamed file show its current name (#1143).
+        LiveFileNames,
         LinkCard,
         linkedDatabaseNode(() => linkedContext.current),
         syncedBlockNode(() => syncedContext.current),
