@@ -89354,6 +89354,16 @@
         "tests/text-diff.test.ts"
       ],
       "note": "Strict lint: the comparison result is checked with instanceof Object instead of typeof === \"object\"."
+    },
+    {
+      "from": "modules/document-model/page-embed-server.ts",
+      "names": [
+        "readEmbed"
+      ],
+      "to": [
+        "modules/document-model/page-embed-server.ts"
+      ],
+      "note": "Strict lint: the live file names (#1143) check lets readableFile's refusal reject instead of catching it to null; withLiveFileNames already counts a rejected check as not readable."
     }
   ]
 }
