@@ -365,11 +365,12 @@ export function leaveTo(hash: string, otherwise: "push" | "replace" = "push") {
 
 // Titles of places seen in this tab (records, pages of other workspaces),
 // for the lists when the interface does not know them (any more).
+const savedTitles = z.record(z.string(), z.object({ title: z.string(), icon: z.string().optional() }));
 export type StepTitle = { title: string; icon?: string };
 export function rememberTitle(step: string, value: StepTitle) {
   if (typeof window === "undefined" || !value.title) return;
   try {
-    const all = JSON.parse(sessionStorage.getItem(TITLES_KEY) || "{}") as Record<string, StepTitle>;
+    const all = savedTitles.parse(JSON.parse(sessionStorage.getItem(TITLES_KEY) || "{}"));
     delete all[step];
     all[step] = { title: value.title.slice(0, 200), ...(!!value.icon && { icon: value.icon.slice(0, 200) }) };
     const keys = Object.keys(all);
@@ -380,7 +381,7 @@ export function rememberTitle(step: string, value: StepTitle) {
 export function rememberedTitle(step: string): StepTitle | null {
   if (typeof window === "undefined") return null;
   try {
-    const value = (JSON.parse(sessionStorage.getItem(TITLES_KEY) || "{}") as Record<string, StepTitle>)[step];
+    const value = (savedTitles.parse(JSON.parse(sessionStorage.getItem(TITLES_KEY) || "{}")))[step];
     return z.object({ title: z.string() }).safeParse(value).success ? value : null;
   } catch {
     return null;

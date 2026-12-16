@@ -84573,6 +84573,38 @@
         "modules/settings/ui/user/workspace-look.tsx"
       ],
       "note": "The fork updates workspace-look to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/settings-kit/history-nav.ts",
+      "names": [
+        "savedTitles",
+        "rememberTitle",
+        "rememberedTitle"
+      ],
+      "to": [
+        "modules/settings-kit/history-nav.ts"
+      ],
+      "note": "The fork updates history-nav to validate values before consuming them."
+    },
+    {
+      "from": "modules/settings-kit/settings-level.ts",
+      "names": [
+        "isSettingsLevel"
+      ],
+      "to": [
+        "modules/settings-kit/settings-level.ts"
+      ],
+      "note": "The fork updates settings-level to validate values before consuming them."
+    },
+    {
+      "from": "modules/settings-kit/ui/side-panel.tsx",
+      "names": [
+        "SidePanel"
+      ],
+      "to": [
+        "modules/settings-kit/ui/side-panel.tsx"
+      ],
+      "note": "The fork updates side-panel to narrow DOM elements and event targets."
     }
   ]
 }

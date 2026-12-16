@@ -120,7 +120,7 @@ export function SidePanel({
   // closes (if it was inside the panel or nowhere).
   const returnTo = useRef<HTMLElement | null>(null);
   useLayoutSync(() => {
-    const active = document.activeElement as HTMLElement | null;
+    const active = (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     if (active && active !== document.body) returnTo.current = active;
     return () => {
       const now = document.activeElement;
@@ -146,7 +146,7 @@ export function SidePanel({
     };
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || blocked) return;
-      const inside = !!currentPanel()?.contains(event.target as Node);
+      const inside = event.target instanceof Node && !!currentPanel()?.contains(event.target);
       if (!inside && editableTarget(event.target)) return;
       event.preventDefault();
       closePanel();
@@ -169,7 +169,7 @@ export function SidePanel({
       className={`side-panel side-panel-${kind}${inline ? " side-panel-inline" : ""}${sheet ? " is-sheet" : ""} ${className}`.trim()}
       aria-labelledby={headingId}
       data-side-panel={kind}
-      style={{ "--side-panel-width": `${width}px` } as React.CSSProperties}
+      style={{ "--side-panel-width": `${width}px` }}
       onKeyDown={onKeyDown}
     >
       <div className={SHEET_HANDLE} aria-hidden />
