@@ -106,6 +106,7 @@ import { renamedTagPath, tagAncestors, tagCredits, tagIdsWithin, tagPath } from 
 import { canCreateTags, canManageTaxonomy } from "@/modules/document-model/tag-rights";
 import { parsePropertyValue } from "@/modules/document-model/page-property-value";
 import { pageMetaSearchText, tagNamesOf } from "@/modules/document-model/page-meta-search-text";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 
 // The rights to create tags, the check of a property value and the words of a
 // page's tags and values for the search live in modules/document-model, where
@@ -263,7 +264,7 @@ async function setPageTags(user: Identity | null, page: Pick<Page, "id" | "works
 // (#136), each checked against its type: page.properties, and the values
 // typed in the "New page" dialog for a template's properties (#653). The
 // caller has checked that the person may edit the page.
-export async function setPageValues(page: Pick<Page, "id" | "workspace_id" | "space_id">, values: Record<string, unknown>) {
+export async function setPageValues(page: Pick<Page, "id" | "workspace_id" | "space_id">, values: PageMeta["values"]) {
   const defs = await contextProperties(page.workspace_id, page.space_id);
   for (const [key, value] of Object.entries(values)) {
     const def = defs.find((d) => d.id === key) ?? defs.find((d) => foldName(d.name) === foldName(key));
@@ -393,7 +394,7 @@ async function renameTagBranch(user: Identity, workspaceId: string, renames: Bra
 }
 
 // `write` is the command's page check (editor rights, journal PIN, lock).
-export async function pagePropertiesCommand(user: Identity, action: string, input: Record<string, unknown>, write: () => (Page) | Promise<Page>) {
+export async function pagePropertiesCommand(user: Identity, action: string, input: Parameters<CommandRunner>[1], write: () => (Page) | Promise<Page>) {
   switch (action) {
     // { pageId, tags?: [id or name], addTags?, removeTags?, values?: { id or name: value | null } }
     case "page.properties": {

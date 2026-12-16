@@ -333,7 +333,7 @@ export const SUMMARY_TAGS = 3,
   SUMMARY_TAGS_NARROW = 2;
 
 // The properties the bar lists: automatic ones and those with a value.
-export const visibleProperties = (defs: PagePropertyDef[], values: Record<string, unknown>) =>
+export const visibleProperties = (defs: PagePropertyDef[], values: PageMeta["values"]) =>
   defs.filter((def) => isComputedProperty(def.type) || !isEmptyValue(values[def.id]));
 
 // Whether the bar is collapsed: the person's choice (true/false) wins,

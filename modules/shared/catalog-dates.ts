@@ -3,9 +3,10 @@
 // database made offline, modules/offline/offline-local-database.ts) without pulling
 // the whole catalog (modules/templates/template-catalog.ts) into the workspace shell.
 import { z } from "zod";
+import type { Row } from "@/modules/shared/record-types";
 
 // "@+3" → date in three days (YYYY-MM-DD), relative to `today`.
-export function resolveCatalogDates(cells: Record<string, unknown>, today = new Date()) {
+export function resolveCatalogDates(cells: Row["cells"], today = new Date()) {
   return Object.fromEntries(
     Object.entries(cells).map(([key, value]) => {
       const match = /^@([+-]\d+)$/.exec(z.string().safeParse(value).data ?? "");

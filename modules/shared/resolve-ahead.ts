@@ -22,13 +22,13 @@ export async function withLookups<C extends object, T>(lookups: Awaitable<C>, re
   const answers = new Map<string, Answer<C> | null>();
   for (let round = 0; ; round++) {
     const pending: (() => Promise<void>)[] = [];
-    const sync = {} as Record<string, unknown>;
+    const sync = new Map<string, unknown>();
     for (const [name, fn] of Object.entries(lookups)) {
       if (!isLookup<C, typeof fn>(fn)) {
-        sync[name] = fn;
+        sync.set(name, fn);
         continue;
       }
-      sync[name] = (...args: unknown[]) => {
+      sync.set(name, (...args: unknown[]) => {
         const key = `${name}\u0000${JSON.stringify(args)}`;
         if (answers.has(key)) return answers.get(key);
         const result = fn(...(args as never[]));
@@ -45,13 +45,13 @@ export async function withLookups<C extends object, T>(lookups: Awaitable<C>, re
           answers.set(key, answer.value);
         });
         return null;
-      };
+      });
     }
     // A pass with open questions may fail on the nulls it got: it is only
     // asked again once they are answered.
     let output: T;
     try {
-      output = render(sync as C);
+      output = render(Object.fromEntries(sync) as C);
     } catch (error) {
       if (!pending.length) throw error;
       output = undefined as T;
@@ -61,6 +61,6 @@ export async function withLookups<C extends object, T>(lookups: Awaitable<C>, re
       if (!(error instanceof TypeError)) console.debug("Provisional render failed");
     });
     for (const resolve of pending) await resolve();
-    if (round >= rounds) return render(sync as C);
+    if (round >= rounds) return render(Object.fromEntries(sync) as C);
   }
 }

@@ -81372,6 +81372,225 @@
         "tests/browser/token-colours.spec.ts"
       ],
       "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "modules/app-shell/optimistic-commands.ts",
+      "names": [
+        "patchRows",
+        "commandOverlay"
+      ],
+      "to": [
+        "modules/app-shell/optimistic-commands.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>. row.create spreads the parsed given cells without a cast."
+    },
+    {
+      "from": "modules/app-shell/split-pane.tsx",
+      "names": [
+        "SplitPane"
+      ],
+      "to": [
+        "modules/app-shell/split-pane.tsx"
+      ],
+      "note": "no-unsafe-dictionary-type: a command body is typed z.core.$loose[\"in\"] like api() takes it, instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/app-shell/undo.ts",
+      "names": [
+        "undoFor",
+        "versionAfter"
+      ],
+      "to": [
+        "modules/app-shell/undo.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>. A cleared date passes the parsed cells to versionAfter instead of casting b.cells."
+    },
+    {
+      "from": "modules/calendar/ui/calendar-event-settings.tsx",
+      "names": [
+        "CalendarEventSettings"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-event-settings.tsx"
+      ],
+      "note": "no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/databases/file-rename-server.ts",
+      "names": [
+        "renameFile"
+      ],
+      "to": [
+        "modules/databases/file-rename-server.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: the command input is typed Parameters<CommandRunner>[1] like the other command handlers, instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/documents/page-properties-server.ts",
+      "names": [
+        "setPageValues",
+        "pagePropertiesCommand"
+      ],
+      "to": [
+        "modules/documents/page-properties-server.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: setPageValues takes PageMeta[\"values\"]; the command input is typed Parameters<CommandRunner>[1] like the other command handlers, instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/documents/ui/new-page-dialog.tsx",
+      "names": [
+        "TemplateValues"
+      ],
+      "to": [
+        "modules/documents/ui/new-page-dialog.tsx"
+      ],
+      "note": "no-unsafe-dictionary-type: the typed values are Record<string, JsonValue | undefined>, as onChange gives them."
+    },
+    {
+      "from": "modules/documents/ui/page-chrome.tsx",
+      "names": [
+        "Act"
+      ],
+      "to": [
+        "modules/documents/ui/page-chrome.tsx"
+      ],
+      "note": "no-unsafe-dictionary-type: a command body is typed z.core.$loose[\"in\"] like api() takes it, instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/documents/ui/page-properties.tsx",
+      "names": [
+        "Act"
+      ],
+      "to": [
+        "modules/documents/ui/page-properties.tsx"
+      ],
+      "note": "no-unsafe-dictionary-type: a command body is typed z.core.$loose[\"in\"] like api() takes it, instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/import-export/export-typst.ts",
+      "names": [
+        "TypstContext"
+      ],
+      "to": [
+        "modules/import-export/export-typst.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: ink takes the drawing attributes it reads ({ id, height, paper }, as ExportContent.ink) instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-kinds.ts",
+      "names": [
+        "inboxData"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-kinds.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/settings-kit/settings-level-client.ts",
+      "names": [
+        "setOwnSettingsLevel"
+      ],
+      "to": [
+        "modules/settings-kit/settings-level-client.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: a command body is typed z.core.$loose[\"in\"] like api() takes it, instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/shared/aliases.ts",
+      "names": [
+        "recordAliases"
+      ],
+      "to": [
+        "modules/shared/aliases.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/shared/catalog-dates.ts",
+      "names": [
+        "resolveCatalogDates"
+      ],
+      "to": [
+        "modules/shared/catalog-dates.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/shared/page-properties.ts",
+      "names": [
+        "visibleProperties"
+      ],
+      "to": [
+        "modules/shared/page-properties.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: values are typed PageMeta[\"values\"] (the owner type)."
+    },
+    {
+      "from": "modules/shared/resolve-ahead.ts",
+      "names": [
+        "withLookups"
+      ],
+      "to": [
+        "modules/shared/resolve-ahead.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: the lookups of a round are collected in a Map and handed to the renderer as Object.fromEntries(sync), instead of an object cast to Record<string, unknown>."
+    },
+    {
+      "from": "tests/browser/menus-follow-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/menus-follow-scroll.spec.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/browser/overlay-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/overlay-scroll.spec.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/browser/pdf-file.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/pdf-file.spec.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/capture-reminder-1136.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-reminder-1136.test.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/mobile-widgets-1147.test.ts",
+      "names": [],
+      "to": [
+        "tests/mobile-widgets-1147.test.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/mobile-widgets-1158.test.ts",
+      "names": [],
+      "to": [
+        "tests/mobile-widgets-1158.test.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/record-bell-task-reminder.test.ts",
+      "names": [],
+      "to": [
+        "tests/record-bell-task-reminder.test.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
     }
   ]
 }

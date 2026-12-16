@@ -10,6 +10,7 @@
 // keeps its distance to its anchor: the "/" menu, a database cell's option
 // list (listPlacement, as the styled selects) and a task's state menu.
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -24,7 +25,7 @@ async function signIn(page: Page) {
   // No opening animations: the boxes are measured as placed.
   await page.emulateMedia({ reducedMotion: "reduce" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();

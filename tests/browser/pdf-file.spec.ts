@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // "PDF herunterladen" (#1205): the print dialog in its download mode, then a
 // real PDF file from the server (app/api/export/pdf-file) – for a page from
@@ -10,7 +11,7 @@ async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.print", options: null } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

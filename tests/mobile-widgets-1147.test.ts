@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Field, Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-widgets-1147-"));
 // A domain profile may only name one of the app's hosts.
@@ -40,15 +41,15 @@ async function phone(acc: { user: Identity; token: string }) {
   return { deviceToken, device: (await W.widgetUser(`Bearer ${deviceToken}`))! };
 }
 type Result = { ok: boolean; status?: number; error?: string; data?: Record<string, any>; theme: Record<string, any> };
-async function widgets(user: Identity, list: { kind: string; config?: Record<string, unknown> }[], host: string | null = null) {
+async function widgets(user: Identity, list: { kind: string; config?: Record<string, JsonValue | undefined> }[], host: string | null = null) {
   return (await withContentLocale("en", async () => await W.widgetsData(user, { today: TODAY, zone: "UTC", widgets: list }, Date.now(), host))).widgets as Result[];
 }
-const one_ = async (user: Identity, kind: string, config: Record<string, unknown> = {}) => {
+const one_ = async (user: Identity, kind: string, config: Record<string, JsonValue | undefined> = {}) => {
   const [result] = await widgets(user, [{ kind, config }]);
   assert.equal(result.ok, true, `${kind}: ${result.error}`);
   return result.data!;
 };
-const act = async (user: Identity, input: Record<string, unknown>) => await withContentLocale("en", async () => await widgetAction(user, input));
+const act = async (user: Identity, input: Record<string, JsonValue | undefined>) => await withContentLocale("en", async () => await widgetAction(user, input));
 const colours = (accent: string) => {
   const light = derivePalette(accent, "light"),
     dark = derivePalette(accent, "dark");
@@ -78,7 +79,7 @@ test("theme: Flowplan's one blue, the instance branding's accent as theme.instan
   const ctx = (action: string) => ({ params: Promise.resolve({ action }) });
   const closed = await route.POST(new Request("http://localhost/api/mobile/widgets/data", { method: "POST", body: JSON.stringify({ widgets: [{ kind: "time" }] }) }), ctx("data"));
   assert.equal(closed.status, 401);
-  const body = (await closed.json()) as { error: string; theme: Record<string, unknown> };
+  const body = (await closed.json()) as { error: string; theme: Record<string, JsonValue | undefined> };
   assert.ok(body.error);
   assert.deepEqual(body.theme, await closedTheme(null));
   assert.deepEqual(body.theme, { workspaceId: null, ...FLOWPLAN_THEME, instance: colours("#0a7f5a") });
@@ -91,7 +92,7 @@ test("theme: Flowplan's one blue, the instance branding's accent as theme.instan
   assert.equal(((await bad.json()) as { theme: { workspaceId: string } }).theme.workspaceId, wid);
   // The summary carries it too.
   const summary = await summaryRoute.GET(new Request("http://localhost/api/mobile/summary", { headers: { authorization: `Bearer ${O.deviceToken}` } }), ctx("summary"));
-  assert.deepEqual(((await summary.json()) as { theme: Record<string, unknown> }).theme.instance, colours("#0a7f5a"));
+  assert.deepEqual(((await summary.json()) as { theme: Record<string, JsonValue | undefined> }).theme.instance, colours("#0a7f5a"));
   await run("DELETE FROM brandings");
 });
 

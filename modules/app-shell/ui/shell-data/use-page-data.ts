@@ -6,7 +6,7 @@ import { needsServer } from "@/modules/offline/offline-actions";
 import { useState, useCallback, useMemo, useRef } from "react";
 import { z } from "zod";
 import { showToast, showUndo } from "@/modules/ui/ui/toast";
-import { commandOverlay } from "@/modules/app-shell/optimistic-commands";
+import { commandOverlay, type Command } from "@/modules/app-shell/optimistic-commands";
 import type { UndoPlan } from "@/modules/app-shell/undo";
 import { appCache } from "@/modules/shared/swr-cache";
 import type { Bootstrap } from "@/modules/shared/types";
@@ -19,6 +19,7 @@ import { type PageData } from "../page-data";
 import type { Screen } from "../screen";
 import type { ShellEnvironment } from "../use-shell-environment";
 import type { WorkspaceAppProps } from "../workspace-app-props";
+import type { JsonValue } from "@/modules/shared/json-value";
 // Cell changes on their way to the server, shown in the views meanwhile.
 // One optimistic layer (see `mutate`).
 type Layer = {
@@ -255,7 +256,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
   // `refresh: false`: the caller reloads once itself when it is done – the
   // batches of a large import (modules/databases/import-batches.ts).
   const mutate = useCallback(
-    async (b: Record<string, unknown>, options?: { refresh?: boolean }) => {
+    async (b: Command, options?: { refresh?: boolean }) => {
       const rows = () =>
         applyQueue(
           dataRef.current?.rows || [],
@@ -268,7 +269,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
       const targetId = z.string().safeParse(b.pageId).data;
       const localTarget = targetId !== undefined ? localWaiting(targetId) : null;
       if (localTarget && targetId !== undefined) {
-        const patch = (b.patch || {}) as Record<string, unknown>;
+        const patch = (b.patch || {}) as Record<string, JsonValue | undefined>;
         if (b.action === "page.update" && Object.keys(patch).every((k) => k === "title" || k === "icon")) {
           offlineQueue.renamePage(targetId, patch);
           const title = z.string().safeParse(patch.title).data;
@@ -323,7 +324,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
     [refresh, offlineQueue, localWaiting],
   );
   const act = useCallback(
-    async (b: Record<string, unknown>, retry?: () => void) => {
+    async (b: Command, retry?: () => void) => {
       try {
         return await mutate(b);
       } catch (e) {

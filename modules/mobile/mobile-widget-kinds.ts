@@ -427,7 +427,7 @@ export async function inboxData(ctx: Context, config: WidgetConfig<"inbox">) {
       const fields = parse<Field[]>((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", access.page.id))?.fields, []);
       const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", n.row_id, access.page.id);
       const first = fields[0];
-      const record = row && first && (await visibleFields(user, access.page, fields)).includes(first) ? clip(cellText(parse<Record<string, unknown>>(row.cells, {})[first.id])) : "";
+      const record = row && first && (await visibleFields(user, access.page, fields)).includes(first) ? clip(cellText(parse<Row["cells"]>(row.cells, {})[first.id])) : "";
       if (record) title = record;
     }
     items.push(title ? { ...base, title, ...(!!line && { text: line }) } : { ...base, title: line || ct("Mitteilung", "Notification") });

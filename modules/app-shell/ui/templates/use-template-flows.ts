@@ -5,6 +5,7 @@ import type { TemplatePropertyField } from "@/modules/document-model/page-proper
 import { api } from "@/modules/ui/ui/ui";
 import { preloadFailed } from "../background-tasks";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import type { JsonValue } from "@/modules/shared/json-value";
 export function useTemplateFlows({ create, spaceId, boot }: {
   create: boolean;
   spaceId: string;
@@ -32,7 +33,7 @@ export function useTemplateFlows({ create, spaceId, boot }: {
   // (#653), as a page from it in the dialog's space gets them, and the
   // values typed there (by `key`; only those changed).
   const [templateFields, setTemplateFields] = useState<TemplatePropertyField[] | null>(null),
-    [templateValues, setTemplateValues] = useState<Record<string, unknown>>({});
+    [templateValues, setTemplateValues] = useState<Record<string, JsonValue | undefined>>({});
   const templateFieldsSpace = savedTemplate && create ? spaceId : null;
   const templateFieldsMeta = savedTemplate?.meta && savedTemplate.metaSpace === spaceId ? savedTemplate.meta : undefined;
   // Pages of encrypted spaces carry no properties.

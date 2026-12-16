@@ -14,7 +14,7 @@ import { isEmptyValue } from "@/modules/database-model/empty-value";
 import { tr } from "@/modules/i18n/locale-tag";
 import { subtree, type Command, type PageLike } from "./optimistic-commands";
 import { scheduleFields } from "@/modules/database-model/database-timeline";
-import type { Bootstrap, Page } from "@/modules/shared/types";
+import type { Bootstrap, Page, Row } from "@/modules/shared/types";
 
 export type UndoState = { boot: Bootstrap; data: PageLike | null };
 export type UndoPlan = {
@@ -204,7 +204,7 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
             action: "row.update",
             pageId,
             rowId,
-            version: versionAfter(now, pageId, rowId, row.version, b.cells as Record<string, unknown>),
+            version: versionAfter(now, pageId, rowId, row.version, changed),
             cells: Object.fromEntries(cleared.map(([fieldId]) => [fieldId, row.cells[fieldId]])),
           },
         ],
@@ -336,7 +336,7 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
             : tr(`${count} abhängige Einträge verschoben`, `${count} dependent records moved`),
         commands: (now) => {
           const rows = now.data?.page.id === pageId ? now.data.rows || [] : [];
-          const date = (cells: Record<string, unknown> | undefined, id?: string) => {
+          const date = (cells: Row["cells"] | undefined, id?: string) => {
             const v = id ? cells?.[id] : undefined;
             return str(v) ?? null;
           };
@@ -384,7 +384,7 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
 // values are still what this change set (an automation may have touched
 // other properties since), else the one right after the change – then a
 // later edit by someone else makes the server refuse the undo.
-function versionAfter(now: UndoState, pageId: string, rowId: string, before: number, expected: Record<string, unknown>) {
+function versionAfter(now: UndoState, pageId: string, rowId: string, before: number, expected: Row["cells"]) {
   const row = now.data?.page.id === pageId ? now.data.rows?.find((r) => r.id === rowId) : undefined;
   const same = row && Object.entries(expected).every(([key, value]) => JSON.stringify(row.cells[key] ?? null) === JSON.stringify(value ?? null));
   return same ? row.version : before + 1;

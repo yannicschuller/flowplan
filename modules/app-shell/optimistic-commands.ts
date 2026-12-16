@@ -96,7 +96,7 @@ function trashPages(pages: Page[], ids: string[], now: Date) {
   return pages.map((p) => (gone.has(p.id) && !p.deleted_at ? { ...p, deleted_at: at } : p));
 }
 
-const patchRows = (rows: Row[] | undefined, ids: Set<string>, cells: Record<string, unknown>) =>
+const patchRows = (rows: Row[] | undefined, ids: Set<string>, cells: Row["cells"]) =>
   rows?.map((r) => (ids.has(r.id) ? { ...r, cells: { ...r.cells, ...cells } } : r));
 
 function toggleReaction(list: Reaction[] = [], emoji: string, active: boolean, name: string): Reaction[] {
@@ -447,7 +447,7 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
                   {
                     id: rowId,
                     page_id: pageId,
-                    cells: withDefaults(data.database?.fields || [], { ...filterCells, ...(given as Record<string, unknown>) }, {
+                    cells: withDefaults(data.database?.fields || [], { ...filterCells, ...given }, {
                       creator: ctx.userId,
                       now: now.getTime(),
                       timeZone: str(b.timeZone),

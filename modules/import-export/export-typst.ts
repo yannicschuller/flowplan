@@ -48,7 +48,7 @@ export type TypstContext = {
   // A linked database: title and link.
   linked?: (source: string) => { title: string; url: string } | null;
   // A drawing block (or notebook sheet): its picture (path) and text.
-  ink?: (attrs: Record<string, unknown>) => { image: string | null; text: string } | null;
+  ink?: (attrs: { id?: unknown; height?: unknown; paper?: unknown }) => { image: string | null; text: string } | null;
   // The page numbers its captions (Figure 1, Table 1, Listing 1).
   captionNumbers?: boolean;
   // false: formulas as code (the second try when one does not compile).

@@ -7,6 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, View } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-widgets-1158-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -30,15 +31,15 @@ async function account(name: string, groups: string[] = []) {
   return { id: uid, name, email: `${name}@example.test`, groups, isAdmin: false, disabled: 0, created_at: "" } as Identity;
 }
 type Result = { ok: boolean; status?: number; error?: string; data?: Record<string, any> };
-async function widgets(user: Identity, list: { kind: string; config?: Record<string, unknown> }[]) {
+async function widgets(user: Identity, list: { kind: string; config?: Record<string, JsonValue | undefined> }[]) {
   return (await withContentLocale("en", async () => await W.widgetsData(user, { today: TODAY, zone: "UTC", widgets: list }, NOW))).widgets as Result[];
 }
-const one_ = async (user: Identity, kind: string, config: Record<string, unknown> = {}) => {
+const one_ = async (user: Identity, kind: string, config: Record<string, JsonValue | undefined> = {}) => {
   const [result] = await widgets(user, [{ kind, config }]);
   assert.equal(result.ok, true, `${kind}: ${result.error}`);
   return result.data!;
 };
-const act = async (user: Identity, input: Record<string, unknown>) => (await command(user, input)) as Record<string, any>;
+const act = async (user: Identity, input: Record<string, JsonValue | undefined>) => (await command(user, input)) as Record<string, any>;
 const bytes = <Value,>(value: Value) => Buffer.byteLength(JSON.stringify(value));
 
 const owner = await account("w58-owner"),
@@ -96,7 +97,7 @@ test("chat: conversations with unread messages that notify, newest first; no pre
   const { listChannels } = await import("../modules/chat/chat");
   const general = (await listChannels(owner, wid)).channels.find((c) => c.general)!;
   const dm = (await act(editor, { action: "chat.dm.open", workspaceId: wid, userIds: [owner.id] })).id as string;
-  const send = async (as: Identity, channelId: string, input: Record<string, unknown>) => await act(as, { action: "chat.send", channelId, ...input });
+  const send = async (as: Identity, channelId: string, input: Record<string, JsonValue | undefined>) => await act(as, { action: "chat.send", channelId, ...input });
   // A channel message without a mention does not notify ("mentions" level).
   await send(editor, general.id, { text: "Lunch anyone?" });
   await send(editor, general.id, { text: `Hey <@${owner.id}>, look at this` });
@@ -147,7 +148,7 @@ test("call: the next appointment with a join link or Flowplan meeting within 7 d
   const cal = ((await act(owner, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Calendar" })).id) as string;
   const current = await database(cal);
   await act(owner, { action: "database.update", pageId: cal, version: current.version, fields, views });
-  const row = async (cells: Record<string, unknown>) => await act(owner, { action: "row.create", pageId: cal, cells });
+  const row = async (cells: Record<string, JsonValue | undefined>) => await act(owner, { action: "row.create", pageId: cal, cells });
   await row({ title: "Lunch", when: at(NOW + 30 * 60_000), until: at(NOW + 90 * 60_000) });
   await row({ title: "Over", when: at(NOW - 3 * 3_600_000), until: at(NOW - 2 * 3_600_000), link: "https://zoom.us/j/1" });
   await row({ title: "Standup", when: at(NOW + 2 * 3_600_000), until: at(NOW + 3 * 3_600_000), link: "https://zoom.us/j/555" });

@@ -4,7 +4,7 @@
 // pages.aliases (a JSON array). @ mentions, the search and unlinked
 // mentions find an item by its aliases like by its title.
 import type { Frontmatter } from "@/modules/shared/frontmatter";
-import type { Field } from "./types";
+import type { Field, Row } from "./types";
 import { z } from "zod";
 import { anyNumber } from "@/modules/shared/stored-object";
 
@@ -37,7 +37,7 @@ const aliasInput = z
 export const aliasList = aliasInput.parse;
 
 export const aliasField = (fields: Field[]) => fields.find((f) => f.type === "aliases");
-export const recordAliases = (fields: Field[], cells: Record<string, unknown>) => {
+export const recordAliases = (fields: Field[], cells: Row["cells"]) => {
   const field = aliasField(fields);
   return field ? aliasList(cells[field.id]) : [];
 };

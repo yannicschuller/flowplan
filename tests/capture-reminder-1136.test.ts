@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-reminder-1136-"));
 process.env.FLOWPLAN_OCR = "0";
@@ -52,9 +53,9 @@ const prio = await makeDatabase("Prio", [
   { id: "due", name: "Due", type: "date" },
   { id: "priority", name: "Priority", type: "select", options: ["Urgent", "High", "Medium", "Low"] },
 ]);
-const preview = (body: Record<string, unknown>) => en(() => D.capturePreview(O, { today: TODAY, locale: "en", ...body }));
-const save = (body: Record<string, unknown>) => en(() => D.desktopCaptureSave(O, { today: TODAY, timeZone: "Europe/Berlin", locale: "en", dueToday: false, ...body }));
-const cells = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const preview = (body: Record<string, JsonValue | undefined>) => en(() => D.capturePreview(O, { today: TODAY, locale: "en", ...body }));
+const save = (body: Record<string, JsonValue | undefined>) => en(() => D.desktopCaptureSave(O, { today: TODAY, timeZone: "Europe/Berlin", locale: "en", dueToday: false, ...body }));
+const cells = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, JsonValue | undefined>;
 const pageReminders = (pageId: string) => all<{ row_id: string }>("SELECT row_id FROM page_reminders WHERE page_id=?", pageId);
 
 test("preview into a database without \"As a task\": the \"!\" is a reminder chip of the start property", async () => {

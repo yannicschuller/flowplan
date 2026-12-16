@@ -35,8 +35,9 @@ import type { Page } from "@/modules/shared/types";
 import { PAGE_KIND_MODULE } from "@/modules/instance/feature-modules";
 import { OnWhiteboards } from "@/modules/whiteboards/ui/on-whiteboards";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { z } from "zod";
 
-type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
+type Act = (b: z.core.$loose["in"]) => Promise<CommandAnswer>;
 // "Titel mit KI vorschlagen" (#805): the popover loads when it opens.
 const AiTitleSuggest = dynamic(() => loadView(() => import("@/modules/ai/ui/ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 type Member = Parameters<typeof PagePropertyBar>[0]["members"][number];

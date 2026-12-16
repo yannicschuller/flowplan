@@ -3460,7 +3460,7 @@
     },
     "tests/browser/menus-follow-scroll.spec.ts": {
       "upstream": "b72df66d6fbd509f5286f3184957d0bb18fdd2f3",
-      "fork": "d54cc67cf9863dbabf64b51893b533be049f4271"
+      "fork": "5e92bfff69dcfbe164adfb9b83a7f6f5c132a24a"
     },
     "tests/browser/mermaid.spec.ts": {
       "upstream": "7c3f6827a15fc7bb8dab1c7c8c3fabfe7c0d98ae",
@@ -3768,7 +3768,7 @@
     },
     "tests/browser/overlay-scroll.spec.ts": {
       "upstream": "b5f60d062ac93816b9e6ca844c4b6e437ec41fee",
-      "fork": "5a91a6d56a8f66b39ab744b70f06af778ac54960"
+      "fork": "e5c588e7ad6e68fef950e4bcca04b0b9cc75cfb1"
     },
     "tests/browser/page-activity.spec.ts": {
       "upstream": "ed4eb066985f681eb2e11afe3c917988b192efa1",
@@ -3868,7 +3868,7 @@
     },
     "tests/browser/pdf-file.spec.ts": {
       "upstream": "6b081a9d17f204f3da8fa26fd222cd5dfb4c8d1d",
-      "fork": "800e7b25df4cafc173d3edee5878b799fe284f1c"
+      "fork": "c358fced9d3b6092fe00f1fa6e3f8d31350f381b"
     },
     "tests/browser/pdf-links.spec.ts": {
       "upstream": "683a433d8b989be096500a2480757547a8122bcc",
@@ -5104,7 +5104,7 @@
     },
     "tests/capture-reminder-1136.test.ts": {
       "upstream": "8d8efb81936cfcd4573541d42d7baa3c880a65db",
-      "fork": "1bbc652d409b2df40d35c873c87560595d7685a8"
+      "fork": "c9ab9e58b113ee04378240d0de9b56ea28edd329"
     },
     "tests/capture-target-keys.test.ts": {
       "upstream": "af99a22736f330ac641946f685bde7998e3baf7a",
@@ -6628,11 +6628,11 @@
     },
     "tests/mobile-widgets-1147.test.ts": {
       "upstream": "8013e670e8b0fd24362baee05e9911168fc4ac0a",
-      "fork": "610b950554ce833619d055dbbe7d43ddacd28b50"
+      "fork": "ad9f168627283de0c9a1b86785c9a2e3d83ff2b9"
     },
     "tests/mobile-widgets-1158.test.ts": {
       "upstream": "0b51aee5742493195911e0880735e8f80fd67423",
-      "fork": "c63e2534c6686dbca10f4de98861dfab5da773f5"
+      "fork": "151a915e9487a853c4a173737a0888df97fde772"
     },
     "tests/mobile-widgets-2026.test.ts": {
       "upstream": "f9eba8c641da274d7ce2fd67194000be141b9271",
@@ -7301,6 +7301,10 @@
     "tests/recommendations.test.ts": {
       "upstream": "886052194ec5fc9e30fa7cc1f7262f439c661793",
       "fork": "ead47c206a815eb41462256329d13844bea6ec78"
+    },
+    "tests/record-bell-task-reminder.test.ts": {
+      "upstream": "bb9071af8690f13c782fe9e071935a49f07f84db",
+      "fork": "886e9362025176c9367821ad2ca41d1a1ffb7f6b"
     },
     "tests/record-ink.test.ts": {
       "upstream": "c9c08dc7bb2d70322f54ae57d6f48625f7f0889a",

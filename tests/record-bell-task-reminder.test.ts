@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-bell-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -30,7 +31,7 @@ const anna = await person("Anna");
 const wid = await createWorkspace(anna.id, "Team");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const SET_AT = Date.parse("2027-03-01T00:00:00Z");
-const act = async (input: Record<string, unknown>) => (await command(anna, input)) as { id: string } & Record<string, unknown>;
+const act = async (input: Record<string, JsonValue | undefined>) => (await command(anna, input)) as { id: string };
 const list = async () => ((await command(anna, { action: "pageReminder.list", workspaceId: wid })) as { reminders: PageReminder[] }).reminders;
 
 // "Tasks": a record with a task in its document, as in the report.

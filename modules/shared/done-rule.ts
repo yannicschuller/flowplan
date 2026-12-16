@@ -4,7 +4,7 @@
 // notification-events.ts, notification-targets.ts); the database settings
 // (modules/database-model/database-settings-schema.ts) re-export them.
 import { z } from "zod";
-import type { Field } from "@/modules/shared/record-types";
+import type { Field, Row } from "@/modules/shared/record-types";
 
 const fid = z.string().min(1).max(500);
 const optionValue = z.string().max(100);
@@ -114,7 +114,7 @@ export function writableDueField<F extends { id: string; type: string; name: str
   if (setting.mode === "field") return dates.find((f) => f.id === setting.field.id);
   return guessDueField(dates) || dates[0];
 }
-export function isDone(rule: Awaited<ReturnType<typeof doneRule>>, cells: Record<string, unknown>) {
+export function isDone(rule: Awaited<ReturnType<typeof doneRule>>, cells: Row["cells"]) {
   if (!rule) return false;
   const value = cells[rule.field.id];
   if (rule.field.type === "checkbox") return value === true;
