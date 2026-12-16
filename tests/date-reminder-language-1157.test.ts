@@ -71,13 +71,13 @@ async function pushes() {
 }
 const AT = Date.parse("2030-01-15T07:00:00Z");
 
-test("push: English with 12 hours, German with 24 hours – the same reminder", async () => {
+test("push: English and German, 24 hours in this fork – the same reminder", async () => {
   const rowId = await row("Tandlæge", "2030-01-15T08:00");
   for (const user of [emma, dirk]) await setDateReminder(user, { pageId, rowId, fieldId: "due", offset: 0, timeZone: "Europe/Berlin" });
   assert.equal(await processDateReminders(AT + 60_000), 2);
   assert.deepEqual(await pushes(), [
     "Erinnerung: „Tandlæge“ – Dato: 15. Jan. 2030, 08:00 (UTC+01:00)",
-    "Reminder: “Tandlæge” – Dato: 15 Jan 2030, 8:00 am (UTC+01:00)",
+    "Reminder: “Tandlæge” – Dato: 15 Jan 2030, 08:00 (UTC+01:00)",
   ]);
   // The raw date is kept with the notification.
   const stored = (await one<{ params: string }>("SELECT params FROM notifications WHERE user_id=? AND subtype='date_reminder'", emma.id))!;
@@ -88,7 +88,7 @@ test("the desktop app's feed and the inbox word it for their reader", async () =
   // English ("en") writes dates as en-GB does; English (US) as en-US (the inbox check below).
   // The feed: the request's language, the person's clock.
   const feed = await withContentLocale("en", () => notificationFeed(emma, null));
-  assert.equal(feed.notifications[0].text, "Reminder: “Tandlæge” – Dato: 15 Jan 2030, 8:00 am (UTC+01:00)");
+  assert.equal(feed.notifications[0].text, "Reminder: “Tandlæge” – Dato: 15 Jan 2030, 08:00 (UTC+01:00)");
   // Dirk's 24 hours also on an English request.
   const dirkFeed = await withContentLocale("en", () => notificationFeed(dirk, null));
   assert.equal(dirkFeed.notifications[0].text, "Reminder: “Tandlæge” – Dato: 15 Jan 2030, 08:00 (UTC+01:00)");
@@ -101,7 +101,7 @@ test("the desktop app's feed and the inbox word it for their reader", async () =
   const n = (await one<{ id: string; body: string; kind: string; subtype: string; params: string }>("SELECT id,body,kind,subtype,params FROM notifications WHERE user_id=? AND subtype='date_reminder'", emma.id))!;
   const en = (de: string, english: string) => (void de, english);
   const line = notificationLine(n as never, en, [], (s) => s, (value, zone) => formatDateValueFor(value, zone, "en-US", 12));
-  assert.equal(line.detail, "Dato: Jan 15, 2030, 8:00 AM (UTC+01:00)");
+  assert.equal(line.detail, "Dato: Jan 15, 2030, 08:00 (UTC+01:00)");
   const de = (german: string) => german;
   assert.equal(notificationLine(n as never, de, [], (s) => s, (value, zone) => formatDateValueFor(value, zone, "de-DE", 24)).detail, "Dato: 15. Jan. 2030, 08:00 (UTC+01:00)");
 });

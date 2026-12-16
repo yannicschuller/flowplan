@@ -89384,6 +89384,14 @@
         "tests/issue-sync-fields.test.ts"
       ],
       "note": "Strict lint: the transport reply takes a generic payload, act takes the command input and returns the command result, created ids are read with createdResult (tests/helpers/created-result.ts) instead of as string."
+    },
+    {
+      "from": "tests/date-reminder-language-1157.test.ts",
+      "names": [],
+      "to": [
+        "tests/date-reminder-language-1157.test.ts"
+      ],
+      "note": "The fork always shows 24 hours (modules/shared/clock-pref.ts, clockHours and withClock): the English reminder texts expect 08:00 where upstream expects 8:00 am / 8:00 AM, and the first test's name says so."
     }
   ]
 }
