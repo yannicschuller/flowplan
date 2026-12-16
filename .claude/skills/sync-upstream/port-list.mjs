@@ -25,6 +25,9 @@
 //   other              a file that is neither code nor CSS: one line, its fork path
 //   auto               the three-way merge carries it
 //
+// A rewritten or moved code item with several destinations, or of a long declaration,
+// also says per hunk where its code sits in the fork (`at`, locateHunks).
+//
 // Reads modules.json, renames.json, redirects.json and rewrites.json of the checkout it runs
 // in (the fork state); the fork's files are read from the working tree.
 import { execFileSync } from "node:child_process";
@@ -336,6 +339,100 @@ export function analyzeCssFile({ file, status, forkFile, baseRules = [], tipRule
   return items;
 }
 
+// ---------------------------------------------------------------- hunks in the fork
+// A declaration the fork spread over several files (or a long one): where each hunk's
+// code sits now. The probe is the hunk's removed lines and up to CONTEXT telling base lines
+// on each side, whitespace collapsed; every place a probe line occurs in a fork file votes
+// for the fork line where the hunk starts, weighted by how rare the line is there. Where the
+// removed lines are found, only those places count: that is where the old code lives now.
+const LOCATE_LINES = 150; // a declaration this long is located even with one destination
+const CONTEXT = 6;
+const REACH = 20; // base lines read on each side to find the CONTEXT lines
+const WINDOW = 12; // votes this close to each other count as one place
+const COMMON = 20; // a line found this often says nothing about the place
+const squash = (l) => l.trim().replace(/\s+/g, " ");
+const telling = (l) => l.replace(/\W/g, "").length >= 6; // not braces, closing brackets, short words
+const linesCache = new Map();
+
+// diff: one item's hunks (headers kept); baseText: the upstream file at the range start;
+// destinations: [{ file, text }]; fallback: () => [{ file, text }], read only when nothing is found.
+// → [{ hunk: "-a,b +c,d", at: [{ file, line }], in: "destinations" | "fallback" | null }]
+export function locateHunks(diff, baseText, destinations, fallback = () => []) {
+  const base = baseText.split("\n");
+  const indexOf = (files) => {
+    const index = new Map(); // squashed line → [{ file, line }]
+    for (const { file, text } of files) {
+      const lines = linesCache.get(text) ?? text.split("\n").map(squash);
+      linesCache.set(text, lines);
+      lines.forEach((l, i) => {
+        if (!telling(l)) return;
+        const at = index.get(l) ?? [];
+        at.push({ file, line: i + 1 });
+        index.set(l, at);
+      });
+    }
+    return index;
+  };
+  let byDestination = null, byFallback = null;
+  const out = [];
+  for (const header of diff.split("\n").filter((l) => l.startsWith("@@ "))) {
+    const m = header.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+    const oldStart = +m[1], oldCount = m[2] === undefined ? 1 : +m[2];
+    const hunk = `-${m[1]}${m[2] === undefined ? "" : `,${m[2]}`} +${m[3]}${m[4] === undefined ? "" : `,${m[4]}`}`;
+    // The base line the hunk replaces, or (pure addition) inserts before.
+    const ref = oldCount ? oldStart : oldStart + 1;
+    const probe = []; // { b: base line, text, removed }
+    const take = (from, step, max, removed = false) => {
+      let n = 0;
+      for (let b = from; b >= 1 && b <= base.length && Math.abs(b - from) < REACH && n < max; b += step) {
+        const text = squash(base[b - 1]);
+        if (telling(text) && (!removed || b < ref + oldCount)) {
+          probe.push({ b, text, removed });
+          n++;
+        }
+      }
+    };
+    take(ref - 1, -1, CONTEXT);
+    take(ref, 1, oldCount ? 12 : 0, true);
+    take(ref + oldCount, 1, CONTEXT);
+    const search = (index) => {
+      const votes = []; // { file, anchor, probe, weight, removed, distance }
+      probe.forEach(({ b, text, removed }, p) => {
+        const at = index.get(text) ?? [];
+        if (at.length > COMMON) return;
+        for (const { file, line } of at) votes.push({ file, anchor: line - (b - ref), probe: p, weight: 1 / at.length, removed, distance: Math.abs(b - ref) });
+      });
+      // Each vote as a centre: the weight of the distinct probe lines within WINDOW of it; the
+      // place is the anchor of the probe line nearest the hunk (the closest context says most).
+      const placesOf = (centres) => centres.map((v) => {
+        const near = votes.filter((w) => w.file === v.file && Math.abs(w.anchor - v.anchor) <= WINDOW);
+        const best = new Map();
+        for (const w of near) best.set(w.probe, Math.max(best.get(w.probe) ?? 0, w.weight));
+        const closest = near.reduce((a, w) => (w.distance < a.distance || (w.distance === a.distance && w.weight > a.weight) ? w : a));
+        return { file: v.file, line: Math.max(1, closest.anchor), score: [...best.values()].reduce((a, b) => a + b, 0) };
+      }).sort((a, b) => b.score - a.score || a.file.localeCompare(b.file) || a.line - b.line);
+      const atRemoved = placesOf(votes.filter((v) => v.removed));
+      const places = (atRemoved[0]?.score ?? 0) >= 1 ? atRemoved : placesOf(votes);
+      const top = places[0]?.score ?? 0;
+      if (top < 1) return [];
+      const kept = [];
+      for (const p of places) {
+        if (p.score < top * 0.8 || kept.length === 3) break;
+        if (!kept.some((k) => k.file === p.file && Math.abs(k.line - p.line) <= 2 * WINDOW)) kept.push(p);
+      }
+      return kept.map(({ file, line }) => ({ file, line }));
+    };
+    let at = search((byDestination ??= indexOf(destinations)));
+    let where = at.length ? "destinations" : null;
+    if (!at.length) {
+      at = search((byFallback ??= indexOf(fallback())));
+      if (at.length) where = "fallback";
+    }
+    out.push({ hunk, at, in: where });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- the report
 function blobs(specs, cwd) {
   if (!specs.length) return new Map();
@@ -420,6 +517,23 @@ export function portList({ from, to = "upstream/main", repo = process.cwd(), imp
   ]);
   const forkNames = new Map(forkFiles.map((file) => [file, new Set(parsed.get("f:" + file).flatMap((d) => d.names))]));
   const fork = { names: (file) => forkNames.get(file) ?? null };
+  const texts = new Map();
+  const forkText = (p) => {
+    if (!texts.has(p)) texts.set(p, CODE.test(p) && existsSync(path.join(top, p)) ? readFileSync(path.join(top, p), "utf8") : null);
+    return texts.get(p) == null ? [] : [{ file: p, text: texts.get(p) }];
+  };
+  // A rewritten or moved item spread over several files, or a long declaration: where each hunk is.
+  const locate = (it, baseText, baseDecls) => {
+    if (!["rewritten", "moved"].includes(it.category) || !it.diff || baseText == null) return;
+    const to = (it.to ?? it.forkFile).split(", ");
+    const long = baseDecls?.find((d) => d.key === it.declaration)?.ranges.some(([a, b]) => b - a >= LOCATE_LINES);
+    if (to.length < 2 && !long) return;
+    const folder = path.posix.dirname(it.forkFile);
+    // A top-level file has no folder of its own to fall back to.
+    const inFolder = () => (folder === "." ? [] : git(["ls-files", "--", folder], top).split("\n").filter(Boolean).flatMap(forkText));
+    it.at = locateHunks(it.diff, baseText, to.flatMap(forkText), inFolder);
+    it.searched = { destinations: to.length, ...(folder !== "." && { fallback: `${folder}/` }) };
+  };
   for (const { status, file, where } of changed) {
     if (where.unmapped) {
       report.items.push({ category: "unmapped", file, status, note: where.unmapped });
@@ -451,7 +565,9 @@ export function portList({ from, to = "upstream/main", repo = process.cwd(), imp
       continue;
     }
     const decls = { baseDecls: parsed.get(`b:${file}`), tipDecls: parsed.get(`t:${file}`) };
-    report.items.push(...analyzeFile({ file, status, forkFile, ...decls, hunks: hunks.get(file) ?? [], fork, redirects, rewrites }));
+    const items = analyzeFile({ file, status, forkFile, ...decls, hunks: hunks.get(file) ?? [], fork, redirects, rewrites });
+    for (const it of items) locate(it, content.get(`${from}:${file}`), decls.baseDecls);
+    report.items.push(...items);
   }
   for (const it of report.items) report.counts[it.category]++;
   return report;
@@ -465,6 +581,13 @@ const INTRO = {
   unmapped: "No fork path: add it to modules.json (or a folder rule to move.mjs) first; a name the lint rejects (rename needed): add it to renames.json.",
   gone: "The fork deleted the file or declaration and nothing records where it went: decide.",
   other: "Files that are neither code nor CSS, merged as they are.",
+};
+// Where locateHunks found a hunk: one place, several (ambiguous), or none.
+const placeOf = (h, searched) => {
+  const at = h.at.map((a) => `\`${a.file}:${a.line}\``).join(" or ");
+  const files = `${searched.destinations} destination file${searched.destinations === 1 ? "" : "s"}`;
+  if (!h.at.length) return `not found (searched ${files}${searched.fallback ? ` and \`${searched.fallback}\`` : ""})`;
+  return `${at}${h.at.length > 1 ? " (ambiguous)" : ""}${h.in === "fallback" ? ` (outside the destinations, in \`${searched.fallback}\`)` : ""}`;
 };
 const fence = (diff) => (diff ? [`  \`\`\`diff`, ...diff.split("\n").map((l) => `  ${l}`), "  ```"] : []);
 
@@ -484,6 +607,7 @@ export function render(report, { skipAuto = false } = {}) {
         lines.push(`- \`${i.declaration}\` (${i.kind}) in \`${i.file}\` → fork \`${i.to ?? i.forkFile}\`${i.derived ? " (private helper, found there)" : ""}`);
         if (i.note) lines.push(`  note: ${i.note}`);
         for (const h of i.hint ?? []) lines.push(`  hint: \`${h.to}\` (${h.reasons.join("; ")})`);
+        for (const h of i.at ?? []) lines.push(`  at: ${h.hunk} → ${placeOf(h, i.searched)}`);
         if (c !== "gone" || i.diff) lines.push(...fence(i.diff));
       }
     }

@@ -28,7 +28,7 @@ git log --oneline HEAD..upstream/main | wc -l   # 0 → nothing to do, stop
 node .claude/skills/sync-upstream/port-list.mjs > "${TMPDIR:-/tmp}/port-list.md"   # last Upstream-Reviewed sha → upstream/main
 ```
 
-Read the counts line first (`rewritten 0 · moved 2 · … · auto 378`). Keep the file: the report quotes it. A declaration can have multiple rewrite destinations. Check each listed file and note. Sync stops before merging if classification fails or a path is unmapped.
+Read the counts line first (`rewritten 0 · moved 2 · … · auto 378`). Keep the file: the report quotes it. A declaration can have multiple rewrite destinations. Check each listed file and note. A `rewritten` or `moved` code item with several destinations (or a declaration of 150+ lines, such as `WorkspaceApp`) gets one `at: <hunk> → <file>:<line>` line per hunk: where the hunk's old lines, or for an addition its context, sit in the fork now; `(ambiguous)` lists up to three places, `not found` means search by hand. Sync stops before merging if classification fails or a path is unmapped.
 
 ## 2. Map new files (one commit, before the merge)
 
