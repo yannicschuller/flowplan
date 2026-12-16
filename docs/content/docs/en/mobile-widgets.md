@@ -145,14 +145,14 @@ On iPhone what is running appears on the lock screen and in the Dynamic Island, 
 | --- | --- | --- |
 | **Timer** | a running clock | – |
 | **Focus** | e.g. 25 minutes of focus, then the break | *End* |
-| **Meeting now** | the time left | *Open notes* – creates the meeting note in your journal if there is none yet |
+| **Meeting now** | the time left; not while your timer runs on it {since=0.15.0} | *Open notes* – creates the meeting note in your journal if there is none yet |
 | **Imports and exports** | their progress | – |
 | **Voice memo** | recording | *Stop recording* |
 | **Incident of the instance** | administrators only, only while it lasts | – |
 
 Meetings, imports/exports and incidents can be switched off in the app settings under *Live Activities*; the timer, focus and voice memos always appear while they run.
 
-If you start or stop the timer or focus elsewhere – in the browser, on another device – or focus moves on to the break, the instance updates the Live Activity on the iPhone by push through the [push relay](/configuration-ai-push#push-relay-and-end-to-end-encryption), even when the app is not open. By default this push holds only times and the phase; the Live Activity already knows the title and link from when it started on the device.
+If you start or stop the timer or focus elsewhere (browser, another device) or focus moves on to the break, the instance updates the iPhone's Live Activity by push through the [push relay](/configuration-ai-push#push-relay-and-end-to-end-encryption), even with the app closed. By default the push holds only times and the phase; the title and link are known from the start.
 
 ## Focus filters
 
