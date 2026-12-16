@@ -5260,7 +5260,7 @@
     },
     "tests/css-tokens.test.ts": {
       "upstream": "5030b22a7d63b845f273a2ee6ad9b2445ddd4e04",
-      "fork": "4307072941f2d51ec7d17f0e93223b630e5ebb39"
+      "fork": "90f5472dbc188bbee74d75f6e8154dd3d7ca33c3"
     },
     "tests/cursors.test.ts": {
       "upstream": "a005963aedee123dd577163bd3727b7662e3bf83",
@@ -5572,7 +5572,7 @@
     },
     "tests/export-native-pdf.test.ts": {
       "upstream": "c063e3fe98b5f8a6400fd4503703c485728c29f8",
-      "fork": "a29f3227d710f55f9c15524a93b4b026097dc639"
+      "fork": "078c34024e37f3fb0512ee837bc960a672e2ec4a"
     },
     "tests/external-link-icon-pref.test.ts": {
       "upstream": "967c52ebc3c0489955030f16ad84546618f7dd2e",
@@ -6524,7 +6524,7 @@
     },
     "tests/mobile-widgets-1147.test.ts": {
       "upstream": "8013e670e8b0fd24362baee05e9911168fc4ac0a",
-      "fork": "7bc858676becdffb10612c14837e6ca8acf301cf"
+      "fork": "610b950554ce833619d055dbbe7d43ddacd28b50"
     },
     "tests/mobile-widgets-1158.test.ts": {
       "upstream": "0b51aee5742493195911e0880735e8f80fd67423",

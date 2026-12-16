@@ -30,7 +30,7 @@ const RUNTIME: [string, string[], string][] = [
   ["modules/viewers/ui/viewer3d/dialog.tsx", ["--viewcube-transform", "--viewer3d-menu-x", "--dimension-x", "--dimension-y"], "the 3D viewer's view cube, View menu and dimension labels (#791)"],
   ["modules/ui/ui/sidebar-resize.tsx", ["--ask-width", "--sidebar-width"], "dragged widths"],
   ["modules/documents/ui/text-menu.tsx", ["--float-x", "--float-y"], "the text menu's place, from which it moves with the document (#1186)"],
-  ["modules/documents/ui/block-menu.tsx", ["--float-x", "--float-y", "--float-max-height"], "a block menu's place and its level below its entry (#253, #1187)"],
+  ["modules/ui/ui/block-menu.tsx", ["--float-x", "--float-y"], "a block menu's place and its level below its entry (#253, #1187)"],
   ["modules/tasks/ui/my-task-assign-dialog.tsx", ["--assign-left", "--assign-top"], "\"Zuweisen …\" opened at a record's people chip (#1131)"],
   ["modules/app-shell/ui/workspace-app.tsx", ["--overlay-width", "--side-dock-width", "--doclist-width"], "the workspace's panes"],
   ["modules/app-shell/ui/frame-tabs.tsx", ["--frame-left", "--frame-top", "--frame-right", "--frame-bottom", "--frame-share"], "a frame's box in the split tree (#993)"],

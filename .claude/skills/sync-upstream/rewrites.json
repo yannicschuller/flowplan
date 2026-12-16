@@ -4903,7 +4903,7 @@
       "to": [
         "tests/css-tokens.test.ts"
       ],
-      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates."
+      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height)."
     },
     {
       "from": "modules/workflows/engine.ts",
@@ -6740,7 +6740,9 @@
       "to": [
         "modules/mobile/mobile-widgets.ts",
         "modules/document-model/widget-page-access.ts",
-        "modules/document-model/readable-pages.ts"
+        "modules/document-model/readable-pages.ts",
+        "modules/mobile/widget-record-tasks.ts",
+        "modules/mobile/widget-admin.ts"
       ],
       "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (widget_counter_days and widget_focus in modules/mobile/db-schema); the database and record reads are databaseOf() and cellsOf() (new), te is time_entries; \"end\" IS NULL is runningTimeEntries() of mobile-indexes.ts. Raw: the whole-row reads – pageAccess's and journalData's SELECT * FROM pages, readablePages', myRecordTasks' and pinnedData's SELECT p.* / * FROM pages (read as Pages for pageRole()), loadView's, myRecordTasks', habitDay's (sql.jsonKey()) and formsData's SELECT * FROM rows (read as Rows for visibleRows()), focusRow's SELECT * FROM widget_focus. Port an upstream SQL change into the query; the column names are the SQL's. Use the widget schemas for raw inputs and typed cell checks for display and form dates. Preserve recursive clipping, action keys and per-widget failure isolation."
     },
@@ -24511,39 +24513,6 @@
       "from": "app/database-phone.css",
       "names": [
         ".phone-date-chips"
-      ],
-      "to": [
-        "modules/databases/ui/database-phone-date.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/database-phone.css",
-      "names": [
-        ".phone-date-month-head"
-      ],
-      "to": [
-        "modules/databases/ui/database-phone-date.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/database-phone.css",
-      "names": [
-        ".phone-date-grid"
-      ],
-      "to": [
-        "modules/databases/ui/database-phone-date.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/database-phone.css",
-      "names": [
-        ".phone-date-weekday"
       ],
       "to": [
         "modules/databases/ui/database-phone-date.tsx"
@@ -51203,7 +51172,8 @@
         "myRecordTasks"
       ],
       "to": [
-        "modules/mobile/mobile-widgets.ts"
+        "modules/mobile/mobile-widgets.ts",
+        "modules/mobile/widget-record-tasks.ts"
       ],
       "note": "Decode stored cells without dropping unknown keys and validate date prefixes before ordering assigned tasks."
     },
@@ -79876,7 +79846,7 @@
       "to": [
         "tests/export-native-pdf.test.ts"
       ],
-      "note": "The print options fixture is typed as the typst document input with the page asserted once as Page, without a cast through unknown."
+      "note": "The print options fixture is typed as the typst document input with the page asserted once as Page, without a cast through unknown. The content language is German for the whole file, since the fork's default is Japanese."
     },
     {
       "from": "tests/mobile-widgets-1147.test.ts",
@@ -79884,7 +79854,7 @@
       "to": [
         "tests/mobile-widgets-1147.test.ts"
       ],
-      "note": "Numbers are checked with Number.isFinite and booleans by value instead of typeof."
+      "note": "Numbers are checked with Number.isFinite and booleans by value instead of typeof. The widget theme is K-Note's blue (#0069c4), as in the app."
     },
     {
       "from": "tests/mobile-widgets-1158.test.ts",
@@ -79893,6 +79863,16 @@
         "tests/mobile-widgets-1158.test.ts"
       ],
       "note": "Numbers are checked with Number.isFinite and booleans by value instead of typeof."
+    },
+    {
+      "from": "modules/editor-kit/ui/task-status-menu.tsx",
+      "names": [
+        "TaskStatusMenu"
+      ],
+      "to": [
+        "modules/editor-kit/ui/task-status-menu.tsx"
+      ],
+      "note": "\"use no memo\" keeps the compiler off; the scroll snapshot memo lists target and editor, with no lint suppression (React Compiler reports a suppression as an error)."
     }
   ]
 }

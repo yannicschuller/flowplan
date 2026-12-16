@@ -63,7 +63,7 @@ const O = await phone(owner),
   A = await phone(admin);
 
 test("theme: Flowplan's one blue, the instance branding's accent as theme.instance, also on refused refreshes and the summary", async () => {
-  assert.deepEqual(FLOWPLAN_THEME, { accent: "#4146e6", accentDark: "#8f93ff", onAccent: "#ffffff", onAccentDark: "#121117" });
+  assert.deepEqual(FLOWPLAN_THEME, { accent: "#0069c4", accentDark: "#62aef0", onAccent: "#ffffff", onAccentDark: "#202020" });
   // No branding accent: instance null.
   assert.equal((await widgets(O.device, [{ kind: "time" }]))[0].theme.instance, null);
   await run("INSERT INTO brandings(id,kind,settings,updated_at) VALUES('instance','instance',?,?)", JSON.stringify({ accent: "#0a7f5a" }), Date.now());

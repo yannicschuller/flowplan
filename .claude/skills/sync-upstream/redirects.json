@@ -5560,22 +5560,7 @@
         "decodedRow",
         "visibleRowTitle",
         "WidgetTask",
-        "taskDate",
-        "myRecordTasks"
-      ],
-      "importers": [
-        "modules/mobile/mobile-widget-day.ts"
-      ]
-    },
-    {
-      "from": "modules/mobile/mobile-widgets.ts",
-      "to": "modules/mobile/widget-admin.ts",
-      "names": [
-        "isInstanceAdmin"
-      ],
-      "importers": [
-        "modules/mobile/mobile-widget-cockpit.ts",
-        "modules/mobile/mobile-widget-kinds.ts"
+        "taskDate"
       ]
     }
   ],

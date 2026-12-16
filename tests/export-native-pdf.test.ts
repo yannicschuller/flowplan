@@ -22,6 +22,8 @@ const { nativePdfSource, exportNativePdf, typstDocument, typstPreamble } = await
 const { compileTypst, stopTypstChild } = await import("../modules/import-export/typst-pdf");
 const { DEFAULT_PRINT_OPTIONS } = await import("../modules/shared/print-options");
 const { englishMessage } = await import("../modules/i18n/i18n-errors");
+const { enterContentLocale } = await import("../modules/platform/content-locale");
+enterContentLocale("de");
 
 after(() => stopTypstChild());
 

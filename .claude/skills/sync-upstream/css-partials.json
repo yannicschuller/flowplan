@@ -58,7 +58,6 @@
   {"from":"app/database-phone.css","selector":".phone-card-wrap","to":["modules/screens/ui/database-phone.tsx"],"properties":["position","isolation"]},
   {"from":"app/database-phone.css","selector":".phone-condition","to":["modules/databases/ui/database-toolbar.tsx"],"properties":["display","flex-direction","background","overflow"]},
   {"from":"app/database-phone.css","selector":".phone-date-chip","to":["modules/databases/ui/database-phone-date.tsx"],"properties":["flex","min-height","padding","white-space"]},
-  {"from":"app/database-phone.css","selector":".phone-date-day","to":["modules/databases/ui/database-phone-date.tsx"],"properties":["width","max-width","height","padding"]},
   {"from":"app/database-phone.css","selector":".phone-date-month","to":["modules/databases/ui/database-phone-date.tsx"],"properties":["margin","padding","background"]},
   {"from":"app/database-phone.css","selector":".phone-date-zone","to":["modules/databases/ui/database-phone-date.tsx"],"properties":["text-align"]},
   {"from":"app/database-phone.css","selector":".phone-fab","to":["modules/screens/ui/database-phone.tsx"],"properties":["position","right","bottom","z-index","display","place-items","width","height"]},

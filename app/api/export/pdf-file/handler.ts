@@ -8,8 +8,6 @@ import { printOptionsFromQuery, printOptionsOf, type PrintOptions } from "@/modu
 import type { Identity } from "@/modules/shared/types";
 import type { PoolJobOptions } from "@/modules/platform/worker-pool";
 import { trackJob } from "@/modules/platform/background-jobs";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 // "PDF herunterladen" (#1205): a real PDF file made on the server
 // (modules/import-export/export-native-pdf.ts) in the standard layout with the print options
 // (`print`, JSON as for /api/export/pdf). Reading only, so personal API

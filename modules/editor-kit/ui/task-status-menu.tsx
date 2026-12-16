@@ -57,8 +57,7 @@ export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | n
   // The anchor is the box's place when the menu opened (a fixed span); the
   // menu moves with the text from there while the page scrolls (#1189).
   const [content, setContent] = useState<HTMLDivElement | null>(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const scroll = useMemo(() => (target && editor && !editor.isDestroyed ? scrollSnapshot(editor.view.dom) : null), [target]);
+  const scroll = useMemo(() => (target && editor && !editor.isDestroyed ? scrollSnapshot(editor.view.dom) : null), [target, editor]);
   useFollowScroll(content, scroll);
   if (!editor || !target) return null;
   const node = editor.state.doc.nodeAt(target.pos);
