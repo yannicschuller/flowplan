@@ -1,0 +1,5 @@
+{
+  "section": "security",
+  "de": "SCIM verknüpft ein bestehendes Konto nur noch über eine bestätigte E-Mail-Adresse, wie Einladungen und LDAP.",
+  "en": "SCIM links an existing account only by a confirmed e-mail address, as invitations and LDAP do."
+}

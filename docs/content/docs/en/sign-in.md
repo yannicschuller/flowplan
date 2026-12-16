@@ -40,6 +40,7 @@ Under **Settings → Account & security**, the card **Sign-in & security** lists
 
 - Passkeys exist for accounts with e-mail and password. SSO accounts sign in with their provider, which may offer passkeys itself.
 - Passkeys belong to the domain in `APP_URL`. They need HTTPS (or `http://localhost` during development); a bare IP address does not work. Whoever changes the domain creates the passkeys anew.
+- **Confirming a new passkey:** a passkey confirms important steps itself, so adding one is confirmed like changing the e-mail address – with the password, an existing passkey or a code from the authenticator app. This also holds when the app creates a passkey. {since=0.15.0}
 - A passkey can be removed in the settings at any time.
 - In the desktop app, **Sign in with a passkey** and **Sign in with SSO** open the sign-in in the default browser and hand it back to the app afterwards ([Desktop apps](/operations#desktop-apps)).
 
@@ -62,12 +63,13 @@ When signing in, Flowplan asks for the code from the app (or a recovery code) af
 - Too many wrong codes block sign-in for 15 minutes.
 - **Passkeys** are enough on their own: signing in with a passkey needs no code – even with the app turned on. Whoever wants a code as well turns on **Also ask for a code after the passkey** under **Settings → Account & security → Two-factor sign-in → Manage**. Turning it off needs the password or a current code.
 - **SSO accounts** get their second factor from the provider; **API tokens** are not affected.
+- **Setting it up** is confirmed first, like changing the e-mail address – with the password or a passkey. {since=0.15.0}
 - **Turning it off** and **new recovery codes** need the password or a current code.
 - **Forgot password** does not skip the second step.
 - Lost your phone and your codes? An administrator can reset two-factor sign-in ([Settings → Instance → Users](/user-management#users)).
 
 > [!ADMIN]
-> Admins can require two-factor sign-in for all local accounts or only for admins ([Settings → Instance → Sign-in & SSO](/user-management#sign-in-sso)). Accounts without an app and without a passkey then set up a second factor right after signing in, before using Flowplan; accounts with a passkey but no app sign in with the passkey.
+> Admins can require two-factor sign-in for all local accounts or only for admins ([Settings → Instance → Sign-in & SSO](/user-management#sign-in-sso)). Accounts without an app and without a passkey then set up a second factor right after signing in, before using Flowplan – the fresh sign-in is enough to confirm it, after more than ten minutes Flowplan asks for the password {since=0.15.0}; accounts with a passkey but no app sign in with the passkey.
 
 > [!IMPORTANT]
 > The apps' keys are stored encrypted – with `FLOWPLAN_ENCRYPTION_KEY`, otherwise `FLOWPLAN_SECRETS_KEY`, otherwise with the generated file `secrets.key` in the data folder ([Configuration](/configuration-storage#stored-secrets)). Be sure to back up this file or the key: the instance backup deliberately leaves it out. Without it, only the recovery codes work after a restore.

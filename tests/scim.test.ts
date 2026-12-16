@@ -17,7 +17,8 @@ const { parseFilter, matches } = await import("../lib/scim-filter");
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const admin = id();
-await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", admin, `local:${admin}`, "Admin", "admin@example.com");
+// The setup account: its address counts as confirmed (lib/local-auth.ts register).
+await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", admin, `local:${admin}`, "Admin", "admin@example.com");
 await run("INSERT INTO local_accounts(user_id,email,password_hash,is_admin,email_verified,created_at) VALUES(?,?,?,1,1,?)", admin, "admin@example.com", "x", Date.now());
 const { token } = await createScimToken(admin, "Okta");
 

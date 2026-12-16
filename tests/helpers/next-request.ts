@@ -3,7 +3,8 @@
 // Next's own store factories (the ones its app-route module uses), so a
 // test can call a handler with a plain Request – session cookie and all –
 // without a server or a build. `after()` callbacks run once the handler
-// has answered (collected in `settled`).
+// has answered (collected in `settled`). `onCookies` hears the Set-Cookie
+// lines the handler writes (cookies().set / delete), as a browser would.
 //
 //   const res = await inRequestScope(req, () => handler.POST(req, { params }));
 //
@@ -23,7 +24,11 @@ const { workUnitAsyncStorage } = (await import("next/dist/server/app-render/work
   workUnitAsyncStorage: { run<T>(store: unknown, fn: () => T): T };
 };
 
-export async function inRequestScope<T>(req: Request, fn: () => Promise<T>): Promise<{ value: T; settled: Promise<unknown> }> {
+export async function inRequestScope<T>(
+  req: Request,
+  fn: () => Promise<T>,
+  options: { onCookies?: (setCookie: string[]) => void } = {},
+): Promise<{ value: T; settled: Promise<unknown> }> {
   const pending: Promise<unknown>[] = [];
   const closers: (() => void)[] = [];
   const work = createWorkStore({
@@ -38,7 +43,7 @@ export async function inRequestScope<T>(req: Request, fn: () => Promise<T>): Pro
     buildId: "test",
     previouslyRevalidatedTags: [],
   });
-  const unit = createRequestStoreForAPI(req, new URL(req.url), { tags: [], expirationsByCacheKind: new Map() });
+  const unit = createRequestStoreForAPI(req, new URL(req.url), { tags: [], expirationsByCacheKind: new Map() }, options.onCookies);
   const value = await workAsyncStorage.run(work, () => workUnitAsyncStorage.run(unit, fn));
   for (const close of closers.splice(0)) close();
   return { value, settled: Promise.allSettled(pending) };
