@@ -9,6 +9,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import type { McpArguments } from "./helpers/mcp-response";
+import { tokenResult } from "./helpers/token-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mcp-revisions-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -29,25 +32,36 @@ const ana = (await identityFromToken(st))!;
 const wid = await createWorkspace(ana.id, "Team");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
 const notes = await createPage(wid, space, ana.id, "Team-Notizen");
-const token = async (scope: "read" | "write") => ((await command(ana, { action: "token.create", name: `mcp ${scope}`, scope })) as { token: string }).token;
+const token = async (scope: "read" | "write") => tokenResult(await command(ana, { action: "token.create", name: `mcp ${scope}`, scope })).token;
 const write = await token("write"),
   read = await token("read");
 
-type Answer = { status: number; body: { id?: unknown; result?: Record<string, unknown>; error?: { code: number; message: string; data?: Record<string, unknown> } } | null };
+const answerBody = z
+  .looseObject({
+    id: z.json().optional(),
+    result: z.record(z.string(), z.json().optional()).optional(),
+    error: z.looseObject({ code: z.number(), message: z.string(), data: z.record(z.string(), z.json().optional()).optional() }).optional(),
+  })
+  .nullable();
+type Answer = { status: number; body: z.infer<typeof answerBody> };
+const named = z.array(z.looseObject({ name: z.string() }));
 let seq = 0;
-async function post(body: unknown, headers: Record<string, string> = {}, auth: string | null = write): Promise<Answer> {
+async function post(body: z.JSONType, headers: Record<string, string> = {}, auth: string | null = write): Promise<Answer> {
   const user = auth ? await identityFromApiToken(`Bearer ${auth}`) : null;
-  if (user && !headers.origin) return (await mcpExchange(user, body, new Headers(headers))) as Answer;
+  if (user && !headers.origin) {
+    const answer = await mcpExchange(user, body, new Headers(headers));
+    return { status: answer.status, body: answerBody.parse(answer.body) };
+  }
   const res = await mcpRoute.POST(
     new Request("https://flowplan.example.test/api/mcp", {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(auth ? { authorization: `Bearer ${auth}` } : {}), ...headers },
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(auth && { authorization: `Bearer ${auth}` }), ...headers },
       body: JSON.stringify(body),
     }),
   );
   assert.equal(res.headers.get("mcp-session-id"), null, "no session id");
   const text = await res.text();
-  return { status: res.status, body: text ? JSON.parse(text) : null };
+  return { status: res.status, body: answerBody.parse(text ? JSON.parse(text) : null) };
 }
 const META = (version = "2026-07-28") => ({
   "io.modelcontextprotocol/protocolVersion": version,
@@ -55,11 +69,11 @@ const META = (version = "2026-07-28") => ({
   "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
 });
 // A 2026-07-28 request with the headers a conforming client sends.
-async function modern(method: string, params: Record<string, unknown> = {}, extra: Record<string, string> = {}, auth: string | null = write) {
+async function modern(method: string, params: McpArguments = {}, extra: Record<string, string> = {}, auth: string | null = write) {
   const name = params.name ?? params.uri;
   return await post(
     { jsonrpc: "2.0", id: ++seq, method, params: { ...params, _meta: META() } },
-    { "mcp-protocol-version": "2026-07-28", "mcp-method": method, ...(name !== undefined ? { "mcp-name": String(name) } : {}), ...extra },
+    { "mcp-protocol-version": "2026-07-28", "mcp-method": method, ...(name !== undefined && { "mcp-name": String(name) }), ...extra },
     auth,
   );
 }
@@ -104,10 +118,10 @@ test("2025-11-25: a foreign Origin gets 403, bad tool arguments are a tool error
   );
   assert.equal(bad.status, 200);
   assert.equal(bad.body!.error, undefined);
-  assert.equal((bad.body!.result as { isError?: boolean }).isError, true);
+  assert.equal(bad.body!.result!.isError, true);
   // Tool schemas are JSON Schema 2020-12 (the default dialect, no $schema).
   const list = await post({ jsonrpc: "2.0", id: 3, method: "tools/list" }, { "mcp-protocol-version": "2025-11-25" });
-  const tools = list.body!.result!.tools as { inputSchema: Record<string, unknown> }[];
+  const tools = z.array(z.looseObject({ inputSchema: z.record(z.string(), z.json().optional()) })).parse(list.body!.result!.tools);
   assert.ok(tools.every((t) => t.inputSchema.type === "object" && !("$schema" in t.inputSchema)));
 });
 
@@ -124,26 +138,28 @@ test("2026-07-28: tools/list and tools/call without initialize", async () => {
   const result = list.body!.result!;
   assert.equal(result.resultType, "complete");
   assert.equal(result.cacheScope, "private");
-  assert.equal(typeof result.ttlMs, "number");
-  assert.equal((result._meta as Record<string, { name: string }>)["io.modelcontextprotocol/serverInfo"].name, "flowplan");
-  const names = (result.tools as { name: string }[]).map((t) => t.name);
+  assert.equal(z.number().safeParse(result.ttlMs).success, true);
+  assert.equal(z.looseObject({ "io.modelcontextprotocol/serverInfo": z.looseObject({ name: z.string() }) }).parse(result._meta)["io.modelcontextprotocol/serverInfo"].name, "flowplan");
+  const names = named.parse(result.tools).map((t) => t.name);
   assert.ok(names.includes("create_page"));
   // Deterministic order.
-  assert.deepEqual(((await modern("tools/list")).body!.result!.tools as { name: string }[]).map((t) => t.name), names);
+  assert.deepEqual(named.parse((await modern("tools/list")).body!.result!.tools).map((t) => t.name), names);
   // The token's rights hold as before: a read token gets no write tools.
   const readList = await modern("tools/list", {}, {}, read);
-  assert.ok(!(readList.body!.result!.tools as { name: string }[]).some((t) => t.name === "create_page"));
+  assert.ok(!named.parse(readList.body!.result!.tools).some((t) => t.name === "create_page"));
 
   const called = await modern("tools/call", { name: "read_page", arguments: { pageId: notes } });
   assert.equal(called.status, 200);
-  const toolResult = called.body!.result as { resultType: string; isError?: boolean; content: { text: string }[]; ttlMs?: number };
+  const toolResult = z
+    .looseObject({ resultType: z.string(), isError: z.boolean().optional(), content: z.array(z.looseObject({ text: z.string() })), ttlMs: z.number().optional() })
+    .parse(called.body!.result);
   assert.equal(toolResult.resultType, "complete");
   assert.equal(toolResult.isError, undefined);
   assert.match(toolResult.content[0].text, /Team-Notizen/);
   assert.equal(toolResult.ttlMs, undefined, "tools/call is not cacheable");
   // A write tool with a read token is refused as before.
   const refused = await modern("tools/call", { name: "create_page", arguments: { workspaceId: wid, spaceId: space, title: "Nein" } }, {}, read);
-  assert.equal((refused.body!.result as { isError?: boolean }).isError, true);
+  assert.equal(refused.body!.result!.isError, true);
   assert.equal(await one("SELECT 1 FROM pages WHERE title='Nein'"), undefined);
   // Without a token nothing is reachable.
   assert.equal((await modern("server/discover", {}, {}, null)).status, 401);
@@ -156,8 +172,8 @@ test("2026-07-28: server/discover, cacheable lists and resources", async () => {
   const result = discover.body!.result!;
   assert.equal(result.resultType, "complete");
   assert.deepEqual(result.supportedVersions, MCP_SUPPORTED_VERSIONS);
-  assert.equal((result.supportedVersions as string[])[0], "2026-07-28");
-  assert.ok((result.capabilities as Record<string, unknown>).tools);
+  assert.equal(z.array(z.string()).parse(result.supportedVersions)[0], "2026-07-28");
+  assert.ok(z.looseObject({ tools: z.json().optional() }).parse(result.capabilities).tools);
   assert.match(String(result.instructions), /Ana/);
   assert.equal(result.cacheScope, "private");
   assert.ok(Number(result.ttlMs) >= 0);

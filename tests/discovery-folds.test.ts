@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { zodOrBadRequest } from "./helpers/rejection";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-discovery-folds-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -15,13 +16,12 @@ const { command, bootstrap } = await import("../modules/api/api");
 const { commandActionNames } = await import("../modules/api/openapi");
 const folds = { ...(await import("../modules/shared/discovery-folds")), ...(await import("../modules/document-model/discovery-folds-client")) };
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+const rejects = async (fn: () => ReturnType<typeof command>) => await assert.rejects(fn, zodOrBadRequest);
 const open = { related: false, backlinks: false };
 
 test("stored values are read leniently: only an explicit true folds", () => {
@@ -40,7 +40,7 @@ test("the browser's copy: primed once from the first bootstrap, then follows the
   assert.deepEqual(folds.discoveryFolds(), { related: true, backlinks: false }, "a bootstrap without the field changes nothing");
 
   // A save shows at once; a bootstrap loaded meanwhile does not undo it.
-  const sent: Record<string, unknown>[] = [];
+  const sent: Parameters<Parameters<typeof folds.saveDiscoveryFold>[0]>[0][] = [];
   let finish = () => {};
   const saving = folds.saveDiscoveryFold(
     (body) => {

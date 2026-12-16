@@ -89452,6 +89452,38 @@
         "tests/settings-sections.test.ts"
       ],
       "note": "Lint: the section check uses some() instead of a widened cast, the fake app function takes a string and pushes in a block, and the unknown section comes from JSON into a typed declaration instead of `as never`; same assertions."
+    },
+    {
+      "from": "tests/discovery-folds.test.ts",
+      "names": [],
+      "to": [
+        "tests/discovery-folds.test.ts"
+      ],
+      "note": "Lint: the fixture is a typed Identity, rejections are checked with zodOrBadRequest, rejects takes a command call and the sent bodies use the save function's own body type; same assertions."
+    },
+    {
+      "from": "tests/export-cross-workspace-lock.test.ts",
+      "names": [],
+      "to": [
+        "tests/export-cross-workspace-lock.test.ts"
+      ],
+      "note": "Lint: fixtures are typed Identity declarations, act takes a command body, created ids are read with createdResult, the parent id is spread with &&, and the ZIP bytes need no cast; same assertions."
+    },
+    {
+      "from": "tests/factor-enrollment-step-up.test.ts",
+      "names": [],
+      "to": [
+        "tests/factor-enrollment-step-up.test.ts"
+      ],
+      "note": "Lint: auth and SCIM answers are parsed with loose zod schemas (no any, no disable comment, no empty catch), request bodies are JSON values, the key JWK is checked with assert.ok and the CBOR map is typed; same assertions."
+    },
+    {
+      "from": "tests/mcp-revisions.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-revisions.test.ts"
+      ],
+      "note": "Lint: MCP answers are parsed with zod (the reply body, tool lists, tool results, server info, versions), params are McpArguments, the token is read with tokenResult, optional headers are spread with &&, and ttlMs is checked with z.number() instead of typeof; same assertions."
     }
   ]
 }
