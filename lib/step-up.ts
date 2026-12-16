@@ -7,6 +7,9 @@
 // passkey or app) confirms by a sign-in within the last ten minutes.
 // With OIDC_LINKED_SSO_ONLY the password of a linked account no longer
 // counts here either; passkeys and codes do.
+// Adding a sign-in factor (a passkey, the authenticator app, the app's
+// passkey link) is such a step too: a factor confirms steps itself, so a
+// session alone never mints one (confirmEnrollment).
 import { z } from "zod";
 import { one } from "./db";
 import { HttpError, hash } from "./auth";
@@ -85,4 +88,22 @@ export async function confirmStep(
       ? t("Bitte melde dich zur Bestätigung erneut an und versuche es dann gleich noch einmal.", "Please sign in again to confirm, then try again right away.")
       : t("Bitte bestätige mit deinem Passwort, einem Passkey oder einem Code aus der App.", "Please confirm with your password, a passkey or a code from the app."),
   );
+}
+
+// Adding a passkey or the authenticator app. The screen an instance shows
+// when it requires a second factor the account does not have yet comes
+// right after the password sign-in: that sign-in, if fresh, confirms it.
+// Otherwise the same confirmation as any other sensitive step.
+const freshSignIn = (sessionStart: number | null, now: number) => !!sessionStart && now - sessionStart <= RECENT_SIGN_IN_MS;
+export async function enrollmentMethods(userId: string, sessionStart: number | null, forcedSetup = false, now = Date.now()): Promise<StepUpMethods> {
+  if (forcedSetup && freshSignIn(sessionStart, now)) return { password: false, code: false, passkey: false, recent: true, recentOk: true };
+  return await stepUpMethods(userId, sessionStart, now);
+}
+export async function confirmEnrollment(
+  userId: string,
+  input: unknown,
+  context: { address: string; locale: Locale; passkeyToken?: string; sessionStart: number | null; forcedSetup?: boolean },
+) {
+  if (context.forcedSetup && freshSignIn(context.sessionStart, Date.now())) return;
+  await confirmStep(userId, input, context);
 }
