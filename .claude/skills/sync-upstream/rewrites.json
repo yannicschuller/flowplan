@@ -89408,7 +89408,7 @@
       "to": [
         "tests/helm-chart.test.ts"
       ],
-      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only. The chart's sources name this fork's repository (anhdd-kuro/knote), not upstream's (#1235 asserts yannicschuller/flowplan)."
+      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only. The chart's sources name this fork's repository (anhdd-kuro/knote), not upstream's (#1235 asserts yannicschuller/flowplan). The release job pushes the chart to the fork's own registry, oci://ghcr.io/anhdd-kuro/charts (owner decision), not upstream's ghcr.io/yannicschuller/charts."
     },
     {
       "from": "modules/document-model/page-embed-server.ts",
@@ -90074,6 +90074,36 @@
         "tests/browser/workflow-pdf.spec.ts"
       ],
       "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. Drops its test.setTimeout (anti-slop/no-flake-masking), as the other workflow editor specs did."
+    },
+    {
+      "from": ".github/workflows/release.yml",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        ".github/workflows/release.yml"
+      ],
+      "note": "The chart job (#1235) pushes to the fork's own registry, oci://ghcr.io/anhdd-kuro/charts (owner decision), in its push line, step name, summary, error text and comments; otherwise as upstream wrote it. The version bump runs pnpm (package-lock.json stays deleted, not added to the release commit)."
+    },
+    {
+      "from": "deploy/helm/flowplan/Chart.yaml",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "deploy/helm/flowplan/Chart.yaml"
+      ],
+      "note": "The comment names the fork's chart registry, oci://ghcr.io/anhdd-kuro/charts/flowplan; icon and sources name the fork's repository (anhdd-kuro/knote)."
+    },
+    {
+      "from": "deploy/helm/flowplan/README.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "deploy/helm/flowplan/README.md"
+      ],
+      "note": "Install from a checkout of the fork's repository stays the main path; the fork's releases after 0.14.3 publish the chart as oci://ghcr.io/anhdd-kuro/charts/flowplan, and upstream's OCI chart is named as upstream's. The image default is ghcr.io/anhdd-kuro/flowplan."
     }
   ]
 }

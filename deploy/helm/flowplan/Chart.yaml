@@ -4,7 +4,7 @@ description: Documents, databases, whiteboards and a daily journal for teams –
 type: application
 # Version of the chart: the Flowplan release, like appVersion. The release
 # workflow sets both and publishes the chart as
-# oci://ghcr.io/yannicschuller/charts/flowplan (#1235).
+# oci://ghcr.io/anhdd-kuro/charts/flowplan (#1235).
 version: 0.14.3
 # The Flowplan release the chart deploys by default (image tag).
 appVersion: "0.14.3"

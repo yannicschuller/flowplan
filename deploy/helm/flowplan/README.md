@@ -102,10 +102,19 @@ Several pods: create the Secrets listed at the top of
 the shared keys, the setup token), adjust the file and install it the same
 way. The pods start once the schema Job has run.
 
-The OCI chart `oci://ghcr.io/yannicschuller/charts/flowplan` (published
-from upstream Flowplan 0.15.0 on, chart version = Flowplan version) installs
-upstream Flowplan, not this fork. Argo CD and Flux can follow this chart
-from the Git repository instead (path `deploy/helm/flowplan`).
+Every release of this fork after 0.14.3 also publishes the chart as an OCI
+artifact; the chart version is the release version:
+
+```sh
+helm upgrade --install flowplan oci://ghcr.io/anhdd-kuro/charts/flowplan \
+  --version 1.2.3 -n flowplan -f my-values.yaml
+```
+
+Argo CD, Flux and Renovate can pin and update this OCI chart like any other
+chart, or follow the chart in the Git repository (path
+`deploy/helm/flowplan`). The OCI chart
+`oci://ghcr.io/yannicschuller/charts/flowplan` is upstream's: it installs
+upstream Flowplan, not this fork.
 
 `appUrl` is required: the address exactly as typed in the browser. Without
 it the chart uses the first ingress host (https when TLS is configured) and

@@ -6,7 +6,7 @@
 # collected into release-notes/<version>.json in the release commit – and
 # the commits since the last release (scripts/release-notes.mjs) and
 # publishes the image as :latest, :1.2.3, :1.2 and :1 (docker.yml) and the
-# Helm chart as oci://ghcr.io/yannicschuller/charts/flowplan:1.2.3 (#1235).
+# Helm chart as oci://ghcr.io/anhdd-kuro/charts/flowplan:1.2.3 (#1235).
 # A version already raised on main but never tagged is released as it is.
 # Pushing to the protected main and creating the tag needs the deploy key
 # RELEASE_DEPLOY_KEY (environment "production"), which the rulesets let
@@ -110,7 +110,7 @@ jobs:
     secrets: inherit
 
   # The Helm chart of the release as an OCI artifact on GHCR (#1235):
-  #   helm upgrade --install flowplan oci://ghcr.io/yannicschuller/charts/flowplan --version 1.2.3
+  #   helm upgrade --install flowplan oci://ghcr.io/anhdd-kuro/charts/flowplan --version 1.2.3
   # Packaged from the release tag, whose Chart.yaml carries the release
   # version as version and appVersion. Runs next to the image, not before
   # it: a failed push never holds back the image or the release. It fails
@@ -159,17 +159,17 @@ jobs:
           helm lint --strict "$CHART" --set appUrl=https://flowplan.example.org
           helm package "$CHART" --destination "$RUNNER_TEMP/chart"
           test -f "$RUNNER_TEMP/chart/flowplan-$VERSION.tgz"
-      - name: Push to ghcr.io/yannicschuller/charts
+      - name: Push to ghcr.io/anhdd-kuro/charts
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           printf '%s' "$GITHUB_TOKEN" | helm registry login ghcr.io --username "${{ github.actor }}" --password-stdin
-          helm push "$RUNNER_TEMP/chart/flowplan-$VERSION.tgz" oci://ghcr.io/yannicschuller/charts
+          helm push "$RUNNER_TEMP/chart/flowplan-$VERSION.tgz" oci://ghcr.io/anhdd-kuro/charts
           helm registry logout ghcr.io
-          echo "Helm chart: \`oci://ghcr.io/yannicschuller/charts/flowplan --version $VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Helm chart: \`oci://ghcr.io/anhdd-kuro/charts/flowplan --version $VERSION\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Say what is missing
         if: failure()
         run: |
-          echo "::error title=Helm chart not published::v$VERSION is released and its image is built separately, but the chart oci://ghcr.io/yannicschuller/charts/flowplan:$VERSION is not on GHCR. Fix the cause (log above), then Re-run failed jobs: it publishes the chart from the tag v$VERSION."
+          echo "::error title=Helm chart not published::v$VERSION is released and its image is built separately, but the chart oci://ghcr.io/anhdd-kuro/charts/flowplan:$VERSION is not on GHCR. Fix the cause (log above), then Re-run failed jobs: it publishes the chart from the tag v$VERSION."
           echo "**The Helm chart $VERSION was not published.** Re-run the failed job once the cause is fixed." >> "$GITHUB_STEP_SUMMARY"
