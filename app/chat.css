@@ -1476,6 +1476,13 @@ a.chat-card-title {
   .cs-webhook {
     flex-wrap: wrap;
   }
+  /* Name and details take the row; the buttons go below, under the text. */
+  .cs-webhook-text {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .cs-webhook .cs-person-actions {
+    margin-left: 32px;
+  }
   .cs-webhook-url {
     flex-direction: column;
   }
