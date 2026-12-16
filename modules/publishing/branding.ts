@@ -96,14 +96,14 @@ async function assetUrls(brandingId: string | null | undefined): Promise<Urls> {
 // The icons of a branding, for the page's <link>s and the manifest; null
 // without an uploaded icon.
 function iconsOf(urls: Urls): BrandIcons | null {
-  const [png32, png180, png192, png512, maskable] = (Object.keys(ICON_SIZES) as (keyof typeof ICON_SIZES)[]).map((s) => urls[s]);
+  const { "icon-32": png32, "icon-180": png180, "icon-192": png192, "icon-512": png512, "icon-maskable": maskable } = urls;
   if (!png32 || !png180 || !png192 || !png512 || !maskable) return null;
   return { svg: urls.svg || null, png32, png180, png192, png512, maskable };
 }
 
 // A stored picture for /api/branding/<id>/<slot>.
 export async function brandAsset(brandingId: string, slot: string) {
-  if (!/^[\w-]{1,64}$/.test(brandingId) || !(BRAND_STORED_SLOTS as readonly string[]).includes(slot)) throw new HttpError(404, "Bild nicht gefunden.");
+  if (!/^[\w-]{1,64}$/.test(brandingId) || !BRAND_STORED_SLOTS.some((value) => value === slot)) throw new HttpError(404, "Bild nicht gefunden.");
   const row = await one<{ mime: string; data: Uint8Array; version: string }>("SELECT mime,data,version FROM branding_assets WHERE branding_id=? AND slot=?", brandingId, slot);
   if (!row) throw new HttpError(404, "Bild nicht gefunden.");
   return { mime: row.mime, data: Buffer.from(row.data), version: row.version };
@@ -204,7 +204,7 @@ const auditTarget = (row: BrandingRow) => (row.kind === "workspace" ? row.worksp
 // An upload into one slot (logo, icon, background; workspaces: logo and
 // icon). Replaces what the slot had; the icon brings its sizes.
 export async function uploadBranding(user: Identity, input: { brandingId?: unknown; workspaceId?: unknown; slot: unknown; bytes: Buffer }) {
-  const slot = z.enum(BRAND_UPLOAD_SLOTS as [BrandUploadSlot, ...BrandUploadSlot[]]).parse(input.slot);
+  const slot = z.enum(BRAND_UPLOAD_SLOTS).parse(input.slot);
   if (input.workspaceId && slot === "background") throw new HttpError(400, "Ein Hintergrund gehört zur Anmeldung der Instanz.");
   // Rights first, then the (slow) pictures, then rights again with the write.
   await editable(user, input, true);
@@ -236,7 +236,7 @@ async function removeSlot(brandingId: string, slot: BrandUploadSlot) {
   else await run("DELETE FROM branding_assets WHERE branding_id=? AND slot=?", brandingId, slot);
 }
 export async function removeBrandingAsset(user: Identity, input: { brandingId?: unknown; workspaceId?: unknown; slot: unknown }) {
-  const slot = z.enum(BRAND_UPLOAD_SLOTS as [BrandUploadSlot, ...BrandUploadSlot[]]).parse(input.slot);
+  const slot = z.enum(BRAND_UPLOAD_SLOTS).parse(input.slot);
   const row = await editable(user, input);
   await removeSlot(row.id, slot);
   await run("UPDATE brandings SET updated_by=?,updated_at=? WHERE id=?", user.id, Date.now(), row.id);
@@ -246,7 +246,7 @@ export async function removeBrandingAsset(user: Identity, input: { brandingId?: 
 
 // The texts of the instance's branding or a host profile (administrators).
 export async function saveBranding(user: Identity, input: { brandingId?: unknown; settings: unknown }) {
-  if ((input as { workspaceId?: unknown }).workspaceId) throw new HttpError(400, "Ungültige Eingabe.");
+  if ("workspaceId" in input && input.workspaceId) throw new HttpError(400, "Ungültige Eingabe.");
   const row = await editable(user, { brandingId: input.brandingId });
   const settings = normalize(brandingSettingsSchema.parse(input.settings ?? {}));
   if (row.kind === "instance") {

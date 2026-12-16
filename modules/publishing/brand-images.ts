@@ -20,12 +20,12 @@ export const BRAND_MIME = { svg: "image/svg+xml", png: "image/png", webp: "image
 
 // What may be uploaded into which slot, and how large it may be.
 export const BRAND_SLOTS = {
-  logo: { types: ["svg", "png", "webp"] as BrandImageType[], bytes: 1024 * 1024 },
-  icon: { types: ["svg", "png", "webp"] as BrandImageType[], bytes: 2 * 1024 * 1024 },
-  background: { types: ["png", "webp", "jpeg"] as BrandImageType[], bytes: 5 * 1024 * 1024 },
+  logo: { types: ["svg", "png", "webp"] satisfies BrandImageType[], bytes: 1024 * 1024 },
+  icon: { types: ["svg", "png", "webp"] satisfies BrandImageType[], bytes: 2 * 1024 * 1024 },
+  background: { types: ["png", "webp", "jpeg"] satisfies BrandImageType[], bytes: 5 * 1024 * 1024 },
 } as const;
 export type BrandUploadSlot = keyof typeof BRAND_SLOTS;
-export const BRAND_UPLOAD_SLOTS = Object.keys(BRAND_SLOTS) as BrandUploadSlot[];
+export const BRAND_UPLOAD_SLOTS = Object.keys(BRAND_SLOTS).filter((slot): slot is BrandUploadSlot => Object.hasOwn(BRAND_SLOTS, slot));
 // The icon sizes drawn from the uploaded icon.
 export const ICON_SIZES = { "icon-32": 32, "icon-180": 180, "icon-192": 192, "icon-512": 512, "icon-maskable": 512 } as const;
 export type IconSlot = keyof typeof ICON_SIZES;
@@ -64,7 +64,7 @@ export async function prepareBrandUpload(slot: BrandUploadSlot, bytes: Buffer): 
   const limits = BRAND_SLOTS[slot];
   if (bytes.length > limits.bytes) throw new HttpError(413, slot === "logo" ? "Höchstens 1 MB." : slot === "icon" ? "Höchstens 2 MB." : "Höchstens 5 MB.");
   const type = sniffBrandImage(bytes);
-  if (!type || !limits.types.includes(type))
+  if (!type || !limits.types.some((allowed) => allowed === type))
     throw new HttpError(400, slot === "background" ? "Bitte ein PNG-, WebP- oder JPEG-Bild hochladen." : "Bitte ein SVG-, PNG- oder WebP-Bild hochladen.");
   let source: Buffer;
   let stored: BrandFile;

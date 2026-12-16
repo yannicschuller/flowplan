@@ -84476,6 +84476,32 @@
         "modules/offline/ui/offline-local-data.ts"
       ],
       "note": "The fork updates offline-local-data to validate values before consuming them."
+    },
+    {
+      "from": "modules/publishing/brand-images.ts",
+      "names": [
+        "BRAND_SLOTS",
+        "BRAND_UPLOAD_SLOTS",
+        "prepareBrandUpload"
+      ],
+      "to": [
+        "modules/publishing/brand-images.ts"
+      ],
+      "note": "The fork updates brand-images to check declared types at their source."
+    },
+    {
+      "from": "modules/publishing/branding.ts",
+      "names": [
+        "iconsOf",
+        "brandAsset",
+        "uploadBranding",
+        "removeBrandingAsset",
+        "saveBranding"
+      ],
+      "to": [
+        "modules/publishing/branding.ts"
+      ],
+      "note": "The fork updates branding to validate values before consuming them."
     }
   ]
 }
