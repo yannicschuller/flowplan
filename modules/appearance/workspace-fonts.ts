@@ -31,6 +31,7 @@ import type { Identity } from "@/modules/shared/types";
 
 export const FONT_LIMITS = { bytes: 5 * 1024 * 1024, perWorkspace: 20, nameLength: 60 };
 export type FontFormat = ThemeFont["format"];
+const formatName = z.enum(["woff2", "woff", "truetype", "opentype"]);
 const MIME = { woff2: "font/woff2", woff: "font/woff", truetype: "font/ttf", opentype: "font/otf" } satisfies Record<FontFormat, string>;
 export const fontMime = (format: FontFormat) => MIME[format];
 
@@ -112,7 +113,7 @@ export async function workspaceFonts(workspaceId: string) {
     .from(f)
     .where(eq(f.workspace_id, workspaceId))
     .orderBy(sql`lower(${f.name})`, asc(f.created_at));
-  return rows.map((r) => asThemeFont({ ...r, format: r.format as FontFormat }));
+  return rows.map((r) => asThemeFont({ ...r, format: formatName.parse(r.format) }));
 }
 export async function storedTheme(workspaceId: string) {
   const [workspace] = await orm.select({ theme: workspacesTable.theme }).from(workspacesTable).where(eq(workspacesTable.id, workspaceId));
@@ -273,7 +274,8 @@ export async function workspaceFontFile(fontId: string, access: { user: Identity
       throw new HttpError(404, "Schrift nicht gefunden.");
     }
   } else if (access.workspaceOf !== row.workspace_id) throw new HttpError(404, "Schrift nicht gefunden.");
-  return { mime: MIME[row.format as FontFormat] ?? "application/octet-stream", data: Buffer.from(row.data) };
+  const format = formatName.safeParse(row.format);
+  return { mime: format.success ? MIME[format.data] : "application/octet-stream", data: Buffer.from(row.data) };
 }
 // Fonts are never changed in place (a new upload is a new id): cached for
 // a year, privately (members) or by anyone (publications).

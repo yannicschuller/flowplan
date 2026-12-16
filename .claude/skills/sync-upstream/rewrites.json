@@ -82549,6 +82549,28 @@
         "modules/app-shell/ui/mobile-tab-bar.tsx"
       ],
       "note": "Check keyboard input targets with the owning document’s input constructor."
+    },
+    {
+      "from": "modules/appearance/workspace-fonts.ts",
+      "names": [
+        "formatName",
+        "workspaceFonts",
+        "workspaceFontFile"
+      ],
+      "to": [
+        "modules/appearance/workspace-fonts.ts"
+      ],
+      "note": "The fork updates workspace-fonts to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/appearance/workspace-theme.ts",
+      "names": [
+        "oklchToHex"
+      ],
+      "to": [
+        "modules/appearance/workspace-theme.ts"
+      ],
+      "note": "The fork updates workspace-theme to use inferred types and checked values at the assertion sites."
     }
   ]
 }

@@ -74,7 +74,8 @@ export function oklchToHex(color: Oklch) {
     }
     target = { ...target, c: lo };
   }
-  return toHex(oklchToLinear(target).map(fromLinear) as Rgb);
+  const [r, g, b] = oklchToLinear(target);
+  return toHex([fromLinear(r), fromLinear(g), fromLinear(b)]);
 }
 
 // WCAG 2 relative luminance and contrast ratio.
