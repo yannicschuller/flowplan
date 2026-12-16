@@ -49,6 +49,11 @@ test("language: German, English and French text are recognised; short or mixed t
   assert.equal(prompts.guessLanguage("Amanhã encontramo-nos com a equipa e falamos do plano, mas ainda não está tudo pronto."), "pt");
   assert.equal(prompts.defaultTranslateTarget("Mañana nos vemos con el equipo y hablamos del plan.", "es"), "en");
   assert.equal(prompts.defaultTranslateTarget("We meet tomorrow and discuss the plan with the team.", "es"), "es");
+  // Hindi by its script (Devanagari); Marathi (ळ) is not taken for Hindi.
+  assert.equal(prompts.guessLanguage("कल हम टीम के साथ मिलेंगे और योजना पर बात करेंगे, लेकिन अभी सब कुछ तैयार नहीं है।"), "hi");
+  assert.equal(prompts.guessLanguage("उद्या आम्ही टीमसोबत भेटू आणि सगळी योजना वेळेत ठरवू."), null);
+  assert.equal(prompts.defaultTranslateTarget("कल हम टीम के साथ मिलेंगे और योजना पर बात करेंगे।", "hi"), "en");
+  assert.equal(prompts.defaultTranslateTarget("We meet tomorrow and discuss the plan with the team.", "hi"), "hi");
   // Translating: German to English, everything else to German.
   assert.equal(prompts.defaultTranslateTarget("Wir treffen uns morgen und besprechen den Plan.", "en"), "en");
   assert.equal(prompts.defaultTranslateTarget("We meet tomorrow and discuss the plan with the team.", "de"), "de");

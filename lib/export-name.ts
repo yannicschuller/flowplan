@@ -1,7 +1,7 @@
 export function exportName(value: string) {
   const clean = value
     .normalize("NFKC")
-    .replace(/[^\p{L}\p{N} ._-]/gu, "-")
+    .replace(/[^\p{L}\p{M}\p{N} ._-]/gu, "-")
     .replace(/\.{2,}/g, "-")
     .replace(/^[. ]+|[. ]+$/g, "");
   // Leave room for the UUID and extension within common 255-byte filename limits.

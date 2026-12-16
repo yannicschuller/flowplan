@@ -38,6 +38,7 @@ const FRENCH_NAMES = new Map<string, string>([
   ["en", "anglais"],
   ["fr", "français"],
   ["es", "espagnol"],
+  ["hi", "hindi"],
   ["it", "italien"],
   ["nl", "néerlandais"],
   ["pl", "polonais"],

@@ -56,7 +56,7 @@
 - **Datenschutz von Grund auf** – kein Tracking, Rechte bis auf den einzelnen Eintrag, Zwei-Faktor-Anmeldung, Verschlüsselung von Dateien und Sicherungen mit eigenem Schlüssel.
 - **Deine Daten bleiben mitnehmbar** – Markdown mit Frontmatter, CSV und ZIP, geplante Exporte nach S3 oder Git, Import aus Notion, AppFlowy, Obsidian, Jira und Trello.
 
-Die Oberfläche gibt es auf Deutsch, Englisch, Spanisch, Französisch, Polnisch, Portugiesisch, vereinfachtem Chinesisch und Russisch, traditionelles Chinesisch ist in Arbeit – weitere Sprachen lassen sich als JSON-Kataloge ergänzen ([Hilf beim Übersetzen](#hilf-beim-übersetzen)); die Dokumentation ist auf Deutsch und Englisch.
+Die Oberfläche gibt es auf Deutsch, Englisch, Spanisch, Französisch, Hindi, Polnisch, Portugiesisch, vereinfachtem Chinesisch und Russisch, traditionelles Chinesisch ist in Arbeit – weitere Sprachen lassen sich als JSON-Kataloge ergänzen ([Hilf beim Übersetzen](#hilf-beim-übersetzen)); die Dokumentation ist auf Deutsch und Englisch.
 
 ## Schnellstart
 

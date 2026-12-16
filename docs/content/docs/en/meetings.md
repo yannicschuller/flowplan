@@ -50,7 +50,7 @@ The apps for iPhone, iPad and Android record the microphone only.
 
 **Summary**: written after you stop, in the meeting's language, by your instance's AI provider. It needs at least one minute of recording and reads the transcript **and the notes** – including notes you add after the meeting: **Re-generate summary** always uses the current state. **Instructions**: Automatic, Status meeting, 1:1, Workshop, Customer call, or your own. **Re-generate summary** uses other instructions without transcribing again. **Ask this meeting** answers only from this block's transcript and notes, with source chips.
 
-**Summary languages**: German, English, French, Polish, Portuguese, Chinese, Russian and now Spanish, Italian, Dutch, Czech, Turkish and Japanese. {since=0.12.4} Flowplan detects the language from the transcript, and the headings (Action items, Decisions, Open questions, Summary) are in the same language. When it is not clear, the block's language applies. With the workspace's **Meeting languages** (below), Flowplan only chooses among those.
+**Summary languages**: German, English, French, Polish, Portuguese, Chinese, Russian and now Spanish, Italian, Dutch, Czech, Turkish and Japanese. {since=0.12.4} Hindi as well. {since=0.15.0} Flowplan detects the language from the transcript, and the headings (Action items, Decisions, Open questions, Summary) are in the same language. When it is not clear, the block's language applies. With the workspace's **Meeting languages** (below), Flowplan only chooses among those.
 
 **In a database**: when the block is in a record's document (e.g. a "Meetings" database), Flowplan fills existing properties after processing: date, attendees (person), duration (number, minutes) and status (an option such as "Done").
 

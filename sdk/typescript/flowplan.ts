@@ -1094,7 +1094,7 @@ export type Webhook = {
   templates: Record<string, string>;
   /** language of chat messages; digestTime (HH:MM) and timeZone of the daily digest; matrixRoom for the Matrix client API; slackChannel (channel ID) for a Slack bot token */
   config: {
-    language?: "de" | "en" | "en-US" | "es" | "fr" | "pl" | "pt" | "zh" | "ru" | "zh-Hant";
+    language?: "de" | "en" | "en-US" | "es" | "fr" | "hi" | "pl" | "pt" | "zh" | "ru" | "zh-Hant";
     digestTime?: string;
     timeZone?: string;
     matrixRoom?: string;
@@ -1134,7 +1134,7 @@ export type WebhookCreate = {
   templates?: Record<string, string>;
   /** language of chat messages; digestTime (HH:MM) and timeZone of the daily digest; matrixRoom for the Matrix client API; slackChannel (channel ID) for a Slack bot token */
   config?: {
-    language?: "de" | "en" | "en-US" | "es" | "fr" | "pl" | "pt" | "zh" | "ru" | "zh-Hant";
+    language?: "de" | "en" | "en-US" | "es" | "fr" | "hi" | "pl" | "pt" | "zh" | "ru" | "zh-Hant";
     digestTime?: string;
     timeZone?: string;
     matrixRoom?: string;
@@ -1163,7 +1163,7 @@ export type WebhookUpdate = {
   templates?: Record<string, string>;
   /** language of chat messages; digestTime (HH:MM) and timeZone of the daily digest; matrixRoom for the Matrix client API; slackChannel (channel ID) for a Slack bot token */
   config?: {
-    language?: "de" | "en" | "en-US" | "es" | "fr" | "pl" | "pt" | "zh" | "ru" | "zh-Hant";
+    language?: "de" | "en" | "en-US" | "es" | "fr" | "hi" | "pl" | "pt" | "zh" | "ru" | "zh-Hant";
     digestTime?: string;
     timeZone?: string;
     matrixRoom?: string;
@@ -7599,7 +7599,7 @@ export class FlowplanClient {
     others?: Blob;
     transcript?: string;
     consent?: boolean;
-    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "it" | "nl" | "cs" | "tr" | "ja";
+    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "it" | "nl" | "cs" | "tr" | "ja" | "hi";
   }, options?: RequestOptions): Promise<{
     id: string;
     pageId?: string;
@@ -7625,7 +7625,7 @@ export class FlowplanClient {
   async regenerateMeetingSummary(meetingId: string, body: {
     instructions?: "auto" | "status" | "oneonone" | "workshop" | "customer" | "custom";
     prompt?: string;
-    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "it" | "nl" | "cs" | "tr" | "ja";
+    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "it" | "nl" | "cs" | "tr" | "ja" | "hi";
   }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("POST", `/api/meetings/${encodeURIComponent(meetingId)}/summarize`, { json: body }, options);
   }
@@ -7636,7 +7636,7 @@ export class FlowplanClient {
     force?: boolean;
     /** Only count the corrected passages */
     dryRun?: boolean;
-    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "it" | "nl" | "cs" | "tr" | "ja";
+    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "it" | "nl" | "cs" | "tr" | "ja" | "hi";
   }, options?: RequestOptions): Promise<{
     edited?: number;
     keepsEdited?: boolean;
