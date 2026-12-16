@@ -84694,6 +84694,41 @@
         "modules/workflows/nodes/records.ts"
       ],
       "note": "The fork updates records to validate values before consuming them."
+    },
+    {
+      "from": "modules/workspaces/desktop-identity.ts",
+      "names": [
+        "isIdentityBridge",
+        "identityBridge",
+        "flushDesktopIdentity"
+      ],
+      "to": [
+        "modules/workspaces/desktop-identity.ts"
+      ],
+      "note": "The fork updates desktop-identity to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/workspaces/permissions.ts",
+      "names": [
+        "memberRole",
+        "grantRole",
+        "spaceRole",
+        "pageRole"
+      ],
+      "to": [
+        "modules/workspaces/permissions.ts"
+      ],
+      "note": "The fork updates permissions to check declared types at their source."
+    },
+    {
+      "from": "modules/workspaces/space-manage.ts",
+      "names": [
+        "canManageSpace"
+      ],
+      "to": [
+        "modules/workspaces/space-manage.ts"
+      ],
+      "note": "The fork updates space-manage to check declared types at their source."
     }
   ]
 }

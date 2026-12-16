@@ -25,7 +25,7 @@ export const groupsOf = (userId: string | Placeholder) =>
 // The lookups below are remembered within a request or command until the
 // next write (modules/platform/read-memo.ts): checking many pages asks once per
 // workspace, space, grant target and parent page.
-export async function memberRole(user: Identity, workspace: string): Promise<Role | null> {
+export async function memberRole(user: Pick<Identity, "id">, workspace: string): Promise<Role | null> {
   return await memoized(`member:${workspace}:${user.id}`, async () =>
     (await orm.select({ role: sql<Role>`${membersTable.role}` }).from(membersTable).where(and(eq(membersTable.workspace_id, workspace), eq(membersTable.user_id, user.id))).limit(1))[0]?.role || null,
   );
@@ -63,7 +63,7 @@ export async function requireMember(
 // A grant counts only for the resource it was written for: a page or a
 // space, in its workspace. Pages and spaces once could share an id (an
 // encrypted space chooses its own), so the id alone does not say which.
-async function grantRole(user: Identity, kind: "page" | "space", resource: string, workspace: string): Promise<Role | null> {
+async function grantRole(user: Pick<Identity, "id">, kind: "page" | "space", resource: string, workspace: string): Promise<Role | null> {
   return await memoized(`grant:${kind}:${workspace}:${resource}:${user.id}`, async () => {
     const grants = await grantRoles().execute({ resource, kind, workspace, userId: user.id });
     return grants.sort((a, b) => rank[b.role] - rank[a.role])[0]?.role || null;
@@ -88,7 +88,7 @@ const grantRoles = prepared(() => {
     )
     .prepare("grant_roles");
 });
-export async function spaceRole(user: Identity, space: Space, depth = 0): Promise<Role | null> {
+export async function spaceRole(user: Pick<Identity, "id">, space: Space, depth = 0): Promise<Role | null> {
   if (space.deleted_at) return null;
   const membership = await memberRole(user, space.workspace_id);
   if (!membership) return null;
@@ -164,7 +164,7 @@ const othersDraft = (user: Identity, page: Pick<Page, "template_draft" | "create
 // The role a person has on a page: as stored (grants, spaces, parents –
 // storedPageRole), raised while a call they are in shares the page with
 // everyone in it ("Seite freigeben", modules/calls/page-share.ts).
-export async function pageRole(user: Identity, page: Page): Promise<Role | null> {
+export async function pageRole(user: Identity, page: Page | PageLink): Promise<Role | null> {
   const stored = await storedPageRole(user, page);
   if (stored === "owner" || stored === "editor" || user.apiScope) return stored;
   const shared = await callShareRole(user, page.id);

@@ -66,13 +66,16 @@ const state: IdentityState = { workspace: null, call: false, dnd: false };
 let sent = "";
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-export function identityBridge(app: Bridge = desktopApp() as Bridge) {
+function isIdentityBridge(identity: NonNullable<Bridge>["identity"]): identity is DesktopIdentityBridge {
+  return !!identity && identity.version === 1 && identity.report instanceof Function;
+}
+export function identityBridge(app: Bridge = desktopApp()) {
   const identity = app?.identity;
-  return identity && identity.version === 1 && typeof identity.report === "function" ? (identity as DesktopIdentityBridge) : null;
+  return isIdentityBridge(identity) ? identity : null;
 }
 export const desktopIdentityAvailable = () => !!identityBridge();
 
-export function flushDesktopIdentity(app: Bridge = desktopApp() as Bridge) {
+export function flushDesktopIdentity(app: Bridge = desktopApp()) {
   clearTimeout(timer);
   timer = undefined;
   const bridge = identityBridge(app);

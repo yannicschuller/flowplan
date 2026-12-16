@@ -25,7 +25,7 @@ export async function storedAncestors(space: Pick<Space, "id" | "parent_id">): P
 
 // Workspace owners, and editors who own the space – or, for a sub-space
 // (#818), a space it sits in.
-export async function canManageSpace(user: Identity, space: Space) {
+export async function canManageSpace(user: Pick<Identity, "id">, space: Space) {
   const role = await memberRole(user, space.workspace_id);
   if (role === "owner") return true;
   if (role !== "editor") return false;
