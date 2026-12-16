@@ -332,9 +332,19 @@ export async function planAi({ signal, onEvent, ...body }: PlanAiOptions): Promi
   if (!outcome) throw new AiRequestError(serverMessage("Die KI-Anfrage ist fehlgeschlagen."), 502);
   return outcome;
 }
+// Undo input limits apply when requesting an undo. A committed step can return
+// more block IDs or older property values than a new request accepts.
+const returnedUndo = z.custom<PlanUndo>((value) => {
+  const kind = z.object({ kind: z.string() }).safeParse(value).data?.kind;
+  return undoSchema.options.some((option) => option.shape.kind.value === kind);
+});
+export const planRunAnswer = z.object({
+  results: z.array(z.object({ ...stepFields, skipped: z.boolean().optional(), undo: returnedUndo.optional() })),
+});
+
 // Runs the chosen steps (each checked again on the server).
 export async function runAiPlan(workspaceId: string, steps: { index: number; step: unknown }[]) {
-  return (await postJson(z.object({ results: z.array(z.object({ ...stepFields, skipped: z.boolean().optional(), undo: undoSchema.optional() })) }), "/api/ai/plan/run", { workspaceId, steps })).results;
+  return (await postJson(planRunAnswer, "/api/ai/plan/run", { workspaceId, steps })).results;
 }
 // "Alles rückgängig": what the run returned, newest first on the server.
 export async function undoAiPlan(workspaceId: string, undo: { index: number; undo: PlanUndo }[]) {

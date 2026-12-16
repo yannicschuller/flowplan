@@ -81934,11 +81934,13 @@
     },
     {
       "from": "modules/ai/client.ts",
-      "names": [],
+      "names": [
+        "runAiPlan"
+      ],
       "to": [
         "modules/ai/client.ts"
       ],
-      "note": "The fork updates client to validate values before consuming them."
+      "note": "The fork updates client to validate values before consuming them. A committed run preserves the server undo payload after checking its kind; request limits are enforced at the undo endpoint."
     },
     {
       "from": "modules/ai/database-note.ts",
