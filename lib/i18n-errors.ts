@@ -1005,6 +1005,9 @@ const exact: Record<string, string> = {
   "Einstellung verweist auf eine unbekannte Eigenschaft.": "A setting refers to an unknown property.",
   "Eine Datenbank hat höchstens eine ID-Eigenschaft.": "A database has at most one ID property.",
   "Nummern übernimmt nur eine Text- oder Zahl-Eigenschaft, die zur Ticketnummer wird.": "Only a text or number property that becomes the ticket number can keep its numbers.",
+  // Import by a key column (#1175, lib/import-update.ts).
+  "Die Schlüsselspalte muss eine Text-, Zahl-, Datums-, Auswahl-, URL-, E-Mail- oder Telefon-Eigenschaft sein.": "The key column must be a text, number, date, select, URL, e-mail or phone property.",
+  "Ticketnummern übernimmt nur ein Import, der neue Einträge hinzufügt.": "Only an import that adds new records takes over ticket numbers.",
   "Die nächste Nummer muss eine ganze Zahl von 1 bis 9999999 sein.": "The next number must be a whole number from 1 to 9999999.",
   "Die Datenbank hat keine Ticketnummer.": "The database has no ticket number.",
   "Anfrage nicht gefunden.": "Request not found.",

@@ -75,6 +75,9 @@ test("CSV of the current view has its columns and readable names, and imports ba
 
   // The same file imported again: the person and the records are linked.
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({ name: "Überweisungen.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  // The database has records: the import asks how (#1175); adding is the default.
+  const mapping = page.getByRole("dialog", { name: "Spalten zuordnen" });
+  await mapping.getByRole("button", { name: "Importieren" }).click();
   type Row = { cells: Record<string, unknown> };
   const rows = async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as Row[]);
   await expect.poll(async () => (await rows()).length).toBe(4);
