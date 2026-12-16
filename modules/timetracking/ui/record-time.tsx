@@ -1,4 +1,5 @@
 "use client";
+import { errorText } from "@/modules/platform/error-message";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDate } from "@/modules/shared/display-date";
 import { useState } from "react";
@@ -68,7 +69,7 @@ export function RecordTime({
       onChanged();
       if (body.action === "time.start") offerUndoStart(t, { pageId, entryId: result.entryId, title: title || t("Ohne Titel", "Untitled") }, onChanged);
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorText(e));
     } finally {
       setBusy(false);
     }

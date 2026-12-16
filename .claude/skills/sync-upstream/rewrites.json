@@ -84625,6 +84625,16 @@
         "modules/templates/template-exchange.ts"
       ],
       "note": "The fork updates template-exchange to validate values before consuming them."
+    },
+    {
+      "from": "modules/timetracking/ui/record-time.tsx",
+      "names": [
+        "RecordTime"
+      ],
+      "to": [
+        "modules/timetracking/ui/record-time.tsx"
+      ],
+      "note": "The fork updates record-time to use inferred types and checked values at the assertion sites."
     }
   ]
 }
