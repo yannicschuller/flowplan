@@ -496,6 +496,12 @@ label.hit-check {
   li:first-child > .related-page::after {
     top: -6px;
   }
+  /* Under a fold toggle (#1201) the toggle's own area reaches down to the
+     list: the first page's area stops at the toggle instead of covering
+     its lower edge. */
+  .related-pages.foldable li:first-child > .related-page::after {
+    top: -2px;
+  }
   .record-property-handle::after {
     content: "";
     position: absolute;
