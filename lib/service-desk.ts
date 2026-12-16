@@ -13,6 +13,7 @@ import { hiddenRowIds } from "./row-access";
 import { requireRow } from "./row-documents";
 import { cellText } from "./cell-text";
 import { formConfigSchema, orderedFormFields } from "./form-settings";
+import { isQuestion, questionFields } from "./survey";
 import { contentLocale } from "./content-locale";
 import { translate, isLocale, type Locale } from "./i18n";
 import { ensureCatalog } from "./i18n-catalogs-server";
@@ -117,12 +118,18 @@ export async function customerTicket(token: string) {
     .map((fid) => fields.find((f) => f.id === fid))
     .filter((f): f is Field => !!f && !["person", "relation", "created_by", "updated_by", "files"].includes(f.type))
     .map(show);
+  // A survey's answers are its questions only: a property added after the
+  // survey was saved is not in its hidden list, but it was never asked.
+  const asked = config.survey?.enabled ? new Set(config.survey.items.filter(isQuestion).flatMap(questionFields)) : null;
   return {
     title: config.title || ticket.title,
     subject: rowTitle(fields, cells),
     created_at: ticket.created_at,
     status,
-    answers: orderedFormFields(fields, config, false).map(show).filter((a) => a.value !== ""),
+    answers: orderedFormFields(fields, config, false)
+      .filter((f) => !asked || asked.has(f.id))
+      .map(show)
+      .filter((a) => a.value !== ""),
     messages: (await messages(ticket.row_id)).map((m) => ({
       id: m.id,
       team: !!m.author_id,

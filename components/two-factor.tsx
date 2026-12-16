@@ -21,7 +21,9 @@ import { AppProfilesLink } from "./app-profiles-link";
 import { useT } from "./i18n";
 import { SettingRow, StatusBadge } from "./settings-ui";
 import type { TwoFactorStatus } from "@/lib/two-factor";
+import type { StepUpMethods } from "@/lib/step-up";
 import { PasswordInput } from "./password-input";
+import { StepUpDialog, type Confirm } from "./sign-in-methods";
 
 type Setup = {
   secret: string;
@@ -68,10 +70,18 @@ export function TwoFactorSettings({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [confirm, setConfirm] = useState(""),
-    [open, setOpen] = useState(false);
+    [open, setOpen] = useState(false),
+    // Turning the app on is confirmed like the other sensitive steps
+    // (lib/step-up.ts) – right after the sign-in that requires it, that
+    // sign-in is enough (recentOk).
+    [methods, setMethods] = useState<StepUpMethods | null>(null),
+    [confirming, setConfirming] = useState(false);
   useEffect(() => {
-    post<{ status: TwoFactorStatus }>("two-factor")
-      .then((r) => setStatus(r.status))
+    post<{ status: TwoFactorStatus; confirm?: StepUpMethods }>("two-factor")
+      .then((r) => {
+        setStatus(r.status);
+        if (r.confirm) setMethods(r.confirm);
+      })
       .catch((e) => setError((e as Error).message));
   }, []);
   const run = async (key: string, action: () => Promise<string | void>) => {
@@ -87,10 +97,35 @@ export function TwoFactorSettings({
       setBusy("");
     }
   };
-  const begin = () =>
-    run("setup", async () => {
-      setSetup(await post<Setup>("totp-setup"));
+  const begin = () => {
+    if (methods && !methods.recentOk) {
+      setError("");
+      setNotice("");
+      return setConfirming(true);
+    }
+    return run("setup", async () => {
+      setSetup(await post<Setup>("totp-setup", { confirm: {} }));
     });
+  };
+  const confirmDialog = confirming && methods && (
+    <StepUpDialog
+      pending={{
+        title: t("Authenticator-App einrichten", "Set up an authenticator app"),
+        text: t(
+          "Codes aus der App melden dich an und bestätigen Änderungen an deinem Konto. Darum bestätigst du zuerst, dass du es bist.",
+          "Codes from the app sign you in and confirm changes to your account. So you first confirm that it is you.",
+        ),
+        button: t("Weiter", "Continue"),
+        run: async (step: Confirm) => {
+          setSetup(await post<Setup>("totp-setup", { confirm: step }));
+          return t("Bestätigt", "Confirmed");
+        },
+      }}
+      methods={methods}
+      onClose={() => setConfirming(false)}
+      onDone={() => setConfirming(false)}
+    />
+  );
   const finishSetup = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget).get("code") || "");
@@ -404,6 +439,7 @@ export function TwoFactorSettings({
       <div className="two-factor">
         {messages}
         {body}
+        {confirmDialog}
       </div>
     );
   // In the settings: one row with the state, the details under it.
@@ -446,6 +482,7 @@ export function TwoFactorSettings({
           {details && body}
         </div>
       )}
+      {confirmDialog}
     </>
   );
 }
@@ -455,32 +492,46 @@ export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string
   const t = useT();
   const [passkeys, setPasskeys] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  useEffect(() => setPasskeys(browserSupportsWebAuthn()), []);
+    [error, setError] = useState(""),
+    // Right after the sign-in, that sign-in confirms the passkey; later
+    // the password does (lib/step-up.ts confirmEnrollment).
+    [methods, setMethods] = useState<StepUpMethods | null>(null),
+    [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    setPasskeys(browserSupportsWebAuthn());
+    post<{ confirm?: StepUpMethods }>("passkeys")
+      .then((r) => setMethods(r.confirm ?? null))
+      .catch(() => {});
+  }, []);
+  const register = async (step: Confirm) => {
+    const options = await post<
+      Parameters<typeof startRegistration>[0]["optionsJSON"]
+    >("passkey-register-options", { confirm: step });
+    let response;
+    try {
+      response = await startRegistration({ optionsJSON: options });
+    } catch {
+      throw new Error(
+        t("Passkey wurde nicht angelegt.", "The passkey was not created."),
+      );
+    }
+    const device =
+      navigator.userAgent.match(
+        /iPhone|iPad|Mac|Android|Windows|Linux/,
+      )?.[0] || "";
+    await post("passkey-register", {
+      response,
+      name: device ? `Passkey · ${device}` : "Passkey",
+    });
+    location.reload();
+    return t("Passkey angelegt", "Passkey added");
+  };
   const addPasskey = async () => {
+    if (methods && !methods.recentOk) return setConfirming(true);
     setBusy(true);
     setError("");
     try {
-      const options = await post<
-        Parameters<typeof startRegistration>[0]["optionsJSON"]
-      >("passkey-register-options");
-      let response;
-      try {
-        response = await startRegistration({ optionsJSON: options });
-      } catch {
-        throw new Error(
-          t("Passkey wurde nicht angelegt.", "The passkey was not created."),
-        );
-      }
-      const device =
-        navigator.userAgent.match(
-          /iPhone|iPad|Mac|Android|Windows|Linux/,
-        )?.[0] || "";
-      await post("passkey-register", {
-        response,
-        name: device ? `Passkey · ${device}` : "Passkey",
-      });
-      location.reload();
+      await register({});
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -517,6 +568,22 @@ export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string
           {busy ? <SpinnerGap className="spin" /> : <Fingerprint size={19} />}
           {t("Stattdessen Passkey anlegen", "Add a passkey instead")}
         </button>
+      )}
+      {confirming && methods && (
+        <StepUpDialog
+          pending={{
+            title: t("Passkey anlegen", "Add a passkey"),
+            text: t(
+              "Ein Passkey meldet dich an und bestätigt Änderungen an deinem Konto. Darum bestätigst du zuerst, dass du es bist.",
+              "A passkey signs you in and confirms changes to your account. So you first confirm that it is you.",
+            ),
+            button: t("Weiter", "Continue"),
+            run: register,
+          }}
+          methods={methods}
+          onClose={() => setConfirming(false)}
+          onDone={() => setConfirming(false)}
+        />
       )}
       <button
         type="button"
