@@ -171,6 +171,14 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   const locked = scope
     ? new Set([...(await pinJournalPageIds(workspaceId)), ...(await encryptedPageIds(workspaceId))])
     : await lockedPageIds(user, workspaceId);
+  // A page of another workspace (an embedded board, a linked database) is
+  // checked against the locks of its own workspace: its protected pages,
+  // PIN journals and encrypted spaces stay out of this export too.
+  const lockSets = new Map<string, Promise<Set<string>>>([[workspaceId, Promise.resolve(locked)]]);
+  const isLocked = async (page: Pick<Page, "id" | "workspace_id">) => {
+    if (!lockSets.has(page.workspace_id)) lockSets.set(page.workspace_id, lockedPageIds(user, page.workspace_id));
+    return (await lockSets.get(page.workspace_id)!).has(page.id);
+  };
   if (!zip && options.includeSubpages)
     throw new HttpError(400, "Unterseiten sind nur im ZIP-Export verfügbar.");
   if (options.rowId && (root?.kind !== "database" || options.includeSubpages))
@@ -304,7 +312,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       id,
     );
     const owner = file ? (await readable(file.page_id)) : null;
-    if (!file || !owner || locked.has(owner.id)) return null;
+    if (!file || !owner || (await isLocked(owner))) return null;
     try {
       await requireUnlocked(user, owner);
     } catch {
@@ -316,7 +324,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   // Drawing blocks of a page: their picture as SVG next to the attachments
   // (ZIP), and their text.
   const inkImage = async (page: Page, from: string, attrs: Record<string, unknown>) => {
-    if (locked.has(page.id)) return null;
+    if (await isLocked(page)) return null;
     const picture = await inkPicture(page, attrs, page.kind === "database" ? readableRecords(user, page) : {});
     if (!picture) return null;
     let image: string | null = null;
@@ -467,7 +475,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       },
       async whiteboard(pageId) {
         const page = await readable(pageId);
-        if (!page || page.kind !== "whiteboard" || locked.has(page.id)) return null;
+        if (!page || page.kind !== "whiteboard" || (await isLocked(page))) return null;
         const image = zip ? (await boardImage(page, prefixOfPath(from))) : null;
         return {
           title: page.title,
@@ -490,11 +498,11 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         image: (src) => images.url(src),
         page: async (id) => {
           const target = await readable(id);
-          return target && !locked.has(target.id) ? { title: target.title, kind: target.kind, icon: target.icon } : null;
+          return target && !(await isLocked(target)) ? { title: target.title, kind: target.kind, icon: target.icon } : null;
         },
         record: async (databaseId, rowId) => {
           const db = await readable(databaseId);
-          if (!db || db.kind !== "database" || locked.has(db.id)) return null;
+          if (!db || db.kind !== "database" || (await isLocked(db))) return null;
           const row = (await visibleRows(user, db, await rows(db.id))).find((r) => r.id === rowId);
           if (!row) return null;
           const fields = (await database(db.id)).fields;

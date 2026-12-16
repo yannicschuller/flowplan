@@ -14797,6 +14797,7 @@
   "Someone comments on a page or record.": "Кто-то комментирует страницу или запись.",
   "Someone drew at the same time; both are kept.": "Кто-то рисовал одновременно с вами; сохранено и то, и другое.",
   "Someone edits a page you follow – also your own pages, which you follow when creating them.": "Кто-то редактирует страницу, на которую вы подписаны, – в том числе ваши страницы, на которые вы подписываетесь при создании.",
+  "Someone else changed the PDF template after the activation. Please check it and activate the workflow again.": "",
   "Someone granted or removed admin rights – also through the SSO or directory group at sign-in – or changed who may sign in (directory, provisioning, restore, extensions, domains). This is how attackers get lasting access or lock the other admins out.": "Кто-то выдал или отозвал права администратора – в том числе через группу SSO или каталога при входе – или изменил, кто может входить (каталог, провижининг, восстановление, расширения, домены). Так злоумышленники получают постоянный доступ или блокируют других администраторов.",
   "Someone is mentioned in a page, record or comment.": "Кто-то упомянут на странице, в записи или комментарии.",
   "Someone is trying passwords for your account. A second factor or a passkey keeps them out.": "Кто-то подбирает пароли к вашей учётной записи. Второй фактор или ключ доступа не пустит его.",
