@@ -4,6 +4,7 @@
 // versions, webhooks and the immediate parts of other rules apply as for a
 // click in the browser. In the immediate part (and for the database rules)
 // writes on the triggering record are collected (modules/workflows/inline.ts).
+import { storedObject } from "@/modules/shared/stored-object";
 import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
@@ -256,8 +257,8 @@ export const recordTemplate: NodeImpl = async (ctx) => {
 // addresses get replies, unless an owner allowed others). Nothing of the
 // addresses goes into the output.
 export const recordReply: NodeImpl = async (ctx) => {
-  const c = ctx.config as { record?: string; message?: string };
-  const text = renderText(c.message || "", ctx.scope).trim().slice(0, 5000);
+  const c = ctx.config;
+  const text = renderText(isWorkflowText(c.message) ? c.message : "", ctx.scope).trim().slice(0, 5000);
   if (!text) throw new StepError("Die Antwort braucht einen Text.", "validation");
   const row = await targetRecord(ctx, c.record);
   const page = await databasePage(ctx, row.page_id, true);
@@ -265,7 +266,7 @@ export const recordReply: NodeImpl = async (ctx) => {
   const config = await replyConfig(page.id, fields);
   if (!config) throw new StepError(REPLY_OFF, "validation");
   await requireRecordWrite(ctx, page, row.id, fields, []);
-  const requesters = requesterAddresses((JSON.parse(row.cells || "{}") as Cells)[config.field.id]);
+  const requesters = requesterAddresses(storedObject.parse(JSON.parse(row.cells || "{}"))[config.field.id]);
   if (!requesters.length) {
     ctx.warn(REPLY_NO_REQUESTER);
     return { port: "out", output: { record: await recordValue(ctx.runner, row.id), sent: 0 } };
