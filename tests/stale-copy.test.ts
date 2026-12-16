@@ -188,7 +188,7 @@ function page({
     fire("visibilitychange");
     await flush();
   };
-  return { fire, flush, load, posted, replaced, fetched, assigned, stored, message, state, root, clock, net, visibility, desktopCleared };
+  return { fire, flush, load, posted, replaced, fetched, assigned, stored, message, state, root, clock, net, visibility, desktopCleared, window, timers };
 }
 
 test("a page without its styles loads the live page once, past the stored copy", async () => {
@@ -272,6 +272,29 @@ test("a working page asks nobody and drops the reload's mark from its address", 
   assert.equal(p.fetched.length, 0);
   assert.equal(p.replaced.length, 0);
   assert.equal(p.state.url, `${ORIGIN}/?w=1#page=x`);
+});
+
+// #1214: Next.js writes the address it was loaded with when it starts – after
+// "load" on a slow device. The mark goes once Next.js has hydrated (its own
+// replaceState in place), so it does not come back.
+test("the reload's mark goes after Next.js has written its first address", async () => {
+  const p = page({ url: `${ORIGIN}/?w=1&${FRESH_PARAM}=123#page=x` });
+  const history = p.window.history as { replaceState: (data: unknown, unused: string, to: string) => void };
+  const native = history.replaceState;
+  p.fire("load");
+  // A few checks before Next.js has hydrated: the mark stays for now.
+  for (let i = 0; i < 5; i++) {
+    await tick();
+    p.timers.shift()?.();
+  }
+  assert.equal(p.state.url, `${ORIGIN}/?w=1&${FRESH_PARAM}=123#page=x`);
+  // Next.js starts: the address it was loaded with, then its own replaceState.
+  native(null, "", `${ORIGIN}/?w=1&${FRESH_PARAM}=123#page=x`);
+  const calls: unknown[] = [];
+  history.replaceState = (data, unused, to) => (calls.push(data), native(data, unused, to));
+  await p.flush();
+  assert.equal(p.state.url, `${ORIGIN}/?w=1#page=x`);
+  assert.deepEqual(calls, [null], "through Next.js's replaceState, without a state of its own");
 });
 
 test("later: parts of an older build reload the page, of the same build they do not", async () => {
