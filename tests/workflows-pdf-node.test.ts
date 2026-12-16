@@ -11,6 +11,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import type { JsonValue } from "../modules/shared/json-value";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-pdf-"));
 process.env.APP_URL = "https://flow.example.org";
@@ -30,9 +33,16 @@ const dbId = await makeDatabase("Rechnungen", [...fields, { id: "docs", name: "B
 const lastRun = async (pageId: string) => (await runsOf(pageId)).at(-1)!;
 const fileRow = async (fid: string) => await one<{ page_id: string; name: string; mime: string; size: number; created_by: string }>("SELECT page_id,name,mime,size,created_by FROM files WHERE id=?", fid);
 const fileId = (url: string) => /\/api\/files\/([0-9a-f-]{36})$/.exec(url)![1];
+const docsOf = async (rid: string) => z.array(z.string()).parse((await cells(rid)).docs);
+const savedTemplate = z.object({ id: z.string(), version: z.number() });
+// updated_at and activated_at are milliseconds: a change in the same one as the activation would not count as later.
+async function nextMillisecond() {
+  const start = Date.now();
+  while (Date.now() === start) await new Promise((resolve) => setImmediate(resolve));
+}
 const isPdf = (fid: string) => readFileSync(uploadPath(fid)).subarray(0, 5).toString("latin1") === "%PDF-";
 async function newPage(title: string, html: string, spaceId = space) {
-  const id = (await act({ action: "page.create", workspaceId: wid, spaceId, title })).id as string;
+  const id = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title })).id;
   await run("UPDATE documents SET html=?,state=NULL WHERE page_id=?", html, id);
   return id;
 }
@@ -43,11 +53,11 @@ test("a record's PDF goes into its Files property as the runner; the outputs fee
   const set = node("logic.set", { values: [{ name: "msg", value: `{{${pdf.id}.file.name}}|{{${pdf.id}.pages}}|{{${pdf.id}.file.link}}`, type: "text" }] }, "Weiter");
   pdf.config.fileName = String(pdf.config.fileName).replace("TRIGGER", t.id);
   const { pageId } = await workflow("Rechnung als PDF", chain(t, pdf, set));
-  const row = (await act({ action: "row.create", pageId: dbId, cells: { title: "Nr. 42", body: "Zwei Stunden Beratung" } }, editor)) as { id: string };
+  const row = createdResult(await act({ action: "row.create", pageId: dbId, cells: { title: "Nr. 42", body: "Zwei Stunden Beratung" } }, editor));
   await drainWorkflows();
   const r = await lastRun(pageId);
   assert.equal(r.status, "succeeded", r.error || "");
-  const docs = (await cells(row.id)).docs as string[];
+  const docs = await docsOf(row.id);
   assert.equal(docs.length, 1);
   const fid = fileId(docs[0]);
   const file = (await fileRow(fid))!;
@@ -70,20 +80,20 @@ test("no loop on the own PDF: the file's record change does not start the workfl
   const t = node("trigger.record.changed", { database: dbId, fields: ["status"] }, "Status");
   const pdf = node("action.pdf.create", { source: "record", save: "record", field: "docs" }, "PDF");
   const { pageId } = await workflow("Bei Statuswechsel", chain(t, pdf));
-  const row = (await act({ action: "row.create", pageId: dbId, cells: { title: "Schleife" } })) as { id: string };
+  const row = createdResult(await act({ action: "row.create", pageId: dbId, cells: { title: "Schleife" } }));
   await drainWorkflows();
   const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row.id))!.version;
   await act({ action: "row.update", pageId: dbId, rowId: row.id, version, cells: { status: "Doing" } });
   await drainWorkflows();
   assert.equal((await runsOf(pageId)).length, 1);
-  assert.equal(((await cells(row.id)).docs as string[]).length, 1);
+  assert.equal((await docsOf(row.id)).length, 1);
   await act({ action: "workflow.pause", pageId });
   // A workflow on every change of the Files property that triggers on its
   // own changes: stopped by the cascade depth, not endless.
   const loop = node("trigger.record.changed", { database: dbId, fields: ["status", "docs"] }, "Dateien");
   const again = node("action.pdf.create", { source: "record", save: "record", field: "docs" }, "PDF");
   const looping = await workflow("Selbstauslöser", { ...chain(loop, again), settings: { triggerOnOwnChanges: true } });
-  const other = (await act({ action: "row.create", pageId: dbId, cells: { title: "Kaskade" } })) as { id: string };
+  const other = createdResult(await act({ action: "row.create", pageId: dbId, cells: { title: "Kaskade" } }));
   await drainWorkflows();
   const v2 = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", other.id))!.version;
   await act({ action: "row.update", pageId: dbId, rowId: other.id, version: v2, cells: { status: "Done" } });
@@ -94,11 +104,11 @@ test("no loop on the own PDF: the file's record change does not start the workfl
   const depths = (await all<{ depth: number }>("SELECT depth FROM workflow_runs WHERE page_id=?", looping.pageId)).map((r) => r.depth);
   assert.ok(runs.length >= 2, `runs: ${runs.length}`);
   assert.equal(Math.max(...depths), 5);
-  assert.ok(((await cells(other.id)).docs as string[]).length <= runs.length);
+  assert.ok((await docsOf(other.id)).length <= runs.length);
 });
 
 test("it runs as the person who activated it: a page they cannot read fails, nothing is stored", async () => {
-  const privateSpace = ((await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+  const privateSpace = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
   const secret = await newPage("Gehaltsliste", "<p>Geheim</p>", privateSpace);
   const t = node("trigger.manual", { inputs: [{ name: "page", type: "text", required: false }] }, "Start");
   const pdf = node("action.pdf.create", { source: "page", page: `{{${t.id}.inputs.page}}`, save: "workflow" }, "PDF");
@@ -125,14 +135,14 @@ test("it runs as the person who activated it: a page they cannot read fails, not
 
 test("a page with sub-pages as a file block at the end of a document; a dry run stores nothing", async () => {
   const parent = await newPage("Handbuch", "<p>Einleitung</p>");
-  const child = (await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: parent, title: "Kapitel 1" })).id as string;
+  const child = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, parentId: parent, title: "Kapitel 1" })).id;
   await run("UPDATE documents SET html=?,state=NULL WHERE page_id=?", "<p>Inhalt</p>", child);
   const archive = await newPage("Archiv", "<p>Ablage</p>");
   const t = node("trigger.manual", {}, "Start");
   const pdf = node("action.pdf.create", { source: "page", page: parent, children: true, save: "page", targetPage: archive }, "PDF");
   const { pageId } = await workflow("Handbuch ablegen", chain(t, pdf));
   const files = (await all("SELECT id FROM files")).length;
-  const dry = (await act({ action: "workflow.test", pageId, mode: "dry", data: { kind: "sample" } })) as { runId: string };
+  const dry = z.object({ runId: z.string() }).parse(await act({ action: "workflow.test", pageId, mode: "dry", data: { kind: "sample" } }));
   await drainWorkflows();
   assert.equal((await outputOf(dry.runId, pdf.id)).wouldCreate.target, archive);
   assert.equal((await all("SELECT id FROM files")).length, files);
@@ -150,10 +160,12 @@ test("a page with sub-pages as a file block at the end of a document; a dry run 
 });
 
 test("records of “Find records” with a PDF template, passed on", async () => {
-  const template = (await act({
-    action: "pdfTemplate.save",
-    template: { databaseId: dbId, name: "Liste", source: '#import "/flowplan.typ": *\n#show: flowplan-style\n= Liste\n#for r in data.records [ - #r.title ]' },
-  })) as { id: string };
+  const template = savedTemplate.parse(
+    await act({
+      action: "pdfTemplate.save",
+      template: { databaseId: dbId, name: "Liste", source: '#import "/flowplan.typ": *\n#show: flowplan-style\n= Liste\n#for r in data.records [ - #r.title ]' },
+    }),
+  );
   const t = node("trigger.manual", {}, "Start");
   const find = node("action.record.find", { database: dbId, filter: { kind: "group", join: "and", rules: [] }, limit: 10 }, "Finden");
   const pdf = node("action.pdf.create", { source: "records", records: `{{${find.id}.records}}`, template: template.id, save: "workflow" }, "PDF");
@@ -168,10 +180,12 @@ test("records of “Find records” with a PDF template, passed on", async () =>
 });
 
 test("a template someone else changed after the activation is not compiled over the runner's data until it is activated again", async () => {
-  const template = (await act({
-    action: "pdfTemplate.save",
-    template: { databaseId: dbId, name: "Nur Titel", source: '#import "/flowplan.typ": *\n#for r in data.records [ = #r.title ]' },
-  })) as { id: string; version: number };
+  const template = savedTemplate.parse(
+    await act({
+      action: "pdfTemplate.save",
+      template: { databaseId: dbId, name: "Nur Titel", source: '#import "/flowplan.typ": *\n#for r in data.records [ = #r.title ]' },
+    }),
+  );
   const t = node("trigger.manual", {}, "Start");
   const find = node("action.record.find", { database: dbId, filter: { kind: "group", join: "and", rules: [] }, limit: 10 }, "Finden");
   const pdf = node("action.pdf.create", { source: "records", records: `{{${find.id}.records}}`, template: template.id, save: "workflow" }, "PDF");
@@ -180,11 +194,16 @@ test("a template someone else changed after the activation is not compiled over 
   await drainWorkflows();
   assert.equal((await lastRun(pageId)).status, "succeeded", (await lastRun(pageId)).error || "");
   // A database editor changes the template the owner activated.
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  const changed = (await act({
-    action: "pdfTemplate.save",
-    template: { id: template.id, version: template.version, databaseId: dbId, name: "Nur Titel", source: '#import "/flowplan.typ": *\n#for r in data.records [ = #r.title (geändert) ]' },
-  }, editor)) as { version: number };
+  await nextMillisecond();
+  const changed = savedTemplate.parse(
+    await act(
+      {
+        action: "pdfTemplate.save",
+        template: { id: template.id, version: template.version, databaseId: dbId, name: "Nur Titel", source: '#import "/flowplan.typ": *\n#for r in data.records [ = #r.title (geändert) ]' },
+      },
+      editor,
+    ),
+  );
   const files = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM files WHERE page_id=?", pageId))!.n);
   await manual(pageId);
   await drainWorkflows();
@@ -194,12 +213,12 @@ test("a template someone else changed after the activation is not compiled over 
   assert.match(refused.error || (await stepsOf(refused.id)).find((s) => s.node_id === pdf.id)?.error || "", /neu aktivieren/);
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM files WHERE page_id=?", pageId))!.n), files);
   // The runner's own change needs no new activation; after the editor's, activating again approves it.
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  await nextMillisecond();
   await act({ action: "workflow.activate", pageId });
   await manual(pageId);
   await drainWorkflows();
   assert.equal((await lastRun(pageId)).status, "succeeded", (await lastRun(pageId)).error || "");
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  await nextMillisecond();
   await act({
     action: "pdfTemplate.save",
     template: { id: template.id, version: changed.version, databaseId: dbId, name: "Nur Titel", source: '#import "/flowplan.typ": *\n#for r in data.records [ = #r.title (Besitzer) ]' },
@@ -230,11 +249,12 @@ test("the editor's check: a source, a Files property, a template of this databas
 });
 
 test("POST /api/pdf-files: a write token stores the PDF in a record's Files property; read tokens and missing rights are refused", async () => {
-  const row = (await act({ action: "row.create", pageId: dbId, cells: { title: "API" } })) as { id: string };
-  const call = async (token: string, body: Record<string, unknown>) => {
+  const row = createdResult(await act({ action: "row.create", pageId: dbId, cells: { title: "API" } }));
+  const answer = z.looseObject({ file: z.object({ id: z.string(), url: z.string(), name: z.string(), size: z.number(), pages: z.number() }).optional(), fieldId: z.string().nullish() });
+  const call = async (token: string, body: JsonValue) => {
     const req = new Request("http://localhost/api/pdf-files", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
     const res = (await inRequestScope(req, () => pdfFilesRoute.POST(req))).value;
-    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    return { status: res.status, body: answer.parse(await res.json()) };
   };
   const body = { pageId: dbId, rowId: row.id, saveTo: { pageId: dbId, rowId: row.id, fieldId: "docs" } };
   const read = (await createApiToken(owner, { name: "Lesen", scope: "read" })).token;
@@ -244,7 +264,8 @@ test("POST /api/pdf-files: a write token stores the PDF in a record's Files prop
   const write = (await createApiToken(owner, { name: "Skript", scope: "write" })).token;
   const ok = await call(write, { ...body, fileName: "Beleg" });
   assert.equal(ok.status, 201, JSON.stringify(ok.body));
-  const file = ok.body.file as { id: string; url: string; name: string; pages: number };
+  const file = ok.body.file;
+  assert.ok(file, JSON.stringify(ok.body));
   assert.equal(file.name, "Beleg.pdf");
   assert.ok(file.pages >= 1);
   assert.deepEqual((await cells(row.id)).docs, [file.url]);
@@ -253,7 +274,8 @@ test("POST /api/pdf-files: a write token stores the PDF in a record's Files prop
   const page = await newPage("Ablage API", "<p>x</p>");
   const doc = await call(write, { pageId: page, saveTo: { pageId: page } });
   assert.equal(doc.status, 201, JSON.stringify(doc.body));
-  assert.ok((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page))!.html.includes((doc.body.file as { url: string }).url));
+  assert.ok(doc.body.file, JSON.stringify(doc.body));
+  assert.ok((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page))!.html.includes(doc.body.file.url));
 });
 
 test("the hourly limit fails the step with its reason and stores nothing; 0 switches the step off", async () => {

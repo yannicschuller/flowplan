@@ -89461,6 +89461,24 @@
         "modules/import-export/workflow-pdf.ts"
       ],
       "note": "PDF erzeugen: the template comes from workflowPdfPort().template (pdf_templates belongs to import-export), the view check is the helper hasView (query builder, views read with zod), and the target pages are narrowed with isConfigText."
+    },
+    {
+      "from": "tests/workflows-pdf-node.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflows-pdf-node.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on page.create, row.create and space.create results; the Files property links (docsOf), the saved template, the dry run and the API answer are read with zod schemas instead of casts. no-unsafe-dictionary-type: the API request body is typed as JsonValue (modules/shared/json-value.ts) instead of unknown. no-fixed-sleep: waits for the clock to reach the next millisecond (nextMillisecond) instead of 5 ms pauses, so a template change counts as later than the activation."
+    },
+    {
+      "from": "tests/browser/workflow-pdf.spec.ts",
+      "names": [
+        "open"
+      ],
+      "to": [
+        "tests/browser/workflow-pdf.spec.ts"
+      ],
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. Drops its test.setTimeout (anti-slop/no-flake-masking), as the other workflow editor specs did."
     }
   ]
 }
