@@ -122,6 +122,8 @@ The test only goes to your own devices, regardless of **Notification kinds** and
 
 > [!DESKTOP]
 > The [desktop app](/desktop-app#notifications-in-the-desktop-app) has no Web Push. It asks for new notifications itself and shows them as system notifications, with the unread count on the app icon. There, **Settings → Notifications** shows a switch for the app's notifications instead of **Enable push**; **Do Not Disturb** and **All Profiles** are in the app's **Notifications** menu. **Notification kinds** apply here too: only kinds with push pop up.
+>
+> **Send test notification** misses the desktop app, which has **Test notification on this computer** (desktop 1.5.1+). On Windows, check **Settings → System → Notifications**. {since=0.15.0}
 
 ## Chat apps
 
