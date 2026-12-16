@@ -7,11 +7,12 @@
 //   DATABASE_URL=postgres://postgres@localhost:55432/flowplan_test pnpm test
 //
 // Leftovers of aborted runs: node --import tsx tests/helpers/postgres-backend.ts --drop-all
+import { z } from "zod";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import tables from "../../modules/platform/db-driver/postgres-schema.json" with { type: "json" };
 import pg from "pg";
 import { createPostgresDb } from "../../modules/platform/db-driver/postgres";
-import { ensurePostgresSchema, type PgSchema } from "../../modules/platform/db-driver/pg-schema";
+import { ensurePostgresSchema } from "../../modules/platform/db-driver/pg-schema";
 
 const SCHEMA_PREFIX = "flowplan_test_";
 const created: string[] = [];
@@ -23,7 +24,6 @@ export async function preparePostgres(url: string) {
   await admin.query(`CREATE SCHEMA ${schema}`);
   await admin.end();
   process.env.FLOWPLAN_PG_SCHEMA = schema;
-  const tables = JSON.parse(readFileSync(new URL("../../modules/platform/db-driver/postgres-schema.json", import.meta.url), "utf8")) as PgSchema;
   const setup = createPostgresDb(url, { schema, max: 1 });
   await ensurePostgresSchema(setup, tables);
   await setup.close();
@@ -57,7 +57,7 @@ async function dropSchema(client: pg.Client, schema: string) {
       await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
       return;
     } catch (error) {
-      if ((error as { code?: string }).code !== "40P01" || attempt >= 10) throw error;
+      if (z.looseObject({ code: z.string().optional() }).parse(error).code !== "40P01" || attempt >= 10) throw error;
     }
   }
 }

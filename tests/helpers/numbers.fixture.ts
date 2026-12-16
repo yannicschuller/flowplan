@@ -26,7 +26,7 @@ export function numbersFile(sheets: { name: string; rows: unknown[][]; origin?: 
   // The template as an ES module (node, tsx) or through CommonJS interop
   // (Playwright's loader).
   const template = numbersTemplate(ZAHL);
-  return XLSX.write(book, { type: "buffer", bookType: "numbers", numbers: template }) as Buffer;
+  return z.instanceof(Buffer).parse(XLSX.write(book, { type: "buffer", bookType: "numbers", numbers: template }));
 }
 
 export const NUMBERS_SHEETS = [

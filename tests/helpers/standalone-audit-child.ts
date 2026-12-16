@@ -17,6 +17,7 @@
 // target import, with an unmapped action as the baseline instead:
 // its public operations need a contacts database in a workspace and a
 // live directory, which a fresh standalone process has neither.
+import { z } from "zod";
 import { audit, all } from "../../modules/platform/db";
 import { registerDataSteps } from "../../modules/platform/data-steps-registry";
 import { dbContext } from "../../modules/platform/db-driver/context";
@@ -30,8 +31,7 @@ const target = process.argv[2];
 const action = process.argv[3];
 if (!target || !action) throw new Error("usage: standalone-audit-child <target> <mapped-audit-action>");
 
-const mod = await import(new URL(`../../${target}`, import.meta.url).href);
-
+const targetModule: unknown = await import(new URL(`../../${target}`, import.meta.url).href);
 const actor = "standalone-audit-actor";
 const delay = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 const settingsEvents = async (prefix: string) =>
@@ -51,15 +51,16 @@ let baseline = 0;
 let mapped = 0;
 let rejected = false;
 if (target === "modules/ai/settings.ts") {
-  const saveInstanceAi = mod.saveInstanceAi as (user: { id: string; isAdmin: boolean; groups: string[] }, raw: { settings: { enabled: boolean; provider: null } }) => Promise<object>;
+  const { saveInstanceAi } = z.object({ saveInstanceAi: z.function({ input: [z.looseObject({}), z.looseObject({})], output: z.promise(z.unknown()) }) }).parse(targetModule);
+  const user = { id: actor, name: actor, email: "", disabled: 0, created_at: "", groups: [], isAdmin: true };
   try {
-    await saveInstanceAi({ id: `${actor}-nonadmin`, isAdmin: false, groups: [] }, { settings: { enabled: false, provider: null } });
+    await saveInstanceAi({ ...user, id: `${actor}-nonadmin`, isAdmin: false }, { settings: { enabled: false, provider: null } });
   } catch {
     rejected = true;
   }
   await delay(100);
   baseline = await settingsEvents(action);
-  await saveInstanceAi({ id: actor, isAdmin: true, groups: [] }, { settings: { enabled: false, provider: null } });
+  await saveInstanceAi(user, { settings: { enabled: false, provider: null } });
   mapped = await mappedCount();
 } else {
   // Baseline (negative control): an unmapped action records no

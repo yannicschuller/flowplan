@@ -9,7 +9,7 @@
 //   outline: Kapitel 1 (p. 1) > Abschnitt 1.1 (p. 2, /XYZ); Kapitel 2
 //           (named, p. 2); Anhang (no destination) > Anhang A (p. 3);
 //           Extern (only a URL) – dropped
-import { PDFArray, type PDFContext, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef, PDFString, StandardFonts } from "pdf-lib";
+import { PDFArray, type PDFContext, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef, PDFString, StandardFonts } from "pdf-lib";
 import { z } from "zod";
 
 type PdfFields = NonNullable<Parameters<PDFContext["stream"]>[1]>;
@@ -46,7 +46,7 @@ export async function linkedPdf({ pages = 3, extraLinks = 0, extraOutline = 0 }:
   const action = (fields: PdfFields) => ctx.obj(fields);
 
   // Named destinations.
-  const names = ctx.obj({}) as PDFDict;
+  const names = ctx.obj({});
   names.set(PDFName.of("kapitel2"), dest(1, "Fit"));
   doc.catalog.set(PDFName.of("Dests"), names);
 
@@ -97,7 +97,7 @@ export async function linkedPdf({ pages = 3, extraLinks = 0, extraOutline = 0 }:
     return refs;
   };
   const top = build(items, root);
-  ctx.assign(root, ctx.obj({ Type: "Outlines", First: top[0], Last: top[top.length - 1], Count: top.length } as never));
+  ctx.assign(root, ctx.obj({ Type: "Outlines", First: top[0], Last: top[top.length - 1], Count: top.length }));
   doc.catalog.set(PDFName.of("Outlines"), root);
   return doc.save();
 }

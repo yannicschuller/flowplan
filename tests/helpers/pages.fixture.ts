@@ -75,7 +75,7 @@ export async function zipOf(entries: Record<string, Buffer>, options: { compress
   for (const [name, content] of Object.entries(entries)) z.addBuffer(content, name, { compress: options.compress ?? true });
   z.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
+  for await (const chunk of z.outputStream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   return Buffer.concat(chunks);
 }
 

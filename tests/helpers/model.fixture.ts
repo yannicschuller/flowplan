@@ -6,7 +6,7 @@ type P = [number, number, number];
 // The corners of a box from (0,0,0) to (x,y,z); corner i has bit 0 = x,
 // bit 1 = y, bit 2 = z.
 const corners = (x: number, y: number, z: number): P[] =>
-  Array.from({ length: 8 }, (_, i) => [i & 1 ? x : 0, i & 2 ? y : 0, i & 4 ? z : 0] as P);
+  Array.from({ length: 8 }, (_, i) => [i & 1 ? x : 0, i & 2 ? y : 0, i & 4 ? z : 0] satisfies P);
 // The six faces as corner indices and their outward normal.
 const FACES: { corners: number[]; normal: P }[] = [
   { corners: [0, 2, 3, 1], normal: [0, 0, -1] },
@@ -20,7 +20,7 @@ const FACES: { corners: number[]; normal: P }[] = [
 // A binary STL of a cube with edge `size`, centred on the origin.
 export function stlCube(size = 20): Buffer {
   const h = size / 2;
-  const points = corners(size, size, size).map((p) => p.map((v) => v - h) as P);
+  const points = corners(size, size, size).map(([a, b, c]): P => [a - h, b - h, c - h]);
   const triangles: [P, P, P, P][] = [];
   for (const face of FACES) {
     const [a, b, c, d] = face.corners.map((i) => points[i]);
@@ -79,7 +79,7 @@ export function stepBox(x = 30, y = 20, z = 10, name = "Box"): string {
         q = points[to];
       const d: P = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
       const len = Math.hypot(...d);
-      const direction = add(`DIRECTION('',${triple(d.map((v) => v / len) as P)})`);
+      const direction = add(`DIRECTION('',${triple([d[0] / len, d[1] / len, d[2] / len])})`);
       const vector = add(`VECTOR('',${direction},${real(len)})`);
       const line = add(`LINE('',${add(`CARTESIAN_POINT('',${triple(p)})`)},${vector})`);
       edges.set(key, add(`EDGE_CURVE('',${vertices[from]},${vertices[to]},${line},.T.)`));

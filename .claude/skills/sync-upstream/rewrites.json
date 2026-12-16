@@ -85248,6 +85248,326 @@
         "scripts/notion-export.ts"
       ],
       "note": "The fork updates notion-export to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/helpers/affine-large-run.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/affine-large-run.ts"
+      ],
+      "note": "The fork updates affine-large-run to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/affine.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/affine.fixture.ts"
+      ],
+      "note": "The fork updates affine.fixture to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/ai.test-utils.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/ai.test-utils.ts"
+      ],
+      "note": "The fork updates ai.test-utils to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/anki.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/anki.fixture.ts"
+      ],
+      "note": "The fork updates anki.fixture to check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/cluster-instance.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/cluster-instance.ts"
+      ],
+      "note": "The fork updates cluster-instance to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/fake-redis.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/fake-redis.ts"
+      ],
+      "note": "The fork updates fake-redis to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/fsrs-synthetic.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/fsrs-synthetic.ts"
+      ],
+      "note": "The fork updates fsrs-synthetic to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/helpers/fuzz.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/fuzz.ts"
+      ],
+      "note": "The fork updates fuzz to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/live-memory.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/live-memory.ts"
+      ],
+      "note": "The fork updates live-memory to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/migrate.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/migrate.fixture.ts"
+      ],
+      "note": "The fork updates migrate.fixture to check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/model.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/model.fixture.ts"
+      ],
+      "note": "The fork updates model.fixture to check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/move-source-server.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/move-source-server.ts"
+      ],
+      "note": "The fork updates move-source-server to check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/numbers.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/numbers.fixture.ts"
+      ],
+      "note": "The fork updates numbers.fixture to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/office.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/office.fixture.ts"
+      ],
+      "note": "The fork updates office.fixture to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/pages.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/pages.fixture.ts"
+      ],
+      "note": "The fork updates pages.fixture to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/pdf-links.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/pdf-links.ts"
+      ],
+      "note": "The fork updates pdf-links to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/helpers/postgres-backend.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/postgres-backend.ts"
+      ],
+      "note": "The fork updates postgres-backend to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/process-worker.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/process-worker.ts"
+      ],
+      "note": "The fork updates process-worker to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/properties.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/properties.ts"
+      ],
+      "note": "The fork updates properties to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/helpers/sftp-server.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/sftp-server.ts"
+      ],
+      "note": "The fork updates sftp-server to narrow DOM elements and event targets."
+    },
+    {
+      "from": "tests/helpers/affine-large-run.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/affine-large-run.ts"
+      ],
+      "note": "The fork updates affine-large-run to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/affine.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/affine.fixture.ts"
+      ],
+      "note": "The fork updates affine.fixture to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/ai.test-utils.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/ai.test-utils.ts"
+      ],
+      "note": "The fork updates ai.test-utils to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/anki.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/anki.fixture.ts"
+      ],
+      "note": "The fork updates anki.fixture to check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/cluster-instance.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/cluster-instance.ts"
+      ],
+      "note": "The fork updates cluster-instance to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/fake-redis.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/fake-redis.ts"
+      ],
+      "note": "The fork updates fake-redis to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/fsrs-synthetic.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/fsrs-synthetic.ts"
+      ],
+      "note": "The fork updates fsrs-synthetic to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/helpers/fuzz.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/fuzz.ts"
+      ],
+      "note": "The fork updates fuzz to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/live-memory.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/live-memory.ts"
+      ],
+      "note": "The fork updates live-memory to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/migrate.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/migrate.fixture.ts"
+      ],
+      "note": "The fork updates migrate.fixture to check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/model.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/model.fixture.ts"
+      ],
+      "note": "The fork updates model.fixture to check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/move-source-server.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/move-source-server.ts"
+      ],
+      "note": "The fork updates move-source-server to check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/numbers.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/numbers.fixture.ts"
+      ],
+      "note": "The fork updates numbers.fixture to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/office.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/office.fixture.ts"
+      ],
+      "note": "The fork updates office.fixture to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/pages.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/pages.fixture.ts"
+      ],
+      "note": "The fork updates pages.fixture to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/helpers/pdf-links.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/pdf-links.ts"
+      ],
+      "note": "The fork updates pdf-links to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/helpers/postgres-backend.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/postgres-backend.ts"
+      ],
+      "note": "The fork updates postgres-backend to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/process-worker.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/process-worker.ts"
+      ],
+      "note": "The fork updates process-worker to validate values before consuming them."
+    },
+    {
+      "from": "tests/helpers/properties.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/properties.ts"
+      ],
+      "note": "The fork updates properties to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/helpers/sftp-server.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/sftp-server.ts"
+      ],
+      "note": "The fork updates sftp-server to narrow DOM elements and event targets."
     }
   ]
 }

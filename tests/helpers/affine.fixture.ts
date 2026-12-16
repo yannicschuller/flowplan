@@ -5,6 +5,8 @@
 // "setting", the ORM tables as "db$folders" / "db$docProperties" /
 // "db$docCustomPropertyInfo" / "db$explorerIcon", packed
 // into the SQLite workspace file (version 2 or 1) or a snapshot ZIP.
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,13 +27,13 @@ function setValue(map: Y.Map<unknown>, key: string, value: JsonValue | undefined
   if (object && "$text" in object) {
     const t = new Y.Text();
     map.set(key, t);
-    t.applyDelta((value as { $text: Delta }).$text);
+    t.applyDelta(z.looseObject({ $text: z.array(z.looseObject({ insert: z.string(), attributes: z.record(z.string(), parsedJson.optional()).optional() })) }).parse(value).$text);
   } else if (object && "$raw" in object) map.set(key, object.$raw);
   else if (object && "$boxed" in object) {
     const box = new Y.Map<unknown>();
     map.set(key, box);
     box.set("type", NATIVE);
-    setValue(box, "value", (value as { $boxed: JsonValue }).$boxed);
+    setValue(box, "value", z.looseObject({ $boxed: parsedJson }).parse(value).$boxed);
   } else if (Array.isArray(value)) {
     const array = new Y.Array<unknown>();
     map.set(key, array);

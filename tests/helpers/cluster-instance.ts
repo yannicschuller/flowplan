@@ -10,6 +10,7 @@
 //   {"op":"term"}                         → {"term":n|null}
 //   {"op":"stop"}                         → graceful stop, then exit
 // Leadership changes come as {"leader":bool}.
+import { z } from "zod";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { createInterface } from "node:readline";
 
@@ -47,7 +48,7 @@ const alive = setInterval(() => {}, 1000);
 
 for await (const line of createInterface({ input: process.stdin })) {
   if (!line.trim()) continue;
-  const command = JSON.parse(line) as { op: string; key?: string; client?: string; update?: string; max?: number; window?: number; id?: number; name?: string; ms?: number };
+  const command = z.looseObject({ op: z.string(), key: z.string().optional(), client: z.string().optional(), update: z.string().optional(), max: z.number().optional(), window: z.number().optional(), id: z.number().optional(), name: z.string().optional(), ms: z.number().optional() }).parse(JSON.parse(line));
   const reply = (data: Reply) => say({ id: command.id, ...data });
   try {
     switch (command.op) {
@@ -89,6 +90,6 @@ for await (const line of createInterface({ input: process.stdin })) {
         process.exit(0);
     }
   } catch (error) {
-    reply({ error: String((error as Error).message || error) });
+    reply({ error: String(z.instanceof(Error).parse(error).message || error) });
   }
 }

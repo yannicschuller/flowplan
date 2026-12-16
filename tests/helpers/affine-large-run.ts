@@ -6,6 +6,7 @@
 // #163 every page's DOM stayed in memory until the import's transaction
 // ended, and the process ran out of memory. The file is built by the test
 // (largeAffine below); prints one JSON line.
+import { z } from "zod";
 import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,19 +46,19 @@ async function importTwice(file: string) {
 
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Groß", "gross@example.test");
-  const owner = { id: uid, name: "Groß", email: "gross@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const owner = { id: uid, name: "Groß", email: "gross@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
   const wid = await createWorkspace(uid, "Groß");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
 
   // As the route with background=1 and GET /api/import/source/job.
-  async function inBackground<T>(work: () => Promise<T>): Promise<T> {
+  async function inBackground<S extends z.ZodType>(schema: S, work: () => ReturnType<typeof importFromSource>) {
     let ran!: Promise<void>;
     const job = await launchJob(owner, "import", "large.affine", work, (task) => {
       ran = new Promise<void>((done) => setImmediate(() => done(task())));
     });
     await ran;
     const outcome = (await jobOutcome(owner, job))!;
-    if (outcome.status === "done") return outcome.value as T;
+    if (outcome.status === "done") return schema.parse(outcome.value);
     if (outcome.status === "failed") throw outcome.error;
     throw new Error(`the job did not end: ${JSON.stringify(outcome)}`);
   }
@@ -70,14 +71,15 @@ async function importTwice(file: string) {
   const files = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM files f JOIN pages p ON p.id=f.page_id WHERE p.workspace_id=?", wid))!.n);
   const before = await livePages();
 
-  const preview = await inBackground(() => importFromSource(owner, wid, space, upload(), { dryRun: true }));
-  const first = await inBackground(() => importFromSource(owner, wid, space, upload()));
+  const roots = z.object({ rootIds: z.array(z.string()) });
+  const preview = await inBackground(z.object({ pages: z.number(), files: z.number(), whiteboards: z.number() }), () => importFromSource(owner, wid, space, upload(), { dryRun: true }));
+  const first = await inBackground(roots, () => importFromSource(owner, wid, space, upload()));
   // Pages and files in the workspace (the result counts them as the preview).
   const afterFirst = { pages: (await livePages()) - before, files: await files() };
   // Deleted as a person deletes them: into the trash, with everything below.
   for (const rootId of first.rootIds) await command(owner, { action: "page.delete", pageId: rootId });
   const trashed = (await livePages()) - before;
-  const second = await inBackground(() => importFromSource(owner, wid, space, upload()));
+  const second = await inBackground(roots, () => importFromSource(owner, wid, space, upload()));
   const afterSecond = { pages: (await livePages()) - before, files: await files() };
   const titles = (await all<{ title: string }>("SELECT title FROM pages WHERE workspace_id=? AND deleted_at IS NULL AND title LIKE 'Seite %'", wid)).length;
 

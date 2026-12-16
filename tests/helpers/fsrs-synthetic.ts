@@ -5,7 +5,6 @@
 // reviews at intervals of 0.3–3 times the stability (so retrievability
 // varies), recalled with probability R; a lapse is followed by a same-day
 // relearning step. Seeded: the same seed gives the same log.
-import type { Grade } from "ts-fsrs";
 import { FSRS6Algorithm, FSRS6_MODEL_BOUNDS, clipFSRS6Parameters } from "ts-fsrs/models/fsrs-6";
 import { seeded, type TrainingCard } from "../../modules/study/fsrs/optimize";
 
@@ -27,7 +26,7 @@ export function syntheticLog(weights: readonly number[], cards: number, seed: nu
   for (let c = 0; c < cards; c++) {
     const t: number[] = [0],
       r: number[] = [];
-    const g = (pick([0.25, 0.08, 0.5, 0.17]) + 1) as Grade;
+    const g = ([1, 2, 3, 4] as const)[pick([0.25, 0.08, 0.5, 0.17])];
     r.push(g);
     let state = alg.next_state(null, 0, g);
     if (g < 4) {
@@ -38,7 +37,7 @@ export function syntheticLog(weights: readonly number[], cards: number, seed: nu
     for (let k = 0; k < reviews; k++) {
       const interval = Math.max(1, Math.round(state.stability * (0.3 + 2.7 * random())));
       const recalled = random() < alg.forgetting_curve(interval, state.stability);
-      const rating = (recalled ? pick([0.22, 0.63, 0.15]) + 2 : 1) as Grade;
+      const rating = recalled ? ([2, 3, 4] as const)[pick([0.22, 0.63, 0.15])] : 1;
       t.push(interval);
       r.push(rating);
       state = alg.next_state(state, interval, rating);

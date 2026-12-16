@@ -94,7 +94,7 @@ export async function startSftpServer(root: string, options: { user: string; pas
             try {
               fn();
             } catch (error) {
-              const code = (error as NodeJS.ErrnoException).code;
+              const code = (error instanceof Error && "code" in error ? error.code : undefined);
               sftp.status(reqid, code === "ENOENT" ? STATUS_CODE.NO_SUCH_FILE : code === "EACCES" ? STATUS_CODE.PERMISSION_DENIED : STATUS_CODE.FAILURE);
             }
           };
@@ -187,7 +187,7 @@ export async function startSftpServer(root: string, options: { user: string; pas
             guard(reqid, () => {
               const full = inside(path);
               const relative = full.slice(resolve(root).length).split(sep).join("/") || "/";
-              sftp.name(reqid, [{ filename: relative, longname: relative, attrs: {} as never }]);
+              sftp.name(reqid, [{ filename: relative, longname: relative, attrs: attrs(full) }]);
             }),
           );
         });

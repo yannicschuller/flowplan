@@ -9,7 +9,7 @@ export async function zip(entries: Record<string, string | Buffer>) {
   for (const [name, content] of Object.entries(entries)) z.addBuffer(Buffer.isBuffer(content) ? content : Buffer.from(content), name);
   z.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
+  for await (const chunk of z.outputStream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   return Buffer.concat(chunks);
 }
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

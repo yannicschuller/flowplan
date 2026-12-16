@@ -9,12 +9,14 @@
 // database gets its child_page / child_database block in its parent.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
-import type { AddressInfo } from "node:net";
+import { tcpAddress } from "./tcp-address";
+import { z } from "zod";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 export type NotionMock = Awaited<ReturnType<typeof notionMock>>;
 
+const richTextItems = z.array(z.looseObject({}));
 const bare = (id: string) => id.replaceAll("-", "").toLowerCase();
 const ANNOTATIONS = { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: "default" };
 
@@ -45,7 +47,7 @@ export async function notionMock(token: string) {
       };
     });
   const titleOf = (page: Json | undefined) => {
-    for (const value of Object.values((page?.properties || {}) as Record<string, Json>)) if (value.type === "title") return value.title.map((t: Json) => t.plain_text).join("");
+    for (const value of Object.values(z.record(z.string(), z.looseObject({})).parse((page?.properties || {})))) if (value.type === "title") return z.array(z.object({ plain_text: z.string() })).parse(value.title).map((t) => t.plain_text).join("");
     return "";
   };
   // A file as Notion hands it out: an upload becomes a hosted file.
@@ -58,21 +60,22 @@ export async function notionMock(token: string) {
 
   function storeBlock(parent: string, input: Json) {
     const id = randomUUID();
-    const type = input.type as string;
-    const { children: kids, ...data } = (input[type] || {}) as Json;
+    const type = z.string().parse(input.type);
+    const { children: kids, ...rawData } = z.looseObject({ rich_text: richTextItems.optional(), caption: richTextItems.optional(), cells: z.array(richTextItems).optional() }).parse(input[type] || {});
+    const data = { ...rawData };
     if ("rich_text" in data) data.rich_text = richText(data.rich_text);
     if ("caption" in data) data.caption = richText(data.caption);
     if (type === "table_row") data.cells = (data.cells || []).map(richText);
     const stored = { object: "block", id, type, has_children: false, [type]: ["image", "file", "pdf", "video", "audio"].includes(type) ? { ...data, ...file(data) } : data };
     blocks.set(bare(id), stored);
     addChild(parent, id);
-    for (const kid of (kids as Json[]) || []) storeBlock(id, kid);
+    for (const kid of z.array(z.looseObject({})).optional().parse(kids) || []) storeBlock(id, kid);
     stored.has_children = !!children.get(bare(id))?.length;
     return stored;
   }
 
   function propertyValue(schema: Json, value: Json) {
-    const type = schema.type as string;
+    const type = z.string().parse(schema.type);
     const data = value[type];
     switch (type) {
       case "title":
@@ -114,12 +117,12 @@ export async function notionMock(token: string) {
 
   function createPage(body: Json) {
     const id = randomUUID();
-    const parent = body.parent as Json;
+    const parent = z.union([z.object({ type: z.literal("database_id"), database_id: z.string() }), z.object({ type: z.literal("page_id").optional(), page_id: z.string() })]).parse(body.parent);
     const properties: Json = {};
     if (parent.type === "database_id") {
       const db = databases.get(bare(parent.database_id));
       if (!db) throw Object.assign(new Error("database"), { status: 404, code: "object_not_found" });
-      for (const [name, schema] of Object.entries(db.properties as Record<string, Json>)) properties[name] = body.properties?.[name] ? propertyValue(schema, body.properties[name]) : emptyValue(schema);
+      for (const [name, schema] of Object.entries(z.record(z.string(), z.looseObject({})).parse(db.properties))) properties[name] = body.properties?.[name] ? propertyValue(schema, body.properties[name]) : emptyValue(schema);
       for (const name of Object.keys(body.properties || {})) if (!db.properties[name]) throw Object.assign(new Error(`no property ${name}`), { status: 400, code: "validation_error" });
     } else {
       if (!pages.has(bare(parent.page_id)) && !blocks.has(bare(parent.page_id))) throw Object.assign(new Error("parent"), { status: 404, code: "object_not_found" });
@@ -143,14 +146,14 @@ export async function notionMock(token: string) {
       blocks.set(bare(id), block);
       addChild(parent.page_id, id);
     }
-    for (const kid of (body.children as Json[]) || []) storeBlock(id, kid);
+    for (const kid of z.array(z.looseObject({})).optional().parse(body.children) || []) storeBlock(id, kid);
     return page;
   }
 
   function createDatabase(body: Json) {
     const id = randomUUID();
     const properties: Json = {};
-    for (const [name, config] of Object.entries((body.properties || {}) as Record<string, Json>)) properties[name] = schemaProperty(name, config, "title" in config ? "title" : undefined);
+    for (const [name, config] of Object.entries(z.record(z.string(), z.looseObject({})).parse((body.properties || {})))) properties[name] = schemaProperty(name, config, "title" in config ? "title" : undefined);
     const titles = Object.values(properties).filter((p: Json) => p.type === "title");
     if (titles.length !== 1) throw Object.assign(new Error("one title property"), { status: 400, code: "validation_error" });
     const db = { object: "database", id, title: richText(body.title), parent: body.parent, is_inline: !!body.is_inline, icon: body.icon || null, properties, url: `https://www.notion.so/${bare(id)}` };
@@ -172,7 +175,7 @@ export async function notionMock(token: string) {
       if (!page) return [404, { code: "object_not_found" }];
       if (method === "PATCH") {
         const db = databases.get(bare(page.parent.database_id || ""));
-        for (const [name, value] of Object.entries((json.properties || {}) as Record<string, Json>)) {
+        for (const [name, value] of Object.entries(z.record(z.string(), z.looseObject({})).parse((json.properties || {})))) {
           const schema = db?.properties[name];
           if (!schema) return [400, { code: "validation_error" }];
           page.properties[name] = propertyValue(schema, value);
@@ -185,7 +188,7 @@ export async function notionMock(token: string) {
       if (!db) return [404, { code: "object_not_found" }];
       if (m[2]) return [200, list([...pages.values()].filter((p) => bare(p.parent.database_id || "") === bare(db.id)))];
       if (method === "PATCH") {
-        for (const [name, config] of Object.entries((json.properties || {}) as Record<string, Json>)) {
+        for (const [name, config] of Object.entries(z.record(z.string(), z.looseObject({})).parse((json.properties || {})))) {
           const property = schemaProperty(name, config);
           if (property.type === "relation" && !databases.has(bare(property.relation.database_id))) return [400, { code: "validation_error" }];
           db.properties[name] = property;
@@ -198,7 +201,7 @@ export async function notionMock(token: string) {
       const parent = bare(m[1]);
       if (!pages.has(parent) && !blocks.has(parent)) return [404, { code: "object_not_found" }];
       if (method === "PATCH") {
-        const items = (json.children as Json[]) || [];
+        const items = z.array(z.looseObject({})).optional().parse(json.children) || [];
         if (items.length > 100) return [400, { code: "validation_error" }];
         const results = items.map((item) => storeBlock(parent, item));
         const owner = blocks.get(parent);
@@ -245,7 +248,7 @@ export async function notionMock(token: string) {
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url || "/", "http://x");
     const chunks: Buffer[] = [];
-    for await (const chunk of req) chunks.push(chunk as Buffer);
+    for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
     const raw = Buffer.concat(chunks);
     const send = (status: number, data: Json) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -276,14 +279,14 @@ export async function notionMock(token: string) {
       const [status, data] = route(req.method || "GET", path, raw.length ? JSON.parse(raw.toString()) : {});
       send(status, data);
     } catch (error) {
-      const e = error as Error & { status?: number; code?: string };
+      const e = z.object({ status: z.number().optional(), code: z.string().optional(), message: z.string() }).parse(error);
       send(e.status || 500, { object: "error", code: e.code || "internal_server_error", message: e.message });
     }
   }
 
   const server = createServer(async (req, res) => { await handle(req, res); });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  base = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
 
   // The page the person shares with the integration.
   const rootId = randomUUID();

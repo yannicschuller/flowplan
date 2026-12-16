@@ -20,7 +20,7 @@ export function check<Ts extends [unknown, ...unknown[]]>(
     throw cause;
   };
   try {
-    const result = fc.assert(property as fc.IProperty<Ts>, params) as unknown;
+    const result = fc.assert(property, params);
     if (result instanceof Promise) return result.catch(report);
   } catch (error) {
     report(error);

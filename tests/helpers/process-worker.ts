@@ -7,6 +7,7 @@
 // process ends itself once its tasks are done).
 //
 //   FAIL_PRIMARY=1: process 1 ends with code 3 before it is ready.
+import { z } from "zod";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
@@ -77,7 +78,8 @@ const server = createServer(async (req, res) => {
       await notePresence("page-1", String(url.searchParams.get("user")));
       return reply(true);
     case "/seen": {
-      const seen = (globalThis as { flowplanPagePresence?: Map<string, Map<string, number>> }).flowplanPagePresence?.get("page-1");
+      const presence = z.object({ flowplanPagePresence: z.map(z.string(), z.map(z.string(), z.number())).optional() }).parse(globalThis);
+      const seen = presence.flowplanPagePresence?.get("page-1");
       return reply([...(seen?.keys() ?? [])].sort());
     }
     case "/ask":

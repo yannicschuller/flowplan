@@ -15,7 +15,7 @@ export const loadStylesheet = async (id: string, base: string) => {
 export async function utilityStyles(classes: string[]) {
   const compiler = await compile(readFileSync(ENTRY, "utf8"), { base: dirname(ENTRY), loadStylesheet });
   const lists = classes.map((value) => new Set(value.split(/\s+/)));
-  const styles = lists.map(() => ({} as Record<string, string>));
+  const styles = lists.map((): Record<string, string> => ({}));
   const sheet = postcss.parse(compiler.build(lists.flatMap((list) => [...list])));
   sheet.walkAtRules("layer", (layer) => {
     if (layer.params !== "utilities") return;

@@ -8,6 +8,7 @@
 // the highest live figure so far; the result is then at most `slack` below
 // the true peak. Work that holds what it reads (a whole ZIP in memory) is
 // still seen in full: its reading stays high after the collection.
+import { z } from "zod";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
@@ -15,7 +16,7 @@ const MB = 1024 * 1024;
 
 // --expose-gc for this process only (no flag on the test command needed).
 setFlagsFromString("--expose-gc");
-const gc = runInNewContext("gc") as () => void;
+const gc = z.function().parse(runInNewContext("gc"));
 
 export function liveMemory({ every = 5, slack = 8 * MB } = {}) {
   const used = () => {

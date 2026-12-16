@@ -27,6 +27,7 @@
 // Nothing here reaches the network: fetch and DNS lookups of other hosts
 // than this one are refused (a 5xx after such a refusal is not counted,
 // only listed).
+import { createdResult } from "./created-result";
 import { createHash } from "node:crypto";
 import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
@@ -84,21 +85,26 @@ export function blockNetwork() {
     network.last = what;
     return new Error(`fuzz: network blocked (${what})`);
   };
-  globalThis.fetch = (async (input: string | URL | Request) => {
+  globalThis.fetch = async (input: string | URL | Request) => {
     const url = input instanceof URL ? input.href : input instanceof Request ? input.url : input;
     throw refuse(`fetch ${url.slice(0, 80)}`);
-  }) as typeof fetch;
-  const lookup = dns.lookup;
-  (dns as { lookup: unknown }).lookup = (host: string, ...rest: unknown[]) => {
-    const callback = rest[rest.length - 1] as (error: Error | null) => void;
-    if (local(host)) return (lookup as (...args: unknown[]) => void)(host, ...rest);
-    process.nextTick(() => callback(refuse(`dns ${host}`)));
   };
-  const promises = dns.promises.lookup;
-  (dns.promises as { lookup: unknown }).lookup = async (host: string, ...rest: unknown[]) => {
-    if (local(host)) return await (promises as (...args: unknown[]) => ReturnType<typeof promises>)(host, ...rest);
-    throw refuse(`dns ${host}`);
-  };
+  dns.lookup = new Proxy(dns.lookup, {
+    apply(lookup, _receiver, args) {
+      const host = z.string().parse(args[0]);
+      if (local(host)) return args.length === 2 ? lookup(host, args[1]) : lookup(host, args[1], args[2]);
+      const callback = args.at(-1);
+      if (!(callback instanceof Function)) throw new TypeError("Expected a DNS callback");
+      process.nextTick(() => callback(refuse(`dns ${host}`)));
+    },
+  });
+  dns.promises.lookup = new Proxy(dns.promises.lookup, {
+    async apply(lookup, _receiver, args) {
+      const host = z.string().parse(args[0]);
+      if (local(host)) return args.length === 1 ? await lookup(host) : await lookup(host, args[1]);
+      throw refuse(`dns ${host}`);
+    },
+  });
   // Also for `import { lookup } from "node:dns"`.
   syncBuiltinESMExports();
 }
@@ -250,9 +256,9 @@ export class Gen {
       case 2:
         return `[${Array.from({ length: r.pick([1000, 10000, 50000]) }, () => (r.chance(0.5) ? "0" : '"x"')).join(",")}]`;
       case 3:
-        return objectText(Array.from({ length: r.pick([500, 5000]) }, (_, i) => [`k${i}`, "1"] as Entry));
+        return objectText(Array.from({ length: r.pick([500, 5000]) }, (_, i) => [`k${i}`, "1"] satisfies Entry));
       case 4:
-        return objectText(PROTO_KEYS.map((k) => [k, objectText([["polluted", "true"], ["isAdmin", "true"], ["role", '"owner"']])] as Entry));
+        return objectText(PROTO_KEYS.map((k) => [k, objectText([["polluted", "true"], ["isAdmin", "true"], ["role", '"owner"']])] satisfies Entry));
       case 5:
         return `{"__proto__":{"polluted":true,"isAdmin":true},"constructor":{"prototype":{"polluted":true}}}`;
       default:
@@ -391,8 +397,7 @@ export async function createWorld(root: string): Promise<World> {
     const { token } = await auth.createSession(uid, [], undefined, {}, new Headers());
     return { role, user, token };
   };
-  const actors = {} as Record<Role, Actor>;
-  for (const role of ["owner", "editor", "viewer", "guest", "outsider"] as Role[]) actors[role] = await account(role);
+  const actors = { owner: await account("owner"), editor: await account("editor"), viewer: await account("viewer"), guest: await account("guest"), outsider: await account("outsider") };
   const owner = actors.owner.user;
   const wsA = await seed.createWorkspace(owner.id, "Fuzz A");
   await run("INSERT INTO members VALUES(?,?,?)", wsA, actors.editor.user.id, "editor");
@@ -402,7 +407,7 @@ export async function createWorld(root: string): Promise<World> {
   const wsB = await seed.createWorkspace(actors.outsider.user.id, "Fuzz B");
   const teamA = (await api.bootstrap(owner, wsA)).spaces[0].id;
   const teamB = (await api.bootstrap(actors.outsider.user, wsB)).spaces[0].id;
-  const cmd = async (user: Identity, input: Record<string, JsonValue | undefined>) => (await api.command(user, input)) as { id: string };
+  const cmd = async (user: Identity, input: Record<string, JsonValue | undefined>) => createdResult(await api.command(user, input));
   const privateA = (await cmd(owner, { action: "space.create", workspaceId: wsA, name: "Owner private", private: true })).id;
   const page = async (user: Identity, ws: string, space: string, title: string, kind = "document") => (await cmd(user, { action: "page.create", workspaceId: ws, spaceId: space, title, kind })).id;
   const doc = await page(owner, wsA, teamA, "Doc A");
@@ -627,7 +632,7 @@ function sessionRequest(actor: Actor, path: string, body: BodyInit, contentType:
   return new Request(`${APP_URL}/api/${path}`, { method: "POST", body, headers });
 }
 async function general(req: Request, path: string[]) {
-  const { value, settled } = await inRequestScope(req, () => modules!.general.POST(req as never, { params: Promise.resolve({ path }) }));
+  const { value, settled } = await inRequestScope(req, () => modules!.general.POST(req, { params: Promise.resolve({ path }) }));
   await settled;
   return value;
 }
@@ -692,7 +697,7 @@ function fieldValue(gen: Gen, world: World, field: string, plausible: boolean): 
   if (field === "version" || /count|index|position|limit|offset|days|size|level|rating|minutes|seconds|order/i.test(field)) return r.chance(0.5) ? String(1 + r.int(4)) : gen.number();
   if (field === "kind") return q(r.pick(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow", "nope"]));
   if (field === "role") return q(r.pick(["owner", "editor", "viewer", "commenter", "guest", "admin"]));
-  if (field === "cells") return objectText(world.fields.filter(() => r.chance(0.5)).map((f) => [f, gen.any(2)] as Entry));
+  if (field === "cells") return objectText(world.fields.filter(() => r.chance(0.5)).map((f) => [f, gen.any(2)] satisfies Entry));
   if (/^(private|enabled|allow|value|on|done|checked|resolved|archived|pinned|include\w*|dryRun)$/.test(field)) return r.chance(0.7) ? (r.chance(0.5) ? "true" : "false") : gen.any(1);
   if (/name|title|body|text|html|markdown|query|emoji|icon|color|label|note|description|url|email|message|content|summary/i.test(field)) return gen.stringText();
   return gen.any(2);
@@ -722,12 +727,12 @@ function hintedValue(gen: Gen, world: World, field: string, hint: Hint | undefin
       return hint.keys?.["0"] ? `[${Array.from({ length: 1 + r.int(2) }, () => hintedValue(gen, world, field, hint.keys!["0"], depth + 1)).join(",")}]` : r.chance(0.5) ? "[]" : `[${fieldValue(gen, world, field.replace(/s$/, ""), true)}]`;
     case "object":
     case "record":
-      return objectText(Object.entries(hint.keys ?? {}).map(([k, h]) => [k, hintedValue(gen, world, k, h, depth + 1)] as Entry));
+      return objectText(Object.entries(hint.keys ?? {}).map(([k, h]) => [k, hintedValue(gen, world, k, h, depth + 1)] satisfies Entry));
     default:
       return fieldValue(gen, world, field, true);
   }
 }
-function learnHint(hints: Record<string, Hint>, path: readonly PropertyKey[], issue: { code?: string; expected?: string; values?: unknown[]; format?: string }) {
+function learnHint(hints: Record<string, Hint>, path: readonly PropertyKey[], issue: import("zod").core.$ZodIssue) {
   const first = z.string().safeParse(path[0]);
   if (!first.success) return false;
   let hint = (hints[first.data] ??= {});
@@ -739,7 +744,7 @@ function learnHint(hints: Record<string, Hint>, path: readonly PropertyKey[], is
   }
   const before = JSON.stringify(hint);
   if (issue.code === "invalid_type" && issue.expected) hint.type = issue.expected;
-  if (issue.code === "invalid_value" && issue.values) hint.values = issue.values;
+  if (issue.code === "invalid_value" && issue.values) hint.values = [...issue.values];
   if (issue.code === "invalid_format" && issue.format) hint.format = issue.format;
   if (issue.code === "too_small") hint.nonEmpty = true;
   return JSON.stringify(hint) !== before;
@@ -778,11 +783,11 @@ export async function learnActions(world: World, specs: ActionSpec[], rng: Rng, 
     const hints = (spec.hints ??= {});
     for (let round = 0; round < rounds; round++) {
       const fields = [...new Set([...spec.fields, ...Object.keys(hints)])];
-      const entries = fields.map((f) => [f, hintedValue(gen, world, f, hints[f])] as Entry);
+      const entries = fields.map((f) => [f, hintedValue(gen, world, f, hints[f])] satisfies Entry);
       const issues = await attempt(spec, entries);
       if (!issues) break;
       let learnt = false;
-      for (const issue of issues) learnt = learnHint(hints, issue.path, issue as never) || learnt;
+      for (const issue of issues) learnt = learnHint(hints, issue.path, issue) || learnt;
       // `str.parse(b.name)` names no path: the field is the one whose
       // removal changes the complaint.
       const anonymous = issues.find((i) => !i.path.length && !/received undefined/.test(i.message));
@@ -791,7 +796,7 @@ export async function learnActions(world: World, specs: ActionSpec[], rng: Rng, 
           const without = await attempt(spec, entries.filter((_, j) => j !== i));
           const same = without?.find((x) => !x.path.length && x.message === anonymous.message);
           if (without && !same) {
-            learnt = learnHint(hints, [entries[i][0]], anonymous as never) || learnt;
+            learnt = learnHint(hints, [entries[i][0]], anonymous) || learnt;
             break;
           }
         }
@@ -862,7 +867,7 @@ export type RunResult = { findings: Finding[]; calls: number; statuses: Record<s
 export async function fuzzCommands(world: World, options: RunOptions): Promise<RunResult> {
   const rng = new Rng(options.seed);
   const gen = new Gen(rng, () => ({ own: world.ids.own, other: world.ids.other, all: [...world.ids.own, ...world.ids.other] }));
-  const roles = options.roles ?? (["editor", "viewer", "guest", "outsider"] as Role[]);
+  const roles = options.roles ?? (["editor", "viewer", "guest", "outsider"] satisfies Role[]);
   const reporter = new Reporter(options.log);
   const result: RunResult = { findings: reporter.findings, calls: 0, statuses: {}, network: [], ms: 0 };
   const started = performance.now();
@@ -892,7 +897,7 @@ export async function fuzzCommands(world: World, options: RunOptions): Promise<R
       const pollution = polluted();
       if (pollution) {
         report({ kind: "prototype-pollution", role, target: spec.action, payload: payload.text, status: answer.status, detail: pollution });
-        for (const key of Object.getOwnPropertyNames(Object.prototype)) if (!PROTOTYPE.split(",").includes(key)) delete (Object.prototype as Record<string, JsonValue | undefined>)[key];
+        for (const key of Object.getOwnPropertyNames(Object.prototype)) if (!PROTOTYPE.split(",").includes(key)) Reflect.deleteProperty(Object.prototype, key);
       }
       // A write the role forbids (only answers that claim success can write;
       // a refused one must not have either – checked the same way).
@@ -922,7 +927,7 @@ async function minimize(actor: Actor, entries: Entry[], text: string, first: Ans
   for (let i = 1; i < current.length && budget > 0; i++)
     for (const plain of ["null", '""', "0", "{}", "[]", '"x"']) {
       if (current[i][1] === plain || budget-- <= 0) continue;
-      const candidate = current.map((e, j) => (j === i ? ([e[0], plain] as Entry) : e));
+      const candidate = current.map((e, j) => (j === i ? ([e[0], plain] satisfies Entry) : e));
       if (same(await postCommand(actor, objectText(candidate), timeoutMs))) {
         current = candidate;
         break;
@@ -974,7 +979,7 @@ function uploadCase(r: Rng, world: World): UploadCase {
   if (purpose !== "page" || r.chance(0.2)) if (r.chance(0.9)) fields.pageId = id([world.pages.doc, world.pages.shared, world.pages.privateDoc, world.pages.db, world.pages.board], [world.pages.docB]);
   if (r.chance(0.2)) fields.rowId = id(world.rows.a, world.rows.b);
   if (r.chance(0.15)) fields.fileId = id([world.files.a, randomUuid(r)], [world.files.b]);
-  const fieldParts = Object.entries(fields).map(([name, value]) => ({ name, value }) as Part);
+  const fieldParts = Object.entries(fields).map(([name, value]) => ({ name, value }) satisfies Part);
   const file = filePart(r);
   // Fields before or after the file, sometimes a second file, sometimes none.
   const layout = r.int(10);
@@ -1063,7 +1068,7 @@ async function phoneOf(world: World, role: Role) {
 
 export async function fuzzUploads(world: World, options: { seed: number; count: number; roles?: Role[]; timeoutMs?: number; log?: (line: string) => void; trace?: RunOptions["trace"] }): Promise<RunResult> {
   const r = new Rng(options.seed ^ 0x5eed);
-  const roles = options.roles ?? (["editor", "viewer", "guest", "outsider"] as Role[]);
+  const roles = options.roles ?? (["editor", "viewer", "guest", "outsider"] satisfies Role[]);
   const reporter = new Reporter(options.log);
   const result: RunResult = { findings: reporter.findings, calls: 0, statuses: {}, network: [], ms: 0 };
   const started = performance.now();
@@ -1147,7 +1152,7 @@ function captureCase(r: Rng, world: World): CaptureCase {
   for (const key of ["title", "text", "url", "recognized"]) if (r.chance(0.4)) fields[key] = gen.string();
   if (r.chance(0.3)) fields.scan = r.pick(["1", "true", "0", "yes", ""]);
   if (r.chance(0.5)) {
-    const entries: Entry[] = Object.entries(fields).map(([k, v]) => [k, r.chance(0.85) ? q(v) : gen.any(2)] as Entry);
+    const entries: Entry[] = Object.entries(fields).map(([k, v]) => [k, r.chance(0.85) ? q(v) : gen.any(2)] satisfies Entry);
     if (r.chance(0.1)) entries.push([r.pick(PROTO_KEYS), gen.object(1)]);
     const text = r.chance(0.05) ? r.pick(["{", "[]", "null", "1e400"]) : objectText(entries);
     return { label: `json ${short(text, 400)}`, body: Buffer.from(text), contentType: r.chance(0.9) ? "application/json" : null };
@@ -1168,7 +1173,7 @@ export async function fuzzForms(world: World, options: { seed: number; count: nu
   const gen = new Gen(r, () => ({ own: world.ids.own, other: world.ids.other, all: [...world.ids.own, ...world.ids.other] }));
   const { api, db } = modules!;
   const owner = world.actors.owner.user;
-  const formPage = ((await api.command(owner, { action: "page.create", workspaceId: world.wsA, spaceId: world.teamA, title: "Public form", kind: "database" })) as { id: string }).id;
+  const formPage = createdResult(await api.command(owner, { action: "page.create", workspaceId: world.wsA, spaceId: world.teamA, title: "Public form", kind: "database" })).id;
   const current = await api.database(formPage);
   await api.command(owner, {
     action: "database.update",
@@ -1196,11 +1201,11 @@ export async function fuzzForms(world: World, options: { seed: number; count: nu
   const started = performance.now();
   const records = async () => (await db.one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", formPage))!.n;
   for (let i = 0; i < options.count; i++) {
-    const cells: Entry[] = ["title", "num", "sel", "due", "done", "mail", "att", "nope", "__proto__"].filter(() => r.chance(0.5)).map((f) => [f, r.chance(0.05) ? nested(r.pick([1000, 5000, 20000]), r.pick(["array", "object", "mixed"] as const)) : r.chance(0.6) ? gen.any(2) : gen.stringText()] as Entry);
+    const cells: Entry[] = ["title", "num", "sel", "due", "done", "mail", "att", "nope", "__proto__"].filter(() => r.chance(0.5)).map((f) => [f, r.chance(0.05) ? nested(r.pick([1000, 5000, 20000]), r.pick(["array", "object", "mixed"] as const)) : r.chance(0.6) ? gen.any(2) : gen.stringText()] satisfies Entry);
     // A valid proof in a quarter of the answers (solving takes a while),
     // otherwise none or a made-up one.
     const proof: Entry[] = r.chance(0.25) ? [["proof", JSON.stringify(await solvedProof(token))]] : r.chance(0.3) ? [["proof", r.chance(0.5) ? gen.any(2) : JSON.stringify({ challenge: gen.stringText(), nonce: "0" })]] : [];
-    let payload = objectText([["cells", r.chance(0.9) ? objectText(cells) : gen.any(2)], ...proof, ...(r.chance(0.1) ? [[r.pick(PROTO_KEYS), gen.object(1)] as Entry] : [])]);
+    let payload = objectText([["cells", r.chance(0.9) ? objectText(cells) : gen.any(2)], ...proof, ...(r.chance(0.1) ? [[r.pick(PROTO_KEYS), gen.object(1)] satisfies Entry] : [])]);
     if (r.chance(0.05)) payload = r.pick(["{", "[]", "null", "1e400", '{"cells":', ""]);
     const multipartBody = r.chance(0.35);
     let body: Buffer, contentType: string | null;
@@ -1264,7 +1269,7 @@ export async function depthSweep(world: World, options: { seed: number; depth: n
     const fields = [...spec.fields, "extra"];
     for (const deep of fields.slice(0, options.fieldsPerAction ?? 4)) {
       const kind = rng.pick(["array", "object", "mixed"] as const);
-      const entries: Entry[] = [["action", q(spec.action)], ...fields.map((f) => [f, f === deep ? nested(options.depth, kind) : hintedValue(gen, world, f, spec.hints?.[f])] as Entry)];
+      const entries: Entry[] = [["action", q(spec.action)], ...fields.map((f) => [f, f === deep ? nested(options.depth, kind) : hintedValue(gen, world, f, spec.hints?.[f])] satisfies Entry)];
       const text = objectText(entries);
       const answer = await postCommand(actor, text);
       result.calls++;

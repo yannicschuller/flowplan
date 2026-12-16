@@ -123,7 +123,7 @@ export async function startFakeRedis(port = 0) {
         const parsed = parseReply(buffer, at);
         if (!parsed) break;
         at = parsed.end;
-        const reply = run(socket, (parsed.value as string[]).map(String));
+        const reply = run(socket, z.array(z.string()).parse(parsed.value).map(String));
         if (reply !== undefined) socket.write(encode(reply));
       }
       buffer = buffer.subarray(at);

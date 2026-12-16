@@ -3,6 +3,7 @@
 // the move endpoints (app/api/move) behind an HTTP server. Prints one line of
 // JSON ({ url, token, pageId, fileId }) once it listens; GET /state answers
 // with its read-only state.
+import { createdResult } from "./created-result";
 import { createServer } from "node:http";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,9 +22,9 @@ const route = await import("../../app/api/move/[...path]/handler");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, `source:${uid}`, "Quelle", `${uid}@example.test`);
-const owner = { id: uid, name: "Quelle", email: `${uid}@example.test`, groups: ["flowplan-admins"], isAdmin: true, disabled: 0, created_at: "" } as never;
+const owner = { id: uid, name: "Quelle", email: `${uid}@example.test`, groups: ["flowplan-admins"], isAdmin: true, disabled: 0, created_at: "" };
 const wid = await createWorkspace(uid, "Quelle");
-const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: (await bootstrap(owner, wid)).spaces[0].id, title: "Auf der Quelle" })) as { id: string }).id;
+const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: (await bootstrap(owner, wid)).spaces[0].id, title: "Auf der Quelle" })).id;
 mkdirSync(join(dir, "uploads"), { recursive: true });
 const fileId = id();
 writeFileSync(join(dir, "uploads", fileId), "Datei der Quelle");
@@ -36,7 +37,7 @@ const server = createServer(async (req, res) => {
     return res.end(JSON.stringify(await readOnlyState()));
   }
   const chunks: Buffer[] = [];
-  for await (const c of req) chunks.push(c as Buffer);
+  for await (const c of req) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c));
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && !Array.isArray(v)) headers.set(k, v);
   const request = new Request(`http://127.0.0.1${req.url}`, { method: req.method, headers, body: req.method === "POST" ? Buffer.concat(chunks) : undefined });

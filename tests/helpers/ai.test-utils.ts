@@ -1,6 +1,7 @@
 // A local Ollama-compatible provider for tests: /api/chat answers with what
 // `answer` returns (as an NDJSON stream), /api/embed with `vector`. Every
 // request is recorded, so tests can check what reached the "model".
+import { z } from "zod";
 import { createServer } from "node:http";
 import { tcpAddress } from "./tcp-address";
 
@@ -29,7 +30,7 @@ export async function startOllamaMock(): Promise<OllamaMock> {
     req.on("end", () => {
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
       if (req.url === "/api/chat") {
-        const messages = (body.messages || []) as { role: string; content: string }[];
+        const messages = z.array(z.looseObject({ role: z.string(), content: z.string() })).parse((body.messages || []));
         const request: ChatRequest = {
           model: body.model,
           system: messages.find((m) => m.role === "system")?.content || "",
@@ -44,7 +45,7 @@ export async function startOllamaMock(): Promise<OllamaMock> {
         return;
       }
       if (req.url === "/api/embed") {
-        const input = body.input as string[];
+        const input = z.array(z.string()).parse(body.input);
         mock.embeds.push(input);
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ embeddings: input.map((t) => mock.vector(t)) }));

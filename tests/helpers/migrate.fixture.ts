@@ -7,6 +7,7 @@
 // Realistic: the example pages of a new workspace, documents in German,
 // English, French and Chinese, a database with records, comments, files,
 // tags and embeddings (two vector sizes, two workspaces).
+import { createdResult } from "./created-result";
 import type { Identity } from "../../modules/shared/types";
 import type { JsonValue } from "../../modules/shared/json-value";
 
@@ -36,7 +37,7 @@ if (mode === "seed") {
   const owner = async (name: string) => {
     const uid = id();
     await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, `local:${uid}`, name, `${name.toLowerCase()}@example.test`);
-    return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: true, disabled: 0, created_at: "" } as Identity;
+    return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: true, disabled: 0, created_at: "" } satisfies Identity;
   };
   const ada = await owner("Ada");
   const ben = await owner("Ben");
@@ -56,11 +57,11 @@ if (mode === "seed") {
     const pages: string[] = [];
     for (let k = 0; k < 4; k++)
       for (const [title, html] of texts) {
-        const pid = ((await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title: `${title} ${k || ""}`.trim() })) as { id: string }).id;
+        const pid = createdResult(await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title: `${title} ${k || ""}`.trim() })).id;
         await run("INSERT INTO documents(page_id,html) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET html=excluded.html", pid, html.repeat(k + 1));
         pages.push(pid);
       }
-    const db = ((await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database" })) as { id: string }).id;
+    const db = createdResult(await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aufgaben", kind: "database" })).id;
     await command(who, {
       action: "database.update",
       pageId: db,
@@ -101,7 +102,7 @@ if (mode === "seed") {
   await vectors.syncVectors();
   const out: Record<string, JsonValue | undefined> = {};
   for (const w of await all<{ id: string; name: string; created_by: string }>("SELECT id,name,created_by FROM workspaces ORDER BY name")) {
-    const user = { ...(await one<Identity>("SELECT * FROM users WHERE id=?", w.created_by))!, groups: [], isAdmin: true } as Identity;
+    const user = { ...(await one<Identity>("SELECT * FROM users WHERE id=?", w.created_by))!, groups: [], isAdmin: true } satisfies Identity;
     const searches: Record<string, JsonValue | undefined> = {};
     for (const q of QUERIES) searches[q] = (await searchWorkspace(user, w.id, q)).map((h) => [h.title, h.kind, h.rowId ? "row" : "", h.snippet]);
     const terms = (await termMatches(w.id, ["budget", "planung", "kühlschrank"], { limit: 20 })).length;
