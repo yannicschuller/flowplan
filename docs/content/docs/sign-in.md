@@ -40,6 +40,7 @@ Unter **Einstellungen → Konto & Sicherheit** stehen in der Karte **Anmeldung &
 
 - Passkeys gibt es für Konten mit E-Mail und Passwort. SSO-Konten melden sich beim Anbieter an, der seinerseits Passkeys anbieten kann.
 - Passkeys gehören zur Domain aus `APP_URL`. Sie brauchen HTTPS (oder `http://localhost` beim Entwickeln); eine reine IP-Adresse funktioniert nicht. Wer die Domain wechselt, legt die Passkeys neu an.
+- **Hinzufügen bestätigen:** Ein Passkey bestätigt selbst wichtige Schritte, darum bestätigst du ihn beim Hinzufügen wie die E-Mail-Änderung – mit dem Passwort oder einem vorhandenen Passkey. Das gilt auch, wenn die App einen Passkey anlegt. {since=0.15.0}
 - Ein Passkey lässt sich in den Einstellungen jederzeit wieder entfernen.
 - In der Desktop-App öffnen **Mit Passkey anmelden** und **Mit SSO anmelden** die Anmeldung im Standardbrowser und geben sie danach an die App zurück ([Desktop-Apps](/operations#desktop-apps)).
 
@@ -62,12 +63,13 @@ Bei der Anmeldung fragt Flowplan nach dem Passwort nach dem Code aus der App (od
 - Zu viele falsche Codes sperren für 15 Minuten.
 - **Passkeys** reichen allein: Wer sich mit einem Passkey anmeldet, braucht keinen Code – auch wenn die App eingeschaltet ist. Wer zusätzlich einen Code möchte, schaltet unter **Einstellungen → Konto & Sicherheit → Zwei-Faktor-Anmeldung → Verwalten** die Option **Auch nach dem Passkey einen Code verlangen** ein. Ausschalten verlangt das Passwort oder einen aktuellen Code.
 - **SSO-Konten** regeln den zweiten Faktor beim Anbieter; **API-Tokens** sind nicht betroffen.
+- **Einrichten** bestätigst du zuerst wie die E-Mail-Änderung – mit dem Passwort oder einem Passkey. {since=0.15.0}
 - **Ausschalten** und **neue Wiederherstellungscodes** verlangen das Passwort oder einen aktuellen Code.
 - Auch nach **Passwort vergessen** bleibt der zweite Schritt bestehen.
 - Telefon verloren und keine Codes mehr? Die Administration kann die Zwei-Faktor-Anmeldung zurücksetzen ([Einstellungen → Instanz → Benutzer](/user-management#benutzer)).
 
 > [!ADMIN]
-> Admins können die Zwei-Faktor-Anmeldung für alle lokalen Konten oder nur für Admins verlangen ([Einstellungen → Instanz → Anmeldung & SSO](/user-management#anmeldung-sso)). Konten ohne App und ohne Passkey richten dann direkt nach der Anmeldung einen zweiten Faktor ein, bevor sie Flowplan nutzen; Konten mit Passkey, aber ohne App melden sich mit dem Passkey an.
+> Admins können die Zwei-Faktor-Anmeldung für alle lokalen Konten oder nur für Admins verlangen ([Einstellungen → Instanz → Anmeldung & SSO](/user-management#anmeldung-sso)). Konten ohne App und ohne Passkey richten dann direkt nach der Anmeldung einen zweiten Faktor ein, bevor sie Flowplan nutzen – die frische Anmeldung genügt dabei als Bestätigung, nach mehr als zehn Minuten fragt Flowplan nach dem Passwort {since=0.15.0}; Konten mit Passkey, aber ohne App melden sich mit dem Passkey an.
 
 > [!IMPORTANT]
 > Die Schlüssel der Apps werden verschlüsselt gespeichert – mit `FLOWPLAN_ENCRYPTION_KEY`, sonst `FLOWPLAN_SECRETS_KEY`, sonst mit der automatisch angelegten Datei `secrets.key` im Datenordner ([Konfiguration](/configuration-storage#gespeicherte-geheimnisse)). Diese Datei oder den Schlüssel unbedingt mitsichern: Die Instanzsicherung enthält sie bewusst nicht. Ohne sie funktionieren nach einer Wiederherstellung nur noch die Wiederherstellungscodes.

@@ -14,11 +14,11 @@ import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/brow
 import { useT } from "./i18n";
 import { CONTROL, SaveState, SettingRow, StatusBadge, useSaveState } from "./settings-ui";
 import { PasswordInput } from "./password-input";
-import { StepUpDialog, post as postStep } from "./sign-in-methods";
+import { StepUpDialog, post as postStep, type Confirm } from "./sign-in-methods";
 import type { StepUpMethods } from "@/lib/step-up";
 
 type Passkey = { id: string; name: string; created_at: number; last_used_at: number | null };
-async function post<T = { ok: true; passkeys: Passkey[] }>(path: string, body?: unknown): Promise<T> {
+async function post<T = { ok: true; passkeys: Passkey[]; confirm?: StepUpMethods }>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/auth/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -180,6 +180,14 @@ export function PasskeysRow() {
   const stopWaiting = useRef(false);
   const [note, setNote] = useState<{ text: string; error?: boolean }>({ text: "" }),
     [busy, setBusy] = useState("");
+  // Adding a passkey is confirmed like the other sensitive steps
+  // (lib/step-up.ts): what the account confirms with, and the open dialog.
+  const [methods, setMethods] = useState<StepUpMethods | null>(null),
+    [confirming, setConfirming] = useState<((confirm: Confirm) => Promise<string>) | null>(null);
+  const listed = (r: { passkeys: Passkey[]; confirm?: StepUpMethods }) => {
+    setPasskeys(r.passkeys);
+    if (r.confirm) setMethods(r.confirm);
+  };
   useEffect(() => {
     setSupported(browserSupportsWebAuthn());
     setInBrowser(desktopPasskeysInBrowser());
@@ -187,7 +195,7 @@ export function PasskeysRow() {
     setInWindow(desktopPasskeysInWindow());
     setInApp(appAddsPasskey(nativeApp()) ? "sheet" : appPasskeysInBrowser());
     post("passkeys")
-      .then((r) => setPasskeys(r.passkeys))
+      .then(listed)
       .catch(() => setPasskeys([]));
   }, []);
   const run = async (key: string, action: () => Promise<string>) => {
@@ -202,64 +210,83 @@ export function PasskeysRow() {
     }
   };
   const date = (ms: number) => new Date(ms).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short", year: "numeric" });
-  const add = () =>
-    run("passkey", async () => {
-      const options = await post<Parameters<typeof startRegistration>[0]["optionsJSON"]>("passkey-register-options");
-      let response;
-      try {
-        response = await startRegistration({ optionsJSON: options });
-      } catch {
-        throw new Error(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
-      }
-      const result = await post("passkey-register", { response, name: passkeyName(navigator.userAgent, navigator.maxTouchPoints) });
-      setPasskeys(result.passkeys);
-      return t("Passkey angelegt", "Passkey added");
+  // start: the confirmed request (in the dialog, which shows its errors);
+  // finish: the rest. Right after a sign-in that is enough on its own
+  // (recentOk), there is nothing to ask.
+  const confirmed = <T,>(start: (confirm: Confirm) => Promise<T>, finish: (started: T) => Promise<string>) => {
+    if (!methods || methods.recentOk) return run("passkey", async () => await finish(await start({})));
+    setNote({ text: "" });
+    setConfirming(() => async (confirm: Confirm) => {
+      const started = await start(confirm);
+      void run("passkey", async () => await finish(started));
+      return t("Bestätigt", "Confirmed");
     });
+  };
+  const add = () =>
+    confirmed(
+      async (confirm) => await post<Parameters<typeof startRegistration>[0]["optionsJSON"]>("passkey-register-options", { confirm }),
+      async (options) => {
+        let response;
+        try {
+          response = await startRegistration({ optionsJSON: options });
+        } catch {
+          throw new Error(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
+        }
+        const result = await post("passkey-register", { response, name: passkeyName(navigator.userAgent, navigator.maxTouchPoints) });
+        listed(result);
+        return t("Passkey angelegt", "Passkey added");
+      },
+    );
   // In the app: a one-time link for the system's sign-in sheet, which the
   // app opens; its answer comes as the event "flowplan:passkey".
   const addInApp = () =>
-    run("passkey", async () => {
-      const { url } = await post<{ url: string }>("passkey-app-link");
-      const status = await waitForAppPasskey(window, () => nativeApp()?.addPasskey?.(url), APP_PASSKEY_WAIT_MS);
-      // Whatever the answer, the list shows what is there now.
-      await post("passkeys")
-        .then((r) => setPasskeys(r.passkeys))
-        .catch(() => {});
-      if (status === "added") return t("Passkey angelegt", "Passkey added");
-      if (status === "failed") throw new Error(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
-      return "";
-    });
+    confirmed(
+      async (confirm) => await post<{ url: string }>("passkey-app-link", { confirm }),
+      async ({ url }) => {
+        const status = await waitForAppPasskey(window, () => nativeApp()?.addPasskey?.(url), APP_PASSKEY_WAIT_MS);
+        // Whatever the answer, the list shows what is there now.
+        await post("passkeys")
+          .then(listed)
+          .catch(() => {});
+        if (status === "added") return t("Passkey angelegt", "Passkey added");
+        if (status === "failed") throw new Error(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
+        return "";
+      },
+    );
   // The desktop app: the link opens in the default browser; this window asks
   // the instance until the new passkey is there.
-  const addInBrowser = () =>
-    run("passkey", async () => {
-      setChoosing(false);
-      const known = new Set((passkeys ?? []).map((p) => p.id));
-      const { url } = await post<{ url: string }>("passkey-app-link");
-      const opened = await Promise.resolve(desktopApp()?.addPasskeyInBrowser?.(url)).catch(() => false);
-      if (opened !== true) throw new Error(t("Der Browser ließ sich nicht öffnen.", "The browser could not be opened."));
-      const token = new URL(url).searchParams.get("token");
-      stopWaiting.current = false;
-      setWaitingBrowser(true);
-      try {
-        const result = await waitForDesktopPasskey(
-          () =>
-            post<DesktopPasskeyPoll & { passkeys: Passkey[] }>("passkey-app-status", { token }).then((r) => {
-              setPasskeys(r.passkeys);
-              return r;
-            }),
-          known,
-          { cancelled: () => stopWaiting.current },
-        );
-        return result === "added" ? t("Passkey angelegt", "Passkey added") : "";
-      } finally {
-        setWaitingBrowser(false);
-      }
-    });
+  const addInBrowser = () => {
+    setChoosing(false);
+    const known = new Set((passkeys ?? []).map((p) => p.id));
+    return confirmed(
+      async (confirm) => await post<{ url: string }>("passkey-app-link", { confirm }),
+      async ({ url }) => {
+        const opened = await Promise.resolve(desktopApp()?.addPasskeyInBrowser?.(url)).catch(() => false);
+        if (opened !== true) throw new Error(t("Der Browser ließ sich nicht öffnen.", "The browser could not be opened."));
+        const token = new URL(url).searchParams.get("token");
+        stopWaiting.current = false;
+        setWaitingBrowser(true);
+        try {
+          const result = await waitForDesktopPasskey(
+            () =>
+              post<DesktopPasskeyPoll & { passkeys: Passkey[] }>("passkey-app-status", { token }).then((r) => {
+                setPasskeys(r.passkeys);
+                return r;
+              }),
+            known,
+            { cancelled: () => stopWaiting.current },
+          );
+          return result === "added" ? t("Passkey angelegt", "Passkey added") : "";
+        } finally {
+          setWaitingBrowser(false);
+        }
+      },
+    );
+  };
   const remove = (passkey: Passkey) =>
     run(`delete-${passkey.id}`, async () => {
       const result = await post("passkey-delete", { id: passkey.id });
-      setPasskeys(result.passkeys);
+      listed(result);
       return t("Passkey entfernt", "Passkey removed");
     });
   const count = passkeys?.length ?? 0;
@@ -345,6 +372,22 @@ export function PasskeysRow() {
           </button>
         )}
       </SettingRow>
+      {confirming && methods && (
+        <StepUpDialog
+          pending={{
+            title: t("Passkey hinzufügen", "Add a passkey"),
+            text: t(
+              "Ein Passkey meldet dich an und bestätigt Änderungen an deinem Konto. Darum bestätigst du zuerst, dass du es bist.",
+              "A passkey signs you in and confirms changes to your account. So you first confirm that it is you.",
+            ),
+            button: t("Weiter", "Continue"),
+            run: confirming,
+          }}
+          methods={methods}
+          onClose={() => setConfirming(null)}
+          onDone={() => setConfirming(null)}
+        />
+      )}
       {desktopLink && inWindow && choosing && (
         <div id="passkey-choice" className="setting-row wide account-form" role="group" aria-label={t("Wo soll der Passkey liegen?", "Where should the passkey live?")}>
           <div className="account-form-actions">
