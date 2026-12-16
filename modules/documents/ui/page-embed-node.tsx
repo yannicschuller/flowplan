@@ -7,6 +7,7 @@
 // paragraph – typed (on the closing "]]") or pasted – becomes an embed of
 // the document of that title, when there is one.
 import type { EmbedPage } from "@/modules/documents/ui/embed-page";
+import type { EmbedSection } from "@/modules/documents/ui/page-embed-view";
 export type { EmbedPage } from "@/modules/documents/ui/embed-page";
 import { useEffectEvent, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -49,25 +50,26 @@ function EmbedNodeView({ node, editor, getPos, extension }: NodeViewProps) {
     if (next.pageId === at.attrs.pageId && next.sectionId === at.attrs.sectionId && next.heading === at.attrs.heading) return;
     editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, next));
   };
-  // The section found for a block without one; while the editor is read-only
-  // it waits for the editor to turn editable (for the same page).
-  const unsaved = useRef<{ pageId: string; blockId: string } | null>(null);
-  const keepSection = (blockId: string) => {
+  // The section found for a block without one, kept only while the block
+  // still asks for the same page and heading; while the editor is read-only
+  // it waits for the editor to turn editable.
+  const unsaved = useRef<EmbedSection | null>(null);
+  const keepSection = (found: EmbedSection) => {
     const pos = getPos();
     const at = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+    if (pos === undefined || at?.type.name !== "pageEmbed") return;
+    if (String(at.attrs.pageId || "") !== found.pageId || String(at.attrs.heading || "") !== found.heading) return;
     unsaved.current = null;
-    if (pos === undefined || at?.type.name !== "pageEmbed" || at.attrs.sectionId || !blockId) return;
+    if (at.attrs.sectionId || !found.blockId) return;
     if (!editor.isEditable) {
-      unsaved.current = { pageId: String(at.attrs.pageId || ""), blockId };
+      unsaved.current = found;
       return;
     }
-    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, sectionId: blockId }));
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, sectionId: found.blockId }));
   };
   const keepUnsaved = useEffectEvent((editable: boolean) => {
     const waiting = unsaved.current;
-    const pos = getPos();
-    if (!editable || !waiting || pos === undefined || String(editor.state.doc.nodeAt(pos)?.attrs.pageId || "") !== waiting.pageId) return;
-    keepSection(waiting.blockId);
+    if (editable && waiting) keepSection(waiting);
   });
   useSubscription(() => onEditableChange(editor, keepUnsaved), [editor]);
   return (

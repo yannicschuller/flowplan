@@ -88982,7 +88982,7 @@
       "to": [
         "modules/documents/ui/page-embed-view.tsx"
       ],
-      "note": "The section found by its heading is kept where a result arrives (useAbortableTask onSuccess, reload) through the new onSection prop, not by an effect calling onChange (anti-slop/no-removable-effect); load returns the current result. A stale result no longer writes its section after the picker chose another page."
+      "note": "The section found by its heading is kept where a result arrives (useAbortableTask onSuccess, reload) through the new onSection prop, not by an effect calling onChange (anti-slop/no-removable-effect); load returns the current result with the page, block and heading it asked for (EmbedSection to onSection). A stale result no longer writes its section after the picker or a collaborator chose another page or heading."
     },
     {
       "from": "modules/documents/ui/page-embed-node.tsx",
@@ -88992,7 +88992,7 @@
       "to": [
         "modules/documents/ui/page-embed-node.tsx"
       ],
-      "note": "EmbedNodeView takes PageEmbedView's onSection: it writes the found section id while the node has none, and while the editor is read-only keeps it until onEditableChange reports editable (same page), as the removed effect in PageEmbedView did on the edit toggle."
+      "note": "EmbedNodeView takes PageEmbedView's onSection: it writes the found section id while the node has none, and while the editor is read-only keeps it until onEditableChange reports editable, as the removed effect in PageEmbedView did on the edit toggle. A found section is kept only while the node still asks for the page and heading it was found for."
     },
     {
       "from": "modules/editor-kit/ui/marketplace.tsx",

@@ -4,8 +4,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
 // An embed by heading (#809) keeps the block id of the section it found,
-// once the editor is editable; another page chosen keeps no section of the
-// old one (modules/documents/ui/page-embed-node.tsx, keepSection).
+// once the editor is editable; another page or heading chosen keeps no
+// section of the old one (modules/documents/ui/page-embed-node.tsx, keepSection).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function setup(page: Page) {
@@ -39,8 +39,8 @@ async function prepare(page: Page, mark: string) {
     const dom: (HTMLElement & { editor?: Editor }) | null = document.querySelector(".page-layout .ProseMirror");
     if (!dom?.editor) throw new Error("Missing ProseMirror editor");
     dom.editor.commands.insertContentAt(dom.editor.state.doc.content.size, content);
-  }, `<h2>Einrichtung</h2><p>Schritt eins ${mark}</p>`);
-  await expect.poll(() => storedHtml(page, source), { timeout: 20_000 }).toMatch(/<h2 data-block-id="[^"]+">Einrichtung<\/h2>/);
+  }, `<h2>Einrichtung</h2><p>Schritt eins ${mark}</p><h2>Betrieb</h2><p>Schritt zwei ${mark}</p>`);
+  await expect.poll(() => storedHtml(page, source), { timeout: 20_000 }).toMatch(/<h2 data-block-id="[^"]+">Einrichtung<\/h2>[\s\S]*<h2 data-block-id="[^"]+">Betrieb<\/h2>/);
   const host = await create(`Gastgeber ${mark}`);
   await openEditor(page, host);
   return { other, source, host };
@@ -102,4 +102,54 @@ test("another page chosen for the embed keeps no section of the old one", async 
   await expect.poll(() => storedHtml(page, host), { timeout: 20_000 }).toContain(`data-page-embed="/#page=${other}"`);
   await page.waitForTimeout(3000);
   expect(await storedHtml(page, host)).not.toMatch(keptSection);
+});
+
+test("another heading chosen while read-only keeps no section of the old heading", async ({ page }, info) => {
+  const mark = `SectionHeading${info.project.name}${Date.now()}`;
+  const { source, host } = await prepare(page, mark);
+  const second = /<h2 data-block-id="([^"]+)">Betrieb<\/h2>/.exec(await storedHtml(page, source))?.[1];
+  if (!second) throw new Error("Missing the second heading's block id");
+  await insertEmbed(page, source, false);
+  await expect(page.locator(".page-embed .page-embed-body")).toContainText(`Schritt eins ${mark}`, { timeout: 20_000 });
+  // The answer for the new heading waits until the editor is editable.
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = false;
+  await page.route(
+    (url) => url.pathname === "/api/page-embed" && url.searchParams.get("heading") === "Betrieb",
+    async (route) => {
+      held = true;
+      await released;
+      await route.continue();
+    },
+  );
+  await page.evaluate(() => {
+    const dom: (HTMLElement & { editor?: Editor }) | null = document.querySelector(".page-layout .ProseMirror");
+    const editor = dom?.editor;
+    if (!editor) throw new Error("Missing ProseMirror editor");
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name !== "pageEmbed") return true;
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, heading: "Betrieb" }));
+      return false;
+    });
+  });
+  await expect.poll(() => held, { timeout: 20_000 }).toBe(true);
+  const sectionAfterEditable = await page.evaluate(() => {
+    const dom: (HTMLElement & { editor?: Editor }) | null = document.querySelector(".page-layout .ProseMirror");
+    const editor = dom?.editor;
+    if (!editor) throw new Error("Missing ProseMirror editor");
+    editor.setEditable(true);
+    let section = "";
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "pageEmbed") section = String(node.attrs.sectionId || "");
+      return node.type.name !== "pageEmbed";
+    });
+    return section;
+  });
+  expect(sectionAfterEditable).toBe("");
+  release();
+  await expect(page.locator(".page-embed .page-embed-body")).toContainText(`Schritt zwei ${mark}`, { timeout: 20_000 });
+  await expect.poll(() => storedHtml(page, host), { timeout: 20_000 }).toContain(`data-embed-block="${second}"`);
 });
