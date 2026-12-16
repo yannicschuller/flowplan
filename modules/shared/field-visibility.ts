@@ -105,21 +105,25 @@ export function canWriteField(viewer: FieldViewer, field: Field, readable: Set<s
 }
 
 type Cells = Record<string, unknown>;
-export function stripCells<T extends Cells>(cells: T, hidden: Set<string>): Partial<T>;
-export function stripCells(cells: string, hidden: Set<string>): string;
-export function stripCells(cells: string | Cells, hidden: Set<string>): string | Cells;
-export function stripCells<T>(cells: T, hidden: Set<string>): T | Cells | string;
-export function stripCells<T>(cells: T, hidden: Set<string>) {
-  if (!hidden.size || !cells) return cells;
+// The cells without the hidden ones. With `fields` (the database's current
+// properties), also without cells of no property: the values of a removed
+// property are never read as anyone's (its read rule left with it).
+type KnownFields = readonly { id: string }[];
+export function stripCells<T extends Cells>(cells: T, hidden: Set<string>, fields?: KnownFields): Partial<T>;
+export function stripCells(cells: string, hidden: Set<string>, fields?: KnownFields): string;
+export function stripCells(cells: string | Cells, hidden: Set<string>, fields?: KnownFields): string | Cells;
+export function stripCells<T>(cells: T, hidden: Set<string>, fields?: KnownFields): T | Cells | string;
+export function stripCells<T>(cells: T, hidden: Set<string>, fields?: KnownFields) {
+  if ((!hidden.size && !fields) || !cells) return cells;
+  const known = fields ? new Set(fields.map((f) => f.id)) : null;
+  const strip = (target: Cells) => {
+    for (const key of hidden) delete target[key];
+    if (known) for (const key of Object.keys(target)) if (!known.has(key)) delete target[key];
+    return target;
+  };
   const text = z.string().safeParse(cells);
-  if (text.success) {
-    const parsed = storedObject.parse(JSON.parse(text.data));
-    for (const key of hidden) delete parsed[key];
-    return JSON.stringify(parsed);
-  }
-  const copy = { ...storedObject.parse(cells) };
-  for (const key of hidden) delete copy[key];
-  return copy;
+  if (text.success) return JSON.stringify(strip(storedObject.parse(JSON.parse(text.data))));
+  return strip({ ...storedObject.parse(cells) });
 }
 export function publicHiddenFieldIds(fields: Field[]) {
   return hiddenFieldIds(publicViewer, fields);

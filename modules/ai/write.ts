@@ -52,7 +52,7 @@ const input = z.object({
   // A quick capture (#172): its shorthand (#tag @person !priority dates)
   // stays as typed (modules/ai/prompts.ts CAPTURE_RULES).
   capture: z.boolean().optional(),
-  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
+  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
   // The reader's time zone: which day "An diesem Tag erledigt" covers (#273).
   zone: z.string().max(100).optional(),
 });

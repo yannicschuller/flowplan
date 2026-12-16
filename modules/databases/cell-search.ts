@@ -10,8 +10,9 @@
 //   - cell_search holds, per record, the text of each cell as the search
 //     reads it (lower case; formatted text as plain text; created and
 //     edited, their people and the ticket number from the record's
-//     columns; formulas computed) and the property each belongs to. A cell
-//     of no property is there under its key, as the search reads it too.
+//     columns; formulas computed) and the property each belongs to. Cells
+//     of no property (values of a removed property) are left out, as the
+//     search leaves them out too.
 //     The trigram index finds the records whose text contains the query;
 //     which cells contain it – of the properties the reader may search –
 //     is then checked here. Encrypted databases are never indexed (their
@@ -144,7 +145,6 @@ function rowEntries(row: StoredRow, fields: Field[], keys: FieldKeys): [string, 
   const add = (id: string, text: string) => {
     if (text) out.push([id, text.toLowerCase()]);
   };
-  const byId = new Map(fields.map((f) => [f.id, f]));
   const formulas = fields.some((f) => f.type === "formula" && keys[f.id] !== null);
   const computed = formulas ? computedCells({ ...row, cells }, fields) : null;
   for (const f of fields) {
@@ -157,8 +157,8 @@ function rowEntries(row: StoredRow, fields: Field[], keys: FieldKeys): [string, 
     else text = searchText(Object.hasOwn(cells, f.id) ? cells[f.id] : undefined);
     add(f.id, isFormattedText(f, fields) ? toPlain(text) : text);
   }
-  // Cells of no property, as the search reads them.
-  for (const [key, value] of Object.entries(cells)) if (!byId.has(key) && key) add(key, cellText(value));
+  // Cells of no property (a removed property's values) are not searched:
+  // their read rule left with the property.
   return out;
 }
 
@@ -368,11 +368,11 @@ export async function searchCells(
   if (scope && !searched.length) return { ids, computed: [] };
   const keys = fieldKeys(fields);
   // Entries that count: the searched properties whose text is kept as it
-  // reads for this caller, and (searching everything) cells of no property.
+  // reads for this caller – never cells of no property (entries from
+  // before they were left out, rowEntries()).
   const kept = new Set(searched.filter((f) => keys[f.id] !== null && keys[f.id] === stored[f.id]).map((f) => f.id));
   const computed = searched.filter((f) => !kept.has(f.id));
-  const callers = new Set(fields.map((f) => f.id));
-  const counts = (fieldId: string) => kept.has(fieldId) || (!scope && !Object.hasOwn(stored, fieldId) && !callers.has(fieldId) && !hidden.has(fieldId));
+  const counts = (fieldId: string) => kept.has(fieldId);
   for (const hit of await matchingEntries(page.id, q)) {
     let names: string[];
     try {

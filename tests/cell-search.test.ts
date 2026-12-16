@@ -224,9 +224,10 @@ test("the index follows new, changed and deleted records, properties and texts",
   ]);
   assert.deepEqual(await count("3000"), []);
   assert.deepEqual(await count("21000"), [c]);
-  // A removed property: its cells are cells of no property (as queryRows reads them).
+  // A removed property: its cells (left by an earlier version; database.update
+  // drops them now) are cells of no property, never searched (nor by queryRows).
   await schema([{ id: "title", name: "Name", type: "text" }, { id: "n", name: "Zahl", type: "number" }]);
-  assert.deepEqual(await count("qx-7"), [a]);
+  assert.deepEqual(await count("qx-7"), []);
   assert.deepEqual(await count("21000"), []);
   // The ticket prefix.
   await schema([{ id: "title", name: "Name", type: "text" }, { id: "nr", name: "Nr", type: "id", prefix: "KD" }]);

@@ -9,10 +9,10 @@
 // preamble ("Hier ist …").
 import type { AiRunInput, PromptLink } from "./ai-run-types";
 
-export type AiLocale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "ja";
+export type AiLocale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "ja";
 // Languages the answers are written in (a superset of the interface's: any
 // WRITE_LANGUAGES entry may be the language of the text being worked on).
-export type TextLanguage = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "ja";
+export type TextLanguage = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "ja";
 
 // i18n-table: 2 4 – [id, German, English, German hint, English hint]
 export const WRITE_ACTIONS = [
@@ -70,14 +70,15 @@ export const languageName = (code: string) => WRITE_LANGUAGES.find((l) => l[0] =
 const STOPWORDS = {
   pl: new Set("i oraz ale jest nie to na w z do się dla jako przez lub czy że jak ten ta te być są mam mamy można trzeba twoje twoja który która tego więc oraz".split(" ")),
   pt: new Set("o a os as um uma uns umas de do da dos das em no na nos nas por para com sem que não se é são foi foram ser está estão como mais mas ou também já muito este esta isto esse essa isso aqui onde quando porque qual quais".split(" ")),
+  es: new Set("el la los las un una unos unas y es son en con del al lo pero más muy esto ese esa eso también ya están fue fueron hay cuando donde porque cuál nosotros usted ustedes ellos su sus todo todos todavía hasta desde entre sobre".split(" ")),
   de: new Set("der die das und ist nicht ein eine einen mit für auf ich wir sie es zu den dem des von im sich auch wird werden sind bei oder aber wie noch nach über wenn dass kann man".split(" ")),
   en: new Set("the and is are not a an with for on i we you it to of in this that be will can or but as at by from have has was were if what which our your there".split(" ")),
   fr: new Set("le la les et est pas un une des du de avec pour sur je nous vous il elle ce cette qui que dans au aux sont être ou mais comme par plus se".split(" ")),
-} satisfies Record<"de" | "en" | "fr" | "pl" | "pt", Set<string>>;
+} satisfies Record<"de" | "en" | "fr" | "pl" | "pt" | "es", Set<string>>;
 // Characters only Chinese writes: simplified forms whose Japanese form
 // differs (们, 说 for 説, 发 for 発 …), traditional 們 這, and particles (吗 呢 吧).
 const CHINESE_ONLY = /[们們这這说个么麼发请读关应该样东车见实现进过开对头为时题问还吗呢吧嗎馈欢]/gu;
-// "de", "en", "fr", "ja", "zh" or "ru" when the text clearly is in that language, else
+// "de", "en", "fr", "pl", "pt", "es", "ja", "zh" or "ru" when the text clearly is in that language, else
 // null (too short, mixed or another language: the model then keeps the text's
 // language by itself). With the Japanese interface (locale "ja") kanji
 // without kana stay ambiguous: a Japanese headline has none either.
@@ -100,14 +101,15 @@ export function guessLanguage(text: string, locale?: string): TextLanguage | nul
   // Mostly Cyrillic and none of the letters only Ukrainian has (і ї є ґ).
   const cyrillic = (text.match(/[\u0400-\u04ff]/g) || []).length;
   if (cyrillic >= 10 && cyrillic / letters > 0.5) return /[іїєґ]/i.test(text) ? null : "ru";
-  const score = { de: 0, en: 0, fr: 0, pl: 0, pt: 0 };
+  const score = { de: 0, en: 0, fr: 0, pl: 0, pt: 0, es: 0 };
   for (const word of words.slice(0, 600))
-    for (const lang of ["de", "en", "fr", "pl", "pt"] as const) if (STOPWORDS[lang].has(word)) score[lang]++;
+    for (const lang of ["de", "en", "fr", "pl", "pt", "es"] as const) if (STOPWORDS[lang].has(word)) score[lang]++;
   score.de += Math.min(3, (text.match(/[äöüß]/gi) || []).length);
   score.fr += Math.min(3, (text.match(/[éèêàçù]/gi) || []).length);
   score.pl += Math.min(3, (text.match(/[ąćęłńóśźż]/gi) || []).length);
   score.pt += Math.min(3, (text.match(/[ãõáíóôú]/gi) || []).length);
-  const languages = ["de", "en", "fr", "pl", "pt"] as const;
+  score.es += Math.min(3, (text.match(/[ñ¿¡áíóú]/gi) || []).length);
+  const languages = ["de", "en", "fr", "pl", "pt", "es"] as const;
   const ranked = languages.map((language) => [language, score[language]] as const).sort((a, b) => b[1] - a[1]);
   const [best, second] = ranked;
   if (best[1] < 2 || best[1] < second[1] * 1.5 + 1) return null;
@@ -119,6 +121,7 @@ export function defaultTranslateTarget(text: string, locale: AiLocale): WriteLan
   const lang = guessLanguage(text, locale) || locale;
   if (locale === "pl") return lang === "pl" ? "en" : "pl";
   if (locale === "pt") return lang === "pt" ? "en" : "pt";
+  if (locale === "es") return lang === "es" ? "en" : "es";
   return lang === "de" ? "en" : "de";
 }
 
@@ -305,6 +308,7 @@ export const SUMMARY_HEADINGS = {
   fr: { summary: "Résumé", points: "Points clés", tasks: "Tâches ouvertes", none: "Aucune" },
   zh: { summary: "总结", points: "要点", tasks: "待办事项", none: "无" },
   ru: { summary: "Краткое содержание", points: "Ключевые моменты", tasks: "Открытые задачи", none: "Нет" },
+  es: { summary: "Resumen", points: "Puntos clave", tasks: "Tareas pendientes", none: "Ninguna" },
   ja: { summary: "要約", points: "要点", tasks: "未完了のタスク", none: "なし" },
 } satisfies Record<TextLanguage, { summary: string; points: string; tasks: string; none: string }>;
 
@@ -392,6 +396,7 @@ export const JOURNAL_SUMMARY_HEADINGS = {
   fr: { highlights: "Points forts et réussites", overview: "Aperçu chronologique", open: "Points ouverts et suites à donner", none: "Aucun" },
   zh: { highlights: "亮点与成就", overview: "时间线概览", open: "待办与后续", none: "无" },
   ru: { highlights: "Главное и достижения", overview: "Хронологический обзор", open: "Открытые вопросы и дальнейшие шаги", none: "Нет" },
+  es: { highlights: "Momentos destacados y logros", overview: "Resumen cronológico", open: "Puntos abiertos y próximos pasos", none: "Ninguno" },
   ja: { highlights: "ハイライトと成果", overview: "時系列の概要", open: "未完了の項目と次のステップ", none: "なし" },
 } satisfies Record<TextLanguage, { highlights: string; overview: string; open: string; none: string }>;
 

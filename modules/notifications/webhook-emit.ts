@@ -13,6 +13,7 @@
 // the database (the worker sends them) and skips the workflow mention.
 import { z } from "zod";
 import { publicHiddenFieldIds, stripCells } from "@/modules/shared/field-visibility";
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { metadataOnly } from "@/modules/workspaces/encrypted-space";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { id, one } from "@/modules/platform/db";
@@ -176,17 +177,19 @@ export async function emitWebhook(
   // Pages of end-to-end encrypted spaces: ids only, never content.
   data = await metadataOnly(data);
   // Receivers are outside: properties with a read rule are never sent
-  // (modules/record-access/field-access.ts).
+  // (modules/record-access/field-access.ts), nor cells of no property (a removed property's
+  // values).
   if (data.pageId && (data.cells || data.changed) && hooks.length) {
-    const hidden = publicHiddenFieldIds(
+    const fields = storedFieldsSchema.parse(
       JSON.parse(
         String((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, data.pageId)).limit(1))[0]?.fields || "[]"),
       ),
     );
-    if (hidden.size)
+    const hidden = publicHiddenFieldIds(fields);
+    if (hidden.size || data.cells)
       data = {
         ...data,
-        ...(!!data.cells && { cells: stripCells(data.cells, hidden) }),
+        ...(!!data.cells && { cells: stripCells(data.cells, hidden, fields) }),
         ...(Array.isArray(data.changed) && { changed: data.changed.filter((key) => !hidden.has(key)) }),
       };
   }

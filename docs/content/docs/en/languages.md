@@ -1,11 +1,11 @@
 ---
-keywords: language, translation, German, English, French, Chinese, Russian, Polish, Portuguese, Traditional Chinese, 繁體中文, zh-Hant, Taiwan, Hong Kong, help translate, translate.flowplan.org, community, time format, 24-hour clock, 12-hour clock, AM/PM
+keywords: language, translation, German, English, French, Chinese, Russian, Polish, Portuguese, Spanish, Español, Traditional Chinese, 繁體中文, zh-Hant, Taiwan, Hong Kong, help translate, translate.flowplan.org, community, time format, 24-hour clock, 12-hour clock, AM/PM
 new: help-translate 2026-11-17
 ---
 
 # Languages and translations
 
-Flowplan is available in {{facts.languages|word}} languages: **German, English, French, Polish** (Polski), **European Portuguese** (Português), **Simplified Chinese** (简体中文), **Russian** (Русский) **and Traditional Chinese** (繁體中文, [translation in progress](#traditional-chinese)). English also comes as **English (US)**: the same texts, but dates with the month first and weeks starting on Sunday. Further languages can be added without changing the app's code – with any translation tool that understands JSON files.
+Flowplan is available in {{facts.languages|word}} languages: **German, English, Spanish** (Español), **French, Polish** (Polski), **European Portuguese** (Português), **Simplified Chinese** (简体中文), **Russian** (Русский) **and Traditional Chinese** (繁體中文, [translation in progress](#traditional-chinese)). English also comes as **English (US)**: the same texts, but dates with the month first and weeks starting on Sunday. Further languages can be added without changing the app's code – with any translation tool that understands JSON files.
 
 > [!TIP]
 > Help bring Flowplan to your language: at [translate.flowplan.org](https://translate.flowplan.org) you translate right in the browser, signed in with GitHub – [here’s how](#help-translate).
@@ -16,7 +16,9 @@ Flowplan follows your browser's language; languages Flowplan does not know show 
 
 Chinese browsers set to Taiwan, Hong Kong or Macau (`zh-TW`, `zh-HK`, `zh-MO`) or to Traditional script (`zh-Hant`) get Simplified Chinese while the [Traditional Chinese translation](#traditional-chinese) is in progress – until then you pick Traditional Chinese (with dates and numbers in `zh-Hant-TW`) yourself in the language menu. Once it is done, these browsers get it automatically. Other Chinese browsers (`zh`, `zh-CN`, `zh-SG`, `zh-Hans`) get Simplified Chinese. {since=0.14.2}
 
-Dates, times and numbers follow the language (French: `fr-FR`, e.g. “15 oct. 2026” and “2 400,5”; Chinese: `zh-CN`, e.g. “2026年10月15日”; Russian: `ru-RU`, e.g. “15 окт. 2026 г.” and “2 400,5”; Polish: `pl-PL`; Portuguese: `pt-PT`). Calculations in notes use the decimal comma in French, Polish, Portuguese and Russian as well. Calendars start the week on Sunday in English (US) and on Monday in every other language – unless the view sets its own week start.
+Spanish (Español) is a neutral Spanish for Spain and Latin America, using “tú”. Every Spanish browser gets it, whatever its region (`es`, `es-ES`, `es-MX`, `es-419` …). {since=0.15.0}
+
+Dates, times and numbers follow the language (French: `fr-FR`, e.g. “15 oct. 2026” and “2 400,5”; Chinese: `zh-CN`, e.g. “2026年10月15日”; Russian: `ru-RU`, e.g. “15 окт. 2026 г.” and “2 400,5”; Polish: `pl-PL`; Portuguese: `pt-PT`; Spanish: `es-ES`, e.g. “15 oct 2026” and “2400,5” {since=0.15.0}). Calculations in notes use the decimal comma in French, Polish, Portuguese, Russian and Spanish as well. Calendars start the week on Sunday in English (US) and on Monday in every other language – unless the view sets its own week start.
 
 ### Time format: 24 or 12 hours {since=0.14.0}
 

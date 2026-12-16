@@ -41,7 +41,7 @@ test("US English: chosen for US browsers, English texts with US dates and Sunday
   assert.equal(short("en-US"), "11/6/2026");
   assert.equal(short("en"), "06/11/2026");
   assert.equal(weekStart("en-US"), "sunday");
-  for (const locale of ["de", "en", "fr", "zh", "ru"] as const) assert.equal(weekStart(locale), "monday", locale);
+  for (const locale of ["de", "en", "fr", "zh", "ru", "es"] as const) assert.equal(weekStart(locale), "monday", locale);
 });
 
 test("server messages have an English version, with values kept", async () => {
@@ -169,6 +169,28 @@ test("Russian is not offered but keeps its catalogue, ru-RU dates and the Englis
   assert.equal(t("Anmelden", "Sign in"), "Войти");
   const { localizedMessage } = await import("../modules/i18n/i18n-errors");
   assert.equal(localizedMessage("Seite nicht gefunden.", "ru"), "Страница не найдена.");
+});
+
+// Spanish (#1244): one neutral Spanish for Spain and Latin America, dates
+// and numbers in es-ES. The fork offers only Japanese and English: Spanish
+// keeps its catalogue (like Russian) and every Spanish browser gets Japanese.
+test("Spanish is not offered but keeps its catalogue, es-ES dates and the English docs", async () => {
+  const { LOCALES, LANGUAGES, docsLanguage, isLocale, decimalComma } = await import("../modules/i18n/i18n");
+  await offeredLocalesOnly(() => {
+    assert.ok(!LOCALES.includes("es") && !isLocale("es"));
+    for (const header of ["es", "es-ES", "es-419", "es-MX", "es-AR,es;q=0.9,en;q=0.8", "es_CO"]) assert.equal(pickLocale(undefined, header), "ja", header);
+    assert.equal(pickLocale(undefined, "it-IT,es-US;q=0.9,en;q=0.5"), "en");
+    assert.equal(pickLocale("es", "de-DE"), "ja");
+  });
+  assert.equal(LANGUAGES.es.name, "Español");
+  assert.equal(localeTag("es"), "es-ES");
+  assert.equal(textLocale("es"), "es");
+  assert.equal(docsLanguage("es"), "en");
+  assert.ok(decimalComma("es"));
+  const { SERVER_CATALOGS, ensureCatalog } = await import("../modules/i18n/i18n-catalogs-server");
+  assert.ok(SERVER_CATALOGS.includes("es"));
+  await ensureCatalog("es");
+  assert.equal(translate("es")("Anmelden", "Sign in"), "Iniciar sesión");
 });
 
 test("catalogues keep the placeholders of their texts (missing translations are only reported)", async () => {

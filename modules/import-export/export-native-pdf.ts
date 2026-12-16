@@ -56,7 +56,7 @@ const cjkFamilies = (locale: string) => (locale === "zh-Hant" ? [...TYPST_CJK].r
 const family = (font: PrintFont, slot: "body" | "heading") => (font === "sans" || (font !== "serif" && slot === "heading") ? TYPST_SANS : TYPST_SERIF);
 const TITLE_SCALE = { small: 0.8, normal: 1, large: 1.25 } as const;
 // Typst knows these languages' hyphenation and quotes.
-const LANGUAGES = new Set(["de", "en", "fr", "pl", "pt", "ru", "zh"]);
+const LANGUAGES = new Set(["de", "en", "fr", "pl", "pt", "ru", "zh", "es"]);
 // Pictures the compiler draws.
 const TYPST_IMAGES = new Set(["png", "jpg", "gif", "webp", "svg"]);
 

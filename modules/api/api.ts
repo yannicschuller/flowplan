@@ -275,6 +275,7 @@ import {
 } from "@/modules/templates/page-templates";
 import { MAX_TEMPLATE_PAYLOAD, spaceRefsMessage } from "@/modules/shared/template-rules";
 import { formSettings, saveFormSubmission } from "@/modules/forms/forms";
+import { dropCells, holdsValues, restoreRemovedValues } from "@/modules/databases/removed-field-values";
 import { formConfigSchema } from "@/modules/database-model/form-settings";
 import { cleanFormConfigTexts } from "@/modules/forms/form-text";
 import {
@@ -3128,7 +3129,7 @@ async function runCommand(
         break;
       }
       case "database.update": {
-        await autoDatabaseSnapshot(user, await write());
+        const versionKept = await autoDatabaseSnapshot(user, await write());
         const d = await database(pid());
         if (b.version !== d.version)
           throw new HttpError(
@@ -3190,6 +3191,11 @@ async function runCommand(
           deletedFields = new Set(
             d.fields.filter((f) => !currentFields.has(f.id)).map((f) => f.id),
           );
+        // A removed property's values leave the records with it (its read
+        // rule goes too, modules/databases/removed-field-values.ts): the database as it
+        // was stays a version first.
+        if (!versionKept && (await holdsValues(pid(), [...deletedFields])))
+          await databaseSnapshot(user, await write());
         // Conditions on properties hidden from this person: the ones a view
         // already had stay (they are its owner's), new ones are left out –
         // the person cannot see what they would select, and every read
@@ -3360,6 +3366,10 @@ async function runCommand(
           .update(databasesTable)
           .set({ fields: JSON.stringify(fields), views: JSON.stringify(views), version: dsql`${databasesTable.version} + 1` })
           .where(eq(databasesTable.page_id, pid()));
+        await dropCells(pid(), (key) => deletedFields.has(key), [...deletedFields]);
+        // "Rückgängig" of a removal (modules/app-shell/undo.ts): the values come back
+        // from the version kept above.
+        if (b.restoreValues === true) await restoreRemovedValues(pid(), d.fields, fields);
         await forgetAiFields(pid(), aiChanges.removed);
         await configureRelation(user, pid(), d.version, b.relation);
         break;

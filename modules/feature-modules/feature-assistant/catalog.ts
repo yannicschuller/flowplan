@@ -41,7 +41,7 @@ import { setupLinkFormat } from "./setup-link";
 //   reasons    the sentences of ./rules.ts REASON_TEXTS ({0}, {1})
 //   setupLink  the setup link's format (#839, ./setup-link.ts): how a
 //              static page builds "#setup?config=v1.…" from a proposal
-// A text is { de, en, fr, pl, pt, zh, ru }; a language without a
+// A text is { de, en, fr, pl, pt, zh, ru, es }; a language without a
 // translation yet carries the English one.
 // A new version number only when a field changes meaning or goes; new
 // fields and blocks keep version 1.
@@ -49,7 +49,7 @@ import { setupLinkFormat } from "./setup-link";
 export const CATALOG_FORMAT = "flowplan-feature-catalog";
 export const CATALOG_VERSION = 1;
 export const CATALOG_SINCE = "0.13.0";
-export const CATALOG_LOCALES = ["de", "en", "fr", "pl", "pt", "zh", "ru"] as const;
+export const CATALOG_LOCALES = ["de", "en", "fr", "pl", "pt", "zh", "ru", "es"] as const;
 type Locale = (typeof CATALOG_LOCALES)[number];
 export type CatalogText = Record<Locale, string>;
 

@@ -8,7 +8,7 @@ import { versionSettings } from "./database-version-settings";
 import type { Identity, Page, Row } from "@/modules/shared/types";
 
 // Automatic database version at the start of an editing session: the first
-// edit after 10 quiet minutes keeps the previous state.
+// edit after 10 quiet minutes keeps the previous state. Whether it kept one.
 export async function autoDatabaseSnapshot(user: Identity, page: Page) {
   const recent = await one(
     `SELECT 1 WHERE EXISTS(SELECT 1 FROM snapshots WHERE page_id=? AND created_at>?)
@@ -19,6 +19,7 @@ export async function autoDatabaseSnapshot(user: Identity, page: Page) {
     page.id, nowText(Date.now() - 600_000),
   );
   if (!recent) await databaseSnapshot(user, page);
+  return !recent;
 }
 export async function databaseSnapshot(user: Identity, page: Page) {
   const json = await databaseVersionJson(page.id);

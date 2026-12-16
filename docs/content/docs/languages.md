@@ -1,11 +1,11 @@
 ---
-keywords: Sprache, Übersetzung, Deutsch, Englisch, Französisch, Chinesisch, Russisch, Polnisch, Portugiesisch, traditionelles Chinesisch, 繁體中文, zh-Hant, Taiwan, Hongkong, übersetzen helfen, translate.flowplan.org, Community, Uhrzeit, 24 Stunden, 12 Stunden, AM/PM
+keywords: Sprache, Übersetzung, Deutsch, Englisch, Französisch, Chinesisch, Russisch, Polnisch, Portugiesisch, Spanisch, Español, traditionelles Chinesisch, 繁體中文, zh-Hant, Taiwan, Hongkong, übersetzen helfen, translate.flowplan.org, Community, Uhrzeit, 24 Stunden, 12 Stunden, AM/PM
 new: beim-uebersetzen-helfen 2026-11-17
 ---
 
 # Sprachen und Übersetzungen
 
-Flowplan gibt es in {{facts.languages|word}} Sprachen: **Deutsch, Englisch, Französisch, Polnisch** (Polski), **europäisches Portugiesisch** (Português), **vereinfachtes Chinesisch** (简体中文), **Russisch** (Русский) **und traditionelles Chinesisch** (繁體中文, [Übersetzung in Arbeit](#traditionelles-chinesisch)). Englisch gibt es zusätzlich als **English (US)**: dieselben Texte, aber Datumsangaben mit dem Monat zuerst und Wochen ab Sonntag. Weitere Sprachen lassen sich ohne Änderungen am Code der App hinzufügen – mit jedem Übersetzungswerkzeug, das JSON-Dateien versteht.
+Flowplan gibt es in {{facts.languages|word}} Sprachen: **Deutsch, Englisch, Spanisch** (Español), **Französisch, Polnisch** (Polski), **europäisches Portugiesisch** (Português), **vereinfachtes Chinesisch** (简体中文), **Russisch** (Русский) **und traditionelles Chinesisch** (繁體中文, [Übersetzung in Arbeit](#traditionelles-chinesisch)). Englisch gibt es zusätzlich als **English (US)**: dieselben Texte, aber Datumsangaben mit dem Monat zuerst und Wochen ab Sonntag. Weitere Sprachen lassen sich ohne Änderungen am Code der App hinzufügen – mit jedem Übersetzungswerkzeug, das JSON-Dateien versteht.
 
 > [!TIP]
 > Hilf mit, Flowplan in deine Sprache zu bringen: Auf [translate.flowplan.org](https://translate.flowplan.org) übersetzt du direkt im Browser, angemeldet mit GitHub – [so geht’s](#beim-uebersetzen-helfen).
@@ -16,7 +16,9 @@ Flowplan folgt der Sprache deines Browsers; Sprachen, die Flowplan nicht kennt, 
 
 Chinesische Browser für Taiwan, Hongkong oder Macau (`zh-TW`, `zh-HK`, `zh-MO`) oder mit Langzeichen (`zh-Hant`) bekommen vereinfachtes Chinesisch, solange die [Übersetzung ins traditionelle Chinesisch](#traditionelles-chinesisch) in Arbeit ist – traditionelles Chinesisch (mit Datum und Zahlen in `zh-Hant-TW`) wählst du bis dahin selbst in der Sprachauswahl. Sobald sie fertig ist, bekommen diese Browser es automatisch. Andere chinesische Browser (`zh`, `zh-CN`, `zh-SG`, `zh-Hans`) bekommen vereinfachtes Chinesisch. {since=0.14.2}
 
-Datum, Uhrzeit und Zahlen folgen der Sprache (Französisch: `fr-FR`, z. B. „15 oct. 2026“ und „2 400,5“; Chinesisch: `zh-CN`, z. B. „2026年10月15日“; Russisch: `ru-RU`, z. B. „15 окт. 2026 г.“ und „2 400,5“; Polnisch: `pl-PL`; Portugiesisch: `pt-PT`). Beim Rechnen in Notizen gilt das Dezimalkomma auch für Französisch, Polnisch, Portugiesisch und Russisch. Kalender beginnen die Woche in English (US) am Sonntag, in allen anderen Sprachen am Montag – sofern die Ansicht keinen eigenen Wochenbeginn hat.
+Spanisch (Español) ist ein neutrales Spanisch für Spanien und Lateinamerika, mit „tú“. Jeder spanische Browser bekommt es, gleich für welche Region (`es`, `es-ES`, `es-MX`, `es-419` …). {since=0.15.0}
+
+Datum, Uhrzeit und Zahlen folgen der Sprache (Französisch: `fr-FR`, z. B. „15 oct. 2026“ und „2 400,5“; Chinesisch: `zh-CN`, z. B. „2026年10月15日“; Russisch: `ru-RU`, z. B. „15 окт. 2026 г.“ und „2 400,5“; Polnisch: `pl-PL`; Portugiesisch: `pt-PT`; Spanisch: `es-ES`, z. B. „15 oct 2026“ und „2400,5“ {since=0.15.0}). Beim Rechnen in Notizen gilt das Dezimalkomma auch für Französisch, Polnisch, Portugiesisch, Russisch und Spanisch. Kalender beginnen die Woche in English (US) am Sonntag, in allen anderen Sprachen am Montag – sofern die Ansicht keinen eigenen Wochenbeginn hat.
 
 ### Uhrzeit: 24 oder 12 Stunden {since=0.14.0}
 

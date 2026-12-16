@@ -12,6 +12,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { database } from "@/modules/databases/database-row";
 import { databaseSnapshot } from "@/modules/databases/database-operations";
+import { holdsValues } from "@/modules/databases/removed-field-values";
 import { readableDatabase } from "@/modules/record-access/visible-fields";
 import { dateFormats, formulaFormats, numberFormats } from "@/modules/database-model/field-format";
 import { LINK_FORMAT, linkIconOffered } from "@/modules/database-model/cell-links";
@@ -387,8 +388,10 @@ export async function deleteProperty(user: Identity, page: Page, key: string) {
   if (db.fields[0]?.id === gone.id) throw new HttpError(400, "Die Titel-Eigenschaft lässt sich nicht löschen.");
   // The database as it was is kept as a version (Versionsverlauf →
   // Wiederherstellen): with the property and its values. In the browser
-  // the same deletion can be undone right after it.
-  await databaseSnapshot(user, page);
+  // the same deletion can be undone right after it. With values,
+  // database.update keeps that version itself before dropping them
+  // (modules/databases/removed-field-values.ts).
+  if (!(await holdsValues(page.id, [gone.id]))) await databaseSnapshot(user, page);
   await save(user, page, db, db.fields.filter((f) => f.id !== gone.id));
   return gone;
 }

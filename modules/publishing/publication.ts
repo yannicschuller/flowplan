@@ -1,6 +1,7 @@
 import { assertMayPublish } from "./public-sharing";
 import { moduleOff } from "@/modules/feature-modules/instance-modules";
 import { publicHiddenFieldIds, stripCells } from "@/modules/record-access/field-access";
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { embedPageId } from "@/modules/document-model/page-embed";
 import { whiteboardSnapshotItems } from "@/modules/whiteboards/whiteboard";
 import { mapLinkPictures, mapPreviewPictures, previewPictures, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
@@ -467,18 +468,20 @@ async function pageShowsFile(page: Page, fileId: string) {
   const iconId = imageFileId(page.icon || "");
   if (iconId) referenced.add(iconId);
   // Files attached to records of a published database are published with
-  // it, except in properties with a read rule (modules/record-access/field-access.ts).
-  const restricted = publicHiddenFieldIds(
+  // it, except in properties with a read rule (modules/record-access/field-access.ts) – and
+  // in cells of no property (a removed property's, whose rule left with it).
+  const dbFields = storedFieldsSchema.parse(
     JSON.parse(
       String((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]"),
     ),
   );
+  const restricted = publicHiddenFieldIds(dbFields);
   const publicRows = and(eq(rowsTable.page_id, page.id), ne(rowsTable.access, "private"));
   for (const row of await orm
     .select({ cells: rowsTable.cells })
     .from(rowsTable)
     .where(and(publicRows, like(rowsTable.cells, `%/api/files/${fileId}%`))))
-    if (stripCells(row.cells, restricted).includes(`"/api/files/${fileId}"`)) referenced.add(fileId);
+    if (stripCells(row.cells, restricted, dbFields).includes(`"/api/files/${fileId}"`)) referenced.add(fileId);
   for (const row of await orm
     .select({ icon: rowsTable.icon, cover: rowsTable.cover })
     .from(rowsTable)
