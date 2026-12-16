@@ -1,4 +1,6 @@
 "use client";
+import { z } from "zod";
+import { elementOf, htmlElementOf } from "@/modules/ui/dom-target";
 import { announcePageSaved } from "@/modules/document-model/page-saved";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
@@ -543,7 +545,7 @@ const editorImage = () => AnnotatedImage.extend({
     const resize = this.options.resize && this.options.resize.enabled ? this.options.resize : false;
     return viewedImageNodeViews(
       imagePlaceholderView(render ? commentMarkedNodeView(render, "img") : null),
-      commentMarkedNodeView(viewedImageNodeView(resize && { directions: resize.directions as never, minWidth: resize.minWidth }, this.options.HTMLAttributes), "img"),
+      commentMarkedNodeView(viewedImageNodeView(resize && { directions: resize.directions, minWidth: resize.minWidth }, this.options.HTMLAttributes), "img"),
     );
   },
 });
@@ -1422,7 +1424,7 @@ function TiptapSession({
       content = [];
     } else if (single && first.type.name === "toggle") {
       title = String(first.attrs.title || "").trim();
-      content = first.content.content as PMNode[];
+      content = [...first.content.content];
     } else title = first.textContent.replace(/\s+/g, " ").trim();
     title = title.slice(0, 200) || t("Unbenannt", "Untitled");
     const created = await api<{ id: string }>("/api/command", {
@@ -1507,7 +1509,7 @@ function TiptapSession({
       if (!response.ok) throw new ApiError("Document authors unavailable", response.status);
       const data = await response.json();
       const names: Record<string, string> = Object.fromEntries(
-        (data.people as { id: string; name: string }[]).map((p) => [p.id, p.name]),
+        (z.array(z.object({ id: z.string(), name: z.string() })).parse(data.people)).map((p) => [p.id, p.name]),
       );
       if (!names[userId]) names[userId] = bindings.names().get(userId) || t("Du", "You");
       if (editor.isDestroyed || run !== latestAuthorLoad.current) return;
@@ -1711,7 +1713,7 @@ function TiptapSession({
   useSubscription(() => {
     if (embedded || rowId) return () => {};
     const toggle = (event: Event) => {
-      if ((event as CustomEvent).detail === pageId) setAuthorsOn((on) => !on);
+      if ((event instanceof CustomEvent ? event.detail : undefined) === pageId) setAuthorsOn((on) => !on);
     };
     window.addEventListener("flowplan:authors", toggle);
     return () => window.removeEventListener("flowplan:authors", toggle);
@@ -2006,8 +2008,8 @@ function TiptapSession({
   }, []);
   // Someone else opened the document: what waits goes out now.
   useSubscription(() => {
-    const joined = (e: Event) => {
-      const { key, open } = (e as CustomEvent<LiveState>).detail;
+    const joined = (e: CustomEvent<LiveState>) => {
+      const { key, open } = e.detail;
       if (key !== liveKey || !open || !saveTimer.current) return;
       clearTimeout(saveTimer.current);
       saveTimer.current = undefined;
@@ -2286,11 +2288,12 @@ function TiptapSession({
       touched.current = true;
     };
     const key = (event: Event) => {
-      const { key: name, ctrlKey, metaKey } = event as KeyboardEvent;
+      if (!(event instanceof KeyboardEvent)) return;
+      const { key: name, ctrlKey, metaKey } = event;
       if (name.length === 1 || ["Enter", "Backspace", "Delete", "Tab"].includes(name) || ctrlKey || metaKey) mark();
     };
     const press = (event: Event) => {
-      if ((event.target as Element | null)?.closest?.("button, input, [role=menuitem], [role=option]")) mark();
+      if (elementOf(event.target)?.closest("button, input, [role=menuitem], [role=option]")) mark();
     };
     const events: [EventTarget, string, EventListener][] = [
       [dom, "keydown", key],
@@ -2388,7 +2391,7 @@ function TiptapSession({
     // Going to the server (#561): a placeholder where the file will go,
     // with the progress and a cancel button; the file lands there even if
     // the caret moved on meanwhile.
-    let request: ReturnType<typeof sendWithProgress<{ url: string; placeholder?: Parameters<typeof primePlaceholder>[1] }>> | null = null;
+    let request: ReturnType<typeof sendWithProgress> | null = null;
     let cancelled = false;
     const slot =
       !queue && editor && !editor.isDestroyed
@@ -2448,7 +2451,7 @@ function TiptapSession({
           onProgress: ({ loaded, total }) => slot?.progress(loaded, total),
           onStatus: (status) => endedSession("/api/upload", status),
         });
-        data = await request.done;
+        data = z.object({ url: z.string(), placeholder: z.object({ w: z.number(), h: z.number(), hash: z.string().optional() }).nullish() }).parse(await request.done);
       }
       if (cancelled) return;
       primePlaceholder(data.url, data.placeholder);
@@ -2465,7 +2468,7 @@ function TiptapSession({
       // Any other file: the block for its kind (modules/files/file-blocks.ts, shared
       // with pages made from a file, #569).
       else if (as === "clip") content = { type: "media", attrs: { src: data.url, kind: "clip", title: file.name } };
-      else content = fileBlock({ url: data.url, name: file.name, type: file.type }) as JSONContent;
+      else content = fileBlock({ url: data.url, name: file.name, type: file.type });
       if (!editor || editor.isDestroyed) return;
       const at = slot ? placeholderPosition(editor.state, slot.id) : null;
       const drop = (tr: Transaction) => (slot && removePlaceholder(tr, slot.id), true);
@@ -3450,7 +3453,7 @@ function TiptapSession({
   const annotating = !!annotate;
   useLayoutSync(() => {
     if (!annotating || !editor || editor.isDestroyed) return;
-    if (editor.view.dom.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    if (editor.view.dom.contains(document.activeElement)) htmlElementOf(document.activeElement)?.blur();
     window.getSelection()?.removeAllRanges();
   }, [annotating, editor]);
   // Marks up the selected image (toolbar button).
@@ -3792,7 +3795,7 @@ function TiptapSession({
             // Buttons keep the caret and selection in the text; fields and
             // pickers still take focus.
             onMouseDown={(event) => {
-              if ((event.target as HTMLElement).closest("button"))
+              if (elementOf(event.target)?.closest("button"))
                 event.preventDefault();
             }}
           >
@@ -3811,7 +3814,7 @@ function TiptapSession({
               };
               const openSlash = (event?: { nativeEvent?: Event }, sub?: string) => {
                 if (!editor) return;
-                const pointer = event?.nativeEvent as PointerEvent | undefined;
+                const pointer = event?.nativeEvent instanceof PointerEvent ? event.nativeEvent : undefined;
                 setSlash({
                   from: editor.state.selection.from,
                   mode: "button",
@@ -4294,7 +4297,7 @@ function TiptapSession({
                   // Ending the input closes the keyboard; text and selection
                   // stay (ProseMirror keeps its selection), a tap into the
                   // text brings the keyboard back.
-                  const active = document.activeElement as HTMLElement | null;
+                  const active = htmlElementOf(document.activeElement);
                   if (editor && !editor.isDestroyed && editor.view.dom.contains(active)) {
                     editor.view.dom.blur();
                     // Safari keeps the caret blinking otherwise.
@@ -4342,7 +4345,7 @@ function TiptapSession({
                         onClick={() => {
                           editor.chain().focus().setTextSelection(g.from).run();
                           const node = editor.view.domAtPos(g.from).node;
-                          reveal(node.nodeType === 1 ? (node as Element) : node.parentElement);
+                          reveal(node instanceof Element ? node : node.parentElement);
                         }}
                       >
                         <strong>{g.name || t("Jemand", "Someone")}</strong>
@@ -4525,7 +4528,7 @@ function TiptapSession({
           onPick={(file) => {
             setMediaPicker(false);
             // The same block as an upload of the file (modules/files/file-blocks.ts).
-            editor?.chain().focus().insertContent(fileBlock({ url: file.url, name: file.name, type: file.mime }) as JSONContent).run();
+            editor?.chain().focus().insertContent(fileBlock({ url: file.url, name: file.name, type: file.mime })).run();
           }}
         />
       )}

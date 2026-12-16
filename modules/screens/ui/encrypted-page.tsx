@@ -5,6 +5,7 @@
 // in modules/auth/ui/e2ee.tsx: the editor shows the page with the AI, the
 // editor's plugins and the document schema, which sit above auth; only the
 // shell (workspace-app.tsx) shows it.
+import { errorMessage } from "@/modules/platform/error-message";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useCallback, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -132,7 +133,7 @@ export function EncryptedTitleInput({
         try {
           await onSave(await encryptTitle(page.space_id, page.id, value));
         } catch (err) {
-          onError((err as Error).message);
+          onError(errorMessage(err) ?? "");
         }
       }}
     />

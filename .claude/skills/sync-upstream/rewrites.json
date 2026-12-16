@@ -84512,6 +84512,27 @@
         "modules/scheduling/ui/sidebar-calendar.tsx"
       ],
       "note": "The fork updates sidebar-calendar to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "modules/screens/ui/editor.tsx",
+      "names": [
+        "editorImage",
+        "TiptapSession"
+      ],
+      "to": [
+        "modules/screens/ui/editor.tsx"
+      ],
+      "note": "The fork updates editor to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/screens/ui/encrypted-page.tsx",
+      "names": [
+        "EncryptedTitleInput"
+      ],
+      "to": [
+        "modules/screens/ui/encrypted-page.tsx"
+      ],
+      "note": "The fork updates encrypted-page to use inferred types and checked values at the assertion sites."
     }
   ]
 }
