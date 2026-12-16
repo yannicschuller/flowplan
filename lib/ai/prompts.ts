@@ -10,10 +10,10 @@
 import type { PromptLink } from "./links";
 import type { AiRunInput } from "./run";
 
-export type AiLocale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru";
+export type AiLocale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es";
 // Languages the answers are written in (a superset of the interface's: any
 // WRITE_LANGUAGES entry may be the language of the text being worked on).
-export type TextLanguage = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru";
+export type TextLanguage = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es";
 
 // i18n-table: 2 4 – [id, German, English, German hint, English hint]
 export const WRITE_ACTIONS = [
@@ -68,14 +68,15 @@ export const languageName = (code: string) => WRITE_LANGUAGES.find((l) => l[0] =
 
 // ---- Which language a text is in ----
 
-const STOPWORDS: Record<"de" | "en" | "fr" | "pl" | "pt", Set<string>> = {
+const STOPWORDS: Record<"de" | "en" | "fr" | "pl" | "pt" | "es", Set<string>> = {
   pl: new Set("i oraz ale jest nie to na w z do się dla jako przez lub czy że jak ten ta te być są mam mamy można trzeba twoje twoja który która tego więc oraz".split(" ")),
   pt: new Set("o a os as um uma uns umas de do da dos das em no na nos nas por para com sem que não se é são foi foram ser está estão como mais mas ou também já muito este esta isto esse essa isso aqui onde quando porque qual quais".split(" ")),
+  es: new Set("el la los las un una unos unas y es son en con del al lo pero más muy esto ese esa eso también ya están fue fueron hay cuando donde porque cuál nosotros usted ustedes ellos su sus todo todos todavía hasta desde entre sobre".split(" ")),
   de: new Set("der die das und ist nicht ein eine einen mit für auf ich wir sie es zu den dem des von im sich auch wird werden sind bei oder aber wie noch nach über wenn dass kann man".split(" ")),
   en: new Set("the and is are not a an with for on i we you it to of in this that be will can or but as at by from have has was were if what which our your there".split(" ")),
   fr: new Set("le la les et est pas un une des du de avec pour sur je nous vous il elle ce cette qui que dans au aux sont être ou mais comme par plus se".split(" ")),
 };
-// "de", "en", "fr", "zh" or "ru" when the text clearly is in that language, else
+// "de", "en", "fr", "pl", "pt", "es", "zh" or "ru" when the text clearly is in that language, else
 // null (too short, mixed or another language: the model then keeps the text's
 // language by itself).
 export function guessLanguage(text: string): TextLanguage | null {
@@ -87,14 +88,15 @@ export function guessLanguage(text: string): TextLanguage | null {
   // Mostly Cyrillic and none of the letters only Ukrainian has (і ї є ґ).
   const cyrillic = (text.match(/[\u0400-\u04ff]/g) || []).length;
   if (cyrillic >= 10 && cyrillic / letters > 0.5) return /[іїєґ]/i.test(text) ? null : "ru";
-  const score = { de: 0, en: 0, fr: 0, pl: 0, pt: 0 };
+  const score = { de: 0, en: 0, fr: 0, pl: 0, pt: 0, es: 0 };
   for (const word of words.slice(0, 600))
-    for (const lang of ["de", "en", "fr", "pl", "pt"] as const) if (STOPWORDS[lang].has(word)) score[lang]++;
+    for (const lang of ["de", "en", "fr", "pl", "pt", "es"] as const) if (STOPWORDS[lang].has(word)) score[lang]++;
   score.de += Math.min(3, (text.match(/[äöüß]/gi) || []).length);
   score.fr += Math.min(3, (text.match(/[éèêàçù]/gi) || []).length);
   score.pl += Math.min(3, (text.match(/[ąćęłńóśźż]/gi) || []).length);
   score.pt += Math.min(3, (text.match(/[ãõáíóôú]/gi) || []).length);
-  const ranked = (Object.entries(score) as ["de" | "en" | "fr" | "pl" | "pt", number][]).sort((a, b) => b[1] - a[1]);
+  score.es += Math.min(3, (text.match(/[ñ¿¡áíóú]/gi) || []).length);
+  const ranked = (Object.entries(score) as ["de" | "en" | "fr" | "pl" | "pt" | "es", number][]).sort((a, b) => b[1] - a[1]);
   const [best, second] = ranked;
   if (best[1] < 2 || best[1] < second[1] * 1.5 + 1) return null;
   return best[0];
@@ -105,6 +107,7 @@ export function defaultTranslateTarget(text: string, locale: AiLocale): WriteLan
   const lang = guessLanguage(text) || locale;
   if (locale === "pl") return lang === "pl" ? "en" : "pl";
   if (locale === "pt") return lang === "pt" ? "en" : "pt";
+  if (locale === "es") return lang === "es" ? "en" : "es";
   return lang === "de" ? "en" : "de";
 }
 
@@ -291,6 +294,7 @@ export const SUMMARY_HEADINGS: Record<TextLanguage, { summary: string; points: s
   fr: { summary: "Résumé", points: "Points clés", tasks: "Tâches ouvertes", none: "Aucune" },
   zh: { summary: "总结", points: "要点", tasks: "待办事项", none: "无" },
   ru: { summary: "Краткое содержание", points: "Ключевые моменты", tasks: "Открытые задачи", none: "Нет" },
+  es: { summary: "Resumen", points: "Puntos clave", tasks: "Tareas pendientes", none: "Ninguna" },
 };
 
 const KIND_TEXT: Record<SummaryKind, string> = {
@@ -377,6 +381,7 @@ export const JOURNAL_SUMMARY_HEADINGS: Record<TextLanguage, { highlights: string
   fr: { highlights: "Points forts et réussites", overview: "Aperçu chronologique", open: "Points ouverts et suites à donner", none: "Aucun" },
   zh: { highlights: "亮点与成就", overview: "时间线概览", open: "待办与后续", none: "无" },
   ru: { highlights: "Главное и достижения", overview: "Хронологический обзор", open: "Открытые вопросы и дальнейшие шаги", none: "Нет" },
+  es: { highlights: "Momentos destacados y logros", overview: "Resumen cronológico", open: "Puntos abiertos y próximos pasos", none: "Ninguno" },
 };
 
 export function journalSummaryPrompt(request: { content: string; title?: string; period: string; language: TextLanguage; partial?: boolean; note?: string }): AiRunInput {
