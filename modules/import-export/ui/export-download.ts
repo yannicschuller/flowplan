@@ -32,7 +32,7 @@ async function saveAnswer(response: Response, fallbackName: string) {
 // print options – a page (with sub-pages), a space, a record, chosen
 // records (in this order) or the records of a view.
 export type PdfTarget =
-  | { pageId: string; children?: boolean; rowId?: string; rowIds?: string[]; viewId?: string; query?: string }
+  | { pageId: string; children?: boolean; rowId?: string; rowIds?: string[]; viewId?: string; query?: string; searchIn?: string }
   | { spaceId: string };
 // `templateId`: a PDF template (#1206) instead of the standard layout.
 export async function downloadPdf(target: PdfTarget, options: PrintOptions, fallbackName: string, templateId?: string | null) {

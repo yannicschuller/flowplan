@@ -53,10 +53,12 @@ export const pdfSelectionFields = {
   rowIds: z.array(z.string().uuid()).min(1).max(MAX_CHOSEN_ROWS).optional(),
   viewId: z.string().min(1).max(64).optional(),
   query: z.string().max(200).optional(),
+  // The search only in this property (#1171), as the view shows it.
+  searchIn: z.string().min(1).max(64).optional(),
   print: parsedJson.optional(),
   templateId: z.string().uuid().optional(),
 };
-type PdfSelectionBody = { pageId?: string; spaceId?: string; children: boolean; rowId?: string; rowIds?: string[]; viewId?: string; query?: string };
+type PdfSelectionBody = { pageId?: string; spaceId?: string; children: boolean; rowId?: string; rowIds?: string[]; viewId?: string; query?: string; searchIn?: string };
 export const pdfSelectionChecks = <T extends z.ZodType<PdfSelectionBody>>(schema: T) =>
   schema
     .refine((o) => !!o.pageId !== !!o.spaceId, { message: "page or space" })
@@ -67,7 +69,7 @@ export const pdfSelectionOf = (o: PdfSelectionBody): NativePdfSelection => ({
   children: o.children,
   rowId: o.rowId,
   rowIds: o.rowIds,
-  view: o.viewId ? { id: o.viewId, query: o.query || "" } : undefined,
+  view: o.viewId ? { id: o.viewId, query: o.query || "", searchIn: o.searchIn } : undefined,
 });
 
 // The PDF, with the person's rights: the standard layout with the print

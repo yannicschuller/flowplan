@@ -68,7 +68,7 @@ export type ExportSelection = {
   // order (the server-side PDF, #1205): the given ones (a selection), or
   // those a view shows – its filters, sorts and search, on the server.
   rowIds?: string[];
-  view?: { id: string; query?: string };
+  view?: { id: string; query?: string; searchIn?: string };
   // The tags and properties of document pages (and the cover of records),
   // for the formats that show them apart from the text (#1205).
   meta?: boolean;
@@ -222,7 +222,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   if ((options.rowIds || options.view) && (root?.kind !== "database" || options.children || options.rowId))
     throw new HttpError(400, "Nur Einträge einer Datenbank.");
   // The records of a view, in its order, as this person sees them.
-  const chosenRows = options.view ? await viewRowIds(user, root!.id, options.view.id, options.view.query) : options.rowIds;
+  const chosenRows = options.view ? await viewRowIds(user, root!.id, options.view.id, options.view.query, options.view.searchIn) : options.rowIds;
   if (chosenRows && chosenRows.length > MAX_CHOSEN_ROWS)
     throw new HttpError(413, `Bitte höchstens ${MAX_CHOSEN_ROWS.toLocaleString("de-DE")} Einträge je ${options.format}-Export auswählen.`);
   const workspaceId = space ? space.workspace_id : root!.workspace_id;

@@ -41,9 +41,9 @@ export async function viewQuery(user: Identity, { page, stored, role }: Awaited<
 }
 // The ids of the records a view shows, in its order, filtered and searched
 // on the server (the server-side PDF of a view, #1205, modules/import-export/export-content.ts).
-export async function viewRowIds(user: Identity, pageId: string, viewId: string, query = ""): Promise<string[]> {
+export async function viewRowIds(user: Identity, pageId: string, viewId: string, query = "", searchIn?: string): Promise<string[]> {
   const access = await readableDatabase(user, pageId);
-  const { view, options } = await viewQuery(user, access, { view: viewId, query });
+  const { view, options } = await viewQuery(user, access, { view: viewId, query, searchIn });
   const found = await queryDatabaseRows(user, access.page, access.fields, view, { ...options, stored: true });
   return found.rows.map((r) => r.id);
 }

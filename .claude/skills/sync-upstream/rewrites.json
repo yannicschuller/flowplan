@@ -90074,6 +90074,79 @@
         "tests/browser/workflow-pdf.spec.ts"
       ],
       "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. Drops its test.setTimeout (anti-slop/no-flake-masking), as the other workflow editor specs did."
+    },
+    {
+      "from": "modules/databases/view-rows.ts",
+      "names": [
+        "viewRowIds"
+      ],
+      "to": [
+        "modules/databases/view-rows.ts"
+      ],
+      "note": "The PDF of a view keeps the view's search scope (#1171 with #1205): searchIn travels from the database view through the PDF selection (POST searchIn, GET in=) to viewRowIds, so the PDF holds exactly the records the view shows. Upstream sends only the search text; found in review of the upstream sync."
+    },
+    {
+      "from": "modules/import-export/export-content.ts",
+      "names": [
+        "ExportSelection",
+        "collectExportContent"
+      ],
+      "to": [
+        "modules/import-export/export-content.ts"
+      ],
+      "note": "The PDF of a view keeps the view's search scope (#1171 with #1205): searchIn travels from the database view through the PDF selection (POST searchIn, GET in=) to viewRowIds, so the PDF holds exactly the records the view shows. Upstream sends only the search text; found in review of the upstream sync."
+    },
+    {
+      "from": "modules/import-export/export-native-pdf.ts",
+      "names": [
+        "NativePdfSelection"
+      ],
+      "to": [
+        "modules/import-export/export-native-pdf.ts"
+      ],
+      "note": "The PDF of a view keeps the view's search scope (#1171 with #1205): searchIn travels from the database view through the PDF selection (POST searchIn, GET in=) to viewRowIds, so the PDF holds exactly the records the view shows. Upstream sends only the search text; found in review of the upstream sync."
+    },
+    {
+      "from": "modules/import-export/pdf-files.ts",
+      "names": [
+        "pdfSelectionFields",
+        "PdfSelectionBody",
+        "pdfSelectionOf"
+      ],
+      "to": [
+        "modules/import-export/pdf-files.ts"
+      ],
+      "note": "The PDF of a view keeps the view's search scope (#1171 with #1205): searchIn travels from the database view through the PDF selection (POST searchIn, GET in=) to viewRowIds, so the PDF holds exactly the records the view shows. Upstream sends only the search text; found in review of the upstream sync."
+    },
+    {
+      "from": "modules/import-export/ui/export-download.ts",
+      "names": [
+        "PdfTarget"
+      ],
+      "to": [
+        "modules/import-export/ui/export-download.ts"
+      ],
+      "note": "The PDF of a view keeps the view's search scope (#1171 with #1205): searchIn travels from the database view through the PDF selection (POST searchIn, GET in=) to viewRowIds, so the PDF holds exactly the records the view shows. Upstream sends only the search text; found in review of the upstream sync."
+    },
+    {
+      "from": "app/api/export/pdf-file/handler.ts",
+      "names": [
+        "GET"
+      ],
+      "to": [
+        "app/api/export/pdf-file/handler.ts"
+      ],
+      "note": "The PDF of a view keeps the view's search scope (#1171 with #1205): searchIn travels from the database view through the PDF selection (POST searchIn, GET in=) to viewRowIds, so the PDF holds exactly the records the view shows. Upstream sends only the search text; found in review of the upstream sync."
+    },
+    {
+      "from": "modules/screens/ui/database-view.tsx",
+      "names": [
+        "DatabaseViewBody"
+      ],
+      "to": [
+        "modules/screens/ui/database-view.tsx"
+      ],
+      "note": "The PDF of a view keeps the view's search scope (#1171 with #1205): searchIn travels from the database view through the PDF selection (POST searchIn, GET in=) to viewRowIds, so the PDF holds exactly the records the view shows. Upstream sends only the search text; found in review of the upstream sync."
     }
   ]
 }

@@ -37,7 +37,7 @@ export type NativePdfSelection = {
   children?: boolean;
   rowId?: string;
   rowIds?: string[];
-  view?: { id: string; query?: string };
+  view?: { id: string; query?: string; searchIn?: string };
 };
 export type NativePdfSource = { main: string; plain: string | null; files: [string, Uint8Array][]; name: string };
 

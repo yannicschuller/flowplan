@@ -5055,7 +5055,7 @@ function DatabaseViewBody({
                       ? { pageId: page.id, rowIds: data.rowsPaged ? [...selection.keys()] : shownIds }
                       : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
                         ? { pageId: page.id, rowIds: shownIds }
-                        : { pageId: page.id, viewId: view.id, query: appliedQuery };
+                        : { pageId: page.id, viewId: view.id, query: appliedQuery, ...(!!searchField && { searchIn: searchField }) };
                     requestPrint({
                       kind: "book",
                       download: true,

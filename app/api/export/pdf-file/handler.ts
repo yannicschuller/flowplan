@@ -15,10 +15,11 @@ import { trackJob } from "@/modules/platform/background-jobs";
 // tokens with read access may use it.
 //   GET  ?page=<id>[&children=1] | ?space=<id>   a page (with sub-pages), a space
 //        ?page=<database>&row=<id>              one record
-//        ?page=<database>&view=<id>[&q=<text>]  the records of a view, filtered,
-//                                               sorted and searched on the server
+//        ?page=<database>&view=<id>[&q=<text>][&in=<property>]  the records of a view,
+//                                               filtered, sorted and searched on the server
+//                                               (`in`: only in that property, #1171)
 //   POST { pageId, rowIds: [...] , print }       chosen records, in this order
-//        (or any of the above as pageId, spaceId, children, rowId, viewId, query)
+//        (or any of the above as pageId, spaceId, children, rowId, viewId, query, searchIn)
 // `template` (GET) / `templateId` (POST): a PDF template (#1206,
 // modules/import-export/pdf-template-render.ts) instead of the standard layout – for a page,
 // a record, chosen records or a view; the print options do not apply.
@@ -37,7 +38,7 @@ export const GET = exportRoute(async (user, query, job) => {
     {
       ...base,
       rowId: row ? uuid.parse(row) : undefined,
-      view: view ? { id: z.string().min(1).max(64).parse(view), query: (query.get("q") || "").slice(0, 200) } : undefined,
+      view: view ? { id: z.string().min(1).max(64).parse(view), query: (query.get("q") || "").slice(0, 200), searchIn: query.get("in")?.slice(0, 64) || undefined } : undefined,
     },
     printOptionsFromQuery(query.get("print")),
     job,
