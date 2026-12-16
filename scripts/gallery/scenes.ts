@@ -1401,13 +1401,16 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       const doc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
       const sheet = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
+      // Google Maps (#1220): the same player URL as tests/google-embeds.test.ts.
+      const map =
+        "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2427.9!2d13.3755!3d52.5163!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x47a851c655f20989%3A0x26bbfb4e84674c63!2sBrandenburger%20Tor!5e0!3m2!1sde!2sde!4v1700000000000!5m2!1sde!2sde";
       await editorWith(
         page,
         ctx,
-        `<p>Quarterly planning</p><div class="consent-embed" data-consent-embed="${doc}" data-title="Roadmap 2027"><a href="${doc}">Roadmap 2027</a></div><div class="consent-embed" data-consent-embed="${sheet}"><a href="${sheet}">Google Sheets</a></div>`,
+        `<p>Quarterly planning</p><div class="consent-embed" data-consent-embed="${doc}" data-title="Roadmap 2027"><a href="${doc}">Roadmap 2027</a></div><div class="consent-embed" data-consent-embed="${map}" data-title="Offsite venue"><a href="${map}">Offsite venue</a></div><div class="consent-embed" data-consent-embed="${sheet}"><a href="${sheet}">Google Sheets</a></div>`,
         "Planning",
       );
-      await page.locator(".consent-embed-card").nth(1).waitFor();
+      await page.locator(".consent-embed-card").nth(2).waitFor();
     },
   },
   {
