@@ -1,4 +1,4 @@
-import type { JsonValue } from "@/modules/shared/json-value";
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 // Flowplan documents as Notion blocks, for the export to Notion
 // (modules/import-export/exporters/notion-export.ts). The input is the
@@ -24,6 +24,15 @@ export type PmNode = {
   text?: string;
   marks?: { type: string; attrs?: Record<string, JsonValue | undefined> }[];
 };
+
+const attributes = z.record(z.string(), parsedJson.optional());
+export const documentForNotion: z.ZodType<PmNode> = z.lazy(() => z.object({
+  type: z.string(),
+  attrs: attributes.optional(),
+  content: z.array(documentForNotion).optional(),
+  text: z.string().optional(),
+  marks: z.array(z.object({ type: z.string(), attrs: attributes.optional() })).optional(),
+}));
 
 export type RichText = {
   type: "text" | "equation" | "mention";
@@ -81,7 +90,7 @@ const HIGHLIGHT_HEX = {
   "#ffcaca": "red",
 } satisfies Record<string, NotionColor>;
 const hexColor = (palette: Record<string, NotionColor>, hex: string) => (Object.hasOwn(palette, hex) ? palette[hex] : undefined);
-const isNotionColor = (value: JsonValue | undefined): value is NotionColor => typeof value === "string" && (NOTION_COLORS as readonly string[]).includes(value);
+const isNotionColor = (value: JsonValue | undefined): value is NotionColor => typeof value === "string" && NOTION_COLORS.some((entry) => entry === value);
 // A colour as Flowplan stores it (a name or a hex value) as Notion's name.
 export function notionColor(value: JsonValue | undefined, background = false): string | undefined {
   const text = z.string().min(1).safeParse(value);
@@ -267,7 +276,8 @@ const colorOf = (node: PmNode) => notionColor(node.attrs?.blockColor) || "defaul
 function textAndChildren(node: PmNode, ctx: BlockContext) {
   const [first, ...rest] = node.content || [];
   if (first && (first.type === "paragraph" || first.type === "heading")) return { text: richText(first.content, ctx), children: blocks(rest, ctx) };
-  return { text: [] as RichText[], children: blocks(node.content, ctx) };
+  const text: RichText[] = [];
+  return { text, children: blocks(node.content, ctx) };
 }
 
 function fileBlock(src: string, caption: string, kind: "image" | "video" | "audio" | "pdf" | "file", ctx: BlockContext): NotionBlock | null {
@@ -438,15 +448,17 @@ export function documentFiles(doc: PmNode): string[] {
 // A block without its children, and the children: the export sends the
 // first and appends the second to the block Notion created. Tables keep
 // their rows (Notion wants them with the table).
+const nestedBlock = z.object({ type: z.string(), object: z.literal("block").optional() }).catchall(parsedJson.optional());
+const blockBody = z.object({ children: z.array(nestedBlock).optional() }).catchall(parsedJson.optional());
 export function splitChildren(one: NotionBlock) {
+  const data = blockBody.safeParse(one[one.type]).data;
+  if (!data) return { block: one, children: [] };
   if (one.type === "table") {
-    const data = one.table as { children?: NotionBlock[] };
     const rows = data.children || [];
     if (rows.length <= MAX_CHILDREN) return { block: one, children: [] };
     return { block: { ...one, table: { ...data, children: rows.slice(0, MAX_CHILDREN) } }, children: rows.slice(MAX_CHILDREN) };
   }
-  const data = one[one.type] as { children?: NotionBlock[] } | undefined;
-  if (!data?.children?.length) return { block: one, children: [] };
+  if (!data.children?.length) return { block: one, children: [] };
   const { children, ...rest } = data;
   return { block: { ...one, [one.type]: rest }, children };
 }

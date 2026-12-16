@@ -51,6 +51,7 @@ import {
   markdownText,
   markdownLink,
   markdownUrl,
+  prepareMarkdown,
   type MarkdownContext,
 } from "./markdown";
 import { exportName } from "@/modules/shared/export-name";
@@ -72,7 +73,7 @@ import { toFrontmatter, type Frontmatter, type FrontmatterValue } from "./frontm
 import { aliasList, pageAliases } from "@/modules/shared/aliases";
 import { metaFrontmatter } from "@/modules/documents/page-properties-server";
 import { whiteboardSnapshotItems } from "@/modules/whiteboards/whiteboard";
-import { whiteboardSvg, type WhiteboardSvgContext } from "@/modules/whiteboards/whiteboard-svg";
+import { whiteboardSvg, prepareBoardSvg, type WhiteboardSvgContext } from "@/modules/whiteboards/whiteboard-svg";
 import { racksMarkdown } from "@/modules/whiteboards/whiteboard-rack";
 import type { Identity, Page, Row, Field, Space } from "@/modules/shared/types";
 import { linkedBlockIds } from "@/modules/documents/block-links";
@@ -521,7 +522,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     const images = context(path);
     const items = await whiteboardSnapshotItems(page);
     const svg = await withLookups<WhiteboardSvgContext, ReturnType<typeof whiteboardSvg>>(
-      {
+      prepareBoardSvg({
         image: (src) => images.url(src),
         page: async (id) => {
           const target = await readable(id);
@@ -536,7 +537,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           return { title: cellText(row.cells[fields[0]?.id || "title"]) || recordWord(), database: db.title, icon: row.icon };
         },
         label: ct,
-      },
+      }),
       (lookups) => whiteboardSvg(items, lookups, page.title),
     );
     boards.set(path, svg ? path : null);
@@ -551,7 +552,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     if (host && options.queryResults) html = await expandQueryBlocks(user, host, html, queryMemo);
     if (host && options.pageBlocks) html = await expandPageBlocks(user, host, html);
     try {
-      return await withLookups<MarkdownContext, string>(ctx, (lookups) => htmlToMarkdown(html, lookups, { directives: options.directives }));
+      return await withLookups<MarkdownContext, string>(prepareMarkdown(ctx), (lookups) => htmlToMarkdown(html, lookups, { directives: options.directives }));
     } catch (error) {
       if (
         error instanceof Error &&

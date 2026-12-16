@@ -24,6 +24,7 @@
 //
 // Inside a transaction of the caller (a test, or a caller that wants it
 // atomic) the run writes into that transaction: no batches, no record.
+import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, like, or } from "drizzle-orm";
 import { all, transaction } from "@/modules/platform/db";
@@ -243,7 +244,7 @@ export async function sweepAbandonedImports(now = Date.now()) {
     if (runId.includes(":")) continue;
     let header: Header;
     try {
-      header = JSON.parse(row.value) as Header;
+      header = z.object({ workspaceId: z.string(), userId: z.string(), at: z.number() }).parse(JSON.parse(row.value));
     } catch {
       header = { workspaceId: "", userId: "", at: 0 };
     }
@@ -251,7 +252,7 @@ export async function sweepAbandonedImports(now = Date.now()) {
     const created: Created = { pages: [], templates: [] };
     for (const part of rows.filter((r) => r.key.startsWith(`${row.key}:`)))
       try {
-        const value = JSON.parse(part.value) as Created;
+        const value = z.object({ pages: z.array(z.string()).optional(), templates: z.array(z.string()).optional() }).parse(JSON.parse(part.value));
         created.pages!.push(...(value.pages || []));
         created.templates!.push(...(value.templates || []));
       } catch {}

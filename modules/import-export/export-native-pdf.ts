@@ -226,7 +226,7 @@ export function typstDocument(content: ExportContent, author: string, options: P
     if (options.toc) main += `#page(numbering: none)[#outline(title: [${typstText(ct("Inhalt", "Contents"))}], depth: 6)]\n\n`;
   }
   main += content.pages.map(chapter).join("\n\n");
-  return { main, files: [...files.entries()] as [string, Uint8Array][], hasMath: /\$/.test(main) };
+  return { main, files: [...files.entries()], hasMath: /\$/.test(main) };
 }
 
 // Step 1, in a worker thread: the Typst document and its pictures.

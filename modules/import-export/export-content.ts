@@ -33,7 +33,7 @@ import { fileUrls } from "@/modules/database-model/file-cells";
 import { cleanHtml, escaped, htmlJson } from "@/modules/document-model/document-server";
 import { documentSchema } from "@/modules/document-model/document-schema";
 import { whiteboardSnapshotItems } from "@/modules/whiteboards/whiteboard";
-import { whiteboardSvg, type WhiteboardSvgContext } from "@/modules/whiteboards/whiteboard-svg";
+import { whiteboardSvg, prepareBoardSvg, type WhiteboardSvgContext } from "@/modules/whiteboards/whiteboard-svg";
 import { ct } from "@/modules/platform/content-locale";
 import { dashboardSummary } from "@/modules/document-model/dashboard-tiles";
 import { readableRecords, inkPicture, notebookExportHtml, type InkPicture } from "@/modules/notebooks/ink-export";
@@ -119,11 +119,17 @@ export type ExportContent = {
 // The lookups of an export as collectExportContent() answers them: from the
 // database, so they may return a promise. The renderers (EPUB, PDF, Word)
 // are synchronous: withExportLookups() gives them the answers.
-type ExportLookups = Pick<ExportContent, "fileInfo" | "file" | "readable" | "pageUrl" | "boardSvg" | "ink">;
+type ExportLookups = Pick<ExportContent, "fileInfo" | "file" | "readable" | "boardSvg" | "ink">;
 export type CollectedExport = Omit<ExportContent, keyof ExportLookups> & Awaitable<ExportLookups>;
 export function withExportLookups<T>(content: CollectedExport, render: (content: ExportContent) => T): Promise<T> {
   const { fileInfo, file, readable, pageUrl, boardSvg, ink, ...data } = content;
-  return withLookups<ExportLookups, T>({ fileInfo, file, readable, pageUrl, boardSvg, ink }, (lookups) => render({ ...data, ...lookups }));
+  return withLookups(
+    (pass) => ({
+      fileInfo: pass.read(fileInfo), file: pass.read(file), readable: pass.read(readable),
+      pageUrl: pass.sync(pageUrl), boardSvg: pass.read(boardSvg), ink: pass.read(ink),
+    }),
+    (lookups) => render({ ...data, ...lookups }),
+  );
 }
 // Records chosen one by one or through a view (#1205).
 export const MAX_CHOSEN_ROWS = PDF_MAX_RECORDS;
@@ -267,13 +273,8 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   };
   const lookUpFile = async (id: string): Promise<ExportFileInfo | null> => {
     const f = filesTable;
-    const [row] = (await orm.select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime }).from(f).where(eq(f.id, id)).limit(1)) as {
-      id: string;
-      page_id: string;
-      name: string;
-      mime: string;
-    }[];
-    const owner = row ? (await readable(row.page_id)) : null;
+    const [row] = await orm.select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime }).from(f).where(eq(f.id, id)).limit(1);
+    const owner = row?.page_id ? await readable(row.page_id) : null;
     if (!row || !owner) return null;
     try {
       await requireUnlocked(user, owner);
@@ -283,7 +284,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     if (!hiddenFiles.has(owner.id)) hiddenFiles.set(owner.id, await hiddenFileIds(user, owner));
     if (hiddenFiles.get(owner.id)!.has(row.id)) return null;
     const mime = String(row.mime || "application/octet-stream");
-    return { id: row.id, name: row.name, mime, ext: imageExtension(mime) || "bin" };
+    return { id: row.id, name: row.name ?? row.id, mime, ext: imageExtension(mime) || "bin" };
   };
   // A picture as shown (#804): cropped and turned as its address says, or
   // upright when only its EXIF orientation turns it – drawn once per
@@ -342,7 +343,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
       boards.set(
         page.id,
         await withLookups<WhiteboardSvgContext, ReturnType<typeof whiteboardSvg>>(
-          {
+          prepareBoardSvg({
             // Pictures on the board go along as data: the SVG is one file.
             image: async (src) => {
               const picture = await file(src);
@@ -365,7 +366,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
               return { title: cellText(row.cells[fields[0]?.id || "title"]) || recordWord(), database: db.title, icon: row.icon };
             },
             label: ct,
-          },
+          }),
           (lookups) => whiteboardSvg(items, lookups, page.title),
         ),
       );

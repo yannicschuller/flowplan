@@ -21,6 +21,7 @@
 // that stops halfway leaves what it made below the chosen page.
 //
 // The token is used for these requests only: never stored or logged.
+import { errorText } from "@/modules/platform/error-message";
 import { htmlJson } from "@/modules/document-model/document-server";
 import { NOTION_API, NOTION_VERSION, notionClient, type NotionClientOptions } from "../importers/notion-api";
 import {
@@ -32,6 +33,7 @@ import {
   type NotionBlock,
   type NotionExportNote,
   type NotionFile,
+  documentForNotion,
   type PmNode,
 } from "./notion-blocks";
 import { propertyPlan, propertyValue, relationValue, type PropertyContext } from "./notion-properties";
@@ -108,7 +110,7 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
         id = await sendFile(meta.name, meta.mime || "application/octet-stream", data);
         counts.files++;
       } catch (error) {
-        note("file", `${meta.name}: ${(error as Error).message}`);
+        note("file", `${meta.name}: ${errorText(error)}`);
       }
     } else note("file", `missing in the archive: ${fileId}`);
     uploads.set(fileId, id);
@@ -169,7 +171,7 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
         const created = await client.call("PATCH", `/blocks/${parent}/children`, { children: batch.map((b) => b.block) });
         results = appendedBlocks.parse(created).results;
       } catch (error) {
-        note("block", `append failed: ${(error as Error).message}`);
+        note("block", `append failed: ${errorText(error)}`);
         continue;
       }
       for (let i = 0; i < batch.length; i++) {
@@ -183,9 +185,9 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
     if (!html?.trim()) return;
     let doc: PmNode;
     try {
-      doc = htmlJson(html) as PmNode;
+      doc = documentForNotion.parse(htmlJson(html));
     } catch (error) {
-      note("block", `unreadable document: ${(error as Error).message}`);
+      note("block", `unreadable document: ${errorText(error)}`);
       return;
     }
     await prepareFiles(documentFiles(doc));
@@ -267,7 +269,7 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
         if (page.kind === "database" && page.database) databases.set(page.id, id);
         else if (page.kind !== "document" && page.kind !== "journal") note("block", `${page.kind}: only the title and text`);
       } catch (error) {
-        note("other", `page not created: ${(error as Error).message}`);
+        note("other", `page not created: ${errorText(error)}`);
         continue;
       }
       progress("pages", ++done, total);
@@ -302,7 +304,7 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
       try {
         await client.call("PATCH", `/databases/${databaseId}`, { properties });
       } catch (error) {
-        note("property", `relations not added: ${(error as Error).message}`);
+        note("property", `relations not added: ${errorText(error)}`);
       }
     }
   }
@@ -332,7 +334,7 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
         records.push({ page, row, id });
         counts.records++;
       } catch (error) {
-        note("other", `record not created: ${(error as Error).message}`);
+        note("other", `record not created: ${errorText(error)}`);
       }
       progress("records", counts.records, allRows);
     }
@@ -354,7 +356,7 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
     try {
       await client.call("PATCH", `/pages/${id}`, { properties });
     } catch (error) {
-      note("value", `relations of a record not set: ${(error as Error).message}`);
+      note("value", `relations of a record not set: ${errorText(error)}`);
     }
   }
 

@@ -16,6 +16,7 @@
 //     refused beyond the caller's limit.
 // One child, one job at a time; a few more wait (TYPST_QUEUE), beyond that
 // the server is busy (503).
+import { errorMessage } from "@/modules/platform/error-message";
 import { fork, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -80,7 +81,7 @@ function started(s: State): ChildProcess {
   try {
     child = fork(/* turbopackIgnore: true */ script, [], { serialization: "advanced", execArgv: ["--max-old-space-size=256"], stdio: ["ignore", "inherit", "inherit", "ipc"] });
   } catch (error) {
-    console.error("Typst: no child process:", (error as Error)?.message);
+    console.error("Typst: no child process:", errorMessage(error));
     throw new TypstLimitError("unavailable");
   }
   s.started++;
@@ -102,11 +103,11 @@ function started(s: State): ChildProcess {
 }
 function idle(child: ChildProcess) {
   child.unref();
-  (child.channel as { unref?: () => void } | undefined)?.unref?.();
+  child.channel?.unref?.();
 }
 function busy(child: ChildProcess) {
   child.ref();
-  (child.channel as { ref?: () => void } | undefined)?.ref?.();
+  child.channel?.ref?.();
 }
 // The resident memory of a process (Linux), null elsewhere.
 function residentBytes(pid: number | undefined): number | null {

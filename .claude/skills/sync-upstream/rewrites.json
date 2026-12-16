@@ -84311,6 +84311,96 @@
         "modules/i18n/server-message.ts"
       ],
       "note": "The fork updates server-message to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/import-export/export-content.ts",
+      "names": [
+        "ExportLookups",
+        "withExportLookups",
+        "collect"
+      ],
+      "to": [
+        "modules/import-export/export-content.ts"
+      ],
+      "note": "The fork updates export-content to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/import-export/export-native-pdf.ts",
+      "names": [
+        "typstDocument"
+      ],
+      "to": [
+        "modules/import-export/export-native-pdf.ts"
+      ],
+      "note": "The fork updates export-native-pdf to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/import-export/exporters/notion-blocks.ts",
+      "names": [
+        "attributes",
+        "documentForNotion",
+        "isNotionColor",
+        "textAndChildren",
+        "nestedBlock",
+        "blockBody",
+        "splitChildren"
+      ],
+      "to": [
+        "modules/import-export/exporters/notion-blocks.ts"
+      ],
+      "note": "The fork updates notion-blocks to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/import-export/exporters/notion-export.ts",
+      "names": [
+        "exportToNotion"
+      ],
+      "to": [
+        "modules/import-export/exporters/notion-export.ts"
+      ],
+      "note": "The fork updates notion-export to validate values before consuming them."
+    },
+    {
+      "from": "modules/import-export/importers/batches.ts",
+      "names": [
+        "sweepAbandonedImports"
+      ],
+      "to": [
+        "modules/import-export/importers/batches.ts"
+      ],
+      "note": "The fork updates batches to validate values before consuming them."
+    },
+    {
+      "from": "modules/import-export/markdown-export.ts",
+      "names": [
+        "collect"
+      ],
+      "to": [
+        "modules/import-export/markdown-export.ts"
+      ],
+      "note": "The fork updates markdown-export to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/import-export/sheet-database.ts",
+      "names": [
+        "documentPlace"
+      ],
+      "to": [
+        "modules/import-export/sheet-database.ts"
+      ],
+      "note": "The fork updates sheet-database to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/import-export/typst-pdf.ts",
+      "names": [
+        "started",
+        "idle",
+        "busy"
+      ],
+      "to": [
+        "modules/import-export/typst-pdf.ts"
+      ],
+      "note": "The fork updates typst-pdf to use inferred types and checked values at the assertion sites."
     }
   ]
 }

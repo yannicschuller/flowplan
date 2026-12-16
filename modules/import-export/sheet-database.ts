@@ -63,6 +63,7 @@ async function documentPlace(user: Identity, file: StoredFile, documentId: strin
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   await requireModule(pageModule(page));
   await requireDatabaseRights(user, page);
+  if (!file.page_id) throw new HttpError(404, "Seite nicht gefunden.");
   if (file.page_id !== page.id) await requirePlaintext(await requirePage(user, file.page_id));
   return { page, parentId: page.journal_date ? null : page.id, parentRowId: null };
 }
