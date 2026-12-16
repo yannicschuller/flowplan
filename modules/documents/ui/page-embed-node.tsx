@@ -32,15 +32,19 @@ let openNext = false;
 export const openNextPageEmbed = () => {
   openNext = true;
 };
+// Read and cleared outside the component: the React Compiler (oxc-transform-react
+// 0.156) turns `const open = openNext; openNext = false; return open;` inside a
+// component into `openNext = false; return openNext;` (tests/react-compiler-module-let.test.ts).
+const takeOpenNext = () => {
+  const open = openNext;
+  openNext = false;
+  return open;
+};
 
 function EmbedNodeView({ node, editor, getPos, extension }: NodeViewProps) {
   const editable = useEditorEditable(editor);
   const options: Options = extension.options;
-  const [startOpen] = useState(() => {
-    const open = openNext;
-    openNext = false;
-    return open;
-  });
+  const [startOpen] = useState(takeOpenNext);
   const save = (attrs: Partial<PageEmbedAttrs>) => {
     const pos = getPos();
     if (pos === undefined || !editor.isEditable) return;

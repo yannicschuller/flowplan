@@ -2355,7 +2355,27 @@
       "to": [
         "modules/ui/ui/confirm-dialog.tsx"
       ],
-      "note": "Base UI Dialog instead of Radix: Overlay → Backdrop, Content → Popup with role dialog/alertdialog, the focus handlers as initialFocus/finalFocus, Title asChild → render."
+      "note": "Base UI Dialog instead of Radix: Overlay → Backdrop, Content → Popup with role dialog/alertdialog, the focus handlers as initialFocus/finalFocus, Title asChild → render. The copies of the module-level returnTo (finalFocus) and current (the outside-press cancel) are taken in module-level functions takeReturnTo and cancelAfterEvent: the React Compiler drops such a copy inside a component (tests/react-compiler-module-let.test.ts)."
+    },
+    {
+      "from": "modules/documents/ui/query-block-node.tsx",
+      "names": [
+        "QueryNodeView"
+      ],
+      "to": [
+        "modules/documents/ui/query-block-node.tsx"
+      ],
+      "note": "The useState initializer that reads and clears openNext is the module-level takeOpenNext: inside the component the React Compiler compiled it to `openNext = false; return openNext;` and the block never opened its settings after \"/\" (tests/react-compiler-module-let.test.ts)."
+    },
+    {
+      "from": "modules/documents/ui/page-embed-node.tsx",
+      "names": [
+        "EmbedNodeView"
+      ],
+      "to": [
+        "modules/documents/ui/page-embed-node.tsx"
+      ],
+      "note": "The useState initializer that reads and clears openNext is the module-level takeOpenNext: inside the component the React Compiler compiled it to `openNext = false; return openNext;` and the embed never opened its picker after \"/\" (tests/react-compiler-module-let.test.ts)."
     },
     {
       "from": "modules/study/study.ts",

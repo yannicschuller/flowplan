@@ -18,14 +18,18 @@ let openNext = false;
 export const openNextQueryBlock = () => {
   openNext = true;
 };
+// Read and cleared outside the component: the React Compiler (oxc-transform-react
+// 0.156) turns `const open = openNext; openNext = false; return open;` inside a
+// component into `openNext = false; return openNext;` (tests/react-compiler-module-let.test.ts).
+const takeOpenNext = () => {
+  const open = openNext;
+  openNext = false;
+  return open;
+};
 
 function QueryNodeView({ node, editor, getPos, extension }: NodeViewProps) {
   const editable = useEditorEditable(editor);
-  const [startOpen] = useState(() => {
-    const open = openNext;
-    openNext = false;
-    return open;
-  });
+  const [startOpen] = useState(takeOpenNext);
   const save = (config: string) => {
     const pos = getPos();
     if (pos === undefined || !editor.isEditable) return;
