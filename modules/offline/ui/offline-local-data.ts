@@ -2,6 +2,8 @@
 // what the server will create – the database setups and template records,
 // an empty board, a notebook's first sheet with the handwriting kept here.
 // Kept out of the workspace shell (its JavaScript budget, scripts/quality-check.mjs).
+import { settingsSchema } from "@/modules/shared/database-settings-schema";
+import { recordLayoutSchema } from "@/modules/shared/record-layout-schema";
 import type { Page } from "@/modules/shared/types";
 import type { OfflinePageChange } from "@/modules/offline/offline-queue";
 import type { CatalogTemplate } from "@/modules/document-model/template-catalog-types";
@@ -39,8 +41,8 @@ export function localPageData(change: OfflinePageChange, page: Page, tr: Transla
       fields: db.fields,
       views: db.views,
       version: 1,
-      ...(!!db.settings && { settings: db.settings }),
-      ...(!!db.recordLayout && { recordLayout: db.recordLayout }),
+      ...(!!db.settings && { settings: settingsSchema.parse(db.settings) }),
+      ...(!!db.recordLayout && { recordLayout: recordLayoutSchema.parse(db.recordLayout) }),
     };
     return { ...data, database, rows: db.rows };
   }

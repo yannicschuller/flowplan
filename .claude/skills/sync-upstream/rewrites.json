@@ -84466,6 +84466,16 @@
         "modules/notifications/ui/notification-settings.tsx"
       ],
       "note": "The fork updates notification-settings to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/offline/ui/offline-local-data.ts",
+      "names": [
+        "localPageData"
+      ],
+      "to": [
+        "modules/offline/ui/offline-local-data.ts"
+      ],
+      "note": "The fork updates offline-local-data to validate values before consuming them."
     }
   ]
 }
