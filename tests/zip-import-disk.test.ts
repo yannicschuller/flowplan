@@ -485,6 +485,43 @@ test("Notion's export: a page whose name holds no title takes its heading, else 
   assert.equal(pages.filter((p) => p.title === "Ohne Titel").length, 0);
 });
 
+test("Notion's export: a database's data sources are named without Notion's ids", async () => {
+  // Notion's databases of several data sources: "<DB> <id>_<source> <id>.csv",
+  // records in "<DB>/<source>/". "New data source" is Notion's name for an
+  // unnamed one; "Untitled <id>_<source>" a linked view of a source. Where
+  // the database has its own CSV too, the source of its name is a copy.
+  const { rows } = await import("../modules/api/api");
+  const ledger = notionId(1),
+    plans = notionId(2),
+    tasks = notionId(3);
+  const { pages, page, parentTitle } = await notionImport("Notion-Sources", {
+    [`Team ${notionId(4)}.md`]: "# Team\n",
+    [`Team/Ledger ${ledger}_Ledger ${notionId(5)}.csv`]: "Name\nRepo\n",
+    [`Team/Ledger ${ledger}_Ledger ${notionId(5)}_all.csv`]: "Name\nRepo\n",
+    [`Team/Ledger ${ledger}_New data source ${notionId(6)}_all.csv`]: "Name\n",
+    [`Team/Ledger/Ledger/Repo ${notionId(7)}.md`]: "# Repo\n\nRepo body",
+    [`Team/Untitled ${notionId(8)}_Ledger ${notionId(5)}.csv`]: "Name\nRepo\n",
+    [`Team/Plans ${plans}_Q1 ${notionId(9)}.csv`]: "Name\nA\n",
+    [`Team/Plans ${plans}_Q2 ${"a".repeat(32)}.csv`]: "Name\nB\n",
+    [`Team/Tasks ${tasks}.csv`]: "Name\nT\n",
+    [`Team/Tasks ${tasks}_Tasks ${"b".repeat(32)}_all.csv`]: "Name\nT\n",
+    [`Team/Tasks/T ${"c".repeat(32)}.md`]: "# T\n\nTask body",
+  });
+  assert.deepEqual(pages.filter((p) => /[0-9a-f]{32}/.test(p.title)).map((p) => p.title), []);
+  assert.deepEqual(
+    pages
+      .filter((p) => p.kind === "database")
+      .map((p) => `${p.title} < ${parentTitle(p.title)}`)
+      .sort(),
+    ["Ledger < Team", "Ledger < Team", "Ledger < Team", "Plans – Q1 < Team", "Plans – Q2 < Team", "Tasks < Team"],
+  );
+  assert.equal(pages.filter((p) => p.title === "Repo" || p.title === "T").length, 0);
+  const contents = (await Promise.all(pages.filter((p) => p.title === "Ledger").map((p) => rows(p.id)))).flat().map((row) => row.content || "");
+  assert.equal(contents.filter((content) => /Repo body/.test(content)).length, 1);
+  const [task] = await rows(page("Tasks").id);
+  assert.match(task.content || "", /Task body/);
+});
+
 test("Notion's export: indented code and a fence's closing line keep a link's text", async () => {
   const { html } = await notionImport("Notion-Indented", {
     "a#b.txt": "a file",

@@ -94,6 +94,14 @@ type Node = {
 function nodeKey(path: string) {
   return path.replace(/\.(md|html?|csv|excalidraw|drawio)$/i, "").replace(/_all$/i, "");
 }
+// A data source of a Notion database of several: "<DB> <id>_<source> <id>"
+// (its records in "<DB>/<source>/"). Notion names an unnamed one "New
+// data source".
+const UNNAMED_SOURCE = "New data source";
+function dataSource(key: string) {
+  const match = /^(?:(.*) )?([0-9a-f]{32})_(.+) [0-9a-f]{32}$/i.exec(posix.basename(key));
+  return match && { at: posix.dirname(key), database: match[1] ?? "", id: match[2], source: match[3] };
+}
 
 // The page each folder of the ZIP belongs to. Older Notion exports, and
 // every other source, name the folder like the page ("Title <id>/" beside
@@ -126,6 +134,8 @@ export function folderPages(keys: Iterable<string>, entries: Iterable<string>) {
       add(byTitle, match[1], key);
       add(byShort, `${match[1]} ${pageId.slice(0, 4)}-${pageId.slice(-4)}`, key);
     }
+    const source = dataSource(key);
+    if (source?.database) add(byTitle, posix.join(source.at, source.database, source.source), key);
     addFolders(key);
   }
   for (const path of entries) addFolders(path);
@@ -467,6 +477,29 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       title: (!exportName(posix.basename(path)) && kind === "document" && /\.md$/i.test(path) && markdownHeading(path)?.slice(0, 500)) || exportTitle(posix.basename(path)),
       depth: key.split("/").length,
     });
+  }
+  // Notion's data sources (dataSource): named by their database, and
+  // "<DB> – <source>" where it has several; one named like its database
+  // beside the database's own CSV is a copy of it.
+  const sources = [...nodes.values()].flatMap((node) => {
+    const found = node.kind === "database" ? dataSource(node.key) : null;
+    return found ? [{ node, ...found, base: posix.join(found.at, `${found.database} ${found.id}`) }] : [];
+  });
+  for (const { node, database, source, base } of sources) {
+    if (database && source === database && nodes.get(base)?.kind === "database") {
+      nodes.delete(node.key);
+      continue;
+    }
+    const named = sources.filter((other) => other.base === base && other.source !== UNNAMED_SOURCE).length;
+    node.title = (
+      source === UNNAMED_SOURCE
+        ? database || ct("Ohne Titel", "Untitled")
+        : !database || database === "Untitled"
+          ? source
+          : source === database || named <= 1
+            ? database
+            : `${database} – ${source}`
+    ).slice(0, 500);
   }
   // Notion's HTML pages, read once: their title and content.
   const htmlPages = new Map<string, ReturnType<typeof notionHtmlPage>>();
