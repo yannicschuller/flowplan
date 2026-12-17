@@ -30,7 +30,7 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   const bar = (await toolbar.boundingBox())!;
   expect(bar.y + bar.height).toBeLessThan(field.y);
   let end = bar.x;
-  for (const control of [toolbar.locator(".tree-filter-toggle"), toolbar.locator(".sidebar-inbox"), toolbar.locator(".sidebar-new-page"), toolbar.locator(".sidebar-hide")]) {
+  for (const control of [toolbar.locator(".sidebar-new-page"), toolbar.locator(".sidebar-hide")]) {
     await control.click({ trial: true });
     const box = (await control.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(end);
@@ -86,7 +86,7 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   await expect(fold).toHaveCSS("opacity", "1");
   await inbox.hover();
   await checkRows();
-  await toolbar.locator(".sidebar-inbox").click();
+  await inbox.click();
   await expect(inbox).toHaveAttribute("aria-current", "page");
   await home.hover();
   await checkRows();

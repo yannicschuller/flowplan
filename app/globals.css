@@ -639,13 +639,6 @@ a.icon-button {
   /* Match the sidebar background immediately when the theme changes. */
   transition-property: background-color, border-color, box-shadow, opacity;
 }
-.sidebar-toolbar > .tree-filter-toggle {
-  margin-right: auto;
-}
-.sidebar-toolbar > .tree-filter-toggle[aria-expanded="true"] {
-  color: var(--blue);
-  background: var(--blue-light);
-}
 /* Keep the primary actions in view. On a short screen, both the actions
    and the tree need their own scrollable space above the account row. */
 .main-nav {
@@ -746,8 +739,7 @@ a.icon-button {
   }
 }
 /* Tabs in the sidebar (#1082, modules/app-shell/ui/sidebar-tabs.tsx): below the
-   navigation, which then stays put above the list; icons, the active tab
-   with its name, a badge of unread chat messages on the Chat tab. */
+   navigation, which then stays put above the list; icons with names, a badge of unread chat messages on the Chat tab. */
 .sidebar-tabs {
   display: flex;
   align-items: center;
@@ -765,8 +757,9 @@ a.icon-button {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  flex: 0 0 auto;
-  min-width: 34px;
+  /* Every tab the same width, each with its name. */
+  flex: 1 1 0;
+  min-width: 0;
   height: 28px;
   padding: 0 9px;
   border: 0;
@@ -784,8 +777,6 @@ a.icon-button {
   }
 }
 .sidebar-tab.active {
-  flex: 1 1 auto;
-  min-width: 0;
   background: var(--blue-light);
   color: var(--blue);
   font-weight: 600;

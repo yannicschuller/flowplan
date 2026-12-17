@@ -7,15 +7,16 @@
 // move and choose; Alt + 1 / 2 / 3 … work from anywhere
 // (modules/app-shell/ui/workspace-app.tsx).
 //
-// The person arranges the row: its menu (right click, a long press, the
-// context menu key or Shift+F10) switches to the stacked sidebar, shows or
-// hides each tab (one stays) and moves the tab it was opened on; the tabs
+// The fork shows Home (the pages) and Calendar, each with its name and the
+// same width. The person arranges the row: its menu (right click, a long
+// press, the context menu key or Shift+F10) switches to the stacked sidebar
+// and moves the tab it was opened on; the tabs
 // are dragged into another order (with the mouse, or on touch screens held
 // first), and Alt + ← / → move the focused tab.
 import { elementOf } from "@/modules/ui/dom-target";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, Files, Rows, Square, Star } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, Files, House, Rows, Star } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useChatList } from "@/modules/chat/ui/chat-store";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
@@ -26,14 +27,11 @@ import {
   meetingStatus,
   mentionTotal,
   moveSidebarTab,
-  setSidebarTabShown,
   sidebarTabDropTarget,
-  sidebarTabsOffered,
   tabBadgeText,
   tabForKey,
   type SidebarTab,
   type SidebarTabLayout,
-  type SidebarTabsAvailable,
 } from "@/modules/chat/sidebar-tabs";
 import type { MeetingListItem } from "@/modules/calls/meetings";
 
@@ -43,14 +41,14 @@ export const sidebarPanelId = (tab: SidebarTab) => `sidebar-panel-${tab}`;
 export function useSidebarTabNames() {
   const t = useT();
   return {
-    pages: t("Seiten", "Pages"),
+    pages: t("Start", "Home"),
     chat: t("Chat", "Chat"),
     calendar: t("Kalender", "Calendar"),
     tasks: t("Aufgaben", "Tasks"),
     favorites: t("Favoriten", "Favourites"),
   } satisfies Record<SidebarTab, string>;
 }
-const ICONS = { pages: Files, chat: ChatsCircle, calendar: CalendarBlank, tasks: CheckSquare, favorites: Star } as const;
+const ICONS = { pages: House, chat: ChatsCircle, calendar: CalendarBlank, tasks: CheckSquare, favorites: Star } as const;
 
 // Touch: held this long, a tab opens its menu – or, moved then, is dragged.
 const HOLD_MS = 480;
@@ -64,7 +62,6 @@ export function SidebarTabBar({
   workspaceId,
   mac,
   layout,
-  available,
   onLayout,
   onStacked,
   meetings,
@@ -77,10 +74,8 @@ export function SidebarTabBar({
   onChoose: (tab: SidebarTab) => void;
   workspaceId: string;
   mac: boolean;
-  // The person's order and hidden tabs, what could show, and a new layout
-  // to keep (saved by the caller).
+  // The person's order and a new layout to keep (saved by the caller).
   layout: SidebarTabLayout;
-  available: SidebarTabsAvailable;
   onLayout: (next: SidebarTabLayout) => void;
   // "Alles untereinander anzeigen": the stacked sidebar.
   onStacked: () => void;
@@ -112,26 +107,10 @@ export function SidebarTabBar({
     const next = moveSidebarTab(layout, tab, tabs, step);
     if (next !== layout) onLayout(next);
   };
+  // The tabs are fixed (Home and Calendar): the menu offers the stacked
+  // sidebar and moving the tab it was opened on.
   const menuItems = (): ContextMenuItem[] => {
-    const offered = sidebarTabsOffered(layout, available);
-    const shownCount = offered.filter((tab) => !layout.hidden.includes(tab)).length;
-    const items: ContextMenuItem[] = [
-      { icon: <Rows size={16} aria-hidden />, label: t("Alles untereinander anzeigen", "Show everything stacked"), run: onStacked },
-      "separator",
-      ...offered.map((tab): ContextMenuItem => {
-        const on = !layout.hidden.includes(tab);
-        return {
-          icon: on ? <CheckSquare size={16} weight="fill" aria-hidden /> : <Square size={16} aria-hidden />,
-          label: names[tab],
-          checkbox: true,
-          checked: on,
-          keepOpen: true,
-          // The last tab shown stays.
-          disabled: on && shownCount <= 1,
-          run: () => onLayout(setSidebarTabShown(layout, tab, !on, available)),
-        };
-      }),
-    ];
+    const items: ContextMenuItem[] = [{ icon: <Rows size={16} aria-hidden />, label: t("Alles untereinander anzeigen", "Show everything stacked"), run: onStacked }];
     const target = menu?.tab;
     if (target && tabs.includes(target) && tabs.length > 1) {
       const at = tabs.indexOf(target);
@@ -296,7 +275,7 @@ export function SidebarTabBar({
               onPointerCancel={onPointerCancel}
             >
               <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
-              <span className={`sidebar-tab-name ${active ? "sidebar-tab-label" : "sr-only"}`}>{names[tab]}</span>
+              <span className="sidebar-tab-name sidebar-tab-label">{names[tab]}</span>
               {tab === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
               {tab === "calendar" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
             </button>

@@ -64,7 +64,7 @@ Right-clicking a page in the page tree or under favourites – a long press on a
 
 ### Filter pages
 
-**Filter pages** above the page tree hides what does not match; parents of hits stay expanded. <kbd>Esc</kbd> clears the filter. Templates, media, tags, graph, trash, settings and help sit as a toolbar at the sidebar's bottom ([your choice](/settings#symbols-at-the-bottom-of-the-sidebar) {since=0.12.1}). On a phone **More**, the sidebar's last entry right below **Add space**, lists them {since=0.12.2}; **Keyboard shortcuts** stays on iPad and computer. Theme, **About Flowplan**, legal pages and **Sign out** are in the workspace menu.
+**Filter pages** above the page tree (always shown {since=0.15.1}) hides what does not match; parents of hits stay expanded. <kbd>Esc</kbd> clears the filter. Templates, media, tags, graph, trash, settings and help sit as a toolbar at the sidebar's bottom ([your choice](/settings#symbols-at-the-bottom-of-the-sidebar) {since=0.12.1}). On a phone **More**, the sidebar's last entry right below **Add space**, lists them {since=0.12.2}; **Keyboard shortcuts** stays on iPad and computer. Theme, **About Flowplan**, legal pages and **Sign out** are in the workspace menu.
 
 ## Arrange and move
 
@@ -131,9 +131,11 @@ Flowplan remembers what you expanded and collapsed – in your account, per work
 
 With [chat](/chat), calendar or [meetings](/scheduled-meetings) on, tabs switch the sidebar: **Pages**, **Chat** (with **Unread first**) and **Calendar** (month, events, meetings). Dots mark @mentions and meetings on now or soon. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) choose; phones: swipe across the tabs.
 
-Right-click (or long-press) tabs to show or hide them, also **Tasks** and **Favourites**, or choose **Show everything stacked** (back: right-click a heading). Drag or <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> reorders. {since=0.14.3}
+Right-click (or long-press) tabs: **Show everything stacked** (back: right-click a heading). Drag or <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> reorders. {since=0.14.3}
 
 On phones: **Meetings** and **My tasks** as chips, the filter behind the magnifier, handle ⠿ and **+** after a long press. {since=0.14.3}
+
+Only two tabs of the same width, with names: **Home** (pages, chat in it) and **Calendar**. {since=0.15.1}
 
 ### Focus a branch in the sidebar {since=0.9.8}
 

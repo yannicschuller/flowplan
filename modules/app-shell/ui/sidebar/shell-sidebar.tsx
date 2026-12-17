@@ -54,13 +54,13 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { openAsk } = sidePanels;
   const { accountItems, chipNav, customizeSidebarTools, extraTools, favoritesSection, gettingStarted, hasFavorites, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut, stackedPress, unreadNotifications } = sidebarModel;
   const { inboxAction, openChatPlace } = sidebarPlaces;
-  const { calendarShown, chatShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, saveSidebarTabLayout, setDrawerFilter, setStackedMenu, sidebarTab, sidebarTabLayout, sidebarTabs, stackedMenu, tabsActive, tabsAvailable, tabsPossible, tabsVisited, tasksTabShown } = sidebarTabState;
+  const { calendarShown, chatShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, saveSidebarTabLayout, setDrawerFilter, setStackedMenu, sidebarTab, sidebarTabLayout, sidebarTabs, stackedMenu, tabsActive, tabsPossible, tabsVisited, tasksTabShown } = sidebarTabState;
   const { canReorderSpaces, reorderSpaces, setSpaceDrop, spaceDrop, spaceMoveNote } = spaceOrder;
   const { filterMatches, spaceMatches, subspaceRows, tree, treeBranchView, treeStop } = spaceTree;
   const { branchPage, foldAll } = treeBranchState;
   const { foldGroup, foldSpace, folds, groupFolded } = treeFolds;
   const { endTreeHandleWithSidebar } = treeHandle;
-  const { branchNote, filterOpen, filterToggle, setFilterOpen, setTreeFilter, treeFilter, treeRoot } = treeUi;
+  const { branchNote, setTreeFilter, treeFilter, treeRoot } = treeUi;
   const { activePages, canCreate, hasLibrary } = view;
   return (
     <>
@@ -73,19 +73,14 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
         // The phone's compact drawer (#1082, app/mobile-ux.css): the filter
         // fields of the tabs stay folded until the magnifier opens them.
         data-drawer-compact={chipNav ? "" : undefined}
-        data-filter-open={drawerFilter || filterOpen ? "" : undefined}
+        data-filter-open={drawerFilter ? "" : undefined}
         onBlur={(e) => {
           const field = e.target;
           if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value) setDrawerFilter(false);
         }}
       >
         <SidebarToolbar
-          filterToggle={filterToggle}
           t={t}
-          filterOpen={filterOpen}
-          setTreeFilter={setTreeFilter}
-          setFilterOpen={setFilterOpen}
-          inboxAction={inboxAction}
           canCreate={canCreate}
           newPageFromNavigation={newPageFromNavigation}
           setMobile={setMobile}
@@ -120,14 +115,13 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             workspaceId={boot.workspace.id}
             mac={isMacPlatform()}
             layout={sidebarTabLayout}
-            available={tabsAvailable}
             onLayout={saveSidebarTabLayout}
             onStacked={() => chooseStacked(true)}
             meetings={meetingsShown}
             list={treeRoot}
             strip={chipNav}
-            // The pages filter has the toolbar's funnel on every device;
-            // the magnifier is the conversations filter's.
+            // The pages filter is always shown; the magnifier is the
+            // conversations filter's.
             after={
               chipNav && sidebarTab === "chat" ? (
                 <button
@@ -164,12 +158,10 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           })}
         >
           <SidebarPanel tab="pages" active={tabsActive} shown={sidebarTab === "pages"}>
-          {filterOpen && (
             <div className="tree-filter position-sticky top-[0] z-4 flex items-center gap-fixed-7 p-[0_theme(--spacing-fixed-9)] text-muted-foreground [box-shadow:0_theme(--spacing-fixed-6)_theme(--spacing-fixed-8)_calc(-1*theme(--spacing-fixed-6))_var(--sidebar)]" id="sidebar-filter">
               <FunnelSimple size={14} aria-hidden="true" />
               <input
                 type="search"
-                autoFocus
                 value={treeFilter}
                 onChange={(e) => setTreeFilter(e.target.value)}
                 onKeyDown={(e) => {
@@ -177,20 +169,17 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
                   e.preventDefault();
                   e.stopPropagation();
                   setTreeFilter("");
-                  setFilterOpen(false);
-                  filterToggle.current?.focus();
                 }}
                 placeholder={t("Seiten filtern", "Filter pages")}
                 aria-label={t("Seiten filtern", "Filter pages")}
               />
             </div>
-          )}
           {filterMatches && !filterMatches.size && !branchPage && (
             <p className="sidebar-empty pl-fixed-25 tree-filter-empty block m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-10)]">{t("Keine Seite heißt so.", "No page has that name.")}</p>
           )}
           {/* A focused branch (#318) is the tree alone, as while filtering. */}
           {!filterMatches && !branchPage && hasFavorites && !(tabsActive && sidebarTabs.includes("favorites")) && favoritesSection(false)}
-          {!tabsActive && !filterMatches && !branchPage && chatShown && (
+          {!sidebarTabs.includes("chat") && !filterMatches && !branchPage && chatShown && (
             <ChatNav
               workspaceId={boot.workspace.id}
               userId={boot.user.id}

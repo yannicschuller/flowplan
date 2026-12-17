@@ -64,7 +64,7 @@ Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Sm
 
 ### Seiten filtern
 
-**Seiten filtern** über dem Seitenbaum blendet aus, was nicht passt; übergeordnete Seiten der Treffer bleiben aufgeklappt. <kbd>Esc</kbd> leert den Filter. Vorlagen, Medien, Tags, Graph, Papierkorb, Einstellungen und Hilfe liegen als Symbolleiste unten in der Seitenleiste ([nach deiner Wahl](/settings#symbole-unten-in-der-seitenleiste) {since=0.12.1}). Auf dem Telefon listet sie **Mehr** auf, der letzte Eintrag der Seitenleiste direkt unter **Bereich hinzufügen** {since=0.12.2}; **Tastenkürzel** bleibt iPad und Computer vorbehalten. Design, **Über Flowplan**, Impressum, Datenschutz und **Abmelden** stehen im Menü des Arbeitsbereichs oben.
+**Seiten filtern** über dem Seitenbaum (immer sichtbar {since=0.15.1}) blendet aus, was nicht passt; übergeordnete Seiten der Treffer bleiben aufgeklappt. <kbd>Esc</kbd> leert den Filter. Vorlagen, Medien, Tags, Graph, Papierkorb, Einstellungen und Hilfe liegen als Symbolleiste unten in der Seitenleiste ([nach deiner Wahl](/settings#symbole-unten-in-der-seitenleiste) {since=0.12.1}). Auf dem Telefon listet sie **Mehr** auf, der letzte Eintrag der Seitenleiste direkt unter **Bereich hinzufügen** {since=0.12.2}; **Tastenkürzel** bleibt iPad und Computer vorbehalten. Design, **Über Flowplan**, Impressum, Datenschutz und **Abmelden** stehen im Menü des Arbeitsbereichs oben.
 
 ## Ordnen und verschieben
 
@@ -133,9 +133,11 @@ Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arb
 
 Mit [Chat](/chat), Kalender oder [Meetings](/scheduled-meetings) wechseln Tabs die Seitenleiste: **Seiten**, **Chat** (mit **Ungelesene zuerst**) und **Kalender** (Monat, Termine, Meetings). Punkte zeigen @-Erwähnungen und laufende/nahe Meetings. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) wählen, Handy: über die Tabs wischen.
 
-Rechtsklick (oder lange drücken) auf Tabs blendet sie ein und aus, auch **Aufgaben** und **Favoriten**, oder wählt **Alles untereinander anzeigen** (zurück per Rechtsklick auf Überschriften). Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet. {since=0.14.3}
+Rechtsklick (oder lange drücken) auf Tabs: **Alles untereinander anzeigen** (zurück per Rechtsklick auf Überschriften). Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet. {since=0.14.3}
 
 Auf dem Handy: **Meetings** und **Meine Aufgaben** als Chips, Filter hinter der Lupe, Griff ⠿ und **+** nach langem Drücken. {since=0.14.3}
+
+Nur noch zwei gleich breite Tabs mit Namen: **Start** (Seiten, Chat darin) und **Kalender**. {since=0.15.1}
 
 ### Einen Zweig in der Seitenleiste fokussieren {since=0.9.8}
 

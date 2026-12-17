@@ -1,5 +1,5 @@
 import { isMacPlatform } from "@/modules/ui/keymap";
-import { currentSidebarTab, sidebarTabShortcut, sidebarTabsShown, storeSidebarTab, storedSidebarTab, tabForPlace, type SidebarTab, type SidebarTabLayout } from "@/modules/chat/sidebar-tabs";
+import { currentSidebarTab, sidebarTabShortcut, storeSidebarTab, storedSidebarTab, tabForPlace, type SidebarTab, type SidebarTabLayout } from "@/modules/chat/sidebar-tabs";
 import { setSidebarTabLayoutLocal, setSidebarTabsLocal, sidebarTabLayoutPref, sidebarTabsPref, useSidebarTabLayout, useSidebarTabsPref } from "@/modules/chat/sidebar-tabs-pref-client";
 import { useState, useEffectEvent, useRef } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
@@ -10,6 +10,7 @@ import type { Places } from "../navigation/use-places";
 import type { ShellPreferences } from "../preferences/use-shell-preferences";
 import type { TreeUi } from "./use-tree-ui";
 import { isTyping } from "../shortcuts/key-targets";
+const FORK_TABS: readonly SidebarTab[] = ["pages", "calendar"];
 export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { core: PageDataState; env: ShellEnvironment; frames: ShellFrames; places: Places; prefs: ShellPreferences; treeUi: TreeUi }) {
   "use no memo";
   const { boot, mutate, notifyError, screen } = core;
@@ -34,7 +35,10 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
   // The Aufgaben tab while My tasks is a place of this workspace (#564).
   const tasksTabShown = placeShown("tasks");
   const tabsAvailable = { chat: chatShown, calendar: calendarShown, tasks: tasksTabShown };
-  const sidebarTabs = sidebarTabsShown({ on: sidebarTabsOn, layout: sidebarTabLayout, ...tabsAvailable });
+  // This fork shows two tabs only: Home (the pages) and Calendar, in the
+  // person's order. Chat then lists in the Home tab; Tasks and Favourites
+  // stay in the navigation and above the tree.
+  const sidebarTabs: SidebarTab[] = sidebarTabsOn && calendarShown ? sidebarTabLayout.order.filter((tab) => FORK_TABS.includes(tab)) : [];
   // Tabs or the stacked sidebar (the tab row's menu, a section heading's
   // menu, Settings), and which tabs in which order (the tab row's menu,
   // dragging, Alt + ← / →): saved for the person, undone when that fails.
@@ -63,7 +67,7 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
   // (until the drawer closes or another page is held).
   const [touchHandles, setTouchHandles] = useState<string | null>(null);
   if (!mobile && touchHandles) setTouchHandles(null);
-  const tabsPossible = sidebarTabsShown({ on: true, layout: sidebarTabLayout, ...tabsAvailable }).length > 0;
+  const tabsPossible = calendarShown;
   const tabsActive = sidebarTabs.length > 0;
   // The tab chosen here (null: the one this device remembers, read once
   // the page is hydrated so the server's first paint matches).
