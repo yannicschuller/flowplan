@@ -36,8 +36,8 @@ test("SLA: set up in the menu, traffic light in table and record", async ({ page
   await dialog.getByLabel("SLA für neue Einträge verfolgen").check();
   // Around the clock, so the light does not depend on when the test runs.
   for (const day of ["Sa", "So"]) await dialog.getByRole("group", { name: "Arbeitstage" }).getByText(day, { exact: true }).click();
-  await dialog.getByLabel("Von").fill("00:00");
-  await dialog.getByLabel("Bis").fill("23:59");
+  await dialog.getByLabel("Von", { exact: true }).fill("00:00");
+  await dialog.getByLabel("Bis", { exact: true }).fill("23:59");
   await dialog.getByLabel("Wartet").check();
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toBeHidden();

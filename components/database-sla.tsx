@@ -142,7 +142,8 @@ export function DatabaseSla({
           </label>
           <label>
             {t("Zeitzone", "Time zone")}
-            <Select value={draft.hours.timeZone} onChange={(e) => set({ hours: { ...draft.hours, timeZone: e.target.value } })}>
+            {/* Its own name: wrapped in the label, the zones' option texts would become part of it ("Africa/Bissau" matched "Bis"). */}
+            <Select aria-label={t("Zeitzone", "Time zone")} value={draft.hours.timeZone} onChange={(e) => set({ hours: { ...draft.hours, timeZone: e.target.value } })}>
               {zones.map((z) => (
                 <option key={z} value={z}>
                   {z}
