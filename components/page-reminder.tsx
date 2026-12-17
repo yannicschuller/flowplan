@@ -4,7 +4,7 @@
 // next Monday at 9, or a time of one's own – counted in this device's time
 // zone. Below, the person's own reminders of it, to delete. Loaded when
 // opened (components/page-reminder-open.ts).
-import { clockOptions } from "@/lib/clock";
+import { clockOptions, formatClockTime } from "@/lib/clock";
 import { useEffect, useMemo, useState } from "react";
 import { BellRinging, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
@@ -57,8 +57,8 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
     () =>
       [
         ["hour", t("In 1 Stunde", "In 1 hour")],
-        ["tomorrow", t("Morgen, 9:00", "Tomorrow, 9:00")],
-        ["monday", t("Nächsten Montag, 9:00", "Next Monday, 9:00")],
+        ["tomorrow", t(`Morgen, ${formatClockTime("09:00")}`, `Tomorrow, ${formatClockTime("09:00")}`)],
+        ["monday", t(`Nächsten Montag, ${formatClockTime("09:00")}`, `Next Monday, ${formatClockTime("09:00")}`)],
       ] as const,
     [t],
   );

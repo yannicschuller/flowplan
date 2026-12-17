@@ -6970,6 +6970,24 @@ export class FlowplanClient {
   }>("GET", `/api/ai/quota`, {}, options);
   }
 
+  /** Your time format and the clock it resolves to — Since 0.15.1 (#1276). `clock`: your setting under Settings → Appearance & language → Time format (`auto`, `24` or `12`). `hours24`: the clock the server uses for you now – your setting; on `auto` the clock your devices last reported (PUT /api/me/device-clock), else the regional format of the request's Accept-Language, else what your language uses; `null` when none is known. With a personal API token, the session or an app's device token. Answered with `Cache-Control: no-store`. (GET /api/me/clock) */
+  async myClock(options?: RequestOptions): Promise<{
+    clock: "auto" | "12" | "24";
+    hours24: boolean | null;
+  }> {
+    return this.json<{
+    clock: "auto" | "12" | "24";
+    hours24: boolean | null;
+  }>("GET", `/api/me/clock`, {}, options);
+  }
+
+  /** Report the clock of your device — Since 0.15.1 (#1276). `hours24`: whether the device shows times in 24 hours. The server keeps the last value reported per person and uses it on `auto` where no request says (push, e-mail, chat apps, Live Activities). The web app, the desktop app and the iPhone, iPad and Android app send it when it changes. With an app's device token, the session or a personal API token with write access. At most 30 per minute. (PUT /api/me/device-clock) */
+  async reportDeviceClock(body: {
+    hours24: boolean;
+  }, options?: RequestOptions): Promise<void> {
+    await this.request("PUT", `/api/me/device-clock`, { json: body }, options);
+  }
+
   /** What is left of your transcription minutes — Your transcription minutes (#817): voice notes, meeting recordings and live transcription count the seconds of audio sent to the transcription service, per calendar month in UTC. `minutes` is your limit per month (0: unlimited), `usedSeconds` what is used and reserved by running requests, `leftSeconds` what is left (null: unlimited), `recordingMaxSeconds` the longest single recording, `live` whether meetings are transcribed while recording, `resetAt` when the month ends (ms). Administrators are not limited. `enabled: false`: no transcription service on this instance. Tokens need the permission “AI and transcription”. Answered with `Cache-Control: no-store`. (GET /api/transcribe/quota) */
   async transcriptionQuota(options?: RequestOptions): Promise<{
     enabled: boolean;

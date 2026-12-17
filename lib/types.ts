@@ -520,6 +520,8 @@ export type Bootstrap = {
   taskDoneSound?: boolean;
   // "Uhrzeit" (#986, lib/clock-pref.ts).
   clock?: import("./clock-pref").ClockPref;
+  // The clock the person's devices last reported (#1276, lib/user-clock.ts).
+  deviceHours24?: boolean | null;
   // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
   myTasksFolded?: import("./my-tasks-folded").FoldableGroup[];
   // The postpone options of My tasks (#1031, lib/postpone-options.ts).

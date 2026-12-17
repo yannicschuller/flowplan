@@ -1,5 +1,6 @@
 "use client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { formatDateTime } from "@/lib/clock";
 import { useStatusLabel, useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
@@ -295,9 +296,7 @@ export default function RowDocument({
           <div className="utility-row" key={s.id}>
             <Clock />
             <span>
-              {new Date(s.created_at.replace(" ", "T") + "Z").toLocaleString(
-                LOCALE_TAG,
-              )}
+              {formatDateTime(new Date(s.created_at.replace(" ", "T") + "Z"), LOCALE_TAG)}
               {s.kind === "unsent" && ` · ${t("Nicht gesendete Änderungen", "Unsent changes")}`}
             </span>
             <button
@@ -334,16 +333,10 @@ export default function RowDocument({
           rowId={rowId}
           editable={editable}
           snapshotId={changes}
-          label={new Date(
-            (
-              data.snapshots.find((s) => s.id === changes)?.created_at || ""
-            ).replace(" ", "T") + "Z",
-          ).toLocaleString(LOCALE_TAG)}
+          label={formatDateTime(new Date((data.snapshots.find((s) => s.id === changes)?.created_at || "").replace(" ", "T") + "Z"), LOCALE_TAG)}
           versions={data.snapshots.map((s) => ({
             id: s.id,
-            label: new Date(
-              s.created_at.replace(" ", "T") + "Z",
-            ).toLocaleString(LOCALE_TAG),
+            label: formatDateTime(new Date(s.created_at.replace(" ", "T") + "Z"), LOCALE_TAG),
           }))}
           onClose={() => {
             setChanges(null);

@@ -1,6 +1,26 @@
 import { currentClockHours } from "./clock";
 import { languageHours, withClock, type ClockHours } from "./clock-pref";
 import { LOCALE_TAG } from "./locale-tag";
+import { meetingWhen } from "./scheduling/when-text";
+
+// The clock of a date property's times (#327, #1276): "24" or "12" where
+// the property sets its own time format; otherwise ("Automatisch", also
+// every property that never chose one) the reader's – `hours` where the
+// caller knows the reader (the server, for a person or a visitor), else
+// this page's clock (lib/clock.ts: the person's setting, the device's or
+// the browser's regional clock), else what the page's language uses (on the
+// server: German, 24 hours – exports, calendar feeds and texts without a
+// reader stay as they were).
+export function propertyClock(time?: string, hours?: ClockHours): 24 | 12 {
+  if (time === "24") return 24;
+  if (time === "12") return 12;
+  return hours ?? currentClockHours() ?? languageHours(LOCALE_TAG) ?? 24;
+}
+// "14:30" or "2:30 PM".
+export function clockText(hour: number, minutes: number | string, clock: 24 | 12) {
+  const mm = String(minutes).padStart(2, "0");
+  return clock === 12 ? `${hour % 12 || 12}:${mm} ${hour < 12 ? "AM" : "PM"}` : `${String(hour).padStart(2, "0")}:${mm}`;
+}
 
 // A date value (a date reminder's, #1157) in the page's language and the
 // person's clock: "Dec 16, 2026, 8:00 AM (UTC+01:00)" – like
@@ -30,8 +50,17 @@ function offsetAt(at: Date, zone: string): string | null {
   return m ? `${m[1]}:${m[2] ?? "00"}` : null;
 }
 
-export function formatDateValueHere(value: string, zone: string): string {
-  return formatDateValueIntl(value, zone, LOCALE_TAG, currentClockHours(LOCALE_TAG) ?? languageHours(LOCALE_TAG));
+// `own`: a date property's own time format ("12", "24"; #1276), which wins
+// over the person's clock.
+export function formatDateValueHere(value: string, zone: string, own?: string): string {
+  const clock = own === "12" ? 12 : own === "24" ? 24 : (currentClockHours(LOCALE_TAG) ?? languageHours(LOCALE_TAG));
+  return formatDateValueIntl(value, zone, LOCALE_TAG, clock);
+}
+
+// A scheduled meeting's time (#1276, lib/scheduling/when-text.ts) in the
+// page's language and the person's clock: the inbox's meeting lines.
+export function meetingWhenHere(at: number, minutes: number, zone: string): string {
+  return meetingWhen(at, minutes, zone, LOCALE_TAG, currentClockHours(LOCALE_TAG) ?? languageHours(LOCALE_TAG));
 }
 
 export function formatDateValueIntl(value: string, zone: string, tag: string, clock: ClockHours): string {

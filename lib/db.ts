@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 209;
+export const SCHEMA_VERSION = 211;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2011,6 +2011,9 @@ function migrate(d: DatabaseSync) {
   // Schema 209 – SLA tracking for tickets (#1264, lib/sla-server.ts): row_sla.
   // (208 is the ticket import of #1263; this step needs nothing of it.)
   migrateSla(d);
+  // Schema 211 – the clock a person's devices last reported (#1276,
+  // lib/user-clock.ts): users.device_hours24 and device_clock_at.
+  migrateDeviceClock(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3838,6 +3841,16 @@ export function migratePostponeOptions(d: DatabaseSync) {
 export function migrateClockPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "clock"))
     d.exec("ALTER TABLE users ADD COLUMN clock TEXT");
+}
+// Schema 211 – users.device_hours24 (#1276, lib/user-clock.ts): the clock
+// the person's devices last reported (PUT /api/me/device-clock; 1: 24
+// hours, 0: 12 hours, NULL: none yet) and when (device_clock_at, ms).
+// Texts without a request (push, e-mail, messengers) use it on
+// "automatic". An older version would ignore it, hence the number.
+export function migrateDeviceClock(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("device_hours24")) d.exec("ALTER TABLE users ADD COLUMN device_hours24 INTEGER");
+  if (!columns.includes("device_clock_at")) d.exec("ALTER TABLE users ADD COLUMN device_clock_at INTEGER");
 }
 // Schema 186 – page_view_prefs.feed_folds (#981, lib/feed-folds.ts): the
 // person's folded records in the database's feed views, a JSON object per

@@ -34,6 +34,7 @@ import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
+import { useClockVersion } from "@/lib/use-clock";
 import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
 import { RowAccess, rowAccessSummary } from "./row-access";
@@ -593,6 +594,9 @@ function CompactHead({ title, children }: { title?: ReactNode; children: ReactNo
 // Every view sets the record it sits in for its filter controls (#649); a
 // view nested in another starts without one.
 export default function DatabaseView(props: DatabaseViewProps) {
+  // Times of date properties without their own format follow the clock
+  // (#1276): the setting, the app's device clock.
+  useClockVersion();
   return (
     <ThisRecordContext.Provider value={props.data.thisRecord ?? null}>
       <DatabaseViewBody {...props} />
@@ -8128,15 +8132,16 @@ function DatabaseViewBody({
                 {t("Zeitformat", "Time format")}
                 <Select
                   aria-label={t("Zeitformat", "Time format")}
-                  value={fieldDraft.timeFormat || "24"}
+                  value={fieldDraft.timeFormat || ""}
                   onChange={(e) =>
                     setFieldDraft((f) => ({
                       ...f,
-                      timeFormat: e.target.value as "24" | "12",
+                      // "" – automatic (#1276): the reader's clock.
+                      timeFormat: (e.target.value || undefined) as "24" | "12" | undefined,
                     }))
                   }
                 >
-                  {Object.entries(timeFormats).map(([key, label]) => (
+                  {timeFormats.map(([key, label]) => (
                     <option key={key} value={key}>
                       {t(label)}
                     </option>

@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Uhrzeiten folgen überall deinem Uhrzeitformat: Datumseigenschaften ohne eigenes Format, Besprechungen, Live Activities, Versionen und Texte wie „Morgen um 9:00“. Bei „Automatisch“ nutzen E-Mails, Push-Hinweise und Chat-Apps das zuletzt gemeldete Format deines Geräts statt der Sprache.",
+  "en": "Times follow your time format everywhere: date properties without a format of their own, meetings, Live Activities, versions and texts like “Tomorrow at 9:00”. On “Automatic”, e-mails, push notifications and chat apps use the format your device reported last instead of the language.",
+  "issues": [1276, 1267]
+}

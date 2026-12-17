@@ -4,6 +4,7 @@
 // The browser's time zone is saved with it (Monday 07:00 local time).
 import { useEffect, useState } from "react";
 import { useT } from "./i18n";
+import { formatClockTime } from "@/lib/clock";
 import { aiUsable } from "@/lib/ai/client";
 import type { AiStatus } from "@/lib/ai/features";
 import type { WeeklyDigestPrefs } from "@/lib/weekly-digest";
@@ -42,8 +43,8 @@ export function WeeklyDigestSettings({
       id="weekly-digest"
       title={t("Wöchentliche Zusammenfassung", "Weekly digest")}
       description={t(
-        "Jeden Montag um 7 Uhr (deine Zeitzone) eine E-Mail: was sich in Seiten geändert hat, denen du folgst, und deine offenen und überfälligen Aufgaben.",
-        "Every Monday at 7 am (your time zone) an e-mail: what changed in pages you follow, and your open and overdue tasks.",
+        `Jeden Montag um ${formatClockTime("07:00")} (deine Zeitzone) eine E-Mail: was sich in Seiten geändert hat, denen du folgst, und deine offenen und überfälligen Aufgaben.`,
+        `Every Monday at ${formatClockTime("07:00")} (your time zone) an e-mail: what changed in pages you follow, and your open and overdue tasks.`,
       )}
       actions={
         <>
