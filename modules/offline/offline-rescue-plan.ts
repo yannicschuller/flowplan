@@ -517,9 +517,9 @@ export type RescueReadmeMeta = {
 };
 export function rescueReadme(report: RescueReport, meta: RescueReadmeMeta, t: RescueT) {
   const untitled = t("Ohne Titel", "Untitled");
-  const list = (heading: string, items: readonly string[]) => (items.length ? `\n${heading}\n${items.map((i) => `- ${i}`).join("\n")}\n` : "");
+  const list = (heading: string, items: readonly string[]) => (items.length ? `${heading}\n${items.map((i) => `- ${i}`).join("\n")}` : "");
   const titled = (items: readonly RescueTitled[]) => items.map((i) => (i.title ? `${i.title || untitled} (${i.id})` : i.id));
-  return [
+  const head = [
     `${report.workspace || "Flowplan"} – ${t("Offline-Kopie dieses Geräts", "Offline copy of this device")}`,
     "",
     t(
@@ -536,7 +536,8 @@ export function rescueReadme(report: RescueReport, meta: RescueReadmeMeta, t: Re
     `${t("Eintragsdokumente", "Record documents")} (databases/*/): ${report.records}`,
     `${t("Dateien", "Files")} (files/): ${report.files}`,
     `${t("Nicht gesendete Arbeit", "Unsent work")} (pending/): ${report.pending}`,
-    "",
+  ].join("\n");
+  const sections = [
     t(
       "pending/ enthält, was auf diesem Gerät noch nicht beim Server war: changes.json (wartende, fehlgeschlagene und Konflikt-Änderungen an Einträgen und offline angelegte Seiten), uploads/ (offline hinzugefügte Dateien), documents/ und whiteboards/ (Yjs-Updates je Seite und Generation, .yjs), ink/ (Handschrift offline angelegter Notizbücher).",
       "pending/ holds what had not reached the server from this device: changes.json (waiting, failed and conflicting record changes and pages made offline), uploads/ (files added offline), documents/ and whiteboards/ (Yjs updates per page and generation, .yjs), ink/ (handwriting of notebooks made offline).",
@@ -555,10 +556,11 @@ export function rescueReadme(report: RescueReport, meta: RescueReadmeMeta, t: Re
       meta.tooLarge.map((e) => `${e.path} (${e.size} B)`),
     ),
     list(t("Beim Schreiben nicht lesbar (nicht enthalten):", "Unreadable while writing (not included):"), meta.unreadable),
-    report.filesNotCached ? `\n${t(`Dateien, auf die verwiesen wird, die aber nicht gespeichert waren: ${report.filesNotCached}`, `Files referred to but not stored: ${report.filesNotCached}`)}\n` : "",
-    report.study ? `\n${t("Lernkarten-Daten werden nicht exportiert.", "Flashcard study data is not exported.")}\n` : "",
+    report.filesNotCached ? t(`Dateien, auf die verwiesen wird, die aber nicht gespeichert waren: ${report.filesNotCached}`, `Files referred to but not stored: ${report.filesNotCached}`) : "",
+    report.study ? t("Lernkarten-Daten werden nicht exportiert.", "Flashcard study data is not exported.") : "",
     report.storesUnknown
-      ? `\n${t("Dieser Browser kann die auf dem Gerät gespeicherten Dokumente nicht auflisten: nicht gesendete Dokumentänderungen fehlen möglicherweise.", "This browser cannot list the documents stored on the device: unsent document changes may be missing.")}\n`
+      ? t("Dieser Browser kann die auf dem Gerät gespeicherten Dokumente nicht auflisten: nicht gesendete Dokumentänderungen fehlen möglicherweise.", "This browser cannot list the documents stored on the device: unsent document changes may be missing.")
       : "",
-  ].join("\n");
+  ];
+  return `${[head, ...sections.filter(Boolean)].join("\n\n")}\n`;
 }
