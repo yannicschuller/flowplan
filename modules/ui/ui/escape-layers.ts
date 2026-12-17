@@ -92,7 +92,12 @@ export function radixUsingKeyboard(): boolean {
 // opened in – Radix listened for presses outside from a setTimeout(0) after
 // mounting, so the second click of a double click that opened a dialog on a
 // phone did not close it (document-blocks.spec.ts).
-export function useOutsidePressArmed(open: boolean): () => boolean {
+// Chromium runs input before timers: the confirm dialog armed some 20 ms
+// after opening, and a click on its scrim in between was lost
+// (confirm-dialog.spec.ts). A single click (`event`,
+// click count 1) whose press began after the opening counts at once; the
+// second click of a double click still waits for the timer.
+export function useOutsidePressArmed(open: boolean): (event?: Event) => boolean {
   const opened = useRef({ at: 0, armed: false });
   useLayoutSync(() => {
     if (!open) return;
@@ -100,7 +105,11 @@ export function useOutsidePressArmed(open: boolean): () => boolean {
     const timer = setTimeout(() => (opened.current.armed = true));
     return () => clearTimeout(timer);
   }, [open]);
-  return useCallback(() => opened.current.armed && pressAt >= opened.current.at, []);
+  return useCallback((event?: Event) => {
+    const { at, armed } = opened.current;
+    const singleClick = event instanceof MouseEvent && event.type === "click" && event.detail === 1;
+    return armed ? pressAt >= at : singleClick && pressAt > at;
+  }, []);
 }
 
 // For tests: how many layers are open.

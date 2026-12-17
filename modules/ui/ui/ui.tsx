@@ -318,7 +318,7 @@ export function Modal({
         // A toast action (such as undoing a timer start) leaves the record open.
         const target = details.event.target;
         if (details.reason === "escape-key" || details.reason === "focus-out" ||
-          (details.reason === "outside-press" && (!outsidePressCounts() || (target instanceof Element && target.closest(".toast"))))) {
+          (details.reason === "outside-press" && (!outsidePressCounts(details.event) || (target instanceof Element && target.closest(".toast"))))) {
           details.cancel();
           details.allowPropagation();
           return;

@@ -442,6 +442,11 @@ function TaskList({ tasks, ticked, onTick, t }: { tasks: QueryTask[]; ticked: Re
 
 // ---- Settings ----
 
+// A label that is a settings row (heading, collection, query as text) runs
+// across, without the margin of the global `label` rule (app/globals.css):
+// stacked, the field's flex-basis of 200px became its height (upstream too).
+// The query as text takes the filter's width: shrunk to fit, its field wrapped.
+
 function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string; config: QueryBlockConfig; onChange: (c: QueryBlockConfig) => void; onDone: () => void; t: T }) {
   const [options, setOptions] = useState<Options | null>(null);
   const loadOptions = useCallback(() => api<Options>(`/api/query-block/options?${new URLSearchParams({ page: pageId })}`), [pageId]);
@@ -472,7 +477,7 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
           </button>
         </div>
       </div>
-      <label className="query-settings-row flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] min-w-[0]">
+      <label className="query-settings-row flex flex-row flex-wrap items-center mb-0 gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] min-w-[0]">
         <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Überschrift", "Heading")}</span>
         <input className="query-input" value={config.title} maxLength={120} placeholder={config.mode === "tasks" ? t("Aufgaben-Abfrage", "Task query") : t("Abfrage", "Query")} onChange={(e) => set({ title: e.target.value })} />
       </label>
@@ -584,7 +589,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
         </div>
       </div>
       {config.source === "collection" ? (
-        <label className="query-settings-row flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] min-w-[0]">
+        <label className="query-settings-row flex flex-row flex-wrap items-center mb-0 gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] min-w-[0]">
           <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Sammlung", "Collection")}</span>
           <Select value={config.collection} onChange={(e) => set({ collection: e.target.value })}>
             <option value="">{options && !options.collections.length ? t("Noch keine Sammlungen", "No collections yet") : t("Sammlung wählen …", "Choose a collection …")}</option>
@@ -600,7 +605,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
           {!asText && options ? (
             <GroupEditor boot={options} group={tree} depth={0} onChange={editTree} t={t} />
           ) : (
-            <label className="query-settings-row flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] min-w-[0]">
+            <label className="query-settings-row flex flex-row flex-wrap items-center mb-0 w-full gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] min-w-[0]">
               <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Abfrage", "Query")}</span>
               <input
                 className="query-input"
