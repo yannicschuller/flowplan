@@ -15,6 +15,8 @@ export function RecordTreeItem({
   parentTree,
   level,
   stop,
+  setSize,
+  posInSet,
   icon,
   label,
   href,
@@ -35,6 +37,10 @@ export function RecordTreeItem({
   parentTree: string;
   level: number;
   stop: string | null;
+  // In a virtualized level of the database's pages (sidebar/virtual-tree-level.tsx)
+  // not every sibling exists: their count and the record's place among them.
+  setSize?: number;
+  posInSet?: number;
   icon: string;
   label: string;
   href: string;
@@ -60,6 +66,8 @@ export function RecordTreeItem({
         data-record-tree={id}
         role="treeitem"
         aria-level={level + 1}
+        aria-setsize={setSize}
+        aria-posinset={posInSet}
         aria-label={t(`Eintrag ${label}`, `Record ${label}`)}
         aria-selected={selected}
         aria-expanded={open}

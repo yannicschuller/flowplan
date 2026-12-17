@@ -29,23 +29,31 @@ export function rowsToRender(range: Range, kept: readonly number[]): number[] {
   return all.size === shown.length ? shown : [...all].sort((a, b) => a - b);
 }
 
+// The ids of a level's pages, once per level array (use-space-tree.tsx
+// keeps the array while the pages and the filter stay).
+const levelIds = new WeakMap<readonly { id: string }[], ReadonlySet<string>>();
+
 /**
- * The page of the level below `parentId` whose branch holds the tree item
- * `id`: the page itself or its ancestor there, else null. A record's row
- * (`record:<database>:<row>`) and a journal's folder (`journal:<journal>:…`)
- * lie in the branch of their database or journal. A level keeps this page
- * rendered, so a row deep in its branch stays (the Tab stop, the focus).
+ * The page of the level `pages` whose branch holds the tree item `id`: the
+ * page itself or its ancestor there, else null. The level is the tree's own
+ * placement: a page whose parent cannot be read shows at the top level and
+ * stands for itself there. A record's row (`record:<database>:<row>`) and a
+ * journal's folder (`journal:<journal>:…`) lie in the branch of their
+ * database or journal. A level keeps this page rendered, so a row deep in its
+ * branch stays (the Tab stop, the focus).
  */
 export function levelItemOf(
   id: string | null | undefined,
-  parentId: string | null,
+  pages: readonly { id: string }[],
   byId: ReadonlyMap<string, { id: string; parent_id?: string | null }>,
 ): string | null {
   if (!id) return null;
+  let ids = levelIds.get(pages);
+  if (!ids) levelIds.set(pages, (ids = new Set(pages.map((p) => p.id))));
   const pageId = id.startsWith("record:") || isFolderKey(id) ? id.split(":")[1] : id;
   // The tree shows at most 21 levels (use-space-tree.tsx, `tree`).
   for (let page = byId.get(pageId), steps = 0; page && steps < 32; page = page.parent_id ? byId.get(page.parent_id) : undefined, steps++)
-    if ((page.parent_id ?? null) === parentId) return page.id;
+    if (ids.has(page.id)) return page.id;
   return null;
 }
 
@@ -104,25 +112,24 @@ export function virtualStep(row: HTMLElement, target: HTMLElement | undefined, k
     focusItem(at.level, key === "Home" ? 0 : at.count - 1, key === "Home" ? "first" : "last");
     return true;
   }
-  // Into a level from a row outside it: its first row down, its last up
-  // (the outermost such level whose edge is not rendered).
-  const outside = target ? levelsOf(target).filter((at) => !at.level.contains(row)) : [];
-  if (outside.length) {
-    const into = outside.findLast((at) => at.index !== (key === "ArrowDown" ? 0 : at.count - 1));
-    if (!into) return false;
-    focusItem(into.level, key === "ArrowDown" ? 0 : into.count - 1, key === "ArrowDown" ? "first" : "last");
-    return true;
-  }
-  // Past the end of a level the next item of the level around it.
+  // Past the end of an item the next item of its level, when that one is
+  // not rendered: before going into a level of the next rendered row, which
+  // may lie in an item further away (the open page, the focus).
+  const targetLevels = target ? levelsOf(target) : [];
   for (const at of levelsOf(row)) {
-    if (target && at.item.contains(target)) return false;
+    if (target && at.item.contains(target)) break;
     const want = at.index + (key === "ArrowDown" ? 1 : -1);
     if (want < 0 || want >= at.count) continue;
-    if (target?.closest(`[data-virtual-level] > [data-index="${want}"]`)?.parentElement === at.level) return false;
+    if (targetLevels.some((t) => t.level === at.level && t.index === want)) break;
     focusItem(at.level, want, key === "ArrowDown" ? "first" : "last");
     return true;
   }
-  return false;
+  // Into a level from a row outside it: its first row down, its last up
+  // (the outermost such level whose edge is not rendered).
+  const into = targetLevels.filter((at) => !at.level.contains(row)).findLast((at) => at.index !== (key === "ArrowDown" ? 0 : at.count - 1));
+  if (!into) return false;
+  focusItem(into.level, key === "ArrowDown" ? 0 : into.count - 1, key === "ArrowDown" ? "first" : "last");
+  return true;
 }
 
 export function VirtualTreeLevel<T extends { id: string }>({

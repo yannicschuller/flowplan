@@ -385,7 +385,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     // window, plus the branches that hold the Tab stop, the focused row,
     // the open page and a page being dragged.
     const byId = indexById(activePages);
-    const keep = [stop, treeFocus, screen === "page" ? pageId : null, pageDrag ? treeDragSourceRef.current : null].map((id) => levelItemOf(id, parentId, byId));
+    const keep = [stop, treeFocus, screen === "page" ? pageId : null, pageDrag ? treeDragSourceRef.current : null].map((id) => levelItemOf(id, pages, byId));
     // A space's sub-spaces and "Unterbereich hinzufügen" follow its pages
     // at the same level (`subspaceRows`).
     const after = parentId === null ? subspaceSiblings(sid, level).count : 0;
@@ -714,7 +714,16 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
   // sub-pages in this space (while filtering, with a match below).
   const recordsShown = (databaseId: string, sid: string) =>
     (recordItems.get(databaseId) || []).filter((r) => treeLevel(`row:${databaseId}:${r.rowId}`, sid).length > 0);
-  function recordRow(database: Page, r: NonNullable<Bootstrap["recordParents"]>[number], sid: string, level: number, stop: string | null): React.ReactNode {
+  function recordRow(
+    database: Page,
+    r: NonNullable<Bootstrap["recordParents"]>[number],
+    sid: string,
+    level: number,
+    stop: string | null,
+    // Its place among the database's tree items when its pages are a
+    // virtualized level (`tree`).
+    place: { setSize?: number; posInSet?: number } = {},
+  ): React.ReactNode {
     const key = `${database.id}:${r.rowId}`;
     const open = !!filterMatches || recordOpen(key);
     const moveHere = (source: string) =>
@@ -732,6 +741,8 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
         parentTree={database.id}
         level={level}
         stop={stop}
+        setSize={place.setSize}
+        posInSet={place.posInSet}
         icon={shownPageIcon(r.icon, "document")}
         label={r.title}
         href={pageLocationHash({ pageId: database.id, rowId: r.rowId, full: true })}
@@ -818,7 +829,11 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
                     journalBranch(p, sid, level + 1, stop)
                   ) : (
                     <>
-                      {records.map((r) => recordRow(p, r, sid, level + 1, stop))}
+                      {records.map((r, at, all) => {
+                        // Before a virtualized level of pages: its records count with them.
+                        const pages = treeLevel(p.id, sid).length;
+                        return recordRow(p, r, sid, level + 1, stop, pages < VIRTUAL_LEVEL_MIN ? {} : { setSize: all.length + pages, posInSet: at + 1 });
+                      })}
                       {tree(p.id, sid, level + 1, stop, records.length)}
                     </>
                   )}

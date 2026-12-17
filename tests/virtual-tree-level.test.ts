@@ -51,24 +51,39 @@ const tree = new Map(
     { id: "leaf", parent_id: "mid" },
     { id: "db", parent_id: "mid" },
     { id: "journal", parent_id: null },
+    // A shared page whose parent the reader cannot see: the tree shows it
+    // at the top level.
+    { id: "orphan", parent_id: "unreadable" },
+    { id: "orphan-child", parent_id: "orphan" },
   ].map((p) => [p.id, p]),
 );
 
+// The levels as the tree shows them (use-space-tree.tsx, `treeLevel`).
+const level = (...ids: string[]) => ids.map((id) => ({ id }));
+const root = level("top", "journal", "orphan"),
+  underTop = level("mid"),
+  underMid = level("leaf", "db");
+
 test("a kept row stands for its ancestor at each level", () => {
-  assert.equal(levelItemOf("leaf", null, tree), "top");
-  assert.equal(levelItemOf("leaf", "top", tree), "mid");
-  assert.equal(levelItemOf("leaf", "mid", tree), "leaf");
-  assert.equal(levelItemOf("top", null, tree), "top");
+  assert.equal(levelItemOf("leaf", root, tree), "top");
+  assert.equal(levelItemOf("leaf", underTop, tree), "mid");
+  assert.equal(levelItemOf("leaf", underMid, tree), "leaf");
+  assert.equal(levelItemOf("top", root, tree), "top");
 });
 
 test("a record's row and a journal folder stand for their branch", () => {
-  assert.equal(levelItemOf("record:db:row1", null, tree), "top");
-  assert.equal(levelItemOf("record:db:row1", "mid", tree), "db");
-  assert.equal(levelItemOf("journal:journal:2026", null, tree), "journal");
+  assert.equal(levelItemOf("record:db:row1", root, tree), "top");
+  assert.equal(levelItemOf("record:db:row1", underMid, tree), "db");
+  assert.equal(levelItemOf("journal:journal:2026", root, tree), "journal");
+});
+
+test("a page shown at the top level because its parent is unreadable stands for itself", () => {
+  assert.equal(levelItemOf("orphan", root, tree), "orphan");
+  assert.equal(levelItemOf("orphan-child", root, tree), "orphan");
 });
 
 test("a row outside the level keeps nothing", () => {
-  assert.equal(levelItemOf("top", "mid", tree), null);
-  assert.equal(levelItemOf("missing", null, tree), null);
-  assert.equal(levelItemOf(null, null, tree), null);
+  assert.equal(levelItemOf("top", underMid, tree), null);
+  assert.equal(levelItemOf("missing", root, tree), null);
+  assert.equal(levelItemOf(null, root, tree), null);
 });

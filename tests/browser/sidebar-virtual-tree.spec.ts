@@ -5,7 +5,8 @@ import { createdResult } from "../helpers/created-result";
 // near the window (modules/app-shell/ui/sidebar/virtual-tree-level.tsx).
 // The tree's Tab stop inside a branch stays rendered when its top-level
 // parent scrolls away, End reaches the real last row of a large last branch,
-// and the rows count the sub-spaces after them as siblings.
+// ArrowUp reaches the previous sibling past an unfolded large branch, and the
+// rows count the sub-spaces after them and the records before them as siblings.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 // The specs share the demo account: its hundreds of pages would make the
@@ -48,11 +49,11 @@ async function setup(page: Page, tag: string) {
   const createMany = async (titles: string[], parentId?: string) => {
     for (let at = 0; at < titles.length; at += 25) await Promise.all(titles.slice(at, at + 25).map((title) => create(title, parentId)));
   };
-  return { spaceId, create, createMany, createSpace };
+  return { spaceId, command, create, createMany, createSpace };
 }
 
-async function openTree(page: Page, mobile: boolean, spaceId: string) {
-  await page.goto("/#home");
+async function openTree(page: Page, mobile: boolean, spaceId: string, virtualLevels = 1, hash = "home") {
+  await page.goto(`/#${hash}`);
   // Until hydration the sidebar is inert (tests/browser/sidebar-tools.ts).
   if (!mobile) await expect(page.locator("aside.sidebar:not([inert])")).toBeVisible({ timeout: 30_000 });
   else
@@ -61,7 +62,8 @@ async function openTree(page: Page, mobile: boolean, spaceId: string) {
       await expect(page.locator(".app-shell.nav-open")).toHaveCount(1, { timeout: 1000 });
     }).toPass();
   const tree = page.locator(`#space-tree-${spaceId} [role="tree"]`);
-  await expect(tree.locator("[data-virtual-level]")).toHaveCount(1, { timeout: 30_000 });
+  await expect(tree).toBeVisible({ timeout: 30_000 });
+  await expect(tree.locator("[data-virtual-level]")).toHaveCount(virtualLevels, { timeout: 30_000 });
   return tree;
 }
 
@@ -140,4 +142,81 @@ test("rows of a large level count the sub-space and \"Add sub-space\" after them
   const add = tree.getByRole("treeitem", { name: "Unterbereich hinzufügen" });
   await expect(add).toHaveAttribute("aria-posinset", "202");
   await expect(add).toHaveAttribute("aria-setsize", "202");
+});
+
+test("ArrowUp past an unfolded large branch reaches the previous sibling, not that branch's last rendered row", async ({ page }, info) => {
+  const tag = `${info.project.name}${Date.now()}`;
+  const f = await setup(page, tag);
+  const first = await f.create(`Anfang ${tag}`);
+  await f.createMany(titles(`Blatt ${tag}`, 205), first);
+  await f.createMany(titles(`Seite ${tag}`, 205));
+  // The first page is open: it stays rendered with its unfolded branch.
+  const tree = await openTree(page, info.project.name === "mobile", f.spaceId, 1, `page=${first}`);
+  const scroller = page.locator(".sidebar-scroll");
+
+  const parentRow = tree.locator(`[role="treeitem"][data-page-id="${first}"]`);
+  await parentRow.focus();
+  await parentRow.press("ArrowRight");
+  await expect(parentRow).toHaveAttribute("aria-expanded", "true");
+  await expect(tree.locator("[data-virtual-level]")).toHaveCount(2);
+
+  // The 151st top-level row: scrolled to (less than a window at a time) and focused.
+  const row = tree.locator('[role="treeitem"][aria-level="1"][aria-posinset="151"]');
+  for (let step = 0; step < 100 && !(await row.count()); step++) {
+    // The window follows on the next frames.
+    await scroller.evaluate(
+      (el) =>
+        new Promise((done) => {
+          el.scrollTop += 400;
+          requestAnimationFrame(() => requestAnimationFrame(done));
+        }),
+    );
+  }
+  await row.focus();
+  await expect(row).toBeFocused();
+
+  // On to the end: the open first page stays rendered with its unfolded
+  // branch, then the focused row; top-level rows 2 to 150 not.
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(tree.locator('[role="treeitem"][aria-level="1"][aria-posinset="150"]')).toHaveCount(0);
+  await expect
+    .poll(() =>
+      row.evaluate((el) => {
+        const items = [...el.closest('[role="tree"]')!.querySelectorAll('[role="treeitem"]')];
+        return items[items.indexOf(el) - 1]?.getAttribute("aria-level");
+      }),
+    )
+    .toBe("2");
+  await expect(row).toBeFocused();
+
+  await row.press("ArrowUp");
+  const focused = tree.locator('[role="treeitem"]:focus');
+  await expect(focused).toHaveAttribute("aria-level", "1");
+  await expect(focused).toHaveAttribute("aria-posinset", "150");
+});
+
+test("records of a database count as siblings of its large level of sub-pages", async ({ page }, info) => {
+  const tag = `${info.project.name}${Date.now()}`;
+  const f = await setup(page, tag);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const db = await f.command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: f.spaceId, title: `Datenbank ${tag}`, kind: "database", databaseKind: "empty" });
+  const record = await f.command({ action: "row.create", pageId: db.id, cells: { title: `Eintrag ${tag}` } });
+  // A sub-page below the record shows the record in the tree.
+  await f.command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: f.spaceId, parentId: db.id, parentRowId: record.id, title: `Notiz ${tag}` });
+  await f.createMany(titles(`Seite ${tag}`, 200), db.id);
+  const tree = await openTree(page, info.project.name === "mobile", f.spaceId, 0);
+
+  const dbRow = tree.locator(`[role="treeitem"][data-page-id="${db.id}"]`);
+  await dbRow.focus();
+  await dbRow.press("ArrowRight");
+  await expect(dbRow).toHaveAttribute("aria-expanded", "true");
+  await expect(tree.locator("[data-virtual-level]")).toHaveCount(1);
+  const recordRow = tree.locator(`[data-record-tree="record:${db.id}:${record.id}"]`);
+  await expect(recordRow).toHaveAttribute("aria-posinset", "1");
+  await expect(recordRow).toHaveAttribute("aria-setsize", "201");
+  const firstPage = tree.locator('[data-virtual-level] [role="treeitem"][aria-level="2"]').first();
+  await expect(firstPage).toHaveAttribute("aria-posinset", "2");
+  await expect(firstPage).toHaveAttribute("aria-setsize", "201");
 });
