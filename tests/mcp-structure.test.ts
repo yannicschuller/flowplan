@@ -1,5 +1,6 @@
 // MCP: record links that survive a read → write round trip (#919), database
-// views (set_view, #921), spaces (create_space, update_space, #922) and
+// views (set_view, #921), spaces (create_space, update_space, #922;
+// duplicate_space, #1304) and
 // sections and revisions of a record's document (update_record, #925) –
 // through the MCP handler, with the rights of the interface.
 import { test } from "node:test";
@@ -73,7 +74,7 @@ const vault = id();
 await run("INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id,encrypted) VALUES(?,?,?,?,?,?,1)", vault, wid, "Tresor", "", "private", ana.id);
 
 test("the new tools are for write tokens; set_view is destructive, update_record too", async () => {
-  for (const name of ["set_view", "create_space", "update_space"]) {
+  for (const name of ["set_view", "create_space", "update_space", "duplicate_space"]) {
     assert.ok(mcpToolNames(benWrite).includes(name), name);
     assert.equal(mcpToolNames(benRead).includes(name), false, name);
   }
@@ -284,6 +285,62 @@ test("#922: create_space and update_space with the rights of the space dialogs",
   await refused(anaWrite, "create_space", { workspaceId: wid, name: "X", parentId: vault }, /verschlüsselt|encrypted/i);
   await refused(benWrite, "update_space", { spaceId: created.spaceId }, /(Nichts zu ändern|Nothing to change)/);
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM spaces WHERE name='X'"))!.n), 0);
+});
+
+test("#1304: duplicate_space copies a template space with its pages and sub-spaces, with the rights of the space settings", async () => {
+  const { all } = await import("../lib/db");
+  const template = await ok(benWrite, "create_space", { workspaceId: wid, name: "Kundenvorlage", icon: "📁" });
+  const intro = await ok(benWrite, "create_page", { workspaceId: wid, spaceId: template.spaceId, title: "Willkommen", markdown: "Hallo **Kunde**" });
+  await ok(benWrite, "create_page", { workspaceId: wid, spaceId: template.spaceId, parentId: intro.id, title: "Ablauf" });
+  const sub = await ok(benWrite, "create_space", { workspaceId: wid, name: "Projekte", parentId: template.spaceId });
+  await ok(benWrite, "create_page", { workspaceId: wid, spaceId: sub.spaceId, title: "Projektplan", kind: "database" });
+  const subSub = await ok(benWrite, "create_space", { workspaceId: wid, name: "Archiv", parentId: sub.spaceId });
+  await ok(benWrite, "create_page", { workspaceId: wid, spaceId: subSub.spaceId, title: "Alt" });
+  // A sub-space Ben cannot see stays out of his copy.
+  await ok(anaWrite, "create_space", { workspaceId: wid, name: "Nur Ana", parentId: template.spaceId, private: true });
+
+  const copy = await ok(benWrite, "duplicate_space", { spaceId: template.spaceId });
+  assert.notEqual(copy.spaceId, template.spaceId);
+  assert.match(copy.name, /^Kundenvorlage \((Kopie|copy)\)$/);
+  assert.equal(copy.icon, "📁");
+  assert.equal(copy.private, true, "private at first, as in the dialog");
+  assert.equal(copy.parentId, null);
+  assert.equal(copy.pages, 4);
+  assert.equal(copy.subSpaces, 2);
+  const pagesOf = async (spaceId: string) => (await all<{ id: string; title: string; parent_id: string | null }>("SELECT id,title,parent_id FROM pages WHERE space_id=? AND deleted_at IS NULL ORDER BY title", spaceId));
+  const top = await pagesOf(copy.spaceId);
+  assert.deepEqual(top.map((p) => p.title), ["Ablauf", "Willkommen"]);
+  assert.equal(top.find((p) => p.title === "Ablauf")!.parent_id, top.find((p) => p.title === "Willkommen")!.id);
+  assert.match((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", top.find((p) => p.title === "Willkommen")!.id))!.html, /Hallo <strong>Kunde<\/strong>/);
+  const subs = await all<{ id: string; name: string }>("SELECT id,name FROM spaces WHERE parent_id=? AND deleted_at IS NULL", copy.spaceId);
+  assert.deepEqual(subs.map((s) => s.name), ["Projekte"]);
+  assert.deepEqual((await pagesOf(subs[0].id)).map((p) => p.title), ["Projektplan"]);
+  const subSubs = await all<{ id: string; name: string }>("SELECT id,name FROM spaces WHERE parent_id=?", subs[0].id);
+  assert.deepEqual(subSubs.map((s) => s.name), ["Archiv"]);
+  assert.deepEqual((await pagesOf(subSubs[0].id)).map((p) => p.title), ["Alt"]);
+  // The original is unchanged.
+  assert.deepEqual((await pagesOf(template.spaceId)).map((p) => p.title), ["Ablauf", "Willkommen"]);
+
+  // A name of its own, for the team.
+  const named = await ok(benWrite, "duplicate_space", { spaceId: template.spaceId, name: "Kunde Meier", private: false });
+  assert.equal(named.name, "Kunde Meier");
+  assert.equal(named.private, false);
+  // A sub-space on its own: the copy goes into the same parent, with what is below it.
+  const subCopy = await ok(benWrite, "duplicate_space", { spaceId: sub.spaceId, name: "Projekte 2" });
+  assert.equal(subCopy.parentId, template.spaceId);
+  assert.equal(subCopy.pages, 2);
+  assert.equal(subCopy.subSpaces, 1);
+
+  // Refused: viewers, read tokens, spaces one does not manage or see, encrypted ones.
+  const count = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM spaces WHERE workspace_id=?", wid))!.n);
+  const before = await count();
+  await refused(cleoWrite, "duplicate_space", { spaceId: template.spaceId });
+  await refused(benRead, "duplicate_space", { spaceId: template.spaceId }, /only read/);
+  await refused(benWrite, "duplicate_space", { spaceId: teamSpace }, /(verwalten|manage)/);
+  const anaPrivate = await ok(anaWrite, "create_space", { workspaceId: wid, name: "Anas Notizen", private: true });
+  await refused(benWrite, "duplicate_space", { spaceId: anaPrivate.spaceId }, /nicht gefunden|not found/);
+  await refused(anaWrite, "duplicate_space", { spaceId: vault }, /verschlüsselt|encrypted/i);
+  assert.equal(await count(), before + 1);
 });
 
 test("#925: update_record replaces one section of the record's document and refuses stale changes", async () => {
