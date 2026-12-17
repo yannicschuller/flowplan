@@ -43,10 +43,10 @@ test("tabs: own addresses, only their own data, old anchors and key figures lead
   const tabs = page.getByRole("tablist", { name: "Bereiche der Überwachung" });
   await expect(tabs.getByRole("tab")).toHaveText(["Übersicht", "Nutzung", "Fehler & Sicherheit", "Chat & Anrufe", "Betrieb"]);
   await expect(tabs.getByRole("tab", { name: "Übersicht" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("region", { name: "Zustand" })).toContainText("Datenbank", { timeout: 30_000 });
+  await expect(page.getByRole("region", { name: "Zustand", exact: true })).toContainText("Datenbank", { timeout: 30_000 });
   // The newest events (on a shared test server other specs' events may be newer than the start).
-  await expect(page.getByRole("region", { name: "Neueste Ereignisse" }).locator(".mon-events > li").first()).toBeVisible();
-  await expect(page.getByRole("region", { name: "Schnellzugriff" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Neueste Ereignisse", exact: true }).locator(".mon-events > li").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Schnellzugriff", exact: true })).toBeVisible();
   // The overview asked for its own part only – never the whole dashboard.
   expect([...new Set(views)]).toEqual(["overview"]);
   // No sideways scroll of the page (phones: the tab row scrolls by itself).
@@ -58,8 +58,8 @@ test("tabs: own addresses, only their own data, old anchors and key figures lead
   await expect(page).toHaveURL(/#settings\/instance\/monitoring\/errors$/);
   await expect(tabs.getByRole("tab", { name: "Fehler & Sicherheit" })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#errors")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("region", { name: "Abgewiesene Anfragen" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Ereignisse" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Abgewiesene Anfragen", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Ereignisse", exact: true })).toBeVisible();
   expect(views).toContain("security");
   expect(views).not.toContain("usage");
 
@@ -68,7 +68,7 @@ test("tabs: own addresses, only their own data, old anchors and key figures lead
   await page.goto(`${origin}/#settings/instance/monitoring/server`);
   await expect(tabs.getByRole("tab", { name: "Betrieb" })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#server")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("region", { name: "Warteschlangen" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Warteschlangen", exact: true })).toBeVisible();
   await expect(page.locator("#metrics")).toBeAttached();
   await expect.poll(() => [...new Set(views)]).toEqual(["operations"]);
   expect(await overflow()).toBeLessThanOrEqual(1);
@@ -81,8 +81,8 @@ test("tabs: own addresses, only their own data, old anchors and key figures lead
   await expect(page).toHaveURL(/#settings\/instance\/monitoring\/overview$/);
   await page.keyboard.press("ArrowRight");
   await expect(tabs.getByRole("tab", { name: "Nutzung" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("region", { name: "Anfragen & Fehler" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("region", { name: "Speicher" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Anfragen & Fehler", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("region", { name: "Speicher", exact: true })).toBeVisible();
   await page.goBack();
   await expect(tabs.getByRole("tab", { name: "Übersicht" })).toHaveAttribute("aria-selected", "true");
 

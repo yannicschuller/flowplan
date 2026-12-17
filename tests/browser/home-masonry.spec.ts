@@ -75,7 +75,7 @@ test("widgets of different heights leave no gap larger than the gutter; the orde
   await expect(page.locator('[data-widget-id="mine"]').getByRole("heading", { name: "Meine Aktivität" })).toBeVisible();
   await expect(page.locator('[data-widget-id="tall"]')).toContainText("Link 12");
   // Loaded: "Meine Aktivität" with its charts, the tallest widget.
-  await expect(page.locator('[data-widget-id="mine"]').getByRole("region", { name: "Seiten erstellt" })).toBeVisible();
+  await expect(page.locator('[data-widget-id="mine"]').getByRole("region", { name: "Seiten erstellt", exact: true })).toBeVisible();
   // The agenda has loaded – with today's dates, or the empty note when no
   // other spec left a date for today in this data directory.
   await expect(page.locator('[data-widget-id="dates"]')).toContainText(/Heute|Keine Termine in diesem Zeitraum|Noch kein Kalender/);

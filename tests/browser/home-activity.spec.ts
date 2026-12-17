@@ -27,17 +27,17 @@ test("my activity: own numbers per week, month and year", async ({ page }, info)
   const periods = widget.getByRole("radiogroup", { name: "Zeitraum" });
   await expect(periods.getByRole("radio", { name: "Woche" })).toBeChecked();
   // Two figures, each with a chart that has a title.
-  await expect(widget.getByRole("region", { name: "Seiten erstellt" })).toBeVisible();
-  await expect(widget.getByRole("region", { name: "Seiten bearbeitet" })).toBeVisible();
-  await expect(widget.getByRole("group", { name: /^Seiten erstellt – Woche\. Pro Tag/ })).toBeVisible();
-  const createdValue = Number((await widget.getByRole("region", { name: "Seiten erstellt" }).locator("strong").textContent())!.replace(/\D/g, ""));
+  await expect(widget.getByRole("region", { name: "Seiten erstellt", exact: true })).toBeVisible();
+  await expect(widget.getByRole("region", { name: "Seiten bearbeitet", exact: true })).toBeVisible();
+  await expect(widget.getByRole("region", { name: /^Seiten erstellt – Woche\. Pro Tag/ })).toBeVisible();
+  const createdValue = Number((await widget.getByRole("region", { name: "Seiten erstellt", exact: true }).locator("strong").textContent())!.replace(/\D/g, ""));
   expect(createdValue).toBeGreaterThanOrEqual(1);
   await expect(widget.getByText("Nur du siehst diese Zahlen.")).toBeVisible();
 
   // Another period: the charts follow, the choice is stored with the layout.
   await periods.getByText("Jahr").click();
   await expect(periods.getByRole("radio", { name: "Jahr" })).toBeChecked();
-  await expect(widget.getByRole("group", { name: /^Seiten bearbeitet – Jahr\. Pro Monat/ })).toBeVisible();
+  await expect(widget.getByRole("region", { name: /^Seiten bearbeitet – Jahr\. Pro Monat/ })).toBeVisible();
   await expect
     .poll(async () => (await (await page.request.get("/api/bootstrap")).json()).home.layout.widgets.find((w: { id: string }) => w.id === "mine").config.period)
     .toBe("year");

@@ -3208,13 +3208,17 @@
       "upstream": "29783f1976f09f53cf2818d7327790b5a1ab843c",
       "fork": "7021077a091844705fbd654142b4dec26c0de728"
     },
+    "tests/browser/home-activity.spec.ts": {
+      "upstream": "e938473d5d2c37ba9385766f67c09e3c53064808",
+      "fork": "02fff46a1f9fc36f55d7ae116de21c00255b441f"
+    },
     "tests/browser/home-customize.spec.ts": {
       "upstream": "e7095aaa0994417a71299a70039250a81c28bfc7",
       "fork": "5a6eb7754e94d999657aabde6f08edb2da03ff71"
     },
     "tests/browser/home-masonry.spec.ts": {
       "upstream": "38ed203ab7a76f9ff596660b8cc659f22ed63cee",
-      "fork": "fe33fecfbca73cf58d77acef3cd67111b4f3b9b1"
+      "fork": "352f5b9e62071a115790cc3ca24ba2ad38cbc7b2"
     },
     "tests/browser/home-optimistic.spec.ts": {
       "upstream": "17e6d77cd7465aa6f24fd9f350e2c894ac5290fb",
@@ -3602,7 +3606,7 @@
     },
     "tests/browser/monitoring-tabs.spec.ts": {
       "upstream": "d1cd8ce2f685674c346430841dc65ab85bbb3e1c",
-      "fork": "f9ac9b03d6f9d08ac91c55f3f03ede8d9fe72ff3"
+      "fork": "6ed7f98a1370665585cafffd080f3b0207858274"
     },
     "tests/browser/motion.spec.ts": {
       "upstream": "2f605d80cbc5ede5a07abf9c7c79361cc5dca31e",
@@ -3638,7 +3642,7 @@
     },
     "tests/browser/my-tasks-clock-1117.spec.ts": {
       "upstream": "20da179d714882ad16a756506643aae07ffb5fda",
-      "fork": "fd6bd6f2923f7a55bacd7277bc912b59dd130187"
+      "fork": "56442b97f0282bb311172f880bcd8edc425fc245"
     },
     "tests/browser/my-tasks-done-sound.spec.ts": {
       "upstream": "3ac8cf6d576e934ec1a605bebb36c58ec7399659",

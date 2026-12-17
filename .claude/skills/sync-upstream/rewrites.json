@@ -41835,7 +41835,7 @@
       "to": [
         "tests/browser/home-masonry.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose dataset."
+      "note": "HTML and SVG elements both expose dataset. The chart plots are role=\"region\" in the fork (de9cd17f3, strict jsx-a11y), named after their figure, so the figure regions are located with exact names."
     },
     {
       "from": "tests/browser/layout-first-paint.spec.ts",
@@ -77122,7 +77122,7 @@
       "to": [
         "tests/browser/my-tasks-clock-1117.spec.ts"
       ],
-      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). K-Note shows every absolute time as HH:mm in every language and on every device (4de62be92): the chips keep 13:00 and 12:40 in an en-DK browser after the device switches to 12 hours, and in an en-US browser with the 12-hour setting."
     },
     {
       "from": "tests/helpers/anki.fixture.ts",
@@ -79718,7 +79718,7 @@
       "to": [
         "tests/browser/monitoring-tabs.spec.ts"
       ],
-      "note": "Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The chart plots are role=\"region\" in the fork (de9cd17f3, strict jsx-a11y), named after their figure, so the figure regions are located with exact names."
     },
     {
       "from": "tests/browser/my-tasks-add-chips.spec.ts",
@@ -90715,6 +90715,14 @@
         "modules/app-shell/ui/sidebar/shell-sidebar.tsx"
       ],
       "note": "Notion-style sidebar (P3): the row is a box (.sidebar-tabs) holding the tablist (.sidebar-tab-list) and a \"+\" (SidebarTabAdd) that adds a blank tab or a removed Meetings/Chat tab. SidebarTabItem carries `icon` and `removable`; the tab menu adds Rename (in-place field, TabNameInput), Change icon (a second menu of SIDEBAR_TAB_ICONS) and Delete tab (app confirm dialog) before Show everything stacked. Inactive tabs below 56px show only the icon (container query)."
+    },
+    {
+      "from": "tests/browser/home-activity.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-activity.spec.ts"
+      ],
+      "note": "The chart plots are role=\"region\" in the fork (de9cd17f3, strict jsx-a11y), named after their figure, so the figure regions are located with exact names and the plots as regions instead of groups."
     }
   ]
 }
