@@ -237,7 +237,7 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
     );
   for (const c of payload.comments)
     await run(
-      "INSERT INTO comments(id,page_id,row_id,author_id,body,resolved,created_at,rich_body,version,edited_at,locked_at,removed_by,removed_at,kind,external_from,mail_original) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      "INSERT INTO comments(id,page_id,row_id,author_id,body,resolved,created_at,rich_body,version,edited_at,locked_at,removed_by,removed_at,kind,external_from,mail_original,import_author) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
       String(c.id),
       page.id,
       trashId,
@@ -258,6 +258,8 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
       c.kind === "external_reply" || c.kind === "external_answer" ? c.kind : null,
       typeof c.external_from === "string" ? c.external_from : null,
       typeof c.mail_original === "string" ? c.mail_original : null,
+      // Imported comments (#1263): their original author's name.
+      typeof c.import_author === "string" ? c.import_author : null,
     );
   for (const c of payload.reactions || [])
     await run(
