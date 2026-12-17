@@ -16,6 +16,8 @@ export type DateChipContext = {
   today: string;
   locale?: string;
   zone: string;
+  // The moment "in 2 Stunden" counts from (#1266; default now).
+  now?: number;
 };
 export const MAX_DATE_QUERY = 60;
 
@@ -39,7 +41,7 @@ const PAST: Record<string, number> = { gestern: -1, vorgestern: -2, yesterday: -
 function whole(text: string, context: DateChipContext): DateChipValue | null {
   const past = PAST[text.toLocaleLowerCase()];
   if (past) return { date: addDays(context.today, past), time: "", zone: "" };
-  const found = tokens(text, { today: context.today, locale: context.locale });
+  const found = tokens(text, { today: context.today, locale: context.locale, zone: context.zone, now: context.now });
   if (found.length !== 1) return null;
   const [token] = found;
   if (token.kind !== "date" || token.start !== 0 || token.end !== text.length) return null;
