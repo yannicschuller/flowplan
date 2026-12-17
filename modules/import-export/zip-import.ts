@@ -103,52 +103,135 @@ function nodeKey(path: string) {
 // `own`: the page whose folder it is, if one is found. `page`: the same, or
 // for a folder of a title that several pages share, the page of the folder
 // it lies in (the twins' parent), so its pages stay below that one.
-function folderPages(keys: Iterable<string>) {
+// `keys`: the pages, the only owners. `entries`: every path of the ZIP, so a
+// folder holding only attachments ("Title abcd-wxyz/bild.png") claims its page.
+export function folderPages(keys: Iterable<string>, entries: Iterable<string>) {
   const all = new Set(keys);
-  const byTitle = new Map<string, { key: string; id: string }[]>();
+  // Pages by folder and title, and by folder, title and short id.
+  const byTitle = new Map<string, string[]>(),
+    byShort = new Map<string, string[]>();
+  const add = (map: Map<string, string[]>, at: string, key: string) => {
+    const list = map.get(at);
+    if (list) list.push(key);
+    else map.set(at, [key]);
+  };
   const folders = new Set<string>();
+  const addFolders = (path: string) => {
+    for (let dir = posix.dirname(path); dir !== "." && !folders.has(dir); dir = posix.dirname(dir)) folders.add(dir);
+  };
   for (const key of all) {
     const match = /^(.*) ([0-9a-f]{32})$/i.exec(key);
-    if (match) byTitle.set(match[1], [...(byTitle.get(match[1]) || []), { key, id: match[2].toLowerCase() }]);
-    for (let dir = posix.dirname(key); dir !== "." && !folders.has(dir); dir = posix.dirname(dir)) folders.add(dir);
+    if (match) {
+      const pageId = match[2].toLowerCase();
+      add(byTitle, match[1], key);
+      add(byShort, `${match[1]} ${pageId.slice(0, 4)}-${pageId.slice(-4)}`, key);
+    }
+    addFolders(key);
   }
+  for (const path of entries) addFolders(path);
   const own = new Map<string, string>(),
     claimed = new Set<string>(),
     shared = new Set<string>();
+  const shortOf = (folder: string) => /^(.*) ([0-9a-f]{4}-[0-9a-f]{4})$/i.exec(folder);
   for (const folder of folders) {
     if (all.has(folder)) own.set(folder, folder);
-    const short = /^(.*) ([0-9a-f]{4})-([0-9a-f]{4})$/i.exec(folder);
+    const short = shortOf(folder);
     if (own.has(folder) || !short) continue;
-    const [first, last] = [short[2].toLowerCase(), short[3].toLowerCase()];
-    const matches = (byTitle.get(short[1]) || []).filter((page) => page.id.startsWith(first) && page.id.endsWith(last));
+    const matches = byShort.get(`${short[1]} ${short[2].toLowerCase()}`) || [];
     if (matches.length === 1) {
-      own.set(folder, matches[0].key);
-      claimed.add(matches[0].key);
+      own.set(folder, matches[0]);
+      claimed.add(matches[0]);
     }
   }
+  // The one unclaimed page of the folder's full name (also where it ends
+  // like a short id that names no page: "Release abcd-1234/").
   for (const folder of folders) {
     if (own.has(folder)) continue;
-    const title = /^(.*) [0-9a-f]{4}-[0-9a-f]{4}$/i.exec(folder)?.[1] ?? folder;
-    const matches = (byTitle.get(title) || []).filter((page) => !claimed.has(page.key));
-    if (matches.length === 1 && title === folder) own.set(folder, matches[0].key);
-    else if ((byTitle.get(title) || []).length > 1) shared.add(folder);
+    const title = shortOf(folder)?.[1];
+    const matches = (byTitle.get(folder) || []).filter((key) => !claimed.has(key));
+    if (matches.length === 1) own.set(folder, matches[0]);
+    else if ((byTitle.get(folder) || []).length > 1 || (title !== undefined && (byTitle.get(title) || []).length > 1)) shared.add(folder);
   }
   const page = (folder: string): string => own.get(folder) ?? (shared.has(folder) ? page(posix.dirname(folder)) : folder);
   return { own: (folder: string) => own.get(folder) ?? folder, page };
+}
+
+// Where Markdown shows text as it is: fenced code blocks and code spans
+// (a run of backticks up to the next run as long, within its paragraph).
+// Sorted [start, end) ranges.
+function codeRanges(markdown: string) {
+  const ranges: [number, number][] = [];
+  const spans = (from: number, to: number) => {
+    for (let i = markdown.indexOf("`", from); i >= 0 && i < to; i = markdown.indexOf("`", i)) {
+      let n = 0;
+      while (i + n < to && markdown[i + n] === "`") n++;
+      const blank = /\n[ \t]*(?:\n|$)/g;
+      blank.lastIndex = i;
+      const limit = Math.min(to, blank.exec(markdown)?.index ?? to);
+      let close = -1;
+      for (let j = markdown.indexOf("`", i + n); j >= 0 && j < limit; j = markdown.indexOf("`", j)) {
+        let m = 0;
+        while (j + m < limit && markdown[j + m] === "`") m++;
+        if (m === n) {
+          close = j;
+          break;
+        }
+        j += m;
+      }
+      if (close < 0) {
+        i += n;
+        continue;
+      }
+      ranges.push([i, close + n]);
+      i = close + n;
+    }
+  };
+  let fence: { char: string; size: number; from: number } | null = null,
+    text = 0;
+  for (let line = 0; line < markdown.length; ) {
+    const next = markdown.indexOf("\n", line) < 0 ? markdown.length : markdown.indexOf("\n", line) + 1;
+    const content = markdown.slice(line, next);
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(content);
+    if (fence) {
+      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.size && /^ {0,3}[`~]+[ \t]*\r?\n?$/.test(content)) {
+        ranges.push([fence.from, next]);
+        fence = null;
+        text = next;
+      }
+    } else if (marker && !(marker[1][0] === "`" && content.slice(marker[0].length).includes("`"))) {
+      spans(text, line);
+      fence = { char: marker[1][0], size: marker[1].length, from: line };
+    }
+    line = next;
+  }
+  if (fence) ranges.push([fence.from, markdown.length]);
+  else spans(text, markdown.length);
+  return ranges;
 }
 
 // Notion writes a link's path with spaces as %20 but "#", "(" and ")" as
 // they are ("Treffen%20#14/bild.png", "Seite（Entwurf)/bild.png"): Markdown
 // cuts it at the "#" or the unmatched ")". Where the path up to a later ")"
 // of the line names an entry of the ZIP, those characters are encoded so
-// the link reaches it.
-function exportLinkPaths(markdown: string, from: string, exists: (path: string) => boolean) {
+// the link reaches it – not in code, and not where the path before a "#"
+// is a page (a link to its heading).
+function exportLinkPaths(markdown: string, from: string, exists: (path: string) => boolean, isPage: (path: string) => boolean) {
   if (!/\]\([^\n]*[#()]/.test(markdown)) return markdown;
+  const code = codeRanges(markdown);
   let out = "",
-    at = 0;
+    at = 0,
+    range = 0;
+  const resolved = (href: string) => posix.normalize(posix.join(posix.dirname(from), decodeName(href)));
   for (let start = markdown.indexOf("](", at); start >= 0; start = markdown.indexOf("](", at)) {
     const begin = start + 2;
-    const end = markdown.indexOf("\n", begin) < 0 ? markdown.length : markdown.indexOf("\n", begin);
+    while (range < code.length && code[range][1] <= start) range++;
+    if (range < code.length && code[range][0] <= start) {
+      out += markdown.slice(at, code[range][1]);
+      at = code[range][1];
+      continue;
+    }
+    const line = markdown.indexOf("\n", begin) < 0 ? markdown.length : markdown.indexOf("\n", begin);
+    const end = range < code.length ? Math.min(line, code[range][0]) : line;
     let replaced = false;
     // The nearest ")" that ends a path of the ZIP; none past a space or the next link.
     for (let close = markdown.indexOf(")", begin); close > begin && close < end; close = markdown.indexOf(")", close + 1)) {
@@ -157,7 +240,8 @@ function exportLinkPaths(markdown: string, from: string, exists: (path: string) 
       if (!/[#()]/.test(href)) continue;
       let path: string;
       try {
-        path = posix.normalize(posix.join(posix.dirname(from), decodeName(href)));
+        path = resolved(href);
+        if (href.includes("#") && isPage(resolved(href.slice(0, href.indexOf("#"))))) continue;
       } catch {
         continue;
       }
@@ -479,11 +563,37 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   // Markdown pages inside a database folder are its records.
   const rowPages = new Map<string, string[]>(layout?.rowPages);
   // Before the record pages leave the nodes: a folder may be a record's.
-  const folders = folderPages(nodes.keys());
+  const folders = folderPages(nodes.keys(), entries.keys());
+  // The title a record page is matched by (as pagesByTitle below).
+  const recordTitle = (key: string) => {
+    const path = documentPath.get(key);
+    return layout?.recordTitles.get(key) ?? (path && isHtml(path) ? htmlPage(path).title : null) ?? exportTitle(posix.basename(key));
+  };
+  // A database's folder found by its title alone ("Title/") may hold pages
+  // of its own: a page there is a record only where a row of the CSV takes it.
+  const freeTitles = new Map<string, Map<string, number>>();
+  const takenByRow = (database: Node, key: string) => {
+    let titles = freeTitles.get(database.key);
+    if (!titles) {
+      titles = new Map();
+      for (const record of Papa.parse<string[]>(text(database.path), { skipEmptyLines: true }).data.slice(1)) {
+        const title = (record[0] || "").trim().slice(0, 10000);
+        titles.set(title, (titles.get(title) || 0) + 1);
+      }
+      freeTitles.set(database.key, titles);
+    }
+    const title = recordTitle(key);
+    const free = titles.get(title) || 0;
+    if (free) titles.set(title, free - 1);
+    return free > 0;
+  };
   for (const node of nodes.values()) {
-    const parent = nodes.get(folders.own(posix.dirname(node.key)));
-    if (node.kind === "document" && parent?.kind === "database") {
-      rowPages.set(parent.key, [...(rowPages.get(parent.key) || []), node.key]);
+    const folder = posix.dirname(node.key);
+    const parent = nodes.get(folders.own(folder));
+    if (node.kind === "document" && parent?.kind === "database" && (folders.own(folder) === folder || takenByRow(parent, node.key))) {
+      const list = rowPages.get(parent.key);
+      if (list) list.push(node.key);
+      else rowPages.set(parent.key, [node.key]);
       nodes.delete(node.key);
     }
   }
@@ -722,7 +832,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         // So does a page of a Flowplan export its subpages.
         if (journals.has(node.key) || withSubpages.has(node.key)) body = body.replace(/\n+## (Unterseiten|Sub-pages)\n[\s\S]*$/, "\n");
         // Stored once all documents are read (block links, #88).
-        const converted = documentAnchors(await markdownToHtmlAsync(exportLinkPaths(body, node.path, (path) => entries.has(path)), resolver(node.path, pid, pid)), node.title, false);
+        const converted = documentAnchors(await markdownToHtmlAsync(exportLinkPaths(body, node.path, (path) => entries.has(path), (path) => pageIds.has(nodeKey(path))), resolver(node.path, pid, pid)), node.title, false);
         anchors.set(pid, converted.anchors);
         documents.push({ pid, html: converted.html });
         continue;
@@ -823,7 +933,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         const html = pageKey && isHtml(path)
           ? htmlPage(path).html.trim() ? await htmlDocument(path, pid) : ""
           : markdown
-            ? await markdownToHtmlAsync(exportLinkPaths(markdown, path, (file) => entries.has(file)), resolver(path, pid))
+            ? await markdownToHtmlAsync(exportLinkPaths(markdown, path, (file) => entries.has(file), (file) => pageIds.has(nodeKey(file))), resolver(path, pid))
             : "";
         const rid = id();
         if (pageKey) recordIds.set(pageKey, rid);

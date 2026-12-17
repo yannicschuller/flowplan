@@ -316,6 +316,116 @@ test("Notion's current export: folders named by title alone, spread over part ZI
   }
 });
 
+// One ZIP of Notion's current export, imported into a workspace of its own.
+async function notionImport(name: string, files: Record<string, string | Buffer>) {
+  const { importZip } = await import("../modules/import-export/zip-import");
+  const workspace = await createWorkspace(owner.id, name);
+  const root = (await bootstrap(owner, workspace)).spaces[0].id;
+  const path = join(zips, `${name}.zip`);
+  writeFileSync(path, await writeZip(new Map(Object.entries(files).map(([file, data]): [string, Buffer] => [file, Buffer.isBuffer(data) ? data : Buffer.from(data)]))));
+  try {
+    const result = await importZip(owner, workspace, root, { path });
+    const pages = await all<{ id: string; title: string; parent_id: string | null; kind: string }>(
+      "SELECT id,title,parent_id,kind FROM pages WHERE workspace_id=? AND deleted_at IS NULL",
+      workspace,
+    );
+    const page = (title: string) => {
+      const found = pages.find((p) => p.title === title);
+      assert.ok(found, `page ${title}`);
+      return found;
+    };
+    const parentTitle = (title: string) => pages.find((p) => p.id === page(title).parent_id)?.title ?? null;
+    const html = async (title: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page(title).id))?.html ?? "";
+    return { result, pages, page, parentTitle, html };
+  } finally {
+    rmSync(path, { force: true });
+  }
+}
+const notionId = (n: number) => String(n).repeat(32).slice(0, 32);
+
+test("Notion's current export: a page in a database's folder that no record names stays a page", async () => {
+  const { rows } = await import("../modules/api/api");
+  const { pages, page, parentTitle, html } = await notionImport("Notion-Inventar", {
+    [`Inventory ${notionId(1)}.csv`]: "Name\nStock\n",
+    [`Inventory/Stock ${notionId(2)}.md`]: "# Stock\n\nOn hand",
+    "Inventory/Standalone.md": "# Standalone\n\nKeep me",
+  });
+  assert.equal(pages.filter((p) => p.title === "Stock").length, 0);
+  const [stock] = await rows(page("Inventory").id);
+  assert.match(stock.content || "", /On hand/);
+  assert.equal(parentTitle("Standalone"), "Inventory");
+  assert.match(await html("Standalone"), /Keep me/);
+});
+
+test("Notion's current export: a folder of attachments alone claims its page among twins", async () => {
+  // A database and a page share the title "Tasks": the page's picture lies
+  // in "Tasks bbbb-bbbb/", so "Tasks/" is the database's.
+  const { rows } = await import("../modules/api/api");
+  const twin = `bbbb${"0".repeat(24)}bbbb`;
+  const png = Buffer.from("89504e470d0a1a0a0000000d494844520000000100000001080600000049d8d0a0000000d49444154789c63600002000001e221bc330000000049454e44ae426082", "hex");
+  const { pages } = await notionImport("Notion-Tasks", {
+    [`Tasks ${notionId(1)}.csv`]: "Name\nRow\n",
+    [`Tasks ${twin}.md`]: "# Tasks\n\n![](Tasks%20bbbb-bbbb/pic.png)\n",
+    "Tasks bbbb-bbbb/pic.png": png,
+    [`Tasks/Row ${notionId(3)}.md`]: "# Row\n\nRow body",
+  });
+  assert.equal(pages.filter((p) => p.title === "Row").length, 0);
+  const database = pages.find((p) => p.title === "Tasks" && p.kind === "database");
+  assert.ok(database);
+  const [row] = await rows(database.id);
+  assert.match(row.content || "", /Row body/);
+  const document = pages.find((p) => p.title === "Tasks" && p.kind === "document");
+  assert.ok(document);
+  assert.match((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", document.id))!.html, /<img src="\/api\/files\//);
+});
+
+test("Notion's current export: a title that ends like a short id keeps its folder", async () => {
+  const { parentTitle } = await notionImport("Notion-Release", {
+    [`Release abcd-1234 ${notionId(1)}.md`]: "# Release abcd-1234\n",
+    [`Release abcd-1234/SuffixChild ${notionId(2)}.md`]: "# SuffixChild\n",
+  });
+  assert.equal(parentTitle("SuffixChild"), "Release abcd-1234");
+});
+
+test("Notion's current export: a link to a page's heading stays one", async () => {
+  const { page, html } = await notionImport("Notion-Guide", {
+    "Guide.md": "# Guide\n\n## Start\n\nHere",
+    "Guide.md#Start": "not the heading",
+    "Index.md": "# Index\n\n[Guide](Guide.md#Start)\n",
+  });
+  const index = await html("Index");
+  assert.doesNotMatch(index, /\/api\/files\//);
+  assert.match(index, new RegExp(`/#page=${page("Guide").id}`));
+});
+
+test("Notion's current export: code keeps a link's text as it is", async () => {
+  const { html } = await notionImport("Notion-Code", {
+    "a#b.txt": "a file",
+    "Code.md": "# Code\n\n`[example](a#b.txt)`\n\n```\n[fenced](a#b.txt)\n```\n\n[real](a#b.txt)\n",
+  });
+  const code = await html("Code");
+  assert.doesNotMatch(code, /a%23b\.txt/);
+  assert.match(code, /\[example\]\(a#b\.txt\)/);
+  assert.match(code, /\[fenced\]\(a#b\.txt\)/);
+  assert.match(code, /<a href="\/api\/files\//);
+});
+
+test("Notion's current export: thousands of pages of one title find their folders at once", async () => {
+  const { folderPages } = await import("../modules/import-export/zip-import");
+  const count = 20000;
+  const short = (i: number) => i.toString(16).padStart(4, "0");
+  const keys = Array.from({ length: count }, (_, i) => `W/Untitled ${short(i)}${"0".repeat(24)}${short(i)}`);
+  const children = Array.from({ length: count }, (_, i) => `W/Untitled ${short(i)}-${short(i)}/Child ${notionId(1)}`);
+  // One more page of the title, with a folder of its title alone.
+  const last = `W/Untitled ${"f".repeat(32)}`;
+  const started = performance.now();
+  const folders = folderPages([...keys, last, ...children, "W/Untitled/Child"], [...children, "W/Untitled/Child"].map((key) => `${key}.md`));
+  const took = performance.now() - started;
+  for (let i = 0; i < count; i += 997) assert.equal(folders.own(`W/Untitled ${short(i)}-${short(i)}`), keys[i]);
+  assert.equal(folders.own("W/Untitled"), last);
+  assert.ok(took < 1000, `took ${Math.round(took)} ms`);
+});
+
 test("a name twice in a ZIP: the same content is read once, other content is refused", async () => {
   // Notion's large exports repeat some entries (up to 53 times), byte for byte.
   const twice = async (name: string, second: Buffer) => {
