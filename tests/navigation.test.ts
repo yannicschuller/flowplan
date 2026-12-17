@@ -17,7 +17,7 @@ import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-navigation-"));
 process.env.APP_URL = "https://flowplan.example.test";
 
-const { id, run } = await import("../modules/platform/db");
+const { all, id, run } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { setWorkspaceModules } = await import("../modules/feature-modules/workspace-modules");
@@ -332,6 +332,18 @@ test("favourites and recent pages a page at a time", async () => {
   // Exactly `limit` left: no cursor to an empty page.
   assert.equal((await nav.navigationSection(fay, wid, "recents", { limit: 5 })).nextCursor, null);
   await assert.rejects(nav.navigationSection(fay, wid, "recents", { cursor: f1.nextCursor }), { status: 400 });
+  // The newest visit is of a page put in the trash afterwards: Load more goes on.
+  const gone = await page("Fay gone");
+  await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", fay.id, gone, now + 9000);
+  await run("UPDATE pages SET deleted_at=? WHERE id=?", "2026-12-01 10:00:00", gone);
+  const t1 = await recents();
+  assert.ok((await recents(t1.nextCursor)).items.length > 0);
+  // Another visit at the very time of the newest one, sorting before the cursor: stale.
+  const tie = await page("Fay tie");
+  const t2 = await recents();
+  const [newest] = await all<{ seen_at: number }>("SELECT max(v.seen_at) seen_at FROM page_visits v JOIN pages p ON p.id=v.page_id WHERE v.user_id=? AND p.deleted_at IS NULL", fay.id);
+  await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", fay.id, tie, Number(newest.seen_at));
+  await assert.rejects(recents(t2.nextCursor), stale);
 });
 
 test("a page shared in a call: in the tree while in the call, never for a token, gone when the presence goes stale", async (t) => {

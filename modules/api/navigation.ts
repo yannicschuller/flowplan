@@ -16,7 +16,7 @@
 // titles and the visible spaces are read per request.
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { and, asc, desc, eq, gt, inArray, isNull, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, or } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { favoritesTable } from "@/modules/platform/db-schema/favorites";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
@@ -250,7 +250,7 @@ const listCursor = z.object({ v: z.literal(2), w: z.string(), of: z.string(), so
 type ListCursor = z.infer<typeof listCursor>;
 // Recent pages go on after the last visit shown (newest first); a visit
 // since the first page makes the cursor stale.
-const recentsCursor = z.object({ v: z.literal(2), w: z.string(), of: z.literal("recents"), seen: z.number(), page: z.string(), top: z.number() });
+const recentsCursor = z.object({ v: z.literal(2), w: z.string(), of: z.literal("recents"), seen: z.number(), page: z.string(), top: z.number(), tied: z.number() });
 const encodeCursor = (cursor: ListCursor | z.infer<typeof recentsCursor>) => Buffer.from(JSON.stringify(cursor)).toString("base64url");
 function decodeCursor<T>(text: string, schema: z.ZodType<T>) {
   try {
@@ -350,20 +350,11 @@ export async function navigationSection(user: Identity, workspaceId: string, nam
     const list = favorites.sort((a, b) => a - b).map((i) => pageRef(who, i));
     return { name, ...listPage(list, options.cursor, limit, { w: workspaceId, of: name, sort: "tree" }) };
   }
-  let after: { seen: number; page: string; top: number } | null = null;
+  let after: { seen: number; page: string; top: number; tied: number } | null = null;
   if (options.cursor) {
     const cursor = decodeCursor(options.cursor, recentsCursor);
     if (cursor.w !== workspaceId) throw new HttpError(400, "Ungültiger Cursor.");
     after = cursor;
-    // A visit since the first page (a page shown or not, visited again)
-    // moved ahead of the cursor: continuing would skip it.
-    const [newer] = await orm
-      .select({ page_id: pageVisitsTable.page_id })
-      .from(pageVisitsTable)
-      .innerJoin(pagesTable, eq(pagesTable.id, pageVisitsTable.page_id))
-      .where(and(eq(pageVisitsTable.user_id, user.id), eq(pagesTable.workspace_id, workspaceId), gt(pageVisitsTable.seen_at, cursor.top)))
-      .limit(1);
-    if (newer) throw new StaleCursor();
   }
   // Visits of pages no longer read are skipped: read more of the history
   // until one more than `limit` remain (there is a next page) or it ends
@@ -379,13 +370,35 @@ export async function navigationSection(user: Identity, workspaceId: string, nam
       if (items.length > limit) break;
     }
     if (items.length > limit || visits.length < read) {
+      // A visit since the first page (of a page shown or not) moved ahead of
+      // the cursor: continuing would skip it. Checked after the read, so a
+      // visit during it was read at its old place or is caught here.
+      if (after) {
+        const now = await visitsAtTop(user, workspaceId, after.top);
+        if (now.newer || now.tied !== after.tied) throw new StaleCursor();
+      }
       const page = items.slice(0, limit);
       const last = page.at(-1);
-      // The newest visit when the list was first read: later visits make the cursor stale.
+      if (!(items.length > limit && last)) return { name, items: page, nextCursor: null };
+      // The newest visit when the list was first read, and how many share its time.
       const top = after ? after.top : (visits[0]?.seenAt ?? 0);
-      return { name, items: page, nextCursor: items.length > limit && last ? encodeCursor({ v: 2, w: workspaceId, of: "recents", seen: last.seenAt, page: last.id, top }) : null };
+      const tied = after ? after.tied : (await visitsAtTop(user, workspaceId, top)).tied;
+      return { name, items: page, nextCursor: encodeCursor({ v: 2, w: workspaceId, of: "recents", seen: last.seenAt, page: last.id, top, tied }) };
     }
   }
+}
+// Whether the person visited a page of the workspace (not in the trash) after
+// `top`, and how many visits are at `top` itself.
+async function visitsAtTop(user: Identity, workspaceId: string, top: number) {
+  const pv = pageVisitsTable;
+  const rows = await orm
+    .select({ seen_at: pv.seen_at })
+    .from(pv)
+    .innerJoin(pagesTable, eq(pagesTable.id, pv.page_id))
+    .where(and(eq(pv.user_id, user.id), eq(pagesTable.workspace_id, workspaceId), isNull(pagesTable.deleted_at), gte(pv.seen_at, top)))
+    .orderBy(desc(pv.seen_at))
+    .limit(1000);
+  return { newer: rows.some((r) => r.seen_at > top), tied: rows.filter((r) => r.seen_at === top).length };
 }
 // The person's visits of pages of the workspace, newest first, after a visit
 // already shown (one row per visited page).
