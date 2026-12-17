@@ -685,7 +685,8 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         if (notionPage) return notion![2] ? pendingAnchor(`/#page=${notionPage}`, notion![2]) : `/#page=${notionPage}`;
         if (/^(https?:|mailto:)/i.test(href)) return href;
         if (href.startsWith("#") && self && kind === "link" && href.length > 1) return pendingAnchor(`/#page=${self}`, href.slice(1));
-        if (/^[a-z]+:/i.test(href) || href.startsWith("#")) return null;
+        // Any other scheme ("chrome-extension:", RFC 3986) is no file of the ZIP.
+        if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("#")) return null;
         const fragment = href.includes("#") ? href.slice(href.indexOf("#") + 1) : "";
         let target: string;
         try {

@@ -522,6 +522,15 @@ test("Notion's export: a database's data sources are named without Notion's ids"
   assert.match(task.content || "", /Task body/);
 });
 
+test("Notion's export: a link of a scheme with a hyphen is no missing file", async () => {
+  // A PDF opened in a browser extension: Notion keeps its address.
+  const { result, html } = await notionImport("Notion-Extension", {
+    [`Reading ${notionId(1)}.md`]: "# Reading\n\n[chrome-extension://abc/https://example.com/a.pdf](chrome-extension://abc/https://example.com/a.pdf)\n",
+  });
+  assert.equal(result.report?.total ?? 0, 0, JSON.stringify(result.report));
+  assert.match(await html("Reading"), /chrome-extension:\/\/abc\/https:\/\/example\.com\/a\.pdf/);
+});
+
 test("Notion's export: indented code and a fence's closing line keep a link's text", async () => {
   const { html } = await notionImport("Notion-Indented", {
     "a#b.txt": "a file",
