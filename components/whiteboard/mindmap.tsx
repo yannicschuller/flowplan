@@ -13,7 +13,7 @@
 // never copied (forCopy) and never listed in a collapsed frame
 // (storableProps).
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import type * as Y from "yjs";
+import * as Y from "yjs";
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
@@ -162,6 +162,8 @@ type Session = {
   selectAll?: boolean;
 };
 type Menu = { anchor: DOMRect; topic: string };
+// Removed items as they were stored (Y.Array values marked), for "Undo".
+type Removed = { id: string; entries: [string, unknown][] }[];
 
 export type MindMapApi = {
   mv: MindView;
@@ -204,20 +206,33 @@ export function useMindMap(api: MindMapApi) {
   ref.current = api;
   const hasTopics = useMemo(() => stored.some(isMindTopic), [stored]);
   const trees = useMemo(() => (hasTopics ? mindTrees(stored) : new Map<string, MindTree>()), [stored, hasTopics]);
-  const treeOf = useCallback(
-    (id: string) => {
-      for (const tree of trees.values()) if (tree.depth.has(id)) return tree;
-      return undefined;
-    },
-    [trees],
-  );
+  // Read once per change of the maps, not on every render (pan, zoom):
+  // each topic's tree, its place among its siblings, how many it hides.
+  const index = useMemo(() => {
+    const treeById = new Map<string, MindTree>();
+    const place = new Map<string, [number, number]>();
+    const below = new Map<string, number>();
+    for (const tree of trees.values()) {
+      for (const id of tree.order) treeById.set(id, tree);
+      place.set(tree.rootId, [1, 1]);
+      for (const kids of tree.children.values()) kids.forEach((k, i) => place.set(k, [i + 1, kids.length]));
+      for (let i = tree.order.length - 1; i >= 0; i--) {
+        const id = tree.order[i];
+        let n = 0;
+        for (const k of tree.children.get(id)!) n += 1 + below.get(k)!;
+        below.set(id, n);
+      }
+    }
+    return { treeById, place, below };
+  }, [trees]);
+  const treeOf = useCallback((id: string) => index.treeById.get(id), [index]);
   // Where "outwards" points for a topic (mindOutwardKey, from this render's trees).
   const outwardOf = (id: string): MindKey => {
     const tree = treeOf(id);
     if (tree?.layout === "down") return "ArrowDown";
     return tree?.side.get(id) === "left" ? "ArrowLeft" : "ArrowRight";
   };
-  const storedById = useMemo(() => new Map(stored.map((i) => [i.id, i])), [stored]);
+  const storedById = useMemo(() => (hasTopics ? new Map(stored.map((i) => [i.id, i])) : new Map<string, WhiteboardItem>()), [stored, hasTopics]);
   const single = selection.size === 1 ? [...selection][0] : null;
   const topic = single && isMindTopic(byId.get(single)) ? single : null;
 
@@ -500,12 +515,43 @@ export function useMindMap(api: MindMapApi) {
     const depth = treeOf(id)?.depth.get(id);
     return depth === undefined ? "" : t(`Ebene ${depth + 1 + by}`, `Level ${depth + 1 + by}`);
   };
-  function removedToast(n: number) {
+  // The items about to be removed, to put back by the undo offer.
+  const snapshot = (ids: Iterable<string>): Removed => {
+    const out: Removed = [];
+    for (const id of ids) {
+      const map = ref.current.itemsMap.get(id);
+      if (map) out.push({ id, entries: [...map.entries()].map(([k, v]) => [k, v instanceof Y.Array ? { yarray: v.toJSON() } : v instanceof Y.AbstractType ? v.toJSON() : v]) });
+    }
+    return out;
+  };
+  // "Undo" takes back this deletion, not whatever was done last: while it is
+  // still the last step, that step (attached connectors included); after
+  // other edits, the removed items come back and the edits stay.
+  function removedToast(n: number, removed: Removed) {
     if (!n) return;
     const text = t(`Ast gelöscht (${plural(t, n)})`, `Branch deleted (${plural(t, n)})`);
     say(text);
+    const { undo } = ref.current;
+    undo.stopCapturing();
+    const step = undo.undoStack[undo.undoStack.length - 1];
     showUndo(text, () => {
-      ref.current.undo.undo();
+      const { undo, itemsMap, change } = ref.current;
+      if (step && undo.undoStack[undo.undoStack.length - 1] === step) return void undo.undo();
+      change(() => {
+        for (const { id, entries } of removed) {
+          if (itemsMap.has(id)) continue;
+          const map = new Y.Map<unknown>();
+          for (const [k, v] of entries) {
+            const list = v && typeof v === "object" && "yarray" in v ? (v as { yarray: unknown[] }).yarray : null;
+            if (list) {
+              const arr = new Y.Array<unknown>();
+              arr.push(list);
+              map.set(k, arr);
+            } else map.set(k, v);
+          }
+          itemsMap.set(id, map);
+        }
+      });
     });
   }
   const act = {
@@ -551,8 +597,9 @@ export function useMindMap(api: MindMapApi) {
       finish();
       const c = mindRemoveBranch(storedNow(), id);
       if (!c) return;
+      const removed = snapshot(c.remove);
       apply(c);
-      removedToast(c.remove.length);
+      removedToast(c.remove.length, removed);
     },
     removeOnly(id: string) {
       finish();
@@ -634,9 +681,12 @@ export function useMindMap(api: MindMapApi) {
       }
       return true;
     }
+    // Space folds a topic with children; on one without, it stays the
+    // board's (held down: pan).
     if (e.key === " ") {
+      if (!tree?.children.get(id)?.length) return false;
       e.preventDefault();
-      if (!e.repeat && tree?.children.get(id)?.length) act.fold(id);
+      if (!e.repeat) act.fold(id);
       return true;
     }
     if (!editable) return false;
@@ -824,7 +874,7 @@ export function useMindMap(api: MindMapApi) {
           const chosen = topic === item.id && !editing && editable && !item.locked && !api.phone;
           const out: ReactNode[] = [];
           if (foldShown) {
-            const n = folded ? mindBranchIds(tree, item.id).length - 1 : 0;
+            const n = folded ? (index.below.get(item.id) ?? 0) : 0;
             const label = folded ? t(`Ausklappen: ${plural(t, n)}`, `Expand: ${plural(t, n)}`) : t("Einklappen", "Collapse");
             const p = outAt(0);
             const w = folded && n > 9 ? s * (n > 99 ? 1.7 : 1.35) : s;
@@ -867,12 +917,12 @@ export function useMindMap(api: MindMapApi) {
     if (!isMindTopic(item)) return {};
     const tree = treeOf(item.id);
     const kids = tree?.children.get(item.id)?.length ?? 0;
-    const siblings = tree?.children.get(tree.parent.get(item.id) ?? "") ?? [item.id];
+    const [pos, size] = index.place.get(item.id) ?? [1, 1];
     return {
       id: topicDomId(item.id),
       role: "treeitem",
-      "aria-posinset": siblings.indexOf(item.id) + 1,
-      "aria-setsize": siblings.length,
+      "aria-posinset": pos,
+      "aria-setsize": size,
       "aria-level": (tree?.depth.get(item.id) ?? 0) + 1,
       "aria-expanded": kids ? !mindFolded(item, mv.own) : undefined,
       "aria-selected": selection.has(item.id),
@@ -1171,6 +1221,7 @@ export function useMindMap(api: MindMapApi) {
     insert,
     removal,
     removedToast,
+    snapshot,
     forCopy,
     stored: (id: string) => storedById.get(id),
   };

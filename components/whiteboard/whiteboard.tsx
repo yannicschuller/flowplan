@@ -1757,6 +1757,7 @@ export default function Whiteboard({
   const removeSelected = () => {
     // Topics of mind maps go with their branches, with an undo offer.
     const branches = mind.removal(selection);
+    let removed: ReturnType<typeof mind.snapshot> = [];
     change(() => {
       const stored = folding.all;
       // A rack goes together with the devices in it.
@@ -1765,6 +1766,7 @@ export default function Whiteboard({
       // A collapsed frame goes with what it hides (#455) – one undo step
       // brings all of it back; an open frame leaves its content.
       for (const i of folding.hiddenWith([...selection].filter((id) => !byId.get(id)?.locked))) if (!i.locked) gone.add(i.id);
+      if (branches.size) removed = mind.snapshot([...gone].filter((id) => !(byId.get(id) ?? folding.stored(id) ?? mind.stored(id))?.locked));
       for (const id of gone) {
         const target = byId.get(id) ?? folding.stored(id) ?? mind.stored(id);
         if (!target || target.locked) continue;
@@ -1787,7 +1789,7 @@ export default function Whiteboard({
           }
       }
     });
-    mind.removedToast(branches.size);
+    mind.removedToast(branches.size, removed);
   };
   const duplicate = (original = selected, offset = 24) => {
     // Copies of groups are groups of their own.
