@@ -31441,7 +31441,7 @@
       "to": [
         "modules/documents/ui/query-block-view.tsx"
       ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components. A <label> row also gets flex-row and mb-0 against the global label rule of app/globals.css (column, margin-bottom 18px), which upstream's rule never overrode: stacked, the heading field's flex-basis 200px became its height; the query-as-text row is w-full (shrunk to fit, its field wrapped).",
       "inlineUtilities": true
     },
     {
