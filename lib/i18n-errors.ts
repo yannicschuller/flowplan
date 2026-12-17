@@ -672,6 +672,8 @@ const exact: Record<string, string> = {
   "Dieser Workflow wurde noch nicht aktiviert.": "This workflow has not been activated yet.",
   "Keine Workflow-Datei.": "Not a workflow file.",
   "Die KI hat keinen brauchbaren Workflow vorgeschlagen. Bitte anders beschreiben.": "The AI did not suggest a usable workflow. Please describe it differently.",
+  // "Mit KI erstellen" on dashboards (#1277).
+  "Die KI hat kein brauchbares Dashboard vorgeschlagen. Bitte anders beschreiben.": "The AI did not suggest a usable dashboard. Please describe it differently.",
   "Instanzumzug: bitte prüfen und wieder aktivieren.": "Instance move: please check and activate again.",
   // Workflows wave 2 (#168): approvals, credentials, webhooks, HTTP, AI, e-mail.
   "Antwort größer als 1 MB.": "Answer larger than 1 MB.",
@@ -2327,6 +2329,11 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // SLA tracking (#1264, lib/sla-server.ts): the notification's text.
+  [/^SLA gefährdet: „(.+)“ – Erste Antwort$/s, "SLA at risk: “$1” – first response"],
+  [/^SLA gefährdet: „(.+)“ – Lösung$/s, "SLA at risk: “$1” – resolution"],
+  [/^SLA verpasst: „(.+)“ – Erste Antwort$/s, "SLA missed: “$1” – first response"],
+  [/^SLA verpasst: „(.+)“ – Lösung$/s, "SLA missed: “$1” – resolution"],
   // A ZIP entry that cannot be read (lib/zip-errors.ts, #1088).
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ steht nicht dort, wo das Inhaltsverzeichnis ihn angibt\.$/s, "Damaged ZIP archive: the entry “$1” is not where the table of contents places it."],
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ ist unvollständig\.$/s, "Damaged ZIP archive: the entry “$1” is incomplete."],
@@ -2585,6 +2592,9 @@ const patterns: [RegExp, string][] = [
     "Your transcription minutes are not enough for this recording ($1 of $2 minutes left this month, $3 needed).",
   ],
   [/^Maximal (\d+) MB pro Datei\.$/, "At most $1 MB per file."],
+  // Pictures of formatted form answers (#1269, app/api/forms/[token]/handler.ts).
+  [/^(.+): maximal (\d+) Bilder\.$/, "$1: at most $2 pictures."],
+  [/^(.+): nur PNG, JPEG, GIF oder WebP\.$/, "$1: only PNG, JPEG, GIF or WebP."],
   [/^Von „(.+)“ nach „(.+)“ ist im Workflow nicht vorgesehen\.$/, "Changing from “$1” to “$2” is not part of the workflow."],
   [/^„(.+)“ braucht: (.+)\.$/, "“$1” needs: $2."],
   [/^„(.+)“ dürfen nur Verantwortliche der Datenbank setzen\.$/, "Only owners of the database may set “$1”."],

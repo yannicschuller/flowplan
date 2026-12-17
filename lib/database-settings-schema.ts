@@ -3,9 +3,10 @@
 // tracking and the Git connection. Client-safe (schemas and helpers only).
 import { z } from "zod";
 import { filterSchema } from "./database-filters";
-import type { Field } from "./types";
+import type { Field, View } from "./types";
 import { cleanNotifyMessage } from "./notify-text";
 import { studySettingsSchema } from "./study-schema";
+import { slaSchema } from "./sla-schema";
 
 const fid = z.string().min(1).max(500);
 const optionValue = z.string().max(100);
@@ -45,6 +46,9 @@ export const automationTrigger = z.discriminatedUnion("type", [
     time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).default("09:00"),
     timeZone: z.string().min(1).max(100).default("UTC"),
   }),
+  // SLA tracking (#1264, lib/sla.ts): a record's target is at risk or was
+  // missed – once per record, target and level (lib/sla-server.ts).
+  z.object({ type: z.literal("sla"), level: z.enum(["risk", "missed"]).default("missed"), target: z.enum(["any", "response", "resolution"]).default("any") }),
 ]);
 export const automationAction = z.discriminatedUnion("type", [
   // A fixed value; "@today" / "@now" for dates, "@actor" / "@creator" for people.
@@ -137,6 +141,8 @@ export const settingsSchema = z.object({
   workflow: workflowSchema.optional(),
   automations: z.array(automationSchema).max(50).optional(),
   sprints: z.array(sprintSchema).max(200).optional(),
+  // SLA tracking (#1264, lib/sla.ts): working hours, targets, pauses.
+  sla: slaSchema.optional(),
   // A number property with story points or hours; empty counts records.
   pointsField: fid.optional(),
   // "Erwähnungen färben nach …" (#1066, lib/mention-colors.ts): a select
@@ -257,20 +263,62 @@ export function dueSetting(fields: Field[], settings: DatabaseSettings | undefin
   const field = due && "field" in due ? fields.find((f) => f.id === due.field && f.type === "date") : undefined;
   return field ? { mode: "field", field } : { mode: "auto" };
 }
+// The end date property a calendar or timeline view pairs with the date
+// property `startId` (#834): the default view first, then calendar views,
+// then the others in their order; only a date property among `fields` other
+// than the start.
+type RangeView = Pick<View, "type" | "dateField" | "endDateField" | "default">;
+export function rangeEndOf<F extends { id: string; type: string }>(views: readonly RangeView[] | undefined, startId: string, fields: readonly F[]): F | undefined {
+  const rank = (v: RangeView) => (v.default ? 0 : v.type === "calendar" ? 1 : 2);
+  const ids = (views || [])
+    .filter((v) => (v.type === "calendar" || v.type === "timeline") && v.dateField === startId && v.endDateField && v.endDateField !== startId)
+    .map((v, index) => ({ v, index }))
+    .sort((a, b) => rank(a.v) - rank(b.v) || a.index - b.index)
+    .map(({ v }) => v.endDateField!);
+  for (const id of ids) {
+    const found = fields.find((f) => f.id === id && f.type === "date");
+    if (found) return found;
+  }
+  return undefined;
+}
 // The date a record is due, used by "My tasks", due notifications, the
-// app's widgets and quick capture: the configured property, nothing when
+// app's widgets and the overview: the configured property, nothing when
 // set to "no due date", otherwise a date property named like one, else the
-// first date property.
-export function dueField(fields: Field[], settings?: DatabaseSettings) {
+// first date property. Chosen automatically and the start of a calendar or
+// timeline view's range (`views`), the range's end instead (#1295): a
+// record planned from Wednesday to Friday is due on Friday. `start` is
+// then that start, the date of a record whose end is empty (a one-day
+// item, recordDueField()).
+export function dueDates(fields: Field[], settings?: DatabaseSettings, views?: readonly RangeView[]): { field: Field; start?: Field } | undefined {
   const setting = dueSetting(fields, settings);
   if (setting.mode === "none") return undefined;
-  if (setting.mode === "field") return setting.field;
-  return guessDueField(fields) || fields.find((f) => f.type === "date");
+  if (setting.mode === "field") return { field: setting.field };
+  const found = guessDueField(fields) || fields.find((f) => f.type === "date");
+  if (!found) return undefined;
+  const end = rangeEndOf(views, found.id, fields);
+  return end ? { field: end, start: found } : { field: found };
+}
+export function dueField(fields: Field[], settings?: DatabaseSettings, views?: readonly RangeView[]) {
+  return dueDates(fields, settings, views)?.field;
+}
+// The due date as a reader sees it: none when its property is hidden from
+// them, without the range's start when that one is.
+export function shownDue(due: ReturnType<typeof dueDates>, shown: (f: Field) => boolean) {
+  if (!due || !shown(due.field)) return undefined;
+  return due.start && !shown(due.start) ? { field: due.field } : due;
+}
+// The property one record's due date is read from (and moved in): the due
+// date, or for a range whose end is empty on the record its start.
+export function recordDueField(due: ReturnType<typeof dueDates>, cells: Record<string, unknown>) {
+  if (!due) return undefined;
+  const value = cells[due.field.id];
+  return due.start && (value === undefined || value === null || value === "") ? due.start : due.field;
 }
 // Where a new due date goes (quick capture, the app's capture), among the
 // date properties `writable` the person may write: the configured property
 // if writable, nothing for "no due date", otherwise the name guess or the
-// first of them.
+// first of them. A range's start stays where a new date goes (dueDates()):
+// a single date makes a one-day item there, due on that day.
 export function writableDueField<F extends { id: string; type: string; name: string }>(fields: Field[], settings: DatabaseSettings | undefined, writable: F[]) {
   const dates = writable.filter((f) => f.type === "date");
   const setting = dueSetting(fields, settings);

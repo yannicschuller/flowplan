@@ -7,6 +7,7 @@ import { cleanHtml } from "./document-server";
 import { withInkPictures } from "./ink-export";
 import { publishedHtml } from "./publication";
 import { withPublicEmbeds } from "./public-embeds";
+import type { ClockHours } from "./clock-pref";
 import type { Page } from "./types";
 
 // Blocks of block extensions their owners did not allow on published pages
@@ -35,9 +36,11 @@ export async function publicDocumentHtml(
     row?: string;
     plugins: Set<string>;
     customHost: boolean;
+    // The reader's clock for embedded tables' dates (#1276).
+    hours?: ClockHours;
   },
 ) {
   const { token, pages, page, row } = options;
-  const embedded = await withPublicEmbeds(await publishedHtml(html, token, pages), html, token, pages, row ? { database: page.id, row } : undefined);
+  const embedded = await withPublicEmbeds(await publishedHtml(html, token, pages), html, token, pages, row ? { database: page.id, row } : undefined, options.hours);
   return await withInkPictures(shortShareLinks(withPublicPlugins(embedded, options.plugins), token, options.customHost), page, row ? { row } : {});
 }

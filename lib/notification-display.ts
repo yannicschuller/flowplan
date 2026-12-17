@@ -7,6 +7,7 @@
 import { securityDetail, securityRules, type SecurityRule } from "./security-kinds";
 import { isNotificationSubtype, notificationCategory, type NotificationCategory, type NotificationSubtype } from "./notification-kinds";
 import type { Bootstrap } from "./types";
+import { meetingWhenOf } from "./scheduling/when-text";
 
 type Note = Bootstrap["notifications"][number];
 type T = (de: string, en: string) => string;
@@ -48,7 +49,12 @@ export function notificationLine(
   // A date reminder's raw date (value, zone) in the reader's words (#1157,
   // components: formatDateValueFor with the page's language and clock);
   // without it, or for older notifications, the date as stored.
-  date?: (value: string, zone: string) => string,
+  // `clock`: the property's own time format ("12", "24"; #1276), if any.
+  date?: (value: string, zone: string, clock?: string) => string,
+  // A meeting's time (#1276, params start, minutes, zone) in the reader's
+  // clock (components: lib/scheduling/when-text.ts meetingWhen with the
+  // page's language and clock); without it, the text stored for them.
+  when?: (at: number, minutes: number, zone: string) => string,
 ): NotificationLine {
   const subtype = isNotificationSubtype(n.subtype) ? n.subtype : null;
   const category = notificationCategory(n.kind, subtype);
@@ -58,6 +64,8 @@ export function notificationLine(
   const actor = actorName ? { id: n.actor_id || null, name: actorName } : undefined;
   const untitled = t("Ohne Titel", "Untitled");
   const page = p.page || untitled;
+  const meetingTime = when ? meetingWhenOf(p) : null;
+  const whenDetail = (meetingTime && when ? when(meetingTime.at, meetingTime.minutes, meetingTime.zone) : p.when) || undefined;
   const excerpt = n.excerpt || undefined;
   const plain = (): NotificationLine => ({ category, subtype: null, title: body(n.body || ""), severity, plain: true });
   if (!subtype) return plain();
@@ -80,13 +88,13 @@ export function notificationLine(
     // Scheduled meetings (#953, lib/scheduling/): the meeting's title and
     // when it starts (in the reader's words from the params).
     case "meeting_invite":
-      return { category, subtype, actor, title: t(`Einladung: ${p.meeting || untitled}`, `Invitation: ${p.meeting || untitled}`), detail: p.when || undefined, plain: false };
+      return { category, subtype, actor, title: t(`Einladung: ${p.meeting || untitled}`, `Invitation: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
     case "meeting_update":
-      return { category, subtype, actor, title: t(`Geändert: ${p.meeting || untitled}`, `Changed: ${p.meeting || untitled}`), detail: p.when || undefined, plain: false };
+      return { category, subtype, actor, title: t(`Geändert: ${p.meeting || untitled}`, `Changed: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
     case "meeting_cancel":
-      return { category, subtype, actor, title: t(`Abgesagt: ${p.meeting || untitled}`, `Cancelled: ${p.meeting || untitled}`), detail: p.when || undefined, plain: false };
+      return { category, subtype, actor, title: t(`Abgesagt: ${p.meeting || untitled}`, `Cancelled: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
     case "meeting_reminder":
-      return { category, subtype, title: t(`Gleich: ${p.meeting || untitled}`, `Starting soon: ${p.meeting || untitled}`), detail: p.when || undefined, plain: false };
+      return { category, subtype, title: t(`Gleich: ${p.meeting || untitled}`, `Starting soon: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
     case "meeting_guest":
       return { category, subtype, title: t(`Gast wartet: ${p.guest || "Gast"}`, `Guest waiting: ${p.guest || "Guest"}`), detail: p.meeting || undefined, plain: false };
     case "call_ring":
@@ -139,9 +147,24 @@ export function notificationLine(
         category,
         subtype,
         title: t(`Erinnerung: ${p.record || untitled}`, `Reminder: ${p.record || untitled}`),
-        detail: ((when) => (p.field && when ? `${p.field}: ${when}` : when || undefined))(date && p.value && p.zone ? date(p.value, p.zone) : p.date),
+        detail: ((when) => (p.field && when ? `${p.field}: ${when}` : when || undefined))(date && p.value && p.zone ? date(p.value, p.zone, p.clock || undefined) : p.date),
         plain: false,
       };
+    // SLA tracking (#1264, lib/sla-server.ts): the record, the target and
+    // the database.
+    case "sla_risk":
+    case "sla_missed": {
+      const target = p.target === "response" ? t("Erste Antwort", "First response") : t("Lösung", "Resolution");
+      return {
+        category,
+        subtype,
+        title: subtype === "sla_risk" ? t(`SLA gefährdet: ${p.record || untitled}`, `SLA at risk: ${p.record || untitled}`) : t(`SLA verpasst: ${p.record || untitled}`, `SLA missed: ${p.record || untitled}`),
+        place: p.page || undefined,
+        detail: target,
+        severity: subtype === "sla_missed" ? "warn" : undefined,
+        plain: false,
+      };
+    }
     // "Erinnern …" (#810, lib/page-reminders.ts): the page, and the note.
     case "page_reminder":
       return { category, subtype, title: t(`Erinnerung: ${p.page || untitled}`, `Reminder: ${p.page || untitled}`), detail: p.note || undefined, plain: false };
@@ -195,6 +218,8 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
     case "task_due":
       return t("Zur Aufgabe", "Open task");
     case "date_reminder":
+    case "sla_risk":
+    case "sla_missed":
       return t("Zum Eintrag", "Open record");
     case "page_reminder":
       return t("Öffnen", "Open");

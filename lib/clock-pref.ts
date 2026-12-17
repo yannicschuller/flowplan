@@ -15,10 +15,14 @@ import { z } from "zod";
 //   24   – always 24 hours ("21:05"), in every language.
 //   12   – always 12 hours ("9:05 PM"), in every language.
 // Stored on the server (users.clock: NULL = auto), delivered with the
-// bootstrap. Database date properties keep their own per-property time
-// format (#327, Field.timeFormat): an explicit choice for that property.
-// Texts the server writes (e-mails, digests, push notifications) follow the
-// language.
+// bootstrap. Database date properties follow it unless they set their own
+// time format (#327, #1276, Field.timeFormat "24"/"12"; unset: automatic –
+// the reader's clock, lib/clock-date.ts propertyClock). Texts the server
+// writes for a person (e-mails, digests, push notifications, messengers,
+// meeting invitations) follow their setting; on "automatic" the clock their
+// devices last reported (users.device_hours24, PUT /api/me/device-clock),
+// else the regional format of their request, else the language
+// (lib/user-clock.ts).
 //
 // Pure: the setting and the Intl options; the browser's state is in
 // lib/clock.ts.

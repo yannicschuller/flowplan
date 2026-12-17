@@ -186,7 +186,10 @@ export type FieldType =
   | "sprint"
   // Other names of the record (at most one per database): found by @
   // mentions, search and unlinked mentions like the title (lib/aliases.ts).
-  | "aliases";
+  | "aliases"
+  // The state of a record's SLA (#1264, lib/sla.ts): filled by the server,
+  // never typed – "ok", "risk", "missed", "paused" or "met".
+  | "sla";
 export type Field = {
   id: string;
   name: string;
@@ -275,6 +278,10 @@ export type Row = {
   role?: Role;
   grants?: { user_id: string; group_id: string; role: "viewer" | "editor" }[];
   preview?: import("./document-preview").DocumentPreview;
+  // SLA tracking (#1264, lib/sla-server.ts slaInfo): the record's status –
+  // the target that counts and its working time left – for the traffic
+  // light, which counts it down.
+  sla?: import("./sla").SlaStatus;
 };
 export type Filter = {
   field: string;
@@ -518,6 +525,8 @@ export type Bootstrap = {
   taskDoneSound?: boolean;
   // "Uhrzeit" (#986, lib/clock-pref.ts).
   clock?: import("./clock-pref").ClockPref;
+  // The clock the person's devices last reported (#1276, lib/user-clock.ts).
+  deviceHours24?: boolean | null;
   // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
   myTasksFolded?: import("./my-tasks-folded").FoldableGroup[];
   // The postpone options of My tasks (#1031, lib/postpone-options.ts).

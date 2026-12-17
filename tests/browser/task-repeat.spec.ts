@@ -82,7 +82,7 @@ test("set a page reminder and find it under 'Meine Erinnerungen'", async ({ page
   await page.getByRole("menuitem", { name: "Erinnern …" }).click();
   const dialog = page.getByRole("dialog", { name: "Erinnern …" });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("radio", { name: "Morgen, 9:00" }).click();
+  await dialog.getByRole("radio", { name: /^Morgen, 0?9:00/ }).click();
   await dialog.getByLabel("Notiz (optional)").fill("Zahlen prüfen");
   await expect(dialog).toContainText("Erinnerung am");
   await page.screenshot({ path: `test-results/task-repeat/${info.project.name}-reminder.png` });

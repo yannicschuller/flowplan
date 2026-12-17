@@ -57,6 +57,7 @@ import {
 } from "@/lib/date-values";
 import { scheduleFields, dateDay } from "@/lib/database-timeline";
 import { formatFieldDate } from "@/lib/field-format";
+import { useClockVersion } from "@/lib/use-clock";
 import type { Field, Row, View } from "@/lib/types";
 import { serverMessage } from "@/lib/server-message";
 
@@ -113,6 +114,8 @@ export default function DatabaseCalendar({
 }) {
   const t = useT();
   const locale = useLocale();
+  // Times of properties without their own format follow the clock (#1276).
+  useClockVersion();
   const [local, setLocal] = useState<CalendarConfig>(),
     [anchor, setAnchor] = useState(() =>
       dateInZone(view.calendar?.timeZone || browserZone()),
@@ -1074,22 +1077,27 @@ export default function DatabaseCalendar({
                               heightDelta =
                                 active?.operation === "resize-time-end"
                                   ? active.dy
-                                  : -shiftY;
+                                  : -shiftY,
+                              height = Math.max(
+                                20,
+                                ((segment.end - segment.start) / 60000) * PX +
+                                  heightDelta,
+                              ),
+                              // Short entries (#1293) put title and time on
+                              // one line, so the title stays readable; the
+                              // shortest ones lose the vertical padding too.
+                              size =
+                                height < 26 ? " short tiny" : height < 45 ? " short" : "";
                             return (
                               <div
                                 key={actual.id}
-                                className={`calendar-time-event ${drag?.row.id === actual.id ? "is-dragging" : ""}`}
+                                className={`calendar-time-event${size} ${drag?.row.id === actual.id ? "is-dragging" : ""}`}
                                 data-row-id={actual.id}
                                 style={{
                                   top:
                                     ((segment.start - day.start) / 60000) * PX +
                                     shiftY,
-                                  height: Math.max(
-                                    20,
-                                    ((segment.end - segment.start) / 60000) *
-                                      PX +
-                                      heightDelta,
-                                  ),
+                                  height,
                                   transform:
                                     active?.operation === "move-time"
                                       ? `translate(${active.dx}px, ${active.dy}px)`

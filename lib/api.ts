@@ -1,4 +1,5 @@
 import { MAX_PROPERTIES } from "./page-properties";
+import { slaCommented } from "./sla-server";
 import { fillPagePlaceholders } from "./page-placeholders";
 import { replacedState } from "./document-lineage";
 import { rescuePageDocument, rescueRowDocument } from "./document-rescue";
@@ -36,7 +37,7 @@ import { setUserTextSize, userTextSize } from "./user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
 import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
-import { setUserClock, userClock } from "./user-clock";
+import { deviceClock, setUserClock, userClock } from "./user-clock";
 import { setUserFoldedGroups, userFoldedGroups } from "./user-my-tasks-folded";
 import { setUserPostponeOptions, userPostponeOptions } from "./user-postpone-options";
 import { feedFolds, setFeedFolds } from "./user-feed-folds";
@@ -596,6 +597,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     taskDoneSound: await userTaskDoneSound(user.id),
     // "Uhrzeit": automatic, 24 or 12 hours (#986, lib/clock-pref.ts).
     clock: await userClock(user.id),
+    // The device clock the server knows for the person (#1276): the page
+    // reports its own once per session when it differs (PUT /api/me/device-clock).
+    deviceHours24: await deviceClock(user.id),
     // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
     myTasksFolded: await userFoldedGroups(user.id),
     // The postpone options of My tasks (#1031, lib/postpone-options.ts).
@@ -4289,6 +4293,13 @@ async function runCommand(
         if (!wasLocked && commentsLockedBy(saved)) await stampLockedComments(p.id);
         // Progress properties follow the done rule.
         const fieldsNow = prepareSubtaskFields(p, structuredClone(before), saved);
+        // SLA tracking switched on (#1264): the property that shows the
+        // state, once (it stays when switched off, with its last values).
+        if (saved.sla?.enabled && !fieldsNow.some((f) => f.type === "sla")) {
+          let fieldId = "sla";
+          for (let n = 2; fieldsNow.some((f) => f.id === fieldId); n++) fieldId = `sla${n}`;
+          fieldsNow.push({ id: fieldId, name: "SLA", type: "sla" });
+        }
         if (JSON.stringify(fieldsNow) !== JSON.stringify(before))
           await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fieldsNow), p.id);
         result = clientSettings(saved);
@@ -4572,6 +4583,8 @@ async function runCommand(
         const attachments = commentAttachments(formatted?.content).length;
         await emitWebhook(p.workspace_id, "comment.created", { pageId: p.id, rowId: b.rowId ? uuid.parse(b.rowId) : null, text: body, ...(attachments ? { attachments } : {}) }, user.name);
         await commentEvent(p.id, b.rowId ? uuid.parse(b.rowId) : null, user.id, { id: null, text: body, attachments });
+        // SLA tracking (#1264): a member's comment is the first response.
+        await slaCommented(p.id, b.rowId ? uuid.parse(b.rowId) : null, user.id);
         if (b.rowId) await queueIssuePush(p.id, uuid.parse(b.rowId));
         // Followers, the owner, the record's people, earlier commenters and
         // whoever "@Name" names – not the whole workspace, and only who may

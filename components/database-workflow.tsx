@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { useT } from "./i18n";
 import { Select } from "./select";
-import { doneRule, dueSetting, guessDueField, type DatabaseSettings } from "@/lib/database-settings-schema";
-import type { Field } from "@/lib/types";
+import { doneRule, dueDates, dueSetting, type DatabaseSettings } from "@/lib/database-settings-schema";
+import type { Field, View } from "@/lib/types";
 
 type Workflow = NonNullable<DatabaseSettings["workflow"]>;
 
@@ -11,11 +11,14 @@ type Workflow = NonNullable<DatabaseSettings["workflow"]>;
 // changes are allowed, what a status needs, which statuses only owners set.
 export function DatabaseWorkflow({
   fields,
+  views,
   settings,
   editable,
   save,
 }: {
   fields: Field[];
+  // For the automatic due date: a range's end (#1295).
+  views?: View[];
   settings: DatabaseSettings;
   editable: boolean;
   save: (patch: Record<string, unknown>) => Promise<boolean>;
@@ -29,7 +32,8 @@ export function DatabaseWorkflow({
   const dates = fields.filter((f) => f.type === "date");
   const storedDue = dueSetting(fields, settings);
   const [due, setDue] = useState(storedDue.mode === "field" ? storedDue.field.id : storedDue.mode);
-  const guessed = guessDueField(fields) || dates[0];
+  // What "automatic" picks now (#1295: the end of a calendar or timeline range).
+  const guessed = dueDates(fields, { ...settings, due: undefined }, views)?.field;
   const [flow, setFlow] = useState<Workflow | undefined>(settings.workflow);
   const [busy, setBusy] = useState(false);
   const doneField = fields.find((f) => f.id === done?.field);

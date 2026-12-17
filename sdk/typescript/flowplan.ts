@@ -627,7 +627,7 @@ export type Page = {
 export type Field = {
   id: string;
   name: string;
-  type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases";
+  type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla";
   options?: string[];
   tagOptions?: boolean;
   optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
@@ -3542,7 +3542,7 @@ export type CommandRowRepeatResult = {
   ok: true;
 };
 
-/** Change the settings of a database (done rule, due date, workflow, automations, sprints, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them. */
+/** Change the settings of a database (done rule, due date, workflow, automations, sprints, SLA, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them. `sla` (since 0.15.1, #1264): SLA tracking – `enabled`, the working `hours` (`days` 1–7 = Monday–Sunday, `from`/`to` as HH:MM, `to` may be "24:00", `timeZone`), `holidays` (YYYY-MM-DD, no working time), the targets in minutes of working time – `response` (first response) and `resolution`, by default and per value of the select property `field` in `rules` (`{ value, response, resolution }`, `null`: no target) –, `status` (a select property; its first change away from the record's first status, or a comment by a member other than the record's creator, is the first response; default the done rule's select), `pause` (its values that stop the clock) and `warn` (`{ unit: "percent" | "minutes", value }`: at risk this long before a deadline). Switched on, the database gets a property of the type `sla` whose cells hold each record's state (`ok`, `risk`, `missed`, `paused`, `met`; filterable); records created before (`since`, set by the server) have none. Automations take the trigger `{ type: "sla", level: "risk" | "missed", target: "any" | "response" | "resolution" }`. The state of one record: GET /api/pages/{pageId}/rows/{rowId}/sla; records in `GET /api/pages/{pageId}` carry it as `sla`. */
 export type CommandDatabaseSettings = {
   action: "database.settings";
   pageId: string;
@@ -3585,6 +3585,10 @@ export type CommandDatabaseSettings = {
         day?: number;
         time?: string;
         timeZone?: string;
+      } | {
+        type: "sla";
+        level?: "risk" | "missed";
+        target?: "any" | "response" | "resolution";
       };
       conditions?: ({
         field: string;
@@ -3645,6 +3649,31 @@ export type CommandDatabaseSettings = {
     compactHeader?: boolean | null;
     lockComments?: boolean | null;
     requesterRetentionDays?: number | null;
+    sla?: {
+      enabled?: boolean;
+      since?: string;
+      hours: {
+        days: number[];
+        from: string;
+        to: string;
+        timeZone: string;
+      };
+      holidays?: string[];
+      status?: string;
+      pause?: string[];
+      field?: string;
+      rules?: ({
+        value: string;
+        response: number | null;
+        resolution: number | null;
+      })[];
+      response?: number | null;
+      resolution?: number | null;
+      warn?: {
+        unit: "percent" | "minutes";
+        value: number;
+      };
+    } | null;
   };
 };
 
@@ -4458,7 +4487,7 @@ export type CommandDatabaseUpdate = {
   fields: ({
     id: string;
     name: string;
-    type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases";
+    type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla";
     options?: string[];
     tagOptions?: boolean;
     optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
@@ -7001,6 +7030,24 @@ export class FlowplanClient {
   }>("GET", `/api/ai/quota`, {}, options);
   }
 
+  /** Your time format and the clock it resolves to — Since 0.15.1 (#1276). `clock`: your setting under Settings → Appearance & language → Time format (`auto`, `24` or `12`). `hours24`: the clock the server uses for you now – your setting; on `auto` the clock your devices last reported (PUT /api/me/device-clock), else the regional format of the request's Accept-Language, else what your language uses; `null` when none is known. With a personal API token, the session or an app's device token. Answered with `Cache-Control: no-store`. (GET /api/me/clock) */
+  async myClock(options?: RequestOptions): Promise<{
+    clock: "auto" | "12" | "24";
+    hours24: boolean | null;
+  }> {
+    return this.json<{
+    clock: "auto" | "12" | "24";
+    hours24: boolean | null;
+  }>("GET", `/api/me/clock`, {}, options);
+  }
+
+  /** Report the clock of your device — Since 0.15.1 (#1276). `hours24`: whether the device shows times in 24 hours. The server keeps the last value reported per person and uses it on `auto` where no request says (push, e-mail, chat apps, Live Activities). The web app, the desktop app and the iPhone, iPad and Android app send it when it changes. With an app's device token, the session or a personal API token with write access. At most 30 per minute. (PUT /api/me/device-clock) */
+  async reportDeviceClock(body: {
+    hours24: boolean;
+  }, options?: RequestOptions): Promise<void> {
+    await this.request("PUT", `/api/me/device-clock`, { json: body }, options);
+  }
+
   /** What is left of your transcription minutes — Your transcription minutes (#817): voice notes, meeting recordings and live transcription count the seconds of audio sent to the transcription service, per calendar month in UTC. `minutes` is your limit per month (0: unlimited), `usedSeconds` what is used and reserved by running requests, `leftSeconds` what is left (null: unlimited), `recordingMaxSeconds` the longest single recording, `live` whether meetings are transcribed while recording, `resetAt` when the month ends (ms). Administrators are not limited. `enabled: false`: no transcription service on this instance. Tokens need the permission “AI and transcription”. Answered with `Cache-Control: no-store`. (GET /api/transcribe/quota) */
   async transcriptionQuota(options?: RequestOptions): Promise<{
     enabled: boolean;
@@ -7522,6 +7569,37 @@ export class FlowplanClient {
     })[];
     next: string | null;
   }>("GET", `/api/pages/${encodeURIComponent(pageId)}/rows/${encodeURIComponent(rowId)}/activity`, { query }, options);
+  }
+
+  /** The SLA of a record — Since 0.15.1 (#1264). For whoever may read the record and the database's SLA property. `enabled`: the database tracks SLA; `tracked`: the record has a clock (records created before SLA was switched on have none). `state` (`ok`, `risk`, `missed`, `paused`, `met`; null without a target), `active` the target that counts now (`response` until the first response, then `resolution`), `left` its working time left in ms (negative: overdue by), `running` whether it counts down (not paused or finished), `due` the moment it runs out if nothing pauses it, the times the clock `startedAt`, was answered (`respondedAt`), resolved (`resolvedAt`) and is paused since (`pausedSince`), and per target (`targets.response`, `targets.resolution`) the `target` and `left` in ms and whether it is `done`, `met`, `missed` or at `risk`. (GET /api/pages/{pageId}/rows/{rowId}/sla) */
+  async rowSla(pageId: string, rowId: string, options?: RequestOptions): Promise<{
+    enabled: boolean;
+    tracked?: boolean;
+    state?: "ok" | "risk" | "missed" | "paused" | "met" | null;
+    active?: "response" | "resolution" | null;
+    left?: number | null;
+    running?: boolean;
+    due?: string | null;
+    startedAt?: string | null;
+    respondedAt?: string | null;
+    resolvedAt?: string | null;
+    pausedSince?: string | null;
+    targets?: Record<string, unknown>;
+  }> {
+    return this.json<{
+    enabled: boolean;
+    tracked?: boolean;
+    state?: "ok" | "risk" | "missed" | "paused" | "met" | null;
+    active?: "response" | "resolution" | null;
+    left?: number | null;
+    running?: boolean;
+    due?: string | null;
+    startedAt?: string | null;
+    respondedAt?: string | null;
+    resolvedAt?: string | null;
+    pausedSince?: string | null;
+    targets?: Record<string, unknown>;
+  }>("GET", `/api/pages/${encodeURIComponent(pageId)}/rows/${encodeURIComponent(rowId)}/sla`, {}, options);
   }
 
   /** Texts naming this record without a link (GET /api/pages/{pageId}/rows/{rowId}/unlinked) */

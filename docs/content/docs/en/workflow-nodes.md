@@ -17,6 +17,7 @@ This list is generated from Flowplan's node catalogue; `GET /api/workflows/catal
 | Record changed ⚡ | `trigger.record.changed` | Properties of a record change. | out | `record`, `before`, `changed`, `actor` |
 | Record done ⚡ | `trigger.record.done` | A record becomes done. | out | `record`, `actor` |
 | Date reached | `trigger.record.date` | A date of a record is reached or overdue. | out | `record`, `date` |
+| SLA at risk or missed | `trigger.record.sla` | A record's [SLA](/projects-and-tickets#sla) deadline is at risk or missed. | out | `record`, `level`, `target` |
 | Form answer ⚡ | `trigger.form.submitted` | Someone submits a database's form. | out | `record`, `answers`, `respondent` |
 | Schedule | `trigger.schedule` | Daily, weekly or monthly at a time. | out | `slot` |
 | New page | `trigger.page.created` | A page is created. | out | `page`, `actor` |

@@ -5,6 +5,8 @@ import { translateLabel } from "./i18n-labels";
 import { currentUser } from "./auth";
 import { fixedLanguage } from "./user-locale";
 import { ensureCatalog } from "./i18n-catalogs-server";
+import { userClockHours, visitorClockHours } from "./user-clock";
+import type { ClockHours } from "./clock-pref";
 
 // A language fixed in the profile wins: the cookie can be stale or doubled
 // (flowplan.org shares one with the website and the docs). Its catalogue
@@ -30,4 +32,16 @@ export async function serverT() {
   const pick = translate(locale);
   return (de: string, en?: string) =>
     en === undefined ? translateLabel(de, locale) : pick(de, en);
+}
+// The reader's clock for times on server-rendered pages (#1276, published
+// pages and records, the template gallery): a signed-in person's (their
+// setting, their device's), a visitor's from the request's regional format,
+// else the language's.
+export async function requestClockHours(locale: Locale): Promise<ClockHours> {
+  const acceptLanguage = (await headers()).get("accept-language");
+  let user: Awaited<ReturnType<typeof currentUser>> = null;
+  try {
+    user = await currentUser();
+  } catch {}
+  return user && !user.demo ? await userClockHours(user.id, locale, acceptLanguage) : visitorClockHours(locale, acceptLanguage);
 }

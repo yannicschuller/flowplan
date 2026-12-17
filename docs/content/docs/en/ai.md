@@ -14,7 +14,7 @@ Optional AI for writing, summaries, questions to your workspace and databases �
 ## Principles
 
 - **Off until someone switches it on** – on the instance and for every person. The one exception is [on-device AI (Apple)](#on-device-ai-apple): it is allowed because nothing leaves the device, and it can be switched off just the same.
-- **Every feature separately:** writing assistant, {since=0.13.0} [title suggestions](/ai-writing#title-suggestions), summaries, asking the workspace, AI in databases, AI actions, AI on whiteboards and {since=0.10.0} creating flashcards – each allowed or switched off by administrators and everyone.
+- **Every feature separately:** writing assistant, {since=0.13.0} [title suggestions](/ai-writing#title-suggestions), summaries, asking the workspace, AI in databases, AI actions, AI on whiteboards, {since=0.10.0} creating flashcards and {since=0.15.1} [AI dashboards](/dashboards#create-with-ai) – each allowed or switched off by administrators and everyone.
 - **Only with your permissions:** the AI never reads more than you may see yourself – and only what you allow it ([What the AI may access](#what-the-ai-may-access)).
 - **You see where your text goes:** every AI feature names the provider and whether data leaves the server.
 - **Keys stay secret:** API keys are stored encrypted and never shown again ([Security of keys](#security-of-keys)).

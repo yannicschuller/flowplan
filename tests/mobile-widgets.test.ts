@@ -286,7 +286,11 @@ test("interactive tasks: my tasks, a view and a page, completed with the web app
   const doc = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Sprint", kind: "document" })) as { id: string }).id;
   await writeDocument(owner.user, wid, doc, `<ul data-type="taskList">${taskItem("Late", day(-2))}${taskItem("Now", TODAY)}${taskItem("Later", day(5))}</ul>`);
   const texts = (data: Record<string, any>) => data.items.map((t: { text: string }) => t.text);
-  assert.deepEqual(texts(await one_(O, "tasks", { filter: "today" })).filter((t: string) => ["Late", "Now", "Later"].includes(t)), ["Now"]);
+  // "Today" holds what is overdue too, first (#1296): "All done" only when
+  // nothing is due today or earlier.
+  const today = await one_(O, "tasks", { filter: "today" });
+  assert.deepEqual(texts(today).filter((t: string) => ["Late", "Now", "Later"].includes(t)), ["Late", "Now"]);
+  assert.ok(today.overdue >= 1);
   assert.deepEqual(texts(await one_(O, "tasks", { filter: "overdue" })).filter((t: string) => ["Late", "Now", "Later"].includes(t)), ["Late"]);
   const page = await one_(O, "tasks", { source: "page", pageId: doc, max: 2 });
   assert.deepEqual(texts(page), ["Late", "Now"]);
@@ -476,7 +480,7 @@ test("my tasks include open records I am assigned to, with the web's rights", as
   assert.match(first.url, new RegExp(fix));
   assert.equal(open.find((t) => t.rowId === shared)!.canEdit, false);
   assert.doesNotMatch(JSON.stringify(await widgets(M, [{ kind: "tasks", config: { source: "mine" } }])), /salary|Not mine|Shipped/);
-  assert.deepEqual((await records({ filter: "today" })).map((t) => t.text), ["Fix login"]);
+  assert.deepEqual((await records({ filter: "today" })).map((t) => t.text), ["Late invoice", "Fix login"]);
   assert.deepEqual((await records({ filter: "overdue" })).map((t) => t.text), ["Late invoice"]);
   // The same records as "Records from databases" on the web page.
   const { crossRecords } = await import("../lib/cross-records");
@@ -1027,4 +1031,43 @@ test("the Tasks widget lists tasks in progress, deferred and with other symbols,
   assert.deepEqual(page.items.map((t: { text: string }) => t.text), ["Open one", "Running", "Pushed back", "Question"]);
   const mine = (await one_(O, "tasks", { filter: "today", max: 10 })).items.map((t: { text: string }) => t.text);
   assert.ok(mine.includes("Running") && !mine.includes("Dropped"));
+});
+
+test("a record planned as a range is due at its end in the widgets (#1295); \"today\" holds the overdue ones (#1296)", async () => {
+  const me = await account("widget-range");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, me.user.id, "editor");
+  const M = (await phone(me)).device;
+  const fields: Field[] = [
+    { id: "title", name: "Title", type: "text" },
+    { id: "done", name: "Done", type: "checkbox" },
+    { id: "who", name: "Assignee", type: "person" },
+    { id: "from", name: "Date", type: "date" },
+    { id: "to", name: "End", type: "date" },
+  ];
+  const timeline = { id: "plan", name: "Plan", type: "timeline", dateField: "from", endDateField: "to", filters: [], sorts: [] } as unknown as View;
+  const db = await makeDatabase(owner.user, wid, sid, "Ranges", fields, [timeline]);
+  // The reporter's record: from yesterday to tomorrow – ongoing, not overdue.
+  const ongoing = await addRow(owner.user, db, { title: "Ongoing", who: me.user.id, from: day(-1), to: day(1) });
+  await addRow(owner.user, db, { title: "Ended", who: me.user.id, from: day(-4), to: day(-2) });
+  // Without an end: a one-day item on its start.
+  await addRow(owner.user, db, { title: "One day", who: me.user.id, from: day(-1) });
+  const records = async (filter: string) =>
+    ((await one_(M, "tasks", { source: "mine", filter, max: 10 })).items as Record<string, any>[]).filter((t) => t.pageId === db);
+  const open = await records("open");
+  assert.deepEqual(open.map((t) => [t.text, t.due]), [["Ended", day(-2)], ["One day", day(-1)], ["Ongoing", day(1)]]);
+  assert.deepEqual((await records("today")).map((t) => t.text), ["Ended", "One day"]);
+  assert.deepEqual((await records("overdue")).map((t) => t.text), ["Ended", "One day"]);
+  // My tasks on the web: the same dates, moved in the property they come from.
+  const { crossRecords } = await import("../lib/cross-records");
+  const web = (await crossRecords(me.user, wid, { mine: true })).records.filter((r) => r.pageId === db);
+  assert.deepEqual(web.find((r) => r.rowId === ongoing)!.due, day(1));
+  assert.equal(web.find((r) => r.rowId === ongoing)!.dueField, "to");
+  assert.equal(web.find((r) => r.title === "One day")!.dueField, "from");
+  // An explicit due date property always wins: the start then.
+  await run("UPDATE databases SET settings=? WHERE page_id=?", JSON.stringify({ due: { field: "from" } }), db);
+  assert.deepEqual((await records("open")).map((t) => [t.text, t.due]), [["Ended", day(-4)], ["Ongoing", day(-1)], ["One day", day(-1)]]);
+  // Nothing due today or earlier: the widget is empty ("All done").
+  await run("UPDATE databases SET settings='{}' WHERE page_id=?", db);
+  await run("DELETE FROM rows WHERE page_id=? AND id!=?", db, ongoing);
+  assert.deepEqual(await records("today"), []);
 });

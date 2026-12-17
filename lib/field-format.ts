@@ -1,62 +1,18 @@
 import { LOCALE_TAG } from "./locale-tag";
 import { formatDateValue, sqlTimestampToIso } from "./date-values";
+import type { ClockHours } from "./clock-pref";
+import { propertyClock } from "./clock-date";
 import { cellText } from "./cell-text";
 import { LINK_FORMAT } from "./cell-links";
+import { currencies, numberFormats } from "./currencies";
 import type { Field } from "./types";
 
 // Display formats of number and date properties. Stored values never change;
 // only their presentation does.
-export const currencies = {
-  eur: ["Euro", "EUR"],
-  usd: ["US-Dollar", "USD"],
-  gbp: ["Britisches Pfund", "GBP"],
-  chf: ["Schweizer Franken", "CHF"],
-  jpy: ["Japanischer Yen", "JPY"],
-  cny: ["Chinesischer Yuan", "CNY"],
-  cad: ["Kanadischer Dollar", "CAD"],
-  aud: ["Australischer Dollar", "AUD"],
-  nzd: ["Neuseeland-Dollar", "NZD"],
-  hkd: ["Hongkong-Dollar", "HKD"],
-  sgd: ["Singapur-Dollar", "SGD"],
-  sek: ["Schwedische Krone", "SEK"],
-  nok: ["Norwegische Krone", "NOK"],
-  dkk: ["Dänische Krone", "DKK"],
-  pln: ["Polnischer Złoty", "PLN"],
-  czk: ["Tschechische Krone", "CZK"],
-  huf: ["Ungarischer Forint", "HUF"],
-  ron: ["Rumänischer Leu", "RON"],
-  try: ["Türkische Lira", "TRY"],
-  rub: ["Russischer Rubel", "RUB"],
-  inr: ["Indische Rupie", "INR"],
-  idr: ["Indonesische Rupiah", "IDR"],
-  krw: ["Südkoreanischer Won", "KRW"],
-  twd: ["Neuer Taiwan-Dollar", "TWD"],
-  thb: ["Thailändischer Baht", "THB"],
-  php: ["Philippinischer Peso", "PHP"],
-  myr: ["Malaysischer Ringgit", "MYR"],
-  brl: ["Brasilianischer Real", "BRL"],
-  mxn: ["Mexikanischer Peso", "MXN"],
-  ars: ["Argentinischer Peso", "ARS"],
-  clp: ["Chilenischer Peso", "CLP"],
-  cop: ["Kolumbianischer Peso", "COP"],
-  uyu: ["Uruguayischer Peso", "UYU"],
-  zar: ["Südafrikanischer Rand", "ZAR"],
-  ils: ["Israelischer Schekel", "ILS"],
-  aed: ["VAE-Dirham", "AED"],
-  sar: ["Saudi-Riyal", "SAR"],
-} as const;
-export const numberFormats: Record<string, string> = {
-  "": "Zahl",
-  plain: "Zahl ohne Tausendertrennzeichen",
-  decimal2: "Zahl mit 2 Nachkommastellen",
-  percent: "Prozent",
-  ...Object.fromEntries(
-    Object.entries(currencies).map(([key, [name, code]]) => [
-      key,
-      `${name} (${code})`,
-    ]),
-  ),
-};
+// The currencies live in lib/currencies.ts (#1276): lib/i18n-labels.ts needs
+// only them, and importing this module would pull the clock and date code
+// into every page's shared chunk (the sign-in page included).
+export { currencies, numberFormats } from "./currencies";
 // Formulas also offer "Link" (#1047): a text result that is an http(s)
 // address shows as a link (lib/cell-links.ts formulaHref). Not for number
 // properties.
@@ -68,10 +24,14 @@ export const dateFormats: Record<string, string> = {
   iso: "ISO (2026-09-24)",
   us: "US (09/24/2026)",
 };
-export const timeFormats: Record<string, string> = {
-  "24": "24 Stunden",
-  "12": "12 Stunden",
-};
+// "" (unset): automatic – the reader's clock (#1276, lib/date-values.ts
+// propertyClock).
+// In this order (an object would put "12" and "24" first).
+export const timeFormats: readonly (readonly [string, string])[] = [
+  ["", "Automatisch"],
+  ["24", "24 Stunden"],
+  ["12", "12 Stunden"],
+];
 
 // `decimals` fixes the number of fraction digits for every format.
 // `tag` formats in another language than the page's (server-side texts).
@@ -150,14 +110,17 @@ export function stripUnit(text: string, field?: Pick<Field, "format" | "unit">) 
     return text;
   return trimmed.slice(0, -unit.length).replace(/[\s\u00a0\u202f]+$/, "");
 }
+// `hours`: the reader's clock where the caller knows it (server-rendered
+// pages); a property without its own time format follows it (#1276).
 export function formatFieldDate(
   value: unknown,
   field?: Pick<Field, "format" | "timeFormat">,
   zone?: string,
+  hours?: ClockHours,
 ) {
   return formatDateValue(value, zone, {
     date: field?.format || "",
-    time: field?.timeFormat || "24",
+    time: String(propertyClock(field?.timeFormat, hours)),
   });
 }
 // "Created time" and "Edited time": SQLite CURRENT_TIMESTAMP text in UTC
@@ -168,21 +131,23 @@ export function formatTimestamp(
   value: unknown,
   field?: Pick<Field, "format" | "timeFormat">,
   zone?: string,
+  hours?: ClockHours,
 ) {
-  return value ? formatFieldDate(sqlTimestampToIso(value), field, zone) : "";
+  return value ? formatFieldDate(sqlTimestampToIso(value), field, zone, hours) : "";
 }
 // Plain text of a cell as people see it (public pages, previews).
 export function displayText(
   field: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit">,
   value: unknown,
   zone?: string,
+  hours?: ClockHours,
 ) {
   if ((field.type === "number" || (field.type === "formula" && formulaNumberFormat(field))) && typeof value === "number")
     return formatFieldNumber(value, field);
   if (field.type === "date" && typeof value === "string" && value)
-    return formatFieldDate(value, field, zone);
+    return formatFieldDate(value, field, zone, hours);
   if (isTimestampType(field.type) && typeof value === "string")
-    return formatTimestamp(value, field, zone);
+    return formatTimestamp(value, field, zone, hours);
   return cellText(value);
 }
 
