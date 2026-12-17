@@ -66,7 +66,9 @@ const OTHER_SPACE_TAG = "Dieser Tag gehört zu einem anderen Bereich.";
 export type TagLook = { icon?: string | null; auto?: boolean; imported?: boolean };
 export async function resolveTag(user: Identity | null, scope: MetaScope, ref: string, color?: string, look: TagLook = {}): Promise<string | null> {
   const { workspaceId, spaceId } = scope;
-  const [byId] = await orm.select({ id: tg.id, space_id: tg.space_id }).from(tg).where(and(eq(tg.id, ref), eq(tg.workspace_id, workspaceId))).limit(1);
+  // An id never holds a NUL, which PostgreSQL refuses in text (HTTP 500);
+  // such a reference is only a name, cleaned below.
+  const [byId] = ref.includes("\0") ? [] : await orm.select({ id: tg.id, space_id: tg.space_id }).from(tg).where(and(eq(tg.id, ref), eq(tg.workspace_id, workspaceId))).limit(1);
   if (byId) {
     if (!inScope({ spaceId: byId.space_id }, spaceId)) throw new HttpError(400, OTHER_SPACE_TAG);
     return byId.id;

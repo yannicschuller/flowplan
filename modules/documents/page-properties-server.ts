@@ -233,7 +233,8 @@ async function findTag(scope: MetaScope, ref: string): Promise<string | undefine
     `SELECT id FROM page_tags WHERE workspace_id=? AND (space_id IS NULL OR space_id=?) AND (id=? OR ${d().ieq("name")})`,
     scope.workspaceId,
     scope.spaceId,
-    ref,
+    // An id never holds a NUL, which PostgreSQL refuses in text (HTTP 500).
+    ref.includes("\0") ? null : ref,
     cleanTagName(ref),
   ))?.id;
 }
