@@ -6773,6 +6773,7 @@
   "Flag removed from {0}.": "已移除{0}的标记。",
   "Flag removed.": "已移除标记。",
   "Flag||action": "旗帜",
+  "Flag||sticker": "旗帜",
   "Flagged": "已标记",
   "flagged (1 red, 2 orange, 3 green, 4 blue; 0 none)": "已标记（1 红、2 橙、3 绿、4 蓝；0 无）",
   "Flagged: {0}": "标记：{0}",

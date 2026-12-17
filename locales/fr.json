@@ -6773,6 +6773,7 @@
   "Flag removed from {0}.": "Drapeau retiré de {0}.",
   "Flag removed.": "Drapeau retiré.",
   "Flag||action": "Drapeau",
+  "Flag||sticker": "Drapeau",
   "Flagged": "Avec drapeau",
   "flagged (1 red, 2 orange, 3 green, 4 blue; 0 none)": "avec drapeau (1 rouge, 2 orange, 3 vert, 4 bleu ; 0 aucun)",
   "Flagged: {0}": "Drapeau : {0}",
