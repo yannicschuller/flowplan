@@ -6,6 +6,7 @@ import { all, id, lockFor } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { shareLinkPagesTable } from "@/modules/platform/db-schema/share-link-pages";
 import { shareLinksTable } from "@/modules/platform/db-schema/share-links";
+import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, requireUnlocked } from "@/modules/page-locks/page-locks";
 import { HttpError } from "@/modules/platform/http-error";
@@ -82,19 +83,22 @@ export async function manageShareLink(
   if (input.action === "share.role") {
     const token = z.string().uuid().parse(input.token);
     const role = z.enum(["viewer", "commenter", "editor"]).parse(input.role);
-    if (!(await one("SELECT 1 FROM share_links WHERE token=? AND root_id=? AND call_id IS NULL", token, pageId)))
+    const theLink = eq(shareLinksTable.token, token);
+    if (!(await orm.select({ one: sql`1` }).from(shareLinksTable).where(and(theLink, eq(shareLinksTable.root_id, pageId), isNull(shareLinksTable.call_id))).limit(1)).length)
       throw new HttpError(404, "Link nicht gefunden.");
     if (role === "commenter") await requireModule("comments");
     await assertMayPublish(user, root.workspace_id);
     const locked = await lockedPageIds(user, root.workspace_id);
-    for (const page of await all<{ id: string }>(
-      "SELECT s.page_id id FROM share_link_pages s JOIN pages p ON p.id=s.page_id WHERE s.token=? AND p.deleted_at IS NULL",
-      token,
-    )) {
+    const s = shareLinkPagesTable;
+    for (const page of await orm
+      .select({ id: s.page_id })
+      .from(s)
+      .innerJoin(pagesTable, eq(pagesTable.id, s.page_id))
+      .where(and(eq(s.token, token), isNull(pagesTable.deleted_at)))) {
       await requirePage(user, page.id, true);
       if (locked.has(page.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
     }
-    await run("UPDATE share_links SET role=? WHERE token=?", role, token);
+    await orm.update(shareLinksTable).set({ role }).where(theLink);
     // Visitors on the link pick up the new right.
     await dropLiveProjections([token]);
     return { ok: true };

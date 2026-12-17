@@ -29,7 +29,7 @@ const format = await import("../modules/chat/chat-webhook-format");
 const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 const { saveInstanceSettings } = await import("../modules/instance/instance-settings");
 const { POST } = await import("../app/api/chat/webhooks/[token]/handler");
-const { NextRequest } = await import("next/server");
+const { mentionsOf } = await import("../modules/chat/chat-client");
 
 async function account(name: string) {
   const uid = id();
@@ -63,7 +63,7 @@ const tokenOf = (url: string) => url.split("/").pop()!;
 
 // A delivery through the handler, as the app's address receives it.
 async function deliver(token: string, body: string, contentType = "application/json", host = "app.example.org") {
-  const request = new NextRequest(`https://${host}/api/chat/webhooks/${token}`, {
+  const request = new Request(`https://${host}/api/chat/webhooks/${token}`, {
     method: "POST",
     headers: { host, "content-type": contentType, "content-length": String(Buffer.byteLength(body)) },
     body,
@@ -182,7 +182,7 @@ test("never a real mention: people, @channel and the chat's own tokens stay word
   const text = `<!channel> <!here> <@U123ABC> <@U9|bob> <@${ed.id}> &lt;@${ed.id}&gt; <#page:${c}> \`<!channel>\`\n\`\`\`\n<@${vera.id}>\n\`\`\``;
   assert.equal((await deliver(token, json({ text }))).text, "ok");
   const m = await newest(c);
-  assert.deepEqual(chat.textMentions(m.text!), { people: [], channel: false });
+  assert.deepEqual(mentionsOf(m.text!), { people: [], channel: false });
   assert.match(m.text!, /^@channel @here @U123ABC @bob /);
   const stored = (await one<{ mentions: string | null; author_id: string | null }>("SELECT mentions,author_id FROM chat_messages WHERE id=?", m.id))!;
   assert.deepEqual(stored, { mentions: null, author_id: null });
@@ -255,7 +255,7 @@ test("mrkdwn, attachments and blocks", () => {
   });
   assert.equal(blocks.text, "**Release \\*1.2\\***\n\n**Neu:** Webhooks\n\n_A_\n\n\\<\\!channel\\>\n\n---\n\nvon CI\n\n**fett** @here");
   assert.equal(blocks.summary, "Fallback");
-  assert.deepEqual(chat.textMentions(blocks.text), { people: [], channel: false });
+  assert.deepEqual(mentionsOf(blocks.text), { people: [], channel: false });
   // "mrkdwn": false shows the text as it is.
   assert.equal(format.parseWebhookPayload({ text: "*kein* _Format_", mrkdwn: false }).text, "\\*kein\\* \\_Format\\_");
   // Too long: cut.
@@ -301,12 +301,12 @@ test("404: chat off, archived, encrypted or gone channels; only the app's own ad
   const route = await import("../app/api/[...path]/route");
   const body = json({ text: "x" });
   const viaDispatch = await route.POST(
-    new NextRequest(`https://share.example.org/api/chat/webhooks/${token}`, { method: "POST", headers: { host: "share.example.org", "content-type": "application/json", "content-length": String(body.length) }, body }),
+    new Request(`https://share.example.org/api/chat/webhooks/${token}`, { method: "POST", headers: { host: "share.example.org", "content-type": "application/json", "content-length": String(body.length) }, body }),
     { params: Promise.resolve({ path: ["chat", "webhooks", token] }) },
   );
   assert.equal(viaDispatch.status, 404);
   const ok = await route.POST(
-    new NextRequest(`https://app.example.org/api/chat/webhooks/${token}`, { method: "POST", headers: { host: "app.example.org", "content-type": "application/json", "content-length": String(body.length) }, body }),
+    new Request(`https://app.example.org/api/chat/webhooks/${token}`, { method: "POST", headers: { host: "app.example.org", "content-type": "application/json", "content-length": String(body.length) }, body }),
     { params: Promise.resolve({ path: ["chat", "webhooks", token] }) },
   );
   assert.equal(await ok.text(), "ok");

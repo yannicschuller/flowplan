@@ -2256,7 +2256,7 @@ export function migrateChatExtras(d: DatabaseSync) {
 // JSON cards (modules/chat/chat-webhook-format.ts). An older version would not know
 // the table, hence the number.
 export function migrateChatWebhooks(d: DatabaseSync) {
-  const messages = (d.prepare("PRAGMA table_info(chat_messages)").all() as { name: string }[]).map((c) => c.name);
+  const messages = pragmaColumnNames(d, "PRAGMA table_info(chat_messages)");
   for (const name of ["webhook_id", "webhook_name", "webhook_icon", "webhook_cards"])
     if (!messages.includes(name)) d.exec(`ALTER TABLE chat_messages ADD COLUMN ${name} TEXT`);
   d.exec(`CREATE TABLE IF NOT EXISTS chat_webhooks(id TEXT PRIMARY KEY,channel_id TEXT NOT NULL REFERENCES chat_channels(id) ON DELETE CASCADE,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,token_hint TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,rotated_at INTEGER,last_used_at INTEGER);

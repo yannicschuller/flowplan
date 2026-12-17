@@ -42692,6 +42692,7 @@
         "migrateFileReuse",
         "migrateChatExtras",
         "migrateChatImport",
+        "migrateChatWebhooks",
         "migrateChatSettings",
         "migrateTaskDoneSound",
         "migrateMyTasksFolded",
@@ -90238,6 +90239,14 @@
         "tests/removed-property-values.test.ts"
       ],
       "note": "Strict lint: identities use satisfies, fields are typed declarations, created ids and share tokens come from createdResult and tokenResult, windows are narrowed with assert.ok(\"rows\" in window), stored cells, versions, trash payloads, uploads, shared files and the error status are parsed with zod, and the undo gets the real bootstrap and page instead of a stand-in cast to never."
+    },
+    {
+      "from": "tests/chat-webhooks.test.ts",
+      "names": [],
+      "to": [
+        "tests/chat-webhooks.test.ts"
+      ],
+      "note": "The fork has no Next.js: requests are plain Request objects. textMentions is chat-client.ts mentionsOf."
     }
   ]
 }
