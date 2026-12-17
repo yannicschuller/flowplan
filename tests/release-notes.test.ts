@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Identity } from "../lib/types";
 import type { ReleaseNotes } from "../lib/update-notes-pref";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-release-notes-"));
@@ -90,7 +90,7 @@ test("fragments: broken ones are refused by both checks; collected into the vers
   writeFileSync(join(unreleased, "a-feature.json"), JSON.stringify({ section: "features", ...item("A feature") }));
   writeFileSync(join(unreleased, ".gitkeep"), "");
   const fragments = script.readFragments(unreleased);
-  assert.deepEqual(fragments.map((f) => f?.file.split("/").pop()), ["a-feature.json", "b-fix.json"], "by name unless the release orders them");
+  assert.deepEqual(fragments.map((f) => f && basename(f.file)), ["a-feature.json", "b-fix.json"], "by name unless the release orders them");
   const merged = script.mergeFragments({ fixes: [item("Written by hand")] }, fragments, "2026-12-14");
   assert.deepEqual(merged, { date: "2026-12-14", features: [item("A feature")], fixes: [item("Written by hand"), item("A fix", { issues: [7] })] });
   assert.deepEqual(script.checkNotes(merged), []);
