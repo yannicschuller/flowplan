@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "SLA für Tickets (… → SLA): Fristen für erste Antwort und Lösung in Arbeitszeit, je nach Priorität, mit Pause bei „Wartet auf Kunde“. Eine Ampel in Tabelle, Board und Eintrag zeigt die Restzeit; „gefährdet“ und „verpasst“ benachrichtigen und lösen Automationen und Workflows aus.",
+  "en": "SLA for tickets (… → SLA): deadlines for the first response and the resolution in working time, by priority, paused while “Waiting for customer”. A traffic light in table, board and record shows the time left; “at risk” and “missed” notify and trigger automations and workflows.",
+  "issues": [1264]
+}

@@ -47,6 +47,9 @@ export const notificationKinds = {
   // Scheduled meetings (#953, lib/scheduling/): invitations, changes,
   // cancellations, the reminder before a start and a guest waiting.
   meeting: "Meetings",
+  // SLA tracking (#1264, lib/sla-server.ts): a record's target at risk or
+  // missed – to its people and the database's owners.
+  sla: "SLA-Fristen von Einträgen",
 } as const;
 export type NotificationKind = keyof typeof notificationKinds;
 // Kinds only administrators get and see in the settings.
@@ -89,6 +92,8 @@ export const notificationDefaults: Record<NotificationKind, NotificationChannels
   chat: { inbox: false, push: true, email: false, messenger: false },
   // The invitation itself comes by e-mail with its calendar file already.
   meeting: { inbox: true, push: true, email: false, messenger: true },
+  // A deadline about to pass concerns the people directly.
+  sla: { inbox: true, push: true, email: true, messenger: true },
 };// SQL for "this channel is on for this person and kind": their own setting,
 // else the default (table notification_defaults, filled from the map above).
 // The chat-app column of a person's row may be NULL (rows saved before it
@@ -146,6 +151,8 @@ export const notificationSubtypes = [
   "meeting_guest", // a guest waits in a meeting's waiting room
   "call_ring", // a call in a conversation rings (#951, #952; push only)
   "call_missed", // a call rang and nobody answered (calls package, lib/calls/history.ts)
+  "sla_risk", // a record's SLA target is at risk (#1264)
+  "sla_missed", // … or was missed
 ] as const;
 export type NotificationSubtype = (typeof notificationSubtypes)[number];
 export const isNotificationSubtype = (value: unknown): value is NotificationSubtype =>
@@ -168,6 +175,7 @@ export function notificationCategory(kind: string | null | undefined, subtype?: 
     case "task_due":
     case "reminder":
     case "page_reminder":
+    case "sla":
       return "task";
     // Scheduled meetings: a group of their own, not among the shares.
     case "meeting":

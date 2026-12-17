@@ -45,6 +45,54 @@ async function sharingExample(ctx: SceneContext) {
   await ctx.command({ action: "page.share", pageId, email: "partner@example.test", role: "viewer" });
 }
 
+// A helpdesk with SLA tracking (#1264): working hours around the clock (the
+// states do not depend on the hour the gallery runs), an urgent ticket at
+// risk, a normal one on track, one waiting (paused) and one done (met).
+// "Missed" needs a deadline to pass – the tests cover it.
+async function slaExample(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Helpdesk" });
+  const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
+  const { database } = await read();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      ...database.fields,
+      { id: "status", name: "Status", type: "select", options: ["New", "In progress", "Waiting for customer", "Done"], optionColors: { New: "gray", "In progress": "blue", "Waiting for customer": "yellow", Done: "green" } },
+      { id: "prio", name: "Priority", type: "select", options: ["Urgent", "Normal"], optionColors: { Urgent: "red", Normal: "gray" } },
+    ],
+    views: database.views,
+  });
+  await ctx.command({
+    action: "database.settings",
+    pageId: db,
+    settings: {
+      sla: {
+        enabled: true,
+        hours: { days: [1, 2, 3, 4, 5, 6, 7], from: "00:00", to: "24:00", timeZone: "UTC" },
+        holidays: [],
+        status: "status",
+        pause: ["Waiting for customer"],
+        field: "prio",
+        rules: [{ value: "Urgent", response: 30, resolution: 120 }],
+        response: 240,
+        resolution: 2880,
+        warn: { unit: "minutes", value: 60 },
+      },
+    },
+  });
+  const rows: Record<string, string> = {};
+  for (const [title, prio] of [["Checkout page down", "Urgent"], ["Invoice address wrong", "Normal"], ["Export to Excel", "Normal"], ["Password reset mail", "Normal"]])
+    rows[title] = (await ctx.command({ action: "row.create", pageId: db, cells: { title, status: "New", prio } })).id;
+  const update = async (title: string, cells: Record<string, unknown>) => {
+    const version = (await read()).rows.find((r: { id: string }) => r.id === rows[title]).version;
+    await ctx.command({ action: "row.update", pageId: db, rowId: rows[title], version, cells });
+  };
+  await update("Export to Excel", { status: "Waiting for customer" });
+  await update("Password reset mail", { status: "Done" });
+  return { db, rows };
+}
 // A flashcard deck of its own (Front/Back) with a study view.
 async function studyDeck(ctx: SceneContext, title: string, settings: Record<string, unknown> = {}) {
   const db = await ctx.fixture({ kind: "database", title });
@@ -2319,6 +2367,47 @@ const databaseScenes: Scene[] = [
       await record.getByRole("button", { name: "All", exact: true }).click();
       await record.locator(".record-feed-day .activity-entry").first().waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
+  // SLA tracking (#1264): the traffic light in a table – at risk, on track,
+  // paused, met – and in an open record's properties; the settings dialog.
+  {
+    id: "sla-table",
+    group: "Databases",
+    title: "SLA – traffic light in a table",
+    realTime: true,
+    covers: ["components/sla-chip.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await slaExample(ctx);
+      await ctx.open(`#page=${db}`);
+      await page.locator(".sla-chip").nth(3).waitFor();
+    },
+  },
+  {
+    id: "sla-record",
+    group: "Databases",
+    title: "SLA – record",
+    realTime: true,
+    steps: async (page, ctx) => {
+      const { db, rows } = await slaExample(ctx);
+      await ctx.open(`#page=${db}&row=${rows["Checkout page down"]}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.locator(".sla-chip").waitFor();
+    },
+  },
+  {
+    id: "sla-settings",
+    group: "Databases",
+    title: "SLA settings",
+    realTime: true,
+    covers: ["components/database-sla.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await slaExample(ctx);
+      await ctx.open(`#page=${db}`);
+      await button(page, "More tools").first().click();
+      await menu(page).getByRole("menuitem", { name: "SLA (deadlines)", exact: true }).click();
+      await waitDialog(page, /^SLA ·/);
     },
   },
   // Replies to requesters by e-mail (#1093): a record that came in through

@@ -17,6 +17,7 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 | Eintrag geändert ⚡ | `trigger.record.changed` | Eigenschaften eines Eintrags ändern sich. | out | `record`, `before`, `changed`, `actor` |
 | Eintrag erledigt ⚡ | `trigger.record.done` | Ein Eintrag wird erledigt. | out | `record`, `actor` |
 | Datum erreicht | `trigger.record.date` | Ein Datum eines Eintrags ist erreicht oder überfällig. | out | `record`, `date` |
+| SLA gefährdet oder verpasst | `trigger.record.sla` | Eine [SLA](/projects-and-tickets#sla)-Frist eines Eintrags ist gefährdet oder verpasst. | out | `record`, `level`, `target` |
 | Formularantwort ⚡ | `trigger.form.submitted` | Jemand schickt das Formular einer Datenbank ab. | out | `record`, `answers`, `respondent` |
 | Zeitplan | `trigger.schedule` | Täglich, wöchentlich oder monatlich zu einer Uhrzeit. | out | `slot` |
 | Neue Seite | `trigger.page.created` | Eine Seite wird angelegt. | out | `page`, `actor` |
@@ -30,7 +31,7 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 | E-Mail empfangen | `trigger.mail.received` | Eine E-Mail kommt an einer Adresse an, die an diesen Workflow geht. | out | `mail`, `authenticated` |
 | Neuer Journaltag | `trigger.journal.day` | Die Seite eines Tages wird im Journal angelegt. | out | `day`, `date`, `journal` |
 
-**Wann „Seite geändert“ auslöst**: Der Auslöser wartet, bis eine Weile nichts mehr geändert wird, und läuft dann einmal – nicht bei jedem Tastendruck. Ändert sich nur der Titel, sind es 10 Sekunden nach der letzten Änderung; sobald auch der Inhalt geändert wurde, 2 Minuten (Tippen dauert). Unter **Warten nach der letzten Änderung** stellst du das je Auslöser ein: **Sofort** (nach einer Sekunde Ruhe), **10 Sek.**, **1 Min.**, **2 Min.** oder **5 Min.** Ein Auslöser, der nur auf Titel achtet, wird durch Tippen im Text nicht aufgehalten; einer, der auf beides achtet, läuft je Änderungsrunde nur einmal, mit allen Änderungen in `changes`. {since=0.13.0}
+**Wann „Seite geändert“ auslöst**: Der Auslöser wartet, bis eine Weile nichts mehr geändert wird, und läuft dann einmal. Ändert sich nur der Titel, sind es 10 Sekunden nach der letzten Änderung; sobald auch der Inhalt geändert wurde, 2 Minuten. Unter **Warten nach der letzten Änderung** stellst du das je Auslöser ein: **Sofort**, **10 Sek.**, **1 Min.**, **2 Min.** oder **5 Min.** Ein Auslöser, der nur auf Titel achtet, wird durch Tippen im Text nicht aufgehalten; einer, der auf beides achtet, läuft je Änderungsrunde nur einmal, mit allen Änderungen in `changes`. {since=0.13.0}
 
 ## Logik
 

@@ -1,4 +1,5 @@
 "use client";
+import { SlaChip } from "./sla-chip";
 import { clockOptions } from "@/lib/clock";
 import { postUpload } from "@/lib/upload-progress";
 import { takeDropped, type Dropped } from "@/lib/dropped-files";
@@ -462,6 +463,7 @@ const fieldNames: Record<FieldType, [string, string]> = {
   time: ["Zeiterfassung", "Time tracking"],
   sprint: ["Sprint", "Sprint"],
   aliases: ["Aliasse (andere Namen)", "Aliases (other names)"],
+  sla: ["SLA (Ampel)", "SLA (traffic light)"],
 };
 type RowMove = {
   viewId: string;
@@ -3502,6 +3504,8 @@ function DatabaseViewBody({
       const sprint = data.database.settings?.sprints?.find((s) => s.id === v);
       return sprint ? <span className={`sprint-chip sprint-${sprint.state}`}>{sprint.name}</span> : null;
     }
+    // SLA tracking (#1264): the traffic light with the time left.
+    if (f.type === "sla") return <SlaChip value={v} info={r.sla} sla={data.database.settings?.sla} compact={place === "button"} />;
     if (f.type === "time") {
       const spent = typeof v === "number" ? v : 0;
       const estimate = f.estimateField ? Number(r.cells[f.estimateField]) : NaN;
@@ -7769,7 +7773,8 @@ function DatabaseViewBody({
               }
             >
               {/* A type of a hidden block (time tracking, #836) only for the field that has it. */}
-              {Object.entries(fieldNames).filter(([k]) => k === fieldDraft.type || moduleShownIn(hiddenModules, FIELD_MODULE[k])).map(([k, n]) => (
+              {/* The SLA property comes with SLA tracking (… → SLA), never chosen here (#1264). */}
+              {Object.entries(fieldNames).filter(([k]) => k === fieldDraft.type || (k !== "sla" && moduleShownIn(hiddenModules, FIELD_MODULE[k]))).map(([k, n]) => (
                 <option
                   key={k}
                   value={k}

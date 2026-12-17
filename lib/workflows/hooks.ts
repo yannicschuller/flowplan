@@ -9,7 +9,7 @@ import { emitWorkflowEvent, workflowListeners } from "./events";
 import { pageChangedWait } from "./nodes/triggers";
 
 type Cells = Record<string, unknown>;
-export type RecordEventKind = "created" | "form" | "updated" | "overdue";
+export type RecordEventKind = "created" | "form" | "updated" | "overdue" | "sla";
 // The event kinds of a record write (the immediate part asks for the same,
 // so both share one lookup).
 export function recordEventKinds(event: RecordEventKind, done = false): string[] {

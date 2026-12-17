@@ -2306,6 +2306,11 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // SLA tracking (#1264, lib/sla-server.ts): the notification's text.
+  [/^SLA gefährdet: „(.+)“ – Erste Antwort$/s, "SLA at risk: “$1” – first response"],
+  [/^SLA gefährdet: „(.+)“ – Lösung$/s, "SLA at risk: “$1” – resolution"],
+  [/^SLA verpasst: „(.+)“ – Erste Antwort$/s, "SLA missed: “$1” – first response"],
+  [/^SLA verpasst: „(.+)“ – Lösung$/s, "SLA missed: “$1” – resolution"],
   // A ZIP entry that cannot be read (lib/zip-errors.ts, #1088).
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ steht nicht dort, wo das Inhaltsverzeichnis ihn angibt\.$/s, "Damaged ZIP archive: the entry “$1” is not where the table of contents places it."],
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ ist unvollständig\.$/s, "Damaged ZIP archive: the entry “$1” is incomplete."],
