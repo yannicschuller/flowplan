@@ -995,13 +995,13 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
           if (name.trim()) runSettingsAction(create());
         }}
       >
-        <Row label={t("Name", "Name")} htmlFor={`${id}-name`} hint={t("So heißen seine Nachrichten im Kanal, solange das Programm keinen eigenen Namen schickt.", "The name its messages show in the channel, unless the program sends one of its own.")}>
-          <span className={BUTTONS}>
-            <input id={`${id}-name`} className="input control-md" value={name} maxLength={80} placeholder={t("z. B. Alertmanager", "e.g. Alertmanager")} onChange={(e) => setName(e.target.value)} disabled={channel.archived} />
-            <button type="submit" className="button primary" disabled={!name.trim() || channel.archived}>
+        <Row label={t("Name", "Name")} htmlFor={`${id}-name`} hint={t("So heißen seine Nachrichten im Kanal, solange das Programm keinen eigenen Namen schickt.", "The name its messages show in the channel, unless the program sends one of its own.")} wide>
+          <div className="flex gap-2">
+            <input id={`${id}-name`} className="input min-w-0 flex-1" value={name} maxLength={80} placeholder={t("z. B. Alertmanager", "e.g. Alertmanager")} onChange={(e) => setName(e.target.value)} disabled={channel.archived} />
+            <button type="submit" className="button primary flex-none" disabled={!name.trim() || channel.archived}>
               {t("Erstellen", "Create")}
             </button>
-          </span>
+          </div>
         </Row>
       </SettingsGroup>
       {fresh && (
@@ -1029,18 +1029,18 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
         ) : (
           <ul className="m-0 list-none px-0 py-1">
             {webhooks.map((w, i) => (
-              <li key={w.id} className={cn("flex items-center gap-3 px-4 py-2 at-sheet:flex-wrap", i > 0 && "border-t border-t-border")}>
+              <li key={w.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5", i > 0 && "border-t border-t-border")}>
                 <span className="inline-flex text-secondary-text" aria-hidden="true">
                   <WebhooksLogo size={18} />
                 </span>
-                <span className="display-grid min-w-0 flex-1 gap-0.5 at-sheet:flex-[1_1_calc(100%-2.75rem)]">
+                <span className="display-grid min-w-0 flex-[1_1_calc(100%-2.75rem)] gap-0.5">
                   <strong className="truncate font-medium">{w.name}</strong>
                   <small className="text-sm text-muted-foreground">
                     {`…${w.hint}`} · {w.lastUsedAt ? t(`Zuletzt benutzt ${when(w.lastUsedAt)}`, `Last used ${when(w.lastUsedAt)}`) : t("Noch nie benutzt", "Never used")}
                     {w.createdBy ? ` · ${t(`erstellt von ${w.createdBy.name}`, `created by ${w.createdBy.name}`)}` : ""}
                   </small>
                 </span>
-                <span className="no-select flex flex-wrap justify-end gap-2 at-sheet:ml-8">
+                <span className="no-select ml-7.5 flex flex-wrap gap-2">
                   <button type="button" className={PERSON_BUTTON} onClick={() => runSettingsAction(regenerate(w))} disabled={channel.archived}>
                     <ArrowsClockwise size={14} aria-hidden="true" />
                     {t("Neu erzeugen", "Regenerate")}

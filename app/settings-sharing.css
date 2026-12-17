@@ -48,6 +48,11 @@
   min-width: 160px;
   flex: 1 1 160px;
   max-width: 260px;
+  /* Not the 18px under every label (app/globals.css). */
+  margin: 0;
+}
+/* The caption small, the select at the size of the other settings' selects. */
+.sharing-selects label > span {
   color: var(--secondary);
   font-size: 12.5px;
 }
@@ -139,9 +144,13 @@
   gap: 0 10px;
   font-size: 12.5px;
 }
+/* One width for every right (a select or its name), so the rights of a
+   page's shares line up. */
 .sharing-item-control {
-  flex: none;
-  min-width: 140px;
+  flex: 0 0 160px;
+}
+.sharing-item-control > .fp-select {
+  width: 100%;
 }
 .sharing-role {
   color: var(--secondary);
@@ -150,6 +159,19 @@
 .sharing-item-action {
   flex: none;
 }
+/* Beside the text, the rights stand in one column: the action column has
+   the width of the longest action ("Veröffentlichung beenden"), kept free
+   where a share has no action. */
+@media (min-width: 641px) {
+  .sharing-item-action {
+    display: flex;
+    justify-content: flex-end;
+    min-width: 180px;
+  }
+  .sharing-item-control:last-child {
+    margin-inline-end: 192px;
+  }
+}
 @media (max-width: 640px) {
   .sharing-overview .setting-rows {
     padding: 0 14px 16px;
@@ -157,11 +179,17 @@
   .sharing-selects label {
     max-width: none;
   }
-  /* On phones the right and the action sit under the text, the icon's
-     width indented. */
-  .sharing-item-control,
-  .sharing-item-action {
+  /* On phones the right sits under the text, the icon's width indented,
+     and the action at the right edge: beside the right when both fit. */
+  .sharing-item-control {
     margin-inline-start: 30px;
+  }
+  /* A right without a select is as wide as its name. */
+  .sharing-item-control:has(> .sharing-role) {
+    flex-basis: auto;
+  }
+  .sharing-item-action {
+    margin-inline-start: auto;
   }
 }
 
