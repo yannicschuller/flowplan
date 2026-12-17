@@ -4,61 +4,15 @@ import type { ClockHours } from "./clock-pref";
 import { propertyClock } from "./clock-date";
 import { cellText } from "./cell-text";
 import { LINK_FORMAT } from "./cell-links";
+import { currencies, numberFormats } from "./currencies";
 import type { Field } from "./types";
 
 // Display formats of number and date properties. Stored values never change;
 // only their presentation does.
-export const currencies = {
-  eur: ["Euro", "EUR"],
-  usd: ["US-Dollar", "USD"],
-  gbp: ["Britisches Pfund", "GBP"],
-  chf: ["Schweizer Franken", "CHF"],
-  jpy: ["Japanischer Yen", "JPY"],
-  cny: ["Chinesischer Yuan", "CNY"],
-  cad: ["Kanadischer Dollar", "CAD"],
-  aud: ["Australischer Dollar", "AUD"],
-  nzd: ["Neuseeland-Dollar", "NZD"],
-  hkd: ["Hongkong-Dollar", "HKD"],
-  sgd: ["Singapur-Dollar", "SGD"],
-  sek: ["Schwedische Krone", "SEK"],
-  nok: ["Norwegische Krone", "NOK"],
-  dkk: ["Dänische Krone", "DKK"],
-  pln: ["Polnischer Złoty", "PLN"],
-  czk: ["Tschechische Krone", "CZK"],
-  huf: ["Ungarischer Forint", "HUF"],
-  ron: ["Rumänischer Leu", "RON"],
-  try: ["Türkische Lira", "TRY"],
-  rub: ["Russischer Rubel", "RUB"],
-  inr: ["Indische Rupie", "INR"],
-  idr: ["Indonesische Rupiah", "IDR"],
-  krw: ["Südkoreanischer Won", "KRW"],
-  twd: ["Neuer Taiwan-Dollar", "TWD"],
-  thb: ["Thailändischer Baht", "THB"],
-  php: ["Philippinischer Peso", "PHP"],
-  myr: ["Malaysischer Ringgit", "MYR"],
-  brl: ["Brasilianischer Real", "BRL"],
-  mxn: ["Mexikanischer Peso", "MXN"],
-  ars: ["Argentinischer Peso", "ARS"],
-  clp: ["Chilenischer Peso", "CLP"],
-  cop: ["Kolumbianischer Peso", "COP"],
-  uyu: ["Uruguayischer Peso", "UYU"],
-  zar: ["Südafrikanischer Rand", "ZAR"],
-  ils: ["Israelischer Schekel", "ILS"],
-  aed: ["VAE-Dirham", "AED"],
-  sar: ["Saudi-Riyal", "SAR"],
-} as const;
-export const numberFormats: Record<string, string> = {
-  "": "Zahl",
-  plain: "Zahl ohne Tausendertrennzeichen",
-  decimal2: "Zahl mit 2 Nachkommastellen",
-  percent: "Prozent",
-  ...Object.fromEntries(
-    Object.entries(currencies).map(([key, [name, code]]) => [
-      key,
-      `${name} (${code})`,
-    ]),
-  ),
-};
+// The currencies live in lib/currencies.ts (#1276): lib/i18n-labels.ts needs
+// only them, and importing this module would pull the clock and date code
+// into every page's shared chunk (the sign-in page included).
+export { currencies, numberFormats } from "./currencies";
 // Formulas also offer "Link" (#1047): a text result that is an http(s)
 // address shows as a link (lib/cell-links.ts formulaHref). Not for number
 // properties.
