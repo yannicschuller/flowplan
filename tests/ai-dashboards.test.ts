@@ -241,6 +241,7 @@ test("validation: at most 48 tiles, ids kept only for current tiles, locked tile
   const omitted = sanitizeDashboardProposal({ tiles: [{ type: "tasks" }] }, meta, { tiles: [locked], locked: [locked] });
   assert.deepEqual(omitted.tiles.at(-1), locked);
   assert.equal(cleanTileText("<b>fett</b> [a](javascript:alert(1))"), "fett a");
+  assert.doesNotMatch(cleanTileText("<scr<script>ipt>alert(1)</scr</script>ipt>"), /[<>]/);
 });
 
 test("follow-up: the current tiles go back, kept tiles keep their ids, locked ones stay out of the prompt", async () => {

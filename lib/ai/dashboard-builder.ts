@@ -130,6 +130,9 @@ const plain = (value: unknown, max: number) =>
 export function cleanTileText(value: unknown) {
   return (typeof value === "string" ? value : "")
     .replace(/<[^>]*>/g, "")
+    // Then no angle brackets at all: one pass leaves "<script" behind for
+    // "<scr<script>ipt>" (CodeQL).
+    .replace(/[<>]/g, "")
     .replace(/!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)/g, "")
     .replace(/\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
     .replace(/\bhttps?:\/\/\S+/gi, "")
