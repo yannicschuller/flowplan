@@ -90573,6 +90573,16 @@
         "modules/screens/ui/editor.tsx"
       ],
       "note": "Replaced by conditionalGet<T>(): each caller makes its own ETag cache at module scope (pageIfChanged, bootIfChanged, the editor's apiIfChanged), typed as it reads the answer, instead of one shared cache whose 304 answer was asserted to the caller's type (anti-slop/require-safety-comment-for-type-assertion). An upstream call apiIfChanged<T>(url) fails typecheck: give its caller a conditionalGet<T>() of its own."
+    },
+    {
+      "from": "release-notes/0.15.0.json",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "release-notes/0.15.0.json"
+      ],
+      "note": "The fork keeps Spanish (#1244) and Hindi (#1251) out of LOCALES (owner, 2026-12-16/17), so the two \"… as an interface language\" features are gone from the in-app release note; the other items stay as upstream wrote them."
     }
   ]
 }
