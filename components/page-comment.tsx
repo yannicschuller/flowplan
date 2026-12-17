@@ -69,7 +69,15 @@ export function PageComment({
       </span>
     ) : null;
   // A cleared sender (retention) or none: "Anfragende Person".
-  const name = external && !comment.author_id && !comment.name ? t("Anfragende Person", "Requester") : comment.name;
+  // Imported through the API (#1263): the original author, marked, never
+  // taken for a member; who imported it shows on hover.
+  const imported = comment.importedAuthor;
+  const name = imported
+    ? t(`${imported} (importiert)`, `${imported} (imported)`)
+    : external && !comment.author_id && !comment.name
+      ? t("Anfragende Person", "Requester")
+      : comment.name;
+  const importedBy = imported ? t(`Importiert von ${comment.name}`, `Imported by ${comment.name}`) : undefined;
   if (removed)
     return (
       <div className={`comment comment-removed ${comment.resolved ? "resolved" : ""}`}>
@@ -85,9 +93,9 @@ export function PageComment({
     );
   return (
     <div className={`comment ${comment.resolved ? "resolved" : ""}${comment.kind ? ` comment-${comment.kind.replace("_", "-")}` : ""}`}>
-      <Avatar name={name} small />
+      <Avatar name={imported || name} small />
       <div>
-        <strong>{name}</strong>
+        <strong title={importedBy}>{name}</strong>
         {(time || edited) && (
           <small>
             {time}
