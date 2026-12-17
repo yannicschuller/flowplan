@@ -83,14 +83,20 @@ test("groups fold by their heading, all at once, and stay so after a reload", as
   await expect(toggle(page, "admin-data")).toHaveAttribute("aria-expanded", "false");
 
   // #826: an icon on the right of the "Übersicht" line (no row of its
-  // own), its name in aria-label and title; phones hide the link (the
-  // start page is above the list) and keep the button.
+  // own), its name in aria-label and title. Phones have no "Übersicht"
+  // line (the start page is above the list): the button sits on the
+  // search's line, right of the field.
   const home = nav(page).locator(".sv-side-home li");
-  const fold = home.getByRole("button", { name: "Alle aufklappen" });
+  const fold = (phone ? nav(page).locator(".sv-side-top") : home).getByRole("button", { name: "Alle aufklappen" });
   await expect(fold).toHaveAttribute("title", "Alle aufklappen");
   await expect(fold).toHaveText("");
-  if (phone) await expect(home.getByRole("link")).toBeHidden();
-  else {
+  if (phone) {
+    await expect(home).toBeHidden();
+    const search = (await nav(page).locator(".sv-side-search").boundingBox())!;
+    const button = (await fold.boundingBox())!;
+    expect(button.x).toBeGreaterThan(search.x + search.width - 1);
+    expect(Math.abs(button.y + button.height / 2 - (search.y + search.height / 2))).toBeLessThan(2);
+  } else {
     const link = (await home.getByRole("link", { name: "Übersicht" }).boundingBox())!;
     const button = (await fold.boundingBox())!;
     expect(button.x).toBeGreaterThan(link.x + link.width - 1);
@@ -129,8 +135,16 @@ test("groups fold by their heading, all at once, and stay so after a reload", as
   if (phone) {
     // Finger-sized: the headings' buttons and "Alle aufklappen".
     for (const key of ["settings-personal", "admin-data"]) expect((await toggle(page, key).boundingBox())!.height, key).toBeGreaterThanOrEqual(40);
-    expect((await nav(page).locator(".sv-side-fold-all").boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    expect((await nav(page).locator(".sv-side-fold-all:visible").boundingBox())!.height).toBeGreaterThanOrEqual(40);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // Every group folded: the list keeps the full width (it shrank to its
+    // headings before).
+    await nav(page).getByRole("button", { name: "Alle aufklappen" }).click();
+    await expect(toggle(page, "settings-connections")).toHaveAttribute("aria-expanded", "true");
+    const width = (await nav(page).boundingBox())!.width;
+    await nav(page).getByRole("button", { name: "Alle zuklappen" }).click();
+    for (const key of PERSONAL) await expect(toggle(page, key), key).toHaveAttribute("aria-expanded", "false");
+    expect(Math.abs((await nav(page).boundingBox())!.width - width)).toBeLessThan(2);
   }
 
   // Screenshots for a look (A744_SHOTS=<dir>): a group folded, light and dark.
