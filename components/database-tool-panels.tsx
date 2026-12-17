@@ -51,6 +51,7 @@ export default function DatabaseToolPanels({
         <DatabaseWorkflow
           key={String(database.version)}
           fields={database.fields}
+          views={database.views}
           settings={settings}
           editable={editable}
           save={async (patch) => {
