@@ -55,7 +55,11 @@ export function useLinkCheck(pageId: string, onDone: () => void) {
             signal: controller.signal,
           });
           ok = response.ok;
-          raw = await response.json().catch(() => ({}));
+          raw = await response.json().catch((cause: Error) => {
+            // A cancel while the answer is read: handled as a cancel below.
+            if (controller.signal.aborted) throw cause;
+            return {};
+          });
         } catch {
           // Cancelled while the server worked: its batch may be written but
           // is not counted.
