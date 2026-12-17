@@ -148,6 +148,9 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
     return !!pageOf(shortcut);
   };
   const shown = tab.shortcuts.filter(shownRow);
+  // The Home tab's own button opens the home page; without a tab row
+  // (stacked, or Home the only tab) a Home row stands in for it.
+  const homeRow = tab.kind === "home" && !shell.sidebarTabState.tabRowShown && rows.home.shown && !chipNav && !tab.shortcuts.some((shortcut) => actionOf(shortcut) === "home");
   const editable: EditableRow[] = shown.map((shortcut) => {
     const action = actionOf(shortcut);
     return { id: shortcut.id, kind: shortcut.kind, label: action ? rows[action].label : (pageOf(shortcut)?.title ?? "") };
@@ -155,8 +158,22 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
   const { editable: editableTab, listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "shortcuts", rows: editable, shown: shownRow });
   return (
     <>
-    {shown.length > 0 && (
+    {(shown.length > 0 || homeRow) && (
     <nav {...listProps} className={`main-nav sidebar-shortcuts${chipNav ? " drawer-chips" : ""}`} aria-label={t("Verknüpfungen", "Shortcuts")} data-sidebar-shortcuts="">
+      {homeRow && (
+        <button
+          type="button"
+          className={rows.home.selected ? "nav-tab selected" : "nav-tab"}
+          aria-current={rows.home.selected ? "page" : undefined}
+          data-shortcut="home"
+          data-open-place=""
+          onClick={rows.home.run}
+          onAuxClick={rows.home.aux}
+        >
+          <House size={19} weight={rows.home.selected ? "fill" : "regular"} />
+          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{rows.home.label}</span>
+        </button>
+      )}
       {shown.map((shortcut) => {
         const page = pageOf(shortcut);
         if (page)

@@ -234,16 +234,16 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
   const ws = (await sidebar.locator(".workspace-switch").boundingBox())!;
   expect(ws.height).toBeGreaterThanOrEqual(44);
   expect(ws.height).toBeLessThan(50);
-  // The bar's places are not repeated; Meetings and Meine Aufgaben are chips in one row (the Start tab's rows).
+  // The bar's places are not repeated, nor the tabs' (Meetings); Meine Aufgaben is a chip (the Start tab's rows).
   const nav = sidebar.locator(".main-nav.sidebar-shortcuts.drawer-chips");
-  for (const name of [/^Suchen/, /^Startseite/, /^Posteingang/]) await expect(nav.getByRole("button", { name })).toHaveCount(0);
-  const meetings = nav.getByRole("button", { name: /^Meetings/ });
+  for (const name of [/^Suchen/, /^Startseite/, /^Posteingang/, /^Meetings/]) await expect(nav.getByRole("button", { name })).toHaveCount(0);
   const tasks = nav.getByRole("button", { name: /^Meine Aufgaben/ });
-  await expect(meetings).toBeVisible();
   await expect(tasks).toBeVisible();
-  const [m, tk] = [(await meetings.boundingBox())!, (await tasks.boundingBox())!];
-  expect(Math.abs(m.y - tk.y)).toBeLessThan(1);
-  expect(m.height).toBeGreaterThanOrEqual(44);
+  const tk = (await tasks.boundingBox())!;
+  expect(tk.height).toBeGreaterThanOrEqual(44);
+  // Bibliothek, where it is on, in the same row.
+  const library = nav.getByRole("button", { name: /^Bibliothek/ });
+  if (await library.count()) expect(Math.abs((await library.boundingBox())!.y - tk.y)).toBeLessThan(1);
   // The tab strip: slim, every tab named, the chosen one underlined.
   const strip = (await sidebar.locator(".sidebar-tab-strip").boundingBox())!;
   expect(strip.height).toBeLessThanOrEqual(46);

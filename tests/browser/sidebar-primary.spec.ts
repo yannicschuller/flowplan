@@ -21,9 +21,11 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   const rows = page.locator("aside.sidebar .main-nav.sidebar-shortcuts");
   const toolbar = page.locator("aside.sidebar .sidebar-toolbar");
   const search = nav.getByRole("button", { name: /^Suchen/ });
-  const home = rows.getByRole("button", { name: "Startseite", exact: true });
+  // No Startseite row: the Start tab names it.
+  await expect(rows.getByRole("button", { name: "Startseite", exact: true })).toHaveCount(0);
   const inbox = rows.locator('[data-shortcut="inbox"]');
-  await expect(home).toHaveAttribute("aria-current", "page");
+  const tasks = rows.locator('[data-shortcut="tasks"]');
+  await expect(inbox).toBeVisible();
   const frame = (await nav.boundingBox())!;
   const field = (await search.boundingBox())!;
   expect(field.x - frame.x).toBe(4);
@@ -41,10 +43,10 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   expect(end).toBeLessThanOrEqual(bar.x + bar.width);
   const checkRows = async () => {
     let previousBottom: number | undefined;
-    // Every row in its order (Meetings and Library only where they are on).
+    // Every row in its order (Library only where it is on).
     const all = await rows.locator("[data-shortcut]").all();
     expect(all.length).toBeGreaterThanOrEqual(3);
-    await expect(rows.locator("[data-shortcut]").first()).toHaveAccessibleName("Startseite");
+    await expect(rows.locator("[data-shortcut]").first()).toHaveAttribute("data-shortcut", "inbox");
     for (const row of all) {
       await expect(row).toBeVisible();
       const box = (await row.boundingBox())!;
@@ -68,8 +70,8 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   await expect(caret).toHaveCSS("opacity", "0.7");
   expect((await caret.boundingBox())!.x - heading.x - heading.width).toBe(4);
   expect(await name.boundingBox()).toEqual(heading);
-  await home.hover();
-  await home.focus();
+  await tasks.hover();
+  await tasks.focus();
   await page.keyboard.press("Tab");
   await favorites.focus();
   await expect(caret).toHaveCSS("opacity", "0.7");
@@ -91,7 +93,7 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   await checkRows();
   await inbox.click();
   await expect(inbox).toHaveAttribute("aria-current", "page");
-  await home.hover();
+  await tasks.hover();
   await checkRows();
   await toolbar.locator(".sidebar-new-page").click();
   await expect(page.getByRole("dialog", { name: "Neue Seite" })).toBeVisible();

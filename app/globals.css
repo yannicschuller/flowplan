@@ -992,6 +992,13 @@ a.icon-button {
     display: none;
   }
 }
+.sidebar-tab-list[data-icons-only] > .sidebar-tab:not(.sidebar-tab-renaming) > .sidebar-tab-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .sidebar-tab:focus-visible {
   outline: 2px solid var(--focus-border);
   outline-offset: -2px;

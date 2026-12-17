@@ -223,9 +223,9 @@ test("profile.sidebarLayout: default, stale base, invalid writes, reset", async 
     tabs: read.tabs.map((tab) => {
       if (tab.id !== "home") return tab;
       const rows = [...tab.shortcuts];
-      const meetings = rows.findIndex((row) => row.id === "sc-meetings");
       const inbox = rows.findIndex((row) => row.id === "sc-inbox");
-      [rows[meetings], rows[inbox]] = [rows[inbox], rows[meetings]];
+      const tasks = rows.findIndex((row) => row.id === "sc-tasks");
+      [rows[inbox], rows[tasks]] = [rows[tasks], rows[inbox]];
       return { ...tab, shortcuts: rows };
     }),
   };
@@ -239,7 +239,7 @@ test("profile.sidebarLayout: default, stale base, invalid writes, reset", async 
   );
   assert.deepEqual(
     home?.shortcuts.slice(0, 4).map((row) => row.id),
-    ["sc-home", "u1", "sc-inbox", "sc-meetings"],
+    ["sc-tasks", "u1", "sc-inbox", "sc-library"],
   );
   assert.deepEqual(home?.shortcuts[1], unknownRow);
 

@@ -48,7 +48,8 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   const pagesPanel = sidebar.locator("#sidebar-panel-home");
   await expect(pagesPanel).toBeVisible();
   const rows = pagesPanel.getByRole("navigation", { name: "Verknüpfungen" });
-  await expect(rows.getByRole("button", { name: "Startseite" })).toHaveAttribute("aria-current", "page");
+  // No Startseite row: the Start tab names it (chosen again, it opens it).
+  await expect(rows.getByRole("button", { name: "Startseite" })).toHaveCount(0);
   await expect(rows.getByRole("button", { name: /^Posteingang/ })).toBeVisible();
   await expect(pagesPanel.locator(".sidebar-divider")).toBeVisible();
   await expect(pagesPanel.locator("[data-chat-nav]")).toBeVisible({ timeout: 60_000 });
@@ -83,6 +84,27 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   await page.keyboard.press("Alt+Digit1");
   await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
 
+  // The Start tab chosen again opens the start page; chosen from the
+  // Meetings tab it only switches tabs.
+  await page.evaluate(() => (location.hash = "inbox"));
+  await expect(page.getByRole("heading", { level: 1, name: "Posteingang" })).toBeVisible({ timeout: 30_000 });
+  await tab(/^Meetings/).click();
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
+  await tab(/^Start/).click();
+  await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => location.hash)).toBe("#inbox");
+  await tab(/^Start/).click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#home");
+  await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
+  // The tab list's Home key only moves the choice: it does not open the start page.
+  await page.evaluate(() => (location.hash = "inbox"));
+  await expect(page.getByRole("heading", { level: 1, name: "Posteingang" })).toBeVisible({ timeout: 30_000 });
+  await tab(/^Start/).focus();
+  await page.keyboard.press("Home");
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => location.hash)).toBe("#inbox");
+
   // Settings → Appearance: off – one list, the Chat section still in it.
   await page.goto("/#settings/appearance/sidebar-tabs");
   const toggle = page.getByRole("switch", { name: "Seitenleiste mit Tabs" });
@@ -91,6 +113,8 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(sidebar.getByRole("tablist")).toHaveCount(0);
   await expect(sidebar.locator("[data-chat-nav]")).toBeVisible();
+  // Without the tab row a Home row opens the start page.
+  await expect(sidebar.locator('[data-shortcut="home"]')).toBeVisible();
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).sidebarTabs).toBe(false);
   expect(errors).toEqual([]);
 });

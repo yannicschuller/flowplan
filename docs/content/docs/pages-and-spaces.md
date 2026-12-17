@@ -100,12 +100,12 @@ Der Stern in der Kopfzeile (auf dem Telefon **Favorit** im Menü `⋯`) legt ein
 - Sichtbarkeit zwischen öffentlich (alle Mitglieder) und privat wechseln,
 - **Wer hat Zugriff** (für Eigentümer des Arbeitsbereichs): Gruppen und Personen mit eigenen Rechten hinzufügen, zwischen **Ansehen** und **Bearbeiten** wechseln oder entfernen – wie unter [Gruppen & Rechte](/workspaces-and-permissions#gruppen); Rechte vergibt nur, wer den Bereich sieht, {since=0.13.0}
 - **Bereich duplizieren**: unabhängige Kopie aller aktiven Seiten, Einträge und Anhänge; Kommentare, Versionen und Freigaben werden nicht übernommen,
-- **Git-Export** (nur für die Eigentümerin oder den Eigentümer des Bereichs, wenn die Administration ihn eingeschaltet hat): den Bereich täglich oder wöchentlich in ein Git-Repository übertragen, siehe [Git-Export eines Bereichs](/markdown-git-export#git-export-eines-bereichs),
+- **Git-Export** (nur für Eigentümer des Bereichs, wenn die Administration ihn eingeschaltet hat): den Bereich täglich oder wöchentlich in ein Git-Repository übertragen, siehe [Git-Export eines Bereichs](/markdown-git-export#git-export-eines-bereichs),
 - in den Papierkorb verschieben. Der letzte aktive Bereich bleibt erhalten, bis ein weiterer existiert.
 
 ### Reihenfolge der Bereiche
 
-Eigentümerinnen und Eigentümer des Arbeitsbereichs legen fest, in welcher Reihenfolge die Bereiche in der Seitenleiste stehen – für alle Mitglieder gleich:
+Eigentümer des Arbeitsbereichs legen die Reihenfolge der Bereiche in der Seitenleiste fest, für alle Mitglieder gleich:
 
 - **Ziehen**: einen Bereich an seiner Kopfzeile (Name und Symbol) fassen und über oder unter einem anderen Bereich ablegen. Eine blaue Linie zeigt, wo er landet.
 - **Tastatur und Smartphone**: `…` neben dem Bereich → **Nach oben** oder **Nach unten**. Ein Bildschirmleser sagt die neue Position an.
@@ -131,9 +131,9 @@ Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arb
 
 ### Tabs in der Seitenleiste {since=0.14.3}
 
-Oben bleiben **Suchen** und **KI fragen**, darunter die Tabs. **Start**: Zeilen wie in Notion (**Startseite**, **Meetings**, **Posteingang**, **Meine Aufgaben**, **Bibliothek**, **Neue Seite**, falls verfügbar), dann Favoriten, Sammlungen, [Chat](/chat) und die Bereiche mit Filter. **Meetings** (mit Kalender oder [Meetings](/scheduled-meetings)): Monat, Termine, nächste Meetings; ein Punkt für laufende oder nahe. Auf dem Handy sind die Zeilen Chips, ohne Startseite und Posteingang. {since=0.15.1}
+Oben bleiben **Suchen** und **KI fragen**, darunter die Tabs. **Start**: Zeilen wie in Notion (**Posteingang**, **Meine Aufgaben**, **Bibliothek**, **Neue Seite**, falls verfügbar), dann Favoriten, Sammlungen, [Chat](/chat) und die Bereiche mit Filter; ein Klick auf den gewählten Start-Tab öffnet die Startseite. **Meetings** (mit Kalender oder [Meetings](/scheduled-meetings)): Monat, Termine, nächste Meetings; ein Punkt für laufende oder nahe. Auf dem Handy sind die Zeilen Chips, ohne Posteingang. {since=0.15.1}
 
-<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen. **+** nach den Tabs: **Leerer Tab** (gleich benennen), Meetings, Chat; bis zu 12. Rechtsklick (lange drücken) auf einen Tab: **Umbenennen**, **Symbol ändern**, **Tab löschen** samt Zeilen, **Alles untereinander anzeigen**. Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet, geräteübergreifend. {since=0.15.1}
+<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen. **+** nach den Tabs: **Leerer Tab** (gleich benennen), Meetings, Chat; bis zu 12, ab vier nur mit Symbol. Rechtsklick (lange drücken) auf einen Tab: **Umbenennen**, **Symbol ändern**, **Tab löschen** samt Zeilen, **Alles untereinander anzeigen**. Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet, geräteübergreifend. {since=0.15.1}
 
 Zeige auf eine Zeile (Handy: lange drücken): ⠿ zieht sie, die Regler öffnen ihr Menü, × entfernt sie. Das Menü (auch Rechtsklick) hat **Anzeigen** 3, 5, 10 oder alle für Listen, **Nach oben**/**Nach unten** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) und **In Tab verschieben**. **Verknüpfung hinzufügen**: Ort oder Seite; **Abschnitt hinzufügen**: Favoriten, Zuletzt geöffnet, Sammlungen, alle, private oder geteilte Bereiche, ein Bereich, eine Datenbankansicht, Demnächst (Meetings, Termine), Chat; bei Meetings unter dem Kalender. {since=0.15.1}
 

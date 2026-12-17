@@ -201,8 +201,6 @@ export function defaultSidebarLayout(): SidebarLayout {
         id: HOME_TAB_ID,
         kind: "home",
         shortcuts: [
-          action("sc-home", "home"),
-          action("sc-meetings", "meetings"),
           action("sc-inbox", "inbox"),
           action("sc-tasks", "tasks"),
           action("sc-library", "library"),
