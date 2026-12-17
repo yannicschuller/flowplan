@@ -1224,7 +1224,16 @@ const pages: Scene[] = [
       await waitDialog(page, "Set up a custom domain");
     },
   },
-  { id: "admin-home", group: "Pages", title: "Settings start page: instance at a glance", path: "#settings/instance" },
+  // The whole page: on phones the list of sections, with its search and
+  // the fold button beside it, sits below the overview.
+  {
+    id: "admin-home",
+    group: "Pages",
+    title: "Settings start page: instance at a glance",
+    path: "#settings/instance",
+    fullPage: true,
+    covers: ["components/settings/nav.tsx", "app/settings-screen.css"],
+  },
   // The key figures of Überwachung with the numbers of a busy instance
   // (the seeded server has hardly any): long notes, deltas and full
   // trends, so a row too narrow for them shows (3 + 2 beside the settings'
