@@ -14,7 +14,9 @@ import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { childSpaces, rootSpaces } from "@/modules/workspaces/subspace-tree";
 import { carriesFiles } from "@/modules/files/file-page-uploads";
 import { takeDropped } from "@/modules/files/dropped-files";
-import { useState } from "react";
+import { shownLimit } from "@/modules/shared/sidebar-layout";
+import { browseHash } from "@/modules/ui/browse-location";
+import { ViewAllRow } from "./section-parts";
 import { runWorkspaceAction } from "../background-tasks";
 import { PageSelectionBar } from "../page-selection/page-selection-bar";
 import type { ShellModel } from "../shell-model";
@@ -59,19 +61,13 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
 // the selection bar and "Bereich hinzufügen"; it shows the focused branch
 // `branch`: this list shows the focused branch (sidebar-home.tsx `useBranchHost`).
 // `exclude`: spaces shown as sections of their own, left out here.
-// `limit` (Show N): how many spaces are listed until "N more" – the order
-// and the moves of spaces still work on all of them.
+// `limit` (Show N): how many top-level pages each space lists above "View
+// all", which opens the space in the page browser (#browse/all/<space>);
+// unfolded pages show their sub-pages whole, and the filter shows every match.
 // `among`: only these spaces (the layout's Private and Shared), like `only`
 // without the selection bar and "Bereich hinzufügen".
 export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { shell: ShellModel; only?: string; among?: ReadonlySet<string>; exclude?: ReadonlySet<string>; limit?: number; branch?: boolean }) {
   "use no memo";
-  // "N more" lists all until the limit changes: every new Show N applies at once.
-  const [unlimited, setUnlimited] = useState(false);
-  const [limitSeen, setLimitSeen] = useState(limit);
-  if (limitSeen !== limit) {
-    setLimitSeen(limit);
-    setUnlimited(false);
-  }
   const { addPageFlow, core, dialogs, docListPlace, env, frames, offlineSetup, pageSelection, places, selection, spaceOrder: spaceOrderState, spaceTree, treeBranchState, treeFolds, treeUi, view } = shell;
   const { addPage, fileDrop, pickFilePages, setFileDrop, uploadFilePages } = addPageFlow;
   const { boot, screen } = core;
@@ -84,14 +80,14 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
   const { libraryPlace } = places;
   const { bulkBusy, selectedPages, selecting, setBulkAsRecords, setBulkDialog, setBulkTarget, setSelecting } = selection;
   const { canReorderSpaces, reorderSpaces, setSpaceDrop, spaceDrop, spaceMoveNote } = spaceOrderState;
-  const { filterMatches, spaceMatches, subspaceRows, tree, treeBranchView, treeStop } = spaceTree;
+  const { filterMatches, previewCut, spaceMatches, subspaceRows, tree, treeBranchView, treeStop } = spaceTree;
   const { branchPage, foldAll } = treeBranchState;
   const { foldSpace, folds } = treeFolds;
   const { branchNote } = treeUi;
   const { activePages, canCreate } = view;
   const listed = branchPage ? [] : rootSpaces(boot.spaces).filter((space) => (only ? space.id === only : !exclude?.has(space.id) && (!among || among.has(space.id))) && spaceMatches(space.id));
   const whole = !only && !among;
-  const cut = limit !== undefined && !unlimited && !filterMatches ? limit : listed.length;
+  const pageLimit = shownLimit(limit);
   return (
     <>
     {whole && (
@@ -111,14 +107,15 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
     />
     )}
     {branch && branchPage && treeBranchView(branchPage)}
-    {listed.slice(0, cut).map((space) => {
+    {listed.map((space) => {
         // While filtering every space with a match stays open.
         // A library (#329) starts folded, with "Bibliothek öffnen" below its name.
         const library = !!space.library,
           folded = library ? !folds.has(`so:${space.id}`) : folds.has(`s:${space.id}`),
           spaceClosed = !filterMatches && folded,
           spaceOrder = rootSpaces(boot.spaces).map((s) => s.id),
-          reorderable = canReorderSpaces && !filterMatches;
+          reorderable = canReorderSpaces && !filterMatches,
+          stop = treeStop(space.id);
         return (
       <section
         className={`nav-section${spaceDrop?.id === space.id ? ` space-drop-${spaceDrop.placement}` : ""}${spaceClosed ? " space-collapsed" : ""}${fileDrop === `s:${space.id}` ? " space-file-drop" : ""}`}
@@ -368,9 +365,18 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
           {!spaceClosed ? (
             <div id={`space-tree-${space.id}`}>
               <div role="tree" aria-label={t(`Seiten in ${space.name}`, `Pages in ${space.name}`)}>
-                {tree(null, space.id, 0, treeStop(space.id))}
-                {subspaceRows(space.id, 0, treeStop(space.id))}
+                {tree(null, space.id, 0, stop, 0, pageLimit)}
+                {subspaceRows(space.id, 0, stop)}
               </div>
+              {previewCut(space.id, pageLimit, stop) && (
+                <ViewAllRow
+                  label={t(`Alle anzeigen: Seiten in ${space.name}`, `View all: pages in ${space.name}`)}
+                  onClick={() => {
+                    setMobile(false);
+                    location.hash = browseHash({ tab: "all", spaceId: space.id });
+                  }}
+                />
+              )}
               {!activePages.some((p) => p.space_id === space.id) && !childSpaces(boot.spaces, space.id).length && (
                 <span className="sidebar-empty pl-fixed-25">{t("Noch keine Seiten", "No pages yet")}</span>
               )}
@@ -380,11 +386,6 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
       </section>
         );
       })}
-    {listed.length > cut && (
-      <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" onClick={() => setUnlimited(true)}>
-        <span>{t(`${listed.length - cut} weitere`, `${listed.length - cut} more`)}</span>
-      </button>
-    )}
     {/* One live region for the sidebar: a moved space or a focused branch. */}
     {whole && (
     <p className="sr-only" role="status" aria-live="polite">

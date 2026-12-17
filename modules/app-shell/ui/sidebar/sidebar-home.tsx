@@ -147,7 +147,7 @@ function DatabaseViewBlock(props: SectionProps) {
 function SpaceBlock({ shell, section }: SectionProps) {
   "use no memo";
   const host = useBranchHost(shell);
-  return section.spaceId ? <SidebarSpaces shell={shell} only={section.spaceId} branch={host?.spaceId === section.spaceId && host.tab !== null} /> : null;
+  return section.spaceId ? <SidebarSpaces shell={shell} only={section.spaceId} limit={section.limit} branch={host?.spaceId === section.spaceId && host.tab !== null} /> : null;
 }
 // Where the focused branch (#318) shows: in All spaces when a tab lists
 // them; else in the section of the branch's space; else at the top of the

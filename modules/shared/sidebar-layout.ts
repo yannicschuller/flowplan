@@ -616,7 +616,7 @@ export const setLimitOp = (tabId: string, rowId: string, limit: number | undefin
   apply: (layout) => setSidebarRowLimit(layout, tabId, rowId, limit),
 });
 // The sections whose entries Show N limits.
-export const LIMITED_SECTIONS: readonly string[] = ["favorites", "collections", "chat", "spaces", "recents", "upcoming", "databaseView", "private", "shared"];
+export const LIMITED_SECTIONS: readonly string[] = ["favorites", "collections", "chat", "spaces", "space", "recents", "upcoming", "databaseView", "private", "shared"];
 // The sections that list a few entries until the person chooses: the
 // chat's direct conversations, recent pages, upcoming meetings and a
 // database view's rows. Their "All" is stored as the cap.
