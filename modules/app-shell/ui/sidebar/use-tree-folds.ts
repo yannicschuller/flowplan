@@ -30,9 +30,15 @@ export function useTreeFolds({ core, env, view, revealedRecords }: { core: PageD
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
   // A record opened as a page with sub-pages (#231) is listed below its
   // database: the database unfolds like the parent of an open page.
-  const recordInTree =
-    recordFull && !!recordView && boot.pages.some((p) => p.parent_id === pageId && p.parent_row_id === recordView.rowId && !p.deleted_at);
-  const openPath = screen === "page" && pageId ? [...(recordInTree ? [pageId] : []), ...ancestorIds(boot.pages, pageId)].join(",") : "";
+  const recordRowId = recordFull ? recordView?.rowId : undefined;
+  const recordInTree = useMemo(
+    () => !!recordRowId && boot.pages.some((p) => p.parent_id === pageId && p.parent_row_id === recordRowId && !p.deleted_at),
+    [recordRowId, pageId, boot.pages],
+  );
+  const openPath = useMemo(
+    () => (screen === "page" && pageId ? [...(recordInTree ? [pageId] : []), ...ancestorIds(boot.pages, pageId)].join(",") : ""),
+    [screen, pageId, recordInTree, boot.pages],
+  );
   // Updated while rendering (not in an effect): the tree never shows the
   // open page folded away first.
   const [revealedPath, setRevealedPath] = useState("");

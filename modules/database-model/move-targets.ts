@@ -39,12 +39,20 @@ type TargetPage = {
 };
 export type TargetRecord = { rowId: string; title: string };
 
+// Appends in place: copying the list per item was quadratic for a level of
+// tens of thousands of pages (a Notion import).
+function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
 // The ids and every page below them (a page cannot go below itself or one
 // of its own sub-pages).
 export function withDescendants(pages: readonly Pick<TargetPage, "id" | "parent_id">[], ids: Iterable<string>): Set<string> {
   const set = new Set(ids);
   const children = new Map<string, string[]>();
-  for (const p of pages) if (p.parent_id) children.set(p.parent_id, [...(children.get(p.parent_id) || []), p.id]);
+  for (const p of pages) if (p.parent_id) pushTo(children, p.parent_id, p.id);
   for (let level = [...set]; level.length; ) {
     const next: string[] = [];
     for (const id of level) {
@@ -93,7 +101,7 @@ export function moveTargets({
           ? `row:${p.parent_id}:${p.parent_row_id}`
           : p.parent_id
         : `space:${p.space_id}`;
-    below.set(key, [...(below.get(key) || []), p]);
+    pushTo(below, key, p);
   }
   for (const list of below.values()) list.sort((a, b) => a.position - b.position);
   const out: MoveTarget[] = [];

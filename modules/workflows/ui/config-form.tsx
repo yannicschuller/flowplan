@@ -797,9 +797,12 @@ export function PageSelect({ id, value, ws, disabled, onChange, t }: { id?: stri
   const options = (() => {
     const out: { id: string; label: string; group: string }[] = [];
     const kids = new Map<string | null, typeof ws.pages>();
+    const ids = new Set(ws.pages.map((p) => p.id));
     for (const p of ws.pages) {
-      const key = p.parent_id && ws.pages.some((x) => x.id === p.parent_id) ? p.parent_id : `space:${p.space_id}`;
-      kids.set(key, [...(kids.get(key) || []), p]);
+      const key = p.parent_id && ids.has(p.parent_id) ? p.parent_id : `space:${p.space_id}`;
+      const list = kids.get(key);
+      if (list) list.push(p);
+      else kids.set(key, [p]);
     }
     const walk = (key: string, depth: number, group: string) => {
       for (const p of kids.get(key) || []) {

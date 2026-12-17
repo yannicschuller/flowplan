@@ -263,12 +263,16 @@ export function FilePageUploadDialog({
   }
   // The pages of the space in the order of the tree, indented by level.
   const options = useMemo(() => {
+    // Closed (it is always mounted, on the server too): nothing to list.
+    if (!open) return [];
     const inSpace = pages.filter((p) => p.space_id === space && !p.journal_date);
     const ids = new Set(inSpace.map((p) => p.id));
     const children = new Map<string | null, typeof inSpace>();
     for (const p of inSpace) {
       const key = p.parent_id && ids.has(p.parent_id) ? p.parent_id : null;
-      children.set(key, [...(children.get(key) || []), p]);
+      const list = children.get(key);
+      if (list) list.push(p);
+      else children.set(key, [p]);
     }
     const out: { id: string; title: string; level: number }[] = [];
     const walk = (key: string | null, level: number) => {
@@ -280,7 +284,7 @@ export function FilePageUploadDialog({
     };
     walk(null, 0);
     return out;
-  }, [pages, space]);
+  }, [open, pages, space]);
   return (
     <Modal open={open} sheet onClose={onClose} title={t("Dateien als Seiten hochladen", "Upload files as pages")}>
       <form
