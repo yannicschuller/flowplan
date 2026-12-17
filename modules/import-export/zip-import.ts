@@ -22,7 +22,7 @@ import { importRun } from "./importers/batches";
 import { importScratchDir } from "./importers/upload";
 import { jobProgress } from "@/modules/platform/background-jobs";
 import { decodeName, nameKey } from "@/modules/platform/zip-names";
-import { exportTitle, NOTION_ID } from "./zip-import-fields";
+import { exportName, exportTitle, NOTION_ID } from "./zip-import-fields";
 export { exportTitle };
 import { createPage } from "@/modules/workspaces/seed";
 import { htmlState, cleanHtmlAsync } from "@/modules/document-model/document-server";
@@ -485,31 +485,55 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     const path = documentPath.get(key);
     return layout?.recordTitles.get(key) ?? (path && isHtml(path) ? htmlPage(path).title : null) ?? exportTitle(posix.basename(key));
   };
+  // The titles a Notion record page may match its row by: its name's, its
+  // heading's (where the name lost what a file name cannot hold), and for
+  // "Untitled" the empty title of its row.
+  const recordTitles = (key: string) => {
+    const path = documentPath.get(key);
+    const heading = !layout && path && /\.md$/i.test(path) ? /^#[ \t]+([^\n]*)/.exec(text(path))?.[1].trim() : undefined;
+    const titles = [recordTitle(key), ...(heading === undefined ? [] : [heading])];
+    if (titles.includes("Untitled")) titles.push("");
+    return [...new Set(titles.map((title) => title.normalize("NFC")))];
+  };
   // A page in a database's folder is a record where a row of the CSV takes
   // it by title (NFC: a CSV may compose "é" differently from the ZIP's
   // names): first the pages in the folder of the database's full name
-  // ("Title <id>/"), then those in the folder of its title alone ("Title/").
-  // A page no row takes stays a page below the database.
-  const candidates = new Map<string, { database: Node; full: string[]; short: string[] }>();
+  // ("Title <id>/"), then those in the folder of its title alone ("Title/"),
+  // then a page whose name holds no title beside the CSV (Notion puts it
+  // there). A page no row takes stays a page below the database.
+  const candidates = new Map<string, { database: Node; full: string[]; short: string[]; beside: string[] }>();
+  const candidatesOf = (database: Node) => {
+    let found = candidates.get(database.key);
+    if (!found) candidates.set(database.key, (found = { database, full: [], short: [], beside: [] }));
+    return found;
+  };
+  const databasesIn = new Map<string, Node[]>();
+  for (const node of nodes.values())
+    if (node.kind === "database") databasesIn.set(posix.dirname(node.key), [...(databasesIn.get(posix.dirname(node.key)) || []), node]);
   for (const node of nodes.values()) {
+    if (node.kind !== "document") continue;
     const folder = posix.dirname(node.key);
     const parent = nodes.get(folders.own(folder));
-    if (node.kind !== "document" || parent?.kind !== "database") continue;
-    let found = candidates.get(parent.key);
-    if (!found) candidates.set(parent.key, (found = { database: parent, full: [], short: [] }));
-    (folders.own(folder) === folder ? found.full : found.short).push(node.key);
+    if (parent?.kind === "database") {
+      const found = candidatesOf(parent);
+      (folders.own(folder) === folder ? found.full : found.short).push(node.key);
+    } else if (!layout && !exportName(posix.basename(node.path))) for (const database of databasesIn.get(folder) || []) candidatesOf(database).beside.push(node.key);
   }
-  for (const { database, full, short } of candidates.values()) {
+  // The title each record page was matched by (pagesByTitle below).
+  const matchedTitle = new Map<string, string>();
+  for (const { database, full, short, beside } of candidates.values()) {
     const free = new Map<string, number>();
     for (const record of Papa.parse<string[]>(text(database.path), { skipEmptyLines: true }).data.slice(1)) {
       const title = (record[0] || "").trim().slice(0, 10000).normalize("NFC");
       free.set(title, (free.get(title) || 0) + 1);
     }
-    for (const key of [...full, ...short]) {
-      const title = recordTitle(key).normalize("NFC");
-      const left = free.get(title) || 0;
-      if (!left) continue;
-      free.set(title, left - 1);
+    for (const key of [...full, ...short, ...beside]) {
+      // Beside several databases: taken by the first whose row it matches.
+      if (!nodes.has(key)) continue;
+      const title = recordTitles(key).find((title) => free.get(title));
+      if (title === undefined) continue;
+      free.set(title, free.get(title)! - 1);
+      matchedTitle.set(key, title);
       const list = rowPages.get(database.key);
       if (list) list.push(key);
       else rowPages.set(database.key, [key]);
@@ -814,7 +838,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       // Record pages are matched by title in order of appearance.
       const pagesByTitle = new Map<string, string[]>();
       for (const key of rowPages.get(node.key) || []) {
-        const title = recordTitle(key).normalize("NFC");
+        const title = matchedTitle.get(key) ?? recordTitle(key).normalize("NFC");
         pagesByTitle.set(title, [...(pagesByTitle.get(title) || []), key]);
       }
       await forEachAsync(records, async (record, i) => {

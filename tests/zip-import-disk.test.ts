@@ -444,6 +444,33 @@ test("Notion's export: a record page's title matches its row in either Unicode f
   assert.equal(pages.filter((p) => p.title.normalize("NFC") === "Caf\u00e9").length, 0);
 });
 
+test("Notion's export: a record whose file name lost its title still finds its row", async () => {
+  // Notion leaves out what a file name cannot hold: a record titled "|||"
+  // becomes " <id>.md", beside the database's CSV instead of in its folder
+  // (two databases there), and its heading keeps the title. A record without
+  // a title is "Untitled <id>.md", its row's title empty.
+  const { rows } = await import("../modules/api/api");
+  const { pages, page } = await notionImport("Notion-Skills", {
+    [`Members/People ${notionId(1)}_all.csv`]: "Name,Role\nAnn,Dev\n",
+    [`Members/People/Ann ${notionId(2)}.md`]: "# Ann\n\nRole: Dev\n\nAnn body",
+    [`Members/Skills ${notionId(3)}_all.csv`]: "Skip,Level\n|||,1\n|||,2\n,3\n",
+    [`Members/ ${notionId(4)}.md`]: "# |||\n\nLevel: 1\n\nFirst skill",
+    [`Members/ ${notionId(5)}.md`]: "# |||\n\nLevel: 2\n\nSecond skill",
+    [`Members/Skills/Untitled ${notionId(6)}.md`]: "# Untitled\n\nLevel: 3\n\nUntitled skill",
+  });
+  assert.deepEqual(
+    pages.filter((p) => ["", "|||", "Untitled", "Ohne Titel"].includes(p.title)).map((p) => p.title),
+    [],
+  );
+  const skills = await rows(page("Skills").id);
+  assert.deepEqual(
+    skills.map((row) => (row.content || "").replace(/<[^>]+>/g, "").trim()),
+    ["First skill", "Second skill", "Untitled skill"],
+  );
+  const [ann] = await rows(page("People").id);
+  assert.match(ann.content || "", /Ann body/);
+});
+
 test("Notion's export: indented code and a fence's closing line keep a link's text", async () => {
   const { html } = await notionImport("Notion-Indented", {
     "a#b.txt": "a file",
