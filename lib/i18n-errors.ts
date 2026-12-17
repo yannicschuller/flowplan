@@ -6,6 +6,20 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Importing tickets through the API (#1263, lib/record-import.ts).
+  "Ursprüngliche Zeitpunkte und Autoren setzen nur API-Tokens mit Schreibrecht.": "Only API tokens with write access set original times and authors.",
+  "Der Zeitpunkt muss im Format ISO 8601 angegeben werden (z. B. 2024-03-01T09:30:00Z).": "The time must be given in ISO 8601 format (e.g. 2024-03-01T09:30:00Z).",
+  "Der Zeitpunkt darf nicht in der Zukunft und nicht vor 1970 liegen.": "The time can't be in the future or before 1970.",
+  "Der Name des Autors muss 1 bis 100 Zeichen lang sein.": "The author's name must be 1 to 100 characters long.",
+  "Ticketnummern behält ein Import entweder mit keepTicketNumbers oder mit ticketFloor.": "An import keeps ticket numbers either with keepTicketNumbers or with ticketFloor.",
+  "Diese Datenbank hat keine Ticketnummer.": "This database has no ticket number.",
+  "Diese Ticketnummer ist schon vergeben.": "This ticket number is already taken.",
+  "Keine gültige Ticketnummer.": "Not a valid ticket number.",
+  "Der Eintrag hat keinen Wert in der Schlüsseleigenschaft.": "The record has no value in the key property.",
+  "Den Eintrag mit diesem Schlüssel darfst du nur lesen.": "You may only read the record with this key.",
+  "Kein Eintrag hat diesen Schlüssel.": "No record has this key.",
+  "Mehrere Einträge haben diesen Schlüssel, nichts wurde geändert.": "Several records have this key, nothing was changed.",
+  "Importierte Kommentare werden nicht per E-Mail versendet.": "Imported comments are not sent by e-mail.",
   // Incoming chat webhooks (#1234, lib/chat-webhooks.ts).
   "Eingehende Webhooks verwalten nur Kanal-Admins.": "Only channel admins manage incoming webhooks.",
   "Eingehende Webhooks gibt es nur in Kanälen.": "Incoming webhooks exist only in channels.",

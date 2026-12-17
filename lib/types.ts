@@ -423,6 +423,10 @@ export type Comment = {
   // `external.original` the whole mail when quoted history was stripped).
   kind?: "external_reply" | "external_answer";
   external?: { from: string | null; original?: string };
+  // Imported through the API (#1263, lib/record-import.ts): the original
+  // author's name, shown as "Name (importiert)"; `name` is the member who
+  // imported it.
+  importedAuthor?: string;
 };
 export type Reaction = { emoji: string; count: number; mine: boolean; names: string[] };
 export type PageCounts = {

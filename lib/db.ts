@@ -2003,6 +2003,11 @@ function migrate(d: DatabaseSync) {
   // lib/chat-webhooks.ts): chat_webhooks and the webhook columns of
   // chat_messages.
   migrateChatWebhooks(d);
+  // Schema 208 – comments imported through the API (#1263,
+  // lib/record-import.ts): comments.import_author, the original author's
+  // name. An older version would show such a comment as written by the
+  // member who imported it, hence the number.
+  migrateCommentImport(d);
   // Schema 209 – SLA tracking for tickets (#1264, lib/sla-server.ts): row_sla.
   // (208 is the ticket import of #1263; this step needs nothing of it.)
   migrateSla(d);
@@ -2301,6 +2306,10 @@ export function migrateChatWebhooks(d: DatabaseSync) {
     if (!messages.includes(name)) d.exec(`ALTER TABLE chat_messages ADD COLUMN ${name} TEXT`);
   d.exec(`CREATE TABLE IF NOT EXISTS chat_webhooks(id TEXT PRIMARY KEY,channel_id TEXT NOT NULL REFERENCES chat_channels(id) ON DELETE CASCADE,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,token_hint TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,rotated_at INTEGER,last_used_at INTEGER);
     CREATE INDEX IF NOT EXISTS chat_webhooks_channel ON chat_webhooks(channel_id);`);
+}
+export function migrateCommentImport(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).some((c) => c.name === "import_author"))
+    d.exec("ALTER TABLE comments ADD COLUMN import_author TEXT");
 }
 // Schema 209 – SLA tracking for tickets (#1264, lib/sla-server.ts):
 // row_sla – per record of a database with SLA tracking its clock: when it
