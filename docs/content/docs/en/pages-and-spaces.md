@@ -109,12 +109,12 @@ Workspace owners decide in which order the spaces appear in the sidebar – the 
 - **Keyboard and phone**: `…` next to the space → **Move up** or **Move down**. Screen readers announce the new position.
 - **Settings → Spaces** lists the spaces in the same order, with arrows to move them.
 
-Other members see the new order within a few seconds, without reloading. Wherever spaces are offered for choice – moving, sharing, the browser extension, record to page – the same order applies.
+Others see the new order within seconds; every list of spaces uses it.
 
 - New spaces go to the end, a **duplicated** space right after its original.
 - A space restored from the **trash** returns to its old place.
-- A **restore archive** keeps the order of its spaces; on import they go to the end. Older archives without an order keep their previous one.
-- Spaces you cannot see – private spaces of others, encrypted spaces without the key – keep their place. Their names appear nowhere; reordering changes nothing about visibility.
+- A **restore archive** keeps its order; imported spaces go to the end.
+- Spaces you cannot see keep their place; their names appear nowhere.
 
 ### Collapse and expand the sidebar
 
@@ -122,16 +122,18 @@ A click on a space's name collapses its pages or expands them again, and the sam
 
 Flowplan remembers what you expanded and collapsed – in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.
 
-- **Open page:** opening a page expands its space and the pages above it so it is visible in the sidebar; nothing else collapses. This only lasts for the visit – after a reload, only what you expanded yourself stays open (plus the way to the page that is open).
-- **Expand all / Collapse all:** in a space's **…** menu, for all pages of the space.
+- **Open page:** opening a page expands its space and the pages above it so it is visible in the sidebar; nothing else collapses. This lasts for the visit only.
+- **Expand all / Collapse all:** in a space's **…** menu.
 - While filtering the page tree, everything with matches is open.
 - Deleted pages and spaces drop out of what is remembered.
 
 ### Tabs in the sidebar {since=0.14.3}
 
-At the top stay **Search** and **Ask AI**, below them two tabs of the same width. **Home**: rows as in Notion (**Home**, **Meetings**, **Inbox**, **My tasks**, **Library**, **New page**, where available), a thin line, then favourites, collections, [chat](/chat) and the spaces with the filter. **Meetings** (with calendar or [meetings](/scheduled-meetings) on): month, events, next meetings; a dot for one on now or soon. On phones the rows are chips, without Home and Inbox. {since=0.15.1}
+At the top stay **Search** and **Ask AI**, below them the tabs. **Home**: rows as in Notion (**Home**, **Meetings**, **Inbox**, **My tasks**, **Library**, **New page**, where available), a thin line, then favourites, collections, [chat](/chat) and the spaces with the filter. **Meetings** (with calendar or [meetings](/scheduled-meetings) on): month, events, next meetings; a dot for one on now or soon. On phones the rows are chips, without Home and Inbox. {since=0.15.1}
 
 <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd> (Mac: <kbd>⌥</kbd>) choose; phones: swipe. Right-click (or long-press) a tab: **Show everything stacked**. Drag or <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> reorders, on all your devices. On phones handle ⠿ and **+** after a long press. {since=0.14.3}
+
+Point at a row (phones: long-press): ⠿ drags it, the sliders open its menu, × removes it. The menu (also right-click) has **Show** 3, 5, 10 or all for lists, **Move up**/**Move down** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) and **Move to tab**. **Add shortcut** adds a place or a page, **Add section** favourites, collections, all spaces, one space or chat; the Meetings tab takes them below its calendar. {since=0.15.1}
 
 ### Focus a branch in the sidebar {since=0.9.8}
 

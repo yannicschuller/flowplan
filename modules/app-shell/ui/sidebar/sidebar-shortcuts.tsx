@@ -3,14 +3,19 @@
 // New page … – each an icon and its name, shown only while that place is
 // there for the person (shortcut-availability.ts). On the phone's
 // compact drawer they are chips, without the places the bottom bar has.
-import type { ReactNode } from "react";
-import { MagnifyingGlass, Sparkle, House, CalendarCheck, Books, Bell, CheckSquare, NotePencil, Notebook, Cards, Graph, type Icon } from "@phosphor-icons/react";
+import { useState, type ReactNode } from "react";
+import { MagnifyingGlass, Sparkle, House, CalendarCheck, Books, Bell, CheckSquare, NotePencil, Notebook, Cards, Graph, Plus, type Icon } from "@phosphor-icons/react";
+import { PageIcon } from "@/modules/ui/ui/ui";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { LIBRARY_HOME } from "@/modules/document-model/library";
 import { openModeOf } from "@/modules/settings-kit/open-place";
 import { dueTasksLabel } from "@/modules/tasks/task-badge-label";
-import { isShortcutAction, type ShortcutAction, type SidebarLayoutTab } from "@/modules/shared/sidebar-layout";
+import { isShortcutAction, type ShortcutAction, type SidebarLayoutTab, type SidebarRow, type SidebarShortcut } from "@/modules/shared/sidebar-layout";
 import type { ShellModel } from "../shell-model";
 import { shortcutAvailability } from "./shortcut-availability";
+import { runWorkspaceAction } from "../background-tasks";
+import { AddRowButton, useRowEditing, type EditableRow } from "./sidebar-rows";
+import { SidebarAddDialog } from "./sidebar-add-dialog";
 
 type ShortcutRow = {
   label: string;
@@ -118,28 +123,76 @@ export function useShortcutRows(shell: ShellModel) {
   } satisfies Record<ShortcutAction, ShortcutRow>;
 }
 
-// A tab's shortcut rows. Unknown actions and page shortcuts (later
-// versions) are kept in the layout and not shown here.
+// A tab's shortcut rows: the places (action shortcuts) and pages. Unknown
+// actions and kinds (later versions) are kept in the layout and not shown;
+// so is a page of another workspace or one the person cannot read (it is
+// not among the readable pages loaded here). Each row can be edited
+// (sidebar-rows.tsx); "+ Add shortcut" ends the list.
 // `divider`: sections follow – a thin line sets them apart.
 export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; tab: SidebarLayoutTab; divider: boolean }) {
   "use no memo";
+  const { core, frames, pageOpening, view } = shell;
+  const { boot, pageId, screen } = core;
+  const { tabs, setMobile } = frames;
+  const { openPage } = pageOpening;
   const { t } = shell.env;
   const { chipNav } = shell.sidebarModel;
   const rows = useShortcutRows(shell);
-  const shown = tab.shortcuts.flatMap((shortcut) => {
-    const action = shortcut.kind === "action" && isShortcutAction(shortcut.action) ? shortcut.action : null;
+  const [adding, setAdding] = useState(false);
+  const pageOf = (shortcut: SidebarShortcut) => (shortcut.kind === "page" && shortcut.workspaceId === boot.workspace.id ? view.activePages.find((p) => p.id === shortcut.pageId) : undefined);
+  const actionOf = (shortcut: SidebarShortcut) => (shortcut.kind === "action" && isShortcutAction(shortcut.action) ? shortcut.action : null);
+  const shownRow = (shortcut: SidebarRow) => {
+    const action = actionOf(shortcut);
     const row: ShortcutRow | null = action ? rows[action] : null;
-    return row && row.shown && !(chipNav && row.inBar) ? [{ id: shortcut.id, action, row }] : [];
+    if (row) return row.shown && !(chipNav && row.inBar);
+    return !!pageOf(shortcut);
+  };
+  const shown = tab.shortcuts.filter(shownRow);
+  const editable: EditableRow[] = shown.map((shortcut) => {
+    const action = actionOf(shortcut);
+    return { id: shortcut.id, kind: shortcut.kind, label: action ? rows[action].label : (pageOf(shortcut)?.title ?? "") };
   });
-  if (!shown.length) return null;
+  const { listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "shortcuts", rows: editable, shown: shownRow });
   return (
     <>
-    <nav className={`main-nav sidebar-shortcuts${chipNav ? " drawer-chips" : ""}`} aria-label={t("Verknüpfungen", "Shortcuts")} data-sidebar-shortcuts="">
-      {shown.map(({ id, action, row }) => {
+    {shown.length > 0 && (
+    <nav {...listProps} className={`main-nav sidebar-shortcuts${chipNav ? " drawer-chips" : ""}`} aria-label={t("Verknüpfungen", "Shortcuts")} data-sidebar-shortcuts="">
+      {shown.map((shortcut) => {
+        const page = pageOf(shortcut);
+        if (page)
+          return (
+            <button
+              key={shortcut.id}
+              {...rowProps(shortcut.id)}
+              type="button"
+              className={pageId === page.id && screen === "page" ? "nav-tab selected" : "nav-tab"}
+              aria-current={pageId === page.id && screen === "page" ? "page" : undefined}
+              data-shortcut="page"
+              data-prefetch-page={page.id}
+              data-open-place=""
+              onClick={(e) => {
+                if (tabs.on && tabs.openPlace(`page=${page.id}`, openModeOf(e))) return;
+                setMobile(false);
+                runWorkspaceAction(openPage(page.id));
+              }}
+              onAuxClick={(e) => {
+                if (e.button !== 1 || !tabs.on) return;
+                e.preventDefault();
+                tabs.openPlace(`page=${page.id}`, openModeOf(e));
+              }}
+            >
+              <PageIcon name={shownPageIcon(page.icon, page.kind)} size={19} />
+              <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{page.title || t("Ohne Titel", "Untitled")}</span>
+            </button>
+          );
+        const action = actionOf(shortcut);
+        const row: ShortcutRow | null = action ? rows[action] : null;
+        if (!row) return null;
         const RowIcon = row.icon;
         return (
           <button
-            key={id}
+            key={shortcut.id}
+            {...rowProps(shortcut.id)}
             type="button"
             className={row.selected ? "nav-tab selected" : "nav-tab"}
             aria-current={row.selected ? "page" : undefined}
@@ -154,7 +207,14 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
           </button>
         );
       })}
+      {tools}
     </nav>
+    )}
+    {rowMenu}
+    <AddRowButton label={t("Verknüpfung hinzufügen", "Add shortcut")} onClick={() => setAdding(true)}>
+      <Plus size={15} aria-hidden />
+    </AddRowButton>
+    {adding && <SidebarAddDialog shell={shell} tab={tab} list="shortcuts" rows={rows} onClose={() => setAdding(false)} />}
     {divider && <div className="sidebar-divider" role="separator" />}
     </>
   );

@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import type { useT } from "@/modules/i18n/ui/i18n";
 import type { Page, Bootstrap } from "@/modules/shared/types";
 import type { Screen } from "../screen";
@@ -31,6 +31,7 @@ export function FavoritesSection({
   openPage,
   boot,
   recordView,
+  limit,
 }: {
   inTab: boolean;
   groupFolded: (group: "favorites" | "collections" | "chat") => boolean;
@@ -49,8 +50,15 @@ export function FavoritesSection({
   openPage: (id: string, target?: PageLocation, keepNav?: boolean) => Promise<void>;
   boot: Bootstrap;
   recordView: { rowId: string; title: string; icon: string; full: boolean } | null;
+  // Show N (the sidebar's layout): entries listed until "N more".
+  limit?: number;
 }) {
   const favFolded = !inTab && groupFolded("favorites");
+  const [unlimited, setUnlimited] = useState(false);
+  const total = favoritePageItems.length + (boot.favoriteRows?.length ?? 0);
+  const cut = limit !== undefined && !unlimited ? limit : total;
+  const pageItems = favoritePageItems.slice(0, cut);
+  const rowItems = (boot.favoriteRows ?? []).slice(0, Math.max(0, cut - favoritePageItems.length));
   return (
     <>
     <section
@@ -82,7 +90,7 @@ export function FavoritesSection({
           favourite records (favoritePageItems); while the favourite
           chord is held, the number of its digit beside the first
           nine. */}
-      {favoritePageItems.map(({ p, today }, index) => today ? (
+      {pageItems.map(({ p, today }, index) => today ? (
         <button
           className={`favorite-nav flex justify-start today-favorite ${screen === "page" && todayOpen(p.id) ? "selected" : ""}`}
           key={`today:${p.id}`}
@@ -137,7 +145,7 @@ export function FavoritesSection({
       ))}
       {/* Favourite records open as pages of their own (#231), by
           a real link: ⌘/Ctrl or the middle button open a new tab. */}
-      {boot.favoriteRows?.map((f, row) => {
+      {rowItems.map((f, row) => {
         const target = { pageId: f.pageId, rowId: f.rowId, full: true };
         return (
           <a
@@ -154,6 +162,11 @@ export function FavoritesSection({
           </a>
         );
       })}
+      {total > cut && (
+        <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" onClick={() => setUnlimited(true)}>
+          <span>{t(`${total - cut} weitere`, `${total - cut} more`)}</span>
+        </button>
+      )}
       </div>
       ) : null}
       </Collapse>

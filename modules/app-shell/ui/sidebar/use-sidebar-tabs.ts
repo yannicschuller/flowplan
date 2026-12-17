@@ -1,7 +1,7 @@
 import { isMacPlatform } from "@/modules/ui/keymap";
 import { sidebarTabShortcut } from "@/modules/chat/sidebar-tabs";
 import { setSidebarTabsLocal, sidebarTabsPref, useSidebarTabsPref } from "@/modules/chat/sidebar-tabs-pref-client";
-import { moveTabOp, resolveSidebarTabId, visibleSidebarTabs, type SidebarLayoutTab, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
+import { SIDEBAR_LAYOUT_MAX, moveTabOp, resolveSidebarTabId, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
 import { useState, useEffectEvent, useRef } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import type { PageDataState } from "../shell-data/use-page-data";
@@ -11,7 +11,7 @@ import type { Places } from "../navigation/use-places";
 import type { ShellPreferences } from "../preferences/use-shell-preferences";
 import type { TreeUi } from "./use-tree-ui";
 import { isTyping } from "../shortcuts/key-targets";
-import { editSidebarLayout, storeSidebarTabId, storedSidebarTabId, useSidebarLayout } from "./sidebar-layout-client";
+import { SidebarLayoutRefusedError, editSidebarLayout, storeSidebarTabId, storedSidebarTabId, useSidebarLayout } from "./sidebar-layout-client";
 import { useSidebarTabName, type SidebarTabItem } from "../sidebar-tabs";
 // The sidebar's tabs: the person's layout (modules/shared/sidebar-layout.ts),
 // shown as a row of tabs while there are two or more to show and the tabs
@@ -20,7 +20,7 @@ import { useSidebarTabName, type SidebarTabItem } from "../sidebar-tabs";
 export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { core: PageDataState; env: ShellEnvironment; frames: ShellFrames; places: Places; prefs: ShellPreferences; treeUi: TreeUi }) {
   "use no memo";
   const { boot, mutate, notifyError, screen } = core;
-  const { hydrated } = env;
+  const { hydrated, t } = env;
   const { mobile } = frames;
   const { chatPlace } = places;
   const { featureShown } = prefs;
@@ -54,14 +54,26 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
   };
   // A tab moved (the tab row's menu, dragging, Alt + ← / →): a change of
   // the layout, saved in turn (modules/app-shell/ui/sidebar/sidebar-layout-client.ts).
-  const moveTab = (tab: string, step: SidebarTabStep) => {
-    editSidebarLayout(moveTabOp(tab, { calendar: calendarShown }, step), {
+  // Every change of the layout (tabs and rows): shown at once, saved in
+  // turn; one that would break a cap is refused with a message saying so.
+  const editLayout = (op: SidebarLayoutOp) => {
+    editSidebarLayout(op, {
       save: (next, base) => mutate({ action: "profile.sidebarLayout", sidebarLayout: next, base }),
       reload: () => mutate({ action: "profile.sidebarLayoutState" }),
-    }).catch(notifyError);
+    }).catch((e) => {
+      if (!(e instanceof SidebarLayoutRefusedError)) return notifyError(e);
+      notifyError(
+        new Error(
+          e.problem === "rows"
+            ? t(`Eine Liste der Seitenleiste fasst höchstens ${SIDEBAR_LAYOUT_MAX.rows} Einträge.`, `A list in the sidebar holds at most ${SIDEBAR_LAYOUT_MAX.rows} entries.`)
+            : e.problem === "tabs"
+              ? t(`Die Seitenleiste hat höchstens ${SIDEBAR_LAYOUT_MAX.tabs} Tabs.`, `The sidebar has at most ${SIDEBAR_LAYOUT_MAX.tabs} tabs.`)
+              : t("Die Seitenleiste ist zu groß für diese Änderung. Entferne zuerst etwas.", "The sidebar is too large for this change. Remove something first."),
+        ),
+      );
+    });
   };
-  // "Als Tabs anzeigen" on a section heading of the stacked sidebar.
-  const [stackedMenu, setStackedMenu] = useState<{ x: number; y: number } | null>(null);
+  const moveTab = (tab: string, step: SidebarTabStep) => editLayout(moveTabOp(tab, { calendar: calendarShown }, step));
   // The phone's compact drawer: the Chat tab's filter field opened by the
   // magnifier beside the tabs (folded again when left empty).
   const [drawerFilter, setDrawerFilter] = useState(false);
@@ -122,6 +134,6 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     storeSidebarTabId(tab);
     return true;
   });
-  return { chatShown, meetingsShown, calendarShown, layout, visibleTabs, tabItems, sidebarTabs, chooseStacked, moveTab, stackedMenu, setStackedMenu, drawerFilter, setDrawerFilter, touchHandles, setTouchHandles, tabsPossible, tabsActive, sidebarTab, tabsVisited, chooseSidebarTab, sidebarTabKey };
+  return { chatShown, meetingsShown, calendarShown, layout, visibleTabs, tabItems, sidebarTabs, chooseStacked, editLayout, moveTab, drawerFilter, setDrawerFilter, touchHandles, setTouchHandles, tabsPossible, tabsActive, sidebarTab, tabsVisited, chooseSidebarTab, sidebarTabKey };
 }
 export type SidebarTabsState = ReturnType<typeof useSidebarTabs>;

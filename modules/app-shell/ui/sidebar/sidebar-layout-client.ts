@@ -20,7 +20,9 @@
 import { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
-import { defaultSidebarLayout, sameSidebarLayout, sidebarLayoutOf, tabIdOfStored, type SidebarLayout, type SidebarLayoutOp } from "@/modules/shared/sidebar-layout";
+import { defaultSidebarLayout, sameSidebarLayout, sidebarLayoutOf,
+  sidebarLayoutProblem, tabIdOfStored, type SidebarLayout, type SidebarLayoutOp,
+  type SidebarLayoutProblem } from "@/modules/shared/sidebar-layout";
 
 export type SidebarLayoutTransport<Answer> = {
   // Sends the layout with the base it was made on (profile.sidebarLayout).
@@ -32,6 +34,18 @@ const answerSchema = z.object({ sidebarLayout: parsedJson.optional() });
 const statusSchema = z.object({ status: z.number().optional() });
 const isStale = (cause: Error | JsonValue | undefined) => statusSchema.safeParse(cause).data?.status === 409;
 export const STALE_ATTEMPTS = 4;
+// A change refused before it is queued: made on what shows, it would break
+// a cap (too many rows, too large) – the server would refuse it (400), so
+// nothing is shown or sent. `problem` names the cap for the message.
+export class SidebarLayoutRefusedError extends Error {
+  constructor(
+    readonly op: string,
+    readonly problem: SidebarLayoutProblem,
+  ) {
+    super(`The sidebar change "${op}" was refused: ${problem}`);
+    this.name = "SidebarLayoutRefusedError";
+  }
+}
 const pause = (ms: number) =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
@@ -168,6 +182,9 @@ export function createSidebarLayoutStore({
       if (pending.length) resume();
     },
     edit<Answer>(op: SidebarLayoutOp, transport: SidebarLayoutTransport<Answer>): Promise<void> {
+      const next = op.apply(shown);
+      const problem = sameSidebarLayout(next, shown) ? null : sidebarLayoutProblem(next);
+      if (problem) return Promise.reject(new SidebarLayoutRefusedError(op.name, problem));
       return new Promise<void>((resolve, reject) => {
         pending.push({
           op,

@@ -111,12 +111,12 @@ Eigentümerinnen und Eigentümer des Arbeitsbereichs legen fest, in welcher Reih
 - **Tastatur und Smartphone**: `…` neben dem Bereich → **Nach oben** oder **Nach unten**. Ein Bildschirmleser sagt die neue Position an.
 - **Einstellungen → Bereiche** zeigt die Bereiche in derselben Reihenfolge, mit Pfeilen zum Verschieben.
 
-Andere Mitglieder sehen die neue Reihenfolge nach wenigen Sekunden, ohne neu zu laden. Wo Bereiche zur Auswahl stehen – Verschieben, Teilen, die Browser-Erweiterung, Eintrag als Seite – gilt dieselbe Reihenfolge.
+Andere sehen sie nach Sekunden; jede Bereichsliste folgt ihr.
 
 - Neue Bereiche kommen ans Ende, ein **duplizierter** Bereich direkt hinter sein Original.
 - Ein Bereich aus dem **Papierkorb** kehrt an seinen alten Platz zurück.
-- Ein **Restore-Archiv** nimmt die Reihenfolge seiner Bereiche mit; sie kommen beim Import ans Ende. Ältere Archive ohne Reihenfolge behalten ihre bisherige.
-- Bereiche, die du nicht siehst – private Bereiche anderer, verschlüsselte Bereiche ohne Schlüssel –, behalten ihren Platz. Ihre Namen erscheinen nirgends; die Sichtbarkeit ändert sich durchs Umsortieren nicht.
+- Ein **Restore-Archiv** behält seine Reihenfolge; importierte Bereiche kommen ans Ende.
+- Bereiche, die du nicht siehst, behalten ihren Platz; ihre Namen erscheinen nirgends.
 
 ### Seitenleiste ein- und ausklappen
 
@@ -124,16 +124,18 @@ Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, e
 
 Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arbeitsbereich, auf allen Geräten gleich: Seiten, Bereiche, Favoriten, Sammlungen und die Jahres- und Monatsordner von Journalen. Andere sehen deine Auswahl nicht.
 
-- **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Dieses Aufklappen gilt nur für den Besuch – nach dem Neuladen bleibt nur offen, was du selbst aufgeklappt hast (und der Weg zur gerade geöffneten Seite).
-- **Alle aufklappen / Alle zuklappen:** im Menü **…** eines Bereichs, für alle Seiten des Bereichs.
+- **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Das gilt nur für den Besuch.
+- **Alle aufklappen / Alle zuklappen:** im Menü **…** eines Bereichs.
 - Beim Filtern des Seitenbaums ist alles mit Treffern offen.
 - Gelöschte Seiten und Bereiche fallen aus der gemerkten Auswahl heraus.
 
 ### Tabs in der Seitenleiste {since=0.14.3}
 
-Oben bleiben **Suchen** und **KI fragen**, darunter zwei gleich breite Tabs. **Start**: Zeilen wie in Notion (**Startseite**, **Meetings**, **Posteingang**, **Meine Aufgaben**, **Bibliothek**, **Neue Seite**, je nach Verfügbarkeit), eine Linie, dann Favoriten, Sammlungen, [Chat](/chat) und die Bereiche mit Filter. **Meetings** (mit Kalender oder [Meetings](/scheduled-meetings)): Monat, Termine, nächste Meetings; ein Punkt für laufende oder nahe. Auf dem Handy sind die Zeilen Chips, ohne Startseite und Posteingang. {since=0.15.1}
+Oben bleiben **Suchen** und **KI fragen**, darunter die Tabs. **Start**: Zeilen wie in Notion (**Startseite**, **Meetings**, **Posteingang**, **Meine Aufgaben**, **Bibliothek**, **Neue Seite**, je nach Verfügbarkeit), eine Linie, dann Favoriten, Sammlungen, [Chat](/chat) und die Bereiche mit Filter. **Meetings** (mit Kalender oder [Meetings](/scheduled-meetings)): Monat, Termine, nächste Meetings; ein Punkt für laufende oder nahe. Auf dem Handy sind die Zeilen Chips, ohne Startseite und Posteingang. {since=0.15.1}
 
 <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd> (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen. Rechtsklick (oder lange drücken) auf einen Tab: **Alles untereinander anzeigen**. Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet, auf allen Geräten. Griff ⠿ und **+** auf dem Handy nach langem Drücken. {since=0.14.3}
+
+Zeige auf eine Zeile (Handy: lange drücken): ⠿ zieht sie, die Regler öffnen ihr Menü, × entfernt sie. Das Menü (auch Rechtsklick) hat **Anzeigen** 3, 5, 10 oder alle für Listen, **Nach oben**/**Nach unten** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) und **In Tab verschieben**. **Verknüpfung hinzufügen** fügt einen Ort oder eine Seite hinzu, **Abschnitt hinzufügen** Favoriten, Sammlungen, alle Bereiche, einen Bereich oder Chat; der Tab Meetings nimmt sie unter seinem Kalender auf. {since=0.15.1}
 
 ### Einen Zweig in der Seitenleiste fokussieren {since=0.9.8}
 

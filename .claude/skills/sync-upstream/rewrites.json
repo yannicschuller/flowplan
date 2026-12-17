@@ -79381,7 +79381,7 @@
       "to": [
         "tests/browser/sidebar-tabs-arrange.spec.ts"
       ],
-      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The Aufgaben tab's title is checked for the device's system (⌥ 4 on Apple, Alt + 4 elsewhere, as favorite-shortcuts.spec.ts does): upstream's CI runs on Linux, the fork's local runs on macOS. After \"Nach rechts\" the spec waits until Seiten has the focus (focusTab moves it in the next animation frame) before it focuses Aufgaben: otherwise that frame can take the focus back and Alt + ← moves Seiten (reproduced 6 of 6 with tracing on macOS). The phone's pages filter is always shown (the magnifier beside the tabs is the Chat tab's only). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): only the two tabs Start and Meetings (data-sidebar-tab home, meetings), no menu items to show or hide tabs; the reorder is saved with profile.sidebarLayout and the bootstrap's older sidebarTabLayout follows (Pages/Calendar), afterEach also resets profile.sidebarLayout; the phone's chips are the Start tab's rows (.main-nav.sidebar-shortcuts.drawer-chips). The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. profile.sidebarLayout needs a base, so the reset reads profile.sidebarLayoutState first."
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The Aufgaben tab's title is checked for the device's system (⌥ 4 on Apple, Alt + 4 elsewhere, as favorite-shortcuts.spec.ts does): upstream's CI runs on Linux, the fork's local runs on macOS. After \"Nach rechts\" the spec waits until Seiten has the focus (focusTab moves it in the next animation frame) before it focuses Aufgaben: otherwise that frame can take the focus back and Alt + ← moves Seiten (reproduced 6 of 6 with tracing on macOS). The phone's pages filter is always shown (the magnifier beside the tabs is the Chat tab's only). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): only the two tabs Start and Meetings (data-sidebar-tab home, meetings), no menu items to show or hide tabs; the reorder is saved with profile.sidebarLayout and the bootstrap's older sidebarTabLayout follows (Pages/Calendar), afterEach also resets profile.sidebarLayout; the phone's chips are the Start tab's rows (.main-nav.sidebar-shortcuts.drawer-chips). The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. profile.sidebarLayout needs a base, so the reset reads profile.sidebarLayoutState first. P2: \"Als Tabs anzeigen\" of a stacked section heading is in that section's row menu, named after it (\"Chat: Menü\") instead of \"Seitenleiste\"."
     },
     {
       "from": "tests/browser/sidebar-tabs.spec.ts",
@@ -90654,6 +90654,53 @@
         "modules/platform/db.ts"
       ],
       "note": "Fork schema 208: migrateSidebarLayout adds users.sidebar_layout and users.sidebar_layout_set (the Notion-style sidebar layout). An upstream schema step takes the fork's next number."
+    },
+    {
+      "from": "modules/chat/ui/chat-nav.tsx",
+      "names": [
+        "ChatNav"
+      ],
+      "to": [
+        "modules/chat/ui/chat-nav.tsx"
+      ],
+      "note": "Notion-style sidebar (P2): a `directLimit` prop (default DIRECT_SHOWN) is the chat section's Show N; it limits the direct conversations listed without unread messages, the channels all show."
+    },
+    {
+      "from": "modules/search/ui/collections-nav.tsx",
+      "names": [
+        "CollectionsNav"
+      ],
+      "to": [
+        "modules/search/ui/collections-nav.tsx"
+      ],
+      "note": "Notion-style sidebar (P2): a `limit` prop (Show N) lists the collections until a \"N more\" row; moving and reordering still work on the full list."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tabs.tsx",
+      "names": [
+        "StackedSectionMenu"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/sidebar-rows.tsx"
+      ],
+      "note": "Notion-style sidebar (P2): \"Show as tabs\" of a section heading in the stacked sidebar is an item of the row menu (right click, context menu key, Shift+F10, the settings button); StackedSectionMenu and its long press in shell-sidebar.tsx / use-sidebar-model.tsx are gone."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/favorites-section.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-spaces.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-home.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-shortcuts.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-rows.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-add-dialog.tsx",
+        "modules/app-shell/ui/sidebar/shell-sidebar.tsx",
+        "modules/app-shell/ui/sidebar/use-sidebar-model.tsx"
+      ],
+      "note": "Notion-style sidebar (P2): every shortcut and section row is editable (hover tools, row menu with Show N, move up/down, move to tab, remove; drag and Alt+Up/Down), \"+ Add shortcut\" and \"+ Add section\" end the lists. FavoritesSection and SidebarSpaces take a `limit` (\"N more\" row); SidebarSpaces takes `only` (one space as a section) and `exclude`. The stacked heading menu moved into the row menu."
     }
   ]
 }

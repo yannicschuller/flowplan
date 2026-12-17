@@ -60,7 +60,11 @@ export default function ChatNav({
   onNewChannel,
   onNewDirect,
   inTab = false,
+  directLimit = DIRECT_SHOWN,
 }: {
+  // Show N (the sidebar's layout): direct conversations listed without
+  // unread messages (DIRECT_SHOWN by default); the channels all show.
+  directLimit?: number;
   workspaceId: string;
   userId: string;
   // The name the call shows (a voice room joined from here).
@@ -99,7 +103,7 @@ export default function ChatNav({
   const channels = order(allChannels.filter(matches));
   const allDirect = list?.direct ?? [];
   const direct = order(allDirect.filter(matches));
-  const shownDirect = query ? direct : direct.filter((c, i) => i < DIRECT_SHOWN || c.unread > 0 || c.id === current);
+  const shownDirect = query ? direct : direct.filter((c, i) => i < directLimit || c.unread > 0 || c.id === current);
   const total = chatBadgeTotal([...allChannels, ...allDirect]);
   const spaceName = (id: string | null) => spaces.find((s) => s.id === id)?.name ?? "";
   // Spaces in the sidebar's order; a channel of a space not listed at the end.

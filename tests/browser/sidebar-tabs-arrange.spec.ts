@@ -70,7 +70,7 @@ test("sidebar tabs: menu to stacked and back, reorder, kept, Alt + n in order", 
 
   // A section heading of the stacked sidebar: "Als Tabs anzeigen".
   await sidebar.locator("[data-chat-nav] .nav-section-title").click({ button: "right" });
-  await page.getByRole("menu", { name: "Seitenleiste" }).getByRole("menuitem", { name: "Als Tabs anzeigen" }).click();
+  await page.getByRole("menu", { name: "Chat: Menü" }).getByRole("menuitem", { name: "Als Tabs anzeigen" }).click();
   await expect(tablist.getByRole("tab")).toHaveCount(2);
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).sidebarTabs).toBe(true);
 

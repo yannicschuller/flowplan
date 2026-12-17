@@ -14,6 +14,7 @@ import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { childSpaces, rootSpaces } from "@/modules/workspaces/subspace-tree";
 import { carriesFiles } from "@/modules/files/file-page-uploads";
 import { takeDropped } from "@/modules/files/dropped-files";
+import { useState } from "react";
 import { runWorkspaceAction } from "../background-tasks";
 import { PageSelectionBar } from "../page-selection/page-selection-bar";
 import type { ShellModel } from "../shell-model";
@@ -52,8 +53,14 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
   );
 }
 
-export function SidebarSpaces({ shell }: { shell: ShellModel }) {
+// `only`: one space as a section of its own (the layout's "space"), without
+// the selection bar, the focused branch and "Bereich hinzufügen".
+// `exclude`: spaces shown as sections of their own, left out here.
+// `limit` (Show N): how many spaces are listed until "N more" – the order
+// and the moves of spaces still work on all of them.
+export function SidebarSpaces({ shell, only, exclude, limit }: { shell: ShellModel; only?: string; exclude?: ReadonlySet<string>; limit?: number }) {
   "use no memo";
+  const [unlimited, setUnlimited] = useState(false);
   const { addPageFlow, core, dialogs, docListPlace, env, frames, offlineSetup, pageSelection, places, selection, spaceOrder: spaceOrderState, spaceTree, treeBranchState, treeFolds, treeUi, view } = shell;
   const { addPage, fileDrop, pickFilePages, setFileDrop, uploadFilePages } = addPageFlow;
   const { boot, screen } = core;
@@ -71,8 +78,11 @@ export function SidebarSpaces({ shell }: { shell: ShellModel }) {
   const { foldSpace, folds } = treeFolds;
   const { branchNote } = treeUi;
   const { activePages, canCreate } = view;
+  const listed = branchPage ? [] : rootSpaces(boot.spaces).filter((space) => (only ? space.id === only : !exclude?.has(space.id)) && spaceMatches(space.id));
+  const cut = limit !== undefined && !unlimited && !filterMatches ? limit : listed.length;
   return (
     <>
+    {!only && (
     <PageSelectionBar
       safePadding={safeCollisionPadding()}
       selecting={selecting}
@@ -87,10 +97,9 @@ export function SidebarSpaces({ shell }: { shell: ShellModel }) {
       bulkPages={bulkPages}
       selectionMenuItems={selectionMenuItems}
     />
-    {branchPage && treeBranchView(branchPage)}
-    {!branchPage && rootSpaces(boot.spaces)
-      .filter((space) => spaceMatches(space.id))
-      .map((space, spaceIndex, shownSpaces) => {
+    )}
+    {!only && branchPage && treeBranchView(branchPage)}
+    {listed.slice(0, cut).map((space) => {
         // While filtering every space with a match stays open.
         // A library (#329) starts folded, with "Bibliothek öffnen" below its name.
         const library = !!space.library,
@@ -310,7 +319,7 @@ export function SidebarSpaces({ shell }: { shell: ShellModel }) {
                         <Dropdown.Separator className="dropdown-separator" />
                         <Dropdown.Item
                           className="dropdown-item"
-                          disabled={spaceIndex === 0}
+                          disabled={spaceOrder.indexOf(space.id) === 0}
                           onSelect={() => runWorkspaceAction(reorderSpaces(moveSpaceBy(spaceOrder, space.id, -1), space.id))}
                         >
                           <ArrowUp />
@@ -318,7 +327,7 @@ export function SidebarSpaces({ shell }: { shell: ShellModel }) {
                         </Dropdown.Item>
                         <Dropdown.Item
                           className="dropdown-item"
-                          disabled={spaceIndex === shownSpaces.length - 1}
+                          disabled={spaceOrder.indexOf(space.id) === spaceOrder.length - 1}
                           onSelect={() => runWorkspaceAction(reorderSpaces(moveSpaceBy(spaceOrder, space.id, 1), space.id))}
                         >
                           <ArrowDown />
@@ -359,11 +368,18 @@ export function SidebarSpaces({ shell }: { shell: ShellModel }) {
       </section>
         );
       })}
+    {listed.length > cut && (
+      <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" onClick={() => setUnlimited(true)}>
+        <span>{t(`${listed.length - cut} weitere`, `${listed.length - cut} more`)}</span>
+      </button>
+    )}
     {/* One live region for the sidebar: a moved space or a focused branch. */}
+    {!only && (
     <p className="sr-only" role="status" aria-live="polite">
       {branchNote || spaceMoveNote}
     </p>
-    {canCreate && !branchPage && (
+    )}
+    {!only && canCreate && !branchPage && (
       <button className="add-space" onClick={() => setNewSpace(true)}>
         <Plus size={15} />
         {t("Bereich hinzufügen", "Add space")}

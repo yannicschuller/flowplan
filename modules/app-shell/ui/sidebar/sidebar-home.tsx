@@ -4,15 +4,19 @@
 // chat, the spaces with the pages filter). The Meetings tab shows today's
 // calendar. Without the row of tabs (stacked, or one tab only) the tabs'
 // contents follow one another in one list.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Plus } from "@phosphor-icons/react";
+import { rootSpaces } from "@/modules/workspaces/subspace-tree";
 import { CollectionsNav } from "@/modules/search/ui/collections-nav";
-import { stackedSidebarTabs, type SidebarLayoutTab, type SidebarSection } from "@/modules/shared/sidebar-layout";
+import { stackedSidebarTabs, type SidebarLayoutTab, type SidebarRow, type SidebarSection } from "@/modules/shared/sidebar-layout";
 import { ChatNav, SidebarCalendar } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { sidebarPanelId, sidebarTabId } from "../sidebar-tabs";
 import type { ShellModel } from "../shell-model";
 import { SidebarShortcuts } from "./sidebar-shortcuts";
 import { SidebarPagesFilter, SidebarSpaces } from "./sidebar-spaces";
+import { AddRowButton, useRowEditing, type EditableRow } from "./sidebar-rows";
+import { SidebarAddDialog } from "./sidebar-add-dialog";
 
 // One tab's content in the sidebar (#1082): a tabpanel while there are
 // tabs – hidden, not unmounted, when another tab shows (the page tree keeps
@@ -29,12 +33,12 @@ function SidebarPanel({ tab, active, shown, children }: { tab: string; active: b
 type SectionProps = { shell: ShellModel; section: SidebarSection };
 // While the filter holds text or a branch is focused (#318) only the tree shows.
 const treeOnly = (shell: ShellModel) => !!shell.spaceTree.filterMatches || !!shell.treeBranchState.branchPage;
-function FavoritesBlock({ shell }: SectionProps) {
+function FavoritesBlock({ shell, section }: SectionProps) {
   "use no memo";
   const { favoritesSection, hasFavorites } = shell.sidebarModel;
-  return !treeOnly(shell) && hasFavorites ? favoritesSection(false) : null;
+  return !treeOnly(shell) && hasFavorites ? favoritesSection(false, section.limit) : null;
 }
-function CollectionsBlock({ shell }: SectionProps) {
+function CollectionsBlock({ shell, section }: SectionProps) {
   "use no memo";
   const { core, navigation, places, treeFolds } = shell;
   const { boot, screen } = core;
@@ -54,10 +58,11 @@ function CollectionsBlock({ shell }: SectionProps) {
       onReorder={(order) => reorderCollections(order)}
       folded={groupFolded("collections")}
       onFold={(fold) => foldGroup("collections", fold)}
+      limit={section.limit}
     />
   );
 }
-function ChatBlock({ shell }: SectionProps) {
+function ChatBlock({ shell, section }: SectionProps) {
   "use no memo";
   const { core, places, sidebarPlaces, sidebarTabState, treeFolds, view } = shell;
   const { boot, screen } = core;
@@ -78,11 +83,19 @@ function ChatBlock({ shell }: SectionProps) {
       onOpen={openChatPlace}
       onNewChannel={view.canCreate ? () => setNewChat("channel") : null}
       onNewDirect={() => setNewChat("direct")}
+      directLimit={section.limit}
     />
   );
 }
-function SpacesBlock({ shell }: SectionProps) {
-  return <SidebarSpaces shell={shell} />;
+// All spaces, but those shown as sections of their own.
+function SpacesBlock({ shell, section }: SectionProps) {
+  "use no memo";
+  const own = new Set(shell.sidebarTabState.visibleTabs.flatMap((tab) => tab.sections.flatMap((s) => (s.kind === "space" && s.spaceId ? [s.spaceId] : []))));
+  return <SidebarSpaces shell={shell} exclude={own} limit={section.limit} />;
+}
+// One space as a section of its own.
+function SpaceBlock({ shell, section }: SectionProps) {
+  return section.spaceId ? <SidebarSpaces shell={shell} only={section.spaceId} /> : null;
 }
 // The sections this version draws, by kind; other kinds (later versions)
 // stay in the layout and are not shown.
@@ -96,6 +109,8 @@ function sectionOf(kind: string) {
       return ChatBlock;
     case "spaces":
       return SpacesBlock;
+    case "space":
+      return SpaceBlock;
     default:
       return null;
   }
@@ -104,18 +119,92 @@ function sectionOf(kind: string) {
 // The spaces (and with them the filter) show once: in the first tab that
 // has them.
 export function spacesTabOf(tabs: readonly SidebarLayoutTab[]) {
-  return tabs.find((tab) => tab.kind !== "meetings" && tab.sections.some((section) => section.kind === "spaces"))?.id ?? null;
+  return tabs.find((tab) => tab.sections.some((section) => section.kind === "spaces"))?.id ?? null;
 }
 
-function TabContent({ shell, tab, spaces }: { shell: ShellModel; tab: SidebarLayoutTab; spaces: boolean }) {
+// Whether a section draws anything here: its kind is known and its place
+// is there (the chat while on, a space that exists, favourites once there
+// are some); others keep their place in the layout.
+function useSectionShown(shell: ShellModel) {
+  "use no memo";
+  const { core, sidebarModel, sidebarTabState } = shell;
+  const { boot } = core;
+  const { chatShown } = sidebarTabState;
+  const { hasFavorites } = sidebarModel;
+  return (section: SidebarRow) => {
+    switch (section.kind) {
+      case "favorites":
+        return hasFavorites;
+      case "collections":
+      case "spaces":
+        return true;
+      case "chat":
+        return chatShown;
+      case "space":
+        return "spaceId" in section && rootSpaces(boot.spaces).some((space) => space.id === section.spaceId);
+      default:
+        return false;
+    }
+  };
+}
+
+// A tab's sections, each a row that can be edited (sidebar-rows.tsx), and
+// "+ Add section".
+function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: SidebarLayoutTab; spaces: boolean }) {
+  "use no memo";
+  const { core, env } = shell;
+  const { boot } = core;
+  const { t } = env;
+  const [adding, setAdding] = useState(false);
+  const sectionShown = useSectionShown(shell);
+  const shownRow = (section: SidebarRow) => (section.kind !== "spaces" || spaces) && sectionShown(section);
+  const listed = tab.sections.filter(shownRow);
+  const labelOf = (section: SidebarSection) =>
+    section.kind === "favorites"
+      ? t("Favoriten", "Favourites")
+      : section.kind === "collections"
+        ? t("Sammlungen", "Collections")
+        : section.kind === "chat"
+          ? t("Chat", "Chat")
+          : section.kind === "spaces"
+            ? t("Alle Bereiche", "All spaces")
+            : (boot.spaces.find((space) => space.id === section.spaceId)?.name ?? "");
+  const editable: EditableRow[] = listed.map((section) => ({ id: section.id, kind: section.kind, label: labelOf(section), limit: section.limit }));
+  const { listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "sections", rows: editable, shown: shownRow });
+  return (
+    <>
+      <div {...listProps} className="sidebar-sections" aria-label={t("Abschnitte", "Sections")} role="group">
+        {listed.map((section) => {
+          const Section = sectionOf(section.kind);
+          return Section ? (
+            <div key={section.id} {...rowProps(section.id)} className="sidebar-section-row" data-section-kind={section.kind}>
+              <Section shell={shell} section={section} />
+            </div>
+          ) : null;
+        })}
+        {tools}
+      </div>
+      {rowMenu}
+      <AddRowButton label={t("Abschnitt hinzufügen", "Add section")} onClick={() => setAdding(true)}>
+        <Plus size={15} aria-hidden />
+      </AddRowButton>
+      {adding && <SidebarAddDialog shell={shell} tab={tab} list="sections" onClose={() => setAdding(false)} />}
+    </>
+  );
+}
+
+// `calendar`: the Meetings tab shows today's calendar on top (not in the
+// stacked list beside other tabs).
+function TabContent({ shell, tab, spaces, calendar }: { shell: ShellModel; tab: SidebarLayoutTab; spaces: boolean; calendar: boolean }) {
   "use no memo";
   const { core, frames, prefs, sidebarTabState } = shell;
   const { boot } = core;
   const { setMobile } = frames;
   const { featureShown } = prefs;
   const { meetingsShown, sidebarTab } = sidebarTabState;
-  if (tab.kind === "meetings")
-    return (
+  return (
+    <>
+      {tab.kind === "meetings" && calendar && (
       <SidebarCalendar
         workspaceId={boot.workspace.id}
         me={{ id: boot.user.id, name: boot.user.name }}
@@ -127,16 +216,10 @@ function TabContent({ shell, tab, spaces }: { shell: ShellModel; tab: SidebarLay
           location.hash = hash;
         }}
       />
-    );
-  const sections = tab.sections.filter((section) => section.kind !== "spaces" || spaces);
-  return (
-    <>
-      <SidebarShortcuts shell={shell} tab={tab} divider={sections.length > 0} />
+      )}
+      <SidebarShortcuts shell={shell} tab={tab} divider={tab.sections.length > 0} />
       {spaces && <SidebarPagesFilter shell={shell} />}
-      {sections.map((section) => {
-        const Section = sectionOf(section.kind);
-        return Section ? <Section key={section.id} shell={shell} section={section} /> : null;
-      })}
+      <SidebarSections shell={shell} tab={tab} spaces={spaces} />
     </>
   );
 }
@@ -148,8 +231,8 @@ export function SidebarTabPanels({ shell }: { shell: ShellModel }) {
   if (!tabsActive)
     return (
       <>
-        {stackedSidebarTabs(visibleTabs).map((tab) => (
-          <TabContent key={tab.id} shell={shell} tab={tab} spaces={tab.id === spacesTab} />
+        {stackedSidebarTabs(visibleTabs).map((tab, _index, listed) => (
+          <TabContent key={tab.id} shell={shell} tab={tab} spaces={tab.id === spacesTab} calendar={listed.length === 1} />
         ))}
       </>
     );
@@ -159,7 +242,7 @@ export function SidebarTabPanels({ shell }: { shell: ShellModel }) {
         // The tab with the page tree stays mounted; the others mount when first shown.
         tab.id === spacesTab || tabsVisited.has(tab.id) ? (
           <SidebarPanel key={tab.id} tab={tab.id} active shown={sidebarTab === tab.id}>
-            <TabContent shell={shell} tab={tab} spaces={tab.id === spacesTab} />
+            <TabContent shell={shell} tab={tab} spaces={tab.id === spacesTab} calendar />
           </SidebarPanel>
         ) : null,
       )}

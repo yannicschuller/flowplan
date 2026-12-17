@@ -2,7 +2,7 @@ import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { SidebarResize } from "@/modules/ui/ui/sidebar-resize";
 import { OVERLAY_MAX, OVERLAY_MIN } from "@/modules/ui/edge-swipe";
 import { isMacPlatform, shortcutHint } from "@/modules/ui/keymap";
-import { SidebarTabBar, StackedSectionMenu, sidebarPanelId } from "../sidebar-tabs";
+import { SidebarTabBar, sidebarPanelId } from "../sidebar-tabs";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { MainNav } from "./main-nav";
 import { SidebarToolbar } from "./sidebar-toolbar";
@@ -23,8 +23,8 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { openSearch } = paletteHandle;
   const { hiddenTools, profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
-  const { accountItems, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut, stackedPress } = sidebarModel;
-  const { chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, setDrawerFilter, setStackedMenu, sidebarTab, stackedMenu, tabItems, tabsActive, tabsPossible, visibleTabs } = sidebarTabState;
+  const { accountItems, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
+  const { chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, setDrawerFilter, sidebarTab, tabItems, tabsActive, visibleTabs } = sidebarTabState;
   const { endTreeHandleWithSidebar } = treeHandle;
   const { treeRoot } = treeUi;
   const { canCreate } = view;
@@ -98,25 +98,9 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
         <div
           className="sidebar-scroll"
           ref={treeRoot}
-          // The stacked sidebar: a section heading's menu offers the tabs
-          // (right click, the context menu key, a long press on touch).
-          {...(!tabsActive && tabsPossible && {
-            onContextMenu: (e: React.MouseEvent) => {
-              if (e.defaultPrevented || !(e.target instanceof Element)) return;
-              const title = e.target.closest(".nav-section-title");
-              if (!title) return;
-              e.preventDefault();
-              const r = title.getBoundingClientRect();
-              setStackedMenu(!e.clientX && !e.clientY ? { x: r.left + 24, y: r.bottom } : { x: e.clientX, y: e.clientY });
-            },
-            ...stackedPress,
-          })}
         >
           <SidebarTabPanels shell={shell} />
           {touchPhone && gettingStarted}
-          {stackedMenu && (
-            <StackedSectionMenu x={stackedMenu.x} y={stackedMenu.y} onTabs={() => chooseStacked(false)} onClose={() => setStackedMenu(null)} />
-          )}
         </div>
         {!touchPhone && <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">{gettingStarted}</div>}
         <AccountMenu

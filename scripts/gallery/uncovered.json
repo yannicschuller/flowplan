@@ -9,6 +9,7 @@
     "modules/app-shell/ui/frame-tabs.tsx",
     "modules/app-shell/ui/media-target-dialog.tsx",
     "modules/app-shell/ui/page-selection/bulk-move-dialog.tsx",
+    "modules/app-shell/ui/sidebar/sidebar-add-dialog.tsx",
     "modules/auth/ui/dead-man-switch.tsx",
     "modules/auth/ui/emergency-access.tsx",
     "modules/auth/ui/sign-in-methods.tsx",

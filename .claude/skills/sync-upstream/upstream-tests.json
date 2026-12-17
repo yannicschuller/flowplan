@@ -4402,7 +4402,7 @@
     },
     "tests/browser/sidebar-tabs-arrange.spec.ts": {
       "upstream": "e9434b407c654a89e631fc8dd4c093710af3f7a7",
-      "fork": "867dcc6a25eb44995be77599056543b034040657"
+      "fork": "b7de186ce190b58b1f0be5e828932c6debfd6fd3"
     },
     "tests/browser/sidebar-tabs.spec.ts": {
       "upstream": "3ebe0a91abe511f8c2f0626d694b06f6750ec6bb",

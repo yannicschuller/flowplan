@@ -731,6 +731,95 @@ a.icon-button {
   margin: 0 var(--sidebar-list-inset) 8px;
   background: var(--border);
 }
+/* Editing a tab's rows (modules/app-shell/ui/sidebar/sidebar-rows.tsx): the
+   row under the pointer or the focus shows ⠿ in the left gutter and its
+   settings and × at the right, over a section's heading, whose own tools
+   move aside for them. A line marks where a dragged row lands. */
+[data-row-list] {
+  position: relative;
+}
+.sidebar-row-tools {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.sidebar-row-tools > * {
+  pointer-events: auto;
+}
+.sidebar-row-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.sidebar-row-handle:hover {
+  color: var(--text);
+}
+.sidebar-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: calc(var(--sidebar-list-inset) + 4px);
+  border-radius: var(--sidebar-action-radius);
+  background: var(--sidebar);
+}
+.sidebar-row-actions .icon-button {
+  width: max(24px, var(--sidebar-action-size));
+  height: max(24px, var(--sidebar-action-size));
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--sidebar-action-radius);
+}
+.sidebar-section-row[data-row-active] .nav-section-title {
+  padding-right: 60px;
+}
+[data-row-list] > [data-row-drop="before"] {
+  box-shadow: inset 0 2px 0 var(--blue);
+}
+[data-row-list] > [data-row-drop="after"] {
+  box-shadow: inset 0 -2px 0 var(--blue);
+}
+.sidebar-add-row {
+  width: calc(100% - 2 * var(--sidebar-list-inset));
+  color: var(--muted);
+}
+.sidebar-add-row > svg {
+  flex: none;
+}
+.sidebar-more-rows {
+  color: var(--muted);
+}
+.sidebar-row-menu-value {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--muted);
+}
+.sidebar-row-menu-check {
+  display: inline-block;
+  width: 1em;
+}
+.sidebar-add-dialog .sidebar-add-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.sidebar-add-dialog .sidebar-add-choice {
+  width: 100%;
+}
 .sidebar :is(.sidebar-toolbar, .main-nav, .sidebar-account, .sidebar-tools) button:focus-visible {
   outline-offset: -2px;
 }

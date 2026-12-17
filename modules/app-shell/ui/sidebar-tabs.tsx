@@ -17,7 +17,7 @@
 import { elementOf } from "@/modules/ui/dom-target";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, Files, House, Rows, SquaresFour } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, House, Rows, SquaresFour } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useChatList } from "@/modules/chat/ui/chat-store";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
@@ -398,20 +398,5 @@ function CalendarTabDot({ workspaceId }: { workspaceId: string }) {
     <span className={`sidebar-tab-meeting ${status}`} data-sidebar-tab-meeting={status}>
       <span className="sr-only">{status === "live" ? t(", Meeting läuft", ", meeting in progress") : t(", Meeting beginnt bald", ", meeting starts soon")}</span>
     </span>
-  );
-}
-
-// "Als Tabs anzeigen" on a section's heading of the stacked sidebar (right
-// click, long press, the context menu key): back to the tabs.
-export function StackedSectionMenu({ x, y, onTabs, onClose }: { x: number; y: number; onTabs: () => void; onClose: () => void }) {
-  const t = useT();
-  return (
-    <ContextMenu
-      x={x}
-      y={y}
-      label={t("Seitenleiste", "Sidebar")}
-      items={[{ icon: <Files size={16} aria-hidden />, label: t("Als Tabs anzeigen", "Show as tabs"), run: onTabs }]}
-      onClose={onClose}
-    />
   );
 }

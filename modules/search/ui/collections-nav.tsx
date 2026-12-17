@@ -24,7 +24,11 @@ export function CollectionsNav({
   onReorder,
   folded,
   onFold,
+  limit,
 }: {
+  // Show N (the sidebar's layout): collections listed until "N more"; the
+  // order and the moves still work on all of them.
+  limit?: number;
   folded: boolean;
   onFold: (folded: boolean) => void;
   collections: CollectionInfo[];
@@ -38,10 +42,14 @@ export function CollectionsNav({
 }) {
   const t = useT();
   const [drag, setDrag] = useState<string | null>(null);
+  const [unlimited, setUnlimited] = useState(false);
   const fold = onFold;
   const own = collections.filter((c) => c.mine),
     others = collections.filter((c) => !c.mine);
   const order = collections.map((c) => c.id);
+  const cut = limit !== undefined && !unlimited ? limit : collections.length;
+  const ownShown = own.slice(0, cut),
+    othersShown = others.slice(0, Math.max(0, cut - own.length));
   const move = (c: CollectionInfo, by: number) => {
     const list = c.mine ? own : others;
     const at = list.indexOf(c),
@@ -147,12 +155,17 @@ export function CollectionsNav({
       <Collapse open={!folded} className="space-tree">
         {!folded ? (
           <div id="collections-list">
-            {own.map((c) => item(c, own))}
-            {others.length > 0 && (
+            {ownShown.map((c) => item(c, own))}
+            {othersShown.length > 0 && (
               <>
                 <div className="collection-nav-heading text-muted-foreground [font-size:var(--text-sm)] [font-weight:600] overflow-hidden whitespace-nowrap text-ellipsis">{t("Geteilt", "Shared")}</div>
-                {others.map((c) => item(c, others))}
+                {othersShown.map((c) => item(c, others))}
               </>
+            )}
+            {collections.length > cut && (
+              <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" onClick={() => setUnlimited(true)}>
+                <span>{t(`${collections.length - cut} weitere`, `${collections.length - cut} more`)}</span>
+              </button>
             )}
           </div>
         ) : null}

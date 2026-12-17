@@ -21,8 +21,8 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   const rows = page.locator("aside.sidebar .main-nav.sidebar-shortcuts");
   const toolbar = page.locator("aside.sidebar .sidebar-toolbar");
   const search = nav.getByRole("button", { name: /^Suchen/ });
-  const home = rows.getByRole("button", { name: "Startseite" });
-  const inbox = rows.getByRole("button", { name: /^Posteingang/ });
+  const home = rows.getByRole("button", { name: "Startseite", exact: true });
+  const inbox = rows.locator('[data-shortcut="inbox"]');
   await expect(home).toHaveAttribute("aria-current", "page");
   const frame = (await nav.boundingBox())!;
   const field = (await search.boundingBox())!;
@@ -42,9 +42,9 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   const checkRows = async () => {
     let previousBottom: number | undefined;
     // Every row in its order (Meetings and Library only where they are on).
-    const all = await rows.getByRole("button").all();
+    const all = await rows.locator("[data-shortcut]").all();
     expect(all.length).toBeGreaterThanOrEqual(3);
-    await expect(rows.getByRole("button").first()).toHaveAccessibleName("Startseite");
+    await expect(rows.locator("[data-shortcut]").first()).toHaveAccessibleName("Startseite");
     for (const row of all) {
       await expect(row).toBeVisible();
       const box = (await row.boundingBox())!;
