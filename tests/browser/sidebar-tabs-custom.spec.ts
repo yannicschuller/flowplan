@@ -154,3 +154,85 @@ test("the tab menu: Escape keeps the name, Enter saves it, empty takes the defau
 
   await expect(home.locator("svg").first()).toBeVisible();
 });
+
+async function setUp(page: Page, modules: string[]) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await command(page, { action: "profile.onboarded" });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  restore = await switchOn(page.request, z.string().parse(boot.workspace.id), modules);
+  await page.addInitScript(() => {
+    try {
+      if (sessionStorage.getItem("tabs-cleared")) return;
+      sessionStorage.setItem("tabs-cleared", "1");
+      localStorage.removeItem("flowplan.sidebar-tab");
+      localStorage.removeItem("flowplan.sidebar-tab-id");
+      localStorage.setItem("flowplan-app-promo", "1");
+    } catch {}
+  });
+  return boot;
+}
+const saveLayout = async (page: Page, change: (layout: z.infer<typeof layoutSchema>) => z.infer<typeof layoutSchema>) => {
+  const base = await layoutNow(page);
+  await command(page, { action: "profile.sidebarLayout", sidebarLayout: change(base), base });
+};
+
+test("a blank tab added from the Home put in for a hidden Meetings tab is named in place", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop sidebar.");
+  const boot = await setUp(page, ["scheduling"]);
+  const workspaceId = z.string().parse(boot.workspace.id);
+  await command(page, { action: "workspace.modules", workspaceId, turnOff: ["calendar", "scheduling"] });
+  const back = restore;
+  restore = async () => {
+    await command(page, { action: "workspace.modules", workspaceId, turnOn: ["calendar"] });
+    await back?.();
+  };
+  await saveLayout(page, (layout) => ({ ...layout, tabs: layout.tabs.filter((tab) => tab.kind === "meetings") }));
+  await page.goto("/#home");
+  const sidebar = page.locator("aside.sidebar");
+  await sidebar.getByRole("button", { name: "Tab hinzufügen" }).click({ timeout: 30_000 });
+  await page.getByRole("dialog", { name: "Tab hinzufügen" }).getByRole("option", { name: "Leerer Tab" }).click();
+  const field = sidebar.getByRole("textbox", { name: "Name des Tabs" });
+  await expect(field).toBeFocused();
+  await field.fill("Notizen");
+  await field.press("Enter");
+  await expect.poll(async () => (await layoutNow(page)).tabs.map((tab) => tab.name ?? tab.id)).toEqual(["meetings", "Notizen"]);
+  await expect(sidebar.getByRole("tablist")).toHaveCount(0);
+});
+
+test("a preset whose fixed id another tab has is not offered", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop sidebar.");
+  await setUp(page, ["scheduling"]);
+  await saveLayout(page, (layout) => ({ ...layout, tabs: [layout.tabs[0], { id: "meetings", kind: "custom", name: "Eigene", shortcuts: [], sections: [] }] }));
+  await page.goto("/#home");
+  const sidebar = page.locator("aside.sidebar");
+  await expect(sidebar.getByRole("tab", { name: /^Eigene/ })).toBeVisible({ timeout: 30_000 });
+  await sidebar.getByRole("button", { name: "Tab hinzufügen" }).click();
+  const add = page.getByRole("dialog", { name: "Tab hinzufügen" });
+  await expect(add.getByRole("option", { name: "Leerer Tab" })).toBeVisible();
+  await expect(add.getByRole("option", { name: "Meetings" })).toHaveCount(0);
+});
+
+test("opening a conversation shows the tab holding the chat section, not an empty Chat tab", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop sidebar.");
+  const boot = await setUp(page, ["scheduling", "chat"]);
+  await saveLayout(page, (layout) => {
+    const home = layout.tabs.find((tab) => tab.id === "home")!;
+    const chat = home.sections.find((row) => row.kind === "chat")!;
+    return {
+      ...layout,
+      tabs: [
+        { ...home, sections: home.sections.filter((row) => row.kind !== "chat") },
+        { id: "chat", kind: "chat", shortcuts: [], sections: [] },
+        { id: "later", kind: "custom", name: "Später", shortcuts: [], sections: [chat] },
+      ],
+    };
+  });
+  const created = await command(page, { action: "chat.channel.create", spaceId: boot.spaces[0].id, name: `tabs-${Date.now().toString(36)}` });
+  const channelId = z.string().parse(created.id ?? created.result?.id);
+  await page.goto("/#home");
+  const tablist = page.locator("aside.sidebar").getByRole("tablist", { name: "Seitenleiste" });
+  await expect(tablist.getByRole("tab", { name: /^Start/ })).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
+  await page.evaluate((id) => (location.hash = `#chat/${id}`), channelId);
+  await expect(tablist.getByRole("tab", { name: /^Später/ })).toHaveAttribute("aria-selected", "true");
+  await expect(tablist.getByRole("tab", { name: /^Chat/ })).toHaveAttribute("aria-selected", "false");
+});

@@ -97,11 +97,17 @@ export function createSidebarLayoutStore({
   const stated = (answer: JsonValue | undefined) => answerSchema.safeParse(answer).data?.sidebarLayout;
   // The change made on the confirmed layout and sent; nothing to send when
   // it changes nothing there.
+  // A change that no longer fits the confirmed layout is refused (dropped,
+  // the queue goes on).
   const send = async (entry: Pending) => {
-    const next = entry.op.apply(confirmed);
-    if (sameSidebarLayout(next, confirmed)) return;
-    const layout = stated(await entry.send(next, confirmed));
+    const refused = entry.op.refused?.(confirmed);
+    if (refused) throw refused;
+    const base = confirmed;
+    const next = entry.op.apply(base);
+    if (sameSidebarLayout(next, base)) return;
+    const layout = stated(await entry.send(next, base));
     confirmed = layout === undefined ? next : sidebarLayoutOf(layout);
+    entry.op.saved?.(base);
   };
   // Sends the change; answers the 409 that stalls it after STALE_ATTEMPTS
   // refusals, throws any other failure.
@@ -182,6 +188,8 @@ export function createSidebarLayoutStore({
       if (pending.length) resume();
     },
     edit<Answer>(op: SidebarLayoutOp, transport: SidebarLayoutTransport<Answer>): Promise<void> {
+      const refused = op.refused?.(shown);
+      if (refused) return Promise.reject(refused);
       const next = op.apply(shown);
       const problem = sameSidebarLayout(next, shown) ? null : sidebarLayoutProblem(next);
       if (problem) return Promise.reject(new SidebarLayoutRefusedError(op.name, problem));

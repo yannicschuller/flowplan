@@ -25,7 +25,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { hiddenTools, profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
   const { accountItems, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
-  const { addTab, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, tabsActive, visibleTabs } = sidebarTabState;
+  const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, visibleTabs } = sidebarTabState;
   const { endTreeHandleWithSidebar } = treeHandle;
   const { treeRoot } = treeUi;
   const { canCreate } = view;
@@ -64,7 +64,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             openAsk={openAsk}
           />
         )}
-        {tabsActive && (
+        {tabRowShown && (
           <SidebarTabBar
             items={tabItems}
             current={sidebarTab}
@@ -105,7 +105,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           />
         )}
         {/* Tabs on with one tab to show: only the "+" to add a second. */}
-        {!tabsActive && sidebarTabsOn && visibleTabs.length === 1 && (
+        {!tabRowShown && sidebarTabsOn && visibleTabs.length === 1 && (
           <div className="sidebar-tabs sidebar-tabs-single">
             <SidebarTabAdd presets={tabPresets} onAdd={addTab} />
           </div>

@@ -17081,6 +17081,7 @@
   "The sync failed.": "同步失败。",
   "The sync is already running.": "同步已经在运行。",
   "The system refused the notification.": "系统拒绝了该通知。",
+  "The tab changed meanwhile. Delete it again to confirm.": "",
   "The table becomes a database, as a sub-page of this document, and is embedded here. The file itself stays unchanged in the page's media.": "表格将成为数据库，作为本文档的子页面，并嵌入此处。文件本身保持不变，仍在页面的媒体中。",
   "The table has changed in the meantime.": "表格在此期间已被更改。",
   "The table is ready as a sub-page.": "表格已作为子页面就绪。",

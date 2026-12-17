@@ -395,6 +395,12 @@ export const tabIdOfStored = (stored: string): string =>
 export type SidebarLayoutOp = {
   name: string;
   apply: (layout: SidebarLayout) => SidebarLayout;
+  // Made on a layout it no longer fits (a delete confirmed for rows that
+  // changed meanwhile): the error it is refused with; `apply` then changes
+  // nothing there. The queue drops it and goes on.
+  refused?: (layout: SidebarLayout) => Error | null;
+  // Saved: the layout it was made on (the server's base).
+  saved?: (base: SidebarLayout) => void;
 };
 // A tab moved one place left (-1) or right (+1) among the tabs shown (the
 // others keep their places between them), or to the place of another shown
@@ -623,6 +629,7 @@ export const newCustomTab = (name: string): SidebarLayoutTab => ({ id: newSideba
 // and settings), else gets a new one.
 export function addSidebarTab(layout: SidebarLayout, tab: SidebarLayoutTab): SidebarLayout {
   if (layout.tabs.some((own) => own.id === tab.id || (tab.kind !== "custom" && own.kind === tab.kind))) return layout;
+  if (tab.kind !== "custom" && !sidebarIdFree(layout, tab.id)) return layout;
   if (tab.kind !== "chat") return { ...layout, tabs: [...layout.tabs, tab] };
   const kept = layout.tabs.flatMap((own) => own.sections.filter((row) => row.kind === "chat").map((row) => ({ own, row })))[0];
   const without = kept ? removeSidebarRow(layout, kept.own.id, kept.row.id) : layout;
@@ -635,6 +642,15 @@ export const addTabOp = (tab: SidebarLayoutTab): SidebarLayoutOp => ({
 // The built-in tabs offered again once removed: Meetings (empty: its
 // calendar shows on top) and Chat (with the chat section).
 export type SidebarTabPreset = "meetings" | "chat";
+// No tab or row of the layout has this id.
+export const sidebarIdFree = (layout: SidebarLayout, id: string) =>
+  !layout.tabs.some((tab) => tab.id === id || tab.shortcuts.some((row) => row.id === id) || tab.sections.some((row) => row.id === id));
+// The built-in tabs offered by the "+": not there by kind, and their fixed
+// id taken by nothing else (else adding one would do nothing).
+export function offeredSidebarPresets(layout: SidebarLayout, available: SidebarAvailability): SidebarTabPreset[] {
+  const kinds: SidebarTabPreset[] = [...(available.calendar ? (["meetings"] as const) : []), ...(available.chat ? (["chat"] as const) : [])];
+  return kinds.filter((kind) => !layout.tabs.some((tab) => tab.kind === kind) && sidebarIdFree(layout, presetTab(kind).id));
+}
 export const presetTab = (kind: SidebarTabPreset): SidebarLayoutTab =>
   kind === "meetings"
     ? { id: MEETINGS_TAB_ID, kind: "meetings", shortcuts: [], sections: [] }
@@ -669,16 +685,35 @@ export const setTabIconOp = (tabId: string, icon: SidebarTabIcon | undefined): S
 // A tab removed with its rows. Never the last tab that shows (worked out on
 // the layout the change is made on): nothing then. Built-in sections it
 // held are gone too, so "+ Add section" offers them as new.
-export function removeSidebarTab(layout: SidebarLayout, tabId: string, available: SidebarAvailability): SidebarLayout {
+export function removeSidebarTab(layout: SidebarLayout, tabId: string, available: SidebarAvailability, seen?: readonly string[]): SidebarLayout {
   if (!layout.tabs.some((tab) => tab.id === tabId)) return layout;
+  if (seen && unseenSidebarRows(layout, tabId, seen)) return layout;
   const shown = visibleSidebarTabs(layout, available).filter((tab) => isStoredSidebarTab(layout, tab));
   if (shown.length <= 1 && shown.some((tab) => tab.id === tabId)) return layout;
   if (layout.tabs.length <= 1) return layout;
   return { ...layout, tabs: layout.tabs.filter((tab) => tab.id !== tabId) };
 }
-export const removeTabOp = (tabId: string, available: SidebarAvailability): SidebarLayoutOp => ({
+// Rows in the tab that were not there when the delete was confirmed.
+const unseenSidebarRows = (layout: SidebarLayout, tabId: string, seen: readonly string[]) => {
+  const tab = layout.tabs.find((own) => own.id === tabId);
+  return !!tab && [...tab.shortcuts, ...tab.sections].some((row) => !seen.includes(row.id));
+};
+export const sidebarTabRowIds = (tab: SidebarLayoutTab) => [...tab.shortcuts, ...tab.sections].map((row) => row.id);
+// A delete confirmed for a tab that got rows since (another device): it
+// deletes nothing and asks to confirm again.
+export class SidebarTabChangedError extends Error {
+  constructor(readonly tabId: string) {
+    super(`The sidebar tab "${tabId}" changed since its delete was confirmed`);
+    this.name = "SidebarTabChangedError";
+  }
+}
+// `seen`: the tab's row ids when the delete was confirmed; `saved` gets the
+// layout the delete was made on (its neighbours there).
+export const removeTabOp = (tabId: string, available: SidebarAvailability, seen?: readonly string[], saved?: (base: SidebarLayout) => void): SidebarLayoutOp => ({
   name: "removeTab",
-  apply: (layout) => removeSidebarTab(layout, tabId, available),
+  apply: (layout) => removeSidebarTab(layout, tabId, available, seen),
+  refused: (layout) => (seen && unseenSidebarRows(layout, tabId, seen) ? new SidebarTabChangedError(tabId) : null),
+  saved,
 });
 // Whether a tab may be removed: not the last one that shows.
 export const removableSidebarTab = (layout: SidebarLayout, tabId: string, available: SidebarAvailability) => removeSidebarTab(layout, tabId, available) !== layout;

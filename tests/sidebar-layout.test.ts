@@ -44,6 +44,9 @@ import {
   removeTabOp,
   removableSidebarTab,
   neighbourSidebarTab,
+  offeredSidebarPresets,
+  sidebarTabRowIds,
+  SidebarTabChangedError,
   type SidebarLayout,
   type SidebarLayoutOp,
 } from "../modules/shared/sidebar-layout";
@@ -1211,4 +1214,67 @@ test("removing a tab: with its rows; never the last tab that shows; nothing when
   assert.equal(neighbourSidebarTab(["home"], "gone"), null);
   // Another device remembered the removed tab: the first that shows.
   assert.equal(resolveSidebarTabId("t1", visibleSidebarTabs(removed, { calendar: true }).map((tab) => tab.id)), "home");
+});
+
+test("a delete confirmed for a tab that got rows since (another device) deletes nothing, is dropped and the queue goes on", async () => {
+  const layout = defaultSidebarLayout();
+  const s = server(layout);
+  const store = createSidebarLayoutStore({ wait: async () => {} });
+  store.fromServer(layout);
+  const meetings = layout.tabs[1];
+  // Device B adds a section to Meetings before A's delete lands.
+  s.state.layout = addRowOp("meetings", "sections", { id: "b-recents", kind: "recents" }).apply(layout);
+  const removed = store.edit(removeTabOp("meetings", { calendar: true }, sidebarTabRowIds(meetings)), s.transport);
+  const next = store.edit(renameTabOp("home", "Desk"), s.transport);
+  await assert.rejects(removed, (e: Error) => e instanceof SidebarTabChangedError && e.tabId === "meetings");
+  await next;
+  assert.deepEqual(ids(s.state.layout), ["home", "meetings"], "nothing deleted");
+  assert.deepEqual(s.state.layout.tabs[1].sections.map((row) => row.id), ["b-recents"]);
+  assert.equal(s.state.layout.tabs[0].name, "Desk", "the next change is saved");
+  assert.equal(store.pendingCount(), 0);
+  assert.equal(store.stalled(), false);
+  assert.deepEqual(ids(store.layout()), ["home", "meetings"]);
+  // Rows seen at the confirmation, or fewer since: it deletes.
+  const seen = sidebarTabRowIds(s.state.layout.tabs[1]);
+  await store.edit(removeTabOp("meetings", { calendar: true }, seen), s.transport);
+  assert.deepEqual(ids(s.state.layout), ["home"]);
+  // Already changed in what shows: refused at once, nothing queued.
+  const shown = addRowOp("meetings", "sections", { id: "c1", kind: "recents" }).apply(layout);
+  const local = createSidebarLayoutStore();
+  local.fromServer(shown);
+  await assert.rejects(local.edit(removeTabOp("meetings", { calendar: true }, []), server(shown).transport), SidebarTabChangedError);
+  assert.equal(local.pendingCount(), 0);
+});
+
+test("presets are offered only while their fixed id is free; taken during a replay, adding one does nothing", () => {
+  const base = defaultSidebarLayout();
+  const both = { calendar: true, chat: true };
+  assert.deepEqual(offeredSidebarPresets(base, both), ["chat"]);
+  const noMeetings = withTabs(base, [base.tabs[0]]);
+  assert.deepEqual(offeredSidebarPresets(noMeetings, both), ["meetings", "chat"]);
+  assert.deepEqual(offeredSidebarPresets(noMeetings, { calendar: false }), []);
+  // A custom tab called "meetings", a row called "chat": neither is offered.
+  const taken = withTabs(base, [{ ...base.tabs[0], sections: [...base.tabs[0].sections, { id: "chat", kind: "recents" }] }, customTab("meetings")]);
+  assert.deepEqual(offeredSidebarPresets(taken, both), []);
+  assert.equal(addTabOp(presetTab("meetings")).apply(taken), taken);
+  assert.equal(addTabOp(presetTab("chat")).apply(taken), taken);
+  // A row with the fixed id appears only on the fresh base: nothing added.
+  const rowTaken = addRowOp("home", "shortcuts", { id: "meetings", kind: "action", action: "inbox2" }).apply(noMeetings);
+  assert.equal(addTabOp(presetTab("meetings")).apply(rowTaken), rowTaken);
+});
+
+test("the delete hands over the layout it was made on: after a 409 the neighbours there", async () => {
+  const mine = withTabs(defaultSidebarLayout(), [customTab("a"), customTab("b"), customTab("c")]);
+  const s = server(mine);
+  const store = createSidebarLayoutStore({ wait: async () => {} });
+  store.fromServer(mine);
+  // Another device saved C, B, A first.
+  s.state.layout = withTabs(mine, [customTab("c"), customTab("b"), customTab("a")]);
+  // What shows here: B's right neighbour is C.
+  assert.equal(neighbourSidebarTab(ids(mine), "b"), "c");
+  let base: SidebarLayout | null = null;
+  await store.edit(removeTabOp("b", { calendar: true }, [], (made) => (base = made)), s.transport);
+  assert.deepEqual(ids(s.state.layout), ["c", "a"]);
+  assert.ok(base);
+  assert.equal(neighbourSidebarTab(ids(base), "b"), "a", "on the layout changed, its right neighbour is A");
 });
