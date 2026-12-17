@@ -114,6 +114,8 @@ export type RescueInput = {
   ink: ReadonlyMap<string, string>;
   // The device could not list its stores (indexedDB.databases()).
   storesUnknown: boolean;
+  // Stores the device listed but could not read.
+  unreadableStores: readonly KeptStore[];
   // The language of the HTML files (lang attribute).
   lang: string;
   t: RescueT;
@@ -194,7 +196,8 @@ const pageAnswer = z.object({
 });
 type PageAnswer = z.infer<typeof pageAnswer>;
 const rowAnswer = z.object({ html: text });
-const listOf = (value: z.JSONType) => z.array(jsonValue).catch([]).parse(value);
+const cellsRecord = z.record(z.string(), jsonValue);
+export const listOf = (value: z.JSONType) => z.array(jsonValue).catch([]).parse(value);
 const waitingChange = z.looseObject({
   kind: z.string().optional(),
   pageId: z.string().optional(),
@@ -211,6 +214,13 @@ type Change = z.infer<typeof waitingChange>;
 const changeOf = (item: z.JSONType): Change | null => {
   const wrapped = z.object({ change: jsonValue }).safeParse(item);
   return waitingChange.safeParse(wrapped.success ? wrapped.data.change : item).data ?? null;
+};
+
+// A notebook made offline, waiting or failed: its handwriting goes in.
+const notebookChange = z.object({ kind: z.literal("page"), pageKind: z.literal("notebook"), pageId: z.string() });
+export const offlineNotebook = (item: z.JSONType) => {
+  const wrapped = z.object({ change: z.unknown() }).safeParse(item);
+  return notebookChange.safeParse(wrapped.success ? wrapped.data.change : item).data ?? null;
 };
 
 // ---------------------------------------------------------------------------
@@ -338,6 +348,10 @@ export function planRescue(input: RescueInput): RescuePlan {
     for (const ref of fileRefs(value)) referenced.add(ref);
   };
   const members = boot.members.filter((m) => m.id);
+  // What the cached answer of a database shows: its properties, and its
+  // records when the answer holds all of them.
+  const visibleFieldIds = new Map<string, Set<string>>();
+  const visibleRowIds = new Map<string, Set<string>>();
   for (const { page, answer, kind } of exported) {
     for (const f of [...answer.files, ...answer.images]) {
       const fileId = FILE_LINK.exec(f.url)?.[1]?.toLowerCase();
@@ -353,7 +367,9 @@ export function planRescue(input: RescueInput): RescuePlan {
     report.databases++;
     const fields = (answer.database?.fields || []).map((f) => visibleField.safeParse(f).data).filter((f): f is Field => !!f);
     const rows = (answer.rows || []).map((r) => visibleRow.safeParse(r).data).filter((r): r is NonNullable<typeof r> => !!r);
+    visibleFieldIds.set(page.id, new Set(fields.map((f) => f.id)));
     if (!answer.rows || answer.rowsPaged !== undefined || answer.rowsDelta !== undefined) report.partial.push({ id: page.id, title: page.title || untitled });
+    else visibleRowIds.set(page.id, new Set(rows.map((r) => r.id)));
     const related: Record<string, { id: string; cells: Row["cells"] }[]> = {};
     for (const [database, list] of Object.entries(answer.related))
       related[database] = list.map((r) => visibleRow.safeParse(r).data).filter((r): r is NonNullable<typeof r> => !!r);
@@ -388,7 +404,68 @@ export function planRescue(input: RescueInput): RescuePlan {
     });
   }
 
-  // 3. Files: only those the selected content refers to, and only cached.
+  // 3. Waiting work of this person, for pages of this workspace that
+  // would be exported (or that were made offline in it), as far as the
+  // copy shows them now.
+  const lockedIds = new Set(report.locked.map((l) => l.id));
+  const admitted = new Set(pages.filter((p) => !skipped.has(p.id) && !lockedIds.has(p.id)).map((p) => p.id));
+  const lists = { queue: listOf(input.queue), failed: listOf(input.failed), conflicts: listOf(input.conflicts) };
+  const localRows = new Set<string>();
+  for (const item of [...lists.queue, ...lists.failed]) {
+    const change = changeOf(item);
+    const pageId = id.safeParse(change?.pageId).data;
+    // A page the current copy shows as encrypted or locked stays out,
+    // also when it was made on this device.
+    if (change?.kind === "page" && pageId && change.workspaceId === input.workspaceId && !encryptedSpaces.has(change.spaceId || "") && !skipped.has(pageId) && !lockedIds.has(pageId))
+      admitted.add(pageId);
+    const rowId = id.safeParse(change?.rowId).data;
+    if ((change?.kind === "create" || change?.kind === "capture") && pageId && rowId) localRows.add(`${pageId}/${rowId}`);
+  }
+  // A record is left out when the copy holds all records of its database
+  // and not this one (no longer readable), unless it was made here.
+  const rowShown = (pageId: string, rowId: string | undefined) => {
+    const shown = visibleRowIds.get(pageId);
+    return !shown || !rowId || shown.has(rowId) || localRows.has(`${pageId}/${rowId}`);
+  };
+  // Values of properties the copy does not show are left out.
+  const visibleCells = (pageId: string, value: z.JSONType | undefined) => {
+    const shown = visibleFieldIds.get(pageId);
+    const cells = cellsRecord.safeParse(value).data;
+    return shown && cells ? Object.fromEntries(Object.entries(cells).filter(([field]) => shown.has(field))) : value;
+  };
+  const visibleChange = (value: z.JSONType): Record<string, z.JSONType> | null => {
+    const change = cellsRecord.safeParse(value).data;
+    const pageId = id.safeParse(change?.pageId).data;
+    if (!change || !pageId || !admitted.has(pageId)) return null;
+    if (!rowShown(pageId, id.safeParse(change.rowId).data)) return null;
+    const out = { ...change };
+    for (const key of ["cells", "base"]) if (out[key] !== undefined) out[key] = visibleCells(pageId, out[key]) ?? null;
+    return out;
+  };
+  // A failed change or a conflict: the wrapped change, the conflict's
+  // current values and fields likewise.
+  const visibleItem = (item: z.JSONType): z.JSONType | null => {
+    const wrapper = cellsRecord.safeParse(item).data;
+    if (!wrapper || wrapper.change === undefined) return visibleChange(item);
+    const change = visibleChange(wrapper.change);
+    if (!change) return null;
+    const pageId = id.parse(change.pageId);
+    const shown = visibleFieldIds.get(pageId);
+    const fields = z.array(z.string()).safeParse(wrapper.fields).data;
+    return {
+      ...wrapper,
+      change,
+      ...(wrapper.current !== undefined && { current: visibleCells(pageId, wrapper.current) ?? null }),
+      ...(shown && fields && { fields: fields.filter((f) => shown.has(f)) }),
+    };
+  };
+  const select = (list: z.JSONType[]) => list.map(visibleItem).filter((item): item is z.JSONType => item !== null);
+  const kept = { queue: select(lists.queue), failed: select(lists.failed), conflicts: select(lists.conflicts) };
+  const changes = [...kept.queue, ...kept.failed, ...kept.conflicts].map(changeOf).filter((c): c is Change => !!c);
+  // Files the waiting changes refer to go in as well.
+  refer(JSON.stringify(kept));
+
+  // 4. Files: only those the selected content refers to, and only cached.
   const filePaths = new Map<string, string>();
   for (const fileId of referenced) {
     if (input.cachedFiles.has(fileId)) filePaths.set(fileId, `files/${fileSegment(fileId, names.get(fileId) || "")}`);
@@ -401,21 +478,7 @@ export function planRescue(input: RescueInput): RescuePlan {
   for (const c of csvs) addText(c.path, c.text);
   for (const [fileId, path] of filePaths) entries.push({ path, source: { kind: "file", fileId }, size: 0, compress: false });
 
-  // 4. Waiting work of this person, for pages of this workspace that
-  // would be exported (or that were made offline in it).
-  const admitted = new Set(pages.filter((p) => !skipped.has(p.id) && !report.locked.some((l) => l.id === p.id)).map((p) => p.id));
-  const lists = { queue: listOf(input.queue), failed: listOf(input.failed), conflicts: listOf(input.conflicts) };
-  for (const item of [...lists.queue, ...lists.failed]) {
-    const change = changeOf(item);
-    const pageId = id.safeParse(change?.pageId).data;
-    if (change?.kind === "page" && pageId && change.workspaceId === input.workspaceId && !encryptedSpaces.has(change.spaceId || "")) admitted.add(pageId);
-  }
-  const ofWorkspace = (item: z.JSONType) => {
-    const pageId = id.safeParse(changeOf(item)?.pageId).data;
-    return !!pageId && admitted.has(pageId);
-  };
-  const kept = { queue: lists.queue.filter(ofWorkspace), failed: lists.failed.filter(ofWorkspace), conflicts: lists.conflicts.filter(ofWorkspace) };
-  const changes = [...kept.queue, ...kept.failed, ...kept.conflicts].map(changeOf).filter((c): c is Change => !!c);
+  // 5. The waiting work itself.
   const pending: RescueEntry[] = [];
   // Files added offline: their blobs, owner-checked by the browser side.
   const uploads = new Map(input.uploads.map((u) => [u.fileId.toLowerCase(), u]));
@@ -433,13 +496,16 @@ export function planRescue(input: RescueInput): RescuePlan {
   const createdPages = new Set(changes.filter((c) => c.kind === "page").map((c) => id.safeParse(c.pageId).data));
   const createdRows = new Set(changes.filter((c) => c.kind === "create").map((c) => `${id.safeParse(c.pageId).data}/${id.safeParse(c.rowId).data}`));
   for (const { store, bytes, unsent } of input.stores) {
-    if (!admitted.has(store.pageId) || !bytes.length) continue;
+    if (!admitted.has(store.pageId) || !rowShown(store.pageId, store.rowId ?? undefined) || !bytes.length) continue;
     const made = store.slot === "row" ? createdRows.has(`${store.pageId}/${store.rowId}`) : createdPages.has(store.pageId);
     if (!unsent && !made) continue;
     const folder = store.slot === "whiteboard" ? "whiteboards" : "documents";
     const name = store.rowId ? `${store.pageId}--${store.rowId}` : store.pageId;
     pending.push({ path: `pending/${folder}/${name}--g${store.generation}.yjs`, source: { kind: "bytes", bytes }, size: bytes.length, compress: false });
   }
+  for (const store of input.unreadableStores)
+    if (admitted.has(store.pageId) && rowShown(store.pageId, store.rowId ?? undefined))
+      report.missing.push(t(`Auf dem Gerät gespeichertes Dokument nicht lesbar: ${store.name}`, `Document stored on the device could not be read: ${store.name}`));
   for (const [pageId, ink] of input.ink) {
     const key = pageId.toLowerCase();
     if (createdPages.has(key) && admitted.has(key)) {
@@ -479,10 +545,11 @@ function rescueIndex(pages: TreePage[], children: ReadonlyMap<string, TreePage[]
 export type RescueParts = { parts: RescueEntry[][]; tooLarge: RescueEntry[] };
 // A ZIP entry costs its bytes plus two headers with its path.
 const entryCost = (e: RescueEntry) => e.size + 2 * new TextEncoder().encode(e.path).length + 128;
-// Entries split into parts of at most `limit` bytes each (Infinity: one
-// part), keeping `reserve` for the README and index of every part. An
-// entry larger than a part is not split: it is left out and listed.
-export function rescueParts(entries: readonly RescueEntry[], limit: number, reserve: number): RescueParts {
+// Entries split into parts of at most `limit` bytes and `maxEntries`
+// entries each (Infinity: one part), keeping `reserve` for the README and
+// index of every part. An entry larger than a part is not split: it is
+// left out and listed.
+export function rescueParts(entries: readonly RescueEntry[], limit: number, reserve: number, maxEntries = Number.POSITIVE_INFINITY): RescueParts {
   const room = limit - reserve;
   const parts: RescueEntry[][] = [[]];
   const tooLarge: RescueEntry[] = [];
@@ -493,7 +560,7 @@ export function rescueParts(entries: readonly RescueEntry[], limit: number, rese
       tooLarge.push(entry);
       continue;
     }
-    if (used + cost > room && parts[parts.length - 1].length) {
+    if ((used + cost > room || parts[parts.length - 1].length >= maxEntries) && parts[parts.length - 1].length) {
       parts.push([]);
       used = 0;
     }

@@ -22,11 +22,14 @@ import { downloadBlob } from "@/modules/ui/ui/ui";
 import { queueKeys } from "../offline-queue";
 import { fileUrl, isFileKey, isStudyKey, pageUrl, rowUrl } from "../offline-plan";
 import {
+  listOf,
+  offlineNotebook,
   parseStoreName,
   planRescue,
   rescueParts,
   rescueReadme,
   rescueRefusal,
+  type KeptStore,
   type RescueEntry,
   type RescueRefusal,
   type RescueStoreData,
@@ -50,7 +53,6 @@ const cachedOwner = z.object({
   pages: z.array(listedId).catch([]),
 });
 const cachedRows = z.object({ rows: z.array(listedId).catch([]) }).catch({ rows: [] });
-const offlineNotebook = z.object({ change: z.unknown().optional() }).transform((item) => item.change ?? item).pipe(z.object({ kind: z.literal("page"), pageKind: z.literal("notebook"), pageId: z.string() }));
 
 const MB = 1024 * 1024;
 export const BROWSER_PART = 500 * MB;
@@ -60,6 +62,11 @@ const README_ROOM = 256 * 1024;
 // The mark the editor sets on a store while it holds changes the server
 // has not confirmed (modules/documents/ui/unsent-rescue.ts markUnsent).
 const UNSENT = "unsent";
+const STORE_WAIT = 10_000;
+// A classic ZIP (fflate) counts at most 65,535 entries and 4 GiB of
+// offsets: a part stays below both, with room for its README and index.
+const ZIP_BYTES = 4 * 1024 * MB - 64 * MB;
+export const ZIP_ENTRIES = 65_535 - 2;
 
 export type RescueWay = "picker" | "app" | "download";
 // How this device saves the export; null in an app that cannot take a file
@@ -98,6 +105,7 @@ export type RescueJob = {
 };
 export type RescueOutcome =
   | { status: "saved" | "handed" | "downloaded"; parts: number; tooLarge: number }
+  | { status: "app-refused"; parts: number; handed: number; tooLarge: number }
   | { status: "refused"; reason: RescueRefusal };
 
 async function json(data: OfflineCache, key: string): Promise<z.JSONType | undefined> {
@@ -118,39 +126,49 @@ const stored = <T extends z.JSONType>(key: string, fallback: T): z.JSONType => {
 
 // The documents and boards this person keeps in IndexedDB, with their
 // content as one Yjs update and whether the editor marked them unsent.
-async function keptStores(userId: string): Promise<{ stores: RescueStoreData[]; unknown: boolean }> {
-  if (globalThis.indexedDB === undefined || typeof indexedDB.databases !== "function") return { stores: [], unknown: true };
+type KeptStores = { stores: RescueStoreData[]; unreadable: KeptStore[]; unknown: boolean };
+async function keptStores(userId: string): Promise<KeptStores> {
+  if (globalThis.indexedDB === undefined || typeof indexedDB.databases !== "function") return { stores: [], unreadable: [], unknown: true };
   let names: string[];
   try {
     names = (await indexedDB.databases()).map((d) => d.name || "");
   } catch {
-    return { stores: [], unknown: true };
+    return { stores: [], unreadable: [], unknown: true };
   }
   const found = names.map((name) => parseStoreName(name, userId)).filter((s) => !!s);
-  if (!found.length) return { stores: [], unknown: false };
+  if (!found.length) return { stores: [], unreadable: [], unknown: false };
   const [Y, { IndexeddbPersistence }] = await Promise.all([import("yjs"), import("y-indexeddb")]);
   const stores: RescueStoreData[] = [];
+  const unreadable: KeptStore[] = [];
   for (const store of found) {
     const doc = new Y.Doc();
     const persistence = new IndexeddbPersistence(store.name, doc);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
+      // A failed or blocked read never settles whenSynced: it ends after
+      // STORE_WAIT and the store is listed as unreadable.
       const opened = await Promise.race([
         persistence.whenSynced.then(() => true),
         persistence._db.then(
           () => new Promise<boolean>(() => {}),
           () => false,
         ),
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => resolve(false), STORE_WAIT);
+        }),
       ]);
-      if (opened && doc.store.clients.size)
-        stores.push({ store, bytes: Y.encodeStateAsUpdate(doc), unsent: (await persistence.get(UNSENT)) === 1 });
+      if (!opened) unreadable.push(store);
+      else if (doc.store.clients.size) stores.push({ store, bytes: Y.encodeStateAsUpdate(doc), unsent: (await persistence.get(UNSENT)) === 1 });
     } catch {
       console.warn("Offline export could not read a kept document");
+      unreadable.push(store);
     } finally {
+      clearTimeout(timer);
       await persistence.destroy().catch(() => console.warn("Offline export document cleanup failed"));
       doc.destroy();
     }
   }
-  return { stores, unknown: false };
+  return { stores, unreadable, unknown: false };
 }
 
 async function entrySize(data: OfflineCache, entry: RescueEntry) {
@@ -223,11 +241,11 @@ export async function exportOfflineCopy(job: RescueJob): Promise<RescueOutcome> 
   const lists = queueKeys(userId);
   const queue = stored(lists.queue, []);
   const uploads = (await keptUploads(userId)).map((u) => ({ fileId: u.fileId, name: u.name, size: u.blob.size }));
-  const { stores, unknown } = await keptStores(userId);
+  const { stores, unreadable: unreadableStores, unknown } = await keptStores(userId);
   const failed = stored(lists.failed, []);
   const ink = new Map<string, string>();
-  for (const item of z.array(z.unknown()).catch([]).parse([queue, failed].flat())) {
-    const notebook = offlineNotebook.safeParse(item).data;
+  for (const item of [...listOf(queue), ...listOf(failed)]) {
+    const notebook = offlineNotebook(item);
     if (!notebook) continue;
     const sheets = keptInk(notebook.pageId);
     if (Object.keys(sheets).length) ink.set(notebook.pageId, JSON.stringify(sheets));
@@ -248,14 +266,19 @@ export async function exportOfflineCopy(job: RescueJob): Promise<RescueOutcome> 
     stores,
     ink,
     storesUnknown: unknown,
+    unreadableStores,
     lang,
     t,
   });
   const entries: RescueEntry[] = [];
   for (const entry of plan.entries) entries.push({ ...entry, size: await entrySize(data, entry) });
   const index = new TextEncoder().encode(plan.index);
-  const limit = way === "app" ? APP_PART : way === "download" ? BROWSER_PART : Number.POSITIVE_INFINITY;
-  const { parts, tooLarge } = rescueParts(entries, limit, index.length + README_ROOM);
+  const reserve = index.length + README_ROOM;
+  const limit = way === "app" ? APP_PART : way === "download" ? BROWSER_PART : ZIP_BYTES;
+  let { parts, tooLarge } = rescueParts(entries, limit, reserve, ZIP_ENTRIES);
+  // More than one ZIP fits in the chosen file: part 1 goes there, the
+  // others are downloaded, each of at most BROWSER_PART.
+  if (way === "picker" && parts.length > 1) ({ parts, tooLarge } = rescueParts(entries, BROWSER_PART, reserve, ZIP_ENTRIES));
 
   const deviceTime = `${new Date().toISOString()} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`;
   const day = new Date().toISOString().slice(0, 10);
@@ -286,17 +309,19 @@ export async function exportOfflineCopy(job: RescueJob): Promise<RescueOutcome> 
       await writable.abort().catch(() => console.warn("Offline export file could not be discarded"));
       throw cause;
     }
-    return { status: "saved", parts: 1, tooLarge: tooLarge.length };
+    if (parts.length === 1) return { status: "saved", parts: 1, tooLarge: tooLarge.length };
   }
   for (const [i, part] of parts.entries()) {
+    if (way === "picker" && i === 0) continue;
     const chunks: Uint8Array<ArrayBuffer>[] = [];
     await writePart(part, i + 1, async (chunk) => {
       chunks.push(new Uint8Array(chunk));
     });
     const blob = new Blob(chunks, { type: "application/zip" });
     const name = rescueFileName(plan.report.workspace, day, parts.length > 1 ? i + 1 : undefined);
-    if (way === "app") await nativeSaveFile(name, blob);
-    else downloadBlob(name, blob);
+    if (way !== "app") downloadBlob(name, blob);
+    // The app went away meanwhile: what was handed is said.
+    else if (!(await nativeSaveFile(name, blob))) return { status: "app-refused", parts: parts.length, handed: i, tooLarge: tooLarge.length };
   }
-  return { status: way === "app" ? "handed" : "downloaded", parts: parts.length, tooLarge: tooLarge.length };
+  return { status: way === "app" ? "handed" : way === "picker" ? "saved" : "downloaded", parts: parts.length, tooLarge: tooLarge.length };
 }

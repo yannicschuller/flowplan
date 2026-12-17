@@ -229,16 +229,30 @@ export function OfflineSettings({
         "This offline copy does not belong to you or to this workspace – nothing exported.",
       );
     const many = outcome.parts > 1;
+    // A browser says nothing about finished downloads: they are requested.
     const done =
-      outcome.status === "saved"
-        ? t("Offline-Kopie als ZIP gespeichert.", "Offline copy saved as a ZIP.")
-        : outcome.status === "handed"
+      outcome.status === "app-refused"
+        ? t(
+            `Die App hat keine Datei mehr angenommen: ${outcome.handed} von ${outcome.parts} Teilen übergeben. Bitte erneut exportieren.`,
+            `The app stopped taking files: ${outcome.handed} of ${outcome.parts} parts handed over. Please export again.`,
+          )
+        : outcome.status === "saved"
           ? many
-            ? t(`Offline-Kopie als ZIP in ${outcome.parts} Teilen an die App übergeben.`, `Offline copy handed to the app as a ZIP in ${outcome.parts} parts.`)
-            : t("Offline-Kopie als ZIP an die App übergeben.", "Offline copy handed to the app as a ZIP.")
-          : many
-            ? t(`Offline-Kopie als ZIP in ${outcome.parts} Teilen heruntergeladen.`, `Offline copy downloaded as a ZIP in ${outcome.parts} parts.`)
-            : t("Offline-Kopie als ZIP heruntergeladen.", "Offline copy downloaded as a ZIP.");
+            ? t(
+                `Teil 1 von ${outcome.parts} gespeichert, die übrigen Teile werden heruntergeladen – prüfe, ob alle angekommen sind.`,
+                `Part 1 of ${outcome.parts} saved, the other parts are being downloaded – check that all of them arrived.`,
+              )
+            : t("Offline-Kopie als ZIP gespeichert.", "Offline copy saved as a ZIP.")
+          : outcome.status === "handed"
+            ? many
+              ? t(`Offline-Kopie als ZIP in ${outcome.parts} Teilen an die App übergeben.`, `Offline copy handed to the app as a ZIP in ${outcome.parts} parts.`)
+              : t("Offline-Kopie als ZIP an die App übergeben.", "Offline copy handed to the app as a ZIP.")
+            : many
+              ? t(
+                  `Offline-Kopie als ZIP in ${outcome.parts} Teilen zum Herunterladen gegeben – prüfe, ob alle angekommen sind.`,
+                  `Offline copy sent to download as a ZIP in ${outcome.parts} parts – check that all of them arrived.`,
+                )
+              : t("Offline-Kopie als ZIP zum Herunterladen gegeben.", "Offline copy sent to download as a ZIP.");
     return outcome.tooLarge
       ? `${done} ${t(`${outcome.tooLarge} zu große Dateien fehlen (siehe README.txt).`, `${outcome.tooLarge} files too large are left out (see README.txt).`)}`
       : done;

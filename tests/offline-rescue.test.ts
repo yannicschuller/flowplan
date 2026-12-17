@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { strFromU8, unzipSync } from "fflate";
 import type { z } from "zod";
 import {
+  offlineNotebook,
   parseStoreName,
   planRescue,
   rescueParts,
@@ -123,6 +124,7 @@ function input(overrides: Partial<RescueInput> = {}): RescueInput {
     ],
     ink: new Map(),
     storesUnknown: false,
+    unreadableStores: [],
     lang: "en",
     t: en,
     ...overrides,
@@ -297,4 +299,70 @@ test("the ZIP is written entry by entry and unzips to the same content", async (
   assert.equal(strFromU8(files["pages/a--1.html"]), "<p>Hällo</p>".repeat(1000));
   assert.deepEqual(files["files/1-pic.png"], picture);
   assert.equal(strFromU8(files["README.txt"]), "readme");
+});
+
+test("waiting work keeps only what the copy shows: hidden records and properties stay out, records made here stay in", () => {
+  const ROW_NEW = id(14);
+  const plan = planRescue(
+    input({
+      queue: [
+        { id: "u1", kind: "update", pageId: DB, rowId: ROW_A, version: 1, cells: { done: true, secret: "mine" }, base: { done: false, secret: "theirs" }, at: 1 },
+        { id: "u2", kind: "update", pageId: DB, rowId: ROW_HIDDEN, version: 1, cells: { title: "gone" }, base: { title: "hidden title" }, at: 2 },
+        { id: "u3", kind: "create", pageId: DB, rowId: ROW_NEW, cells: { title: "new", secret: "x" }, at: 3 },
+      ],
+      failed: [],
+      conflicts: [{ change: { id: "c2", kind: "update", pageId: DB, rowId: ROW_B, version: 1, cells: { done: true }, base: { done: false }, at: 4 }, current: { done: true, secret: "server value" }, fields: ["done", "secret"] }],
+      stores: [
+        { store: store(DB, ROW_HIDDEN, "1"), bytes: bytes(2), unsent: true },
+        { store: store(DB, ROW_NEW, "1"), bytes: bytes(2), unsent: false },
+      ],
+    }),
+  );
+  const text = textOf(plan, "pending/changes.json");
+  const changes = JSON.parse(text);
+  assert.deepEqual(changes.queue.map((c: { id: string }) => c.id), ["u1", "u3"]);
+  assert.deepEqual(changes.queue[0].cells, { done: true });
+  assert.deepEqual(changes.queue[0].base, { done: false });
+  assert.deepEqual(changes.queue[1].cells, { title: "new" });
+  assert.deepEqual(changes.conflicts[0].current, { done: true });
+  assert.deepEqual(changes.conflicts[0].fields, ["done"]);
+  assert.ok(!text.includes("hidden title") && !text.includes("server value") && !text.includes("theirs"));
+  const pending = paths(plan).filter((p) => p.startsWith("pending/documents/"));
+  assert.deepEqual(pending, [`pending/documents/${DB}--${ROW_NEW}--g1.yjs`]);
+});
+
+test("a page made offline that the copy now shows as locked or encrypted stays out", () => {
+  const made = (pageId: string) => ({ id: `m-${pageId}`, kind: "page", pageId, workspaceId: WS, spaceId: SPACE, parentId: null, pageKind: "document", title: "made", icon: "", created: true, at: 1 });
+  const plan = planRescue(
+    input({
+      queue: [made(LOCKED), made(SECRET_PAGE), { id: "x", kind: "upload", pageId: LOCKED, fileId: UPLOAD, name: "scan.jpg", type: "image/jpeg", size: 3, at: 2 }],
+      failed: [],
+      conflicts: [],
+      stores: [{ store: store(LOCKED, "page", "1"), bytes: bytes(2), unsent: true }],
+    }),
+  );
+  assert.ok(!paths(plan).some((p) => p.startsWith("pending/")));
+});
+
+test("files only a waiting change refers to go in", () => {
+  const plan = planRescue(
+    input({ queue: [{ id: "f", kind: "update", pageId: DB, rowId: ROW_B, version: 1, cells: { files: [`/api/files/${FILE_ORPHAN}`] }, base: {}, at: 1 }], failed: [], conflicts: [] }),
+  );
+  assert.ok(paths(plan).some((p) => p.startsWith(`files/${FILE_ORPHAN}`)));
+});
+
+test("a queued or failed notebook is found with its page; a store that could not be read is listed", () => {
+  const notebook = { id: "n", kind: "page", pageId: NEW_PAGE, workspaceId: WS, spaceId: SPACE, parentId: null, pageKind: "notebook", title: "Ink", icon: "", at: 1 };
+  assert.equal(offlineNotebook(notebook)?.pageId, NEW_PAGE);
+  assert.equal(offlineNotebook({ change: notebook, reason: "x" })?.pageId, NEW_PAGE);
+  assert.equal(offlineNotebook({ ...notebook, pageKind: "document" }), null);
+  const plan = planRescue(input({ unreadableStores: [store(DOC, "page", "3"), store(SECRET_PAGE, "page", "1")] }));
+  assert.ok(plan.report.missing.some((m) => m.includes(`flowplan:${USER}:${DOC}:page:3`)));
+  assert.ok(!plan.report.missing.some((m) => m.includes(SECRET_PAGE)));
+});
+
+test("a part holds at most the given number of entries", () => {
+  const entry = (path: string): RescueEntry => ({ path, source: { kind: "bytes", bytes: new Uint8Array() }, size: 1, compress: false });
+  const { parts } = rescueParts(["a", "b", "c", "d", "e"].map(entry), Number.POSITIVE_INFINITY, 0, 2);
+  assert.deepEqual(parts.map((p) => p.length), [2, 2, 1]);
 });
