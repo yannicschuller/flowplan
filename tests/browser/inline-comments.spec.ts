@@ -275,6 +275,11 @@ test("inline document threads support reader replies, editing, reactions, resolu
       .evaluate((el) => (el as HTMLElement & { editor: any }).editor.getHTML());
     expect(html).not.toContain("inline-comment");
     expect(html).not.toContain("Reader reply");
+    // Back to the page's own address: with "&thread=" the reload would open
+    // the thread's panel by itself, and the button would close it again.
+    await page.evaluate((hash) => {
+      location.hash = hash;
+    }, `page=${f.doc.id}`);
     await page.reload();
     await openThread(page);
     await expect(page.locator(".inline-comment-message").last()).toContainText(
