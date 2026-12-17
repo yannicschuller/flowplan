@@ -54,7 +54,7 @@ import {
 } from "@/lib/whiteboard-groups";
 import { frameMembers, frameSequence, moveFrame } from "@/lib/whiteboard-frames";
 import { searchBoard } from "@/lib/whiteboard-search";
-import { isMindLine, isMindTopic } from "@/lib/whiteboard-mindmap";
+import { isMindLine, isMindTopic, mindWithBranches } from "@/lib/whiteboard-mindmap";
 import { boardTags, hasTag } from "@/lib/whiteboard-tags";
 import { elementLink, linkTarget } from "@/lib/whiteboard-links";
 import { continueList, insertLink, removeHeading, toggleHeading, toggleList, toggleMark, type Edit } from "@/lib/whiteboard-richtext";
@@ -592,6 +592,8 @@ export function useBoardExtras(api: BoardApi) {
       api.onError((e as Error).message);
     }
   };
+  // A template keeps the folded branches of mind maps (not in the view).
+  const templateItems = api.templatesOpen && allItems.some(isMindTopic) ? mindWithBranches(allItems, boardItemsNow(api.itemsMap)) : allItems;
   const insertTemplate = (drafts: Draft[]) => {
     const placed = api.insertDrafts(remapGroups(drafts, () => crypto.randomUUID()));
     api.setTemplatesOpen(false);
@@ -810,8 +812,8 @@ export function useBoardExtras(api: BoardApi) {
           tab={galleryTab}
           pageId={api.pageId}
           editable={editable}
-          items={api.folding.all}
-          selection={new Set(api.folding.forCopy(selected).map((i) => i.id))}
+          items={templateItems}
+          selection={new Set(mindWithBranches(api.folding.forCopy(selected), templateItems).map((i) => i.id))}
           onClose={() => {
             api.setTemplatesOpen(false);
             setGalleryTab("gallery");

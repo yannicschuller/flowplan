@@ -14,6 +14,7 @@ import { boardEmbed, cropSchema, withValidExtras } from "./whiteboard-embeds";
 import { BOARD_FONTS } from "./whiteboard-text-style";
 import { cleanRackFields, type CableData, type DeviceData, type RackData } from "./whiteboard-rack";
 import { textFitModes } from "./whiteboard-text-fit";
+import { MIND_LAYOUTS } from "./whiteboard-mindmap";
 import type { Identity } from "./types";
 
 export const MAX_TEMPLATE_ITEMS = 1000;
@@ -88,6 +89,14 @@ export const templateDraftSchema = z
     fitSize: z.number().optional(),
     // The typeface of a text (#1084), checked by withValidExtras.
     font: z.enum(BOARD_FONTS).optional().catch(undefined),
+    // Topics of mind maps (lib/whiteboard-mindmap.ts): the tree comes back
+    // when the template is inserted (placeDrafts remaps the ids).
+    mindMap: z.string().regex(/^[\w-]{1,64}$/).optional().catch(undefined),
+    mindParent: z.string().regex(/^[\w-]{1,64}$/).optional().catch(undefined),
+    mindOrder: finite.optional().catch(undefined),
+    mindSide: z.enum(["left", "right"]).optional().catch(undefined),
+    mindFolded: z.boolean().optional().catch(undefined),
+    mindLayout: z.enum(MIND_LAYOUTS).optional().catch(undefined),
   })
   .strip();
 export type TemplateDraft = z.infer<typeof templateDraftSchema>;

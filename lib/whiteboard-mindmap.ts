@@ -30,9 +30,11 @@ export const MIND_GAP = { level: 64, rootLevel: 90, sibling: 14, branch: 26 } as
 // text (textFit "grow").
 export const MIND_TOPIC_WIDTH = [220, 170, 150] as const;
 
-export const isMindTopic = (item: Pick<WhiteboardItem, "mindMap"> | undefined): boolean =>
-  !!item && typeof item.mindMap === "string" && item.mindMap.length > 0;
-export const isMindRoot = (item: Pick<WhiteboardItem, "id" | "mindMap"> | undefined): boolean =>
+// Only shapes are topics: a connector, frame or note carrying mind fields
+// (an import, an old client) is an ordinary item.
+export const isMindTopic = (item: Pick<WhiteboardItem, "type" | "mindMap"> | undefined): boolean =>
+  !!item && item.type === "shape" && typeof item.mindMap === "string" && item.mindMap.length > 0;
+export const isMindRoot = (item: Pick<WhiteboardItem, "id" | "type" | "mindMap"> | undefined): boolean =>
   !!item && isMindTopic(item) && item.mindMap === item.id;
 export const isMindLine = (item: Pick<WhiteboardItem, "mindLine" | "id"> | undefined): boolean =>
   !!item && (item.mindLine === true || item.id.startsWith(MIND_LINE_PREFIX));
@@ -241,6 +243,20 @@ export function mindBranchIds(tree: MindTree, id: string): string[] {
     for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
   }
   return out;
+}
+// The items plus the whole branch of every topic among them, folded topics
+// included (taken from `stored`, where the view leaves them out), for what
+// keeps a map: templates, copies. Lines are dropped.
+export function mindWithBranches(list: readonly WhiteboardItem[], stored: readonly WhiteboardItem[]): WhiteboardItem[] {
+  const plain = list.filter((i) => !isMindLine(i));
+  if (!plain.some(isMindTopic)) return plain;
+  const ix = indexOf(stored);
+  const out = new Map(plain.map((i) => [i.id, i]));
+  for (const item of plain) {
+    const tree = isMindTopic(item) ? ix.treeOf.get(item.id) : undefined;
+    if (tree) for (const id of mindBranchIds(tree, item.id)) if (!out.has(id)) out.set(id, ix.byId.get(id)!);
+  }
+  return [...out.values()];
 }
 // Whether a topic is folded for this viewer.
 export function mindFolded(item: Pick<WhiteboardItem, "id" | "mindFolded">, own?: FoldOverride): boolean {
