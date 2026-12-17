@@ -14,9 +14,6 @@
   --secondary: #5e5a66;
   --blue: #3b3fd8;
   --blue-light: #ecebfc;
-  /* Every other table row with "Zeilen abwechselnd hinterlegen": between
-     the page and --surface (the hover), so a hovered row still shows. */
-  --row-stripe: #f9f8f3;
   --accent-strong: #2c2fb5;
   --on-accent: #ffffff;
   /* Focus of fields and the selected table cells: from the accent too, so
@@ -93,6 +90,9 @@
     monospace;
   /* Pages set in "Serif"; a workspace's heading face takes its place. */
   --font-page-serif: Georgia, serif;
+  /* Every other table row with "Zeilen abwechselnd hinterlegen": between
+     the page and --surface (the hover), so a hovered row still shows. */
+  --row-stripe: #f9f8f3;
   /* Default avatars (components/ui.tsx Avatar): four pastels by name, the
      initials in --avatar-text. */
   --avatar-tint-0: #e5edff;
