@@ -196,7 +196,9 @@ export function NextcloudEmbed({ src, title, context, published = false }: { src
       </div>
       <div className="consent-embed-actions">
         {!off && state.status === "password" && (
-          <form className="nextcloud-embed-password" onSubmit={submit}>
+          // POST to the no-script endpoint, never a GET with the password in the
+          // address if scripts fail (tests/password-forms.test.ts).
+          <form method="post" action="/api/auth/no-script" className="nextcloud-embed-password" onSubmit={submit}>
             <input
               type="password"
               autoComplete="off"
