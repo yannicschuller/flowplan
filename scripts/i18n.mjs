@@ -16,10 +16,14 @@
 // locales/reference/de.json gives the German text of every key, for
 // translators (generated, not a catalogue).
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parse } from "@babel/parser";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
+// Repository-relative path with "/" on every platform (TABLE_FILES and the
+// key locations use it).
+const rel = (file) => relative(root, file).split(sep).join("/");
 const localesDir = join(root, "locales");
 const TRANSLATORS = new Set(["t", "tr", "ct", "pick", "say", "bad"]);
 const CURRIED = new Set(["translate", "tr", "serverT"]);
@@ -44,7 +48,7 @@ const keys = new Map(); // key → first place it occurs
 const german = new Map(); // key → the German text next to it (first one found)
 function add(key, file, node, de = null) {
   if (!key || !/\p{L}/u.test(key.replace(/\{\d+\}/g, ""))) return;
-  if (!keys.has(key)) keys.set(key, `${relative(root, file)}:${node.loc.start.line}`);
+  if (!keys.has(key)) keys.set(key, `${rel(file)}:${node.loc.start.line}`);
   if (de && !german.has(key)) german.set(key, de);
 }
 function walk(node, visit) {
@@ -62,7 +66,7 @@ for (const file of ["components", "lib", "app"].flatMap((d) => files(join(root, 
     sourceType: "module",
     plugins: ["typescript", ...(file.endsWith(".tsx") ? ["jsx"] : [])],
   });
-  const table = TABLE_FILES.has(relative(root, file));
+  const table = TABLE_FILES.has(rel(file));
   walk(ast.program, (node) => {
     // Tables marked "// i18n-table: 1" (English at that tuple index; several
     // indexes allowed) or "// i18n-table: values" (English object values).
