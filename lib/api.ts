@@ -20,6 +20,7 @@ import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanel
 import { setUserDiscoveryFold, userDiscoveryFolds } from "./discovery-folds-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
 import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "./user-google-embeds";
+import { setUserNextcloudEmbedsAuto, userNextcloudEmbedsAuto } from "./user-nextcloud-embeds";
 import { setUserFormattingToolbar, userFormattingToolbar } from "./user-formatting-toolbar";
 import { setUserToolbarLayout, userToolbarLayoutState } from "./user-toolbar-layout";
 import { setUserMotion, userMotion } from "./user-motion";
@@ -567,6 +568,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     quoteShortcut: await userQuoteShortcut(user.id),
     // "Google-Einbettungen immer laden" (#1095, lib/google-embeds-pref.ts).
     googleEmbedsAuto: await userGoogleEmbedsAuto(user.id),
+    // "Nextcloud-Einbettungen immer laden" (#1274, lib/nextcloud-embeds-pref.ts).
+    nextcloudEmbedsAuto: await userNextcloudEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
     formattingToolbar: await userFormattingToolbar(user.id),
     // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts).
@@ -691,6 +694,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       inviteLinks: await inviteLinksEnabled(),
       // Google Drive and Docs as click-to-load embeds (#1095, lib/embed-providers.ts).
       googleEmbeds: (await instanceSettings()).googleEmbeds,
+      // The Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts).
+      nextcloudServers: (await instanceSettings()).nextcloudServers,
       legal: legalLinks(),
       // The marketplace's origin and this version (lib/marketplace-config.ts); null: off.
       marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),
@@ -1517,6 +1522,10 @@ async function runCommand(
       // Google embeds load without their card first (#1095, lib/google-embeds-pref.ts).
       case "profile.googleEmbedsAuto":
         result = await setUserGoogleEmbedsAuto(user, b.googleEmbedsAuto);
+        break;
+      // Nextcloud embeds load without their card first (#1274, lib/nextcloud-embeds-pref.ts).
+      case "profile.nextcloudEmbedsAuto":
+        result = await setUserNextcloudEmbedsAuto(user, b.nextcloudEmbedsAuto);
         break;
       // The fixed formatting toolbar shown or hidden (#235, lib/toolbar-pref.ts).
       case "profile.formattingToolbar":

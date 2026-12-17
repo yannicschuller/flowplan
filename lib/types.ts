@@ -484,6 +484,8 @@ export type Bootstrap = {
   quoteShortcut?: import("./quote-shortcut-pref").QuoteShortcutPref;
   // "Google-Einbettungen immer laden" (#1095, lib/google-embeds-pref.ts).
   googleEmbedsAuto?: boolean;
+  // "Nextcloud-Einbettungen immer laden" (#1274, lib/nextcloud-embeds-pref.ts).
+  nextcloudEmbedsAuto?: boolean;
   // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
   formattingToolbar?: import("./toolbar-pref").FormattingToolbarPref;
   // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts).
@@ -640,6 +642,8 @@ export type Bootstrap = {
     inviteLinks?: boolean;
     // Google embeds allowed by the administrators (#1095).
     googleEmbeds?: boolean;
+    // Nextcloud servers whose share links become embeds (#1274); [] = off.
+    nextcloudServers?: string[];
     // Legal notice and privacy policy of the operator (IMPRINT_URL, PRIVACY_URL).
     legal?: { imprint?: string; privacy?: string };
     // The Flowplan Marketplace (lib/marketplace-config.ts); null: switched off.

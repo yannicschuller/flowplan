@@ -1364,6 +1364,12 @@ function migrate(d: DatabaseSync) {
   // column, so the schema number stays.
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "google_embeds"))
     d.exec("ALTER TABLE users ADD COLUMN google_embeds INTEGER");
+  // "Nextcloud-Einbettungen immer laden" per person (#1274,
+  // lib/nextcloud-embeds-pref.ts): users.nextcloud_embeds, NULL = the
+  // default (show the card first), 0 = off, 1 = on. An older version
+  // ignores the column, so the schema number stays.
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "nextcloud_embeds"))
+    d.exec("ALTER TABLE users ADD COLUMN nextcloud_embeds INTEGER");
   // "Formatierungsleiste" per person (#235, lib/toolbar-pref.ts):
   // users.formatting_toolbar, NULL = the default ('show'), or 'hide'. An
   // older version ignores the column, so the schema number stays.
