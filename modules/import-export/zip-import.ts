@@ -156,165 +156,23 @@ export function folderPages(keys: Iterable<string>, entries: Iterable<string>) {
   return { own: (folder: string) => own.get(folder) ?? folder, page };
 }
 
-// Where Markdown shows text as it is: fenced and indented code blocks and
-// code spans (a run of backticks up to the next run as long, within its
-// paragraph). Sorted [start, end) ranges.
-function codeRanges(markdown: string) {
-  const ranges: [number, number][] = [];
-  const spans = (from: number, to: number) => {
-    for (let i = markdown.indexOf("`", from); i >= 0 && i < to; i = markdown.indexOf("`", i)) {
-      let n = 0;
-      while (i + n < to && markdown[i + n] === "`") n++;
-      const blank = /\n[ \t]*(?:\n|$)/g;
-      blank.lastIndex = i;
-      const limit = Math.min(to, blank.exec(markdown)?.index ?? to);
-      let close = -1;
-      for (let j = markdown.indexOf("`", i + n); j >= 0 && j < limit; j = markdown.indexOf("`", j)) {
-        let m = 0;
-        while (j + m < limit && markdown[j + m] === "`") m++;
-        if (m === n) {
-          close = j;
-          break;
-        }
-        j += m;
-      }
-      if (close < 0) {
-        i += n;
-        continue;
-      }
-      ranges.push([i, close + n]);
-      i = close + n;
-    }
-  };
-  let fence: { char: string; size: number; from: number } | null = null,
-    text = 0;
-  // Indented code (CommonMark): a line 4 columns past the content of the
-  // list item it lies in (`items`: the content columns of the open ones),
-  // after a blank line, a heading or a fence, as it cannot interrupt a
-  // paragraph.
-  let indented: [number, number] | null = null,
-    afterBreak = true;
-  const items: number[] = [];
-  const columns = (space: string) => [...space].reduce((at, c) => (c === "\t" ? at + 4 - (at % 4) : at + 1), 0);
-  for (let line = 0; line < markdown.length; ) {
-    const next = markdown.indexOf("\n", line) < 0 ? markdown.length : markdown.indexOf("\n", line) + 1;
-    const content = markdown.slice(line, next);
-    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(content);
-    if (fence) {
-      // A closing fence: the opener's character, at least as many, then only spaces.
-      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.size && /^[ \t]*\r?\n?$/.test(content.slice(marker[0].length))) {
-        ranges.push([fence.from, next]);
-        fence = null;
-        text = next;
-        afterBreak = true;
-      }
-      line = next;
-      continue;
-    }
-    if (/^[ \t]*\r?\n?$/.test(content)) {
-      afterBreak = true;
-      line = next;
-      continue;
-    }
-    const indent = columns(/^[ \t]*/.exec(content)![0]);
-    if (afterBreak) while (items.length && items[items.length - 1] > indent) items.pop();
-    if (afterBreak && indent - (items[items.length - 1] ?? 0) >= 4) {
-      if (indented) indented[1] = next;
-      else {
-        spans(text, line);
-        indented = [line, next];
-      }
-      line = next;
-      continue;
-    }
-    if (indented) {
-      ranges.push(indented);
-      text = indented[1];
-      indented = null;
-    }
-    const item = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]*)(\r?\n?$|[^ \t])/.exec(content);
-    // A thematic break or a heading's underline ends a paragraph too.
-    const rule = /^ {0,3}(?:([-*_])(?:[ \t]*\1){2,}|=+)[ \t]*\r?\n?$/.test(content);
-    if (marker && !(marker[1][0] === "`" && content.slice(marker[0].length).includes("`"))) {
-      spans(text, line);
-      fence = { char: marker[1][0], size: marker[1].length, from: line };
-    } else if (item && (item[3] || !item[4].trim()) && !rule) {
-      const start = columns(item[1]);
-      while (items.length && items[items.length - 1] > start) items.pop();
-      const gap = columns(item[1] + item[2] + item[3]) - start - item[2].length;
-      items.push(start + item[2].length + (!item[4].trim() || gap > 4 ? 1 : gap));
-    }
-    afterBreak = rule || /^ {0,3}#{1,6}(?:[ \t]|\r?\n?$)/.test(content);
-    line = next;
-  }
-  if (indented) {
-    ranges.push(indented);
-    text = indented[1];
-  }
-  if (fence) ranges.push([fence.from, markdown.length]);
-  else spans(text, markdown.length);
-  return ranges;
-}
-
-// Whether the "](" at `at` ends the text of an image ("![…](").
-function imageAt(markdown: string, at: number) {
-  let depth = 0;
-  for (let i = at - 1; i >= 0 && at - i <= 10000; i--) {
-    if (markdown[i] === "]") depth++;
-    else if (markdown[i] === "[" && depth-- === 0) return markdown[i - 1] === "!";
-    else if (markdown[i] === "\n" && markdown[i - 1] === "\n") return false;
-  }
-  return false;
-}
-
 // Notion writes a link's path with spaces as %20 but "#", "(" and ")" as
 // they are ("Treffen%20#14/bild.png", "Seite（Entwurf)/bild.png"): Markdown
-// cuts it at the "#" or the unmatched ")". Where the path up to a later ")"
-// of the line names an entry of the ZIP, those characters are encoded so
-// the link reaches it – not in code, and not where the path before a "#"
-// is a page (a link to its heading; an image is never one).
-function exportLinkPaths(markdown: string, from: string, exists: (path: string) => boolean, isPage: (path: string) => boolean) {
-  if (!/\]\([^\n]*[#()]/.test(markdown)) return markdown;
-  const code = codeRanges(markdown);
-  let out = "",
-    at = 0,
-    range = 0;
+// cuts it at the "#" or the unmatched ")". Where marked reads a link whose
+// path up to a later ")" of the line names an entry of the ZIP, the link
+// keeps it whole (modules/document-model/markdown-html.ts wholePathLinks) –
+// not where the path before a "#" is a page (a link to its heading; an
+// image is never one).
+function exportPaths(from: string, exists: (path: string) => boolean, isPage: (path: string) => boolean) {
   const resolved = (href: string) => posix.normalize(posix.join(posix.dirname(from), decodeName(href)));
-  for (let start = markdown.indexOf("](", at); start >= 0; start = markdown.indexOf("](", at)) {
-    const begin = start + 2;
-    while (range < code.length && code[range][1] <= start) range++;
-    if (range < code.length && code[range][0] <= start) {
-      out += markdown.slice(at, code[range][1]);
-      at = code[range][1];
-      continue;
+  return (href: string, kind: "link" | "image") => {
+    try {
+      if (kind === "link" && href.includes("#") && isPage(resolved(href.slice(0, href.indexOf("#"))))) return false;
+      return exists(resolved(href));
+    } catch {
+      return false;
     }
-    const line = markdown.indexOf("\n", begin) < 0 ? markdown.length : markdown.indexOf("\n", begin);
-    const end = range < code.length ? Math.min(line, code[range][0]) : line;
-    let replaced = false;
-    // The nearest ")" that ends a path of the ZIP; none past a space or the next link.
-    for (let close = markdown.indexOf(")", begin); close > begin && close < end; close = markdown.indexOf(")", close + 1)) {
-      const href = markdown.slice(begin, close);
-      if (/[ \t]|\]\(/.test(href)) break;
-      if (!/[#()]/.test(href)) continue;
-      let path: string;
-      try {
-        path = resolved(href);
-        if (href.includes("#") && isPage(resolved(href.slice(0, href.indexOf("#")))) && !imageAt(markdown, start)) continue;
-      } catch {
-        continue;
-      }
-      if (!exists(path)) continue;
-      out += markdown.slice(at, begin) + href.replace(/[#()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-      at = close;
-      replaced = true;
-      break;
-    }
-    if (!replaced) {
-      out += markdown.slice(at, begin);
-      at = begin;
-    }
-  }
-  return out + markdown.slice(at);
+  };
 }
 
 // The entries the import reads as text at once (pages, tables, drawings,
@@ -893,7 +751,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         // So does a page of a Flowplan export its subpages.
         if (journals.has(node.key) || withSubpages.has(node.key)) body = body.replace(/\n+## (Unterseiten|Sub-pages)\n[\s\S]*$/, "\n");
         // Stored once all documents are read (block links, #88).
-        const converted = documentAnchors(await markdownToHtmlAsync(exportLinkPaths(body, node.path, (path) => entries.has(path), (path) => pageIds.has(nodeKey(path))), resolver(node.path, pid, pid)), node.title, false);
+        const converted = documentAnchors(await markdownToHtmlAsync(body, resolver(node.path, pid, pid), { wholePath: exportPaths(node.path, (path) => entries.has(path), (path) => pageIds.has(nodeKey(path))) }), node.title, false);
         anchors.set(pid, converted.anchors);
         documents.push({ pid, html: converted.html });
         continue;
@@ -993,7 +851,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         const html = pageKey && isHtml(path)
           ? htmlPage(path).html.trim() ? await htmlDocument(path, pid) : ""
           : markdown
-            ? await markdownToHtmlAsync(exportLinkPaths(markdown, path, (file) => entries.has(file), (file) => pageIds.has(nodeKey(file))), resolver(path, pid))
+            ? await markdownToHtmlAsync(markdown, resolver(path, pid), { wholePath: exportPaths(path, (file) => entries.has(file), (file) => pageIds.has(nodeKey(file))) })
             : "";
         const rid = id();
         if (pageKey) recordIds.set(pageKey, rid);

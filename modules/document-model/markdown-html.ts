@@ -2,7 +2,7 @@
 // import uses (modules/import-export/markdown-import.ts adds sanitizing on the server). Safe
 // for the browser – the editor's schema drops what it does not know, and AI
 // answers are inserted through it (modules/ai/insert.ts).
-import { Marked, Renderer, type Token, type Tokens, type TokenizerAndRendererExtension } from "marked";
+import { Marked, Renderer, Tokenizer, type Token, type TokenizerObject, type Tokens, type TokenizerAndRendererExtension } from "marked";
 import type { CalloutType } from "@/modules/document-model/document-schema";
 import { calloutColor, calloutIcon } from "@/modules/document-model/callout-types";
 import { footnoteText } from "@/modules/document-model/footnotes";
@@ -284,7 +284,43 @@ export type MarkdownImportOptions = {
   // Flowplan's own blocks as directives (#920, modules/import-export/markdown-directives.ts):
   // only where the caller answers their lookups (MCP, modules/mcp/mcp-blocks.ts).
   directive?: DirectiveLookup;
+  // Paths written as they are (Notion's export: "Treffen%20#14/bild.png",
+  // "Seite（Entwurf)/bild.png"), which Markdown cuts at the "#" or the
+  // unmatched ")": whether `href`, a link's destination up to a later ")"
+  // of its line, names a file. The link then keeps it whole.
+  wholePath?: (href: string, kind: "link" | "image") => boolean | null;
 };
+
+// The link tokenizer for `wholePath`: where a destination with "#", "(" or
+// ")" up to the nearest such ")" names a file, those characters are
+// encoded ("%23") and marked's own tokenizer reads the link again. It runs
+// where marked reads a link, so never in code, and the text before the
+// destination is marked's (escapes, nested brackets, "!" of an image).
+function wholePathLinks(whole: (href: string, kind: "link" | "image") => boolean | null): TokenizerObject {
+  return {
+    link(src) {
+      const found = Tokenizer.prototype.link.call(this, src);
+      if (src[0] !== "[" && !src.startsWith("![")) return found;
+      const kind = src[0] === "!" ? "image" : "link";
+      // The text ends at a "](" inside the link marked found, else near.
+      const limit = found ? found.raw.length : Math.min(src.length, 10000);
+      for (let label = src.indexOf("]("); label >= 0 && label < limit; label = src.indexOf("](", label + 1)) {
+        const begin = label + 2;
+        const line = src.indexOf("\n", begin) < 0 ? src.length : src.indexOf("\n", begin);
+        // None past a space or the next link.
+        for (let close = src.indexOf(")", begin); close > begin && close < line; close = src.indexOf(")", close + 1)) {
+          const href = src.slice(begin, close);
+          if (/[ \t]|\]\(/.test(href)) break;
+          if (!/[#()]/.test(href) || !whole(href, kind)) continue;
+          const encoded = href.replace(/[#()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+          const token = Tokenizer.prototype.link.call(this, src.slice(0, begin) + encoded + src.slice(close));
+          if (token?.type === kind && token.href === encoded && token.raw.length === begin + encoded.length + 1) return { ...token, raw: src.slice(0, close + 1) };
+        }
+      }
+      return found;
+    },
+  };
+}
 
 // GitHub-flavoured Markdown to editor HTML. `resolve` maps link and image
 // targets (e.g. files inside an export) and may drop them by returning null.
@@ -414,6 +450,7 @@ export function markdownToRawHtml(
       dollarMathBlock,
     ],
     hooks: { processAllTokens: (tokens) => attachCaptions(tokens, captions) },
+    ...(options.wholePath && { tokenizer: wholePathLinks(options.wholePath) }),
     renderer: {
       link({ href, tokens }: Tokens.Link) {
         const text = this.parser.parseInline(tokens);

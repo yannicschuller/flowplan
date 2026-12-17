@@ -32,6 +32,7 @@ export function markdownToHtmlAsync(
       blocks: options.blocks && pass.read(options.blocks),
       directive: options.directive && pass.read(options.directive),
       whiteboard: options.whiteboard && pass.read(options.whiteboard),
+      wholePath: options.wholePath && pass.read(options.wholePath),
     }),
     ({ resolve: sync, ...rest }) => markdownToHtml(markdown, sync, rest),
   );

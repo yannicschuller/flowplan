@@ -467,6 +467,25 @@ test("Notion's export: an image whose path begins like a page keeps its path", a
   assert.match(await html("Doc"), /<img src="\/api\/files\//);
 });
 
+test("Notion's export: a link's path is repaired where the Markdown parser reads a link", async () => {
+  const png = Buffer.from("89504e470d0a1a0a0000000d494844520000000100000001080600000049d8d0a0000000d49444154789c63600002000001e221bc330000000049454e44ae426082", "hex");
+  const { html } = await notionImport("Notion-Parser", {
+    "Notes/Guide.md": "# Guide\n",
+    "Notes/Guide#1/p.png": png,
+    // "=" opens a paragraph here (no heading above it): the indented line continues it.
+    "Notes/Equals.md": "=\n    ![p](Guide#1/p.png)\n",
+    // Five spaces after the marker: indented code inside the list item.
+    "Notes/Listed.md": "# Listed\n\n-     ![p](Guide#1/p.png)\n",
+    // An escaped "[" is part of the image's text.
+    "Notes/Escaped.md": "# Escaped\n\n![left \\[ edge](Guide#1/p.png)\n",
+  });
+  assert.match(await html("Equals"), /<img src="\/api\/files\//);
+  const listed = await html("Listed");
+  assert.match(listed, /!\[p\]\(Guide#1\/p\.png\)/);
+  assert.doesNotMatch(listed, /%23/);
+  assert.match(await html("Escaped"), /<img src="\/api\/files\/[^"]*" alt="left \[ edge"/);
+});
+
 test("Notion's current export: thousands of pages of one title find their folders at once", async () => {
   const { folderPages } = await import("../modules/import-export/zip-import");
   const count = 20000;
