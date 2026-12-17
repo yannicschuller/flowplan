@@ -937,9 +937,15 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
   useAbortableTask(load, { onError: (e) => reportError(e) });
   // The command's answer is the only copy of a new address: it is shown even
   // when the list's reload after it fails (that failure is reported on its own).
+  // The list from before the change is dropped, and so is every answer to a
+  // request sent before it: neither may show "no webhooks" or a revoked one.
   const command = async (body: WebhookCommand) => {
     const answer = await run(() => api<{ webhook?: ChatWebhookView; url?: string }>("/api/command", body));
-    if (answer) load().catch(reportError);
+    if (answer) {
+      lists.current.shown = ++lists.current.sent;
+      setWebhooks(null);
+      load().catch(reportError);
+    }
     return answer;
   };
   const create = async () => {

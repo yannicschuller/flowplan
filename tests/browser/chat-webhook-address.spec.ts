@@ -62,6 +62,8 @@ test("a webhook's new address shows even when the list's reload fails", async ({
   await expect(address).toHaveValue(/\/api\/chat\/webhooks\/\S+$/);
   const first = await address.inputValue();
   await expect.poll(() => refused).toBeGreaterThanOrEqual(1);
+  // The empty list from before is not kept beside the new address.
+  await expect(dialog.getByText("Noch keine Webhooks.")).toHaveCount(0);
 
   // Regenerate (from a list that loads once more): the new address shows,
   // the old one stops, the new one posts.
