@@ -6,9 +6,9 @@
 // contents follow one another in one list.
 import { useState, type ReactNode } from "react";
 import { Plus } from "@phosphor-icons/react";
-import { rootSpaces } from "@/modules/workspaces/subspace-tree";
+import { rootSpaces, spaceAncestors } from "@/modules/workspaces/subspace-tree";
 import { CollectionsNav } from "@/modules/search/ui/collections-nav";
-import { stackedSidebarTabs, type SidebarLayoutTab, type SidebarRow, type SidebarSection } from "@/modules/shared/sidebar-layout";
+import { shownLimit, stackedSidebarTabs, type SidebarLayoutTab, type SidebarRow, type SidebarSection } from "@/modules/shared/sidebar-layout";
 import { ChatNav, SidebarCalendar } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { sidebarPanelId, sidebarTabId } from "../sidebar-tabs";
@@ -83,7 +83,8 @@ function ChatBlock({ shell, section }: SectionProps) {
       onOpen={openChatPlace}
       onNewChannel={view.canCreate ? () => setNewChat("channel") : null}
       onNewDirect={() => setNewChat("direct")}
-      directLimit={section.limit}
+      // Show N; "All" (stored as the cap) lists every one, unset keeps the default.
+      directLimit={section.limit === undefined ? undefined : (shownLimit(section.limit) ?? Number.POSITIVE_INFINITY)}
     />
   );
 }
@@ -93,9 +94,32 @@ function SpacesBlock({ shell, section }: SectionProps) {
   const own = new Set(shell.sidebarTabState.visibleTabs.flatMap((tab) => tab.sections.flatMap((s) => (s.kind === "space" && s.spaceId ? [s.spaceId] : []))));
   return <SidebarSpaces shell={shell} exclude={own} limit={section.limit} />;
 }
-// One space as a section of its own.
+// One space as a section of its own; it shows the focused branch inside it
+// while no All spaces section does.
 function SpaceBlock({ shell, section }: SectionProps) {
-  return section.spaceId ? <SidebarSpaces shell={shell} only={section.spaceId} /> : null;
+  "use no memo";
+  const host = useBranchHost(shell);
+  return section.spaceId ? <SidebarSpaces shell={shell} only={section.spaceId} branch={host?.spaceId === section.spaceId && host.tab !== null} /> : null;
+}
+// Where the focused branch (#318) shows: in All spaces when a tab lists
+// them; else in the section of the branch's space; else at the top of the
+// tab that shows (the first of the stacked list) – never nowhere, so its
+// way back stays reachable.
+function useBranchHost(shell: ShellModel): { tab: string | null; spaceId?: string; inSpaces?: true } | null {
+  "use no memo";
+  const { core, sidebarTabState, treeBranchState } = shell;
+  const { boot } = core;
+  const { branchPage } = treeBranchState;
+  const { sidebarTab, tabsActive, visibleTabs } = sidebarTabState;
+  if (!branchPage) return null;
+  const spacesTab = spacesTabOf(visibleTabs);
+  if (spacesTab) return { tab: spacesTab, inSpaces: true };
+  const space = boot.spaces.find((s) => s.id === branchPage.space_id);
+  const root = space ? (spaceAncestors(boot.spaces, space).at(-1) ?? space) : undefined;
+  const owner = root && rootSpaces(boot.spaces).some((s) => s.id === root.id) ? visibleTabs.find((tab) => tab.sections.some((s) => s.kind === "space" && s.spaceId === root.id)) : undefined;
+  if (owner && root) return { tab: owner.id, spaceId: root.id };
+  const shown = tabsActive ? visibleTabs.find((tab) => tab.id === sidebarTab) : stackedSidebarTabs(visibleTabs)[0];
+  return { tab: (shown ?? visibleTabs[0])?.id ?? null };
 }
 // The sections this version draws, by kind; other kinds (later versions)
 // stay in the layout and are not shown.
@@ -170,7 +194,7 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
             ? t("Alle Bereiche", "All spaces")
             : (boot.spaces.find((space) => space.id === section.spaceId)?.name ?? "");
   const editable: EditableRow[] = listed.map((section) => ({ id: section.id, kind: section.kind, label: labelOf(section), limit: section.limit }));
-  const { listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "sections", rows: editable, shown: shownRow });
+  const { editable: editableTab, listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "sections", rows: editable, shown: shownRow });
   return (
     <>
       <div {...listProps} className="sidebar-sections" aria-label={t("Abschnitte", "Sections")} role="group">
@@ -185,9 +209,11 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
         {tools}
       </div>
       {rowMenu}
+      {editableTab && (
       <AddRowButton label={t("Abschnitt hinzufügen", "Add section")} onClick={() => setAdding(true)}>
         <Plus size={15} aria-hidden />
       </AddRowButton>
+      )}
       {adding && <SidebarAddDialog shell={shell} tab={tab} list="sections" onClose={() => setAdding(false)} />}
     </>
   );
@@ -202,6 +228,8 @@ function TabContent({ shell, tab, spaces, calendar }: { shell: ShellModel; tab: 
   const { setMobile } = frames;
   const { featureShown } = prefs;
   const { meetingsShown, sidebarTab } = sidebarTabState;
+  const host = useBranchHost(shell);
+  const branchHere = !!host && host.tab === tab.id && !host.inSpaces && !host.spaceId && !!shell.treeBranchState.branchPage;
   return (
     <>
       {tab.kind === "meetings" && calendar && (
@@ -219,6 +247,7 @@ function TabContent({ shell, tab, spaces, calendar }: { shell: ShellModel; tab: 
       )}
       <SidebarShortcuts shell={shell} tab={tab} divider={tab.sections.length > 0} />
       {spaces && <SidebarPagesFilter shell={shell} />}
+      {branchHere && shell.treeBranchState.branchPage && shell.spaceTree.treeBranchView(shell.treeBranchState.branchPage)}
       <SidebarSections shell={shell} tab={tab} spaces={spaces} />
     </>
   );

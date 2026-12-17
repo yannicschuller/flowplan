@@ -21,10 +21,12 @@ import {
   LIMITED_SECTIONS,
   SECTION_LIMITS,
   SIDEBAR_LAYOUT_MAX,
+  isStoredSidebarTab,
   moveRowOp,
   moveRowToTabOp,
   removeRowOp,
   setLimitOp,
+  shownLimit,
   type SidebarLayoutTab,
   type SidebarRow,
   type SidebarRowList,
@@ -54,13 +56,12 @@ function rowElementOf(list: HTMLElement | null, target: EventTarget | null): HTM
   return row && list && row.parentElement === list ? row : null;
 }
 // A section's tools sit at its heading; a shortcut's over the whole row.
-function spotOf(row: HTMLElement): Spot {
-  const heading = row.querySelector<HTMLElement>(".nav-section-title");
-  return {
-    id: row.dataset.rowId ?? "",
-    top: row.offsetTop + (heading?.offsetTop ?? 0),
-    height: (heading ?? row).offsetHeight,
-  };
+function spotOf(list: HTMLElement | null, row: HTMLElement): Spot {
+  // Measured against the list the tools are placed in (offsetTop would add
+  // the row's and its heading's offsets, both from the same list).
+  const target = row.querySelector<HTMLElement>(".nav-section-title") ?? row;
+  const box = target.getBoundingClientRect();
+  return { id: row.dataset.rowId ?? "", top: box.top - (list?.getBoundingClientRect().top ?? 0) + (list?.scrollTop ?? 0), height: box.height };
 }
 // Where a section takes keys and the right click: its heading (its entries
 // have menus and keys of their own).
@@ -80,7 +81,10 @@ export function useRowEditing({
   shown: (row: SidebarRow) => boolean;
 }) {
   "use no memo";
-  const { editLayout } = shell.sidebarTabState;
+  const { editLayout, layout } = shell.sidebarTabState;
+  // The Home put in when none of the layout's tabs shows is read-only: its
+  // rows' ids are the default's, which a hidden tab may hold too.
+  const editable = isStoredSidebarTab(layout, tab);
   const listRef = useRef<HTMLElement | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null);
@@ -92,12 +96,12 @@ export function useRowEditing({
   // While a row is dragged its tools stay put: the pointer over another
   // row would else bring that row's tools under it.
   const dragging = useRef(false);
-  const move = (id: string, step: -1 | 1) => editLayout(moveRowOp(id, step, shown));
+  const move = (id: string, step: -1 | 1) => editLayout(moveRowOp(tab.id, id, step, shown));
   const openMenu = (row: HTMLElement, at?: { x: number; y: number }) => {
     const id = row.dataset.rowId;
     if (!id) return;
     const r = (row.querySelector<HTMLElement>(".nav-section-title") ?? row).getBoundingClientRect();
-    setSpot(spotOf(row));
+    setSpot(spotOf(listRef.current, row));
     setMenu({
       id,
       x: at?.x ?? r.right - 8,
@@ -113,14 +117,14 @@ export function useRowEditing({
     onPointerOver: (e: React.PointerEvent) => {
       if (e.pointerType === "touch" || menu || dragging.current) return;
       const row = rowElementOf(listRef.current, e.target);
-      if (row && row.dataset.rowId !== spot?.id) setSpot(spotOf(row));
+      if (row && row.dataset.rowId !== spot?.id) setSpot(spotOf(listRef.current, row));
     },
     onPointerLeave: (e: React.PointerEvent) => {
       if (e.pointerType !== "touch" && !menu && !dragging.current) setSpot(null);
     },
     onFocus: (e: React.FocusEvent) => {
       const row = rowElementOf(listRef.current, e.target);
-      if (row && inHeading(list, e.target) && row.dataset.rowId !== spot?.id) setSpot(spotOf(row));
+      if (row && inHeading(list, e.target) && row.dataset.rowId !== spot?.id) setSpot(spotOf(listRef.current, row));
     },
     onKeyDown: (e: React.KeyboardEvent) => {
       const row = rowElementOf(listRef.current, e.target);
@@ -153,7 +157,7 @@ export function useRowEditing({
         timer: window.setTimeout(() => {
           press.current = null;
           pressed.current = true;
-          setSpot(spotOf(row));
+          setSpot(spotOf(listRef.current, row));
         }, LONG_PRESS_MS * 2),
       };
     },
@@ -195,7 +199,7 @@ export function useRowEditing({
         const target = dropRef.current;
         dropRef.current = null;
         setDrop(null);
-        if (target) editLayout(moveRowOp(id, { to: target.id }, shown));
+        if (target) editLayout(moveRowOp(tab.id, id, { to: target.id }, shown));
       },
       onCancel: () => {
         dragging.current = false;
@@ -219,7 +223,7 @@ export function useRowEditing({
       }}
       onRemove={() => {
         setSpot(null);
-        editLayout(removeRowOp(current.id));
+        editLayout(removeRowOp(tab.id, current.id));
       }}
     />
   );
@@ -253,7 +257,9 @@ export function useRowEditing({
     "data-row-active": spot?.id === id ? "" : undefined,
     "data-row-drop": drop?.id === id ? (drop.after ? "after" : "before") : undefined,
   });
-  return { listProps, rowProps, tools, rowMenu };
+  if (!editable)
+    return { editable, listProps: { ref: listProps.ref, "data-row-list": list }, rowProps: (id: string) => ({ "data-row-id": id }), tools: null, rowMenu: null };
+  return { editable, listProps, rowProps, tools, rowMenu };
 }
 
 function RowTools({
@@ -313,6 +319,14 @@ function RowTools({
 // "All" of a section: no limit – the chat's direct messages have one of
 // their own by default (8), so there "All" is the cap.
 const allOf = (kind: string) => (kind === "chat" ? SIDEBAR_LAYOUT_MAX.limit : undefined);
+// The chat's direct conversations listed without a Show N of their own
+// (DIRECT_SHOWN of modules/chat/ui/chat-nav.tsx).
+export const DIRECT_DEFAULT = 8;
+// What Show N stands at.
+const limitLabel = (row: EditableRow, all: string) => {
+  const limit = shownLimit(row.limit, row.kind === "chat" ? DIRECT_DEFAULT : undefined);
+  return limit === undefined ? all : String(limit);
+};
 
 function RowMenu({
   shell,
@@ -344,7 +358,7 @@ function RowMenu({
   const others = visibleTabs.filter((other) => other.id !== tab.id);
   const limited = list === "sections" && LIMITED_SECTIONS.includes(row.kind);
   const all = allOf(row.kind);
-  const shownLimit = row.limit === undefined ? (row.kind === "chat" ? "8" : t("Alle", "All")) : row.limit >= SIDEBAR_LAYOUT_MAX.limit ? t("Alle", "All") : String(row.limit);
+  const current = limitLabel(row, t("Alle", "All"));
   return (
     <Dropdown.Root open modal={false} onOpenChange={(open) => !open && onClose()}>
       <Dropdown.Trigger asChild>
@@ -357,7 +371,7 @@ function RowMenu({
               <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
                 <ListNumbers />
                 {t("Anzeigen", "Show")}
-                <span className="dropdown-hint sidebar-row-menu-value">{shownLimit}</span>
+                <span className="dropdown-hint sidebar-row-menu-value">{current}</span>
                 <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
               </Dropdown.SubTrigger>
               <Dropdown.Portal>
@@ -366,7 +380,7 @@ function RowMenu({
                     const value = n === 0 ? undefined : n;
                     const chosen = value === row.limit;
                     return (
-                      <Dropdown.Item key={n} className="dropdown-item" aria-checked={chosen} role="menuitemradio" onSelect={() => editLayout(setLimitOp(row.id, value))}>
+                      <Dropdown.Item key={n} className="dropdown-item" aria-checked={chosen} role="menuitemradio" onSelect={() => editLayout(setLimitOp(tab.id, row.id, value))}>
                         <span className="sidebar-row-menu-check" aria-hidden>
                           {chosen ? "✓" : ""}
                         </span>
@@ -396,7 +410,7 @@ function RowMenu({
               <Dropdown.Portal>
                 <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                   {others.map((other) => (
-                    <Dropdown.Item key={other.id} className="dropdown-item" onSelect={() => editLayout(moveRowToTabOp(row.id, other.id))}>
+                    <Dropdown.Item key={other.id} className="dropdown-item" onSelect={() => editLayout(moveRowToTabOp(tab.id, row.id, other.id))}>
                       {tabName(other)}
                     </Dropdown.Item>
                   ))}
@@ -411,7 +425,7 @@ function RowMenu({
             </Dropdown.Item>
           )}
           <Dropdown.Separator className="dropdown-separator" />
-          <Dropdown.Item className="dropdown-item danger" onSelect={() => editLayout(removeRowOp(row.id))}>
+          <Dropdown.Item className="dropdown-item danger" onSelect={() => editLayout(removeRowOp(tab.id, row.id))}>
             <X />
             {t("Aus der Seitenleiste entfernen", "Remove from sidebar")}
           </Dropdown.Item>

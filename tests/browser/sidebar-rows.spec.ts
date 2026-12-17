@@ -153,3 +153,136 @@ test("sections: Show N, moved to the Meetings tab, added again; kept after a rel
   await spaces.locator(".nav-section-title").first().click({ button: "right" });
   await expect(page.getByRole("menu", { name: "Alle Bereiche: Menü" }).getByRole("menuitem", { name: /Anzeigen/ })).toContainText("3");
 });
+
+const saveLayout = async (page: Page, sidebarLayout: z.infer<typeof layoutSchema>) =>
+  command(page, { action: "profile.sidebarLayout", sidebarLayout, base: await layoutNow(page) });
+// The calendar and meetings off: the Meetings tab does not show.
+async function withoutCalendar(page: Page, workspaceId: string) {
+  await command(page, { action: "workspace.modules", workspaceId, turnOff: ["calendar", "scheduling"] });
+  const back = restore;
+  restore = async () => {
+    await command(page, { action: "workspace.modules", workspaceId, turnOn: ["calendar"] });
+    await back?.();
+  };
+}
+
+test("the Home put in when only a hidden Meetings tab is left is read-only", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop sidebar.");
+  const boot = await setUp(page);
+  await withoutCalendar(page, boot.workspace.id);
+  const layout = await layoutNow(page);
+  const meetings = layout.tabs.find((tab) => tab.kind === "meetings")!;
+  await saveLayout(page, { ...layout, tabs: [{ ...meetings, sections: [{ id: "sec-collections", kind: "collections" }] }] });
+  await page.goto("/#home");
+  const sidebar = page.locator("aside.sidebar");
+  const collections = sidebar.locator('[data-section-kind="collections"]');
+  await expect(collections).toBeVisible({ timeout: 30_000 });
+  await collections.locator(".nav-section-title").hover();
+  await expect(sidebar.locator("[data-row-tools]")).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "Abschnitt hinzufügen" })).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "Verknüpfung hinzufügen" })).toHaveCount(0);
+  await collections.locator(".nav-section-title").click({ button: "right" });
+  await expect(page.getByRole("menu", { name: "Sammlungen: Menü" })).toHaveCount(0);
+  expect((await layoutNow(page)).tabs[0].sections).toEqual([{ id: "sec-collections", kind: "collections" }]);
+});
+
+test("a section kept in the hidden Meetings tab is offered on Home and brought over with its settings", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop sidebar.");
+  const boot = await setUp(page);
+  await withoutCalendar(page, boot.workspace.id);
+  const layout = await layoutNow(page);
+  const tabs = layout.tabs.map((tab) =>
+    tab.kind === "home"
+      ? { ...tab, sections: tab.sections.filter((row) => row.kind !== "collections") }
+      : tab.kind === "meetings"
+        ? { ...tab, sections: [{ id: "sec-collections", kind: "collections", limit: 5 }] }
+        : tab,
+  );
+  await saveLayout(page, { ...layout, tabs });
+  await page.goto("/#home");
+  const sidebar = page.locator("aside.sidebar");
+  await expect(sidebar.locator('[data-section-kind="spaces"]')).toBeVisible({ timeout: 30_000 });
+  await expect(sidebar.locator('[data-section-kind="collections"]')).toHaveCount(0);
+  await sidebar.getByRole("button", { name: "Abschnitt hinzufügen" }).click();
+  await page.getByRole("dialog", { name: "Abschnitt hinzufügen" }).locator('[data-add-choice="collections"]').click();
+  await expect(sidebar.locator('[data-section-kind="collections"]')).toBeVisible();
+  await expect
+    .poll(async () => (await layoutNow(page)).tabs.map((tab) => tab.sections.filter((row) => row.kind === "collections")))
+    .toEqual([[{ id: "sec-collections", kind: "collections", limit: 5 }], []]);
+});
+
+test("a section's tools sit on its heading, with sections above it", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop sidebar.");
+  const boot = await setUp(page);
+  const pageMade = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Lieblingsseite", kind: "document" });
+  await command(page, { action: "favorite", pageId: pageMade.id, value: true });
+  await page.goto("/#home");
+  const sidebar = page.locator("aside.sidebar");
+  // Favourites and collections above the spaces.
+  await expect(sidebar.locator('[data-section-kind="favorites"]')).toBeVisible({ timeout: 30_000 });
+  const heading = sidebar.locator('[data-section-kind="spaces"] .nav-section-title').first();
+  await heading.hover();
+  const settings = sidebar.getByRole("button", { name: "Einstellungen für Alle Bereiche" });
+  await expect(settings).toBeVisible();
+  const h = (await heading.boundingBox())!;
+  const b = (await settings.boundingBox())!;
+  expect(b.y).toBeGreaterThanOrEqual(h.y - 1);
+  expect(b.y + b.height).toBeLessThanOrEqual(h.y + h.height + 1);
+  await sidebar.locator('[data-section-kind="collections"] .nav-section-title').hover();
+  const c = (await sidebar.locator('[data-section-kind="collections"] .nav-section-title').boundingBox())!;
+  const s = (await sidebar.getByRole("button", { name: "Einstellungen für Sammlungen" }).boundingBox())!;
+  expect(s.y).toBeGreaterThanOrEqual(c.y - 1);
+  expect(s.y + s.height).toBeLessThanOrEqual(c.y + c.height + 1);
+});
+
+test("a new Show N applies after \"N more\"", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop sidebar.");
+  const boot = await setUp(page);
+  for (let i = 0; i < 5; i++) await command(page, { action: "space.create", workspaceId: boot.workspace.id, name: `Bereich ${i}` });
+  await page.goto("/#home");
+  const sidebar = page.locator("aside.sidebar");
+  const spaces = sidebar.locator('[data-section-kind="spaces"]');
+  const names = spaces.locator(".space-name");
+  await expect(names).toHaveCount(6, { timeout: 30_000 });
+  const show = async (n: string) => {
+    await spaces.locator(".nav-section-title").first().click({ button: "right" });
+    await page.getByRole("menu", { name: "Alle Bereiche: Menü" }).getByRole("menuitem", { name: /Anzeigen/ }).click();
+    await page.getByRole("menuitemradio", { name: n }).click();
+  };
+  await show("3");
+  await expect(names).toHaveCount(3);
+  await spaces.getByRole("button", { name: "3 weitere" }).click();
+  await expect(names).toHaveCount(6);
+  await show("5");
+  await expect(names).toHaveCount(5);
+  await expect(spaces.getByRole("button", { name: "1 weitere" })).toBeVisible();
+});
+
+test("a branch focused in a space's own section shows there, with its way back, also after a reload", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop sidebar.");
+  const boot = await setUp(page);
+  const space = boot.spaces[0];
+  const title = `Zweig ${Date.now().toString(36)}`;
+  const made = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: space.id, title, kind: "document" });
+  await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: space.id, title: `${title} Kind`, kind: "document", parentId: made.id });
+  const layout = await layoutNow(page);
+  await saveLayout(page, {
+    ...layout,
+    tabs: layout.tabs.map((tab) => (tab.kind === "home" ? { ...tab, sections: [...tab.sections.filter((row) => row.kind !== "spaces"), { id: "own-space", kind: "space", spaceId: space.id }] } : tab)),
+  });
+  await page.goto(`/#page=${made.id}`);
+  const sidebar = page.locator("aside.sidebar");
+  const own = sidebar.locator('[data-section-kind="space"]');
+  await own.locator(`.page-nav[data-page-id="${made.id}"]`).click({ button: "right", timeout: 30_000 });
+  await page.getByRole("menu", { name: `Aktionen für ${title}` }).getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
+  const tree = sidebar.getByRole("tree", { name: `Seiten unter ${title}` });
+  await expect(tree).toBeVisible();
+  await expect(own.getByRole("tree", { name: `Seiten unter ${title}` })).toBeVisible();
+  await page.reload();
+  await expect(tree).toBeVisible({ timeout: 30_000 });
+  const end = sidebar.getByRole("button", { name: "Fokus beenden – ganzen Seitenbaum zeigen" });
+  await expect(end).toBeVisible();
+  await end.click();
+  await expect(tree).toHaveCount(0);
+  await expect(own.locator(`.page-nav[data-page-id="${made.id}"]`)).toBeVisible();
+});

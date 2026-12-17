@@ -152,7 +152,7 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
     const action = actionOf(shortcut);
     return { id: shortcut.id, kind: shortcut.kind, label: action ? rows[action].label : (pageOf(shortcut)?.title ?? "") };
   });
-  const { listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "shortcuts", rows: editable, shown: shownRow });
+  const { editable: editableTab, listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "shortcuts", rows: editable, shown: shownRow });
   return (
     <>
     {shown.length > 0 && (
@@ -211,9 +211,11 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
     </nav>
     )}
     {rowMenu}
+    {editableTab && (
     <AddRowButton label={t("Verknüpfung hinzufügen", "Add shortcut")} onClick={() => setAdding(true)}>
       <Plus size={15} aria-hidden />
     </AddRowButton>
+    )}
     {adding && <SidebarAddDialog shell={shell} tab={tab} list="shortcuts" rows={rows} onClose={() => setAdding(false)} />}
     {divider && <div className="sidebar-divider" role="separator" />}
     </>

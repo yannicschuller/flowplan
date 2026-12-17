@@ -33,6 +33,9 @@ import {
   removeRowOp,
   setLimitOp,
   sidebarLayoutProblem,
+  isStoredSidebarTab,
+  shownLimit,
+  sidebarRowTwin,
   type SidebarLayout,
   type SidebarLayoutOp,
 } from "../modules/shared/sidebar-layout";
@@ -947,66 +950,66 @@ test("row changes keep what they do not know: unknown neighbours, fields and kin
       base.tabs[1],
     ],
   });
-  const moved = moveRowOp("sc-home", -1).apply(layout);
+  const moved = moveRowOp("home", "sc-home", -1).apply(layout);
   assert.deepEqual(rowIds(moved, "home", "shortcuts").slice(0, 2), ["sc-home", "future"]);
   assert.deepEqual(home(moved).shortcuts[1], { id: "future", kind: "widget", size: 3 });
-  const removed = removeRowOp("sec-chat").apply(layout);
+  const removed = removeRowOp("home", "sec-chat").apply(layout);
   assert.deepEqual(home(removed).sections.at(-1), { id: "later", kind: "recents", tint: "blue" });
-  const limited = setLimitOp("sec-spaces", 5).apply(layout);
+  const limited = setLimitOp("home", "sec-spaces", 5).apply(layout);
   assert.equal(home(limited).sections.find((row) => row.id === "sec-spaces")?.limit, 5);
   assert.deepEqual(home(limited).sections.at(-1), { id: "later", kind: "recents", tint: "blue" });
 });
 
 test("moving a row: up and down among the shown rows, onto another, nothing past the ends or when gone", () => {
   const layout = defaultSidebarLayout();
-  assert.deepEqual(rowIds(moveRowOp("sc-inbox", -1).apply(layout), "home", "shortcuts").slice(0, 3), ["sc-home", "sc-inbox", "sc-meetings"]);
-  assert.deepEqual(rowIds(moveRowOp("sec-favorites", 1).apply(layout), "home", "sections"), ["sec-collections", "sec-favorites", "sec-chat", "sec-spaces"]);
+  assert.deepEqual(rowIds(moveRowOp("home", "sc-inbox", -1).apply(layout), "home", "shortcuts").slice(0, 3), ["sc-home", "sc-inbox", "sc-meetings"]);
+  assert.deepEqual(rowIds(moveRowOp("home", "sec-favorites", 1).apply(layout), "home", "sections"), ["sec-collections", "sec-favorites", "sec-chat", "sec-spaces"]);
   // The chat is not shown: Move down from Collections passes it.
   const shown = (row: { kind: string }) => row.kind !== "chat";
-  assert.deepEqual(rowIds(moveRowOp("sec-collections", 1, shown).apply(layout), "home", "sections"), ["sec-favorites", "sec-chat", "sec-spaces", "sec-collections"]);
+  assert.deepEqual(rowIds(moveRowOp("home", "sec-collections", 1, shown).apply(layout), "home", "sections"), ["sec-favorites", "sec-chat", "sec-spaces", "sec-collections"]);
   // A drop: after the target moving down, before it moving up.
-  assert.deepEqual(rowIds(moveRowOp("sec-favorites", { to: "sec-chat" }).apply(layout), "home", "sections"), ["sec-collections", "sec-chat", "sec-favorites", "sec-spaces"]);
-  assert.deepEqual(rowIds(moveRowOp("sec-spaces", { to: "sec-collections" }).apply(layout), "home", "sections"), ["sec-favorites", "sec-spaces", "sec-collections", "sec-chat"]);
-  assert.equal(moveRowOp("sc-home", -1).apply(layout), layout);
-  assert.equal(moveRowOp("sec-spaces", 1).apply(layout), layout);
-  assert.equal(moveRowOp("gone", 1).apply(layout), layout);
-  assert.equal(moveRowOp("sec-chat", { to: "sc-home" }).apply(layout), layout, "not into the other list");
+  assert.deepEqual(rowIds(moveRowOp("home", "sec-favorites", { to: "sec-chat" }).apply(layout), "home", "sections"), ["sec-collections", "sec-chat", "sec-favorites", "sec-spaces"]);
+  assert.deepEqual(rowIds(moveRowOp("home", "sec-spaces", { to: "sec-collections" }).apply(layout), "home", "sections"), ["sec-favorites", "sec-spaces", "sec-collections", "sec-chat"]);
+  assert.equal(moveRowOp("home", "sc-home", -1).apply(layout), layout);
+  assert.equal(moveRowOp("home", "sec-spaces", 1).apply(layout), layout);
+  assert.equal(moveRowOp("home", "gone", 1).apply(layout), layout);
+  assert.equal(moveRowOp("home", "sec-chat", { to: "sc-home" }).apply(layout), layout, "not into the other list");
 });
 
 test("row changes made again on a newer layout: the neighbour shown there, nothing when the row is gone", () => {
   const layout = defaultSidebarLayout();
   // Elsewhere the collections were removed, then this device moves the chat up.
-  const newer = removeRowOp("sec-collections").apply(layout);
-  assert.deepEqual(rowIds(moveRowOp("sec-chat", -1).apply(newer), "home", "sections"), ["sec-chat", "sec-favorites", "sec-spaces"]);
+  const newer = removeRowOp("home", "sec-collections").apply(layout);
+  assert.deepEqual(rowIds(moveRowOp("home", "sec-chat", -1).apply(newer), "home", "sections"), ["sec-chat", "sec-favorites", "sec-spaces"]);
   // Elsewhere the chat was removed: moving, limiting or moving it to a tab changes nothing.
-  const without = removeRowOp("sec-chat").apply(layout);
-  for (const op of [moveRowOp("sec-chat", -1), setLimitOp("sec-chat", 3), moveRowToTabOp("sec-chat", "meetings"), removeRowOp("sec-chat")])
+  const without = removeRowOp("home", "sec-chat").apply(layout);
+  for (const op of [moveRowOp("home", "sec-chat", -1), setLimitOp("home", "sec-chat", 3), moveRowToTabOp("home", "sec-chat", "meetings"), removeRowOp("home", "sec-chat")])
     assert.equal(op.apply(without), without, op.name);
   // The target tab was removed elsewhere: the row stays where it is.
   const oneTab = withTabs(layout, [layout.tabs[0]]);
-  assert.equal(moveRowToTabOp("sec-chat", "meetings").apply(oneTab), oneTab);
+  assert.equal(moveRowToTabOp("home", "sec-chat", "meetings").apply(oneTab), oneTab);
 });
 
 test("moving a row to another tab: to the end of the same list there", () => {
   const layout = defaultSidebarLayout();
-  const moved = moveRowToTabOp("sec-collections", "meetings").apply(layout);
+  const moved = moveRowToTabOp("home", "sec-collections", "meetings").apply(layout);
   assert.deepEqual(rowIds(moved, "home", "sections"), ["sec-favorites", "sec-chat", "sec-spaces"]);
   assert.deepEqual(moved.tabs[1].sections, [{ id: "sec-collections", kind: "collections" }]);
-  assert.deepEqual(rowIds(moveRowToTabOp("sc-tasks", "meetings").apply(moved), "meetings", "shortcuts"), ["sc-tasks"]);
-  assert.equal(moveRowToTabOp("sec-chat", "home").apply(layout), layout, "its own tab: nothing");
+  assert.deepEqual(rowIds(moveRowToTabOp("home", "sc-tasks", "meetings").apply(moved), "meetings", "shortcuts"), ["sc-tasks"]);
+  assert.equal(moveRowToTabOp("home", "sec-chat", "home").apply(layout), layout, "its own tab: nothing");
   // With rows the Meetings tab is listed in the stacked sidebar too.
   assert.deepEqual(stackedSidebarTabs(visibleSidebarTabs(moved, { calendar: true })).map((tab) => tab.id), ["home", "meetings"]);
 });
 
 test("Show N: set and cleared on sections only", () => {
   const layout = defaultSidebarLayout();
-  const five = setLimitOp("sec-favorites", 5).apply(layout);
+  const five = setLimitOp("home", "sec-favorites", 5).apply(layout);
   assert.equal(home(five).sections[0].limit, 5);
   assert.ok(sidebarLayoutSchema.safeParse(five).success);
-  const all = setLimitOp("sec-favorites", undefined).apply(five);
+  const all = setLimitOp("home", "sec-favorites", undefined).apply(five);
   assert.equal("limit" in home(all).sections[0], false);
   assert.ok(sameSidebarLayout(all, layout));
-  assert.equal(setLimitOp("sc-home", 3).apply(layout), layout, "a shortcut has no limit");
+  assert.equal(setLimitOp("home", "sc-home", 3).apply(layout), layout, "a shortcut has no limit");
 });
 
 test("caps: a change that would break one is refused before it shows or is sent, the queue goes on", async () => {
@@ -1023,17 +1026,73 @@ test("caps: a change that would break one is refused before it shows or is sent,
   assert.equal(s.state.saves, 0, "not sent");
   assert.equal(store.pendingCount(), 0);
   // Moving one there from Home is refused too; Home keeps it.
-  await assert.rejects(store.edit(moveRowToTabOp("sc-home", "meetings"), s.transport), SidebarLayoutRefusedError);
+  await assert.rejects(store.edit(moveRowToTabOp("home", "sc-home", "meetings"), s.transport), SidebarLayoutRefusedError);
   assert.ok(findSidebarRow(store.layout(), "sc-home")?.tab.id === "home");
   // The next change goes through.
-  await store.edit(removeRowOp("sc-inbox"), s.transport);
+  await store.edit(removeRowOp("home", "sc-inbox"), s.transport);
   assert.equal(findSidebarRow(s.state.layout, "sc-inbox"), null);
   assert.equal(s.state.layout.tabs[1].shortcuts.length, SIDEBAR_LAYOUT_MAX.rows);
   // Too large: page shortcuts with long ids, up to just below the byte cap.
   const big = defaultSidebarLayout();
-  const longPage = (i: number) => ({ id: `p${i}`.padEnd(24, "x"), kind: "page", pageId: "y".repeat(64), workspaceId: "w".repeat(64), note: "n".repeat(60) });
+  const longPage = (i: number) => ({ id: `p${i}`.padEnd(24, "x"), kind: "page", pageId: `${i}`.padEnd(64, "y"), workspaceId: "w".repeat(64), note: "n".repeat(60) });
   for (let i = 0; sidebarLayoutProblem({ ...big, tabs: [big.tabs[0], { ...big.tabs[1], shortcuts: [...big.tabs[1].shortcuts, longPage(i)] }] }) === null; i++)
     big.tabs[1].shortcuts.push(longPage(i));
   assert.equal(sidebarLayoutProblem(big), null);
   assert.equal(sidebarLayoutProblem(addRowOp("meetings", "shortcuts", longPage(99)).apply(big)), "bytes");
+});
+
+test("the Home put in when no tab shows is not the layout's own; a row change names its tab and leaves a hidden tab's row of the same id", () => {
+  const base = defaultSidebarLayout();
+  // Collections moved to Meetings, then Home removed: only Meetings is left.
+  const meetingsOnly = withTabs(base, [{ ...base.tabs[1], sections: [{ id: "sec-collections", kind: "collections" }] }]);
+  const shown = visibleSidebarTabs(meetingsOnly, { calendar: false });
+  assert.deepEqual(shown.map((tab) => tab.id), ["home"]);
+  assert.equal(isStoredSidebarTab(meetingsOnly, shown[0]), false, "the put-in Home is read-only");
+  assert.equal(isStoredSidebarTab(base, visibleSidebarTabs(base, { calendar: false })[0]), true);
+  // The put-in Home shows sec-collections too: its changes reach nothing.
+  for (const op of [removeRowOp("home", "sec-collections"), moveRowOp("home", "sec-collections", 1), setLimitOp("home", "sec-collections", 3), moveRowToTabOp("home", "sec-collections", "meetings")])
+    assert.equal(op.apply(meetingsOnly), meetingsOnly, op.name);
+  assert.deepEqual(removeRowOp("meetings", "sec-collections").apply(meetingsOnly).tabs[0].sections, []);
+});
+
+test("adding what is there already does nothing, also when made again after a 409", async () => {
+  const layout = removeRowOp("home", "sec-collections").apply(defaultSidebarLayout());
+  // Two devices add Collections on the same layout.
+  const s = server(layout);
+  const first = createSidebarLayoutStore({ wait: async () => {} });
+  const second = createSidebarLayoutStore({ wait: async () => {} });
+  first.fromServer(layout);
+  second.fromServer(layout);
+  await first.edit(addRowOp("home", "sections", newSection("collections")), s.transport);
+  await second.edit(addRowOp("meetings", "sections", newSection("collections")), s.transport);
+  assert.equal(s.state.layout.tabs.flatMap((tab) => tab.sections).filter((row) => row.kind === "collections").length, 1);
+  // A space once in the layout, a place or a page once in a tab.
+  const space = addRowOp("home", "sections", newSection("space", "s1")).apply(layout);
+  assert.equal(addRowOp("meetings", "sections", newSection("space", "s1")).apply(space), space);
+  assert.notEqual(addRowOp("meetings", "sections", newSection("space", "s2")).apply(space), space);
+  assert.equal(addRowOp("home", "shortcuts", newActionShortcut("inbox")).apply(layout), layout);
+  assert.notEqual(addRowOp("meetings", "shortcuts", newActionShortcut("inbox")).apply(layout), layout);
+  const page = addRowOp("home", "shortcuts", newPageShortcut("p1", "w1")).apply(layout);
+  assert.equal(addRowOp("home", "shortcuts", newPageShortcut("p1", "w1")).apply(page), page);
+  // Unknown kinds are not held to this.
+  const later = addRowOp("home", "sections", { id: "r1", kind: "recents" }).apply(layout);
+  assert.notEqual(addRowOp("home", "sections", { id: "r2", kind: "recents" }).apply(later), later);
+});
+
+test("a section kept in a hidden tab is found and brought over with its id and settings", () => {
+  const base = defaultSidebarLayout();
+  const moved = setLimitOp("meetings", "sec-collections", 5).apply(moveRowToTabOp("home", "sec-collections", "meetings").apply(base));
+  const twin = sidebarRowTwin(moved, "home", "sections", newSection("collections"));
+  assert.equal(twin?.tab.id, "meetings");
+  assert.equal(twin?.row.id, "sec-collections");
+  const back = moveRowToTabOp("meetings", "sec-collections", "home").apply(moved);
+  assert.deepEqual(back.tabs[0].sections.at(-1), { id: "sec-collections", kind: "collections", limit: 5 });
+  assert.deepEqual(back.tabs[1].sections, []);
+});
+
+test("Show N as drawn: unset is all or the default, the chat's All (the cap) lists every one", () => {
+  assert.equal(shownLimit(undefined), undefined);
+  assert.equal(shownLimit(undefined, 8), 8);
+  assert.equal(shownLimit(5, 8), 5);
+  assert.equal(shownLimit(SIDEBAR_LAYOUT_MAX.limit, 8), undefined);
 });

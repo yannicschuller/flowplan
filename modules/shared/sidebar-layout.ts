@@ -439,34 +439,36 @@ export const moveTabOp = (
 });
 
 // Rows (P2): shortcuts and sections, each list of a tab on its own. Every
-// change names rows by id and does nothing when its row (or tab) is gone,
-// so made again on a newer layout it never touches anything else; rows
-// it does not know (a later version's) keep their places and fields.
+// change names its rows by id and the tab it saw them in, and does nothing
+// when the row is no longer there (gone, or moved to another tab meanwhile),
+// so made again on a newer layout it never touches anything else; rows it
+// does not know (a later version's) keep their places and fields.
 export type SidebarRowList = "shortcuts" | "sections";
 export type SidebarRow = SidebarShortcut | SidebarSection;
-// Where a row is: its tab, its list and its place there.
-export function findSidebarRow(layout: SidebarLayout, rowId: string): { tab: SidebarLayoutTab; list: SidebarRowList; index: number } | null {
-  for (const tab of layout.tabs)
+// Where a row is: its tab, its list and its place there. With `tabId`
+// only in that tab.
+export function findSidebarRow(layout: SidebarLayout, rowId: string, tabId?: string): { tab: SidebarLayoutTab; list: SidebarRowList; index: number } | null {
+  for (const tab of layout.tabs) {
+    if (tabId !== undefined && tab.id !== tabId) continue;
     for (const list of ["shortcuts", "sections"] as const) {
       const index = tab[list].findIndex((row) => row.id === rowId);
       if (index >= 0) return { tab, list, index };
     }
+  }
   return null;
 }
+// Whether a shown tab is one of the layout's own – the Home put in when no
+// tab of the layout shows (visibleSidebarTabs) is not, and its rows are not
+// edited (they would change a hidden tab's rows of the same id).
+export const isStoredSidebarTab = (layout: SidebarLayout, tab: SidebarLayoutTab) => layout.tabs.some((own) => own.id === tab.id && own.kind === tab.kind);
 const withTab = (layout: SidebarLayout, tabId: string, change: (tab: SidebarLayoutTab) => SidebarLayoutTab): SidebarLayout => ({
   ...layout,
   tabs: layout.tabs.map((tab) => (tab.id === tabId ? change(tab) : tab)),
 });
 const withRows = (tab: SidebarLayoutTab, list: SidebarRowList, rows: SidebarRow[]): SidebarLayoutTab =>
   list === "shortcuts"
-    ? {
-        ...tab,
-        shortcuts: rows.flatMap((row) => shortcutSchema.safeParse(row).data ?? []),
-      }
-    : {
-        ...tab,
-        sections: rows.flatMap((row) => sectionSchema.safeParse(row).data ?? []),
-      };
+    ? { ...tab, shortcuts: rows.flatMap((row) => shortcutSchema.safeParse(row).data ?? []) }
+    : { ...tab, sections: rows.flatMap((row) => sectionSchema.safeParse(row).data ?? []) };
 
 // Why a layout cannot be saved (the caps of SIDEBAR_LAYOUT_MAX), or null.
 export type SidebarLayoutProblem = "tabs" | "rows" | "bytes" | "invalid";
@@ -478,11 +480,34 @@ export function sidebarLayoutProblem(layout: SidebarLayout): SidebarLayoutProble
   return "invalid";
 }
 
+// The built-in sections: each at most once in the whole layout.
+export const BUILT_IN_SECTIONS: readonly string[] = ["favorites", "collections", "spaces", "chat"];
+// The row already in the layout that `row` would repeat: a built-in
+// section anywhere, a space's section anywhere, the same place or page
+// as a shortcut in the same tab. Null when it repeats nothing.
+export function sidebarRowTwin(layout: SidebarLayout, tabId: string, list: SidebarRowList, row: SidebarRow): { tab: SidebarLayoutTab; row: SidebarRow } | null {
+  for (const tab of layout.tabs) {
+    if (list === "sections")
+      for (const own of tab.sections) {
+        if (BUILT_IN_SECTIONS.includes(row.kind) && own.kind === row.kind) return { tab, row: own };
+        if (row.kind === "space" && own.kind === "space" && own.spaceId === row.spaceId) return { tab, row: own };
+      }
+    if (list === "shortcuts" && tab.id === tabId)
+      for (const own of tab.shortcuts) {
+        if (row.kind === "action" && own.kind === "action" && own.action === row.action) return { tab, row: own };
+        if (row.kind === "page" && own.kind === "page" && own.pageId === row.pageId && own.workspaceId === row.workspaceId) return { tab, row: own };
+      }
+  }
+  return null;
+}
+
 // A row added at the end of a tab's list (or at `index`), with the id it
-// was given when the person added it. Nothing when the tab is gone or the
-// row is there already (made again after a 409).
+// was given when the person added it. Nothing when the tab is gone, the
+// row is there already (made again after a 409) or it would repeat
+// another (sidebarRowTwin: two devices adding Collections on the same
+// layout keep one).
 export function addSidebarRow(layout: SidebarLayout, tabId: string, list: SidebarRowList, row: SidebarRow, index?: number): SidebarLayout {
-  if (findSidebarRow(layout, row.id) || !layout.tabs.some((tab) => tab.id === tabId)) return layout;
+  if (findSidebarRow(layout, row.id) || !layout.tabs.some((tab) => tab.id === tabId) || sidebarRowTwin(layout, tabId, list, row)) return layout;
   return withTab(layout, tabId, (tab) => {
     const rows: SidebarRow[] = [...tab[list]];
     rows.splice(index === undefined ? rows.length : Math.max(0, Math.min(index, rows.length)), 0, row);
@@ -494,34 +519,19 @@ export const addRowOp = (tabId: string, list: SidebarRowList, row: SidebarRow, i
   apply: (layout) => addSidebarRow(layout, tabId, list, row, index),
 });
 // A new action shortcut, a page shortcut or a section, each with a new id.
-export const newActionShortcut = (name: ShortcutAction): SidebarShortcut => ({
-  id: newSidebarRowId(),
-  kind: "action",
-  action: name,
-});
-export const newPageShortcut = (pageId: string, workspaceId: string): SidebarShortcut => ({
-  id: newSidebarRowId(),
-  kind: "page",
-  pageId,
-  workspaceId,
-});
+export const newActionShortcut = (name: ShortcutAction): SidebarShortcut => ({ id: newSidebarRowId(), kind: "action", action: name });
+export const newPageShortcut = (pageId: string, workspaceId: string): SidebarShortcut => ({ id: newSidebarRowId(), kind: "page", pageId, workspaceId });
 export const newSection = (kind: string, spaceId?: string): SidebarSection => (spaceId ? { id: newSidebarRowId(), kind, spaceId } : { id: newSidebarRowId(), kind });
 
 // A row taken out of the sidebar.
-export function removeSidebarRow(layout: SidebarLayout, rowId: string): SidebarLayout {
-  const at = findSidebarRow(layout, rowId);
+export function removeSidebarRow(layout: SidebarLayout, tabId: string, rowId: string): SidebarLayout {
+  const at = findSidebarRow(layout, rowId, tabId);
   if (!at) return layout;
-  return withTab(layout, at.tab.id, (tab) =>
-    withRows(
-      tab,
-      at.list,
-      tab[at.list].filter((row) => row.id !== rowId),
-    ),
-  );
+  return withTab(layout, tabId, (tab) => withRows(tab, at.list, tab[at.list].filter((row) => row.id !== rowId)));
 }
-export const removeRowOp = (rowId: string): SidebarLayoutOp => ({
+export const removeRowOp = (tabId: string, rowId: string): SidebarLayoutOp => ({
   name: "removeRow",
-  apply: (layout) => removeSidebarRow(layout, rowId),
+  apply: (layout) => removeSidebarRow(layout, tabId, rowId),
 });
 
 // A row moved within its list: one place up (-1) or down (+1) among the
@@ -530,8 +540,8 @@ export const removeRowOp = (rowId: string): SidebarLayoutOp => ({
 // another row of the same list (`to`, a drop: before it moving up, after
 // it moving down). Nothing when there is no such place.
 export type SidebarRowStep = -1 | 1 | { to: string };
-export function moveSidebarRow(layout: SidebarLayout, rowId: string, step: SidebarRowStep, shown: (row: SidebarRow) => boolean = () => true): SidebarLayout {
-  const at = findSidebarRow(layout, rowId);
+export function moveSidebarRow(layout: SidebarLayout, tabId: string, rowId: string, step: SidebarRowStep, shown: (row: SidebarRow) => boolean = () => true): SidebarLayout {
+  const at = findSidebarRow(layout, rowId, tabId);
   if (!at) return layout;
   const rows: SidebarRow[] = at.tab[at.list];
   const visible = rows.filter((row) => row.id === rowId || shown(row)).map((row) => row.id);
@@ -542,31 +552,33 @@ export function moveSidebarRow(layout: SidebarLayout, rowId: string, step: Sideb
   const moving = rows[at.index];
   const rest = rows.filter((row) => row.id !== rowId);
   rest.splice(rest.findIndex((row) => row.id === target) + (down ? 1 : 0), 0, moving);
-  return withTab(layout, at.tab.id, (tab) => withRows(tab, at.list, rest));
+  return withTab(layout, tabId, (tab) => withRows(tab, at.list, rest));
 }
-export const moveRowOp = (rowId: string, step: SidebarRowStep, shown?: (row: SidebarRow) => boolean): SidebarLayoutOp => ({
+export const moveRowOp = (tabId: string, rowId: string, step: SidebarRowStep, shown?: (row: SidebarRow) => boolean): SidebarLayoutOp => ({
   name: "moveRow",
-  apply: (layout) => moveSidebarRow(layout, rowId, step, shown),
+  apply: (layout) => moveSidebarRow(layout, tabId, rowId, step, shown),
 });
 
-// A row moved to the end of the same list of another tab.
-export function moveSidebarRowToTab(layout: SidebarLayout, rowId: string, tabId: string): SidebarLayout {
-  const at = findSidebarRow(layout, rowId);
-  if (!at || at.tab.id === tabId || !layout.tabs.some((tab) => tab.id === tabId)) return layout;
+// A row moved to the end of the same list of another tab, keeping its id
+// and settings.
+export function moveSidebarRowToTab(layout: SidebarLayout, fromTabId: string, rowId: string, toTabId: string): SidebarLayout {
+  const at = findSidebarRow(layout, rowId, fromTabId);
+  if (!at || fromTabId === toTabId || !layout.tabs.some((tab) => tab.id === toTabId)) return layout;
   const row = at.tab[at.list][at.index];
-  return addSidebarRow(removeSidebarRow(layout, rowId), tabId, at.list, row);
+  const removed = removeSidebarRow(layout, fromTabId, rowId);
+  return withTab(removed, toTabId, (tab) => withRows(tab, at.list, [...tab[at.list], row]));
 }
-export const moveRowToTabOp = (rowId: string, tabId: string): SidebarLayoutOp => ({
+export const moveRowToTabOp = (fromTabId: string, rowId: string, toTabId: string): SidebarLayoutOp => ({
   name: "moveRowToTab",
-  apply: (layout) => moveSidebarRowToTab(layout, rowId, tabId),
+  apply: (layout) => moveSidebarRowToTab(layout, fromTabId, rowId, toTabId),
 });
 
 // How many entries a section lists (Show N); undefined: all of them.
 export const SECTION_LIMITS = [3, 5, 10] as const;
-export function setSidebarRowLimit(layout: SidebarLayout, rowId: string, limit: number | undefined): SidebarLayout {
-  const at = findSidebarRow(layout, rowId);
+export function setSidebarRowLimit(layout: SidebarLayout, tabId: string, rowId: string, limit: number | undefined): SidebarLayout {
+  const at = findSidebarRow(layout, rowId, tabId);
   if (!at || at.list !== "sections") return layout;
-  return withTab(layout, at.tab.id, (tab) =>
+  return withTab(layout, tabId, (tab) =>
     withRows(
       tab,
       "sections",
@@ -578,9 +590,15 @@ export function setSidebarRowLimit(layout: SidebarLayout, rowId: string, limit: 
     ),
   );
 }
-export const setLimitOp = (rowId: string, limit: number | undefined): SidebarLayoutOp => ({
+export const setLimitOp = (tabId: string, rowId: string, limit: number | undefined): SidebarLayoutOp => ({
   name: "setLimit",
-  apply: (layout) => setSidebarRowLimit(layout, rowId, limit),
+  apply: (layout) => setSidebarRowLimit(layout, tabId, rowId, limit),
 });
 // The sections whose entries Show N limits.
 export const LIMITED_SECTIONS: readonly string[] = ["favorites", "collections", "chat", "spaces"];
+// A section's limit as drawn: undefined lists all; the chat's direct
+// conversations without one keep their default (`fallback`), and its
+// "All" (stored as the cap, since no limit means the default there) lists
+// all of them.
+export const shownLimit = (limit: number | undefined, fallback?: number): number | undefined =>
+  limit === undefined ? fallback : limit >= SIDEBAR_LAYOUT_MAX.limit ? undefined : limit;

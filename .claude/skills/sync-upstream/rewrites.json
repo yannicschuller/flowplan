@@ -90700,7 +90700,7 @@
         "modules/app-shell/ui/sidebar/shell-sidebar.tsx",
         "modules/app-shell/ui/sidebar/use-sidebar-model.tsx"
       ],
-      "note": "Notion-style sidebar (P2): every shortcut and section row is editable (hover tools, row menu with Show N, move up/down, move to tab, remove; drag and Alt+Up/Down), \"+ Add shortcut\" and \"+ Add section\" end the lists. FavoritesSection and SidebarSpaces take a `limit` (\"N more\" row); SidebarSpaces takes `only` (one space as a section) and `exclude`. The stacked heading menu moved into the row menu."
+      "note": "Notion-style sidebar (P2): every shortcut and section row is editable (hover tools, row menu with Show N, move up/down, move to tab, remove; drag and Alt+Up/Down), \"+ Add shortcut\" and \"+ Add section\" end the lists. FavoritesSection and SidebarSpaces take a `limit` (\"N more\" row); SidebarSpaces takes `only` (one space as a section), `exclude` and `branch` (the focused branch shows in that space's section while no All spaces section does; with neither, at the top of the shown tab). The stacked heading menu moved into the row menu."
     }
   ]
 }

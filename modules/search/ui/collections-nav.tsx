@@ -42,7 +42,9 @@ export function CollectionsNav({
 }) {
   const t = useT();
   const [drag, setDrag] = useState<string | null>(null);
-  const [unlimited, setUnlimited] = useState(false);
+  // "N more" lists all until the limit changes (a new Show N applies at once).
+  const [expandedAt, setExpandedAt] = useState<number | undefined>(undefined);
+  const unlimited = expandedAt !== undefined && expandedAt === limit;
   const fold = onFold;
   const own = collections.filter((c) => c.mine),
     others = collections.filter((c) => !c.mine);
@@ -163,7 +165,7 @@ export function CollectionsNav({
               </>
             )}
             {collections.length > cut && (
-              <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" onClick={() => setUnlimited(true)}>
+              <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" onClick={() => setExpandedAt(limit)}>
                 <span>{t(`${collections.length - cut} weitere`, `${collections.length - cut} more`)}</span>
               </button>
             )}

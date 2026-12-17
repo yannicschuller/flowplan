@@ -13,7 +13,7 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { MoveTargetPicker, searchHoldsEscape } from "@/modules/database-model/ui/move-target-picker";
 import { moveTargets, parseTargetValue } from "@/modules/database-model/move-targets";
 import { rootSpaces } from "@/modules/workspaces/subspace-tree";
-import { SHORTCUT_ACTIONS, addRowOp, type ShortcutAction, newActionShortcut, newPageShortcut, newSection, type SidebarLayoutTab, type SidebarRow, type SidebarRowList } from "@/modules/shared/sidebar-layout";
+import { SHORTCUT_ACTIONS, addRowOp, moveRowToTabOp, sidebarRowTwin, type SidebarLayoutOp, type ShortcutAction, newActionShortcut, newPageShortcut, newSection, type SidebarLayoutTab, type SidebarRow, type SidebarRowList } from "@/modules/shared/sidebar-layout";
 import type { ShellModel } from "../shell-model";
 
 type Choice = {
@@ -22,6 +22,9 @@ type Choice = {
   label: string;
   icon: React.ReactNode;
   row?: SidebarRow;
+  // A section kept in a tab that does not show here (Meetings without the
+  // calendar): brought over as it is, with its id and settings.
+  op?: SidebarLayoutOp;
   page?: true;
 };
 
@@ -34,7 +37,7 @@ export function SidebarAddDialog({ shell, tab, list, rows, onClose }: { shell: S
   const { core, env, sidebarTabState, view } = shell;
   const { boot } = core;
   const { t } = env;
-  const { chatShown, editLayout, layout } = sidebarTabState;
+  const { chatShown, editLayout, layout, visibleTabs } = sidebarTabState;
   const [query, setQuery] = useState("");
   const [picking, setPicking] = useState(false);
   const [target, setTarget] = useState("");
@@ -42,7 +45,6 @@ export function SidebarAddDialog({ shell, tab, list, rows, onClose }: { shell: S
     editLayout(addRowOp(tab.id, list, row));
     onClose();
   };
-  const sections = layout.tabs.flatMap((other) => other.sections);
   const choices: Choice[] = [];
   if (list === "shortcuts" && rows) {
     const here = new Set(tab.shortcuts.map((row) => row.action));
@@ -66,56 +68,30 @@ export function SidebarAddDialog({ shell, tab, list, rows, onClose }: { shell: S
       page: true,
     });
   } else {
-    const has = (kind: string) => sections.some((row) => row.kind === kind);
     const pages = t("Seiten", "Pages");
-    if (!has("favorites"))
-      choices.push({
-        key: "favorites",
-        group: pages,
-        label: t("Favoriten", "Favourites"),
-        icon: <Star size={16} aria-hidden />,
-        row: newSection("favorites"),
-      });
-    if (!has("collections"))
-      choices.push({
-        key: "collections",
-        group: pages,
-        label: t("Sammlungen", "Collections"),
-        icon: <FunnelSimple size={16} aria-hidden />,
-        row: newSection("collections"),
-      });
-    if (!has("spaces"))
-      choices.push({
-        key: "spaces",
-        group: pages,
-        label: t("Alle Bereiche", "All spaces"),
-        icon: <Stack size={16} aria-hidden />,
-        row: newSection("spaces"),
-      });
+    // Offered unless already in a tab that shows; one kept in a hidden tab
+    // is moved here instead of added twice.
+    const offer = (c: Omit<Choice, "row" | "op">, row: SidebarRow) => {
+      const twin = sidebarRowTwin(layout, tab.id, "sections", row);
+      if (!twin) choices.push({ ...c, row });
+      else if (!visibleTabs.some((shown) => shown.id === twin.tab.id)) choices.push({ ...c, op: moveRowToTabOp(twin.tab.id, twin.row.id, tab.id) });
+    };
+    offer({ key: "favorites", group: pages, label: t("Favoriten", "Favourites"), icon: <Star size={16} aria-hidden /> }, newSection("favorites"));
+    offer({ key: "collections", group: pages, label: t("Sammlungen", "Collections"), icon: <FunnelSimple size={16} aria-hidden /> }, newSection("collections"));
+    offer({ key: "spaces", group: pages, label: t("Alle Bereiche", "All spaces"), icon: <Stack size={16} aria-hidden /> }, newSection("spaces"));
     for (const space of rootSpaces(boot.spaces))
-      if (!sections.some((row) => row.kind === "space" && row.spaceId === space.id))
-        choices.push({
-          key: `space:${space.id}`,
-          group: t("Bereich", "Space"),
-          label: space.name,
-          icon: <FolderSimple size={16} aria-hidden />,
-          row: newSection("space", space.id),
-        });
-    if (chatShown && !has("chat"))
-      choices.push({
-        key: "chat",
-        group: t("Chat", "Chat"),
-        label: t("Chat", "Chat"),
-        icon: <ChatsCircle size={16} aria-hidden />,
-        row: newSection("chat"),
-      });
+      offer({ key: `space:${space.id}`, group: t("Bereich", "Space"), label: space.name, icon: <FolderSimple size={16} aria-hidden /> }, newSection("space", space.id));
+    if (chatShown) offer({ key: "chat", group: t("Chat", "Chat"), label: t("Chat", "Chat"), icon: <ChatsCircle size={16} aria-hidden /> }, newSection("chat"));
   }
   const words = query.trim().toLocaleLowerCase();
   const found = words ? choices.filter((c) => `${c.label} ${c.group}`.toLocaleLowerCase().includes(words)) : choices;
   const groups = [...new Set(found.map((c) => c.group))];
   const choose = (c: Choice) => {
     if (c.page) setPicking(true);
-    else if (c.row) add(c.row);
+    else if (c.op) {
+      editLayout(c.op);
+      onClose();
+    } else if (c.row) add(c.row);
   };
   // The page shortcut: pages of this workspace the person may read, not yet in this tab.
   const taken = new Set(tab.shortcuts.flatMap((row) => (row.kind === "page" && row.pageId ? [row.pageId] : [])));

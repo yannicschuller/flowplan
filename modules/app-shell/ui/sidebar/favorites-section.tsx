@@ -54,7 +54,9 @@ export function FavoritesSection({
   limit?: number;
 }) {
   const favFolded = !inTab && groupFolded("favorites");
-  const [unlimited, setUnlimited] = useState(false);
+  // "N more" lists all until the limit changes (a new Show N applies at once).
+  const [expandedAt, setExpandedAt] = useState<number | undefined>(undefined);
+  const unlimited = expandedAt !== undefined && expandedAt === limit;
   const total = favoritePageItems.length + (boot.favoriteRows?.length ?? 0);
   const cut = limit !== undefined && !unlimited ? limit : total;
   const pageItems = favoritePageItems.slice(0, cut);
@@ -163,7 +165,7 @@ export function FavoritesSection({
         );
       })}
       {total > cut && (
-        <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" onClick={() => setUnlimited(true)}>
+        <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" onClick={() => setExpandedAt(limit)}>
           <span>{t(`${total - cut} weitere`, `${total - cut} more`)}</span>
         </button>
       )}
