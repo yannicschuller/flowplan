@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 207;
+export const SCHEMA_VERSION = 208;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2009,6 +2009,11 @@ function migrate(d: DatabaseSync) {
   // lib/chat-webhooks.ts): chat_webhooks and the webhook columns of
   // chat_messages.
   migrateChatWebhooks(d);
+  // Schema 208 – comments imported through the API (#1263,
+  // lib/record-import.ts): comments.import_author, the original author's
+  // name. An older version would show such a comment as written by the
+  // member who imported it, hence the number.
+  migrateCommentImport(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2304,6 +2309,10 @@ export function migrateChatWebhooks(d: DatabaseSync) {
     if (!messages.includes(name)) d.exec(`ALTER TABLE chat_messages ADD COLUMN ${name} TEXT`);
   d.exec(`CREATE TABLE IF NOT EXISTS chat_webhooks(id TEXT PRIMARY KEY,channel_id TEXT NOT NULL REFERENCES chat_channels(id) ON DELETE CASCADE,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,token_hint TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,rotated_at INTEGER,last_used_at INTEGER);
     CREATE INDEX IF NOT EXISTS chat_webhooks_channel ON chat_webhooks(channel_id);`);
+}
+export function migrateCommentImport(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).some((c) => c.name === "import_author"))
+    d.exec("ALTER TABLE comments ADD COLUMN import_author TEXT");
 }
 export function migrateChatImport(d: DatabaseSync) {
   const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);

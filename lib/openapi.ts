@@ -2071,7 +2071,7 @@ export const commandActions: ActionDoc[] = [
     action: "row.create",
     summary: "Create a record in a database",
     description:
-      "Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change.",
+      "Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change – unless `match` names a key property. Importing from other tools (since 0.15.1, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it.",
     input: z.object({
       action: z.literal("row.create"),
       pageId: uuid.describe("Page ID of the database"),
@@ -2079,8 +2079,21 @@ export const commandActions: ActionDoc[] = [
       templateId: z.string().max(100).optional().describe("Record template to start from"),
       rowId: uuid.optional().describe("Own ID (idempotent: repeating the call is a no-op)"),
       timeZone: z.string().max(100).optional().describe("IANA time zone for the day of `now` defaults and template placeholders (default UTC)"),
+      match: z
+        .object({
+          fieldId: z.string().max(100).describe("The key property: text, number, date, select, URL, e-mail or phone (e.g. an \"External ID\" text property)"),
+          addMissing: z.boolean().optional().describe("Create the record when no record has the key (default true); false answers 404"),
+        })
+        .optional()
+        .describe("Since 0.15.1 (#1263): update the record with the same key instead of adding one"),
+      createdAt: z.string().max(40).optional().describe("Since 0.15.1 (#1263): the original creation time (ISO 8601), API tokens with write access only"),
+      ticketNumber: z.union([z.string().max(40), z.number().int()]).optional().describe("Since 0.15.1 (#1263): keep this ticket number (17 or PRJ-17) when no record has it"),
     }),
-    result: idResult,
+    result: z.object({
+      id: uuid,
+      status: z.enum(["created", "updated", "unchanged"]).optional().describe("With `match`"),
+      number: z.number().int().optional().describe("The kept `ticketNumber`"),
+    }),
   },
   {
     action: "row.update",
@@ -2232,6 +2245,20 @@ export const commandActions: ActionDoc[] = [
         .describe(
           "#1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`).",
         ),
+      keepTicketNumbers: z
+        .boolean()
+        .optional()
+        .describe(
+          "Since 0.15.1 (#1263), instead of `ticketFloor` (400 with both), also with `match`: each added record keeps the number in its ticket number property's cell (17, 0042 or PRJ-17; the number counts under the database's prefix). A number a record already has (or an earlier row of the call) and an unreadable value add nothing for that row – `ticketTaken` and `ticketInvalid` in `results`; an empty cell gets the next number. The counter moves past the highest kept number. Updated records keep their numbers. 400 when the database has no ticket number.",
+        ),
+      createdAt: z
+        .array(z.string().max(40).nullable())
+        .max(5000)
+        .optional()
+        .describe(
+          "Since 0.15.1 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`).",
+        ),
+      report: z.boolean().optional().describe("Since 0.15.1 (#1263): answer `results`, what became of each row"),
     }),
     result: z.object({
       imported: z.number().int(),
@@ -2242,6 +2269,21 @@ export const commandActions: ActionDoc[] = [
       skipped: z
         .object({ duplicateInFile: z.number().int(), duplicateInDatabase: z.number().int(), noKey: z.number().int(), readOnly: z.number().int(), notAdded: z.number().int() })
         .optional(),
+      results: z
+        .array(
+          z.object({
+            index: z.number().int(),
+            id: uuid.optional().describe("The record created or updated"),
+            status: z.enum(["created", "updated", "unchanged", "skipped", "error"]),
+            reason: z
+              .enum(["duplicateInFile", "duplicateInDatabase", "noKey", "readOnly", "notAdded", "ticketTaken", "ticketInvalid"])
+              .optional()
+              .describe("Why nothing changed for the row: `duplicateInDatabase` several records have the key, `duplicateInFile` the call has the key more than once, `noKey`, `readOnly`, `notAdded` (`addMissing: false`), `ticketTaken`, `ticketInvalid`"),
+            number: z.number().int().optional().describe("The ticket number kept"),
+          }),
+        )
+        .optional()
+        .describe("With `report: true`, by the rows' index. Keep such calls to a few hundred rows so the answer stays below 64 KB, which an `Idempotency-Key` replays."),
     }),
   },
   {
@@ -2267,7 +2309,7 @@ export const commandActions: ActionDoc[] = [
     action: "comment.create",
     summary: "Comment on a page or record",
     description:
-      "Plain text in `body` (\"@Full Name\" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: \"/api/files/<id>\" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: \"external_reply\"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: \"external_answer\"` (no author).",
+      "Plain text in `body` (\"@Full Name\" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: \"/api/files/<id>\" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: \"external_reply\"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: \"external_answer\"` (no author). Since 0.15.1 (#1263) API tokens with write access import a comment's history (403 for others): `createdAt`, its original time (ISO 8601, not in the future and not before 1970), and `authorName`, the original author's name (1–100 characters), shown as \"Name (imported)\" (`importedAuthor`) – never as a member; the comment belongs to the token's person. An imported comment notifies nobody (also not people it mentions), sends no webhook, starts no workflow, is not synced to a linked issue and can't be an `external_reply` (400); the activity log notes it (`comment.import`).",
     input: z.object({
       action: z.literal("comment.create"),
       pageId: uuid,
@@ -2275,6 +2317,8 @@ export const commandActions: ActionDoc[] = [
       body: z.string().trim().max(5000),
       content: z.record(z.string(), z.unknown()).optional(),
       kind: z.enum(["internal", "external_reply"]).optional().describe("`external_reply`: send to the record's requester by e-mail (#1093)"),
+      createdAt: z.string().max(40).optional().describe("Since 0.15.1 (#1263): the comment's original time (ISO 8601), API tokens with write access only"),
+      authorName: z.string().max(100).optional().describe("Since 0.15.1 (#1263): the original author's name, shown as \"Name (imported)\""),
     }),
     result: z.object({ id: uuid, kind: z.literal("external_reply").optional() }),
   },
@@ -3291,6 +3335,7 @@ const schemas: Record<string, Json> = {
         properties: { from: { type: ["string", "null"] }, original: { type: "string" } },
         required: ["from"],
       },
+      importedAuthor: { type: "string", description: "Since 0.15.1 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as \"Name (imported)\"; `name` and `author_id` are the member who imported it" },
     },
     required: ["id", "page_id", "row_id", "name", "body", "resolved", "created_at"],
   },

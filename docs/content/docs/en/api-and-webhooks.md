@@ -73,6 +73,37 @@ Keys belong to whoever sends them: to the person for the web app, to the API tok
 
 The header is accepted by `POST /api/command`, uploads (`/api/upload`), imports, webhooks, time reports, issue sync, the browser extension's `/api/clipper/save` and the actions of the mobile apps; the [OpenAPI document](/openapi) marks these operations (`x-idempotent`). The web app, the mobile apps (widgets, Shortcuts, share sheet, notification buttons, changes queued offline) and the generated SDKs send a key with every change on their own and keep it when they retry – a double click, a tap with a weak signal or a reconnect never applies a change twice.
 
+## Importing tickets from other tools {since=0.15.1}
+
+To move tickets from another tracker, send them in batches of up to a few hundred with `rows.import` and a **Read and write** token. A text property such as "External ID" holds the other tool's key, so a re-run updates instead of duplicating:
+
+```bash
+curl -X POST https://flowplan.example.com/api/command \
+  -H "Authorization: Bearer fp_…" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: import-batch-1" \
+  -d '{"action":"rows.import","pageId":"<database ID>",
+       "match":{"fieldId":"<External ID property>"},
+       "keepTicketNumbers":true,"report":true,
+       "rows":[{"title":"Login fails","<External ID property>":"JIRA-17",
+                "<Status property>":"Open","<ticket number property>":"PRJ-17"}],
+       "createdAt":["2023-04-12T09:30:00Z"],
+       "contents":["## Steps\n\n1. Open the app\n2. **Sign in**"]}'
+# answer: "results":[{"index":0,"id":"<record ID>","status":"created","number":17}]
+
+curl -X POST https://flowplan.example.com/api/command \
+  -H "Authorization: Bearer fp_…" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: import-comment-JIRA-17-1" \
+  -d '{"action":"comment.create","pageId":"<database ID>","rowId":"<record ID>",
+       "body":"Reproduced on Android.","authorName":"Jane Doe",
+       "createdAt":"2023-04-13T08:00:00Z"}'
+```
+
+- **Key (`match`):** a row whose key exactly one record has updates that record; a key several records have changes nothing and comes back as an error in `results`. `row.create` takes `match` for single records too (409 for several matches).
+- **Creation time (`createdAt`):** ISO 8601, a time without zone counts as UTC; not in the future, not before 1970. Views and **Created at** properties show it, the activity log notes it. Only tokens with write access.
+- **Ticket numbers (`keepTicketNumbers`, for one record `ticketNumber`):** PRJ-17 becomes number 17 under the database's prefix if no record has it; a taken number is an error of that row (409 for `row.create`). New records continue after the highest number.
+- **Body:** `contents` converts Markdown into the record's document. **Attachments:** upload each file with `POST /api/upload` (`pageId`: the database) and put its `url` into a Files property (`["/api/files/<id>"]`), or attach it to a comment (`purpose=comment`).
+- **Comments:** `createdAt` and `authorName` show the original time and "Jane Doe (imported)"; the comment belongs to the token's person. Imported comments notify nobody, send no webhook and start no workflow.
+
 ## Webhooks
 
 Webhooks have their own section: **Settings → Webhooks** (group “Connections”, owners only). Owners of a workspace create webhooks there with **Create webhook**: an address, events and optionally a single database. The list shows each webhook with its format, last delivery and events. Every webhook has a page of its own (`/#settings/webhooks/<id>`) with the cards **Target** (format, address, database, credentials for Slack/Matrix), **Events** (one switch per event), **Message** (chat formats only), **Preview** and – for an existing webhook – **Delivery** with **Send test message**; **Save changes** saves it, and it is deleted in the **Danger zone** with **Delete webhook …**. The secret key appears once above the list after creating.

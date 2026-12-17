@@ -541,6 +541,7 @@ Comment = TypedDict("Comment", {
     "removed": dict[str, Any],  # Removed by an owner of the workspace (`comment.remove`): `body` is empty, no content or reactions
     "kind": Literal["external_reply", "external_answer"],  # Since 0.14.3 (#1093), read-only: absent for an internal note; `external_reply` a reply sent to the requester by e-mail, `external_answer` the requester's answer received by e-mail (no `author_id`; `name` is the sender). Both are always `locked`.
     "external": dict[str, Any],  # An `external_answer`: `from` its sender (null once the database's retention cleared it), `original` the whole mail text when quoted history was stripped from `body`
+    "importedAuthor": str,  # Since 0.15.1 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as "Name (imported)"; `name` and `author_id` are the member who imported it
 }, total=False)
 
 Member = TypedDict("Member", {
@@ -2914,7 +2915,7 @@ CommandDatabaseUpdateResult = TypedDict("CommandDatabaseUpdateResult", {
 
 }, total=False)
 
-# Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change.
+# Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change – unless `match` names a key property. Importing from other tools (since 0.15.1, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it.
 CommandRowCreate = TypedDict("CommandRowCreate", {
     "action": Required[Literal["row.create"]],
     "pageId": Required[str],  # Page ID of the database
@@ -2922,10 +2923,15 @@ CommandRowCreate = TypedDict("CommandRowCreate", {
     "templateId": str,  # Record template to start from
     "rowId": str,  # Own ID (idempotent: repeating the call is a no-op)
     "timeZone": str,  # IANA time zone for the day of `now` defaults and template placeholders (default UTC)
+    "match": dict[str, Any],  # Since 0.15.1 (#1263): update the record with the same key instead of adding one
+    "createdAt": str,  # Since 0.15.1 (#1263): the original creation time (ISO 8601), API tokens with write access only
+    "ticketNumber": Union[str, int],  # Since 0.15.1 (#1263): keep this ticket number (17 or PRJ-17) when no record has it
 }, total=False)
 
 CommandRowCreateResult = TypedDict("CommandRowCreateResult", {
     "id": Required[str],
+    "status": Literal["created", "updated", "unchanged"],  # With `match`
+    "number": int,  # The kept `ticketNumber`
 }, total=False)
 
 # Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Clearing a property with `required: true` that has a value is refused (400). The answer holds the record's new `rowVersion`.
@@ -3061,6 +3067,9 @@ CommandRowsImport = TypedDict("CommandRowsImport", {
     "newFields": list[dict[str, Any]],
     "match": dict[str, Any],  # #1175 (since 0.14.4): update existing records by a key column instead of only adding. A row whose key (the value of `fieldId`, compared as text without formatting, white space trimmed, letter case counting) matches exactly one record you may change updates that record: the cells the row has are written (an empty value clears it), properties without a cell keep their value. Rows without a match are added (unless `addMissing: false`). Skipped and counted in `skipped`: rows without a key (`noKey`), keys the call has more than once (`duplicateInFile`), keys several records have (`duplicateInDatabase`), records you may only read (`readOnly`) and, with `addMissing: false`, rows without a match (`notAdded`). Records hidden from you are not matched. `contents` and `documents` go only with added records; not with `ticketFloor` (400). The answer adds `updated` (records changed) and `unchanged` (matched, values already so). Changed records run their rules and workflows like an edit. Preview with `rows.import.match`.
     "ticketFloor": int,  # #1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`).
+    "keepTicketNumbers": bool,  # Since 0.15.1 (#1263), instead of `ticketFloor` (400 with both), also with `match`: each added record keeps the number in its ticket number property's cell (17, 0042 or PRJ-17; the number counts under the database's prefix). A number a record already has (or an earlier row of the call) and an unreadable value add nothing for that row – `ticketTaken` and `ticketInvalid` in `results`; an empty cell gets the next number. The counter moves past the highest kept number. Updated records keep their numbers. 400 when the database has no ticket number.
+    "createdAt": list[Optional[str]],  # Since 0.15.1 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`).
+    "report": bool,  # Since 0.15.1 (#1263): answer `results`, what became of each row
 }, total=False)
 
 CommandRowsImportResult = TypedDict("CommandRowsImportResult", {
@@ -3070,6 +3079,7 @@ CommandRowsImportResult = TypedDict("CommandRowsImportResult", {
     "updated": int,
     "unchanged": int,
     "skipped": dict[str, Any],
+    "results": list[dict[str, Any]],  # With `report: true`, by the rows' index. Keep such calls to a few hundred rows so the answer stays below 64 KB, which an `Idempotency-Key` replays.
 }, total=False)
 
 # Preview an import that updates records by a key column. #1175 (since 0.14.4): needs edit rights on the database and write access to the key property. For the keys of a file (`keys`, in the form `rows.import` with `match` compares them: text without formatting, white space trimmed; each key once) answers how many match exactly one record you may change (`matched`), one you may only read (`readOnly`), several records (`ambiguous`, the first 10 in `ambiguousKeys`) or none (`missing`). Records hidden from you do not count. Changes nothing.
@@ -3088,7 +3098,7 @@ CommandRowsImportMatchResult = TypedDict("CommandRowsImportMatchResult", {
     "ambiguousKeys": Required[list[str]],
 }, total=False)
 
-# Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author).
+# Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author). Since 0.15.1 (#1263) API tokens with write access import a comment's history (403 for others): `createdAt`, its original time (ISO 8601, not in the future and not before 1970), and `authorName`, the original author's name (1–100 characters), shown as "Name (imported)" (`importedAuthor`) – never as a member; the comment belongs to the token's person. An imported comment notifies nobody (also not people it mentions), sends no webhook, starts no workflow, is not synced to a linked issue and can't be an `external_reply` (400); the activity log notes it (`comment.import`).
 CommandCommentCreate = TypedDict("CommandCommentCreate", {
     "action": Required[Literal["comment.create"]],
     "pageId": Required[str],
@@ -3096,6 +3106,8 @@ CommandCommentCreate = TypedDict("CommandCommentCreate", {
     "body": Required[str],
     "content": dict[str, Any],
     "kind": Literal["internal", "external_reply"],  # `external_reply`: send to the record's requester by e-mail (#1093)
+    "createdAt": str,  # Since 0.15.1 (#1263): the comment's original time (ISO 8601), API tokens with write access only
+    "authorName": str,  # Since 0.15.1 (#1263): the original author's name, shown as "Name (imported)"
 }, total=False)
 
 CommandCommentCreateResult = TypedDict("CommandCommentCreateResult", {
