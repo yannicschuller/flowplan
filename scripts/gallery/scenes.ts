@@ -1224,15 +1224,20 @@ const pages: Scene[] = [
       await waitDialog(page, "Set up a custom domain");
     },
   },
-  // The whole page: on phones the list of sections, with its search and
-  // the fold button beside it, sits below the overview.
+  // On phones the list of sections, with its search and the fold button
+  // beside it, sits below the overview (the page scrolls in its own
+  // container, so a full-page shot would not reach it): scroll it in.
   {
     id: "admin-home",
     group: "Pages",
     title: "Settings start page: instance at a glance",
     path: "#settings/instance",
-    fullPage: true,
     covers: ["components/settings/nav.tsx", "app/settings-screen.css"],
+    steps: async (page) => {
+      const top = page.locator(".sv-side-top");
+      await top.waitFor();
+      await top.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    },
   },
   // The key figures of Überwachung with the numbers of a busy instance
   // (the seeded server has hardly any): long notes, deltas and full
