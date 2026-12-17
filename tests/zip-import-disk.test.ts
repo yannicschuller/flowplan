@@ -410,6 +410,63 @@ test("Notion's current export: code keeps a link's text as it is", async () => {
   assert.match(code, /<a href="\/api\/files\//);
 });
 
+test("Notion's export: a page no row of the database takes stays a page, wherever its folder", async () => {
+  // One row "Row": the page in the folder of the database's full name
+  // takes it, the one in the folder of its title alone stays a page, and
+  // so does a page there that no row names.
+  const { rows } = await import("../modules/api/api");
+  const { pages, page, parentTitle, html } = await notionImport("Notion-Both", {
+    [`Inventory ${notionId(1)}.csv`]: "Name\nRow\n",
+    [`Inventory ${notionId(1)}/Row ${notionId(2)}.md`]: "# Row\n\nExplicit body",
+    [`Inventory/Row ${notionId(3)}.md`]: "# Row\n\nTitle-only body",
+    [`Inventory ${notionId(1)}/Extra ${notionId(4)}.md`]: "# Extra\n\nExtra body",
+  });
+  const [row, ...more] = await rows(page("Inventory").id);
+  assert.equal(more.length, 0);
+  assert.match(row.content || "", /Explicit body/);
+  assert.equal(pages.filter((p) => p.title === "Row").length, 1);
+  assert.equal(parentTitle("Row"), "Inventory");
+  assert.match(await html("Row"), /Title-only body/);
+  assert.equal(parentTitle("Extra"), "Inventory");
+  assert.match(await html("Extra"), /Extra body/);
+});
+
+test("Notion's export: a record page's title matches its row in either Unicode form", async () => {
+  // The CSV has "Café" with a combining accent (NFD), the file name
+  // composed (NFC; the ZIP's names are read as NFC either way).
+  const { rows } = await import("../modules/api/api");
+  const { pages, page } = await notionImport("Notion-Cafe", {
+    [`Menu ${notionId(1)}.csv`]: "Name\nCafe\u0301\n",
+    [`Menu/Caf\u00e9 ${notionId(2)}.md`]: "# Caf\u00e9\n\nCoffee body",
+  });
+  const [row] = await rows(page("Menu").id);
+  assert.match(row.content || "", /Coffee body/);
+  assert.equal(pages.filter((p) => p.title.normalize("NFC") === "Caf\u00e9").length, 0);
+});
+
+test("Notion's export: indented code and a fence's closing line keep a link's text", async () => {
+  const { html } = await notionImport("Notion-Indented", {
+    "a#b.txt": "a file",
+    "Code.md": "# Code\n\nIntro\n\n    [indented](a#b.txt)\n\n~~~\n~~~`\n[tilde](a#b.txt)\n~~~\n\n- item\n    - sub\n\n      [listed](a#b.txt)\n",
+  });
+  const code = await html("Code");
+  assert.match(code, /\[indented\]\(a#b\.txt\)/);
+  assert.match(code, /\[tilde\]\(a#b\.txt\)/);
+  // A paragraph of a nested list item is no code: its link reaches the file.
+  assert.match(code, /<a href="\/api\/files\/[^"]*"[^>]*>listed<\/a>/);
+  assert.equal(code.match(/a%23b\.txt/g), null);
+});
+
+test("Notion's export: an image whose path begins like a page keeps its path", async () => {
+  const png = Buffer.from("89504e470d0a1a0a0000000d494844520000000100000001080600000049d8d0a0000000d49444154789c63600002000001e221bc330000000049454e44ae426082", "hex");
+  const { html } = await notionImport("Notion-Image", {
+    "Notes/Guide.md": "# Guide\n",
+    "Notes/Guide#1/p.png": png,
+    "Notes/Doc.md": "# Doc\n\n![x](Guide#1/p.png)\n",
+  });
+  assert.match(await html("Doc"), /<img src="\/api\/files\//);
+});
+
 test("Notion's current export: thousands of pages of one title find their folders at once", async () => {
   const { folderPages } = await import("../modules/import-export/zip-import");
   const count = 20000;

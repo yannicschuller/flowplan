@@ -156,9 +156,9 @@ export function folderPages(keys: Iterable<string>, entries: Iterable<string>) {
   return { own: (folder: string) => own.get(folder) ?? folder, page };
 }
 
-// Where Markdown shows text as it is: fenced code blocks and code spans
-// (a run of backticks up to the next run as long, within its paragraph).
-// Sorted [start, end) ranges.
+// Where Markdown shows text as it is: fenced and indented code blocks and
+// code spans (a run of backticks up to the next run as long, within its
+// paragraph). Sorted [start, end) ranges.
 function codeRanges(markdown: string) {
   const ranges: [number, number][] = [];
   const spans = (from: number, to: number) => {
@@ -188,25 +188,83 @@ function codeRanges(markdown: string) {
   };
   let fence: { char: string; size: number; from: number } | null = null,
     text = 0;
+  // Indented code (CommonMark): a line 4 columns past the content of the
+  // list item it lies in (`items`: the content columns of the open ones),
+  // after a blank line, a heading or a fence, as it cannot interrupt a
+  // paragraph.
+  let indented: [number, number] | null = null,
+    afterBreak = true;
+  const items: number[] = [];
+  const columns = (space: string) => [...space].reduce((at, c) => (c === "\t" ? at + 4 - (at % 4) : at + 1), 0);
   for (let line = 0; line < markdown.length; ) {
     const next = markdown.indexOf("\n", line) < 0 ? markdown.length : markdown.indexOf("\n", line) + 1;
     const content = markdown.slice(line, next);
     const marker = /^ {0,3}(`{3,}|~{3,})/.exec(content);
     if (fence) {
-      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.size && /^ {0,3}[`~]+[ \t]*\r?\n?$/.test(content)) {
+      // A closing fence: the opener's character, at least as many, then only spaces.
+      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.size && /^[ \t]*\r?\n?$/.test(content.slice(marker[0].length))) {
         ranges.push([fence.from, next]);
         fence = null;
         text = next;
+        afterBreak = true;
       }
-    } else if (marker && !(marker[1][0] === "`" && content.slice(marker[0].length).includes("`"))) {
+      line = next;
+      continue;
+    }
+    if (/^[ \t]*\r?\n?$/.test(content)) {
+      afterBreak = true;
+      line = next;
+      continue;
+    }
+    const indent = columns(/^[ \t]*/.exec(content)![0]);
+    if (afterBreak) while (items.length && items[items.length - 1] > indent) items.pop();
+    if (afterBreak && indent - (items[items.length - 1] ?? 0) >= 4) {
+      if (indented) indented[1] = next;
+      else {
+        spans(text, line);
+        indented = [line, next];
+      }
+      line = next;
+      continue;
+    }
+    if (indented) {
+      ranges.push(indented);
+      text = indented[1];
+      indented = null;
+    }
+    const item = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]*)(\r?\n?$|[^ \t])/.exec(content);
+    // A thematic break or a heading's underline ends a paragraph too.
+    const rule = /^ {0,3}(?:([-*_])(?:[ \t]*\1){2,}|=+)[ \t]*\r?\n?$/.test(content);
+    if (marker && !(marker[1][0] === "`" && content.slice(marker[0].length).includes("`"))) {
       spans(text, line);
       fence = { char: marker[1][0], size: marker[1].length, from: line };
+    } else if (item && (item[3] || !item[4].trim()) && !rule) {
+      const start = columns(item[1]);
+      while (items.length && items[items.length - 1] > start) items.pop();
+      const gap = columns(item[1] + item[2] + item[3]) - start - item[2].length;
+      items.push(start + item[2].length + (!item[4].trim() || gap > 4 ? 1 : gap));
     }
+    afterBreak = rule || /^ {0,3}#{1,6}(?:[ \t]|\r?\n?$)/.test(content);
     line = next;
+  }
+  if (indented) {
+    ranges.push(indented);
+    text = indented[1];
   }
   if (fence) ranges.push([fence.from, markdown.length]);
   else spans(text, markdown.length);
   return ranges;
+}
+
+// Whether the "](" at `at` ends the text of an image ("![…](").
+function imageAt(markdown: string, at: number) {
+  let depth = 0;
+  for (let i = at - 1; i >= 0 && at - i <= 10000; i--) {
+    if (markdown[i] === "]") depth++;
+    else if (markdown[i] === "[" && depth-- === 0) return markdown[i - 1] === "!";
+    else if (markdown[i] === "\n" && markdown[i - 1] === "\n") return false;
+  }
+  return false;
 }
 
 // Notion writes a link's path with spaces as %20 but "#", "(" and ")" as
@@ -214,7 +272,7 @@ function codeRanges(markdown: string) {
 // cuts it at the "#" or the unmatched ")". Where the path up to a later ")"
 // of the line names an entry of the ZIP, those characters are encoded so
 // the link reaches it – not in code, and not where the path before a "#"
-// is a page (a link to its heading).
+// is a page (a link to its heading; an image is never one).
 function exportLinkPaths(markdown: string, from: string, exists: (path: string) => boolean, isPage: (path: string) => boolean) {
   if (!/\]\([^\n]*[#()]/.test(markdown)) return markdown;
   const code = codeRanges(markdown);
@@ -241,7 +299,7 @@ function exportLinkPaths(markdown: string, from: string, exists: (path: string) 
       let path: string;
       try {
         path = resolved(href);
-        if (href.includes("#") && isPage(resolved(href.slice(0, href.indexOf("#"))))) continue;
+        if (href.includes("#") && isPage(resolved(href.slice(0, href.indexOf("#")))) && !imageAt(markdown, start)) continue;
       } catch {
         continue;
       }
@@ -564,37 +622,40 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   const rowPages = new Map<string, string[]>(layout?.rowPages);
   // Before the record pages leave the nodes: a folder may be a record's.
   const folders = folderPages(nodes.keys(), entries.keys());
-  // The title a record page is matched by (as pagesByTitle below).
+  // The title a record page is matched by (pagesByTitle below).
   const recordTitle = (key: string) => {
     const path = documentPath.get(key);
     return layout?.recordTitles.get(key) ?? (path && isHtml(path) ? htmlPage(path).title : null) ?? exportTitle(posix.basename(key));
   };
-  // A database's folder found by its title alone ("Title/") may hold pages
-  // of its own: a page there is a record only where a row of the CSV takes it.
-  const freeTitles = new Map<string, Map<string, number>>();
-  const takenByRow = (database: Node, key: string) => {
-    let titles = freeTitles.get(database.key);
-    if (!titles) {
-      titles = new Map();
-      for (const record of Papa.parse<string[]>(text(database.path), { skipEmptyLines: true }).data.slice(1)) {
-        const title = (record[0] || "").trim().slice(0, 10000);
-        titles.set(title, (titles.get(title) || 0) + 1);
-      }
-      freeTitles.set(database.key, titles);
-    }
-    const title = recordTitle(key);
-    const free = titles.get(title) || 0;
-    if (free) titles.set(title, free - 1);
-    return free > 0;
-  };
+  // A page in a database's folder is a record where a row of the CSV takes
+  // it by title (NFC: a CSV may compose "é" differently from the ZIP's
+  // names): first the pages in the folder of the database's full name
+  // ("Title <id>/"), then those in the folder of its title alone ("Title/").
+  // A page no row takes stays a page below the database.
+  const candidates = new Map<string, { database: Node; full: string[]; short: string[] }>();
   for (const node of nodes.values()) {
     const folder = posix.dirname(node.key);
     const parent = nodes.get(folders.own(folder));
-    if (node.kind === "document" && parent?.kind === "database" && (folders.own(folder) === folder || takenByRow(parent, node.key))) {
-      const list = rowPages.get(parent.key);
-      if (list) list.push(node.key);
-      else rowPages.set(parent.key, [node.key]);
-      nodes.delete(node.key);
+    if (node.kind !== "document" || parent?.kind !== "database") continue;
+    let found = candidates.get(parent.key);
+    if (!found) candidates.set(parent.key, (found = { database: parent, full: [], short: [] }));
+    (folders.own(folder) === folder ? found.full : found.short).push(node.key);
+  }
+  for (const { database, full, short } of candidates.values()) {
+    const free = new Map<string, number>();
+    for (const record of Papa.parse<string[]>(text(database.path), { skipEmptyLines: true }).data.slice(1)) {
+      const title = (record[0] || "").trim().slice(0, 10000).normalize("NFC");
+      free.set(title, (free.get(title) || 0) + 1);
+    }
+    for (const key of [...full, ...short]) {
+      const title = recordTitle(key).normalize("NFC");
+      const left = free.get(title) || 0;
+      if (!left) continue;
+      free.set(title, left - 1);
+      const list = rowPages.get(database.key);
+      if (list) list.push(key);
+      else rowPages.set(database.key, [key]);
+      nodes.delete(key);
     }
   }
   // The pages of a record (#231): Notion puts them in a folder named like
@@ -895,8 +956,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       // Record pages are matched by title in order of appearance.
       const pagesByTitle = new Map<string, string[]>();
       for (const key of rowPages.get(node.key) || []) {
-        const path = documentPath.get(key);
-        const title = layout?.recordTitles.get(key) ?? (path && isHtml(path) ? htmlPage(path).title : null) ?? exportTitle(posix.basename(key));
+        const title = recordTitle(key).normalize("NFC");
         pagesByTitle.set(title, [...(pagesByTitle.get(title) || []), key]);
       }
       await forEachAsync(records, async (record, i) => {
@@ -920,7 +980,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
           }),
         );
         const title = String(cells.title || "");
-        const pageKey = pagesByTitle.get(title)?.shift();
+        const pageKey = pagesByTitle.get(title.normalize("NFC"))?.shift();
         // Flowplan's record documents: properties in the frontmatter (and
         // the CSV), the text below the heading.
         // A Notion HTML record page: its body (the properties are above it).
