@@ -283,11 +283,13 @@ function ShareRow({ row, all, act, busy }: { row: SharingRow; all: boolean; act:
         </div>
         {row.can.open && (
           <div className="sharing-row-actions">
-            <a className="button compact" href={pageLocationHash({ pageId: row.pageId })}>
-              <ArrowSquareOut size={16} aria-hidden /> {t("Seite öffnen", "Open page")}
+            <a className="button compact" href={pageLocationHash({ pageId: row.pageId })} aria-label={t("Seite öffnen", "Open page")}>
+              <ArrowSquareOut size={16} aria-hidden /> <span className="sharing-label-long">{t("Seite öffnen", "Open page")}</span>
+              <span className="sharing-label-short">{t("Öffnen", "Open")}</span>
             </a>
-            <a className="button compact" href={pageLocationHash({ pageId: row.pageId, share: true })}>
-              <ShareNetwork size={16} aria-hidden /> {t("Teilen-Dialog öffnen", "Open share dialog")}
+            <a className="button compact" href={pageLocationHash({ pageId: row.pageId, share: true })} aria-label={t("Teilen-Dialog öffnen", "Open share dialog")}>
+              <ShareNetwork size={16} aria-hidden /> <span className="sharing-label-long">{t("Teilen-Dialog öffnen", "Open share dialog")}</span>
+              <span className="sharing-label-short">{t("Teilen", "Share")}</span>
             </a>
           </div>
         )}

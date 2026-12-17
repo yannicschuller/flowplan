@@ -111,6 +111,11 @@
   align-items: center;
   gap: 6px;
 }
+/* On phones the two page actions say only "Öffnen" and "Teilen", so they
+   fit side by side; their accessible names stay the full ones. */
+.sharing-label-short {
+  display: none;
+}
 .sharing-item {
   display: flex;
   flex-wrap: wrap;
@@ -190,6 +195,12 @@
   }
   .sharing-item-action {
     margin-inline-start: auto;
+  }
+  .sharing-label-long {
+    display: none;
+  }
+  .sharing-label-short {
+    display: inline;
   }
 }
 
