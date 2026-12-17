@@ -1790,6 +1790,8 @@
   "A required property is not available.": "必需的属性不可用。",
   "A restore is already running.": "已有恢复正在进行。",
   "A result may contain at most 20,000 characters of text in total.": "一个结果的文本总长度最多可以包含20,000个字符。",
+  "A result property can only be edited by certain people.": "",
+  "A result property has another type.": "",
   "A retrospective about feelings: what made us mad, sad or glad – and which actions follow.": "关于感受的回顾：哪些让我们生气、难过或高兴——以及由此得出哪些措施。",
   "A reverse relation needs its own property.": "一个反向关系需要它自己的属性。",
   "a rollup and a formula.": "一个汇总和一个公式。",

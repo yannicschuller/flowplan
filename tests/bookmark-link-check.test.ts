@@ -240,3 +240,35 @@ test("a result property the person may not change refuses the check before any p
   assert.equal(await statusOf(() => checkBookmarkLinks(editor, pageId, [rid], stub({}, seen))), 403);
   assert.deepEqual(seen, []);
 });
+
+test("a read rule set on the link while it is probed keeps the target out of an unrestricted property", async () => {
+  const pageId = await database();
+  const rid = await record(pageId, "https://moved.example/");
+  // The probe runs after the result properties exist; the owner restricts the link meanwhile.
+  const probe = async (): Promise<Probe> => {
+    const fields = await fieldsOf(pageId);
+    await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields.map((f) => (f.id === "bm_url" ? { ...f, access: { read: "editors" } } : f))), pageId);
+    return { status: 200, finalUrl: "https://secret-target.example/", redirects: 1 };
+  };
+  const answer = await checkBookmarkLinks(editor, pageId, [rid], probe);
+  const cells = await cellsOf(rid);
+  assert.equal(cells.bm_status, LINK_STATUS.redirect);
+  assert.equal(cells.bm_final, undefined);
+  assert.equal(answer.results[0].finalUrl, undefined);
+});
+
+test("refusals do not name a result property hidden from the person", async () => {
+  const hiddenStatus: Field = { id: "bm_status", name: "Geheimer Status", type: "select", options: [], access: { read: "owners" } };
+  for (const field of [hiddenStatus, { ...hiddenStatus, type: "text" as const }]) {
+    const pageId = await database([...BASE, field]);
+    const rid = await record(pageId, "https://ok.example/");
+    let message = "";
+    try {
+      await checkBookmarkLinks(editor, pageId, [rid], stub({}));
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    assert.ok(message);
+    assert.equal(message.includes("Geheimer Status"), false, message);
+  }
+});

@@ -13,6 +13,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { orm } from "@/modules/platform/orm";
+import { one, sql, transaction } from "@/modules/platform/db";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { HttpError } from "@/modules/platform/http-error";
@@ -125,7 +126,7 @@ async function ensureFields(user: Identity, pageId: string, owner: boolean) {
   for (const planned of CHECK_FIELDS) {
     const existing = next.find((f) => f.id === planned.id);
     if (existing) {
-      if (existing.type !== planned.type) throw new HttpError(409, `Die Eigenschaft „${existing.name}“ hat einen anderen Typ.`);
+      if (existing.type !== planned.type) throw new HttpError(409, "Eine Ergebnis-Eigenschaft hat einen anderen Typ.");
       if (planned.id === "bm_status") {
         const missing = STATUS_OPTIONS.filter((o) => !(existing.options || []).includes(o));
         if (missing.length) {
@@ -166,14 +167,18 @@ export async function checkBookmarkLinks(user: Identity, pageId: string, rowIds:
   const link = (await visibleFields(user, page, before)).find((f) => f.id === "bm_url");
   if (!link || link.type !== "url") throw new HttpError(400, "Die Datenbank hat keine Link-Eigenschaft.");
   // The planned types and the rights, before anything is probed or added.
+  // Names only of properties the person sees: a hidden one is not named.
+  const seen = new Set((await visibleFields(user, page, before)).map((f) => f.id));
   for (const planned of CHECK_FIELDS) {
     const existing = before.find((f) => f.id === planned.id);
-    if (existing && existing.type !== planned.type) throw new HttpError(409, `Die Eigenschaft „${existing.name}“ hat einen anderen Typ.`);
+    if (existing && existing.type !== planned.type)
+      throw new HttpError(409, seen.has(existing.id) ? `Die Eigenschaft „${existing.name}“ hat einen anderen Typ.` : "Eine Ergebnis-Eigenschaft hat einen anderen Typ.");
   }
   const unwritable = await unwritableFieldIds(user, page, before);
   for (const id of ["bm_status", "bm_checked"]) {
     const existing = before.find((f) => f.id === id);
-    if (existing && unwritable.has(id)) throw new HttpError(403, `„${existing.name}“ ist nur für bestimmte Personen bearbeitbar.`);
+    if (existing && (unwritable.has(id) || !seen.has(id)))
+      throw new HttpError(403, seen.has(id) ? `„${existing.name}“ ist nur für bestimmte Personen bearbeitbar.` : "Eine Ergebnis-Eigenschaft ist nur für bestimmte Personen bearbeitbar.");
   }
   const roleOf = await rowRoleResolver(user, page, role);
   const storedRows = ids.length
@@ -194,13 +199,21 @@ export async function checkBookmarkLinks(user: Identity, pageId: string, rowIds:
   }
   if (!work.length) return { results: [], skipped, changed: [] };
   // ---- Result properties ----
-  const fields = await ensureFields(user, pageId, role === "owner");
-  const finalField = fields.find((f) => f.id === "bm_final");
-  const writesFinal =
-    !!finalField &&
-    !(await unwritableFieldIds(user, page, fields)).has("bm_final") &&
-    // The target never reaches more people than the link itself.
-    (!readRestricted(link) || sameRead(link, finalField));
+  await ensureFields(user, pageId, role === "owner");
+  // Whether the redirect target may be written, decided on the properties
+  // as they are when the record is written: a read rule set on the link
+  // while the probes ran counts.
+  const writesFinal = async (current: Field[]) => {
+    const now = current.find((f) => f.id === "bm_url");
+    const target = current.find((f) => f.id === "bm_final");
+    return (
+      !!now &&
+      !!target &&
+      !(await unwritableFieldIds(user, page, current)).has("bm_final") &&
+      // The target never reaches more people than the link itself.
+      (!readRestricted(now) || sameRead(now, target))
+    );
+  };
   // ---- Probe ----
   const probed: { rowId: string; url: string; version: number; probe: Probe }[] = [];
   // The workers stop at the first refused probe.
@@ -227,9 +240,15 @@ export async function checkBookmarkLinks(user: Identity, pageId: string, rowIds:
     if (!done) continue;
     const verdict = classify(item.url, done.probe);
     const cells: ResultCells = { bm_status: verdict.status, bm_checked: today };
-    if (writesFinal) cells.bm_final = verdict.finalUrl ?? "";
+    let wroteFinal = false;
     try {
-      await command(user, { action: "row.update", pageId, rowId: item.rowId, version: item.version, cells });
+      await transaction(async () => {
+        // Locks the database's row: a property change waits for this write.
+        const current = await one<{ fields: string }>(`SELECT fields FROM databases WHERE page_id=?${sql.forUpdate()}`, pageId);
+        wroteFinal = !!current && (await writesFinal(JSON.parse(current.fields)));
+        if (wroteFinal) cells.bm_final = verdict.finalUrl ?? "";
+        await command(user, { action: "row.update", pageId, rowId: item.rowId, version: item.version, cells }, true);
+      }, user);
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
       if (e.status === 409) changed.push(item.rowId);
@@ -237,7 +256,7 @@ export async function checkBookmarkLinks(user: Identity, pageId: string, rowIds:
       continue;
     }
     const result: CheckResult = { rowId: item.rowId, status: verdict.status };
-    if (writesFinal && verdict.finalUrl) result.finalUrl = verdict.finalUrl;
+    if (wroteFinal && verdict.finalUrl) result.finalUrl = verdict.finalUrl;
     if (done.probe.status !== null) result.code = done.probe.status;
     results.push(result);
   }

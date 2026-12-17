@@ -2245,6 +2245,8 @@ const exact = {
   "Nur in einen Tag des ganzen Arbeitsbereichs oder desselben Bereichs zusammenführen.": "Merge only into a tag of the whole workspace or of the same space.",
   "Den Geltungsbereich ändern nur Eigentümer des Arbeitsbereichs.": "Only workspace owners change the scope.",
   "Gleichnamige Eigenschaften eines anderen Typs lassen sich nicht zusammenführen.": "Properties of the same name but another type cannot be merged.",
+  "Eine Ergebnis-Eigenschaft hat einen anderen Typ.": "A result property has another type.",
+  "Eine Ergebnis-Eigenschaft ist nur für bestimmte Personen bearbeitbar.": "A result property can only be edited by certain people.",
   "Kein freier Name für die Kopie.": "No free name for the copy.",
   "Vorlagen für den ganzen Arbeitsbereich speichern nur Eigentümer. Speichere sie für diesen Bereich.": "Only owners save templates for the whole workspace. Save it for this space.",
   "Vorlage eines anderen Bereichs.": "Template of another space.",

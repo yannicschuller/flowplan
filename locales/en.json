@@ -1790,6 +1790,8 @@
   "A required property is not available.": "A required property is not available.",
   "A restore is already running.": "A restore is already running.",
   "A result may contain at most 20,000 characters of text in total.": "A result may contain at most 20,000 characters of text in total.",
+  "A result property can only be edited by certain people.": "A result property can only be edited by certain people.",
+  "A result property has another type.": "A result property has another type.",
   "A retrospective about feelings: what made us mad, sad or glad – and which actions follow.": "A retrospective about feelings: what made us mad, sad or glad – and which actions follow.",
   "A reverse relation needs its own property.": "A reverse relation needs its own property.",
   "a rollup and a formula.": "a rollup and a formula.",

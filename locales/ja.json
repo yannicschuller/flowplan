@@ -1790,6 +1790,8 @@
   "A required property is not available.": "必要なプロパティが利用できません。",
   "A restore is already running.": "復元は既に実行中です。",
   "A result may contain at most 20,000 characters of text in total.": "結果に含められるテキストは合計で最大20,000文字です。",
+  "A result property can only be edited by certain people.": "結果のプロパティは特定のユーザーのみ編集できます。",
+  "A result property has another type.": "結果のプロパティの種類が異なります。",
   "A retrospective about feelings: what made us mad, sad or glad – and which actions follow.": "感情をテーマにした振り返りです。腹が立ったこと、悲しかったこと、うれしかったこと、そして次のアクションを挙げます。",
   "A reverse relation needs its own property.": "逆リレーションには専用のプロパティが必要です。",
   "a rollup and a formula.": "ロールアップと数式。",
