@@ -1999,6 +1999,19 @@
         ]
       }
     },
+    // The page browser (#browse) and the sidebar's section preview: new fork UI.
+    // no-arbitrary-values allows text-[*rem]: the screen title's size, as the
+    // other screens' titles (#study: text-[2rem]); the scale stops at text-lg.
+    {
+      "files": ["modules/app-shell/ui/browse/**", "modules/app-shell/ui/sidebar/sidebar-section-preview.tsx"],
+      "rules": {
+        "shadcn/no-unknown-classes": ["error", { "allow": ["browse-screen"] }],
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-arbitrary-values": ["error", { "allow": ["text-[*rem]"] }],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": "error"
+      }
+    },
     {
       "files": ["modules/app-shell/ui/start-gate.tsx"],
       "rules": {

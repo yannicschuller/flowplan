@@ -8,7 +8,7 @@ import { RoutePendingPlaceholder } from "../route-pending";
 import HomeScreen from "@/modules/home/ui/home";
 import TrashView from "@/modules/documents/ui/trash-view";
 import { PageGraph } from "@/modules/documents/ui/page-graph";
-import { MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MeetingScreen, MyTasks } from "../lazy-views";
+import { BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MeetingScreen, MyTasks } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { openQuickCapture } from "../open-quick-capture";
 import { PageScreen } from "./page-screen";
@@ -72,6 +72,7 @@ export function ShellScreens({ shell }: { shell: ShellModel }) {
           onPurgeSpace={(space) => setSpaceManager({ space, purge: true })}
         />
       )}
+      {screen === "browse" && <BrowseScreen workspaceId={boot.workspace.id} spaces={boot.spaces} members={boot.members} clock={clock} />}
       {screen === "study" && <StudyScreen workspaceId={boot.workspace.id} userId={boot.user.id} spaces={boot.spaces} onOpenPage={(id) => runWorkspaceAction(openPage(id))} />}
       {studyDeck && <StudyFocus key={studyDeck.pageId} pageId={studyDeck.pageId} title={studyDeck.title || t("Lernen", "Study")} onClose={() => setStudyDeck(null)} />}
       {aiCards && (

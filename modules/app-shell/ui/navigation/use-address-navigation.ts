@@ -10,6 +10,7 @@ import { parsePageLocation, pageLocationHash } from "@/modules/ui/page-location"
 import { validPlaceIn } from "../frame-tabs";
 import { activeKeymap, cancelPendingSequence, isMacPlatform, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS } from "@/modules/ui/keymap";
 import { LIBRARY_HOME, parseLibraryHash } from "@/modules/document-model/library";
+import { parseBrowseHash } from "@/modules/ui/browse-location";
 import { appCopyUnreachable } from "@/modules/ui/offline-store";
 import { useState, useEffectEvent, useCallback, useRef } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
@@ -238,6 +239,18 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
           transitionView(
             () => {
               setScreen("subspace");
+              if (!keepNav) setMobile(false);
+            },
+            { kind: "page" },
+          );
+        } else if (!keepNav) setMobile(false);
+      } else if (parseBrowseHash(fragment)) {
+        // The page browser reads its tab and space from the address itself.
+        if (screenRef.current !== "browse") {
+          screenRef.current = "browse";
+          transitionView(
+            () => {
+              setScreen("browse");
               if (!keepNav) setMobile(false);
             },
             { kind: "page" },

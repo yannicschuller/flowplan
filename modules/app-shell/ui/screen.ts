@@ -22,4 +22,7 @@ export type Screen =
   // The chat (#951, modules/chat/ui/): #chat, #chat/<conversation>[/<message>].
   | "chat"
   // Scheduled meetings (#953, modules/scheduling/ui/): #meetings, #meeting/<id>.
-  | "meetings";
+  | "meetings"
+  // Every page a level at a time (modules/app-shell/ui/browse/browse-screen.tsx):
+  // #browse, #browse/<tab>, #browse/all/<space>.
+  | "browse";

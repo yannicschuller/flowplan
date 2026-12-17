@@ -1,5 +1,6 @@
 import { parsePageLocation, pageLocationHash } from "@/modules/ui/page-location";
 import { parseSettingsHash, settingsHash } from "./settings-sections";
+import { browseHash, parseBrowseHash } from "@/modules/ui/browse-location";
 
 const TOP_SCREENS = ["home", "inbox", "tasks", "graph", "trash", "media", "study"];
 
@@ -35,6 +36,9 @@ export function stepOf(fragment: string): string | null {
   const settings = parseSettingsHash(hash);
   if (settings) return settingsHash(settings).slice(1);
   if (SCREENS.includes(hash)) return hash;
+  // The page browser: a tab, all pages of one space.
+  const browse = parseBrowseHash(hash);
+  if (browse) return browseHash(browse).slice(1);
   const [base, id, ...rest] = hash.split("/");
   if ((base === "tags" || base === "collection" || base === "space") && id && UUID.test(id) && !rest.length) return `${base}/${id.toLowerCase()}`;
   // A library, a book's and a chapter's overview (#329, modules/document-model/library.ts).

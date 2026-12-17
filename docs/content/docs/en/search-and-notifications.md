@@ -116,3 +116,13 @@ The search field in a database's toolbar (**Search** on a phone) filters the vie
 - **Include in search:** Switch it off in a property's settings. The search across all columns and the quick search then skip the property; as the one column it can still be searched.
 
 Large databases are searched through an index of their cells: a search in 65,000 records takes milliseconds on the server instead of seconds. Formulas that read only their own record are stored computed in it; rollups, progress and formulas with `today()` or `now()` are computed on every search – if such a column does not matter for searching, switch **Include in search** off. End-to-end encrypted databases never go into the index.
+
+## Browse all pages {since=0.15.1}
+
+**All pages** (`/#browse`) lists every page you may read as a table with **Page name**, **Created by** and **Updated** – also in workspaces with tens of thousands of pages, because Flowplan only ever loads one level, 50 entries at a time.
+
+- **All:** Each space is a group with its top pages. **Load more** fetches the next 50. The arrow in front of a page opens its sub-pages; a database first shows the records that have pages below them. At the top you pick a space (`/#browse/all/<space>`) and the order: **As in the sidebar**, **Title** or **Last changed**.
+- **Recent** (`/#browse/recents`) and **Favorites** (`/#browse/favorites`): the pages you opened last and your favourites, up to 100 each.
+- **Open:** A click on a row opens the page. With the keyboard: ++↑++ and ++↓++ move between rows, ++→++ opens a row, ++←++ closes it or jumps to the row above it, ++Enter++ opens the page.
+
+Pages in end-to-end encrypted spaces show their title only once the space is unlocked; until then a lock stands next to it. The [library](/library) is a view of its own and stays as it is.

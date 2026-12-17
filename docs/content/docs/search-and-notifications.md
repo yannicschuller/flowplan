@@ -116,3 +116,13 @@ Das Suchfeld in der Werkzeugleiste einer Datenbank (auf dem Telefon **Suchen**) 
 - **In Suche einbeziehen:** In den Einstellungen einer Eigenschaft lässt sich das ausschalten. Dann übergehen die Suche über alle Spalten und die Schnellsuche sie; als einzelne Spalte bleibt sie durchsuchbar.
 
 Große Datenbanken durchsucht ein eigener Index der Zellen: Eine Suche in 65.000 Einträgen dauert auf dem Server Millisekunden statt Sekunden. Formeln, die nur den eigenen Eintrag lesen, stehen berechnet darin; Rollups, Fortschritt und Formeln mit `today()` oder `now()` berechnet die Suche jedes Mal neu – ist so eine Spalte für die Suche unwichtig, schalte **In Suche einbeziehen** aus. Ende-zu-Ende-verschlüsselte Datenbanken kommen nie in den Index.
+
+## Alle Seiten durchblättern {since=0.15.1}
+
+**Alle Seiten** (`/#browse`) listet jede Seite, die du lesen darfst, als Tabelle mit **Seitenname**, **Erstellt von** und **Geändert** – auch in Arbeitsbereichen mit zehntausenden Seiten, denn Flowplan lädt immer nur eine Ebene und davon 50 Einträge.
+
+- **Alle:** Jeder Bereich ist eine Gruppe mit seinen obersten Seiten. **Mehr laden** holt die nächsten 50. Der Pfeil vor einer Seite klappt ihre Unterseiten auf; eine Datenbank zeigt zuerst die Einträge, unter denen Seiten liegen. Oben wählst du einen Bereich (`/#browse/all/<Bereich>`) und die Reihenfolge: **Wie in der Seitenleiste**, **Titel** oder **Zuletzt geändert**.
+- **Zuletzt besucht** (`/#browse/recents`) und **Favoriten** (`/#browse/favorites`): deine zuletzt geöffneten Seiten und deine Favoriten, je bis zu 100.
+- **Öffnen:** Ein Klick auf eine Zeile öffnet die Seite. Mit der Tastatur: ++↑++ und ++↓++ wechseln die Zeile, ++→++ klappt auf, ++←++ klappt zu oder springt zur übergeordneten Zeile, ++Enter++ öffnet.
+
+Seiten in Ende-zu-Ende-verschlüsselten Bereichen zeigen ihren Titel erst, wenn der Bereich entsperrt ist; bis dahin steht ein Schloss daneben. Die [Bibliothek](/library) ist eine eigene Ansicht und bleibt, wie sie ist.

@@ -1890,6 +1890,9 @@
 @source "../../capture/ui";
 /* The start gate (modules/app-shell/ui/start-gate.tsx): the splash and the choice between capture and workspace; the rest of app-shell is not converted yet. */
 @source "../../app-shell/ui/start-gate.tsx";
+/* The page browser (#browse) and the sidebar's section preview with "View all". */
+@source "../../app-shell/ui/browse";
+@source "../../app-shell/ui/sidebar/sidebar-section-preview.tsx";
 
 /* shadcn/ui components for new fork UI (unit U3; components.json aliases.ui). */
 @source "shadcn";

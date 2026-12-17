@@ -73,6 +73,8 @@ export function useWorkspaceView({ core, dialogs, env, pageView, places }: { cor
         return view(t("Medien", "Media"));
       case "study":
         return view(t("Lernen", "Study"));
+      case "browse":
+        return view(t("Alle Seiten", "All pages"));
       case "trash":
         return view(t("Papierkorb", "Trash"));
       case "chat":

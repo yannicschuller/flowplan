@@ -150,6 +150,7 @@ export function BreadcrumbBar({
               tags: t("Tags", "Tags"),
               collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
               library: t("Bibliothek", "Library"),
+              browse: t("Alle Seiten", "All pages"),
               graph: t("Graph", "Graph"),
               media: t("Medien", "Media"),
               study: t("Lernen", "Study"),

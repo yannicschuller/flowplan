@@ -83,6 +83,7 @@ export const SplitUnsupported = dynamic(() => import("./split-pane").then((m) =>
 export const CenterPage = dynamic(() => loadView(() => import("./center-page")), { ssr: false });
 // The menu of a sub-space's row in the sidebar (#909).
 export const SubspaceMenu = dynamic(() => import("@/modules/workspaces/ui/subspace-menu"), { ssr: false });
+export const BrowseScreen = dynamic(() => loadView(() => import("./browse/browse-screen")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 export const StudyScreen = dynamic(() => loadView(() => import("@/modules/study/ui/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // "Lernkarten mit KI erstellen" (modules/ai/flashcards.ts): loaded when opened.
 export const StudyAiCards = dynamic(() => import("@/modules/study/ui/ai-cards"), { ssr: false });
