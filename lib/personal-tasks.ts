@@ -144,7 +144,7 @@ export async function addPersonalTask(user: Identity, raw: unknown, afterCommit:
   const parsed = personalTaskInput.parse(raw);
   await requireMember(user, parsed.workspaceId, "editor");
   // #973: "!", "!30m", "!1h", "!1d" – a reminder, the token leaves the text.
-  const wanted = quickReminder(parsed.text, { today: parsed.today, locale: parsed.locale, due: parsed.due });
+  const wanted = quickReminder(parsed.text, { today: parsed.today, locale: parsed.locale, due: parsed.due, zone: parsed.zone });
   const input = wanted ? { ...parsed, text: wanted.text } : parsed;
   const target = await myTaskTarget(user, input.workspaceId);
   const added =
@@ -210,7 +210,7 @@ async function addToJournal(user: Identity, journalId: string, input: TaskInput,
   if (rolled.trashed) rolled = await roll(true);
   const day = (await one<Page>("SELECT * FROM pages WHERE id=?", rolled.dayId))!;
   const people = await members(input.workspaceId);
-  const context = { today, locale: input.locale, task: true, members: people };
+  const context = { today, locale: input.locale, zone: input.zone, task: true, members: people };
   const { text: written, rule } = repeatIn(input.text);
   let parsed = parseCapture(written, context);
   let unassigned: string | null = null;
@@ -267,7 +267,7 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db.id))!.fields) as Field[];
   const properties = await captureProperties(user, db);
   const people = await members(input.workspaceId);
-  const context = { today: input.today, locale: input.locale, properties, members: people };
+  const context = { today: input.today, locale: input.locale, zone: input.zone, properties, members: people };
   const { text: written, rule } = repeatIn(input.text);
   let parsed = parseCapture(written, context);
   let unassigned: string | null = null;
@@ -346,7 +346,8 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
 // mobile capture sheet's chips (flowplan#1034, lib/mobile-capture.ts
 // captureParse), so the chips say what is saved. "@name" only counts for
 // someone who may open the page; otherwise it stays in the text.
-type ShorthandContext = { today: string; locale?: "de" | "en" | "fr" };
+// `zone`: "in 2 Stunden" (#1266) counts from now there.
+type ShorthandContext = { today: string; locale?: "de" | "en" | "fr"; zone?: string };
 
 // A document: the task's due date and its assignee; with `headings` (the
 // capture sheet, #1122) "#word" names a heading of the page the task goes
@@ -354,7 +355,7 @@ type ShorthandContext = { today: string; locale?: "de" | "en" | "fr" };
 async function pageShorthand(user: Identity, page: Page, written: string, input: ShorthandContext, headings = false) {
   const people = await members(page.workspace_id);
   const { pageHeadingTitles } = await import("./desktop-capture");
-  const context = { today: input.today, locale: input.locale, task: true, members: people, ...(headings ? { headings: await pageHeadingTitles(page.id) } : {}) };
+  const context = { today: input.today, locale: input.locale, zone: input.zone, task: true, members: people, ...(headings ? { headings: await pageHeadingTitles(page.id) } : {}) };
   let parsed = parseCapture(written, context);
   // The member "@name" could not be given the task to (the client says why).
   let unassigned: string | null = null;
@@ -382,7 +383,7 @@ async function databaseShorthand(user: Identity, db: Page, written: string, inpu
   const properties = await captureProperties(user, db);
   const relations = await relationProperties(user, db, written);
   const people = await members(db.workspace_id);
-  const context = { today: input.today, locale: input.locale, properties: [...properties, ...relations], members: people };
+  const context = { today: input.today, locale: input.locale, zone: input.zone, properties: [...properties, ...relations], members: people };
   let parsed = parseCapture(written, context);
   const personToken = parsed.chips.find((c) => c.kind === "person" && c.field);
   if (personToken && personToken.cell !== user.id) {
@@ -440,7 +441,7 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
 export type ShorthandCapture = { text: string; body?: string; today: string; locale?: "de" | "en" | "fr"; zone?: string; due?: string | null };
 
 export async function captureWithShorthand(user: Identity, page: Page, input: ShorthandCapture, afterCommit: (() => unknown)[]) {
-  const wanted = quickReminder(input.text, { today: input.today, locale: input.locale, due: input.due });
+  const wanted = quickReminder(input.text, { today: input.today, locale: input.locale, due: input.due, zone: input.zone });
   const text = wanted ? wanted.text : input.text;
   const task: TaskInput = { workspaceId: page.workspace_id, text, today: input.today, locale: input.locale, zone: input.zone, ...(input.due !== undefined ? { due: input.due } : {}) };
   const added =

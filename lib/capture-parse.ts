@@ -26,6 +26,11 @@
 // into the end date property that belongs to the start's property (see
 // endProperty()); without one it stays text.
 //
+// A moment from now (#1266): "in 30 min", "in 2 Stunden", "in 1h30", "in
+// an hour", "dans une demi-heure" – a date with its time, now plus that
+// long in the person's time zone (`zone`, `now` in the context; without a
+// zone the words stay text). "for 30 min" stays a duration.
+//
 // "#Heading" (#1122): into a page or the journal (no database, so "#" is
 // no tag there) "#word" in the first line names an existing heading of the
 // page (`headings` in the context, h1–h3 in document order): the capture
@@ -66,6 +71,10 @@ export type ParseContext = {
   // A page's headings (#1122): "#word" may name one of them. Only given for
   // a page or the journal's day; a database's "#" is a tag.
   headings?: readonly string[];
+  // #1266: the person's time zone (IANA) and the moment (epoch ms, default
+  // now) "in 30 min", "in 2 Stunden" count from. Without a zone they stay text.
+  zone?: string;
+  now?: number;
 };
 
 export const MAX_PARSE_TEXT = 20_000;
@@ -325,6 +334,64 @@ function firstDuration(text: string, taken: Span[]) {
   }
   return null;
 }
+// ---- A moment from now (#1266) ----
+
+// "in 30 min", "in 30 Minuten", "in 2 h", "in 2 Stunden", "in 1 Std.", "in
+// 1h30", "in 1,5 Stunden", "in 1 Stunde 30 Minuten", "in an hour", "in
+// einer Stunde", "dans une heure", "dans 2 heures", "in einer halben
+// Stunde", "in half an hour", "dans une demi-heure", "in anderthalb
+// Stunden". A bare "m" only right after the number ("in 30m").
+const REL_COUNT = `(\\d{1,3}(?:[.,]\\d{1,2})?|${Object.keys(NUMBER_WORDS).sort((a, b) => b.length - a.length).join("|")})`;
+const RELATIVE = new RegExp(
+  `${B}(?:in|dans)\\s+(?:${REL_COUNT}(\\s*)(${DUR_H}|${DUR_M})(?:(\\d{2})|\\s*(?:(?:und|and|et)\\s+)?(\\d{1,2})\\s*${DUR_M})?|(einer\\s+halben\\s+stunde|(?:a\\s+)?half\\s+(?:an\\s+)?hour|(?:une\\s+)?demi-heure)|((?:anderthalb|eineinhalb)\\s+stunden))${E}`,
+  "giu",
+);
+function relativeMinutes(m: RegExpExecArray) {
+  const [, num, space, unit, attached, spaced, half, oneHalf] = m;
+  if (half) return 30;
+  if (oneHalf) return 90;
+  const numeric = /^\d/.test(num);
+  // "in am", "in ah": a number word needs a space before its unit; "in 5 m" is rather metres.
+  if ((!numeric && !space) || (unit.toLowerCase() === "m" && space)) return null;
+  const n = numeric ? Number(num.replace(",", ".")) : count(num);
+  const extra = Number(attached || spaced || 0);
+  const hours = /^(h|st)/i.test(unit);
+  if (!n || (!hours && extra) || extra >= 60 || (!hours && !Number.isInteger(n))) return null;
+  const minutes = Math.round(hours ? n * 60 + extra : n);
+  return minutes >= 1 && minutes <= MAX_DURATION ? minutes : null;
+}
+const wallFormats = new Map<string, Intl.DateTimeFormat>();
+// The wall time of an instant in a zone: { date: YYYY-MM-DD, time: HH:MM }, or null for an unknown zone.
+function wallTime(at: number, zone: string) {
+  let format = wallFormats.get(zone);
+  if (!format) {
+    try {
+      format = new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    } catch {
+      return null;
+    }
+    if (wallFormats.size > 50) wallFormats.clear();
+    wallFormats.set(zone, format);
+  }
+  const parts = Object.fromEntries(format.formatToParts(new Date(at)).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour === "24" ? "00" : parts.hour}:${parts.minute}` };
+}
+// The first "in 30 min" of the text that is free, as a date with its time.
+function firstRelative(text: string, taken: Span[], zone: string, now: number) {
+  RELATIVE.lastIndex = 0;
+  for (let m = RELATIVE.exec(text); m; m = RELATIVE.exec(text)) {
+    const start = m.index,
+      end = m.index + m[0].length;
+    if (taken.some((s) => start < s.end && end > s.start)) continue;
+    const minutes = relativeMinutes(m);
+    if (!minutes) continue;
+    const value = wallTime(now + minutes * 60_000, zone);
+    if (!value) return null;
+    return { start, end, raw: m[0], value };
+  }
+  return null;
+}
+
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const clock = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 // The end `minutes` after a start (day and HH:MM), the next day(s) over midnight.
@@ -509,6 +576,14 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
     push("priority", { start, end: start + word.length, raw: word }, level);
   }
   const date = firstMatch(text, DATE_RULES, (index, m) => DATE_RULES[index].day(m, context.today, locale), taken);
+  // #1266: "in 2 Stunden" before any other date: that moment, a duration after it its end.
+  const relative = context.zone ? firstRelative(text, taken, context.zone, context.now ?? Date.now()) : null;
+  if (relative && (!date || relative.start < date.start)) {
+    push("date", relative, relative.value);
+    const length = firstDuration(text, taken);
+    if (length) push("end", length, endAfter(relative.value.date, relative.value.time, length.minutes));
+    return found.sort((a, b) => a.start - b.start);
+  }
   // A time right next to the date belongs to it ("morgen 15 Uhr", "15 Uhr morgen").
   const near = (a: Span, b: Span) => /^[\s,]*(?:um|at|à)?[\s,]*$/i.test(text.slice(Math.min(a.end, b.end), Math.max(a.start, b.start)));
   const around = date ? [...taken, date] : taken;
