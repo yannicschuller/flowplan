@@ -442,6 +442,35 @@ async function boardTable(page: Page, ctx: SceneContext) {
   return table;
 }
 
+// A whiteboard of its own with a small mind map typed in (docs/specs/
+// mind-maps.md): "Product" folded, "Marketing" selected – on phones with
+// the map's bar at the bottom.
+async function boardMindMap(page: Page, ctx: SceneContext) {
+  const id = await ctx.fixture({ kind: "whiteboard", title: "Mind map" });
+  await ctx.open(`#page=${id}`);
+  await loaded(page);
+  await boardInsert(page, "Mind map");
+  const topics = page.locator("g[role=treeitem]");
+  const topic = (name: string) => topics.filter({ hasText: new RegExp(`^${name}$`) }).first();
+  const type = async (keys: string[]) => {
+    for (const k of keys) {
+      if (k.startsWith("#")) await page.keyboard.press(k.slice(1));
+      else await page.keyboard.type(k);
+    }
+  };
+  await topics.first().waitFor();
+  await type(["Product launch", "#Tab", "Marketing", "#Tab", "Social posts", "#Enter", "#Enter", "Press kit", "#Enter"]);
+  await topic("Marketing").click();
+  await type(["#Enter", "Product", "#Tab", "Beta feedback", "#Enter", "#Enter", "Docs", "#Enter"]);
+  await topic("Product").click();
+  await type(["#Enter", "Sales", "#Tab", "Pricing", "#Enter"]);
+  await topic("Product").click();
+  await page.keyboard.press("Space");
+  await page.locator(".wb-mind-fold.folded").waitFor();
+  await topic("Marketing").click();
+  if (ctx.phone) await page.locator(".wb-mind-dock").waitFor();
+}
+
 const RICH_HTML =
   "<h2>Goals</h2><p>We ship the new version in the autumn.</p><p>Alpha</p><p>Bravo</p><ul><li><p>Onboarding</p></li><li><p>Offline mode</p></li></ul>";
 
@@ -3127,6 +3156,15 @@ const whiteboardScenes: Scene[] = [
     path: (c) => `#page=${c.ids.whiteboardId}`,
     steps: async (page) => {
       await boardInsert(page);
+    },
+  },
+  {
+    id: "whiteboard-mind-map",
+    group: "Whiteboard",
+    title: "Mind map",
+    covers: ["components/whiteboard/mindmap.tsx"],
+    steps: async (page, ctx) => {
+      await boardMindMap(page, ctx);
     },
   },
   {
