@@ -11,12 +11,14 @@ import { findRepeatPhrase, repeatInText } from "./task-repeat-parse";
 import { firstTaskDue, formatTaskRepeat, type TaskRepeat } from "./task-repeat";
 import { quickReminder, reminderToken, withoutReminder } from "./task-reminder-parse";
 
+// `zone` (and `now`): "in 2 Stunden" (#1266) counts from now there.
+export type DraftContext = { today: string; locale?: string; zone?: string; now?: number };
 export type DraftDue = { date: string; time: string | null; fromRepeat: boolean };
 
-export function draftDue(draft: string, context: { today: string; locale?: string }): DraftDue | null {
+export function draftDue(draft: string, context: DraftContext): DraftDue | null {
   const token = reminderToken(draft);
   const { text, rule } = repeatInText(token ? withoutReminder(draft, token) : draft);
-  const found = tokens(text, { today: context.today, locale: context.locale }).find((t) => t.kind === "date");
+  const found = tokens(text, { today: context.today, locale: context.locale, zone: context.zone, now: context.now }).find((t) => t.kind === "date");
   const value = found && typeof found.value === "object" && found.value && "date" in found.value ? (found.value as { date: string; time?: string }) : null;
   if (value?.date) return { date: value.date, time: value.time || null, fromRepeat: false };
   if (rule) return { date: firstTaskDue(rule, context.today), time: null, fromRepeat: true };
@@ -51,19 +53,19 @@ export type CaptureDraft = {
 
 // The text the rest of the shorthand is read in: without the reminder token
 // and the repeat, as captureWithShorthand reads it (lib/personal-tasks.ts).
-export function draftShorthandText(draft: string, context: { today: string; locale?: string }) {
+export function draftShorthandText(draft: string, context: DraftContext) {
   const wanted = quickReminder(draft, context);
   return repeatInText(wanted ? wanted.text : draft).text;
 }
 
-export function captureDraft(draft: string, context: { today: string; locale?: string }): CaptureDraft {
+export function captureDraft(draft: string, context: DraftContext): CaptureDraft {
   const token = reminderToken(draft);
   const wanted = quickReminder(draft, context);
   const { text, rule } = repeatInText(wanted ? wanted.text : draft);
   const phrase = rule ? findRepeatPhrase(wanted ? wanted.text : draft) : null;
   const due = draftDue(draft, context);
-  const dateToken = tokens(text, { today: context.today, locale: context.locale }).find((t) => t.kind === "date");
-  const parsed = parseCapture(text, { today: context.today, locale: context.locale, task: true });
+  const dateToken = tokens(text, { today: context.today, locale: context.locale, zone: context.zone, now: context.now }).find((t) => t.kind === "date");
+  const parsed = parseCapture(text, { today: context.today, locale: context.locale, zone: context.zone, now: context.now, task: true });
   const chips: CaptureDraftChip[] = [];
   if (due) chips.push({ kind: "date", raw: due.fromRepeat ? phrase?.raw || "" : dateToken?.raw || "" });
   if (rule) chips.push({ kind: "repeat", raw: phrase?.raw || "" });
