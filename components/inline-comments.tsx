@@ -25,6 +25,7 @@ import {
   setCommentHighlights,
 } from "@/lib/inline-comment-plugin";
 import { commentRange } from "@/lib/comment-positions";
+import { textCommentsButtonShown } from "@/lib/text-comments-button";
 import { liveOpenFor, THREADS_EVENT, threadsKey } from "@/lib/live-state";
 import { useCommentMargin } from "@/lib/comment-margin-pref-client";
 import { COMMENT_MARGIN_MIN_ROOM } from "@/lib/comment-margin-pref";
@@ -731,16 +732,19 @@ export function InlineComments({
     <>
       {/* One button, one panel (#314): the threads, and "New" in the
           panel for a comment on the selection. */}
-      <div className="inline-comment-tools">
-        <button
-          className="button compact"
-          aria-expanded={open}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => (open ? close() : setOpen(true))}
-        >
-          <ChatCircle /> {t("Textkommentare (", "Text comments (")}{threads.filter((t) => !t.resolved).length})
-        </button>
-      </div>
+      {/* Only while there is something to open (#1284, lib/text-comments-button.ts). */}
+      {textCommentsButtonShown({ open, threads, overview: !rowId }) && (
+        <div className="inline-comment-tools">
+          <button
+            className="button compact"
+            aria-expanded={open}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => (open ? close() : setOpen(true))}
+          >
+            <ChatCircle /> {t("Textkommentare (", "Text comments (")}{threads.filter((t) => !t.resolved).length})
+          </button>
+        </div>
+      )}
       {open && (
         <section
           ref={panel}

@@ -24,6 +24,8 @@ import { UnlinkedMentions } from "./unlinked-mentions";
 import { loadView } from "./view-fallback";
 import { useDiscoveryPanels } from "@/lib/discovery-panels-prefs";
 import { saveDiscoveryFold, useDiscoveryFolds } from "@/lib/discovery-folds-client";
+import { documentKey, useDocumentLinks, useSubpageList } from "@/lib/page-layout-prefs-client";
+import { listedSubPages } from "@/lib/linked-pages";
 import { iconPixels, imageFileId, type PageImage } from "@/lib/page-appearance";
 import { coverCredit } from "@/lib/cover-credit";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
@@ -361,7 +363,10 @@ function LinkedFrom({ backlinks, onOpen }: { backlinks: Backlink[]; onOpen: (lin
   );
 }
 
-// The page's sub-pages and "Unterseite hinzufügen".
+// The page's sub-pages and "Unterseite hinzufügen". The person's
+// "Unterseiten-Liste" (#1283, lib/page-layout-prefs.ts) leaves out the
+// sub-pages the text already links, mentions or embeds (the default), or
+// all of them; "Unterseite hinzufügen" stays while the page is editable.
 export function SubPages({
   page,
   pages,
@@ -377,15 +382,23 @@ export function SubPages({
   onAdd?: () => void;
 }) {
   const t = useT();
+  const pref = useSubpageList();
+  const linked = useDocumentLinks(documentKey(page.id));
+  const listed = listedSubPages(
+    pages
+      // Journal days are listed by the journal itself.
+      // Pages below a record show with the record (#231).
+      .filter(
+        (p) =>
+          p.parent_id === page.id && !p.journal_date && !(p.parent_row_id && recordParents?.some((r) => r.pageId === page.id && r.rowId === p.parent_row_id)),
+      ),
+    pref,
+    linked,
+  );
+  if (!listed.length && !onAdd) return null;
   return (
     <div className="subpages">
-      {pages
-        // Journal days are listed by the journal itself.
-        // Pages below a record show with the record (#231).
-        .filter(
-          (p) =>
-            p.parent_id === page.id && !p.journal_date && !(p.parent_row_id && recordParents?.some((r) => r.pageId === page.id && r.rowId === p.parent_row_id)),
-        )
+      {listed
         .map((p) => (
           <button key={p.id} onClick={() => onOpen(p.id)}>
             <PageIcon name={p.icon} />

@@ -322,6 +322,7 @@ import { DraftInput } from "./draft-input";
 import dynamic from "next/dynamic";
 import { RecordActivity } from "./record-activity";
 import { RecordCommentBox } from "./record-comment-box";
+import { usePageCommentsPlace } from "@/lib/page-layout-prefs-client";
 import { PageComment } from "./page-comment";
 import { loadView } from "@/components/view-fallback";
 import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "./skeleton";
@@ -709,6 +710,8 @@ function DatabaseViewBody({
   const hiddenModules = useHiddenModules();
   // Comments hidden (#794): no record section, feed counts or feed field.
   const commentsShown = !hiddenModules.includes("comments");
+  // "Seitenkommentare: über dem Text" (#1282): a record opened as a page shows its comments above its content.
+  const commentsAbove = usePageCommentsPlace() === "above";
   const [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>(null);
   const [aiSummaryUsed, setAiSummaryUsed] = useState(false);
   useEffect(() => {
@@ -8745,6 +8748,24 @@ function DatabaseViewBody({
       )}
       {(() => {
         // The record's content, in its dialog or as a page of its own (#231).
+        // The comments, and the record's activity beside them (#1091): below
+        // the record, on a record opened as a page above its content with
+        // "Seitenkommentare: über dem Text" (#1282, lib/page-layout-prefs.ts).
+        const commentsFirst = commentsAbove && recordMode === "full";
+        const recordComments = selected && commentsShown && (
+          <RecordActivity
+            pageId={page.id}
+            rowId={selected.id}
+            refreshKey={selected.version}
+            comments={data.comments.filter((c) => c.row_id === selected.id)}
+            renderComment={(c, time) => <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} time={time} />}
+            composer={
+              /* Formatted, with attachments and page mentions (#450);
+                 "Intern" / "Antwort an Anfragende" above it (#1093). */
+              <RecordCommentBox key={`comment-${selected.id}`} pageId={page.id} rowId={selected.id} act={act} refreshKey={selected.version} />
+            }
+          />
+        );
         // A new record from a template: until the server filled it in (#608).
         const detail = selected && selectedCreating === "template" ? (
           <div className="row-detail">
@@ -9093,6 +9114,8 @@ function DatabaseViewBody({
                 </>)}
               </div>
               <div className="row-main">
+                {/* "Seitenkommentare: über dem Text" (#1282): on a record opened as a page above its content. */}
+                {commentsFirst && recordComments}
                 {/* Pages below the record (#231) above its document (#449). */}
                 {!record && !selectedCreating && recordLayout.subpages === "top" && (
                   <RecordSubPages
@@ -9174,21 +9197,7 @@ function DatabaseViewBody({
                     />
                   </>
                 )}
-                {/* The comments, and the record's activity beside them (#1091). */}
-                {commentsShown && (
-                  <RecordActivity
-                    pageId={page.id}
-                    rowId={selected.id}
-                    refreshKey={selected.version}
-                    comments={data.comments.filter((c) => c.row_id === selected.id)}
-                    renderComment={(c, time) => <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} time={time} />}
-                    composer={
-                      /* Formatted, with attachments and page mentions (#450);
-                         "Intern" / "Antwort an Anfragende" above it (#1093). */
-                      <RecordCommentBox key={`comment-${selected.id}`} pageId={page.id} rowId={selected.id} act={act} refreshKey={selected.version} />
-                    }
-                  />
-                )}
+                {!commentsFirst && recordComments}
               </div>
             </div>
             {selectedEditable && !phoneRecord && (
