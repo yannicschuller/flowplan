@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Das App-Widget „Aufgaben“ mit dem Filter „Heute“ zeigt auch überfällige Aufgaben, ganz oben, statt „Alles erledigt“, solange noch etwas überfällig ist.",
+  "en": "The app's Tasks widget with the “Today” filter also shows overdue tasks, at the top, instead of “All done” while something is still overdue.",
+  "issues": [1296]
+}

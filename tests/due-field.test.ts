@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../lib/types";
-import { doneRule, dueField, guessDueField, writableDueField, type DatabaseSettings } from "../lib/database-settings-schema";
+import type { Field, Identity, View } from "../lib/types";
+import { doneRule, dueDates, dueField, guessDueField, recordDueField, shownDue, writableDueField, type DatabaseSettings } from "../lib/database-settings-schema";
 import { parseCapture, type CaptureProperty } from "../lib/capture-parse";
 
 const date = (id: string, name: string): Field => ({ id, name, type: "date" }) as Field;
@@ -54,6 +54,47 @@ test("the explicit setting wins; a deleted or changed property falls back to the
   assert.equal(writableDueField(fields, { due: { field: "buy" } }, [fields[1]])?.id, undefined);
   assert.equal(writableDueField(fields, undefined, [fields[1]])?.id, "end");
   assert.equal(writableDueField(fields, { due: { none: true } }, fields)?.id, undefined);
+});
+
+test("a range of a calendar or timeline view is due at its end (#1295)", () => {
+  const fields = [date("from", "Datum"), date("to", "Ende"), date("made", "Erstellt")];
+  const view = (type: string, dateField: string, endDateField?: string, extra: Partial<View> = {}) =>
+    ({ id: `${type}-${dateField}`, name: type, type, dateField, endDateField, filters: [], sorts: [], ...extra }) as unknown as View;
+  const timeline = view("timeline", "from", "to");
+  // Automatic: the first date property is the start of the timeline's range.
+  assert.equal(dueField(fields, undefined, [timeline])?.id, "to");
+  assert.deepEqual(dueDates(fields, undefined, [timeline]), { field: fields[1], start: fields[0] });
+  // Without views (older callers) and with views that pair nothing: as before.
+  assert.equal(dueField(fields)?.id, "from");
+  assert.equal(dueField(fields, undefined, [view("calendar", "from")])?.id, "from");
+  assert.equal(dueField(fields, undefined, [view("table", "from", "to")])?.id, "from");
+  assert.equal(dueField(fields, undefined, [view("timeline", "from", "from")])?.id, "from");
+  assert.equal(dueField(fields, undefined, [view("timeline", "from", "gone")])?.id, "from");
+  assert.equal(dueField([date("from", "Datum"), { id: "to", name: "Ende", type: "text" } as Field], undefined, [timeline])?.id, "from");
+  // A range starting at another property does not move the due date.
+  assert.equal(dueField(fields, undefined, [view("timeline", "made", "to")])?.id, "from");
+  // The default view's end first, then calendars, then the others.
+  const two = [...fields, date("other", "Abschluss")];
+  assert.equal(dueField(two, undefined, [view("timeline", "from", "other"), view("calendar", "from", "to")])?.id, "to");
+  assert.equal(dueField(two, undefined, [view("calendar", "from", "to"), view("timeline", "from", "other", { default: true })])?.id, "other");
+  // A property named like a due date that is a range's end: unchanged.
+  const named = [date("start", "Start"), date("due", "Due")];
+  assert.equal(dueField(named, undefined, [view("timeline", "start", "due")])?.id, "due");
+  // An explicit due date property always wins, also a range's start; "none" stays none.
+  assert.equal(dueField(fields, { due: { field: "from" } }, [timeline])?.id, "from");
+  assert.deepEqual(dueDates(fields, { due: { field: "from" } }, [timeline]), { field: fields[0] });
+  assert.equal(dueField(fields, { due: { none: true } }, [timeline]), undefined);
+  // Per record: the end, or the start while the end is empty (a one-day item).
+  const due = dueDates(fields, undefined, [timeline]);
+  assert.equal(recordDueField(due, { from: "2026-12-16", to: "2026-12-18" })?.id, "to");
+  assert.equal(recordDueField(due, { from: "2026-12-16" })?.id, "from");
+  assert.equal(recordDueField(due, { from: "2026-12-16", to: "" })?.id, "from");
+  assert.equal(recordDueField(dueDates(fields, { due: { field: "to" } }, [timeline]), { from: "2026-12-16" })?.id, "to");
+  // Hidden from the reader: the end hidden, no due date; the start hidden, no fallback.
+  assert.equal(shownDue(due, (f) => f.id !== "to"), undefined);
+  assert.deepEqual(shownDue(due, (f) => f.id !== "from"), { field: fields[1] });
+  // Capture keeps writing a single date into the start (a one-day item).
+  assert.equal(writableDueField(fields, undefined, fields)?.id, "from");
 });
 
 test("done statuses in every UI language; expired is not done", () => {

@@ -5,12 +5,12 @@
 import { all, one } from "./db";
 import { cellText } from "./cell-text";
 import { databaseSettings } from "./database-settings";
-import { doneRule, dueField, isDone } from "./database-settings-schema";
+import { doneRule, dueDates, isDone, recordDueField } from "./database-settings-schema";
 import type { Notice, NoticeEvent, NoticeItem } from "./notification-templates";
 import { pageRole } from "./permissions";
 import { journalLocked } from "./journal-extras";
 import { visibleRows } from "./row-access";
-import type { Field, Identity, Page } from "./types";
+import type { Field, Identity, Page, View } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
 
 type Cells = Record<string, unknown>;
@@ -21,6 +21,14 @@ export const recordUrl = (pageId: string, rowId?: string | null) =>
 const fieldsOf = async (pageId: string) => {
   const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId);
   return raw ? (JSON.parse(raw.fields) as Field[]) : [];
+};
+const viewsOf = async (pageId: string) => {
+  try {
+    const views = JSON.parse((await one<{ views: string | null }>("SELECT views FROM databases WHERE page_id=?", pageId))?.views || "[]");
+    return Array.isArray(views) ? (views as View[]) : [];
+  } catch {
+    return [];
+  }
 };
 export const titleOf = (fields: Field[], cells: Cells) => cellText(cells[fields[0]?.id || "title"]).trim();
 
@@ -112,8 +120,9 @@ export async function dueItems(workspaceId: string, pageId: string | null, day: 
     if (reader && !(await pageRole(reader, page))) continue;
     const fields = await fieldsOf(page.id);
     const settings = await databaseSettings(page.id);
-    // The database's due date (setting or name guess); "no due date": skipped.
-    const due = dueField(fields, settings);
+    // The database's due date (setting or name guess, a range's end, #1295);
+    // "no due date": skipped.
+    const due = dueDates(fields, settings, await viewsOf(page.id));
     if (!due) continue;
     const rule = doneRule(fields, settings);
     const stored = await all<{ id: string; cells: string; access: string; created_by: string | null }>(
@@ -122,7 +131,7 @@ export async function dueItems(workspaceId: string, pageId: string | null, day: 
     );
     for (const row of reader ? (await visibleRows(reader, page, stored)) : stored) {
       const cells = JSON.parse(row.cells) as Cells;
-      const value = cells[due.id];
+      const value = cells[recordDueField(due, cells)!.id];
       if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) continue;
       const date = value.slice(0, 10);
       if (date > day || isDone(rule, cells)) continue;
