@@ -69,8 +69,10 @@ test("plan a meeting, check the devices, admit a waiting guest from the banner i
   try {
     const title = `Planung ${randomUUID().slice(0, 6)}`;
     await org.goto(`${origin}/`);
-    // "Meetings" in the sidebar, while the feature is on.
-    await org.getByRole("complementary").getByRole("button", { name: "Meetings", exact: true }).click({ timeout: 30_000 });
+    // The Meetings tab is in the sidebar while the feature is on; the
+    // screen itself through its address (no Meetings row by default).
+    await expect(org.getByRole("complementary").getByRole("tab", { name: /^Meetings/ })).toBeVisible({ timeout: 30_000 });
+    await org.evaluate(() => (location.hash = "meetings"));
     await expect(org.getByRole("heading", { level: 1, name: "Meetings" })).toBeVisible({ timeout: 30_000 });
     await org.getByRole("button", { name: "Meeting planen", exact: true }).click();
     const dialog = org.getByRole("dialog", { name: "Meeting planen" });

@@ -64,12 +64,16 @@ test("home and other screens after a scrolled document start at their top; back 
   await expect(editor.getByText("Scrolldok Absatz 119", { exact: true })).toBeAttached();
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(1900);
 
-  // The sidebar's "Startseite", then the other screens: each at its top.
+  // The sidebar's Start tab chosen again, then the other screens: each at its top.
   for (const hash of ["home", "inbox", "tasks", "graph", "settings"]) {
     await page.evaluate((h) => (location.hash = `page=${h}`), a);
     await expect(editor.getByText("Scrolldok Absatz 119", { exact: true })).toBeAttached();
     await scrollTo(page, 1800);
-    if (hash === "home" && !phone) await page.getByRole("button", { name: "Startseite", exact: true }).first().click();
+    if (hash === "home" && !phone) {
+      const start = page.locator("aside.sidebar").getByRole("tab", { name: /^Start/ });
+      if ((await start.getAttribute("aria-selected")) !== "true") await start.click();
+      await start.click();
+    }
     else await page.evaluate((h) => (location.hash = h), hash);
     await expect(editor).toHaveCount(0);
     await animationsDone(page);
