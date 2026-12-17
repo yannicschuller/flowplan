@@ -1143,3 +1143,154 @@ test("the port list locates each hunk of a rewritten declaration with several de
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Upstream components that use a class the fork converted to Tailwind (converted-class): the
+// merge is clean and the style is lost, as in Settings → Sharing (#1232).
+const { analyzeClassUses, classUsesOf, convertedClassMatcher, definedClasses, subjectClass } = await import("../.claude/skills/sync-upstream/port-list.mjs");
+type ClassItem = { category: string; file: string; forkFile: string; token: string; lines: number[]; from: string; to: string; how: string; edited: boolean };
+const CONVERTED = {
+  rewrites: [
+    { from: "modules/chat/ui/chat.css", names: [".cs-webhook", ".cs-webhook:hover", ".cs-name .input", ".button.primary", "@media (max-width: 600px) › .cs-row"], to: ["modules/chat/ui/channel-settings.tsx"], note: "Tailwind: chat." },
+    { from: "app/globals.css", names: [".button"], classes: ["wb-link"], to: ["modules/whiteboards/ui/links.tsx"], note: "Tailwind: links." },
+    { from: CSS_FILE, prefixes: ["html-viewer-"], to: [VIEWER_TSX], note: "Tailwind: viewer." },
+    { from: "modules/notes/ui/notes.css", names: ["*"], to: ["modules/notes/ui/notes.tsx"], note: "Tailwind: notes." },
+  ],
+  partials: [{ from: "app/globals.css", selector: ".admin-search", to: ["modules/settings/ui/admin/users.tsx"], properties: ["display", "gap"] }],
+  sheetRules: new Map([["modules/notes/ui/notes.css", cssRulesOf(".note-card { padding: 4px; }\n.notes .note-title { color: red; }\n")]]),
+  // The fork still ships `.button` and `.admin-search` (the partial's kept rule); `.cs-row` only on phones.
+  defined: definedClasses(cssRulesOf(".button { color: red; }\n.admin-search { width: 300px; }\n@media (max-width: 600px) { .cs-row { gap: 0; } }\n@layer base { .cs-layered { gap: 0; } }\n")),
+};
+const COMPONENT = lines(
+  'import { cn } from "@/modules/ui/cn";',
+  "export function Sharing({ on, wide }: { on: boolean; wide: boolean }) {",
+  "  return (",
+  '    <div className="flex px-2 gap-2 admin-search">',
+  '      <button type="button" className={`cs-webhook${on ? " on" : ""}`} />',
+  '      <span className={cn("html-viewer-bar", wide && "wb-link", "button primary input")} />',
+  '      <p className="note-card note-title cs-row cs-layered">x</p>',
+  '      <i labelClassName="cs-webhook" title="admin-search" />',
+  "    </div>",
+  "  );",
+  "}",
+);
+const classItems = (status: string, text: string, hunks: unknown[] = []): ClassItem[] =>
+  analyzeClassUses({ file: "components/settings/user/sharing.tsx", status, forkFile: "modules/settings/ui/user/sharing.tsx", uses: classUsesOf([{ id: "c", file: "x.tsx", text }]).get("c"), hunks, match: convertedClassMatcher(CONVERTED) });
+
+test("the class a selector styles on its own: one class in one compound, no element or combinator", () => {
+  assert.equal(subjectClass(".a"), "a");
+  assert.equal(subjectClass(".a:hover::before"), "a");
+  assert.equal(subjectClass(".a:not(.b)"), "a");
+  assert.equal(subjectClass(".a[open]"), "a");
+  assert.equal(subjectClass(".b .a"), null);
+  assert.equal(subjectClass(".b > .a"), null);
+  assert.equal(subjectClass(".a.on"), null);
+  assert.equal(subjectClass("button.on"), null);
+  // A bare rule styles it, also in a layer; one only under @media does not.
+  assert.deepEqual([...CONVERTED.defined].sort(), ["admin-search", "button", "cs-layered"]);
+});
+
+test("a new upstream component: converted classes are reported; Tailwind utilities, classes the fork still styles and scoped ones are not", () => {
+  const items = classItems("A", COMPONENT);
+  assert.deepEqual(
+    items.map((i) => [i.token, i.lines, i.from, i.how]),
+    [
+      // a partial: the rule stays in app/globals.css, but some of its properties moved to users.tsx
+      ["admin-search", [4], "app/globals.css", "partial"],
+      // a removed rule key, also inside a template literal and in a `…ClassName` prop
+      ["cs-webhook", [5, 8], "modules/chat/ui/chat.css", "rule"],
+      ["html-viewer-bar", [6], CSS_FILE, "prefix html-viewer-"],
+      ["wb-link", [6], "app/globals.css", "class"],
+      // a sheet converted whole, read from its upstream version
+      ["note-card", [7], "modules/notes/ui/notes.css", "sheet"],
+      // its bare rule went; the phone-only one left does not style it
+      ["cs-row", [7], "modules/chat/ui/chat.css", "rule"],
+    ],
+  );
+  assert.equal(items[0]?.to, "modules/settings/ui/admin/users.tsx");
+  // Not reported: flex, px-2, gap-2 (utilities); on (only `.x.on`); button (the fork keeps `.button`);
+  // primary (`.button.primary`); input (`.cs-name .input`); note-title (`.notes .note-title`);
+  // cs-layered (defined in a layer); title="admin-search" (not a class attribute).
+  for (const token of ["flex", "px-2", "on", "button", "primary", "input", "note-title", "cs-layered"]) assert.ok(!items.some((i) => i.token === token), token);
+});
+
+test("a changed upstream component: only classes on added or changed lines, marked when upstream's old line had them", () => {
+  const base = COMPONENT.replace('className="flex px-2 gap-2 admin-search"', 'className="admin-search"').replace(' labelClassName="cs-webhook"', "");
+  const items = classItems("M", COMPONENT, diffOf("components/settings/user/sharing.tsx", base, COMPONENT));
+  assert.deepEqual(items.map((i) => [i.token, i.lines, i.edited]), [
+    ["admin-search", [4], true],
+    ["cs-webhook", [8], false],
+  ]);
+  const report = { from: "a".repeat(40), to: "b".repeat(40), commits: 1, counts: { "converted-class": items.length }, items };
+  assert.match(render(report), /## converted-class\n\n.*\n\n- `components\/settings\/user\/sharing\.tsx` → `modules\/settings\/ui\/user\/sharing\.tsx`: `admin-search` \(line 4; `app\/globals\.css` → `modules\/settings\/ui\/admin\/users\.tsx`; partial; also on upstream's old line\)/);
+});
+
+test("the port list reports converted classes of a range against the fork's style sheets, in the counts and the JSON", async () => {
+  const { mkdirSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "port-list-classes-"));
+  const write = (files: Record<string, string>) => {
+    for (const [f, text] of Object.entries(files)) {
+      mkdirSync(join(dir, f, ".."), { recursive: true });
+      writeFileSync(join(dir, f), text);
+    }
+  };
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" }).trim();
+  try {
+    const conf = ".claude/skills/sync-upstream";
+    write({
+      [`${conf}/modules.json`]: JSON.stringify({ "components/notes.tsx": "notes", "components/sharing.tsx": "settings", "app/notes.css": "notes" }),
+      [`${conf}/redirects.json`]: '{ "redirects": [] }',
+      [`${conf}/rewrites.json`]: JSON.stringify({ rewrites: [{ from: "modules/notes/ui/notes.css", names: ["*"], to: ["modules/notes/ui/notes.tsx"], note: "Tailwind: notes." }] }),
+      [`${conf}/css-partials.json`]: JSON.stringify([{ from: "app/globals.css", selector: ".admin-search", to: ["modules/settings/ui/users.tsx"], properties: ["gap"] }]),
+      "app/notes.css": ".note-card { padding: 4px; }\n.note-kept { padding: 2px; }\n",
+      "components/notes.tsx": 'export const Notes = () => <div className="note-card" />;\n',
+    });
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "base");
+    const base = git("rev-parse", "HEAD");
+    write({
+      "components/notes.tsx": lines("export const Notes = () => (", '  <div className="note-card">', '    <span className="note-kept admin-search flex" />', "  </div>", ");"),
+      "components/sharing.tsx": 'export const S = () => <p className="admin-search" />;\n',
+    });
+    git("add", "-A");
+    git("commit", "-qm", "tip");
+    const tip = git("rev-parse", "HEAD");
+    // The fork at HEAD: notes.css converted whole and deleted, `.note-kept` styled in a sheet of its own.
+    write({ "modules/notes/ui/kept.css": ".note-kept { padding: 2px; }\n", "app/globals.css": ".admin-search { width: 300px; }\n" });
+    git("add", "modules/notes/ui/kept.css", "app/globals.css");
+    git("rm", "-q", "app/notes.css");
+    const report = portList({ from: base, to: tip, repo: dir });
+    const found = report.items.filter((i: { category: string }) => i.category === "converted-class").map((i: ClassItem) => [i.file, i.forkFile, i.token, i.how]);
+    assert.deepEqual(found, [
+      ["components/notes.tsx", "modules/notes/ui/notes.tsx", "note-card", "sheet"],
+      ["components/notes.tsx", "modules/notes/ui/notes.tsx", "admin-search", "partial"],
+      ["components/sharing.tsx", "modules/settings/ui/sharing.tsx", "admin-search", "partial"],
+    ]);
+    assert.equal(report.counts["converted-class"], 3);
+    assert.match(render(report), /· converted-class 3 ·/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The case that showed the gap: Settings → Sharing (#1232) in the sync 1a492f9f..ae7c54eb used the
+// classes whose layout the fork had moved into users.tsx (css-partials.json).
+const SHARING_RANGE = ["1a492f9fa5183cb575073e2785d87567ef49884c", "ae7c54ebe2b019cee93442fa6b37c92764fd5c27"];
+const hasSharing = (() => {
+  try {
+    for (const rev of SHARING_RANGE) execFileSync("git", ["cat-file", "-e", `${rev}^{commit}`], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+test("the sync 1a492f9f..ae7c54eb reports the converted classes of Settings → Sharing", { skip: !hasSharing && "upstream commits 1a492f9f..ae7c54eb are not in this clone" }, () => {
+  const report = portList({ from: SHARING_RANGE[0], to: SHARING_RANGE[1] });
+  const sharing = report.items.filter((i: ClassItem) => i.category === "converted-class" && i.file === "components/settings/user/sharing.tsx");
+  assert.deepEqual(sharing.map((i: ClassItem) => [i.forkFile, i.token, i.from, i.how]), [
+    ["modules/settings/ui/user/sharing.tsx", "admin-user-filter", "app/globals.css", "partial"],
+    ["modules/settings/ui/user/sharing.tsx", "admin-search", "app/globals.css", "partial"],
+    ["modules/settings/ui/user/sharing.tsx", "admin-user-filters", "app/globals.css", "partial"],
+  ]);
+  assert.ok(sharing.every((i: ClassItem) => i.to.includes("modules/settings/ui/admin/users.tsx")));
+});

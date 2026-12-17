@@ -66,9 +66,10 @@ Every category, what to do with it, and the `pageShielded` worked example: [refe
 | `rewritten` | Port the behaviour into the fork's own version (`to`, `note`); never paste upstream's version over it. |
 | `unmapped` | Step 2 (also `rename needed`). Must be 0 before merging. |
 | `gone` | Find where the code went; record it ("When the fork changes code") and port, or ask the owner. |
+| `converted-class` | Upstream TSX uses a class whose style the fork moved into Tailwind utilities; the merge is clean and the style is lost. After the merge, give that element the utilities the entry's `to` file puts on the class (`git grep -n '<class>' -- <to>`), keep the class name, and record the declaration in `rewrites.json`. `also on upstream's old line`: check the merged line kept the fork's utilities. |
 | `other` | Neither code nor CSS; merged as is. `package-lock.json` → step 5. |
 
-Write down, before merging, the list of items that need a hand: every `moved`, `rewritten`, `gone`, and each `new-in-split-file` you assign to the hint file.
+Write down, before merging, the list of items that need a hand: every `moved`, `rewritten`, `gone`, `converted-class`, and each `new-in-split-file` you assign to the hint file.
 
 ## 4. Merge
 
@@ -172,7 +173,7 @@ A browser spec that skips without a secret (`test.skip(!process.env.TEST_ADMIN_E
 
 An upstream test that fails only on the fork's defaults is adapted, not the code: Japanese is the default language (send `accept-language: en` where the test asserts English), the clock is 24-hour (`clockHours` returns 24), dates read `2026-12-15 (Tue) 08:00`, and `LOCALES` is ja, en, en-US. Record and accept it.
 
-New upstream screens: look at each one (desktop and phone) before calling the sync done. Upstream TSX that uses a class the fork converted to Tailwind (the `names`, `classes` and `prefixes` of the CSS entries in `rewrites.json`) merges cleanly but loses that style without any test failing; seen in Settings → Sharing (#1232: `.admin-search`, `.admin-user-filters`). Give it the utilities of the fork file that carries them (the entry's `to`) and record the declaration.
+New upstream screens: look at each one (desktop and phone) before calling the sync done. Classes the fork converted to Tailwind are the port list's `converted-class` items (step 3); check each was given its utilities.
 
 Accept: `node .claude/skills/sync-upstream/upstream-tests.mjs --accept <test file>…` stores the upstream and fork blobs the note was checked against; commit `upstream-tests.json` with the note.
 
