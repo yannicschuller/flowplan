@@ -924,18 +924,24 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
   // The address just made: shown once, for this webhook.
   const [fresh, setFresh] = useState<{ id: string; url: string } | null>(null);
   const [copied, setCopied] = useState<"ok" | "refused" | null>(null);
+  // Never an older list over a newer one: the first load may end after the
+  // reload of a change.
+  const lists = useRef({ sent: 0, shown: 0 });
   const load = useCallback(async (signal?: AbortSignal) => {
+    const request = ++lists.current.sent;
     const answer = await api<{ available: boolean; webhooks: ChatWebhookView[] }>(`/api/chat/webhooks?channel=${channel.id}`, undefined, {}, signal);
-    if (signal?.aborted) return;
+    if (signal?.aborted || request < lists.current.shown) return;
+    lists.current.shown = request;
     setWebhooks(answer.webhooks);
   }, [channel.id]);
   useAbortableTask(load, { onError: (e) => reportError(e) });
-  const command = async (body: WebhookCommand) =>
-    run(async () => {
-      const answer = await api<{ webhook?: ChatWebhookView; url?: string }>("/api/command", body);
-      await load();
-      return answer;
-    });
+  // The command's answer is the only copy of a new address: it is shown even
+  // when the list's reload after it fails (that failure is reported on its own).
+  const command = async (body: WebhookCommand) => {
+    const answer = await run(() => api<{ webhook?: ChatWebhookView; url?: string }>("/api/command", body));
+    if (answer) load().catch(reportError);
+    return answer;
+  };
   const create = async () => {
     const answer = await command({ action: "chat.webhook.create", channelId: channel.id, name: name.trim() });
     if (answer?.webhook && answer.url) {

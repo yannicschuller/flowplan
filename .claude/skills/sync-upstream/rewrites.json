@@ -90503,6 +90503,26 @@
         "modules/settings/ui/user/sharing.tsx"
       ],
       "note": "Settings → Sharing follow-up: a scope load starts from an empty list (useAbortableTask onStart), so a failed load never shows the earlier list of that scope; an action reloads the scope on screen, not the one it started in; and a list answer older than the one shown is dropped (tests/settings-sharing-scope.test.ts). Upstream reloads the scope the action started in and shows it under the other scope's heading."
+    },
+    {
+      "from": "modules/chat/ui/channel-settings.tsx",
+      "names": [
+        "WebhooksSection"
+      ],
+      "to": [
+        "modules/chat/ui/channel-settings.tsx"
+      ],
+      "note": "A webhook command's answer (the only copy of a new or regenerated address) is shown as soon as the command succeeds; the list reloads on its own afterwards and a failed reload is reported without hiding the address; an older list answer never replaces a newer one (tests/browser/chat-webhook-address.spec.ts). Upstream awaits the reload inside the command, so a failed reload drops the address after the old one already stopped working."
+    },
+    {
+      "from": "docs/content/docs/languages.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "docs/content/docs/languages.md"
+      ],
+      "note": "The fork offers only Japanese (default), English and English (US) (modules/i18n/i18n.ts LOCALES): the page lists those, the browser fallback is Japanese, the Chinese, Spanish and Hindi paragraphs and the Traditional Chinese section are gone, dates name ja-JP/en-GB/en-US, and adding a language names LOCALES. Port upstream edits to the other sections; keep language lists to the fork's."
     }
   ]
 }
