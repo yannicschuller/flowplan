@@ -25,6 +25,7 @@ import { upcomingEntries, type DayEvent, type UpcomingEntry } from "./upcoming-e
 type WidgetAnswer = { widgets: { ok: boolean; data?: { items?: DayEvent[]; sourcePages?: string[] } }[] };
 
 const MEETING_DAYS = 7;
+const CALENDAR_MAX = 10;
 const LIVE_EVENTS = ["flowplan:calls-changed", "flowplan:workspace-changed"];
 type Found = { meetings: MeetingListItem[]; events: DayEvent[]; sourcePages: readonly string[]; calendarFailed: boolean; at: number };
 
@@ -63,8 +64,9 @@ export function UpcomingSection({ shell, section, label }: { shell: ShellModel; 
   // A signal naming a meeting, or a page this section's calendars read
   // (an event added, moved, renamed or made unreadable), asks again; one
   // naming only other calls or pages (each edit of a page) does not.
+  // Until the calendars are known (the first answer), every page signal does.
   const sourcePages = found?.sourcePages;
-  const reload = useSectionReload(LIVE_EVENTS, (keys) => keys.some((k) => k.startsWith("meeting:") || !!sourcePages?.includes(k)));
+  const reload = useSectionReload(LIVE_EVENTS, (keys) => keys.some((k) => k.startsWith("meeting:") || (calendar && (!sourcePages || sourcePages.includes(k)))));
   const load = useCallback(
     async (signal: AbortSignal) => {
       const start = new Date();
@@ -79,7 +81,7 @@ export function UpcomingSection({ shell, section, label }: { shell: ShellModel; 
         calendar
           ? api<WidgetAnswer>(
               "/api/home/data",
-              { workspaceId, today: localDay(), zone: localZone(), widgets: [{ id: "sidebar-upcoming", kind: "calendar", config: { range: "week", tasks: false, max: 10, after: Date.now() } }] },
+              { workspaceId, today: localDay(), zone: localZone(), widgets: [{ id: "sidebar-upcoming", kind: "calendar", config: { range: "week", tasks: false, max: CALENDAR_MAX, after: Date.now() } }] },
               {},
               signal,
             ).then((answer) => answer.widgets[0])
@@ -91,6 +93,15 @@ export function UpcomingSection({ shell, section, label }: { shell: ShellModel; 
     },
     [workspaceId, meetingsShown, calendar],
   );
+  // A full calendar answer (the widget's 10) whose timed event ended since
+  // may have left out the next one: ask once more with the new time.
+  const [askedAfter, setAskedAfter] = useState(0);
+  const capped = !!found && found.events.length >= CALENDAR_MAX;
+  const ended = capped && found.events.some((e) => e.timed && Date.parse(e.end) > found.at && Date.parse(e.end) <= now);
+  if (ended && askedAfter !== found.at) {
+    setAskedAfter(found.at);
+    setDays((n) => n + 1);
+  }
   useAbortableTask(load, { reload: reload + days, onSuccess: setFound, onError: reportError });
   const at = Math.max(now, found?.at ?? 0);
   const entries = found ? upcomingEntries(found.meetings, found.events, at, localDay(new Date(at))) : [];
