@@ -31485,7 +31485,7 @@
       "to": [
         "modules/documents/ui/query-block-view.tsx"
       ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components. Its checkbox labels get mb-0 against the global label rule of app/globals.css (margin-bottom 18px, a large gap between the lines on phones), the add field mt-fixed-8 instead.",
       "inlineUtilities": true
     },
     {
