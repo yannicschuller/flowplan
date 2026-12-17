@@ -8472,6 +8472,74 @@
       "upstream": "05806ce1bf2e00d2f8639d223c23fcb3b553f83f",
       "fork": "c59df47ed2bd61e809ebca866c669ef427607bc7"
     },
+    "tests/visual/__screenshots__/command-palette.png": {
+      "upstream": "8802a3483341151ca829e7c917775c1ab49e4ecb",
+      "fork": "370a00f4440cbc1e1e63668f933b22d156794fcc"
+    },
+    "tests/visual/__screenshots__/database-board-dark.png": {
+      "upstream": "5b199639bd4fddfaea2ad6ffd15b7deff870dd1e",
+      "fork": "d9af3b641950dec38af7bc9a4ac987ab8106decc"
+    },
+    "tests/visual/__screenshots__/database-board.png": {
+      "upstream": "23b923a60ae0c262e49a540cbc196db6d3443d57",
+      "fork": "c9332f37a2053f6b888727d6e47c85d609a1ce76"
+    },
+    "tests/visual/__screenshots__/database-table-fr.png": {
+      "upstream": "d2254a17436c675aafdfec32a5fd566979a74ea5",
+      "fork": "46fa6e52a48e321b4d51f969b88a9e0de2441279"
+    },
+    "tests/visual/__screenshots__/database-table.png": {
+      "upstream": "7ade6e346f195c5d1f66e798529e4a566db115fb",
+      "fork": "b8f888676e6866b7283d3af9854d7ac6b40909b3"
+    },
+    "tests/visual/__screenshots__/document-en.png": {
+      "upstream": "fa148b3bcc5b614208c2c96d262a164e7cfddc2e",
+      "fork": "f46e295d943f35cda4867172c811204e238d70dd"
+    },
+    "tests/visual/__screenshots__/document.png": {
+      "upstream": "bb6b41b4e8e9fbd2a23e337b48d214f6c2468c58",
+      "fork": "746187d4dd6594c542d0332f97d7da30f66257e8"
+    },
+    "tests/visual/__screenshots__/home-dark.png": {
+      "upstream": "380f10ec35a52556e9722ce712ab5998c30cb56b",
+      "fork": "a7d0fdd3ba325ef29dee75c6711512e07bbe8a8a"
+    },
+    "tests/visual/__screenshots__/home.png": {
+      "upstream": "18aecc1dbb3da0b683355afb605d6621c79fbc8b",
+      "fork": "85634a1ffbb6ed7ced4b0de7cf67a9e488f88c21"
+    },
+    "tests/visual/__screenshots__/phone-document.png": {
+      "upstream": "3a762102b8bfe63bfe9606e4ac715997069a09d2",
+      "fork": "c28b9bcc74552e049ce7abb98101131beb32279f"
+    },
+    "tests/visual/__screenshots__/phone-drawer-dark.png": {
+      "upstream": "627e33609c2eaa93803f2d9c47345cbfaf4bb752",
+      "fork": "9c1f775df06f78c98366860658b38465929d3b55"
+    },
+    "tests/visual/__screenshots__/phone-home.png": {
+      "upstream": "af846f9792501047ea8462e2b834ec679c5dd05c",
+      "fork": "24ba32b5e2792d0edf8e8c371bb53288a26c81cf"
+    },
+    "tests/visual/__screenshots__/phone-settings-home.png": {
+      "upstream": "72a2a4b29c79be4368f3f5964ecbc818fee73df2",
+      "fork": "9e985381c85e4c7baf23ab24dd7e98a8ae5d545e"
+    },
+    "tests/visual/__screenshots__/settings-account.png": {
+      "upstream": "c4d48274c55391a6024e35cbafe931a1ac84d082",
+      "fork": "e3a1f18510e6f5d0220ab94f7278820cbdb7d017"
+    },
+    "tests/visual/__screenshots__/settings-home.png": {
+      "upstream": "b318d0e994de48e8ff9de18c243081664fd2cfc1",
+      "fork": "8684f280267ace27be1554168e291e666927a805"
+    },
+    "tests/visual/__screenshots__/settings-workspace.png": {
+      "upstream": "4324689928d77deb77133c1518bf43d8e9c57c5e",
+      "fork": "8be5c22c2ffc02f78490df2f262c10bd3a021b84"
+    },
+    "tests/visual/__screenshots__/sign-in.png": {
+      "upstream": "df1c7b7cf7fc59683a75419576bb2a004e5754b9",
+      "fork": "78ac75d8773cfb3af5f2127167a1cf576b53eabf"
+    },
     "tests/visual/global-setup.ts": {
       "upstream": "507386536a6974d8d67c8036a464e1789b583a36",
       "fork": "6a6e147912d2801fbbe01aa2ef3838603b65e947"

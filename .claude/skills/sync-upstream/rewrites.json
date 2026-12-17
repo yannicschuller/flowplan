@@ -90736,6 +90736,142 @@
         "tests/browser/tree-handles.ts"
       ],
       "note": "Notion-style sidebar: the phone drawer's shortcuts and sections above the tree can push a page row below the screen, so holdToShowHandles scrolls the row into view before the touch (else the finger lands on the bottom bar's search)."
+    },
+    {
+      "from": "tests/visual/__screenshots__/command-palette.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/command-palette.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/database-board-dark.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/database-board-dark.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/database-board.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/database-board.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/database-table-fr.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/database-table-fr.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/database-table.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/database-table.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/document-en.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/document-en.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/document.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/document.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/home-dark.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/home-dark.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/home.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/home.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/phone-document.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/phone-document.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/phone-drawer-dark.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/phone-drawer-dark.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/phone-home.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/phone-home.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/phone-settings-home.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/phone-settings-home.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/settings-account.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/settings-account.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/settings-home.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/settings-home.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/settings-workspace.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/settings-workspace.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/sign-in.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/sign-in.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
     }
   ]
 }
