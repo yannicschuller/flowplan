@@ -2101,6 +2101,29 @@ const databaseScenes: Scene[] = [
       await mapping.getByText(/ updated · /).waitFor({ timeout: 15_000 });
     },
   },
+  // A relation column linked by another property of the related database
+  // (#1268): the tickets' "Requester" by the contacts' e-mail addresses,
+  // with the preview of the values that find no contact.
+  {
+    id: "database-import-relation-match",
+    group: "Databases",
+    title: "Import: link a relation by e-mail",
+    covers: ["components/import-mapping.tsx"],
+    path: (c) => `#page=${c.ids.ticketsId}`,
+    steps: async (page) => {
+      await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
+        name: "Old tickets.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          'Title,Requester\nPrinter jams on floor 2,Jane.Doe@example.org\nVPN drops at night,"max.miller@example.org, ada.byron@example.org"\nNew laptop,former.colleague@example.org\n',
+        ),
+      });
+      const mapping = dialog(page, "Match the columns");
+      await mapping.getByLabel("Link by (column “Requester”)").selectOption({ label: "E-mail" }, { timeout: 15_000 });
+      await mapping.getByText("3 values found").waitFor({ timeout: 15_000 });
+      await mapping.getByText(/^Not found \(1, left empty\)/).scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "database-view-settings",
     group: "Databases",
