@@ -263,6 +263,9 @@ function bySpace<P extends LibraryPage>(pages: readonly P[]) {
 // spaces are given (the sidebar's). Only the pages given count (those the
 // person may see); a shelf without a visible page is listed when its space
 // is given (the person may open it).
+// A space of the person's own (theirs and private) – the rest is shared:
+// the library's two shelves, the sidebar's Private and Shared sections.
+export const ownPrivateSpace = (space: { visibility?: string | null; owner_id?: string | null }, userId: string) => space.visibility === "private" && space.owner_id === userId;
 export function libraryShelves<S extends LibrarySpace, P extends LibraryPage>(spaces: readonly S[], pages: readonly P[], userId: string) {
   const grouped = bySpace(pages);
   const personal: LibraryShelf<S, P>[] = [],
@@ -271,7 +274,7 @@ export function libraryShelves<S extends LibrarySpace, P extends LibraryPage>(sp
     if (!space.library || space.deleted_at) continue;
     const books = libraryBooks(grouped.get(space.id) || [], space.id);
     const shelf = { space, books, pages: books.reduce((n, b) => n + b.pages, 0) };
-    (space.visibility === "private" && space.owner_id === userId ? personal : shared).push(shelf);
+    (ownPrivateSpace(space, userId) ? personal : shared).push(shelf);
   }
   return { personal, shared };
 }

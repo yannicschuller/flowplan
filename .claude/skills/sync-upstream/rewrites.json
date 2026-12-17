@@ -90715,6 +90715,17 @@
         "modules/app-shell/ui/sidebar/shell-sidebar.tsx"
       ],
       "note": "Notion-style sidebar (P3): the row is a box (.sidebar-tabs) holding the tablist (.sidebar-tab-list) and a \"+\" (SidebarTabAdd) that adds a blank tab or a removed Meetings/Chat tab. SidebarTabItem carries `icon` and `removable`; the tab menu adds Rename (in-place field, TabNameInput), Change icon (a second menu of SIDEBAR_TAB_ICONS) and Delete tab (app confirm dialog) before Show everything stacked. Inactive tabs below 56px show only the icon (container query)."
+    },
+    {
+      "from": "modules/document-model/library.ts",
+      "names": [
+        "libraryShelves"
+      ],
+      "to": [
+        "modules/document-model/library.ts",
+        "modules/app-shell/ui/sidebar/sidebar-home.tsx"
+      ],
+      "note": "Notion-style sidebar (P4): the shelf rule of libraryShelves (a private space of the person's own is personal, the rest shared) is the exported ownPrivateSpace, which the sidebar's Private and Shared sections use too."
     }
   ]
 }
