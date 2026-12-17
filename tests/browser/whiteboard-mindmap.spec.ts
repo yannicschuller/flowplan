@@ -1,0 +1,241 @@
+import { test, expect, type Page } from "@playwright/test";
+import { boardInsert } from "./whiteboard-ui";
+
+// Mind maps on the whiteboard (docs/specs/mind-maps.md,
+// components/whiteboard/mindmap.tsx): inserting one, the keys (Tab, Enter,
+// Shift+Tab, Alt+arrows, Space), panning with Space held on a topic, Delete
+// and Ctrl+Z, the right-click menu, the phone's bar and two people on one map.
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+async function signIn(page: Page) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  return (await page.request.get("/api/bootstrap")).json();
+}
+async function newBoard(page: Page, title: string) {
+  const boot = await signIn(page);
+  const r = await page.request.post("/api/command", {
+    headers: { origin },
+    data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "whiteboard" },
+  });
+  expect(r.ok(), await r.text()).toBe(true);
+  return (await r.json()).id as string;
+}
+const board = (page: Page) => page.getByLabel("Whiteboard", { exact: true });
+const topic = (page: Page, name: string) => board(page).getByRole("treeitem", { name, exact: true });
+const editor = (page: Page) => board(page).locator("textarea.wb-editor");
+// Types a topic's text into the open editor and confirms it.
+async function write(page: Page, text: string) {
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Enter");
+  await expect(editor(page)).toHaveCount(0);
+  await expect(topic(page, text)).toBeVisible();
+}
+const level = (page: Page, name: string) => topic(page, name).getAttribute("aria-level");
+const toast = (page: Page) => page.locator(".toast", { hasText: "Ast gelöscht" });
+const center = async (page: Page, name: string) => {
+  const box = (await topic(page, name).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+// "Plan" with Alpha and Beta, Beta with B1 (built with the keyboard).
+async function keyboardMap(page: Page) {
+  await boardInsert(board(page), "Mindmap");
+  await write(page, "Plan");
+  await page.keyboard.press("Tab");
+  await write(page, "Alpha");
+  await page.keyboard.press("Enter");
+  await write(page, "Beta");
+  await page.keyboard.press("Tab");
+  await write(page, "B1");
+  expect(await level(page, "Plan")).toBe("1");
+  expect(await level(page, "Alpha")).toBe("2");
+  expect(await level(page, "Beta")).toBe("2");
+  expect(await level(page, "B1")).toBe("3");
+}
+
+test("mind map: keys, folding, Space to pan, delete and undo, the menu", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Keyboard and mouse; the phone has its own test");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const id = await newBoard(page, `Mindmap ${Date.now()}`);
+  await page.goto(`/#page=${id}`);
+  await expect(board(page).locator("svg.wb-canvas")).toBeVisible();
+  await keyboardMap(page);
+
+  // Shift+Tab: B1 one level up, a main branch next to Beta.
+  await expect(topic(page, "B1")).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Shift+Tab");
+  await expect.poll(() => level(page, "B1")).toBe("2");
+  // Alt + outwards: back under the topic above it on its side.
+  const outwards = (await center(page, "B1")).x < (await center(page, "Plan")).x ? "ArrowLeft" : "ArrowRight";
+  await page.keyboard.press(`Alt+${outwards}`);
+  await expect.poll(() => level(page, "B1")).toBe("3");
+  // Enter on B1: B2 below it; Alt+ArrowUp moves B2 above B1, Alt+ArrowDown back.
+  await page.keyboard.press("Enter");
+  await write(page, "B2");
+  expect(await level(page, "B2")).toBe("3");
+  expect((await center(page, "B2")).y).toBeGreaterThan((await center(page, "B1")).y);
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect.poll(async () => (await center(page, "B2")).y < (await center(page, "B1")).y).toBe(true);
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect.poll(async () => (await center(page, "B2")).y > (await center(page, "B1")).y).toBe(true);
+  // Arrow keys walk the map: up from B2 is B1.
+  await page.keyboard.press("ArrowUp");
+  await expect(topic(page, "B1")).toHaveAttribute("aria-selected", "true");
+
+  // Space on a topic with subtopics folds it when let go, and again unfolds.
+  await topic(page, "Beta").click();
+  await expect(topic(page, "Beta")).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press(" ");
+  await expect(topic(page, "Beta")).toHaveAttribute("aria-expanded", "false");
+  await expect(topic(page, "B1")).toHaveCount(0);
+  await expect(topic(page, "B2")).toHaveCount(0);
+  await page.keyboard.press(" ");
+  await expect(topic(page, "B1")).toBeVisible();
+  // Space on a topic without subtopics changes nothing.
+  await topic(page, "B1").click();
+  await page.keyboard.press(" ");
+  await expect(topic(page, "B1")).toHaveAttribute("aria-selected", "true");
+  await expect(topic(page, "B2")).toBeVisible();
+
+  // Space held and dragging pans the board, on a topic without subtopics
+  // and on one with them – which then stays unfolded.
+  const canvas = (await board(page).locator("svg.wb-canvas").boundingBox())!;
+  for (const name of ["Alpha", "Beta"]) {
+    await topic(page, name).click();
+    const at = await center(page, name);
+    // Below the map, clear of the bars (a press on a topic pans too).
+    const from = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height * 0.72 };
+    await page.keyboard.down(" ");
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 120, from.y + 60, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up(" ");
+    const moved = await center(page, name);
+    expect(Math.abs(moved.x - at.x - 120), `${name} moved with the board`).toBeLessThan(3);
+    expect(Math.abs(moved.y - at.y - 60)).toBeLessThan(3);
+    await expect(topic(page, name)).toHaveAttribute("aria-selected", "true");
+  }
+  await expect(topic(page, "Beta")).toHaveAttribute("aria-expanded", "true");
+  await expect(topic(page, "B1")).toBeVisible();
+
+  // Delete takes the whole branch, Ctrl+Z brings it back in place.
+  await expect(topic(page, "Beta")).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Delete");
+  await expect(topic(page, "Beta")).toHaveCount(0);
+  await expect(topic(page, "B1")).toHaveCount(0);
+  await expect(toast(page)).toContainText("Ast gelöscht (3 Themen)");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(topic(page, "Beta")).toBeVisible();
+  expect(await level(page, "B1")).toBe("3");
+  expect(await level(page, "B2")).toBe("3");
+  expect(await level(page, "Beta")).toBe("2");
+  expect((await center(page, "B2")).y).toBeGreaterThan((await center(page, "B1")).y);
+
+  // Right click: every action of the topic; "Unterthema hinzufügen" adds one.
+  await topic(page, "Alpha").click({ button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: /Ast löschen/ })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /Eine Ebene höher/ })).toBeVisible();
+  await menu.getByRole("menuitem", { name: /Unterthema hinzufügen/ }).click();
+  await write(page, "A1");
+  expect(await level(page, "A1")).toBe("3");
+
+  // The undo offer of the toast undoes the deletion, not a later edit.
+  await expect(topic(page, "A1")).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Delete");
+  await expect(topic(page, "A1")).toHaveCount(0);
+  await topic(page, "Plan").click();
+  await page.keyboard.press("Tab");
+  await write(page, "Gamma");
+  await toast(page).getByRole("button", { name: /Rückgängig/ }).click();
+  await expect(topic(page, "A1")).toBeVisible();
+  await expect(topic(page, "Gamma")).toBeVisible();
+  expect(await level(page, "A1")).toBe("3");
+  expect(errors).toEqual([]);
+});
+
+test("mind map on a phone: the bar of a tapped topic", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const id = await newBoard(page, `Mindmap Handy ${Date.now()}`);
+  await page.goto(`/#page=${id}`);
+  await expect(board(page).locator("svg.wb-canvas")).toBeVisible();
+  await boardInsert(board(page), "Mindmap");
+  await write(page, "Plan");
+  const bar = page.getByRole("toolbar", { name: "Thema", exact: true });
+  await expect(bar).toBeVisible();
+  await bar.getByRole("button", { name: "Unterthema", exact: true }).click();
+  await write(page, "Alpha");
+  await bar.getByRole("button", { name: "Thema darunter", exact: true }).click();
+  await write(page, "Beta");
+  await bar.getByRole("button", { name: "Unterthema", exact: true }).click();
+  await write(page, "B1");
+  expect(await level(page, "B1")).toBe("3");
+  await bar.getByRole("button", { name: "Ebene höher", exact: true }).click();
+  await expect.poll(() => level(page, "B1")).toBe("2");
+  await bar.getByRole("button", { name: "Ebene tiefer", exact: true }).click();
+  await expect.poll(() => level(page, "B1")).toBe("3");
+  // Fold Beta from its bar, then delete it and undo from the toast.
+  await topic(page, "Beta").tap();
+  await bar.getByRole("button", { name: "Einklappen", exact: true }).click();
+  await expect(topic(page, "B1")).toHaveCount(0);
+  await bar.getByRole("button", { name: "Ausklappen", exact: true }).click();
+  await expect(topic(page, "B1")).toBeVisible();
+  await bar.getByRole("button", { name: "Löschen", exact: true }).click();
+  await expect(topic(page, "Beta")).toHaveCount(0);
+  await toast(page).getByRole("button", { name: /Rückgängig/ }).click();
+  await expect(topic(page, "Beta")).toBeVisible();
+  await expect(topic(page, "B1")).toBeVisible();
+  // The bar stays clear of the selected topic.
+  const barBox = (await bar.boundingBox())!;
+  const topicBox = (await topic(page, "Beta").boundingBox())!;
+  expect(topicBox.y + topicBox.height).toBeLessThanOrEqual(barBox.y);
+  expect(errors).toEqual([]);
+});
+
+test("two people on one mind map: a subtopic one adds is laid out on the other's screen", async ({ page, browser }, info) => {
+  test.skip(info.project.name === "mobile", "Desktop keyboard");
+  const id = await newBoard(page, `Mindmap zu zweit ${Date.now()}`);
+  await page.goto(`/#page=${id}`);
+  await expect(board(page).locator("svg.wb-canvas")).toBeVisible();
+  await keyboardMap(page);
+
+  const context = await browser.newContext({ viewport: page.viewportSize(), locale: "de-DE", storageState: await page.context().storageState() });
+  const other = await context.newPage();
+  await signIn(other);
+  await other.goto(`${origin}/#page=${id}`);
+  await expect(topic(other, "B1")).toBeVisible({ timeout: 15_000 });
+
+  // The other person adds a subtopic under Alpha; the first sees it under Alpha.
+  await topic(other, "Alpha").click();
+  await other.keyboard.press("Tab");
+  await write(other, "A1");
+  await expect(topic(page, "A1")).toBeVisible({ timeout: 15_000 });
+  expect(await level(page, "A1")).toBe("3");
+  // Placed beside Alpha, outwards, on both screens alike (relative to the map).
+  // In widths of the central topic, so each screen's own zoom does not count.
+  const place = async (p: Page) => {
+    const [a, c, r] = [await center(p, "Alpha"), await center(p, "A1"), await center(p, "Plan")];
+    const unit = (await topic(p, "Plan").boundingBox())!.width;
+    return { side: Math.sign(c.x - a.x) === Math.sign(a.x - r.x), dx: Math.round(((c.x - r.x) / unit) * 20), dy: Math.round(((c.y - r.y) / unit) * 20) };
+  };
+  const there = await place(other);
+  expect(there.side).toBe(true);
+  await expect
+    .poll(async () => {
+      const here = await place(page);
+      return here.side && Math.abs(here.dx - there.dx) <= 1 && Math.abs(here.dy - there.dy) <= 1;
+    })
+    .toBe(true);
+
+  // The first folds Beta: folded for the other too.
+  await topic(page, "Beta").click();
+  await page.keyboard.press(" ");
+  await expect(topic(other, "B1")).toHaveCount(0, { timeout: 15_000 });
+  await context.close();
+});
