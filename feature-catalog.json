@@ -1764,7 +1764,7 @@
         "zh": "你用 K-Note 做什么？",
         "ru": "Для чего вы используете K-Note?",
         "es": "¿Para qué usas K-Note?",
-        "hi": "What do you use K-Note for?"
+        "hi": "आप K-Note का इस्तेमाल किसलिए करते हैं?"
       },
       "answers": [
         {
@@ -1912,7 +1912,7 @@
             "zh": "在 K-Note 的聊天中",
             "ru": "В чате K-Note",
             "es": "En el chat de K-Note",
-            "hi": "In K-Note's chat"
+            "hi": "K-Note की चैट में"
           }
         },
         {
@@ -2244,7 +2244,7 @@
         "zh": "要让 K-Note 为你执行流程吗？",
         "ru": "Должен ли K-Note выполнять процессы за вас?",
         "es": "¿Quieres que K-Note haga rutinas por ti?",
-        "hi": "Should K-Note run routines for you?"
+        "hi": "क्या K-Note आपके लिए रूटीन चलाए?"
       },
       "answers": [
         {
