@@ -120,8 +120,6 @@ const includes = [
   "modules/platform/workers/*.mjs",
   "modules/platform/db-driver/postgres-schema.json",
   "release-notes/*.json",
-  // …and the next release's fragments, until the release collects them.
-  "release-notes/unreleased/*.json",
   "node_modules/emojibase-data/en/{data,shortcodes/iamcal,shortcodes/github}.json",
   "node_modules/emojibase-data/de/{data,messages,shortcodes/cldr}.json",
   "node_modules/pdfjs-dist/legacy/build/{pdf,pdf.worker}.mjs",
@@ -152,9 +150,12 @@ const includes = [
   "node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise{,_simd}.wasm",
   "node_modules/@img/{sharp,sharp-libvips}-*/**/*",
 ]
-for (const pattern of includes) {
+// …and the next release's fragments, until the release collects them: right after a
+// release the folder holds none.
+const optionalIncludes = new Set(["release-notes/unreleased/*.json"])
+for (const pattern of [...includes, ...optionalIncludes]) {
   const files = globSync(pattern, { withFileTypes: true }).filter((file) => file.isFile())
-  if (!files.length) throw new Error("Missing Start runtime files for " + pattern)
+  if (!files.length && !optionalIncludes.has(pattern)) throw new Error("Missing Start runtime files for " + pattern)
   for (const file of files) copy(join(file.parentPath, file.name))
 }
 console.log("Packaged Start build", relativeDist, "with", assets.length, "public files")
