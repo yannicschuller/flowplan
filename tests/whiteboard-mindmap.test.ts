@@ -7,6 +7,7 @@ import {
   applyMindLayout,
   createMindMap,
   isMindLine,
+  isMindTopic,
   mindAddChild,
   mindAddSibling,
   mindBranchColor,
@@ -545,6 +546,15 @@ test("an edit of a repaired topic stores its repaired parent", () => {
   assert.equal(c.set.get("a")!.mindParent, "r");
 });
 
+test("only shapes are topics: other items with mind fields stay as they are", () => {
+  const strays = (["connector", "frame", "sticky"] as const).map((type, i) => topic(`s${i}`, "r", { type, x: 900, y: 900 }));
+  const items = [...sample(), ...strays];
+  for (const stray of strays) assert.equal(isMindTopic(stray), false, stray.type);
+  assert.equal(mindTrees(items).get("r")!.order.length, 7);
+  const shown = applyMindLayout(items);
+  for (const stray of strays) assert.deepEqual(shown.find((i) => i.id === stray.id), stray);
+});
+
 // ---- Copies ----
 
 test("mindRemapCopies: relations kept inside the copy, other topics lead new maps", () => {
@@ -609,7 +619,7 @@ test("mindNeighbor: outwards, inwards, up and down, from the root and folded top
 });
 
 test("mindMarkdown: the whole map, folded topics included, one line per topic", () => {
-  const items = sample().map((i) => (i.id === "a" ? { ...i, mindFolded: true, text: "Line one\nline two", mindNote: "note" } : i));
+  const items = sample().map((i) => (i.id === "a" ? { ...i, mindFolded: true, text: "Line one\nline two" } : i));
   assert.equal(mindMarkdown(items, "r"), ["r", "- Line one line two", "  - a1", "  - a2", "- b", "  - b1", "- c"].join("\n"));
   assert.equal(mindMarkdown(items, "b"), "b\n- b1");
   assert.equal(mindMarkdown(items, "nope"), "");

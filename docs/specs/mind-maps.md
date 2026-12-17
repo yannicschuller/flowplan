@@ -180,8 +180,7 @@ Every topic is a `shape` element of the whiteboard with new properties in
 | `mindOrder` | Number that orders siblings; on a tie, the id decides |
 | `mindSide` | `left` or `right`; main branches only |
 | `mindFolded` | Folded |
-| `mindLayout`, `mindTheme` | Central topic only |
-| `mindNote` | Short note |
+| `mindLayout` | Central topic only |
 
 `text`, `emoji` and `link` are reused. The properties are flat, not one
 object, so that folding and moving the same topic at the same time do not
