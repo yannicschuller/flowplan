@@ -1076,23 +1076,38 @@ export function mindOutwardKey(items: readonly WhiteboardItem[], id: string): Mi
   if (tree?.layout === "down") return "ArrowDown";
   return tree?.side.get(id) === "left" ? "ArrowLeft" : "ArrowRight";
 }
-// The map as a Markdown list ("- topic", two spaces per level, the central
-// topic as the first line without a dash), folded topics included; notes
-// left out. Multi-line texts are joined with spaces. Given another topic:
-// its branch, that topic as the first line.
-export function mindMarkdown(items: readonly WhiteboardItem[], rootId: string): string {
-  const ix = indexOf(items);
-  const tree = ix.treeOf.get(rootId);
-  if (!tree) return "";
+// Text outlines indent at most this many levels; deeper topics stay at
+// this indent (a pathological chain must not make the text quadratic).
+export const MIND_TEXT_MAX_INDENT = 10;
+// The map as Markdown lines ("- topic", two spaces per level up to
+// MIND_TEXT_MAX_INDENT, the given topic as the first line without a dash),
+// folded topics included; notes left out. Multi-line texts are joined with
+// spaces. Walks the tree without recursion and stops after `maxLines`.
+export function mindOutline(
+  tree: MindTree,
+  byId: ReadonlyMap<string, Pick<WhiteboardItem, "text">>,
+  fromId: string,
+  maxLines = Infinity,
+): string[] {
+  if (!tree.children.has(fromId) || maxLines < 1) return [];
   const text = (id: string) => {
-    const raw = ix.byId.get(id)!.text;
+    const raw = byId.get(id)?.text;
     return (typeof raw === "string" ? plainText(raw) : "").replace(/\s*\n\s*/g, " ").trim();
   };
-  const base = tree.depth.get(rootId)!;
-  return mindBranchIds(tree, rootId)
-    .map((id) => {
-      const d = tree.depth.get(id)! - base;
-      return d === 0 ? text(id) : "  ".repeat(d - 1) + "- " + text(id);
-    })
-    .join("\n");
+  const out: string[] = [];
+  const stack: [string, number][] = [[fromId, 0]];
+  while (stack.length && out.length < maxLines) {
+    const [id, d] = stack.pop()!;
+    out.push(d === 0 ? text(id) : "  ".repeat(Math.min(d, MIND_TEXT_MAX_INDENT) - 1) + "- " + text(id));
+    const kids = tree.children.get(id)!;
+    for (let i = kids.length - 1; i >= 0; i--) stack.push([kids[i], d + 1]);
+  }
+  return out;
+}
+// The map (or, given another topic, its branch) as one Markdown string; see
+// mindOutline().
+export function mindMarkdown(items: readonly WhiteboardItem[], rootId: string, maxLines = Infinity): string {
+  const ix = indexOf(items);
+  const tree = ix.treeOf.get(rootId);
+  return tree ? mindOutline(tree, ix.byId, rootId, maxLines).join("\n") : "";
 }
