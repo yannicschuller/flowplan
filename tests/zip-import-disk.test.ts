@@ -693,6 +693,20 @@ test("Notion's current export: thousands of pages of one title find their folder
   assert.ok(took < 1000, `took ${Math.round(took)} ms`);
 });
 
+test("Notion's current export: a folder of a twin's title alone, one level deeper, finds the twin's page", async () => {
+  // Notion names a twin's folder by its short id ("Untitled 1111-1111/"),
+  // but a level deeper by its title alone ("Untitled/Team/").
+  const { folderPages } = await import("../modules/import-export/zip-import");
+  const team = `W/Untitled 1111-1111/Team ${notionId(3)}`;
+  const keys = [`W/Untitled ${notionId(1)}`, `W/Untitled ${notionId(2)}`, team, `W/Untitled/Team/Flow ${notionId(4)}`, `W/Untitled/Team/Flow/Step ${notionId(5)}`];
+  const folders = folderPages(keys, keys.map((key) => `${key}.md`));
+  assert.equal(folders.page("W/Untitled/Team"), team);
+  assert.equal(folders.page("W/Untitled/Team/Flow"), `W/Untitled/Team/Flow ${notionId(4)}`);
+  // Both twins have a page of the title: the folder stays nobody's.
+  const both = [...keys, `W/Untitled 2222-2222/Team ${notionId(6)}`];
+  assert.equal(folderPages(both, both.map((key) => `${key}.md`)).own("W/Untitled/Team"), "W/Untitled/Team");
+});
+
 test("a name twice in a ZIP: the same content is read once, other content is refused", async () => {
   // Notion's large exports repeat some entries (up to 53 times), byte for byte.
   const twice = async (name: string, second: Buffer) => {

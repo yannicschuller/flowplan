@@ -139,10 +139,24 @@ export function folderPages(keys: Iterable<string>, entries: Iterable<string>) {
     addFolders(key);
   }
   for (const path of entries) addFolders(path);
+  const shortOf = (folder: string) => /^(.*) ([0-9a-f]{4}-[0-9a-f]{4})$/i.exec(folder);
+  // A level below a twin's folder ("Untitled abcd-wxyz/Team <id>.md")
+  // Notion names the folders by the twin's title alone ("Untitled/Team/").
+  const byTitleAlone = new Map<string, string[]>();
+  for (const key of all) {
+    const parts = /^(.*) [0-9a-f]{32}$/i.exec(key)?.[1].split("/") ?? [];
+    let alone = false;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const short = shortOf(parts[i]);
+      if (!short || !byShort.has([...parts.slice(0, i), `${short[1]} ${short[2].toLowerCase()}`].join("/"))) continue;
+      parts[i] = short[1];
+      alone = true;
+    }
+    if (alone) add(byTitleAlone, parts.join("/"), key);
+  }
   const own = new Map<string, string>(),
     claimed = new Set<string>(),
     shared = new Set<string>();
-  const shortOf = (folder: string) => /^(.*) ([0-9a-f]{4}-[0-9a-f]{4})$/i.exec(folder);
   for (const folder of folders) {
     if (all.has(folder)) own.set(folder, folder);
     const short = shortOf(folder);
@@ -161,6 +175,10 @@ export function folderPages(keys: Iterable<string>, entries: Iterable<string>) {
     const matches = (byTitle.get(folder) || []).filter((key) => !claimed.has(key));
     if (matches.length === 1) own.set(folder, matches[0]);
     else if ((byTitle.get(folder) || []).length > 1 || (title !== undefined && (byTitle.get(title) || []).length > 1)) shared.add(folder);
+  }
+  for (const folder of folders) {
+    const matches = own.has(folder) || shared.has(folder) ? [] : byTitleAlone.get(folder) || [];
+    if (matches.length === 1) own.set(folder, matches[0]);
   }
   const page = (folder: string): string => own.get(folder) ?? (shared.has(folder) ? page(posix.dirname(folder)) : folder);
   return { own: (folder: string) => own.get(folder) ?? folder, page };
