@@ -65,6 +65,12 @@ export function MovePageDialog({
   // "Verschieben" move the page where it already was.
   const known = !!page;
   const active = useDocumentScope(open && page ? JSON.stringify([currentWorkspace, page.id, workspaceId]) : "");
+  // Each opening gets its own id: it changes when the dialog opens or
+  // closes, not when the moved page leaves the workspace. A move closes
+  // only the opening it started in, never one opened after it.
+  const [opening, setOpening] = useState({ open, id: 0 });
+  if (opening.open !== open) setOpening({ open, id: opening.id + 1 });
+  const sameOpening = useDocumentScope(`opening:${opening.id}`);
   // Only on opening, a workspace switch or the page becoming known (also on
   // the first render, as an effect would). Adjusted while rendering, before
   // the dialog paints with the old choice.
@@ -182,11 +188,12 @@ export function MovePageDialog({
         const ok = await onMove({ spaceId: to.spaceId, parentId: to.parentId || null, parentRowId: to.parentId && to.rowId ? to.rowId : null, workspaceId, ...(!!meta && { meta }) });
         // The move is done: the dialog closes even when its scope changed
         // meanwhile – the moved page leaves this workspace's list, and the
-        // app follows it into another workspace.
+        // app follows it into another workspace – but only the opening the
+        // move started in.
         if (!ok) return;
         // "Zuletzt benutzt" of the picker, in this browser only.
         rememberMoveTarget(workspaceId, to.parentId ? `page:${to.parentId}` : `space:${to.spaceId}`);
-        onClose();
+        if (sameOpening()) onClose();
       } catch (error) {
         if (active()) documentFailed(error);
       }
