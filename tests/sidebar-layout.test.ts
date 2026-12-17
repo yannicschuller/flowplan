@@ -61,7 +61,7 @@ import {
 } from "../modules/app-shell/ui/sidebar/sidebar-layout-client";
 import { shortcutAvailability } from "../modules/app-shell/ui/sidebar/shortcut-availability";
 import { hasStatus } from "./helpers/rejection";
-import { addTabAndChoose, createSelectionRevision, removeTabAndChoose, type TabSelection } from "../modules/app-shell/ui/sidebar/sidebar-tab-selection";
+import { addTabAndChoose, createSelectionRevision, mountTabSelection, newSidebarMount, removeTabAndChoose, tabSelectionMounted, type TabSelection } from "../modules/app-shell/ui/sidebar/sidebar-tab-selection";
 
 const ids = (layout: SidebarLayout) => layout.tabs.map((tab) => tab.id);
 const withTabs = (
@@ -1282,16 +1282,20 @@ test("the delete hands over the layout it was made on: after a 409 the neighbour
   assert.equal(neighbourSidebarTab(ids(base), "b"), "a", "on the layout changed, its right neighbour is A");
 });
 
-// The mounted sidebar's choices, as the hook counts them: no storage.
-function chooser(first: string) {
+// The mounted sidebar's choices, as the hook counts them: no storage
+// unless given (a device's, shared by two mounts).
+function chooser(first: string, device: { stored: string | null } = { stored: null }) {
   const counter = createSelectionRevision();
-  const state = { chosen: first };
+  const mount = newSidebarMount();
+  const state = { chosen: first, unmount: mountTabSelection(mount) };
   const selection: TabSelection = {
     pick: (tab) => {
       counter.bump();
       state.chosen = tab;
+      device.stored = tab;
     },
     revision: counter.revision,
+    active: () => tabSelectionMounted(mount),
   };
   return { state, selection };
 }
@@ -1367,4 +1371,33 @@ test("a delete made again on a reordered layout chooses its neighbour there, unl
     "b",
     "C then B chosen by hand: B stays",
   );
+});
+
+test("a correction from a sidebar that was mounted again chooses and stores nothing", async () => {
+  const mine = withTabs(defaultSidebarLayout(), [customTab("a"), customTab("b"), customTab("c"), customTab("d")]);
+  const s = server(mine);
+  // One store for the document, shared by both mounts of the shell.
+  const store = createSidebarLayoutStore({ wait: async () => {} });
+  store.fromServer(mine);
+  s.state.layout = withTabs(mine, [customTab("b"), customTab("a"), customTab("c"), customTab("d")]);
+  const device = { stored: "a" as string | null };
+  const first = chooser("a", device);
+  const removed = removeTabAndChoose("a", { available: { calendar: true }, seen: [], shown: ["a", "b", "c", "d"], chosen: "a", edit: (op) => store.edit(op, s.transport), selection: first.selection });
+  assert.equal(device.stored, "b");
+  // The shell mounts again; the person picks D there.
+  first.state.unmount();
+  const second = chooser("b", device);
+  second.selection.pick("d");
+  await removed;
+  assert.deepEqual(ids(s.state.layout), ["b", "c", "d"]);
+  assert.equal(device.stored, "d", "the old mount's neighbour (C) is not stored");
+  assert.equal(second.state.chosen, "d");
+  // Mounted, the same delete corrects to C (the regression's other side).
+  const s2 = server(mine);
+  const store2 = createSidebarLayoutStore({ wait: async () => {} });
+  store2.fromServer(mine);
+  s2.state.layout = withTabs(mine, [customTab("b"), customTab("a"), customTab("c"), customTab("d")]);
+  const live = chooser("a");
+  await removeTabAndChoose("a", { available: { calendar: true }, seen: [], shown: ["a", "b", "c", "d"], chosen: "a", edit: (op) => store2.edit(op, s2.transport), selection: live.selection });
+  assert.equal(live.state.chosen, "c");
 });

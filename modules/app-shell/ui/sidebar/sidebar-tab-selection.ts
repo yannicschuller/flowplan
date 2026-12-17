@@ -12,7 +12,22 @@ export type TabSelection = {
   pick: (tab: string) => void;
   // How many choices were made so far.
   revision: () => number;
+  // The sidebar that started the change is still mounted: a correction
+  // from one that is gone (the shell mounted again) changes nothing.
+  active: () => boolean;
 };
+// The sidebars mounted now, by a token each holds (TabSelection.active).
+export type SidebarMount = { readonly mount: number };
+let mountCount = 0;
+export const newSidebarMount = (): SidebarMount => ({ mount: ++mountCount });
+const mounts = new Set<SidebarMount>();
+export function mountTabSelection(token: SidebarMount) {
+  mounts.add(token);
+  return () => {
+    mounts.delete(token);
+  };
+}
+export const tabSelectionMounted = (token: SidebarMount) => mounts.has(token);
 // A counter for TabSelection.revision.
 export function createSelectionRevision() {
   let revision = 0;
@@ -32,7 +47,7 @@ export async function addTabAndChoose(
   await done;
   if (tab.kind === "custom") return;
   const added = layoutNow().tabs.find((own) => own.id === tab.id);
-  if (added?.kind !== tab.kind && selection.revision() === chosen) selection.pick(before);
+  if (added?.kind !== tab.kind && selection.active() && selection.revision() === chosen) selection.pick(before);
 }
 
 // A tab deleted; when it was the chosen one, its neighbour (right, else
@@ -51,7 +66,7 @@ export async function removeTabAndChoose(
   }
   await edit(
     removeTabOp(tabId, available, seen, (base) => {
-      if (!next || selection.revision() !== picked) return;
+      if (!next || !selection.active() || selection.revision() !== picked) return;
       const there = neighbourSidebarTab(visibleSidebarTabs(base, available).map((own) => own.id), tabId);
       if (there && there !== next) selection.pick(there);
     }),

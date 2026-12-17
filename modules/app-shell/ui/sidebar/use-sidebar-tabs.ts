@@ -4,7 +4,7 @@ import { setSidebarTabsLocal, sidebarTabsPref, useSidebarTabsPref } from "@/modu
 import { SIDEBAR_LAYOUT_MAX, SidebarTabChangedError, isSidebarTabIcon, moveTabOp, newCustomTab, offeredSidebarPresets, presetTab, removableSidebarTab, sidebarTabRowIds, renameTabOp, resolveSidebarTabId, setTabIconOp, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabIcon, type SidebarTabPreset, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useState, useEffectEvent, useRef } from "react";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import type { PageDataState } from "../shell-data/use-page-data";
 import type { ShellEnvironment } from "../use-shell-environment";
 import type { ShellFrames } from "../frames/use-shell-frames";
@@ -12,7 +12,7 @@ import type { Places } from "../navigation/use-places";
 import type { ShellPreferences } from "../preferences/use-shell-preferences";
 import type { TreeUi } from "./use-tree-ui";
 import { isTyping } from "../shortcuts/key-targets";
-import { addTabAndChoose, createSelectionRevision, removeTabAndChoose, type TabSelection } from "./sidebar-tab-selection";
+import { addTabAndChoose, createSelectionRevision, mountTabSelection, newSidebarMount, removeTabAndChoose, tabSelectionMounted, type TabSelection } from "./sidebar-tab-selection";
 import { SidebarLayoutRefusedError, editSidebarLayout, sidebarLayoutNow, storeSidebarTabId, storedSidebarTabId, useSidebarLayout } from "./sidebar-layout-client";
 import { useSidebarTabName, type SidebarTabItem } from "../sidebar-tabs";
 // The sidebar's tabs: the person's layout (modules/shared/sidebar-layout.ts),
@@ -114,7 +114,11 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     setPickedTab(tab);
     storeSidebarTabId(tab);
   };
-  const selection: TabSelection = { pick: (tab) => chooseSidebarTab(tab), revision: choices.revision };
+  // Mounted: a change that settles after this sidebar is gone (the shell
+  // mounted again) chooses nothing and writes nothing.
+  const [mount] = useState(newSidebarMount);
+  useSubscription(() => mountTabSelection(mount), [mount]);
+  const selection: TabSelection = { pick: (tab) => chooseSidebarTab(tab), revision: choices.revision, active: () => tabSelectionMounted(mount) };
   const chooseSidebarTab = (tab: string) => {
     const scroller = treeRootRef.current;
     if (scroller) tabScroll.current[sidebarTab] = scroller.scrollTop;
