@@ -12,8 +12,9 @@
 // more on it after a short wait, up to STALE_ATTEMPTS times. Still refused,
 // its edit fails with the server's 409, and the queue stops: that change
 // and every later one stay pending and shown, none sent or settled out of
-// turn. The next edit or the next layout from the server starts it again,
-// from the stalled change on, in the same order. Any other failure drops
+// turn. The next edit, the next layout from the server or – whichever
+// comes first – a retry after STALL_RETRY_MS starts it again, from the
+// stalled change on, in the same order. Any other failure drops
 // that change only; the later ones follow. A bootstrap arriving while
 // changes are on their way is older than what shows and is ignored.
 import { z } from "zod";
@@ -45,7 +46,23 @@ type Pending = {
   failed: (cause: Error | JsonValue | undefined) => void;
 };
 
-export function createSidebarLayoutStore({ wait = pause }: { wait?: (ms: number) => Promise<void> } = {}) {
+// After a stall the queue starts again by itself, a little later each time
+// it stalls in a row – so a change is never left unsent while the tab
+// stays open and nothing else happens.
+export const STALL_RETRY_MS = [2000, 5000, 15000, 30000];
+const timer = (ms: number, run: () => void) => {
+  const id = setTimeout(run, ms);
+  return () => clearTimeout(id);
+};
+
+export function createSidebarLayoutStore({
+  wait = pause,
+  later = timer,
+}: {
+  wait?: (ms: number) => Promise<void>;
+  // Runs `run` once after `ms`; answers what cancels it.
+  later?: (ms: number, run: () => void) => () => void;
+} = {}) {
   let confirmed = defaultSidebarLayout();
   let shown = confirmed;
   const pending: Pending[] = [];
@@ -54,6 +71,9 @@ export function createSidebarLayoutStore({ wait = pause }: { wait?: (ms: number)
   // as stale STALE_ATTEMPTS times.
   let running = false;
   let stalled = false;
+  // Stalls in a row, and the retry waiting after the last one.
+  let stalls = 0;
+  let cancelRetry: (() => void) | null = null;
   const show = () => {
     const next = pending.reduce((layout, entry) => entry.op.apply(layout), confirmed);
     if (sameSidebarLayout(next, shown)) return;
@@ -114,10 +134,22 @@ export function createSidebarLayoutStore({ wait = pause }: { wait?: (ms: number)
     } finally {
       running = false;
     }
+    if (!stalled) stalls = 0;
+    else {
+      stalls++;
+      cancelRetry = later(STALL_RETRY_MS[Math.min(stalls, STALL_RETRY_MS.length) - 1], () => {
+        cancelRetry = null;
+        resume();
+      });
+    }
   };
   // drain settles every edit itself; anything thrown past it is a bug and
   // is raised where it shows (the console, the error reporter).
+  // An edit, a bootstrap or the retry's timer: whichever comes first
+  // starts the queue, the others then find it running.
   const resume = () => {
+    cancelRetry?.();
+    cancelRetry = null;
     drain().catch((e) => {
       queueMicrotask(() => {
         throw e;

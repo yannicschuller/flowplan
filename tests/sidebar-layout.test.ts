@@ -28,6 +28,7 @@ import {
 import { sidebarTabLayoutOf } from "../modules/chat/sidebar-tabs";
 import {
   STALE_ATTEMPTS,
+  STALL_RETRY_MS,
   createSidebarLayoutStore,
   storeSidebarTabId,
   storedSidebarTabId,
@@ -762,4 +763,140 @@ test("two opposite moves, the first refused as stale every time: nothing settles
   assert.deepEqual(ids(store.layout()), ["home", "meetings"]);
   assert.equal(store.pendingCount(), 0);
   assert.equal(store.stalled(), false);
+});
+
+// Timers by hand: what is scheduled, run when the test says.
+function timers() {
+  const queue: { ms: number; run: () => void; cancelled: boolean }[] = [];
+  return {
+    queue,
+    later: (ms: number, run: () => void) => {
+      const entry = { ms, run, cancelled: false };
+      queue.push(entry);
+      return () => {
+        entry.cancelled = true;
+      };
+    },
+  };
+}
+const threeTabs = () =>
+  withTabs(defaultSidebarLayout(), [
+    ...defaultSidebarLayout().tabs,
+    customTab("c"),
+  ]);
+const settledOf = async (promise: Promise<void>) => {
+  try {
+    await promise;
+    return "saved";
+  } catch {
+    return "failed";
+  }
+};
+
+test("a stalled queue starts again by itself once the contention ends: no edit, no bootstrap", async () => {
+  const clock = timers();
+  const store = createSidebarLayoutStore({
+    wait: async () => {},
+    later: clock.later,
+  });
+  store.fromServer(threeTabs());
+  const s = server(threeTabs());
+  s.state.conflicts = STALE_ATTEMPTS;
+  const first = settledOf(
+    store.edit(moveTabOp("meetings", { calendar: true }, -1), s.transport),
+  );
+  const second = settledOf(
+    store.edit(moveTabOp("c", { calendar: true }, -1), s.transport),
+  );
+  assert.equal(await first, "failed");
+  assert.deepEqual(ids(store.layout()), ["meetings", "c", "home"]);
+  assert.equal(store.stalled(), true);
+  assert.deepEqual(
+    clock.queue.map((t) => t.ms),
+    [STALL_RETRY_MS[0]],
+    "one retry scheduled",
+  );
+  // The other device is quiet now; only the timer runs.
+  clock.queue[0].run();
+  assert.equal(await second, "saved");
+  assert.deepEqual(ids(s.state.layout), ["meetings", "c", "home"]);
+  assert.equal(store.pendingCount(), 0);
+  assert.equal(clock.queue.length, 1, "nothing more scheduled");
+});
+
+test("stalls in a row wait longer each time, up to the cap", async () => {
+  const clock = timers();
+  const store = createSidebarLayoutStore({
+    wait: async () => {},
+    later: clock.later,
+  });
+  store.fromServer(defaultSidebarLayout());
+  const s = server(defaultSidebarLayout());
+  s.state.conflicts = STALE_ATTEMPTS * (STALL_RETRY_MS.length + 1);
+  const edit = settledOf(
+    store.edit(moveTabOp("meetings", { calendar: true }, -1), s.transport),
+  );
+  assert.equal(await edit, "failed");
+  for (let i = 0; i < STALL_RETRY_MS.length; i++) {
+    clock.queue[i].run();
+    // The retry's run of the queue ends in the next stall.
+    while (clock.queue.length === i + 1)
+      await new Promise((r) => setImmediate(r));
+  }
+  assert.deepEqual(
+    clock.queue.map((t) => t.ms),
+    [...STALL_RETRY_MS, STALL_RETRY_MS[STALL_RETRY_MS.length - 1]],
+  );
+  clock.queue[clock.queue.length - 1].run();
+  while (store.pendingCount()) await new Promise((r) => setImmediate(r));
+  assert.deepEqual(ids(s.state.layout), ["meetings", "home"]);
+});
+
+test("an edit before the retry cancels it, and a late timer never runs a second queue", async () => {
+  const clock = timers();
+  const store = createSidebarLayoutStore({
+    wait: async () => {},
+    later: clock.later,
+  });
+  store.fromServer(threeTabs());
+  const s = server(threeTabs());
+  s.state.conflicts = STALE_ATTEMPTS;
+  assert.equal(
+    await settledOf(
+      store.edit(moveTabOp("meetings", { calendar: true }, -1), s.transport),
+    ),
+    "failed",
+  );
+  // Saves in flight at once, counted while each one waits.
+  let inFlight = 0;
+  let most = 0;
+  let release: () => void = () => {};
+  const slow = {
+    save: async (layout: SidebarLayout, base: SidebarLayout) => {
+      inFlight++;
+      most = Math.max(most, inFlight);
+      await new Promise<void>((r) => {
+        release = r;
+      });
+      inFlight--;
+      return s.transport.save(layout, base);
+    },
+    reload: s.transport.reload,
+  };
+  const next = settledOf(
+    store.edit(moveTabOp("c", { calendar: true }, -1), slow),
+  );
+  assert.equal(
+    clock.queue[0].cancelled,
+    true,
+    "the edit started the queue first",
+  );
+  // A timer that fires anyway (a cancel too late) finds the queue running.
+  clock.queue[0].run();
+  // The stalled move is saved first, then the new one waits on its save.
+  while (inFlight === 0) await new Promise((r) => setImmediate(r));
+  release();
+  assert.equal(await next, "saved");
+  assert.equal(most, 1, "one save at a time");
+  assert.deepEqual(ids(s.state.layout), ["meetings", "c", "home"]);
 });
