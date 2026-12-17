@@ -14,7 +14,7 @@
 // (or out of view) while a large table scrolled.
 import { useEffect, useState } from "react";
 import { stickLine, stickyHeadOffset, stickyHeadRange, type TopBar } from "@/lib/sticky-head";
-import { canScrollDrive, nameTimeline, unnameTimeline, writeRange } from "./sticky-timeline";
+import { canScrollDrive, nameTimeline, timelineElement, timelineScrollTop, unnameTimeline, writeRange } from "./sticky-timeline";
 
 // The custom properties of the range (app/globals.css).
 const HEAD_RANGE = ["--sticky-head-start", "--sticky-head-end", "--sticky-head-lift"] as const;
@@ -59,11 +59,16 @@ export function useStickyTableHead() {
     };
     // The element whose scroll timeline the animation follows (#1180).
     let timelineOn: HTMLElement | null = null;
+    // True when the timeline moved from one element to another: a running
+    // animation may stay on the old one (the name is looked up when the
+    // animation starts), so the caller restarts it a frame later.
     const follow = (scroller: HTMLElement | null) => {
-      if (scroller === timelineOn) return;
+      if (scroller === timelineOn) return false;
+      const moved = !!timelineOn && !!scroller;
       if (timelineOn) unnameTimeline(timelineOn);
       timelineOn = scroller;
       if (scroller) nameTimeline(scroller);
+      return moved;
     };
     const set = (y: number, scrollDriven = false) => {
       const head = el.tHead;
@@ -112,8 +117,14 @@ export function useStickyTableHead() {
       };
       const scrollDriven = canScrollDrive();
       if (scrollDriven) {
-        follow(scroller || document.documentElement);
-        const scrollTop = scroller ? scroller.scrollTop : (document.scrollingElement || document.documentElement).scrollTop;
+        const timeline = timelineElement(scroll, scroller);
+        if (follow(timeline)) {
+          // Moved (the pane began to scroll): off now, on again next frame.
+          writeRange(head, HEAD_RANGE, null);
+          schedule();
+          return;
+        }
+        const scrollTop = timelineScrollTop(timeline);
         writeRange(head, HEAD_RANGE, stickyHeadRange({ scrollTop, ...measured }));
       }
       set(stickyHeadOffset(measured), scrollDriven);

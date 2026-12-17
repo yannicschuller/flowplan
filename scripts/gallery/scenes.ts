@@ -1813,9 +1813,71 @@ const editorScenes: Scene[] = [
       else await button(page, "Comments").click();
     },
   },
+  // "Seitenkommentare: über dem Text" (#1282): the page's comments below its
+  // properties instead of the panel on the right. The choice is the
+  // person's (shared by every scene of the seeded account), so only this
+  // browser gets it, in its bootstrap.
+  {
+    id: "page-comments-above",
+    group: "Documents & editor",
+    title: "Page comments above the text",
+    covers: ["components/page-comments-inline.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p><p>Open questions are collected below.</p>" });
+      await ctx.command({ action: "comment.create", pageId: id, body: "Can we move the beta forward by a week?" });
+      await ctx.command({ action: "comment.create", pageId: id, body: "The release notes still need a screenshot of the new settings." });
+      // The first bootstrap comes with the page (rendered on the server); the
+      // start page loads it again, through this route.
+      await page.route("**/api/bootstrap?*", async (route) => {
+        const headers = { ...route.request().headers() };
+        delete headers["if-none-match"];
+        const response = await route.fetch({ headers });
+        if (!response.ok()) return route.fulfill({ response });
+        await route.fulfill({ response, json: { ...(await response.json()), pageComments: "above" } });
+      });
+      await ctx.open(`#page=${id}`);
+      await documentReady(page);
+      const reloaded = page.waitForResponse((r) => r.url().includes("/api/bootstrap?"));
+      await page.evaluate(() => {
+        location.hash = "home";
+      });
+      await reloaded;
+      await page.evaluate((hash) => {
+        location.hash = hash;
+      }, `page=${id}`);
+      await documentReady(page);
+      await page.locator(".page-comments-inline .page-comment-field").waitFor();
+      await ctx.settle();
+    },
+  },
+  // The automatic sub-page list (#1283): with "Only unlinked" (the default)
+  // the sub-pages the text already links or mentions are left out.
+  {
+    id: "subpage-list-unlinked",
+    group: "Documents & editor",
+    title: "Sub-page list: only sub-pages not linked in the text",
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Handbook" });
+      const child = async (title: string) =>
+        (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: id, kind: "document", title })).id as string;
+      const onboarding = await child("Onboarding");
+      const travel = await child("Travel policy");
+      await child("Equipment");
+      await child("Holidays");
+      const { htmlState } = await import("../../lib/document-server");
+      const { generation } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      const html = `<p>New here? Start with <a href="#page=${onboarding}" data-page-link="">Onboarding</a>.</p><p>Before a trip, read the <a href="#page=${travel}">travel policy</a>.</p>`;
+      await ctx.command({ action: "document.sync", pageId: id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+      await ctx.open(`#page=${id}`);
+      await documentReady(page);
+      await page.locator(".subpages").getByRole("button", { name: /Holidays/ }).waitFor();
+      await page.locator(".subpages").scrollIntoViewIfNeeded();
+    },
+  },
   // Text comments (#314): one button, one panel with the threads and
   // "New" for a comment on the selection; a hard line break stays a line
-  // break in the quote.
+  // break in the quote. The button shows only with open text comments
+  // (#1284): the first one starts with ⌘⌥M / Ctrl+Alt+M.
   {
     id: "inline-comments",
     group: "Documents & editor",
@@ -1828,11 +1890,14 @@ const editorScenes: Scene[] = [
         "<p>We ship the new version in the autumn.</p><p>Text 3<br>Text 4</p><p>Alpha</p>",
       );
       await selectText(page, "We ship the new version in the autumn.");
-      await button(page, /^Text comments \(/).click();
-      await button(page, "New text comment").click();
+      await page.keyboard.press("ControlOrMeta+Alt+m");
       await page.getByLabel("Comment on the passage", { exact: true }).fill("Does the date still work?");
       await button(page, "Send comment").click();
       await page.locator(".inline-comment-message").waitFor();
+      // The first open thread brings "Text comments (1)": it opens the panel.
+      const toggle = button(page, /^Text comments \(/);
+      await toggle.waitFor();
+      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
       // Wide windows show the threads and the new comment in the margin
       // next to the text (no way back, no quote); narrower ones in the panel.
       const back = button(page, "← All text comments");
@@ -3045,6 +3110,20 @@ const databaseScenes: Scene[] = [
   // Several frozen columns (#1172) and pages (#1173) of a wide table with
   // its compact footer (#1174), scrolled sideways by the Status column: it
   // has gone under the frozen ones, Amount comes right after them.
+  // Zebra rows ("Alternate row shading") and "select all" with pages: the
+  // header box takes the page, the selection bar offers every record.
+  {
+    id: "database-table-zebra-select-page",
+    group: "Databases",
+    title: "Table with zebra rows and “Select all 45”",
+    covers: ["lib/table-selection.ts", "components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      await frozenTable(page, ctx, { zebra: true });
+      await page.getByRole("checkbox", { name: "Select all visible records" }).check();
+      await page.getByRole("button", { name: "Select all 45", exact: true }).waitFor();
+      await page.mouse.move(0, 0);
+    },
+  },
   {
     id: "database-table-frozen-pages",
     group: "Databases",
@@ -4079,6 +4158,27 @@ const dialogScenes: Scene[] = [
       await page.getByRole("dialog").or(page.getByRole("menu")).last().waitFor();
     },
   },
+  // Settings → Appearance & language → Editor: where the page's comments go
+  // (#1282); Appearance: the sub-page list (#1283).
+  {
+    id: "settings-page-comments",
+    group: "Settings",
+    title: "Appearance: page comments on the right or above the text",
+    path: "#settings/appearance/page-comments",
+    covers: ["components/settings/user/appearance.tsx"],
+    steps: async (page) => {
+      await page.getByRole("radiogroup", { name: "Page comments" }).waitFor();
+    },
+  },
+  {
+    id: "settings-subpage-list",
+    group: "Settings",
+    title: "Appearance: sub-page list",
+    path: "#settings/appearance/subpage-list",
+    steps: async (page) => {
+      await page.getByRole("radiogroup", { name: "Sub-page list" }).waitFor();
+    },
+  },
   {
     id: "delete-account",
     group: "Dialogs",
@@ -4430,7 +4530,7 @@ const mobileScenes: Scene[] = [
 
 // An order overview with ticket, order number and customer frozen, in pages
 // of 20 (#1172, #1173); phones see the table, not cards.
-async function frozenTable(page: Page, ctx: SceneContext) {
+async function frozenTable(page: Page, ctx: SceneContext, view: Record<string, unknown> = {}) {
   const db = await ctx.fixture({ kind: "database", title: "Orders" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   const title = database.fields[0].id as string;
@@ -4460,6 +4560,7 @@ async function frozenTable(page: Page, ctx: SceneContext) {
         pageSize: 20,
         calculations: { amount: "sum" },
         columnWidths: { [title]: 120, order: 120, customer: 170 },
+        ...view,
       },
     ],
   });

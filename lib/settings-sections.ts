@@ -287,6 +287,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "normal",
       },
       {
+        title: { de: "Seitenkommentare", en: "Page comments" },
+        keywords: { de: "kommentare sprechblase rechts über dem text oben seitenleiste panel notion diskussion", en: "comments speech bubble right above the text top side panel notion discussion" },
+        anchor: "page-comments",
+        level: "normal",
+      },
+      {
         title: { de: "Erledigte Aufgaben durchstreichen", en: "Strike through done tasks" },
         keywords: { de: "durchgestrichen durchstreichen erledigt aufgaben häkchen abgehakt blass checkliste", en: "strikethrough strike through done completed tasks tick checked faded checklist" },
         anchor: "strike-done-tasks",
@@ -334,6 +340,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Verwandte Seiten anzeigen", en: "Show related pages" }, keywords: { de: "ähnliche seiten vorschläge", en: "similar pages suggestions" }, anchor: "discovery-related", level: "normal" },
       { title: { de: "„Verlinkt von“ anzeigen", en: "Show “Linked from”" }, keywords: { de: "rückverweise backlinks verknüpft von", en: "backlinks linked from" }, anchor: "discovery-backlinks", level: "normal" },
       { title: { de: "Nicht verlinkte Erwähnungen anzeigen", en: "Show unlinked mentions" }, keywords: { de: "erwähnungen verlinken", en: "mentions link" }, anchor: "discovery-mentions", level: "normal" },
+      {
+        title: { de: "Unterseiten-Liste", en: "Sub-page list" },
+        keywords: { de: "unterseiten liste unter der seite verlinkt doppelt ausblenden immer zeigen kinder", en: "sub-pages subpages list below the page linked duplicate hide always show children" },
+        anchor: "subpage-list",
+        level: "normal",
+      },
       { title: { de: "Griffe immer anzeigen", en: "Always show block handles" }, keywords: { de: "blockgriff griff ziehen editor blöcke", en: "block handle drag editor blocks grip" }, anchor: "block-handles", level: "normal" },
       { title: { de: "Zeilennummern standardmäßig anzeigen", en: "Show line numbers by default" }, keywords: { de: "code codeblock editor", en: "code block editor" }, anchor: "line-numbers", level: "normal" },
       { title: { de: "draw.io-Design", en: "draw.io theme" }, keywords: { de: "drawio diagramm hell dunkel", en: "drawio diagram light dark" }, anchor: "drawio-theme", level: "normal" },

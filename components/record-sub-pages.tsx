@@ -9,6 +9,8 @@ import { pageLocationHash } from "@/lib/page-location";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import type { RecordSubPagesPlace } from "@/lib/record-layout";
 import type { Page } from "@/lib/types";
+import { listedSubPages } from "@/lib/linked-pages";
+import { documentKey, useDocumentLinks, useSubpageList } from "@/lib/page-layout-prefs-client";
 import { useT } from "./i18n";
 import { PageIcon } from "./ui";
 
@@ -33,9 +35,15 @@ export function RecordSubPages({
   const t = useT();
   const [busy, setBusy] = useState(false),
     [dropping, setDropping] = useState(false);
-  const children = pages
+  // "Unterseiten-Liste" (#1283, lib/page-layout-prefs.ts): by default
+  // without the pages the record's content already links, mentions or
+  // embeds (a sub-pages block there lists the database's pages, not these).
+  const pref = useSubpageList();
+  const linked = useDocumentLinks(documentKey(database.id, rowId));
+  const all = pages
     .filter((p) => p.parent_id === database.id && p.parent_row_id === rowId && !p.deleted_at)
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+  const children = listedSubPages(all, pref, { ids: linked.ids, all: false });
   const changed = () => window.dispatchEvent(new Event("flowplan:pages-changed"));
   async function add() {
     setBusy(true);
@@ -67,7 +75,9 @@ export function RecordSubPages({
     }
   }
   if (!children.length && !editable) return null;
-  const bare = place === "top" && !children.length;
+  // Above the document an empty list shows only the add action; so does one
+  // whose pages the content all links already (#1283).
+  const bare = !children.length && (place === "top" || all.length > 0);
   return (
     <section
       className={`record-subpages${place === "top" ? " at-top" : ""}${bare ? " empty" : ""}${dropping ? " dropping" : ""}`}

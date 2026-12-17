@@ -33,6 +33,7 @@ import type { MappedImport, MatchPreview, RelationPreview } from "./import-mappi
 import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
 import { useClockVersion } from "@/lib/use-clock";
 import { confirmAsk, confirmDanger } from "./confirm-dialog";
@@ -324,6 +325,7 @@ import { DraftInput } from "./draft-input";
 import dynamic from "next/dynamic";
 import { RecordActivity } from "./record-activity";
 import { RecordCommentBox } from "./record-comment-box";
+import { usePageCommentsPlace } from "@/lib/page-layout-prefs-client";
 import { PageComment } from "./page-comment";
 import { loadView } from "@/components/view-fallback";
 import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "./skeleton";
@@ -715,6 +717,8 @@ function DatabaseViewBody({
   const hiddenModules = useHiddenModules();
   // Comments hidden (#794): no record section, feed counts or feed field.
   const commentsShown = !hiddenModules.includes("comments");
+  // "Seitenkommentare: über dem Text" (#1282): a record opened as a page shows its comments above its content.
+  const commentsAbove = usePageCommentsPlace() === "above";
   const [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>(null);
   const [aiSummaryUsed, setAiSummaryUsed] = useState(false);
   useEffect(() => {
@@ -2428,6 +2432,27 @@ function DatabaseViewBody({
         ).values(),
       ]
     : shown;
+  // "Select all" (lib/table-selection.ts): in pages (#1173) or while a large
+  // database loads on scrolling (#383) the header checkbox takes the records
+  // the table shows – the page, or those loaded so far – and the selection
+  // bar offers every record of the view. Otherwise what it shows, as before.
+  const partialTable = view.type === "table" && !phoneCards && (!!pageSize || paging.window);
+  const headerRows = !partialTable
+    ? selectableRows
+    : pageSize
+      ? treeParent
+        ? onPage(treeOrder(shown, treeParent, treeCollapsed)).map((x) => x.row)
+        : onPage(shown)
+      : shown;
+  const header = headerSelection({ shownIds: headerRows.map((r) => r.id), total: shownCount, selected: selection, partial: partialTable });
+  function selectWholeView() {
+    // A window: every record of the view, from the server.
+    if (!paging.window) return setSelection(new Map(shown.map((r) => [r.id, r.version])));
+    void paging
+      .selectAll()
+      .then((ids) => setSelection(new Map(ids.map((r) => [r.id, r.version]))))
+      .catch((error) => onError(error instanceof Error ? error.message : String(error)));
+  }
   const canGroupEdit =
     editable && !!groupField && !computedTypes.includes(groupField.type);
   const canSubEdit =
@@ -5581,7 +5606,33 @@ function DatabaseViewBody({
           role="toolbar"
           aria-label={t("Ausgewählte Einträge", "Selected records")}
         >
-          <strong>{selectionRows.length} {t("ausgewählt", "selected")}</strong>
+          {header.offer ? (
+            // Gmail-like (lib/table-selection.ts): the page (or what has
+            // loaded) is selected – the whole view is one click away.
+            <span className="bulk-toolbar-scope" role="status">
+              <strong>
+                {header.offer === "all"
+                  ? t(`Alle ${shownCount.toLocaleString(LOCALE_TAG)} ausgewählt`, `All ${shownCount.toLocaleString(LOCALE_TAG)} selected`)
+                  : selectionRows.length !== headerRows.length
+                    ? `${selectionRows.length.toLocaleString(LOCALE_TAG)} ${t("ausgewählt", "selected")}`
+                    : pageSize
+                    ? t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} auf dieser Seite ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} on this page selected`)
+                    : t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} geladene Einträge ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} loaded records selected`)}
+              </strong>
+              <span aria-hidden="true">·</span>
+              {header.offer === "all" ? (
+                <button type="button" className="text-button" onClick={() => setSelection(new Map())}>
+                  {t("Auswahl aufheben", "Clear selection")}
+                </button>
+              ) : (
+                <button type="button" className="text-button" disabled={bulkBusy} onClick={selectWholeView}>
+                  {t(`Alle ${shownCount.toLocaleString(LOCALE_TAG)} auswählen`, `Select all ${shownCount.toLocaleString(LOCALE_TAG)}`)}
+                </button>
+              )}
+            </span>
+          ) : (
+            <strong>{selectionRows.length} {t("ausgewählt", "selected")}</strong>
+          )}
           {tooManyRows && (
             <span className="bulk-toolbar-limit" role="status">
               {t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`)}
@@ -5720,7 +5771,7 @@ function DatabaseViewBody({
             ref={tableRef}
             role="grid"
             aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
-            className={`data-table configurable-table${wrapCells ? " wrap-cells" : ""}`}
+            className={`data-table configurable-table${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}`}
             style={{
               // The selection column is wider on touch screens
               // (--selection-column, app/mobile-ux.css); the pinned first
@@ -5754,29 +5805,15 @@ function DatabaseViewBody({
                           type="checkbox"
                           aria-label={t("Alle sichtbaren Einträge auswählen", "Select all visible records")}
                           disabled={bulkBusy}
-                          checked={
-                            paging.window
-                              ? shownCount > 0 && selection.size >= Math.min(shownCount, ROWS_BULK_MAX + 1)
-                              : selectableRows.length > 0 &&
-                                selectableRows.every((r) => selection.has(r.id))
-                          }
-                          onChange={(e) => {
-                            // A window: every record of the view, from the server.
-                            if (paging.window && e.target.checked) {
-                              void paging
-                                .selectAll()
-                                .then((ids) => setSelection(new Map(ids.map((r) => [r.id, r.version]))))
-                                .catch((error) => onError(error instanceof Error ? error.message : String(error)));
-                              return;
-                            }
-                            setSelection(
-                              e.target.checked
-                                ? new Map(
-                                    selectableRows.map((r) => [r.id, r.version]),
-                                  )
-                                : new Map(),
-                            );
+                          checked={header.checked}
+                          ref={(el) => {
+                            if (el) el.indeterminate = header.indeterminate;
                           }}
+                          onChange={(e) =>
+                            setSelection((previous) =>
+                              toggleShown({ selection: previous, shown: headerRows, checked: e.target.checked, partial: partialTable, offer: header.offer }),
+                            )
+                          }
                         />
                       </label>
                     </div>
@@ -7089,6 +7126,15 @@ function DatabaseViewBody({
                         disabled={!viewEditable}
                         checked={!!view.wrapCells}
                         onChange={(checked) => updateView({ wrapCells: checked || undefined })}
+                      />
+                    )}
+                    {view.type === "table" && (
+                      // Zebra rows: every other row lightly shaded.
+                      <SettingsToggle
+                        label={t("Zeilen abwechselnd hinterlegen", "Alternate row shading")}
+                        disabled={!viewEditable}
+                        checked={!!view.zebra}
+                        onChange={(checked) => updateView({ zebra: checked || undefined })}
                       />
                     )}
                     {view.type === "table" && (
@@ -8780,6 +8826,24 @@ function DatabaseViewBody({
       )}
       {(() => {
         // The record's content, in its dialog or as a page of its own (#231).
+        // The comments, and the record's activity beside them (#1091): below
+        // the record, on a record opened as a page above its content with
+        // "Seitenkommentare: über dem Text" (#1282, lib/page-layout-prefs.ts).
+        const commentsFirst = commentsAbove && recordMode === "full";
+        const recordComments = selected && commentsShown && (
+          <RecordActivity
+            pageId={page.id}
+            rowId={selected.id}
+            refreshKey={selected.version}
+            comments={data.comments.filter((c) => c.row_id === selected.id)}
+            renderComment={(c, time) => <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} time={time} />}
+            composer={
+              /* Formatted, with attachments and page mentions (#450);
+                 "Intern" / "Antwort an Anfragende" above it (#1093). */
+              <RecordCommentBox key={`comment-${selected.id}`} pageId={page.id} rowId={selected.id} act={act} refreshKey={selected.version} />
+            }
+          />
+        );
         // A new record from a template: until the server filled it in (#608).
         const detail = selected && selectedCreating === "template" ? (
           <div className="row-detail">
@@ -9128,6 +9192,8 @@ function DatabaseViewBody({
                 </>)}
               </div>
               <div className="row-main">
+                {/* "Seitenkommentare: über dem Text" (#1282): on a record opened as a page above its content. */}
+                {commentsFirst && recordComments}
                 {/* Pages below the record (#231) above its document (#449). */}
                 {!record && !selectedCreating && recordLayout.subpages === "top" && (
                   <RecordSubPages
@@ -9209,21 +9275,7 @@ function DatabaseViewBody({
                     />
                   </>
                 )}
-                {/* The comments, and the record's activity beside them (#1091). */}
-                {commentsShown && (
-                  <RecordActivity
-                    pageId={page.id}
-                    rowId={selected.id}
-                    refreshKey={selected.version}
-                    comments={data.comments.filter((c) => c.row_id === selected.id)}
-                    renderComment={(c, time) => <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} time={time} />}
-                    composer={
-                      /* Formatted, with attachments and page mentions (#450);
-                         "Intern" / "Antwort an Anfragende" above it (#1093). */
-                      <RecordCommentBox key={`comment-${selected.id}`} pageId={page.id} rowId={selected.id} act={act} refreshKey={selected.version} />
-                    }
-                  />
-                )}
+                {!commentsFirst && recordComments}
               </div>
             </div>
             {selectedEditable && !phoneRecord && (

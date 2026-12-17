@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "„Textkommentare (n)“ unter Seiten und Einträgen erscheint erst mit dem ersten offenen Textkommentar und verschwindet mit dem letzten; neue starten wie bisher über die Auswahl im Text, erledigte stehen in den Seitenkommentaren unter „Erledigt“.",
+  "en": "“Text comments (n)” below pages and records appears with the first open text comment and goes with the last; new ones start from the selection as before, resolved ones are in the page comments under “Resolved”.",
+  "issues": [1284]
+}

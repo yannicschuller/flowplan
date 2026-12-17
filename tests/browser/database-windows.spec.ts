@@ -95,15 +95,21 @@ test("above the threshold a table loads windows of the view from the server", as
   await page.locator(".more-rows").last().scrollIntoViewIfNeeded();
   await expect(tableRows(page)).toHaveCount(400);
   expect(windows.some((w) => w.includes("offset=200"))).toBe(true);
-  // "Select all": every record of the view, from the server.
-  // Ticked once the server has answered (a click, not check(), which wants
-  // the box ticked at once).
+  // "Select all" (lib/table-selection.ts): the header box takes the records
+  // loaded so far; the selection bar offers every record of the view, which
+  // come from the server.
   const selectAll = page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" });
-  await selectAll.click();
+  const bar = page.getByRole("toolbar", { name: "Ausgewählte Einträge" });
+  await selectAll.check();
+  await expect(bar).toContainText("400 geladene Einträge ausgewählt");
+  expect(windows.some((w) => w.includes("select=ids"))).toBe(false);
+  await bar.getByRole("button", { name: "Alle 450 auswählen", exact: true }).click();
+  await expect(bar).toContainText("Alle 450 ausgewählt");
   await expect(selectAll).toBeChecked();
-  await expect(page.getByText("450 ausgewählt")).toBeVisible();
   expect(windows.some((w) => w.includes("select=ids"))).toBe(true);
-  await page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" }).uncheck();
+  // Unticked with every record selected: the whole selection goes.
+  await selectAll.uncheck();
+  await expect(bar).not.toBeVisible();
   // The CSV export: every record of the view, written by the server.
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exportieren", exact: true }).click();

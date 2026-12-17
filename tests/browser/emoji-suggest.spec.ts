@@ -16,6 +16,8 @@ async function newDocument(page: Page, title: string) {
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${Date.now()}`, kind: "document" },
   });
   expect(created.ok(), await created.text()).toBe(true);
+  // Text comments in the panel below the document (the margin has its own spec).
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.commentMargin", commentMargin: false } });
   await page.goto(`/#page=${(await created.json()).id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();
@@ -112,9 +114,8 @@ test("in a text comment “:rak” and Enter insert 🚀", async ({ page }, info
     tiptap.commands.focus();
     tiptap.commands.setTextSelection({ from: 7, to: 12 });
   });
-  const toggle = page.getByRole("button", { name: /^Textkommentare \(/ });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await page.getByRole("button", { name: "Neuer Textkommentar", exact: true }).click();
+  // No text comments yet, so no "Textkommentare (n)" (#1284): ⌘⌥M starts one.
+  await page.keyboard.press("ControlOrMeta+Alt+m");
   const field = page.getByLabel("Kommentar zur Textstelle", { exact: true });
   await expect(field).toBeFocused();
   await page.keyboard.type("Super :rak");
