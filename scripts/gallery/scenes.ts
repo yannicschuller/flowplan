@@ -3116,7 +3116,7 @@ const databaseScenes: Scene[] = [
     id: "database-table-zebra-select-page",
     group: "Databases",
     title: "Table with zebra rows and “Select all 45”",
-    covers: ["lib/table-selection.ts"],
+    covers: ["lib/table-selection.ts", "components/database-view.tsx"],
     steps: async (page, ctx) => {
       await frozenTable(page, ctx, { zebra: true });
       await page.getByRole("checkbox", { name: "Select all visible records" }).check();
