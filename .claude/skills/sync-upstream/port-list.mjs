@@ -148,7 +148,9 @@ export const parseFiles = (entries) => parseWith(entries, declarationsOf);
 // Class names a component writes: the string literals (and template literal parts) inside a
 // `className`/`class`/`…ClassName` attribute or a `cn`/`clsx`/`cx`/`classNames`/`twMerge` call.
 // → [{ tokens, first, last }], one per line of a literal (1-based), so a multi-line class string
-// counts only its changed lines. JSX character references (`&#32;`) are decoded. A conditional
+// counts only its changed lines (an escaped "\n" in a one-line literal stays on its line). Character
+// references (`&#32;`) are decoded in a quoted JSX attribute only, as JSX does; tokens split on
+// ASCII whitespace, as HTML's class list does (`&#160;` joins). A conditional
 // gives its two results, not its condition; a comparison gives nothing (`mode === "x" ? …`).
 // A class built from a variable (`const c = "x"; className={c}`) is not seen.
 const CLASS_ATTRIBUTE = /^(class|className|\w+ClassName)$/;
@@ -156,17 +158,25 @@ const CLASS_CALLS = new Set(["cn", "clsx", "cx", "classNames", "twMerge"]);
 const LITERALS = new Set([K.StringLiteral, K.NoSubstitutionTemplateLiteral, K.TemplateHead, K.TemplateMiddle, K.TemplateTail]);
 const CLASS_TOKEN = /^-?[A-Za-z_][\w-]*$/;
 const COMPARISONS = new Set([K.EqualsEqualsEqualsToken, K.ExclamationEqualsEqualsToken, K.EqualsEqualsToken, K.ExclamationEqualsToken]);
-const decoded = (text) => text.replace(/&#(\d+);|&#x([\da-f]+);/gi, (_, dec, hex) => String.fromCodePoint(dec ? Number(dec) : Number.parseInt(hex, 16)));
+const decoded = (text) =>
+  text.replace(/&#(\d+);|&#x([\da-f]+);/gi, (ref, dec, hex) => {
+    const point = dec ? Number(dec) : Number.parseInt(hex, 16);
+    return point <= 0x10ffff ? String.fromCodePoint(point) : ref;
+  });
+const classTokens = (text) => text.split(/[ \t\n\f\r]+/).filter((t) => CLASS_TOKEN.test(t));
 function classUsesIn(sf, text) {
   const line = lineOf(text);
   const out = [];
   const seen = new Set();
-  const literals = (node) => {
+  const literals = (node, jsxValue = false) => {
     if (LITERALS.has(node.kind) && !seen.has(node.pos)) {
       seen.add(node.pos);
       const start = line(node.getStart(sf));
-      decoded(node.text).split("\n").forEach((part, i) => {
-        const tokens = part.split(/\s+/).filter((t) => CLASS_TOKEN.test(t));
+      const cook = jsxValue ? decoded : (t) => t;
+      // One physical line: every token is on it, whatever escapes the text holds.
+      const parts = text.slice(node.getStart(sf), node.end).includes("\n") ? node.text.split("\n") : [node.text];
+      parts.forEach((part, i) => {
+        const tokens = classTokens(cook(part));
         if (tokens.length) out.push({ tokens, first: start + i, last: start + i });
       });
     }
@@ -181,7 +191,7 @@ function classUsesIn(sf, text) {
     });
   };
   const visit = (node) => {
-    if (node.kind === K.JsxAttribute && node.name.kind === K.Identifier && CLASS_ATTRIBUTE.test(node.name.text) && node.initializer) literals(node.initializer);
+    if (node.kind === K.JsxAttribute && node.name.kind === K.Identifier && CLASS_ATTRIBUTE.test(node.name.text) && node.initializer) literals(node.initializer, node.initializer.kind === K.StringLiteral);
     else if (node.kind === K.CallExpression && node.expression.kind === K.Identifier && CLASS_CALLS.has(node.expression.text)) for (const a of node.arguments) literals(a);
     node.forEachChild((c) => {
       visit(c);
@@ -492,7 +502,7 @@ export function analyzeClassUses({ file, status, forkFile, uses, hunks = [], mat
   const hunksAt = (first, last) => hunks.filter((h) => h.newCount && h.newStart <= last && h.newStart + h.newCount - 1 >= first);
   const removed = (h, token) => {
     const word = new RegExp(`(^|[^\\w-])${token.replace(/[-\\^$*+?.()|[\]{}]/g, "\\$&")}($|[^\\w-])`);
-    return h.text.split("\n").some((l) => l[0] === "-" && word.test(l.slice(1)));
+    return h.text.split("\n").some((l) => l[0] === "-" && word.test(decoded(l.slice(1))));
   };
   const byToken = new Map();
   for (const u of uses) {

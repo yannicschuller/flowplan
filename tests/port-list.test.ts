@@ -1236,6 +1236,24 @@ test("class strings: each line of a multi-line one counts alone, a condition is 
   assert.deepEqual(classItems("A", encoded).map((i) => i.token), ["admin-search"]);
 });
 
+test("class strings: references only in JSX attribute values, ASCII whitespace only, escapes keep the line, a bad reference does not throw", () => {
+  const one = (value: string) => classItems("A", lines("export const D = () => (", `  <div className=${value} />`, ");"));
+  // A JavaScript string keeps "&#32;" as text, so no class "admin-search" is set.
+  assert.deepEqual(one('{"wide&#32;admin-search"}').map((i) => i.token), []);
+  // U+00A0 is not a class separator: "wide admin-search" is one class.
+  assert.deepEqual(one('"wide&#160;admin-search"').map((i) => i.token), []);
+  // Beyond U+10FFFF: left as it is, no RangeError.
+  assert.deepEqual(one('"&#1114112; admin-search"').map((i) => [i.token, i.lines]), [["admin-search", [2]]]);
+  // An escaped or encoded newline stays on its physical line, so a change there is seen.
+  const escaped = (cls: string) => lines("export const E = () => (", `  <div className={"wide\\n${cls}"} />`, ");");
+  assert.deepEqual(classItems("M", escaped("admin-search"), diffOf("components/e.tsx", escaped("small"), escaped("admin-search"))).map((i) => [i.token, i.lines]), [["admin-search", [2]]]);
+  const newline = (cls: string) => lines("export const F = () => (", `  <div className="wide&#10;${cls}" />`, ");");
+  assert.deepEqual(classItems("M", newline("admin-search"), diffOf("components/f.tsx", newline("small"), newline("admin-search"))).map((i) => [i.token, i.lines]), [["admin-search", [2]]]);
+  // An encoded class on upstream's old line counts as already there.
+  const old = (rest: string) => lines("export const G = () => (", `  <div className="admin&#45;search ${rest}" />`, ");");
+  assert.deepEqual(classItems("M", old("new"), diffOf("components/g.tsx", old("old"), old("new"))).map((i) => [i.token, i.edited]), [["admin-search", true]]);
+});
+
 test("the port list reports converted classes of a range against the fork's style sheets, in the counts and the JSON", async () => {
   const { mkdirSync } = await import("node:fs");
   const dir = mkdtempSync(join(tmpdir(), "port-list-classes-"));
