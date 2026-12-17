@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { rowsToRender, VirtualTreeLevel } from "../modules/app-shell/ui/sidebar/virtual-tree-level";
+import { levelItemOf, rowsToRender, VirtualTreeLevel } from "../modules/app-shell/ui/sidebar/virtual-tree-level";
 
 const range = (startIndex: number, endIndex: number, count: number, overscan = 2) => ({ startIndex, endIndex, count, overscan });
 
@@ -40,4 +40,35 @@ test("the open page far down the level is rendered on the server too", () => {
   const html = renderToStaticMarkup(createElement(VirtualTreeLevel<{ id: string }>, { items, keep: ["p50000", null], scroller: { current: null }, render }));
   assert.match(html, /data-page-id="p50000" aria-posinset="50001"/);
   assert.doesNotMatch(html, /data-page-id="p49999"/);
+});
+
+// A row deep in a branch (the Tab stop, the focus) keeps the branch's page
+// at each large level rendered, not only its own id.
+const tree = new Map(
+  [
+    { id: "top", parent_id: null },
+    { id: "mid", parent_id: "top" },
+    { id: "leaf", parent_id: "mid" },
+    { id: "db", parent_id: "mid" },
+    { id: "journal", parent_id: null },
+  ].map((p) => [p.id, p]),
+);
+
+test("a kept row stands for its ancestor at each level", () => {
+  assert.equal(levelItemOf("leaf", null, tree), "top");
+  assert.equal(levelItemOf("leaf", "top", tree), "mid");
+  assert.equal(levelItemOf("leaf", "mid", tree), "leaf");
+  assert.equal(levelItemOf("top", null, tree), "top");
+});
+
+test("a record's row and a journal folder stand for their branch", () => {
+  assert.equal(levelItemOf("record:db:row1", null, tree), "top");
+  assert.equal(levelItemOf("record:db:row1", "mid", tree), "db");
+  assert.equal(levelItemOf("journal:journal:2026", null, tree), "journal");
+});
+
+test("a row outside the level keeps nothing", () => {
+  assert.equal(levelItemOf("top", "mid", tree), null);
+  assert.equal(levelItemOf("missing", null, tree), null);
+  assert.equal(levelItemOf(null, null, tree), null);
 });

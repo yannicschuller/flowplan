@@ -44,7 +44,7 @@ import type { TreeUi } from "./use-tree-ui";
 import type { WorkspaceView } from "../shell-data/use-workspace-view";
 import { indexById } from "@/modules/document-model/page-path";
 import { useMemo, useRef } from "react";
-import { VIRTUAL_LEVEL_MIN, VirtualTreeLevel, virtualStep } from "./virtual-tree-level";
+import { levelItemOf, VIRTUAL_LEVEL_MIN, VirtualTreeLevel, virtualStep } from "./virtual-tree-level";
 export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, frames, journalOpeners, offlineSetup, pageOpening, pageSelection, places, selection, sidebarTabState, spaceOrder, treeBranchState, treeDrag, treeFolds, treeHandle, treeUi, view }: { addPageFlow: AddPage; core: PageDataState; dialogs: ShellDialogs; docListPlace: DocListPlace; env: ShellEnvironment; frames: ShellFrames; journalOpeners: JournalOpeners; offlineSetup: OfflineSetup; pageOpening: PageOpening; pageSelection: PageSelection; places: Places; selection: SelectionState; sidebarTabState: SidebarTabsState; spaceOrder: SpaceOrder; treeBranchState: TreeBranch; treeDrag: TreeDrag; treeFolds: TreeFolds; treeHandle: TreeHandle; treeUi: TreeUi; view: WorkspaceView }) {
   "use no memo";
   const { addPage, fileDrop, setFileDrop, uploadFilePages } = addPageFlow;
@@ -375,34 +375,54 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     sid: string,
     level = 0,
     stop: string | null = null,
+    // The tree items before the pages at this level (a database's records).
+    before = 0,
   ): React.ReactNode {
     if (level > 20) return null;
     const pages = treeLevel(parentId, sid);
     if (pages.length < VIRTUAL_LEVEL_MIN) return pages.map((p) => treeRow(p, sid, level, stop));
     // A large level (a Notion import): only the rows near the
-    // window, plus the Tab stop, the focused row, the open page and a
-    // page being dragged.
+    // window, plus the branches that hold the Tab stop, the focused row,
+    // the open page and a page being dragged.
+    const byId = indexById(activePages);
+    const keep = [stop, treeFocus, screen === "page" ? pageId : null, pageDrag ? treeDragSourceRef.current : null].map((id) => levelItemOf(id, parentId, byId));
+    // A space's sub-spaces and "Unterbereich hinzufügen" follow its pages
+    // at the same level (`subspaceRows`).
+    const after = parentId === null ? subspaceSiblings(sid, level).count : 0;
     return (
       <VirtualTreeLevel
         key={`${parentId ?? ""}|${sid}`}
         items={pages}
-        keep={[stop, treeFocus, screen === "page" ? pageId : null, pageDrag ? treeDragSourceRef.current : null]}
+        keep={keep}
         scroller={treeRoot}
-        render={(p, at) => treeRow(p, sid, level, stop, { setSize: at.count, posInSet: at.index + 1 })}
+        render={(p, at) => treeRow(p, sid, level, stop, { setSize: before + at.count + after, posInSet: before + at.index + 1 })}
       />
     );
+  }
+  // The tree items after a space's pages: its sub-spaces, then at the top
+  // level "Unterbereich hinzufügen".
+  function subspaceSiblings(parentId: string, level: number) {
+    if (level > SUBSPACE_DEPTH + 1) return { subs: [], add: false, count: 0 };
+    const depth = spaceAncestors(boot.spaces, { id: parentId, parent_id: boot.spaces.find((sp) => sp.id === parentId)?.parent_id }).length;
+    const subs = childSpaces(boot.spaces, parentId).filter((sub) => spaceMatches(sub.id));
+    // Only once, at the end of a space: deeper sub-spaces are added from a
+    // sub-space's overview ("Unterbereich hinzufügen" there).
+    const add = level === 0 && writesIn(parentId) && !filterMatches && depth < SUBSPACE_DEPTH && !boot.spaces.find((sp) => sp.id === parentId)?.encrypted;
+    return { subs, add, count: subs.length + (add ? 1 : 0) };
   }
   // Sub-spaces (#818): a folder row per sub-space of `parentId` with its
   // pages and sub-spaces below, then "Unterbereich hinzufügen". Open by
   // hand (so:<id>), while filtering when something below matches.
   function subspaceRows(parentId: string, level: number, stop: string | null): React.ReactNode {
     if (level > SUBSPACE_DEPTH + 1) return null;
-    const depth = spaceAncestors(boot.spaces, { id: parentId, parent_id: boot.spaces.find((sp) => sp.id === parentId)?.parent_id }).length;
+    const { subs, add, count: rows } = subspaceSiblings(parentId, level);
+    // After a virtualized level of pages not all siblings are rendered:
+    // each row says its place among them (`tree`).
+    const pages = treeLevel(null, parentId).length;
+    const place = (at: number) => (pages < VIRTUAL_LEVEL_MIN ? {} : { "aria-setsize": pages + rows, "aria-posinset": pages + at + 1 });
     return (
       <>
-        {childSpaces(boot.spaces, parentId)
-          .filter((sub) => spaceMatches(sub.id))
-          .map((sub, _, shown) => {
+        {subs.map((sub, at, shown) => {
             const open = !!filterMatches || folds.has(`so:${sub.id}`);
             const count = spacePageCounts.get(sub.id) ?? 0;
             const order = shown.map((s) => s.id),
@@ -431,6 +451,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
                 onFocus={setTreeFocus}
                 onKey={treeNavKey}
                 rowProps={{
+                  ...place(at),
                   ...(subspaceDrop?.id === sub.id && { "data-drop": subspaceDrop.placement }),
                   onContextMenu: (e) => {
                     e.preventDefault();
@@ -502,13 +523,12 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
               </JournalTreeItem>
             );
           })}
-        {/* Only once, at the end of a space: deeper sub-spaces are added
-            from a sub-space's overview ("Unterbereich hinzufügen" there). */}
-        {level === 0 && writesIn(parentId) && !filterMatches && depth < SUBSPACE_DEPTH && !boot.spaces.find((sp) => sp.id === parentId)?.encrypted && (
+        {add && (
           <button
             type="button"
             role="treeitem"
             aria-selected={false}
+            {...place(subs.length)}
             className="page-nav add-subspace"
             onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}
             // The tree's keys from its last item too (End lands here).
@@ -799,7 +819,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
                   ) : (
                     <>
                       {records.map((r) => recordRow(p, r, sid, level + 1, stop))}
-                      {tree(p.id, sid, level + 1, stop)}
+                      {tree(p.id, sid, level + 1, stop, records.length)}
                     </>
                   )}
                 </div>
