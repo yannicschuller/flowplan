@@ -11,7 +11,7 @@
 // is shown, not offered (the server decides the same, lib/chat-rules.ts).
 // Single choices save at once with a "Gespeichert" next to the section's
 // heading; the name, topic and description save together.
-import { clockOptions, formatDateTime } from "@/lib/clock";
+import { clockOptions, formatClockTime, formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Archive, ArrowsClockwise, Bell, ClockCounterClockwise, Copy, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, WebhooksLogo, X } from "@phosphor-icons/react";
@@ -768,7 +768,7 @@ function NotifySection({ ctx, channel, status, save, showTyping }: { ctx: ChatCo
                 {t("1 Stunde", "1 hour")}
               </button>
               <button type="button" className="button" onClick={() => void notify({ mutedUntil: snoozeEnd("morning", new Date()) })}>
-                {t("Bis morgen 8:00", "Until 8:00 tomorrow")}
+                {t(`Bis morgen ${formatClockTime("08:00")}`, `Until ${formatClockTime("08:00")} tomorrow`)}
               </button>
             </span>
           )}

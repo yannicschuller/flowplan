@@ -57,6 +57,7 @@ import {
 } from "@/lib/date-values";
 import { scheduleFields, dateDay } from "@/lib/database-timeline";
 import { formatFieldDate } from "@/lib/field-format";
+import { useClockVersion } from "@/lib/use-clock";
 import type { Field, Row, View } from "@/lib/types";
 import { serverMessage } from "@/lib/server-message";
 
@@ -113,6 +114,8 @@ export default function DatabaseCalendar({
 }) {
   const t = useT();
   const locale = useLocale();
+  // Times of properties without their own format follow the clock (#1276).
+  useClockVersion();
   const [local, setLocal] = useState<CalendarConfig>(),
     [anchor, setAnchor] = useState(() =>
       dateInZone(view.calendar?.timeZone || browserZone()),

@@ -34,7 +34,7 @@ import { setUserTextSize, userTextSize } from "./user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
 import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
-import { setUserClock, userClock } from "./user-clock";
+import { deviceClock, setUserClock, userClock } from "./user-clock";
 import { setUserFoldedGroups, userFoldedGroups } from "./user-my-tasks-folded";
 import { setUserPostponeOptions, userPostponeOptions } from "./user-postpone-options";
 import { feedFolds, setFeedFolds } from "./user-feed-folds";
@@ -594,6 +594,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     taskDoneSound: await userTaskDoneSound(user.id),
     // "Uhrzeit": automatic, 24 or 12 hours (#986, lib/clock-pref.ts).
     clock: await userClock(user.id),
+    // The device clock the server knows for the person (#1276): the page
+    // reports its own once per session when it differs (PUT /api/me/device-clock).
+    deviceHours24: await deviceClock(user.id),
     // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
     myTasksFolded: await userFoldedGroups(user.id),
     // The postpone options of My tasks (#1031, lib/postpone-options.ts).

@@ -1,5 +1,6 @@
 import type { Field } from "./types";
 import { showsLinkIcon } from "./cell-links";
+import { propertyClock } from "./clock-date";
 
 // Default widths of a table view's columns (px) when the view has none saved
 // (view.columnWidths). Dragging or typing a width in "Configure view" stays
@@ -39,5 +40,5 @@ export function defaultColumnWidth(
   // A date property may have a time unless "Mit Uhrzeit" is off (#327);
   // created and edited time always have one.
   const timed = timestamp || !field.noTime;
-  return timed ? date + TIME_EXTRA[field.timeFormat === "12" ? "12" : "24"] : date;
+  return timed ? date + TIME_EXTRA[propertyClock(field.timeFormat) === 12 ? "12" : "24"] : date;
 }

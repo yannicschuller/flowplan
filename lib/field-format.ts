@@ -1,5 +1,7 @@
 import { LOCALE_TAG } from "./locale-tag";
 import { formatDateValue, sqlTimestampToIso } from "./date-values";
+import type { ClockHours } from "./clock-pref";
+import { propertyClock } from "./clock-date";
 import { cellText } from "./cell-text";
 import { LINK_FORMAT } from "./cell-links";
 import type { Field } from "./types";
@@ -68,10 +70,14 @@ export const dateFormats: Record<string, string> = {
   iso: "ISO (2026-09-24)",
   us: "US (09/24/2026)",
 };
-export const timeFormats: Record<string, string> = {
-  "24": "24 Stunden",
-  "12": "12 Stunden",
-};
+// "" (unset): automatic – the reader's clock (#1276, lib/date-values.ts
+// propertyClock).
+// In this order (an object would put "12" and "24" first).
+export const timeFormats: readonly (readonly [string, string])[] = [
+  ["", "Automatisch"],
+  ["24", "24 Stunden"],
+  ["12", "12 Stunden"],
+];
 
 // `decimals` fixes the number of fraction digits for every format.
 // `tag` formats in another language than the page's (server-side texts).
@@ -150,14 +156,17 @@ export function stripUnit(text: string, field?: Pick<Field, "format" | "unit">) 
     return text;
   return trimmed.slice(0, -unit.length).replace(/[\s\u00a0\u202f]+$/, "");
 }
+// `hours`: the reader's clock where the caller knows it (server-rendered
+// pages); a property without its own time format follows it (#1276).
 export function formatFieldDate(
   value: unknown,
   field?: Pick<Field, "format" | "timeFormat">,
   zone?: string,
+  hours?: ClockHours,
 ) {
   return formatDateValue(value, zone, {
     date: field?.format || "",
-    time: field?.timeFormat || "24",
+    time: String(propertyClock(field?.timeFormat, hours)),
   });
 }
 // "Created time" and "Edited time": SQLite CURRENT_TIMESTAMP text in UTC
@@ -168,21 +177,23 @@ export function formatTimestamp(
   value: unknown,
   field?: Pick<Field, "format" | "timeFormat">,
   zone?: string,
+  hours?: ClockHours,
 ) {
-  return value ? formatFieldDate(sqlTimestampToIso(value), field, zone) : "";
+  return value ? formatFieldDate(sqlTimestampToIso(value), field, zone, hours) : "";
 }
 // Plain text of a cell as people see it (public pages, previews).
 export function displayText(
   field: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit">,
   value: unknown,
   zone?: string,
+  hours?: ClockHours,
 ) {
   if ((field.type === "number" || (field.type === "formula" && formulaNumberFormat(field))) && typeof value === "number")
     return formatFieldNumber(value, field);
   if (field.type === "date" && typeof value === "string" && value)
-    return formatFieldDate(value, field, zone);
+    return formatFieldDate(value, field, zone, hours);
   if (isTimestampType(field.type) && typeof value === "string")
-    return formatTimestamp(value, field, zone);
+    return formatTimestamp(value, field, zone, hours);
   return cellText(value);
 }
 

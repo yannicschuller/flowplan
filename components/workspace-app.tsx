@@ -429,7 +429,7 @@ import { centerPageOf, pageClickOpen, withCenterPage, type PageOpenPref } from "
 import { OpenAsMenu, openAsLabel } from "./open-as-menu";
 import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
-import { formatDateTime, primeClockPref, setClockPrefLocal } from "@/lib/clock";
+import { formatDateTime, primeClockPref, reportDeviceClock, setClockPrefLocal } from "@/lib/clock";
 import { useClockVersion } from "@/lib/use-clock";
 import { setFoldedGroupsLocal } from "@/lib/my-tasks-folded-client";
 import { setPostponeOptionsLocal } from "@/lib/postpone-options-client";
@@ -1034,6 +1034,14 @@ export default function WorkspaceApp({
   // app's device clock) renders the workspace again.
   primeClockPref(boot.clock);
   useEffect(() => setClockPrefLocal(boot.clock), [boot.clock]);
+  // The device's clock for texts without a request (#1276): reported once
+  // per session when it differs from what the server knows.
+  useEffect(() => {
+    if (boot.user.demo) return;
+    reportDeviceClock(boot.deviceHours24, (hours24) =>
+      fetch("/api/me/device-clock", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hours24 }) }),
+    );
+  }, [boot.deviceHours24, boot.user.demo]);
   useClockVersion();
   // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts); as
   // text, so an unchanged list in a new bootstrap changes nothing.
@@ -9242,9 +9250,7 @@ export default function WorkspaceApp({
                       setHistory(false);
                       setVersionChanges({
                         id: s.id,
-                        label: new Date(s.created_at + "Z").toLocaleString(
-                          LOCALE_TAG,
-                        ),
+                        label: formatDateTime(new Date(s.created_at + "Z"), LOCALE_TAG),
                       });
                     }}
                   >

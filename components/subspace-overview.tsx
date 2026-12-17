@@ -21,7 +21,8 @@ import { TagSymbol } from "./tag-symbol";
 import { safeCollisionPadding } from "./safe-area";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { imageFileId } from "@/lib/page-appearance";
-import { formatDateValue } from "@/lib/date-values";
+import { browserZone } from "@/lib/date-values";
+import { formatDateValueHere } from "@/lib/clock-date";
 import { contextOf, isComputedProperty, isEmptyValue, propertyText, type PagePropertyDef, type PageTag, type WorkspaceTaxonomy } from "@/lib/page-properties";
 import {
   cardDate,
@@ -346,7 +347,7 @@ function Cards({
   const shownPages = top.filter((p) => filter === "all" || (filter === "documents" && p.kind === "document") || (filter === "databases" && p.kind === "database"));
   const shownFolders = filter === "all" || filter === "folders" ? children : [];
   const valueOf = (def: PagePropertyDef, value: unknown) =>
-    def.type === "date" ? formatDateValue(value) : def.type === "checkbox" ? def.name : propertyText(def, value, people);
+    def.type === "date" ? formatDateValueHere(String(value ?? ""), browserZone()) : def.type === "checkbox" ? def.name : propertyText(def, value, people);
   return (
     <>
       <div className="subspace-cards-bar">

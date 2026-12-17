@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { formatClockTime } from "@/lib/clock";
 import { Lightning, Plus, Trash, PencilSimple, FlowArrow, ArrowSquareOut } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api, reportError } from "./ui";
@@ -126,7 +127,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
     });
   // A record every Monday at 09:00, from the default (or first) template.
   suggestions.push({
-    label: t("Jeden Montag 09:00 einen Datensatz anlegen", "Create a record every Monday at 09:00"),
+    label: t(`Jeden Montag ${formatClockTime("09:00")} einen Datensatz anlegen`, `Create a record every Monday at ${formatClockTime("09:00")}`),
     rule: () => ({
       id: newId(),
       name: t("Wöchentlicher Eintrag", "Weekly record"),
