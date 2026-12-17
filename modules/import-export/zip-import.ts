@@ -296,6 +296,110 @@ function rowBody(markdown: string) {
   return lines.slice(i).join("\n").trim();
 }
 
+// The record pages of databases and the rows of their CSVs. A page in a
+// database's folder takes the next free row of its name's title (the
+// pages in the folder of the database's full name first). A Notion record
+// (its name ends in its id) that no row takes so falls back to its
+// heading: its name lost what a file name cannot hold ("|||" becomes
+// " <id>.md", beside the CSV), or it is "Untitled" for an empty title.
+// Beside the CSVs it may be a record of any database of its folder. Where
+// a title has several pages or rows, the properties Notion writes below
+// the heading pick the row: exactly the row's filled cells. A page that
+// fits no row, or one of rows of several databases, stays a page.
+// `data`: a CSV's header and rows. `markdown`: the page's text.
+export type RecordTable = { key: string; folder: string; data: string[][] };
+export type RecordPage = { key: string; database?: string; folder: string; name: string; notion: boolean; markdown?: () => string };
+export function recordRows(tables: RecordTable[], pages: RecordPage[]) {
+  type Row = { table: RecordTable; index: number; taken?: boolean };
+  const add = <T,>(map: Map<string, T[]>, key: string, item: T) => {
+    const list = map.get(key);
+    if (list) list.push(item);
+    else map.set(key, [item]);
+  };
+  // Free rows by database and title, and by folder and title.
+  const inTable = new Map<string, Row[]>(),
+    inFolder = new Map<string, Row[]>();
+  for (const table of tables)
+    for (let index = 0; index < table.data.length - 1; index++) {
+      const row = { table, index };
+      const title = (table.data[index + 1][0] || "").trim().slice(0, 10000).normalize("NFC");
+      add(inTable, `${table.key}\u0000${title}`, row);
+      add(inFolder, `${table.folder}\u0000${title}`, row);
+    }
+  const found = new Map<string, { database: string; row: number }>();
+  const take = (page: RecordPage, row: Row) => {
+    row.taken = true;
+    found.set(page.key, { database: row.table.key, row: row.index });
+  };
+  const next = new Map<string, number>();
+  for (const page of pages) {
+    if (page.database === undefined || !page.name) continue;
+    const key = `${page.database}\u0000${page.name.normalize("NFC")}`;
+    const rows = inTable.get(key),
+      at = next.get(key) ?? 0;
+    if (!rows || at >= rows.length) continue;
+    take(page, rows[at]);
+    next.set(key, at + 1);
+  }
+  // The rest of Notion's records by their headings: in a database's folder
+  // first, then beside the CSVs.
+  const groups = new Map<string, { rows: Row[]; pages: { page: RecordPage; markdown: string }[] }>();
+  for (const inDatabase of [true, false])
+    for (const page of pages) {
+      if (found.has(page.key) || !page.notion || (page.database !== undefined) !== inDatabase) continue;
+      const markdown = (page.markdown?.() ?? "").replace(/\r\n?/g, "\n");
+      const heading = /^#[ \t]+([^\n]*)/.exec(markdown)?.[1].trim();
+      const title = !page.name ? heading || "" : page.name === "Untitled" ? "" : heading !== undefined && heading !== page.name ? heading : null;
+      if (title === null) continue;
+      const at = `${page.database ?? page.folder}\u0000${title.normalize("NFC")}`;
+      const group = groups.get(`${inDatabase}\u0000${at}`);
+      if (group) group.pages.push({ page, markdown });
+      else groups.set(`${inDatabase}\u0000${at}`, { rows: (inDatabase ? inTable : inFolder).get(at) || [], pages: [{ page, markdown }] });
+    }
+  const norm = (value: string) => value.replace(/\r\n?/g, "\n").trim().normalize("NFC");
+  const signature = (cells: [string, string][]) =>
+    cells
+      .flatMap(([name, value]) => (norm(value) ? [`${norm(name)}\u0000${norm(value)}`] : []))
+      .sort()
+      .join("\u0001");
+  for (const group of groups.values()) {
+    const rows = group.rows.filter((row) => !row.taken);
+    if (!rows.length) continue;
+    if (rows.length === 1 && group.pages.length === 1) {
+      take(group.pages[0].page, rows[0]);
+      continue;
+    }
+    const rowsOf = new Map<string, Row[]>(),
+      pagesOf = new Map<string, RecordPage[]>();
+    for (const row of rows) {
+      const [header, ...cells] = row.table.data;
+      add(rowsOf, signature(cells[row.index].slice(1).map((value, j): [string, string] => [header[j + 1] || "", value])), row);
+    }
+    for (const { page, markdown } of group.pages) add(pagesOf, signature(recordProperties(markdown)), page);
+    for (const [key, list] of pagesOf) {
+      const fit = rowsOf.get(key);
+      // Rows of one signature are alike: their pages take them in order.
+      if (fit && fit.length >= list.length && fit.every((row) => row.table === fit[0].table)) list.forEach((page, i) => take(page, fit[i]));
+    }
+  }
+  return found;
+}
+// The properties Notion writes below a record's heading: "Name: value"
+// lines up to the first empty line, a value of several lines continued.
+function recordProperties(markdown: string) {
+  const lines = markdown.split("\n");
+  let i = /^#\s/.test(lines[0] || "") ? 1 : 0;
+  while (i < lines.length && !lines[i].trim()) i++;
+  const found: [string, string][] = [];
+  for (; i < lines.length && lines[i].trim(); i++) {
+    const match = /^([^:\n]{1,100}): (.*)$/.exec(lines[i]);
+    if (match) found.push([match[1], match[2]]);
+    else if (found.length) found[found.length - 1][1] += `\n${lines[i]}`;
+    else break;
+  }
+  return found;
+}
+
 // Day files of journals in a Flowplan export: <journal folder>/YYYY/MM/
 // YYYY-MM-DD.md below a Markdown page (the journal: <folder>/index.md or
 // <folder>.md). The heading is the day's title; a second file of the same
@@ -480,23 +584,28 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   }
   // Notion's data sources (dataSource): named by their database, and
   // "<DB> – <source>" where it has several; one named like its database
-  // beside the database's own CSV is a copy of it.
+  // whose CSV is the database's own, cell for cell, is a copy of it: left
+  // out, its records' folder the database's (folders below).
   const sources = [...nodes.values()].flatMap((node) => {
     const found = node.kind === "database" ? dataSource(node.key) : null;
     return found ? [{ node, ...found, base: posix.join(found.at, `${found.database} ${found.id}`) }] : [];
   });
+  const named = new Map<string, number>();
+  for (const { base, source } of sources) if (source !== UNNAMED_SOURCE) named.set(base, (named.get(base) || 0) + 1);
+  const csvData = (path: string) => JSON.stringify(Papa.parse<string[]>(text(path), { skipEmptyLines: true }).data);
+  const copyOf = new Map<string, string>();
   for (const { node, database, source, base } of sources) {
-    if (database && source === database && nodes.get(base)?.kind === "database") {
-      nodes.delete(node.key);
+    const own = nodes.get(base);
+    if (database && source === database && own?.kind === "database" && csvData(own.path) === csvData(node.path)) {
+      copyOf.set(node.key, base);
       continue;
     }
-    const named = sources.filter((other) => other.base === base && other.source !== UNNAMED_SOURCE).length;
     node.title = (
       source === UNNAMED_SOURCE
         ? database || ct("Ohne Titel", "Untitled")
         : !database || database === "Untitled"
           ? source
-          : source === database || named <= 1
+          : source === database || (named.get(base) || 0) <= 1
             ? database
             : `${database} – ${source}`
     ).slice(0, 500);
@@ -515,66 +624,62 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   // Markdown pages inside a database folder are its records.
   const rowPages = new Map<string, string[]>(layout?.rowPages);
   // Before the record pages leave the nodes: a folder may be a record's.
-  const folders = folderPages(nodes.keys(), entries.keys());
+  const owners = folderPages(nodes.keys(), entries.keys());
+  for (const key of copyOf.keys()) nodes.delete(key);
+  const folders = {
+    own: (folder: string) => copyOf.get(owners.own(folder)) ?? owners.own(folder),
+    page: (folder: string) => copyOf.get(owners.page(folder)) ?? owners.page(folder),
+  };
   // The title a record page is matched by (pagesByTitle below).
   const recordTitle = (key: string) => {
     const path = documentPath.get(key);
     return layout?.recordTitles.get(key) ?? (path && isHtml(path) ? htmlPage(path).title : null) ?? exportName(posix.basename(key));
   };
-  // The titles a Notion record page may match its row by: its name's, its
-  // heading's (where the name lost what a file name cannot hold), and for
-  // "Untitled" the empty title of its row.
-  const recordTitles = (key: string) => {
-    const path = documentPath.get(key);
-    const heading = !layout && path && /\.md$/i.test(path) ? markdownHeading(path) : undefined;
-    const titles = [recordTitle(key), ...(heading === undefined ? [] : [heading])];
-    if (titles.includes("Untitled")) titles.push("");
-    return [...new Set(titles.map((title) => title.normalize("NFC")))];
-  };
   // A page in a database's folder is a record where a row of the CSV takes
-  // it by title (NFC: a CSV may compose "é" differently from the ZIP's
+  // it (recordRows; NFC: a CSV may compose "é" differently from the ZIP's
   // names): first the pages in the folder of the database's full name
   // ("Title <id>/"), then those in the folder of its title alone ("Title/"),
-  // then a page whose name holds no title beside the CSV (Notion puts it
+  // then a page whose name holds no title beside the CSVs (Notion puts it
   // there). A page no row takes stays a page below the database.
-  const candidates = new Map<string, { database: Node; full: string[]; short: string[]; beside: string[] }>();
-  const candidatesOf = (database: Node) => {
-    let found = candidates.get(database.key);
-    if (!found) candidates.set(database.key, (found = { database, full: [], short: [], beside: [] }));
-    return found;
-  };
+  const inDatabase = new Map<string, { full: RecordPage[]; short: RecordPage[] }>();
+  const beside: RecordPage[] = [];
   const databasesIn = new Map<string, Node[]>();
-  for (const node of nodes.values())
-    if (node.kind === "database") databasesIn.set(posix.dirname(node.key), [...(databasesIn.get(posix.dirname(node.key)) || []), node]);
+  for (const node of nodes.values()) {
+    if (node.kind !== "database") continue;
+    const list = databasesIn.get(posix.dirname(node.key));
+    if (list) list.push(node);
+    else databasesIn.set(posix.dirname(node.key), [node]);
+  }
   for (const node of nodes.values()) {
     if (node.kind !== "document") continue;
     const folder = posix.dirname(node.key);
     const parent = nodes.get(folders.own(folder));
+    const page = {
+      key: node.key,
+      folder,
+      name: recordTitle(node.key),
+      notion: !layout && NOTION_ID.test(posix.basename(node.key)),
+      markdown: /\.md$/i.test(node.path) ? () => text(node.path) : undefined,
+    };
     if (parent?.kind === "database") {
-      const found = candidatesOf(parent);
-      (folders.own(folder) === folder ? found.full : found.short).push(node.key);
-    } else if (!layout && !exportName(posix.basename(node.path))) for (const database of databasesIn.get(folder) || []) candidatesOf(database).beside.push(node.key);
+      let found = inDatabase.get(parent.key);
+      if (!found) inDatabase.set(parent.key, (found = { full: [], short: [] }));
+      (folders.own(folder) === folder ? found.full : found.short).push({ ...page, database: parent.key });
+    } else if (!layout && !exportName(posix.basename(node.path)) && databasesIn.has(folder)) beside.push(page);
   }
-  // The title each record page was matched by (pagesByTitle below).
-  const matchedTitle = new Map<string, string>();
-  for (const { database, full, short, beside } of candidates.values()) {
-    const free = new Map<string, number>();
-    for (const record of Papa.parse<string[]>(text(database.path), { skipEmptyLines: true }).data.slice(1)) {
-      const title = (record[0] || "").trim().slice(0, 10000).normalize("NFC");
-      free.set(title, (free.get(title) || 0) + 1);
-    }
-    for (const key of [...full, ...short, ...beside]) {
-      // Beside several databases: taken by the first whose row it matches.
-      if (!nodes.has(key)) continue;
-      const title = recordTitles(key).find((title) => free.get(title));
-      if (title === undefined) continue;
-      free.set(title, free.get(title)! - 1);
-      matchedTitle.set(key, title);
-      const list = rowPages.get(database.key);
-      if (list) list.push(key);
-      else rowPages.set(database.key, [key]);
-      nodes.delete(key);
-    }
+  const tables = new Set([...inDatabase.keys()].map((key) => nodes.get(key)!));
+  for (const page of beside) for (const database of databasesIn.get(page.folder)!) tables.add(database);
+  // The row of each record page the CSV's rows took (rowPages).
+  const recordRow = new Map<string, number>();
+  for (const [key, { database, row }] of recordRows(
+    [...tables].map((database) => ({ key: database.key, folder: posix.dirname(database.key), data: Papa.parse<string[]>(text(database.path), { skipEmptyLines: true }).data })),
+    [...[...inDatabase.values()].flatMap(({ full, short }) => [...full, ...short]), ...beside],
+  )) {
+    recordRow.set(key, row);
+    const list = rowPages.get(database);
+    if (list) list.push(key);
+    else rowPages.set(database, [key]);
+    nodes.delete(key);
   }
   // The pages of a record (#231): Notion puts them in a folder named like
   // the record page, next to it in the database's folder (a Flowplan
@@ -872,11 +977,20 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       );
       // The records: converted one by one, then written in batches.
       const rowWrites: (() => Promise<void>)[] = [];
-      // Record pages are matched by title in order of appearance.
+      // Record pages: by the row they took (recordRows), those of a
+      // Flowplan export by title in order of appearance.
+      const pagesByRow = new Map<number, string>();
       const pagesByTitle = new Map<string, string[]>();
       for (const key of rowPages.get(node.key) || []) {
-        const title = matchedTitle.get(key) ?? recordTitle(key).normalize("NFC");
-        pagesByTitle.set(title, [...(pagesByTitle.get(title) || []), key]);
+        const row = recordRow.get(key);
+        if (row !== undefined) {
+          pagesByRow.set(row, key);
+          continue;
+        }
+        const title = recordTitle(key).normalize("NFC");
+        const list = pagesByTitle.get(title);
+        if (list) list.push(key);
+        else pagesByTitle.set(title, [key]);
       }
       await forEachAsync(records, async (record, i) => {
         const relationCells: { field: string; items: RelationItem[] }[] = [];
@@ -899,7 +1013,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
           }),
         );
         const title = String(cells.title || "");
-        const pageKey = pagesByTitle.get(title.normalize("NFC"))?.shift();
+        const pageKey = pagesByRow.get(i) ?? pagesByTitle.get(title.normalize("NFC"))?.shift();
         // Flowplan's record documents: properties in the frontmatter (and
         // the CSV), the text below the heading.
         // A Notion HTML record page: its body (the properties are above it).

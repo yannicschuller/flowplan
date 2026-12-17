@@ -522,6 +522,110 @@ test("Notion's export: a database's data sources are named without Notion's ids"
   assert.match(task.content || "", /Task body/);
 });
 
+test("Notion's export: a data source named like its database is left out only as a copy of its CSV", async () => {
+  const { rows } = await import("../modules/api/api");
+  const tasks = notionId(3);
+  const bodies = (list: { content?: string | null }[]) => list.map((row) => (row.content || "").replace(/<[^>]+>/g, "").trim());
+  // Another value in the source's row: both databases stay.
+  const differ = await notionImport("Notion-Source-Differs", {
+    [`Team ${notionId(4)}.md`]: "# Team\n",
+    [`Team/Tasks ${tasks}.csv`]: "Name,Note\nT,left\n",
+    [`Team/Tasks ${tasks}_Tasks ${"b".repeat(32)}_all.csv`]: "Name,Note\nT,right\n",
+  });
+  const cells = (await Promise.all(differ.pages.filter((p) => p.title === "Tasks").map((p) => rows(p.id)))).flat().map((row) => JSON.stringify(row.cells));
+  assert.equal(cells.filter((cell) => cell.includes('"right"')).length, 1, cells.join(" "));
+  assert.equal(cells.filter((cell) => cell.includes('"left"')).length, 1, cells.join(" "));
+  // The same CSV: one database, and the source's record folder is its.
+  const same = await notionImport("Notion-Source-Copy", {
+    [`Team ${notionId(4)}.md`]: "# Team\n",
+    [`Team/Tasks ${tasks}.csv`]: "Name,Note\nT,left\n",
+    [`Team/Tasks ${tasks}_Tasks ${"b".repeat(32)}_all.csv`]: "Name,Note\nT,left\n",
+    [`Team/Tasks/Tasks/T ${"c".repeat(32)}.md`]: "# T\n\nNote: left\n\nTask body",
+  });
+  assert.deepEqual(same.pages.filter((p) => p.kind === "database").map((p) => p.title), ["Tasks"]);
+  assert.equal(same.pages.filter((p) => p.title === "T").length, 0);
+  assert.deepEqual(bodies(await rows(same.page("Tasks").id)), ["Task body"]);
+});
+
+test("a Markdown ZIP: a database's rows take pages by their file names, never by another page's heading", async () => {
+  const { rows } = await import("../modules/api/api");
+  const { pages, page } = await notionImport("Markdown-Records", {
+    "Tasks.csv": "Name,Cost\nBudget,1\n,2\n",
+    "Tasks/Notes.md": "# Budget\n\nNotes body",
+    "Tasks/Budget.md": "# Budget\n\nBudget body",
+    "Tasks/Untitled.md": "# Untitled\n\nLiteral untitled",
+  });
+  assert.deepEqual(
+    (await rows(page("Tasks").id)).map((row) => (row.content || "").replace(/<[^>]+>/g, "").trim()),
+    ["Budget body", ""],
+  );
+  assert.deepEqual(pages.filter((p) => p.title === "Notes" || p.title === "Untitled").map((p) => p.title).sort(), ["Notes", "Untitled"]);
+});
+
+test("Notion's export: records without a title in their names take their rows by heading and properties", async () => {
+  const { rows } = await import("../modules/api/api");
+  const { pages, page } = await notionImport("Notion-Nameless-Rows", {
+    // A heading before an empty row title.
+    [`A/Skills ${notionId(1)}_all.csv`]: "Skill,Level\n,1\n|||,2\n",
+    [`A/ ${notionId(2)}.md`]: "# |||\n\nLevel: 2\n\nPiped body",
+    // Two of one title: their properties tell them apart, whatever the ZIP's order.
+    [`B/Grades ${notionId(3)}_all.csv`]: "Skill,Level,Note\n|||,3,\n|||,4,two\n",
+    [`B/ ${notionId(4)}.md`]: "# |||\n\nLevel: 4\nNote: two\n\nFour",
+    [`B/ ${notionId(5)}.md`]: "# |||\n\nLevel: 3\n\nThree",
+    // Without properties to tell them apart: both stay pages.
+    [`C/Ranks ${notionId(6)}_all.csv`]: "Skill,Level\n|||,5\n|||,6\n",
+    [`C/ ${notionId(7)}.md`]: "# |||\n\nFirst rank",
+    [`C/ ${notionId(8)}.md`]: "# |||\n\nSecond rank",
+    // A value of several lines.
+    [`D/Notes ${notionId(9)}_all.csv`]: 'Skill,Comment\n|||,"one\ntwo"\n|||,one\n',
+    [`D/ ${"a".repeat(32)}.md`]: "# |||\n\nComment: one\ntwo\n\nTwo lines",
+    [`D/ ${"b".repeat(32)}.md`]: "# |||\n\nComment: one\n\nOne line",
+  });
+  const bodies = async (title: string) => (await rows(page(title).id)).map((row) => (row.content || "").replace(/<[^>]+>/g, "").trim());
+  assert.deepEqual(await bodies("Skills"), ["", "Piped body"]);
+  assert.deepEqual(await bodies("Grades"), ["Three", "Four"]);
+  assert.deepEqual(await bodies("Ranks"), ["", ""]);
+  assert.equal(pages.filter((p) => p.title === "|||").length, 2);
+  const notes = await bodies("Notes");
+  assert.match(notes[0], /Two lines$/);
+  assert.equal(notes[1], "One line");
+});
+
+test("Notion's export: a record beside several databases goes to the one whose row it matches", async () => {
+  const { rows } = await import("../modules/api/api");
+  const { pages, page } = await notionImport("Notion-Beside", {
+    [`M/One ${notionId(1)}_all.csv`]: "Name,Owner\n|||,Ann\n",
+    [`M/Two ${notionId(2)}_all.csv`]: "Name,Team\n|||,Red\n",
+    [`M/ ${notionId(3)}.md`]: "# |||\n\nTeam: Red\n\nTwo body",
+  });
+  assert.deepEqual((await rows(page("One").id)).map((row) => row.content || ""), [""]);
+  assert.match((await rows(page("Two").id))[0].content || "", /Two body/);
+  assert.equal(pages.filter((p) => p.title === "|||").length, 0);
+});
+
+test("Notion's export: thousands of nameless records beside thousands of databases find their rows at once", async () => {
+  const { recordRows } = await import("../modules/import-export/zip-import");
+  const count = 5000;
+  const tables = Array.from({ length: count }, (_, i) => ({ key: `M/T${i} ${notionId(1)}`, folder: "M", data: [["Name", `Id${i}`], ["|||", String(i)]] }));
+  const titled = Array.from({ length: count }, (_, i) => ({ key: `M/U${i} ${notionId(2)}`, folder: "M", data: [["Name"], [`Title ${i}`]] }));
+  const pages = Array.from({ length: count * 2 }, (_, i) => ({
+    key: `M/ ${i.toString(16).padStart(32, "0")}`,
+    folder: "M",
+    name: "",
+    notion: true,
+    markdown: () => (i < count ? `# |||\n\nId${i}: ${i}\n\nbody` : `# Title ${i - count}\n\nbody`),
+  }));
+  const started = performance.now();
+  const found = recordRows([...tables, ...titled], pages);
+  const took = performance.now() - started;
+  for (let i = 0; i < count; i += 499) {
+    assert.deepEqual(found.get(pages[i].key), { database: tables[i].key, row: 0 });
+    assert.deepEqual(found.get(pages[count + i].key), { database: titled[i].key, row: 0 });
+  }
+  assert.equal(found.size, count * 2);
+  assert.ok(took < 1000, `took ${Math.round(took)} ms`);
+});
+
 test("Notion's export: a link of a scheme with a hyphen is no missing file", async () => {
   // A PDF opened in a browser extension: Notion keeps its address.
   const { result, html } = await notionImport("Notion-Extension", {
