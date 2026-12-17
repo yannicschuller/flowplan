@@ -2345,6 +2345,40 @@ const databaseScenes: Scene[] = [
       await page.getByRole("dialog").last().waitFor();
     },
   },
+  // The calendar's day as hours (#1293): an hour, half an hour and a
+  // quarter of an hour today – the short ones keep their title on one line.
+  {
+    id: "database-calendar-day-short",
+    group: "Databases",
+    title: "Calendar day with short entries",
+    covers: ["components/database-calendar.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Day plan" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "start", name: "Start", type: "date" },
+          { id: "end", name: "End", type: "date" },
+        ],
+        views: [
+          { id: "day", name: "Day", type: "calendar", filters: [], sorts: [], default: true, dateField: "start", endDateField: "end", calendar: { mode: "day", timeZone: "UTC" } },
+        ],
+      });
+      const today = new Date().toISOString().slice(0, 10);
+      for (const [title, from, to] of [
+        ["Sprint planning", "08:30", "09:30"],
+        ["Admin", "09:45", "10:15"],
+        ["Quick call with the printer", "10:30", "10:45"],
+      ] as const)
+        await ctx.command({ action: "row.create", pageId: db, cells: { title, start: `${today}T${from}`, end: `${today}T${to}` } });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".calendar-time-event.tiny").waitFor();
+    },
+  },
   // A database's issue sync (#1184), opened by its address
   // ("&issueSync=1"): connected to a GitHub repository, a status whose
   // open/closed is suggested, and five issue fields without a property
