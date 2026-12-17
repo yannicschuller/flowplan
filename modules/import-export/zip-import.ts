@@ -95,6 +95,86 @@ function nodeKey(path: string) {
   return path.replace(/\.(md|html?|csv|excalidraw|drawio)$/i, "").replace(/_all$/i, "");
 }
 
+// The page each folder of the ZIP belongs to. Older Notion exports, and
+// every other source, name the folder like the page ("Title <id>/" beside
+// "Title <id>.md"). Notion's current export names it by the title alone
+// ("Title/" beside "Title <id>.md" or "Title <id>.csv") and tells two of one
+// title apart by "Title abcd-wxyz" (the id's first and last four digits).
+// `own`: the page whose folder it is, if one is found. `page`: the same, or
+// for a folder of a title that several pages share, the page of the folder
+// it lies in (the twins' parent), so its pages stay below that one.
+function folderPages(keys: Iterable<string>) {
+  const all = new Set(keys);
+  const byTitle = new Map<string, { key: string; id: string }[]>();
+  const folders = new Set<string>();
+  for (const key of all) {
+    const match = /^(.*) ([0-9a-f]{32})$/i.exec(key);
+    if (match) byTitle.set(match[1], [...(byTitle.get(match[1]) || []), { key, id: match[2].toLowerCase() }]);
+    for (let dir = posix.dirname(key); dir !== "." && !folders.has(dir); dir = posix.dirname(dir)) folders.add(dir);
+  }
+  const own = new Map<string, string>(),
+    claimed = new Set<string>(),
+    shared = new Set<string>();
+  for (const folder of folders) {
+    if (all.has(folder)) own.set(folder, folder);
+    const short = /^(.*) ([0-9a-f]{4})-([0-9a-f]{4})$/i.exec(folder);
+    if (own.has(folder) || !short) continue;
+    const [first, last] = [short[2].toLowerCase(), short[3].toLowerCase()];
+    const matches = (byTitle.get(short[1]) || []).filter((page) => page.id.startsWith(first) && page.id.endsWith(last));
+    if (matches.length === 1) {
+      own.set(folder, matches[0].key);
+      claimed.add(matches[0].key);
+    }
+  }
+  for (const folder of folders) {
+    if (own.has(folder)) continue;
+    const title = /^(.*) [0-9a-f]{4}-[0-9a-f]{4}$/i.exec(folder)?.[1] ?? folder;
+    const matches = (byTitle.get(title) || []).filter((page) => !claimed.has(page.key));
+    if (matches.length === 1 && title === folder) own.set(folder, matches[0].key);
+    else if ((byTitle.get(title) || []).length > 1) shared.add(folder);
+  }
+  const page = (folder: string): string => own.get(folder) ?? (shared.has(folder) ? page(posix.dirname(folder)) : folder);
+  return { own: (folder: string) => own.get(folder) ?? folder, page };
+}
+
+// Notion writes a link's path with spaces as %20 but "#", "(" and ")" as
+// they are ("Treffen%20#14/bild.png", "Seite（Entwurf)/bild.png"): Markdown
+// cuts it at the "#" or the unmatched ")". Where the path up to a later ")"
+// of the line names an entry of the ZIP, those characters are encoded so
+// the link reaches it.
+function exportLinkPaths(markdown: string, from: string, exists: (path: string) => boolean) {
+  if (!/\]\([^\n]*[#()]/.test(markdown)) return markdown;
+  let out = "",
+    at = 0;
+  for (let start = markdown.indexOf("](", at); start >= 0; start = markdown.indexOf("](", at)) {
+    const begin = start + 2;
+    const end = markdown.indexOf("\n", begin) < 0 ? markdown.length : markdown.indexOf("\n", begin);
+    let replaced = false;
+    // The nearest ")" that ends a path of the ZIP; none past a space or the next link.
+    for (let close = markdown.indexOf(")", begin); close > begin && close < end; close = markdown.indexOf(")", close + 1)) {
+      const href = markdown.slice(begin, close);
+      if (/[ \t]|\]\(/.test(href)) break;
+      if (!/[#()]/.test(href)) continue;
+      let path: string;
+      try {
+        path = posix.normalize(posix.join(posix.dirname(from), decodeName(href)));
+      } catch {
+        continue;
+      }
+      if (!exists(path)) continue;
+      out += markdown.slice(at, begin) + href.replace(/[#()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+      at = close;
+      replaced = true;
+      break;
+    }
+    if (!replaced) {
+      out += markdown.slice(at, begin);
+      at = begin;
+    }
+  }
+  return out + markdown.slice(at);
+}
+
 // The entries the import reads as text at once (pages, tables, drawings,
 // the README of a Flowplan export); everything else of a ZIP on disk stays
 // in it until it is written (modules/import-export/archive.ts readZipFile).
@@ -398,8 +478,10 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   const layout = flowplanLayout(entries, nodes, text);
   // Markdown pages inside a database folder are its records.
   const rowPages = new Map<string, string[]>(layout?.rowPages);
+  // Before the record pages leave the nodes: a folder may be a record's.
+  const folders = folderPages(nodes.keys());
   for (const node of nodes.values()) {
-    const parent = nodes.get(posix.dirname(node.key));
+    const parent = nodes.get(folders.own(posix.dirname(node.key)));
     if (node.kind === "document" && parent?.kind === "database") {
       rowPages.set(parent.key, [...(rowPages.get(parent.key) || []), node.key]);
       nodes.delete(node.key);
@@ -424,7 +506,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   for (const [key, day] of days) if (day.skip) nodes.delete(key);
   // A page's parent: a journal for its days, in a Flowplan export the page
   // whose list names it, otherwise the page of its folder.
-  const folderKey = (key: string) => days.get(key)?.journal ?? layout?.parents.get(key) ?? posix.dirname(key);
+  const folderKey = (key: string) => days.get(key)?.journal ?? layout?.parents.get(key) ?? folders.page(posix.dirname(key));
   // Below a record: its database is the page's parent.
   const parentKey = (key: string) => recordDatabase.get(folderKey(key)) ?? folderKey(key);
   const recordOf = (key: string) => (recordDatabase.has(folderKey(key)) ? folderKey(key) : undefined);
@@ -640,7 +722,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         // So does a page of a Flowplan export its subpages.
         if (journals.has(node.key) || withSubpages.has(node.key)) body = body.replace(/\n+## (Unterseiten|Sub-pages)\n[\s\S]*$/, "\n");
         // Stored once all documents are read (block links, #88).
-        const converted = documentAnchors(await markdownToHtmlAsync(body, resolver(node.path, pid, pid)), node.title, false);
+        const converted = documentAnchors(await markdownToHtmlAsync(exportLinkPaths(body, node.path, (path) => entries.has(path)), resolver(node.path, pid, pid)), node.title, false);
         anchors.set(pid, converted.anchors);
         documents.push({ pid, html: converted.html });
         continue;
@@ -741,7 +823,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         const html = pageKey && isHtml(path)
           ? htmlPage(path).html.trim() ? await htmlDocument(path, pid) : ""
           : markdown
-            ? await markdownToHtmlAsync(markdown, resolver(path, pid))
+            ? await markdownToHtmlAsync(exportLinkPaths(markdown, path, (file) => entries.has(file)), resolver(path, pid))
             : "";
         const rid = id();
         if (pageKey) recordIds.set(pageKey, rid);

@@ -217,6 +217,105 @@ test("a Notion export on disk whose part ZIP is larger than 100 MB and the large
   }
 });
 
+test("Notion's current export: folders named by title alone, spread over part ZIPs", async () => {
+  // Notion names a page "Title <id>.md" (a database "Title <id>.csv") and
+  // the folder of its subpages, records and files "Title/", without the
+  // id; two of one title in a folder are told apart by "Title abcd-wxyz"
+  // (the id's first and last four digits). A page and its folder may land
+  // in different part ZIPs. Links keep "#", "(" and ")" of a name as they are.
+  const { importZip } = await import("../modules/import-export/zip-import");
+  const { rows } = await import("../modules/api/api");
+  const png = Buffer.from("89504e470d0a1a0a0000000d494844520000000100000001080600000049d8d0a0000000d49444154789c63600002000001e221bc330000000049454e44ae426082", "hex");
+  const hex = (n: number) => String(n).repeat(32).slice(0, 32);
+  const twinA = `aaaa${"0".repeat(24)}bbbb`,
+    twinB = `1234${"0".repeat(24)}5678`;
+  const top = "Private & Shared";
+  const wiki = `${top}/社内Wiki`;
+  const part1 = await writeZip(
+    new Map<string, Buffer>(
+      Object.entries({
+        [`${top}/社内Wiki ${hex(1)}.md`]: `# 社内Wiki\n\n[案件](%E7%A4%BE%E5%86%85Wiki/%E6%A1%88%E4%BB%B6%E3%83%9E%E3%82%B9%E3%82%BF%20${hex(2)}.csv)\n`,
+        [`${wiki}/案件マスタ ${hex(2)}.csv`]: "名前,事業部\nアンリアル,Tent事業部\n",
+        [`${wiki}/案件マスタ/アンリアル ${hex(4)}.md`]: "# アンリアル\n\n事業部: Tent事業部\n\n案件の**メモ**",
+        [`${wiki}/事業部 ${hex(5)}_all.csv`]: "名前\nTent事業部\n",
+        [`${wiki}/Untitled ${twinA}.md`]: "# Untitled\n\nA",
+        [`${wiki}/Untitled 1234-5678/子B ${hex(8)}.md`]: "# 子B\n\nB",
+        [`${wiki}/重複 ${"e".repeat(32)}.md`]: "# 重複\n",
+        [`${wiki}/重複 ${"f".repeat(32)}.md`]: "# 重複\n",
+        [`${wiki}/重複/孫 ${"98".repeat(16)}.md`]: "# 孫\n",
+        [`${wiki}/勉強会 #14 Meetup ${hex(9)}.md`]: "# 勉強会 #14 Meetup\n\n![](%E5%8B%89%E5%BC%B7%E4%BC%9A%20#14%20Meetup/cover.png)\n",
+        [`${wiki}/画面（外部ID連携時) ${hex(3)}.md`]: "# 画面（外部ID連携時)\n\n![](%E7%94%BB%E9%9D%A2%EF%BC%88%E5%A4%96%E9%83%A8ID%E9%80%A3%E6%90%BA%E6%99%82)/Untitled.png)\n",
+        [`${wiki}/画面（外部ID連携時)/Untitled.png`]: png,
+        [`General/${"5954".repeat(8)}/Handbook ${hex(6)}.md`]: "# Handbook\n",
+      }).map(([name, data]) => [name, Buffer.isBuffer(data) ? data : Buffer.from(data)]),
+    ),
+  );
+  const part2 = await writeZip(
+    new Map<string, Buffer>(
+      Object.entries({
+        [`${wiki}/案件マスタ ${hex(2)}_all.csv`]: `名前,事業部\nアンリアル,Tent事業部 (../%E4%BA%8B%E6%A5%AD%E9%83%A8/Tent%E4%BA%8B%E6%A5%AD%E9%83%A8%20${hex(7)}.md)\n`,
+        [`${wiki}/案件マスタ/アンリアル/議事録 ${hex(0)}.md`]: "# 議事録\n",
+        [`${wiki}/事業部 ${hex(5)}.csv`]: "名前\nTent事業部\n",
+        [`${wiki}/事業部/Tent事業部 ${hex(7)}.md`]: "# Tent事業部\n",
+        [`${wiki}/Untitled ${twinB}.md`]: "# Untitled\n\nB",
+        [`${wiki}/Untitled/子A ${"ab".repeat(16)}.md`]: "# 子A\n\nA",
+        [`${wiki}/勉強会 #14 Meetup/cover.png`]: png,
+        [`General/${"5954".repeat(8)}/Handbook/手順 ${"cd".repeat(16)}.md`]: "# 手順\n",
+      }).map(([name, data]) => [name, Buffer.isBuffer(data) ? data : Buffer.from(data)]),
+    ),
+  );
+  const path = join(zips, "Notion-Teile.zip");
+  writeFileSync(path, await writeZip(new Map([["ExportBlock-abc-Part-1.zip", part1], ["ExportBlock-abc-Part-2.zip", part2]])));
+  try {
+    const result = await importZip(owner, wid, space, { path });
+    const pages = await all<{ id: string; title: string; parent_id: string | null; parent_row_id: string | null; kind: string }>(
+      "SELECT id,title,parent_id,parent_row_id,kind FROM pages WHERE workspace_id=? AND deleted_at IS NULL",
+      wid,
+    );
+    const page = (title: string) => {
+      const found = pages.find((p) => p.title === title);
+      assert.ok(found, `page ${title}`);
+      return found;
+    };
+    const byId = new Map(pages.map((p) => [p.id, p]));
+    const parentTitle = (title: string) => byId.get(page(title).parent_id || "")?.title ?? null;
+    assert.equal(parentTitle("社内Wiki"), null);
+    assert.equal(parentTitle("案件マスタ"), "社内Wiki");
+    assert.equal(parentTitle("事業部"), "社内Wiki");
+    assert.equal(parentTitle("Handbook"), null);
+    assert.equal(parentTitle("手順"), "Handbook");
+    assert.equal(parentTitle("勉強会 #14 Meetup"), "社内Wiki");
+    // The twins: "Untitled 1234-5678/" is twinB's, so "Untitled/" is twinA's.
+    const twins = pages.filter((p) => p.title === "Untitled");
+    assert.equal(twins.length, 2);
+    const childA = page("子A"),
+      childB = page("子B");
+    assert.notEqual(childA.parent_id, childB.parent_id);
+    assert.ok(twins.some((t) => t.id === childA.parent_id) && twins.some((t) => t.id === childB.parent_id));
+    // A folder that two pages of its title could own: below their parent.
+    assert.equal(parentTitle("孫"), "社内Wiki");
+    // Record pages in "案件マスタ/" are the database's records, the page
+    // in "案件マスタ/アンリアル/" belongs to that record.
+    assert.equal(pages.filter((p) => p.title === "アンリアル" || p.title === "Tent事業部").length, 0);
+    const projects = page("案件マスタ"),
+      divisions = page("事業部");
+    assert.equal(projects.kind, "database");
+    const [project] = await rows(projects.id);
+    const [division] = await rows(divisions.id);
+    assert.equal(project.cells.title, "アンリアル");
+    assert.deepEqual(Object.values(project.cells).find(Array.isArray), [division.id]);
+    const minutes = page("議事録");
+    assert.equal(minutes.parent_row_id, project.id);
+    // Files whose folder has "#", "(" or ")" in its name.
+    assert.match(await pageHtml("勉強会 #14 Meetup"), /<img src="\/api\/files\//);
+    assert.match(await pageHtml("画面（外部ID連携時)"), /<img src="\/api\/files\//);
+    assert.equal(result.files, 2);
+    assert.equal(result.report?.total ?? 0, 0, JSON.stringify(result.report));
+  } finally {
+    rmSync(path, { force: true });
+  }
+});
+
 test("a name twice in a ZIP: the same content is read once, other content is refused", async () => {
   // Notion's large exports repeat some entries (up to 53 times), byte for byte.
   const twice = async (name: string, second: Buffer) => {
