@@ -150,6 +150,7 @@ import { SIGNED_OUT_HEADERS } from "@/modules/auth/sign-out";
 import { sessionSettings } from "@/modules/auth/session-policy";
 import { mySecurity, type MySecurity } from "@/modules/auth/my-security";
 import { htmlScriptsList } from "@/modules/viewers/html-scripts-trust";
+import { sharingOverview } from "@/modules/workspaces/sharing-overview";
 import { pageToRecordPlan } from "@/modules/databases/page-to-record";
 import { fileFieldOptions } from "@/modules/databases/file-records";
 import { tasksToDatabasePlan } from "@/modules/tasks/tasks-to-database";
@@ -808,6 +809,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       return Response.json({ ...(await mySecurity(user, (await cookies()).get(cookieName)?.value)), htmlScripts: await htmlScriptsList(user) } satisfies MySecurity, {
         headers: { "Cache-Control": "no-store" },
       });
+    // Settings → Freigaben (#1232): everything one shared; `?scope=all`
+    // every share of the instance, for administrators only.
+    if (path.length === 1 && path[0] === "sharing")
+      return Response.json(await sharingOverview(user, z.enum(["mine", "all"]).catch("mine").parse(url.searchParams.get("scope") ?? "mine")), { headers: { "Cache-Control": "no-store" } });
     // Who has access to exactly this page (the share dialog).
     if (path.length === 3 && path[0] === "pages" && path[2] === "shares")
       return Response.json(await pageShares(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });

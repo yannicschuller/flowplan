@@ -1,0 +1,192 @@
+/* Settings → Freigaben (#1232, modules/settings/ui/user/sharing.tsx): the
+   toolbar (search, kind pills, place, right and order), one card per page
+   with its shares as rows, and the summary in Settings → Sicherheitscheck
+   (modules/settings/ui/user/security.tsx, "Was du geteilt hast"). Colours
+   come from the theme tokens, so dark mode follows by itself. */
+.sharing-overview {
+  display: grid;
+  /* minmax(0, 1fr): the scrolling kind pills must not widen the column
+     past the phone's width (their min-content is the whole row). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.sharing-overview > *,
+.sharing-toolbar > *,
+.sharing-toolbar .admin-user-filters {
+  min-width: 0;
+}
+.sharing-overview .setting-rows {
+  /* The rows' grid has an auto column, which grows to the scrolling
+     pills' min-content; this one shrinks to the card. */
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 22px 20px;
+}
+.sharing-scope {
+  display: flex;
+  gap: 6px;
+}
+.sharing-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.sharing-search {
+  flex: 1 1 220px;
+  width: auto;
+}
+.sharing-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1 1 100%;
+}
+.sharing-selects label {
+  display: grid;
+  gap: 4px;
+  min-width: 160px;
+  flex: 1 1 160px;
+  max-width: 260px;
+  color: var(--secondary);
+  font-size: 12.5px;
+}
+.sharing-note {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+}
+.sharing-list,
+.sharing-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sharing-list {
+  display: grid;
+  gap: 12px;
+}
+.sharing-row {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.sharing-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.sharing-row-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.sharing-row-title > a,
+.sharing-row-title > strong {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--text);
+}
+.sharing-row-title > small {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.sharing-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sharing-row-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sharing-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+.sharing-item:first-child {
+  border-top: 0;
+}
+.sharing-item-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+.sharing-item-web .sharing-item-icon,
+.sharing-item-form .sharing-item-icon {
+  color: var(--blue);
+}
+.sharing-item-text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sharing-item-text small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-size: 12.5px;
+}
+.sharing-item-control {
+  flex: none;
+  min-width: 140px;
+}
+.sharing-role {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.sharing-item-action {
+  flex: none;
+}
+@media (max-width: 640px) {
+  .sharing-overview .setting-rows {
+    padding: 0 14px 16px;
+  }
+  .sharing-selects label {
+    max-width: none;
+  }
+  /* On phones the right and the action sit under the text, the icon's
+     width indented. */
+  .sharing-item-control,
+  .sharing-item-action {
+    margin-inline-start: 30px;
+  }
+}
+
+/* The summary in the security check. */
+.my-security-shared {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.my-security-shared li {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.my-security-shared strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.my-security-shared span {
+  color: var(--secondary);
+  font-size: 12.5px;
+}

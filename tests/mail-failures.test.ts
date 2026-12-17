@@ -123,6 +123,10 @@ test("send all again: every open one, also one resolved earlier when retried by 
   const row = await one<{ attempts: number; acked_at: number | null }>("SELECT attempts,acked_at FROM mail_queue WHERE id=?", a);
   assert.ok(Number(row?.attempts) <= 1, `attempts ${row?.attempts}`);
   assert.equal(row?.acked_at, null);
+  // The retries' delivery round runs on in the background: let it finish
+  // before the next test queues its own, or it claims those rows midway
+  // (PostgreSQL: 6 attempts counted instead of 8).
+  await mail.dispatchMail();
   await run("DELETE FROM mail_queue");
 });
 

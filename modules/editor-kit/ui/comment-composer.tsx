@@ -336,7 +336,7 @@ export function CommentComposer({
       const { $from, empty } = editor.state.selection;
       const match =
         empty &&
-        /(?:^|\s)@([\p{L}\p{N} ._-]{0,80})$/u.exec(
+        /(?:^|\s)@([\p{L}\p{M}\p{N} ._-]{0,80})$/u.exec(
           $from.parent.textBetween(0, $from.parentOffset, "", "\uFFFC"),
         );
       setMention(

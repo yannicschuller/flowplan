@@ -43,6 +43,10 @@ await page("Keller", `<p>Ein Kühlschrank. ${filler(300)}</p>`);
 await page("Réunion", "<p>L'élève présente le résumé du café.</p>");
 await page("项目计划", "<p>我们的项目计划包括三个阶段，第二阶段是测试。</p>");
 await page("会議", "<p>来週の会議の議事録を共有します。</p>");
+// Hindi (#1251): vowel signs and virama are part of the word.
+await page("काम की सूची", "<p>आज का काम पूरा करना है।</p>");
+await page("कम समय", "<p>बहुत कम समय बचा है।</p>");
+await page("विद्यालय", "<p>नया विद्यालय खुला।</p>");
 // Several phrases: a rare one counts more than a common one.
 for (let i = 0; i < 6; i++) await page(`Allerlei ${i}`, `<p>gemeinsam ${filler(5)}</p>`);
 await page("Seltenes", `<p>einzigartig ${filler(5)}</p>`);
@@ -79,6 +83,15 @@ test("Chinese and Japanese without spaces", async () => {
   // Two characters: the short scan (both databases alike).
   assert.deepEqual(await titles("会議"), ["会議"]);
   assert.deepEqual(await titles("测试"), ["项目计划"]);
+});
+
+test("Hindi: vowel signs and virama are not folded away (#1251)", async () => {
+  assert.deepEqual(await titles("काम"), ["काम की सूची"]);
+  assert.deepEqual(await titles("कम"), ["कम समय"]);
+  assert.deepEqual(await titles("विद्या"), ["विद्यालय"]);
+  assert.deepEqual(await titles("विदया"), [], "without the virama it is another word");
+  const [hit] = await searchWorkspace(me, wid, "पूरा");
+  assert.ok(hit.snippet.includes(`${MARK_START}पूरा${MARK_END}`), hit.snippet);
 });
 
 test("BM25: title over text, frequency, length", async () => {

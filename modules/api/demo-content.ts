@@ -209,7 +209,7 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
   ]);
 
   // ---- Journal with yesterday's open tasks --------------------------------
-  const journal = await createPage(workspace, space, user, "Journal", "journal");
+  const journal = await createPage(workspace, space, user, ct("Journal", "Journal"), "journal");
   const yesterday = await createPage(workspace, space, user, dayTitle(day(-1)), "document", journal);
   await setPage(yesterday, { journal_date: day(-1), icon: "day", position: -Number(day(-1).replaceAll("-", "")) });
   await setDocument(
@@ -369,7 +369,7 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
   const [tourName, projectsName, journalName, knowledgeName] = [
     ct("Editor-Rundgang", "Editor tour"),
     ct("Projekte", "Projects"),
-    "Journal",
+    ct("Journal", "Journal"),
     ct("Wissen", "Knowledge"),
   ];
   await setDocument(

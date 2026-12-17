@@ -146,6 +146,8 @@ Long-running work such as backups, restores and schema changes lifts the time li
 
 Search on PostgreSQL returns the same hits in the same order as on SQLite: parts of words ("plan" in "Projektplanung"), Chinese and Japanese text without spaces, umlauts and accents, title before text, the same snippets. Under the hood it uses trigram indexes from `pg_trgm`.
 
+Only the accents of Latin, Greek and Cyrillic letters are ignored: the vowel signs and the virama of Hindi and other Indic scripts belong to the word, as on SQLite ("काम" does not find "कम"). The update to this version adjusts the existing search index once. {since=0.15.0}
+
 > [!NOTE]
 > **First start after the update or switch:** Flowplan builds the two search indexes while it opens the database. On large instances this can take a few minutes, and the instance does not answer meanwhile. Give health checks enough time (`start_period`, `startupProbe`). After that, the index fills up in the background – search already works and finds more as it goes.
 

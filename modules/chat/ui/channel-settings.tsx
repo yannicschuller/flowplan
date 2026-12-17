@@ -4,8 +4,9 @@
 // the linked page, archive and delete), Mitglieder (who is in it, channel
 // admins, adding and removing, joining and leaving), Rechte (who posts,
 // threads only, slow mode, @channel, calls), Benachrichtigungen (one's own
-// level, a snooze, typing and read receipts) and Verlauf (retention and
-// export). A left section list on wide screens, tabs on top on phones.
+// level, a snooze, typing and read receipts), Verlauf (retention and
+// export) and, for channel admins, Webhooks (incoming webhooks, #1234,
+// modules/chat/chat-webhooks.ts). A left section list on wide screens, tabs on top on phones.
 // Everyone sees every section that concerns them; what they may not change
 // is shown, not offered (the server decides the same, modules/chat/chat-rules.ts).
 // Single choices save at once with a "Gespeichert" next to the section's
@@ -14,7 +15,7 @@ import { displayDateTime } from "@/modules/shared/display-date";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useCallback, useId, useRef, useState, useMemo } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { Archive, Bell, ClockCounterClockwise, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, X } from "@phosphor-icons/react";
+import { Archive, ArrowsClockwise, Bell, ClockCounterClockwise, Copy, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, WebhooksLogo, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { classifyError } from "@/modules/shared/error-kinds";
 import { redactSecrets } from "@/modules/platform/redact";
@@ -36,7 +37,10 @@ import { cn } from "@/modules/ui/cn";
 // A member's actions: quieter and smaller than the dialog's buttons.
 const PERSON_BUTTON = "button compact px-2.5 py-1 text-sm-plus text-secondary-text";
 const BUTTONS = "inline-flex flex-wrap gap-2";
+const FOOT_NOTE = "m-0 border-t border-t-border px-4 py-3 text-sm leading-normal text-muted-foreground";
 import type { ChannelPerson } from "@/modules/chat/chat-settings";
+import type { ChatWebhookView } from "@/modules/chat/chat-webhooks";
+import { copyRefusedText, copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 
 const EmojiPicker = dynamic(() => import("@/modules/ui/ui/emoji-picker"), { ssr: false });
 
@@ -45,7 +49,7 @@ const MEMBERS_ADDED = 50;
 // The retention a channel offers (days), as far as the workspace allows.
 const RETENTION_CHOICES = [1, 7, 30, 90, 180, 365, 730] as const;
 
-export type SettingsSection = "general" | "members" | "rights" | "notify" | "history";
+export type SettingsSection = "general" | "members" | "rights" | "notify" | "history" | "webhooks";
 
 function settingsFailure(cause: unknown) {
   const { kind, detail } = classifyError(cause instanceof Error ? cause : null);
@@ -91,6 +95,8 @@ export function ChannelSettingsDialog({
           isChannel && { id: "rights", label: t("Rechte", "Permissions"), icon: ShieldCheck },
           { id: "notify", label: t("Benachrichtigungen", "Notifications"), icon: Bell },
           { id: "history", label: t("Verlauf", "History"), icon: ClockCounterClockwise },
+          // Incoming webhooks: channel admins of unencrypted spaces.
+          isChannel && channel.mayAdmin && !channel.encrypted && { id: "webhooks", label: t("Webhooks", "Webhooks"), icon: WebhooksLogo },
         ] satisfies (false | SettingsSectionItem<SettingsSection>)[]
       ).filter((section) => section !== false);
   const [section, setSection] = useState<SettingsSection>(firstSection && sections.some((s) => s.id === firstSection) ? firstSection : sections[0].id);
@@ -132,6 +138,7 @@ export function ChannelSettingsDialog({
       {section === "rights" && <RightsSection channel={channel} status={status} update={update} />}
       {section === "notify" && <NotifySection ctx={ctx} channel={channel} status={status} save={save} showTyping={list?.showTyping !== false} />}
       {section === "history" && <HistorySection channel={channel} status={status} update={update} workspaceDays={list?.retentionDays ?? null} />}
+      {section === "webhooks" && <WebhooksSection channel={channel} />}
     </SettingsDialog>
   );
 }
@@ -894,6 +901,153 @@ function HistorySection({ channel, status, update, workspaceDays }: { channel: C
             </span>
           )}
         </Row>
+      </SettingsGroup>
+    </Section>
+  );
+}
+
+// ---- Webhooks ----
+
+type WebhookCommand =
+  | { action: "chat.webhook.create"; channelId: string; name: string }
+  | { action: "chat.webhook.regenerate" | "chat.webhook.revoke"; webhookId: string };
+
+// Incoming webhooks (#1234, modules/chat/chat-webhooks.ts): create one with a name,
+// its address shown once to copy; regenerate (a new address, the old one
+// stops) and revoke; the list with the last use. Channel admins only.
+function WebhooksSection({ channel }: { channel: ChannelSummary }) {
+  const t = useT();
+  const id = useId();
+  const [status, run] = useSaveState();
+  const [webhooks, setWebhooks] = useState<ChatWebhookView[] | null>(null);
+  const [name, setName] = useState("");
+  // The address just made: shown once, for this webhook.
+  const [fresh, setFresh] = useState<{ id: string; url: string } | null>(null);
+  const [copied, setCopied] = useState<"ok" | "refused" | null>(null);
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const answer = await api<{ available: boolean; webhooks: ChatWebhookView[] }>(`/api/chat/webhooks?channel=${channel.id}`, undefined, {}, signal);
+    if (signal?.aborted) return;
+    setWebhooks(answer.webhooks);
+  }, [channel.id]);
+  useAbortableTask(load, { onError: (e) => reportError(e) });
+  const command = async (body: WebhookCommand) =>
+    run(async () => {
+      const answer = await api<{ webhook?: ChatWebhookView; url?: string }>("/api/command", body);
+      await load();
+      return answer;
+    });
+  const create = async () => {
+    const answer = await command({ action: "chat.webhook.create", channelId: channel.id, name: name.trim() });
+    if (answer?.webhook && answer.url) {
+      setFresh({ id: answer.webhook.id, url: answer.url });
+      setCopied(null);
+      setName("");
+    }
+  };
+  const regenerate = async (w: ChatWebhookView) => {
+    const ok = await confirmDanger(
+      t(`Neue Adresse für „${w.name}“? Die bisherige funktioniert sofort nicht mehr.`, `New address for "${w.name}"? The current one stops working at once.`),
+      t("Neu erzeugen", "Regenerate"),
+    );
+    if (!ok) return;
+    const answer = await command({ action: "chat.webhook.regenerate", webhookId: w.id });
+    if (answer?.url) {
+      setFresh({ id: w.id, url: answer.url });
+      setCopied(null);
+    }
+  };
+  const revoke = async (w: ChatWebhookView) => {
+    const ok = await confirmDanger(
+      t(`„${w.name}“ widerrufen? Die Adresse funktioniert dann nicht mehr; was der Webhook gepostet hat, bleibt.`, `Revoke "${w.name}"? The address stops working; what the webhook posted stays.`),
+      t("Widerrufen", "Revoke"),
+    );
+    if (!ok) return;
+    if (await command({ action: "chat.webhook.revoke", webhookId: w.id })) setFresh((f) => (f?.id === w.id ? null : f));
+  };
+  const copy = async (url: string) => setCopied((await copyToClipboard(url)) ? "ok" : "refused");
+  const when = (ms: number) => displayDateTime(ms);
+  return (
+    <Section
+      title={t("Webhooks", "Webhooks")}
+      hint={t(
+        "Eingehende Webhooks posten Nachrichten anderer Programme in diesen Kanal – Monitoring, CI, Backups. Sie verstehen das Format von Slack.",
+        "Incoming webhooks post messages from other programs to this channel – monitoring, CI, backups. They understand Slack's format.",
+      )}
+      status={status}
+    >
+      {channel.archived && <Note>{t("Der Kanal ist archiviert: Seine Webhooks posten nichts, bis er wieder aktiv ist.", "The channel is archived: its webhooks post nothing until it is active again.")}</Note>}
+      <SettingsGroup
+        title={t("Neuer Webhook", "New webhook")}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) runSettingsAction(create());
+        }}
+      >
+        <Row label={t("Name", "Name")} htmlFor={`${id}-name`} hint={t("So heißen seine Nachrichten im Kanal, solange das Programm keinen eigenen Namen schickt.", "The name its messages show in the channel, unless the program sends one of its own.")}>
+          <span className={BUTTONS}>
+            <input id={`${id}-name`} className="input control-md" value={name} maxLength={80} placeholder={t("z. B. Alertmanager", "e.g. Alertmanager")} onChange={(e) => setName(e.target.value)} disabled={channel.archived} />
+            <button type="submit" className="button primary" disabled={!name.trim() || channel.archived}>
+              {t("Erstellen", "Create")}
+            </button>
+          </span>
+        </Row>
+      </SettingsGroup>
+      {fresh && (
+        <SettingsGroup title={t("Adresse des Webhooks", "The webhook's address")}>
+          <div className="display-grid gap-2 px-4 pt-2 pb-4">
+            <small className="text-sm-plus text-muted-foreground">{t("Kopiere sie jetzt: Sie wird nur dieses eine Mal angezeigt. Wer sie kennt, kann in diesen Kanal posten.", "Copy it now: it is shown only this once. Anyone who knows it can post to this channel.")}</small>
+            <span className="flex gap-2 at-sheet:flex-col">
+              <input className="input min-w-0 flex-1 font-code text-sm" readOnly value={fresh.url} aria-label={t("Adresse des Webhooks", "The webhook's address")} onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" className="button" onClick={() => runSettingsAction(copy(fresh.url))}>
+                <Copy size={15} aria-hidden="true" />
+                {copied === "ok" ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
+              </button>
+            </span>
+            {copied === "refused" && (
+              <small role="alert" className="text-sm-plus text-muted-foreground">
+                {copyRefusedText(t)}
+              </small>
+            )}
+          </div>
+        </SettingsGroup>
+      )}
+      <SettingsGroup title={t("Webhooks dieses Kanals", "This channel's webhooks")}>
+        {webhooks === null ? null : webhooks.length === 0 ? (
+          <p className={FOOT_NOTE}>{t("Noch keine Webhooks.", "No webhooks yet.")}</p>
+        ) : (
+          <ul className="m-0 list-none px-0 py-1">
+            {webhooks.map((w, i) => (
+              <li key={w.id} className={cn("flex items-center gap-3 px-4 py-2 at-sheet:flex-wrap", i > 0 && "border-t border-t-border")}>
+                <span className="inline-flex text-secondary-text" aria-hidden="true">
+                  <WebhooksLogo size={18} />
+                </span>
+                <span className="display-grid min-w-0 flex-1 gap-0.5 at-sheet:flex-[1_1_calc(100%-2.75rem)]">
+                  <strong className="truncate font-medium">{w.name}</strong>
+                  <small className="text-sm text-muted-foreground">
+                    {`…${w.hint}`} · {w.lastUsedAt ? t(`Zuletzt benutzt ${when(w.lastUsedAt)}`, `Last used ${when(w.lastUsedAt)}`) : t("Noch nie benutzt", "Never used")}
+                    {w.createdBy ? ` · ${t(`erstellt von ${w.createdBy.name}`, `created by ${w.createdBy.name}`)}` : ""}
+                  </small>
+                </span>
+                <span className="no-select flex flex-wrap justify-end gap-2 at-sheet:ml-8">
+                  <button type="button" className={PERSON_BUTTON} onClick={() => runSettingsAction(regenerate(w))} disabled={channel.archived}>
+                    <ArrowsClockwise size={14} aria-hidden="true" />
+                    {t("Neu erzeugen", "Regenerate")}
+                  </button>
+                  <button type="button" className={cn(PERSON_BUTTON, "danger")} onClick={() => runSettingsAction(revoke(w))}>
+                    <Trash size={14} aria-hidden="true" />
+                    {t("Widerrufen", "Revoke")}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className={FOOT_NOTE}>
+          {t(
+            "Das Programm schickt JSON wie an Slack (text, attachments, blocks). Erwähnungen werden nur als Text gezeigt und benachrichtigen niemanden. Wer „Alle Nachrichten“ eingestellt hat, wird wie bei jeder Nachricht benachrichtigt.",
+            "The program sends JSON as to Slack (text, attachments, blocks). Mentions show only as text and notify nobody. People set to “All messages” are notified as for any message.",
+          )}
+        </p>
       </SettingsGroup>
     </Section>
   );

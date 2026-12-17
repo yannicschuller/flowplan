@@ -5,7 +5,7 @@
 import { createdResult } from "./helpers/created-result";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
@@ -308,13 +308,31 @@ test("the messages are in English too", () => {
 test("CJK fonts (#1207): the preamble names Noto Sans SC/TC after the Latin fonts (TC first for zh-Hant); without the files the PDF still compiles", async () => {
   const { withContentLocale } = await import("../modules/platform/content-locale");
   const de = typstPreamble(DEFAULT_PRINT_OPTIONS, "T", "A");
-  assert.match(de, /set text\(font: \("Libertinus Serif", "Liberation Sans", "Noto Sans SC", "Noto Sans TC", "DejaVu Sans Mono"\)/);
-  assert.match(de, /show heading: set text\(font: \("Liberation Sans", "Liberation Sans", "Noto Sans SC", "Noto Sans TC"\)\)/);
+  assert.match(de, /set text\(font: \("Libertinus Serif", "Liberation Sans", "Noto Sans SC", "Noto Sans TC", "Noto Sans Devanagari", "DejaVu Sans Mono"\)/);
+  assert.match(de, /show heading: set text\(font: \("Liberation Sans", "Liberation Sans", "Noto Sans SC", "Noto Sans TC", "Noto Sans Devanagari"\)\)/);
   const hant = withContentLocale("zh-Hant", () => typstPreamble(DEFAULT_PRINT_OPTIONS, "T", "A"));
-  assert.match(hant, /"Noto Sans TC", "Noto Sans SC"/);
+  assert.match(hant, /"Noto Sans TC", "Noto Sans SC", "Noto Sans Devanagari"/);
   assert.match(hant, /region: "TW"/);
   // In the tests the fonts are not there (vendor/fonts/noto-cjk is the
   // image's): the names are skipped, Chinese text does not fail the PDF.
   const compiled = await compileTypst({ main: `${de}\n\n${typstText("会议纪要 會議紀要")}`, files: [] });
   assert.ok(compiled.pages >= 1);
+});
+
+test("Devanagari font (#1251): the preamble names Noto Sans Devanagari for text and headings in Hindi too; without the files the PDF still compiles, with them Hindi is set in it", async () => {
+  const { withContentLocale } = await import("../modules/platform/content-locale");
+  const hi = withContentLocale("hi", () => typstPreamble(DEFAULT_PRINT_OPTIONS, "T", "A"));
+  assert.match(hi, /set text\(font: \([^)]*"Noto Sans Devanagari", "DejaVu Sans Mono"\), size: 11pt, lang: "hi"\)/);
+  assert.match(hi, /show heading: set text\(font: \([^)]*"Noto Sans Devanagari"\)\)/);
+  // vendor/fonts/noto-devanagari is the image's: in the tests the font is
+  // there only when FLOWPLAN_DEVANAGARI_FONT_DIR names a folder with it
+  // (the Typst child inherits the environment).
+  const compiled = await compileTypst({ main: `${hi}\n\n= ${typstText("बैठक के नोट्स")}\n\n${typstText("काम पूरा हुआ। कम समय में।")}`, files: [] });
+  assert.ok(compiled.pages >= 1);
+  const dir = process.env.FLOWPLAN_DEVANAGARI_FONT_DIR;
+  if (dir && existsSync(join(dir, "NotoSansDevanagari-Regular.otf"))) {
+    const pdf = Buffer.from(compiled.pdf).toString("latin1");
+    assert.match(pdf, /NotoSansDevanagari-Regular/);
+    assert.match(pdf, /NotoSansDevanagari-Bold/);
+  }
 });

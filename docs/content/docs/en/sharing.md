@@ -1,5 +1,5 @@
 ---
-keywords: share, link, share link, guests, invite, password, expiry date, permissions, visitor, visitors, external, without account, no account, public link, read only
+keywords: share, link, share link, guests, invite, password, expiry date, permissions, visitor, visitors, external, without account, no account, public link, read only, sharing overview, everything shared
 ---
 
 # Sharing
@@ -105,7 +105,21 @@ Visitors see the record's title, icon, cover, the chosen properties and its docu
 
 - Members reach the record as before through the database and the [record's permissions](/databases#permissions-per-record); there are no guests of single records – that is what the link is for.
 - **Private** records cannot be shared; if a shared record becomes private, is deleted, is moved to another database or its database is deleted, its links and its publication end at once.
-- Your links appear under **Settings → Security check** (What you shared), all of them under **Settings → Instance → Threats & incidents → Events & sessions** {since=0.14.1} (Open ways in).
+- Your links appear under **Settings → Sharing** ([Everything you shared at a glance](#everything-you-shared-at-a-glance)) {since=0.15.0}, all of them under **Settings → Instance → Threats & incidents → Events & sessions** {since=0.14.1} (Open ways in).
+
+## Everything you shared at a glance {since=0.15.0}
+
+**Settings → Sharing** (`/#settings/sharing`) lists everything you shared – from all your workspaces, one row per page or database with every way it is shared:
+
+- **Web:** published on the web, with its own domain, password and end date; published records too.
+- **Links:** name, right (read, comment, edit), password, end date, since when and by whom; edit links without protection are marked.
+- **People and groups** with their own access and their role, **open invitations** and **public forms**.
+
+It holds the pages you created and the pages on which you created a link yourself or which you published – as long as you may still see them. You see what the share dialog shows you too: links when you may edit the page; addresses, groups and invitations when you may share it with people.
+
+At the top you search by page title and filter by kind (Web, Links, People & groups, Invitations, Forms), by workspace or space and by right; the order is by the latest share or by page. Right in the row you stop a publication, delete a link or change its right, remove the access of people or groups, withdraw invitations and close a form – with the same rights as in the share dialog. **Open page** and **Open share dialog** lead to the page.
+
+Administrators switch between **Only mine** and **Everyone's** at the top: **Everyone's** shows every share of the instance (`/#settings/sharing/all`, also through **All shares** at Open ways in). There they delete links and stop publications even on pages they cannot see themselves; anything else only with their rights in the workspace.
 
 ## Forms
 

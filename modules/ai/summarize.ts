@@ -34,7 +34,7 @@ const input = z.object({
   text: z.string().max(SUMMARY_LIMITS.maxText).optional(),
   // A voice note's summary: link relevant existing pages (modules/ai/links.ts).
   links: z.boolean().optional(),
-  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
+  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "hi", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
   // The reader's time zone: which day "An diesem Tag erledigt" covers (#273).
   zone: z.string().max(100).optional(),
 });

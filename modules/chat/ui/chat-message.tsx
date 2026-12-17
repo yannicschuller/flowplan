@@ -7,7 +7,7 @@
 import { displayDateTime, displayTime } from "@/modules/shared/display-date";
 import { useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Smiley, Trash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Smiley, Trash, WebhooksLogo } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar } from "@/modules/ui/ui/ui";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
@@ -19,6 +19,7 @@ import { ChatText, type ChatRefs } from "./chat-text";
 import { ChatComposer, type ComposerPage } from "./chat-composer";
 import { toComposer, type ChatMessage, type ComposerRef } from "@/modules/chat/chat-client";
 import { cn } from "@/modules/ui/cn";
+import type { CardColor, WebhookCard } from "@/modules/chat/chat-webhook-format";
 
 export type MessageActions = {
   react: (m: ChatMessage, emoji: string, on: boolean) => void;
@@ -69,8 +70,10 @@ export function ChatMessageItem({
   const t = useT();
   const [editing, setEditing] = useState<{ text: string; refs: ComposerRef[] } | null>(null);
   const [reacting, setReacting] = useState(false);
-  // Imported from Slack by someone without an account here (modules/chat/chat-slack-import.ts).
-  const name = m.author?.name ?? (m.importedAuthor ? t(`${m.importedAuthor} (Slack)`, `${m.importedAuthor} (Slack)`) : t("Gelöschtes Konto", "Deleted account"));
+  // Imported from Slack by someone without an account here (modules/chat/chat-slack-import.ts),
+  // or posted by an incoming webhook (modules/chat/chat-webhooks.ts): never a person.
+  const name =
+    m.author?.name ?? m.webhook?.name ?? (m.importedAuthor ? t(`${m.importedAuthor} (Slack)`, `${m.importedAuthor} (Slack)`) : t("Gelöschtes Konto", "Deleted account"));
   const when = new Date(m.createdAt);
   const full = displayDateTime(when);
   const live = !m.deleted && !m.pending;
@@ -88,11 +91,28 @@ export function ChatMessageItem({
       aria-label={t(`${name}, ${full}`, `${name}, ${full}`)}
       tabIndex={-1}
     >
-      <div className="flex w-8 flex-none justify-center">{runOn ? <time dateTime={when.toISOString()} className="invisible text-2xs leading-5.5 text-muted-foreground message-hover:visible message-focus:visible">{timeOf(m.createdAt)}</time> : <Avatar name={name} userId={m.author?.id} />}</div>
+      <div className="flex w-8 flex-none justify-center">
+        {runOn ? (
+          <time dateTime={when.toISOString()} className="invisible text-2xs leading-5.5 text-muted-foreground message-hover:visible message-focus:visible">
+            {timeOf(m.createdAt)}
+          </time>
+        ) : m.webhook ? (
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-fixed-8 bg-surface text-[1.125rem] leading-none text-secondary-text" aria-hidden="true">
+            {m.webhook.icon || <WebhooksLogo size={18} />}
+          </span>
+        ) : (
+          <Avatar name={name} userId={m.author?.id} />
+        )}
+      </div>
       <div className="min-w-0 flex-1">
         {!runOn && (
           <header className="flex items-baseline gap-2">
             <strong>{name}</strong>
+            {m.webhook && (
+              <span className="no-select self-center rounded-fixed-4 bg-hover px-1.25 text-2xs leading-4 font-semibold tracking-[0.02em] text-secondary-text uppercase" title={t("Von einem eingehenden Webhook gepostet", "Posted by an incoming webhook")}>
+                {t("Webhook", "Webhook")}
+              </span>
+            )}
             <time dateTime={when.toISOString()} title={full} className="text-xs text-muted-foreground">
               {timeOf(m.createdAt)}
             </time>
@@ -134,6 +154,7 @@ export function ChatMessageItem({
               </p>
             )}
             {text && <ChatText text={text} refs={refs} me={me} people={people} pages={pages} />}
+            {!!m.webhook?.cards.length && <WebhookCards cards={m.webhook.cards} refs={refs} me={me} people={people} pages={pages} />}
             {m.editedAt && (
               <span className="ml-1 text-xs text-muted-foreground" title={displayDateTime(m.editedAt)}>
                 {t("(bearbeitet)", "(edited)")}
@@ -275,5 +296,75 @@ export function ChatMessageItem({
         </div>
       )}
     </article>
+  );
+}
+
+// Slack's legacy attachments of a webhook's message (modules/chat/chat-webhook-format.ts):
+// cards with a coloured stripe (a named colour – a class, never a style),
+// the pretext above, author, title (a link only to http(s) or mailto), text,
+// fields and footer. The Markdown parts render like any message's text; the
+// margins of their first and last block come from `.chat-message-text .ai-md`
+// (chat.css), which holds the cards. A card without a colour has the border's.
+const CARD_STRIPE = {
+  green: "border-l-(--block-green)",
+  yellow: "border-l-(--block-yellow)",
+  orange: "border-l-(--block-orange)",
+  red: "border-l-(--block-red)",
+  pink: "border-l-(--block-pink)",
+  purple: "border-l-(--block-purple)",
+  blue: "border-l-(--block-blue)",
+  gray: "border-l-(--block-gray)",
+} satisfies Record<CardColor, string>;
+const CARD = "display-grid gap-1 rounded-[0.375rem] border border-l-4 border-border bg-background px-3 py-2";
+const CARD_NOTE = "text-xs text-muted-foreground";
+const cardLink = (href: string | undefined) => (href && /^(https?:|mailto:)/i.test(href) ? href : null);
+function WebhookCards({
+  cards,
+  refs,
+  me,
+  people,
+  pages,
+}: {
+  cards: readonly WebhookCard[];
+  refs: ChatRefs;
+  me: string;
+  people: ReadonlyMap<string, string>;
+  pages: ReadonlyMap<string, { title: string }>;
+}) {
+  const md = (text: string) => <ChatText text={text} refs={refs} me={me} people={people} pages={pages} />;
+  return (
+    <div className="mt-1 display-grid max-w-160 gap-2">
+      {cards.map((c, i) => {
+        const link = cardLink(c.titleLink);
+        return (
+          <div key={i}>
+            {c.pretext && <div className="mb-1">{md(c.pretext)}</div>}
+            <section className={cn(CARD, c.color ? CARD_STRIPE[c.color] : "border-l-border")}>
+              {c.author && <div className={CARD_NOTE}>{c.author}</div>}
+              {c.title &&
+                (link ? (
+                  <a className="font-semibold text-primary" href={link} target="_blank" rel="noopener noreferrer">
+                    {c.title}
+                  </a>
+                ) : (
+                  <div className="font-semibold">{c.title}</div>
+                ))}
+              {c.text && <div>{md(c.text)}</div>}
+              {!!c.fields?.length && (
+                <dl className="mx-0 mt-0.5 mb-0 display-grid grid-cols-2 gap-x-4 gap-y-1.5">
+                  {c.fields.map((f, j) => (
+                    <div key={j} className={cn("min-w-0", f.short ? "col-auto at-sheet:col-span-full" : "col-span-full")}>
+                      {f.title && <dt className="text-xs font-semibold">{f.title}</dt>}
+                      {f.value && <dd className="m-0 wrap-anywhere">{md(f.value)}</dd>}
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {c.footer && <div className={CARD_NOTE}>{c.footer}</div>}
+            </section>
+          </div>
+        );
+      })}
+    </div>
   );
 }

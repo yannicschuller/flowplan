@@ -6,6 +6,7 @@ import { all, id, lockFor } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { shareLinkPagesTable } from "@/modules/platform/db-schema/share-link-pages";
 import { shareLinksTable } from "@/modules/platform/db-schema/share-links";
+import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, requireUnlocked } from "@/modules/page-locks/page-locks";
 import { HttpError } from "@/modules/platform/http-error";
@@ -76,6 +77,32 @@ export async function manageShareLink(
   // A journal with a PIN is never shared by link (setting the PIN revoked
   // its links, modules/journal/journal-extras.ts).
   if (await inPinJournal(root)) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
+  // The right of an existing link (#1232, Settings → Freigaben): checked as
+  // for a new link with that right – the comments module for "commenter",
+  // who may share publicly, and an editing role on every page it opens.
+  if (input.action === "share.role") {
+    const token = z.string().uuid().parse(input.token);
+    const role = z.enum(["viewer", "commenter", "editor"]).parse(input.role);
+    const theLink = eq(shareLinksTable.token, token);
+    if (!(await orm.select({ one: sql`1` }).from(shareLinksTable).where(and(theLink, eq(shareLinksTable.root_id, pageId), isNull(shareLinksTable.call_id))).limit(1)).length)
+      throw new HttpError(404, "Link nicht gefunden.");
+    if (role === "commenter") await requireModule("comments");
+    await assertMayPublish(user, root.workspace_id);
+    const locked = await lockedPageIds(user, root.workspace_id);
+    const s = shareLinkPagesTable;
+    for (const page of await orm
+      .select({ id: s.page_id })
+      .from(s)
+      .innerJoin(pagesTable, eq(pagesTable.id, s.page_id))
+      .where(and(eq(s.token, token), isNull(pagesTable.deleted_at)))) {
+      await requirePage(user, page.id, true);
+      if (locked.has(page.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
+    }
+    await orm.update(shareLinksTable).set({ role }).where(theLink);
+    // Visitors on the link pick up the new right.
+    await dropLiveProjections([token]);
+    return { ok: true };
+  }
   const protection = protectionChanges({ password: input.password, expiresAt: input.expiresAt });
   const role = z.enum(["viewer", "commenter", "editor"]).parse(input.role);
   // "Lesen und kommentieren" only while comments are on (#794).

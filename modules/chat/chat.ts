@@ -63,6 +63,9 @@ import { voiceRoomPeople } from "./chat-calls";
 import { setDoNotDisturb, setQuietHours, setStatus } from "./chat-presence";
 import { setTyping, setTypingShown, typingShown } from "./chat-typing";
 import { setChannelAdmins } from "./chat-settings";
+import { createWebhook, regenerateWebhook, revokeWebhook } from "./chat-webhooks";
+import { cardsPlainText, storedCards } from "./chat-webhook-format";
+import { notificationExcerpt } from "@/modules/platform/notification-fields";
 import type { Identity, Page, Space } from "@/modules/shared/types";
 
 // How many days the workspace keeps messages (null: for good).
@@ -486,8 +489,8 @@ export async function unreadConversations(user: Identity, now = Date.now()): Pro
         members: channel.kind === "direct" ? (await memberList(channel.id)).filter((m) => m.id !== user.id).map((m) => m.name) : [],
         encrypted: access.encrypted,
         count,
-        sender: newest ? newest.author_name || newest.import_author || null : null,
-        text: !secret && newest?.text ? await plainExcerpt(newest.text) : null,
+        sender: newest ? newest.author_name || newest.import_author || newest.webhook_name || null : null,
+        text: !secret && newest ? (newest.text ? await plainExcerpt(newest.text) : newest.webhook_cards ? notificationExcerpt(cardsPlainText(storedCards(newest.webhook_cards))) : null) : null,
         at: Number(newest?.created_at ?? channel.last_message_at ?? 0),
       });
     }
@@ -556,7 +559,7 @@ export async function searchChat(user: Identity, workspaceId: string, query: str
   // raw: whole rows, the word search is dialect SQL (sql.instr) and the conversations one JSON list
   const rows = await all<ChatMessageRow>(
     // The text, or the transcript of a video clip it carries (modules/calls/clips.ts).
-    `SELECT m.* FROM chat_messages m WHERE m.channel_id IN ${sql.jsonValues()} AND m.deleted_at IS NULL AND m.text IS NOT NULL AND ((${words.map(() => `${sql.instr("lower(m.text)", "lower(?)")}>0`).join(" AND ")}) OR EXISTS(SELECT 1 FROM chat_attachments a JOIN video_clips v ON v.file_id=a.file_id JOIN file_texts t ON t.file_id=a.file_id WHERE a.message_id=m.id AND ${words.map(() => `${sql.instr("lower(t.text)", "lower(?)")}>0`).join(" AND ")})) ORDER BY m.created_at DESC,m.id LIMIT ?`,
+    `SELECT m.* FROM chat_messages m WHERE m.channel_id IN ${sql.jsonValues()} AND m.deleted_at IS NULL AND m.text IS NOT NULL AND ((${words.map(() => `${sql.instr("lower(m.text || ' ' || COALESCE(m.webhook_cards,''))", "lower(?)")}>0`).join(" AND ")}) OR EXISTS(SELECT 1 FROM chat_attachments a JOIN video_clips v ON v.file_id=a.file_id JOIN file_texts t ON t.file_id=a.file_id WHERE a.message_id=m.id AND ${words.map(() => `${sql.instr("lower(t.text)", "lower(?)")}>0`).join(" AND ")})) ORDER BY m.created_at DESC,m.id LIMIT ?`,
     JSON.stringify(conversations.map((c) => c.id)),
     ...words,
     ...words,
@@ -566,7 +569,7 @@ export async function searchChat(user: Identity, workspaceId: string, query: str
   const results = [];
   for (const row of rows) {
     const channel = byId.get(row.channel_id)!;
-    const name = row.author_id ? ((await userName(row.author_id)) ?? null) : null;
+    const name = (row.author_id ? await userName(row.author_id) : null) ?? row.import_author ?? row.webhook_name ?? null;
     results.push({
       messageId: row.id,
       channelId: channel.id,
@@ -577,7 +580,7 @@ export async function searchChat(user: Identity, workspaceId: string, query: str
       general: !!channel.general,
       author: name,
       createdAt: Number(row.created_at),
-      snippet: await plainExcerpt(row.text || ""),
+      snippet: (row.text ? await plainExcerpt(row.text) : notificationExcerpt(cardsPlainText(storedCards(row.webhook_cards)))) ?? "",
     });
   }
   return { results };
@@ -763,6 +766,10 @@ const CHAT_COMMANDS = {
   // modules/chat/chat-typing.ts (schema 183).
   "chat.typing": { run: (user, b) => setTyping(user, b), audited: false },
   "chat.showTyping": { run: setTypingShown, audited: false },
+  // modules/chat/chat-webhooks.ts (schema 207).
+  "chat.webhook.create": { run: createWebhook, audited: true },
+  "chat.webhook.regenerate": { run: regenerateWebhook, audited: true },
+  "chat.webhook.revoke": { run: revokeWebhook, audited: true },
 } satisfies Record<string, Command>;
 export type ChatAction = keyof typeof CHAT_COMMANDS;
 export const isChatAction = (action: string): action is ChatAction => Object.hasOwn(CHAT_COMMANDS, action);

@@ -26,6 +26,7 @@
 // gave way to trigrams; see the design document.
 import { all, inTransaction, one, run, sql } from "@/modules/platform/db";
 import { db } from "@/modules/platform/db-driver";
+import { foldChar } from "@/modules/shared/diacritics";
 import { createTableSql, columnDdl, quoteIdent } from "@/modules/platform/db-driver/pg-ddl.mjs";
 import { pgSchemaJson } from "@/modules/platform/db-driver/pg-schema-file";
 import { extensionSchema } from "@/modules/platform/pg-extensions";
@@ -33,13 +34,20 @@ import { extensionSchema } from "@/modules/platform/pg-extensions";
 type Param = string | number | null;
 
 // Lower case without diacritics, character by character: `map[i]` is the
-// index in the original text of the folded text's character i.
+// index in the original text of the folded text's character i. Only the
+// accents of Latin, Greek and Cyrillic letters go; the vowel signs and
+// virama of Devanagari (and the marks of other scripts) stay (#1251,
+// modules/shared/diacritics.ts). Stored folded (title_folded, body_folded): a change
+// here needs a data step that folds the index again (SEARCH_FOLD_STEP).
 function foldWithMap(text: string) {
   let folded = "";
   const map: number[] = [];
   let i = 0;
+  let keep = false;
   for (const ch of text) {
-    const f = ch.toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "");
+    const step = foldChar(ch, keep);
+    const f = step.folded;
+    keep = step.keep;
     for (let k = 0; k < f.length; k++) map.push(i);
     folded += f;
     i += ch.length;

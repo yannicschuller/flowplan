@@ -150,6 +150,12 @@ export type ChatMessageRow = {
   // where from, and the writer's name when they have no account here.
   import_key?: string | null;
   import_author?: string | null;
+  // Schema 207: posted by an incoming webhook (modules/chat/chat-webhooks.ts) – its
+  // id, the name and emoji it showed, Slack's attachments as cards.
+  webhook_id?: string | null;
+  webhook_name?: string | null;
+  webhook_icon?: string | null;
+  webhook_cards?: string | null;
 };
 export type { NotifyLevel } from "./channel-summary";
 

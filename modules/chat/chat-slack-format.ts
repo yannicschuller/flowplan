@@ -218,10 +218,14 @@ export function slackEmoji(name: string): string | null {
 // ---- mrkdwn ----
 
 export type MrkdwnRefs = {
-  // A Slack user: the token of their account here, else their name.
-  user: (id: string) => { token: string } | { name: string };
+  // A Slack user: the token of their account here, else their name (the
+  // label of <@U123|name> when the text carries one).
+  user: (id: string, label: string | null) => { token: string } | { name: string };
   // A Slack channel's name (Flowplan has no channel tokens).
   channel: (id: string) => string | null;
+  // @here/@channel/@everyone as plain words, never as the <!channel> token
+  // (incoming webhooks, modules/chat/chat-webhook-format.ts: nobody is notified).
+  plainBroadcast?: boolean;
 };
 const decode = (text: string) =>
   text
@@ -250,7 +254,7 @@ function outsideCode(text: string, refs: MrkdwnRefs) {
   let out = text.replace(/<([^<>\n]{1,2000})>/g, (_, inner: string) => {
     const [target, label] = splitLabel(inner);
     if (target.startsWith("@")) {
-      const person = refs.user(target.slice(1));
+      const person = refs.user(target.slice(1), label ? decode(label) : null);
       return keep("token" in person ? person.token : `@${person.name}`);
     }
     if (target.startsWith("#")) {
@@ -259,7 +263,7 @@ function outsideCode(text: string, refs: MrkdwnRefs) {
     }
     if (target.startsWith("!")) {
       const command = target.slice(1);
-      if (/^(here|channel|everyone)$/.test(command)) return keep("<!channel>");
+      if (/^(here|channel|everyone)$/.test(command)) return keep(refs.plainBroadcast ? `@${command}` : "<!channel>");
       if (command.startsWith("subteam^")) return keep(decode(label || "@team"));
       return keep(decode(label || ""));
     }

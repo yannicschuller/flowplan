@@ -111,6 +111,29 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     ],
   },
   {
+    // Everything one shared (#1232, modules/settings/ui/user/sharing.tsx):
+    // publications, links, people and groups, invitations, public forms –
+    // for administrators also everyone's (#settings/sharing/all).
+    id: "sharing",
+    area: "settings",
+    level: "normal",
+    group: "personal",
+    icon: "ShareNetwork",
+    title: { de: "Freigaben", en: "Sharing" },
+    description: { de: "Alles, was du geteilt hast: im Web veröffentlicht, per Link, mit Personen und Gruppen, Einladungen und Formulare.", en: "Everything you shared: published on the web, by link, with people and groups, invitations and forms." },
+    keywords: {
+      de: "freigaben geteilt teilen freigabelinks links öffentlich veröffentlicht veröffentlichung web domain personen gruppen gäste einladungen formulare zugriff entziehen widerrufen übersicht",
+      en: "sharing shared share links public published publication web domain people groups guests invitations forms access remove revoke overview",
+    },
+    entries: [
+      { title: { de: "Was du geteilt hast", en: "What you shared" }, keywords: { de: "geteilte seiten datenbanken übersicht", en: "shared pages databases overview" }, anchor: "shares" },
+      { title: { de: "Veröffentlichte Seiten", en: "Published pages" }, keywords: { de: "öffentlich web domain veröffentlichung beenden", en: "public web domain stop publishing" }, anchor: "shares" },
+      { title: { de: "Freigabelinks", en: "Share links" }, keywords: { de: "link recht passwort ablauf löschen", en: "link right password expiry delete" }, anchor: "shares" },
+      { title: { de: "Personen, Gruppen und Einladungen", en: "People, groups and invitations" }, keywords: { de: "gäste zugriff entziehen einladung zurückziehen", en: "guests remove access withdraw invitation" }, anchor: "shares" },
+      { title: { de: "Öffentliche Formulare", en: "Public forms" }, keywords: { de: "formular schließen", en: "form close" }, anchor: "shares" },
+    ],
+  },
+  {
     id: "security",
     area: "settings",
     level: "normal",

@@ -38,7 +38,7 @@ export { cleanTitle, parseTitles, TITLE_LIMITS } from "@/modules/shared/title-sh
 export const titlesInput = z.object({
   pageId: z.uuid(),
   rowId: z.uuid().optional(),
-  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
+  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "hi", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
   // The prompt for Apple's model in the apps instead of an answer.
   device: z.boolean().default(false),
 });

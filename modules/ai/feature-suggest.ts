@@ -38,7 +38,7 @@ export const FEATURE_SUGGEST_LIMITS = { text: 1000, reason: 140, maxTokens: 900 
 
 export const featureSuggestInput = z.object({
   text: z.string().trim().min(3).max(FEATURE_SUGGEST_LIMITS.text),
-  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
+  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "hi", "ja"]).default(DEFAULT_LOCALE).transform(offeredOr),
   // Whom the blocks are for: the person's own account, or an instance an
   // administrator sets up (only the wording of the request changes).
   audience: z.enum(["person", "instance"]).default("person"),

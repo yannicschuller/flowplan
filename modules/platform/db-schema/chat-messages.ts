@@ -22,4 +22,8 @@ export const chatMessagesTable = pgTable("chat_messages", {
   call_id: text(),
   import_key: text(),
   import_author: text(),
+  webhook_id: text(),
+  webhook_name: text(),
+  webhook_icon: text(),
+  webhook_cards: text(),
 });

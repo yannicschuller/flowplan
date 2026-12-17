@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Eingehende Webhooks für Chatkanäle, kompatibel mit Slack: Kanal-Admins legen unter Kanaleinstellungen → Webhooks eine Adresse an, an die Alertmanager, Uptime Kuma, Build- und Backup-Werkzeuge posten – mit Formatierung und Karten, ohne echte Erwähnungen.",
+  "en": "Incoming webhooks for chat channels, compatible with Slack: channel admins create an address under Channel settings → Webhooks that Alertmanager, Uptime Kuma, build and backup tools post to – with formatting and cards, without real mentions.",
+  "issues": [
+    1234
+  ]
+}

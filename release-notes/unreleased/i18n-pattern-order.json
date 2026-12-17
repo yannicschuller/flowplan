@@ -1,0 +1,5 @@
+{
+  "section": "fixes",
+  "de": "Übersetzungen mit eingesetzten Namen oder Zahlen (z. B. „Der Anfang von #Kanal“) erscheinen in Französisch, Chinesisch, Spanisch, Hindi, Russisch, Polnisch und Portugiesisch wieder vollständig statt halb englisch; das Journal der Demo trägt seinen Namen in der Sprache der Demo.",
+  "en": "Translations with names or numbers filled in (such as “The beginning of #channel”) show in full again in French, Chinese, Spanish, Hindi, Russian, Polish and Portuguese instead of half in English; the demo's journal is named in the demo's language."
+}

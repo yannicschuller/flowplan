@@ -448,7 +448,7 @@ export default function RichTextEditor({
     if (!notify) return;
     const { $from, empty } = editor.state.selection;
     const before = empty ? $from.parent.textBetween(0, $from.parentOffset, "\n", "\uFFFC") : "";
-    const at = members.length || peopleRef.current?.length ? /(?:^|[\s([„“"'«])@([\p{L}\p{N} ._-]{0,40})$/u.exec(before) : null;
+    const at = members.length || peopleRef.current?.length ? /(?:^|[\s([„“"'«])@([\p{L}\p{M}\p{N} ._-]{0,40})$/u.exec(before) : null;
     if (at) {
       setMention((m) => (m && m.query === at[1] ? m : { from: $from.pos - at[1].length - 1, to: $from.pos, query: at[1] }));
       setChoice((c) => (pickerRef.current?.mention?.query === at[1] ? c : 0));

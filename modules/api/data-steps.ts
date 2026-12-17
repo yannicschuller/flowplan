@@ -146,6 +146,36 @@ async function confirmAdminAddresses() {
   );
 }
 
+// #1251: PostgreSQL's search index keeps its text folded (modules/platform/search-
+// store.ts foldText), and the folding took every combining mark – the
+// vowel signs and virama of Hindi too, so "काम" found "कम". Now only the
+// accents of Latin, Greek and Cyrillic letters go: the entries with
+// characters of other scripts (beyond Cyrillic, not the emoji) are folded
+// again, those whose folded text changes are written. SQLite's FTS5 index
+// folds by itself and keeps those marks; nothing to do there.
+export const SEARCH_FOLD_STEP = "search-fold-indic";
+const OTHER_SCRIPTS = "[\\u0590-\\u1CFF\\u2C00-\\uFFFF\\U00010000-\\U0001EFFF]";
+async function refoldSearchIndex() {
+  if (sql.name === "sqlite") return;
+  const { foldText } = await import("@/modules/platform/search-store");
+  let after = 0;
+  for (;;) {
+    const batch = await all<{ id: number; title: string; body: string; title_folded: string; body_folded: string }>(
+      "SELECT id,title,body,title_folded,body_folded FROM search_index WHERE id>? AND (title ~ ? OR body ~ ?) ORDER BY id LIMIT 200",
+      after,
+      OTHER_SCRIPTS,
+      OTHER_SCRIPTS,
+    );
+    if (!batch.length) return;
+    for (const entry of batch) {
+      const title = foldText(entry.title),
+        body = foldText(entry.body);
+      if (title !== entry.title_folded || body !== entry.body_folded) await run("UPDATE search_index SET title_folded=?,body_folded=? WHERE id=?", title, body, entry.id);
+    }
+    after = Number(batch[batch.length - 1].id);
+  }
+}
+
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import modules/platform/db.ts, which may still be loading.
 export const dataSteps = (): DataStep[] => [
@@ -177,6 +207,7 @@ export const dataSteps = (): DataStep[] => [
   { name: SORT_BY_NAME_STEP, run: sortsByNameForExistingViews },
   { name: ADMIN_EMAIL_VERIFIED_STEP, run: confirmAdminAddresses },
   { name: REMOVED_PROPERTY_VALUES_STEP, run: dropRemovedPropertyValues },
+  { name: SEARCH_FOLD_STEP, run: refoldSearchIndex },
 ];
 
 // #1051: editing a formatted text cell stored every underscore escaped, also

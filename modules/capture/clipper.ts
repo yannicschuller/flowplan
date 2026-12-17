@@ -609,12 +609,12 @@ async function highlightedInRecords(user: Identity, page: Page, url: string, quo
   return rows.some((row) => !hidden.has(row.id) && highlighted(row.html, url, quote));
 }
 // Whether the page's text has the tag as #tag already (any case).
-function hasTag(html: string, tag: string) {
+export function hasTag(html: string, tag: string) {
   // Text nodes apart, so "…/zitate" and "#tag" in the next paragraph do not
   // run together.
   const text = DomUtils.filter(isText, parseDocument(html, { decodeEntities: true }).children)
     .map((node) => DomUtils.textContent(node))
     .join(" ");
   const literal = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^\\p{L}\\p{N}_#])#${literal}(?![\\p{L}\\p{N}_-])`, "iu").test(text);
+  return new RegExp(`(^|[^\\p{L}\\p{M}\\p{N}_#])#${literal}(?![\\p{L}\\p{M}\\p{N}_-])`, "iu").test(text);
 }

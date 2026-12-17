@@ -111,7 +111,8 @@ export function safeHref(href: string): string | undefined {
 type Marks = Omit<InlineRun, "text">;
 
 const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c);
-const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+// (Combining marks too: a Devanagari vowel sign is inside a word, #1251.)
+const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{M}\p{N}]/u.test(c);
 
 const inlineText = z.string();
 function isInlineText(value: Row["cells"][string]): value is string {

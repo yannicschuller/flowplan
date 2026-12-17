@@ -20,6 +20,14 @@ The Docker image ships four fonts of Noto Sans CJK for the PDF files the server 
 - Copyright 2014-2021 Adobe (http://www.adobe.com/). Noto is a trademark of Google Inc.
 - Licence: SIL Open Font License, Version 1.1 – the full text is in [`licenses/noto-cjk-LICENSE.txt`](licenses/noto-cjk-LICENSE.txt) and in the shipped copy (`vendor/fonts/noto-cjk/LICENSE`).
 
+## Noto Sans Devanagari (PDF files)
+
+The Docker image ships two fonts of Noto Sans Devanagari for the PDF files the server makes (#1251, `modules/platform/workers/typst-child.mjs`): NotoSansDevanagari-Regular and NotoSansDevanagari-Bold, version 2.007, the unhinted OTFs. They are not part of this repository: the Dockerfile (stage `devanagarifonts`) downloads them from <https://github.com/notofonts/notofonts.github.io> (commit `0e03236297f1d4827976821753e93efc2bce365a`, `fonts/NotoSansDevanagari/unhinted/otf`) and the licence from the release tag `NotoSansDevanagari-v2.007` of <https://github.com/notofonts/devanagari>, checks all three by their SHA-256 and puts them, unchanged, into `vendor/fonts/noto-devanagari`.
+
+- Project: Noto Devanagari, <https://github.com/notofonts/devanagari>
+- Copyright 2022 The Noto Project Authors. Noto is a trademark of Google Inc.
+- Licence: SIL Open Font License, Version 1.1 – the full text is in [`licenses/noto-devanagari-LICENSE.txt`](licenses/noto-devanagari-LICENSE.txt) and in the shipped copy (`vendor/fonts/noto-devanagari/LICENSE`).
+
 ## SheetJS Community Edition
 
 The server reads Apple Numbers files (`.numbers`, #790) with SheetJS CE (the npm package `xlsx`), only in `modules/files/sheet-numbers.ts`. Current versions are not on the npm registry (its `xlsx` 0.18.5 is outdated), so `package.json` installs version 0.20.3 from SheetJS's own CDN (`https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`), pinned by its integrity hash in `pnpm-lock.yaml`. It ships unchanged in the server's `node_modules` and never reaches the browser.
