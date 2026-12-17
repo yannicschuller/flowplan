@@ -233,7 +233,11 @@ async function richTextForm(ctx: SceneContext) {
       { id: "desc", name: "Description", type: "text" },
       { id: "notes", name: "Anything else?", type: "text" },
     ],
-    views: [...database.views, { id: "form", name: "Form", type: "form", filters: [], sorts: [] }],
+    // A new database has its form view already; reusing its id twice is
+    // refused ("Duplicate property or view").
+    views: database.views.some((v: { type: string }) => v.type === "form")
+      ? database.views
+      : [...database.views, { id: "form", name: "Form", type: "form", filters: [], sorts: [] }],
   });
   await ctx.command({
     action: "form.update",
