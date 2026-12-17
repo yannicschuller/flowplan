@@ -6,6 +6,9 @@ import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
 const exact = {
+  // Checking the links of a bookmarks database (#1176, modules/capture/link-check.ts).
+  "Die Datenbank wurde geändert. Bitte erneut prüfen.": "The database was changed. Please check again.",
+  "Die Datenbank hat keine Link-Eigenschaft.": "The database has no link property.",
   // Incoming chat webhooks (#1234, modules/chat/chat-webhooks.ts).
   "Eingehende Webhooks verwalten nur Kanal-Admins.": "Only channel admins manage incoming webhooks.",
   "Eingehende Webhooks gibt es nur in Kanälen.": "Incoming webhooks exist only in channels.",
@@ -2673,6 +2676,7 @@ const patterns: [RegExp, string][] = [
     "New sign-in to your account: $1. Wasn't you? Change your password and sign out all other devices under Settings → Account → Devices.",
   ],
   [/^„(.+)“ ist nur für bestimmte Personen bearbeitbar\.$/, "“$1” can only be edited by certain people."],
+  [/^Die Eigenschaft „(.+)“ hat einen anderen Typ\.$/, "The property “$1” has another type."],
   [/^Absender abgelehnt: (.+)$/, "Sender rejected: $1"],
   [/^Der Git-Anbieter antwortet mit HTTP (\d+)\.$/, "The Git provider answers with HTTP $1."],
   [/^Das Manifest ist ungültig: (.+)$/, "The manifest is invalid: $1"],

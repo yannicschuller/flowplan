@@ -68,6 +68,12 @@ After every save and highlight, a short message also appears at the top right of
 
 Change the shortcuts in Chrome at `chrome://extensions/shortcuts`, in Firefox under **Add-ons → gear → Manage Extension Shortcuts**.
 
+## Finding broken links {since=0.15.0}
+
+In the **…** menu of a bookmarks database, **Check links** checks the links of the records the view shows (filtered and searched). Flowplan opens every address from the server, follows redirects and writes the result into the record: **Linkstatus** (OK, Weiterleitung, Nicht gefunden, Nicht erreichbar or Fehler – redirect, not found, unreachable, error), **Geprüft** (the day of the check) and, after a redirect, the **Ziel-Link** (target link). If these properties are missing, the first check adds them. New bookmarks databases have them from the start, with the view **Defekte Links** (broken links: not found or error).
+
+During the check the database shows "37 / 500 checked"; **Cancel** stops after the current step, and what is checked stays saved. Only records you may edit are checked, and only public http or https addresses; internal addresses count as an error. After many checks in a short time Flowplan pauses – continue later. A record changed during the check gets no result.
+
 ## Installing
 
 - **Chrome, Edge, Brave, Opera:** install it from the **[Chrome Web Store](https://chromewebstore.google.com/detail/flowplan-web-clipper/nfbdggkpnbofffgknafclhiiopjdgkfc)**. It then updates itself. In Edge, allow **extensions from other stores** once.

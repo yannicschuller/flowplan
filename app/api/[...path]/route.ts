@@ -20,6 +20,7 @@ import * as aiPath from "../ai/[...path]/handler";
 import * as authAction from "../auth/[action]/handler";
 import * as backup from "../backup/handler";
 import * as banners from "../banners/handler";
+import * as bookmarksCheck from "../bookmarks/check/handler";
 import * as brandingPath from "../branding/[...path]/handler";
 import * as calendarProfile from "../calendar-profile/handler";
 import * as calendarSyncPath from "../calendar-sync/[...path]/handler";
@@ -124,6 +125,7 @@ const routes = apiRoutes([
   ["auth/[action]", authAction],
   ["backup", backup],
   ["banners", banners],
+  ["bookmarks/check", bookmarksCheck],
   ["branding/[...path]", brandingPath],
   ["calendar-profile", calendarProfile],
   ["calendar-sync/[...path]", calendarSyncPath],

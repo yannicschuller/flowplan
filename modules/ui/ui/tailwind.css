@@ -1886,7 +1886,7 @@
 @source "../../calendar/ui/calendar-subscribe.tsx";
 @source "../../calendar/ui/calendar-sync-dialog.tsx";
 @source "../../calendar/ui/calendar-wizard.tsx";
-/* Capture (unit U4+): all seven UI files of modules/capture/ui. */
+/* Capture (unit U4+): every UI file of modules/capture/ui. */
 @source "../../capture/ui";
 /* The start gate (modules/app-shell/ui/start-gate.tsx): the splash and the choice between capture and workspace; the rest of app-shell is not converted yet. */
 @source "../../app-shell/ui/start-gate.tsx";

@@ -206,6 +206,7 @@ import { useDiscoveryPanels } from "@/modules/document-model/discovery-panels-pr
 import { MarkdownRecordsImport } from "@/modules/import-export/ui/markdown-records-import";
 import { DatabaseExportMenu, RecordExportMenu } from "@/modules/import-export/ui/record-export";
 import { DatabaseImportMenu } from "@/modules/databases/ui/database-import-menu";
+import { hasBookmarkLinks, useLinkCheck } from "@/modules/capture/ui/link-check";
 import { ContactCard, ContactsMenu, LdapMarker, contactLocked } from "@/modules/contacts/ui/contacts";
 import { RecordToPage } from "@/modules/databases/ui/record-to-page";
 import { RollupValue } from "@/modules/databases/ui/rollup-value";
@@ -960,6 +961,10 @@ function DatabaseViewBody({
   const [aiFill, setAiFill] = useState(false),
     [aiWatch, setAiWatch] = useState(false);
   const aiStatus = useAiDatabaseStatus(page.id, hasAiFields || aiWatch, onRefresh);
+  // "Links prüfen" of a bookmarks database (#1176): the records the view shows.
+  const linkCheck = useLinkCheck(page.id, () => {
+    onRefresh().catch(reportError);
+  });
   const aiQueued = (queued: number, skipped = 0) => {
     setAiWatch(true);
     aiStatus.watch();
@@ -5121,6 +5126,11 @@ function DatabaseViewBody({
                 editable={editable}
                 act={act}
                 onTemplates={() => setManageTemplates(true)}
+                onCheckLinks={
+                  data.sourceVersion === undefined && hasBookmarkLinks(fields) && !linkCheck.running
+                    ? () => linkCheck.start(shown.map((r) => r.id)).catch(reportError)
+                    : undefined
+                }
                 templates={data.rowTemplates}
                 databases={pages.filter((p) => p.kind === "database" && !p.deleted_at && p.workspace_id === page.workspace_id).map((p) => ({ id: p.id, title: p.title, space_id: p.space_id, parent_id: p.parent_id }))}
               />
@@ -5514,6 +5524,7 @@ function DatabaseViewBody({
           </button>
         </div>
       )}
+      {linkCheck.bar}
       {!!aiStatus.status?.pending && (
         <div className="ai-pending inline-flex items-center gap-fixed-6 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-8)] p-[theme(--spacing-fixed-3)_theme(--spacing-fixed-10)] rounded-control [background:var(--blue-light)] text-accent-strong [font-size:var(--text-md)]" role="status">
           <Sparkle size={14} /> {t(`KI berechnet ${aiStatus.status.pending} Werte …`, `AI is computing ${aiStatus.status.pending} values …`)}
