@@ -20,7 +20,11 @@ const command = async (page: Page, data: CommandData) => {
 const layoutNow = async (page: Page) => layoutSchema.parse((await command(page, { action: "profile.sidebarLayoutState" })).sidebarLayout);
 
 let signedIn: Page | null = null;
+// Favourites a test took away from the shared demo account, given back after it.
+let restoreFavorites: (() => Promise<void>) | null = null;
 test.afterEach(async () => {
+  if (restoreFavorites) await restoreFavorites();
+  restoreFavorites = null;
   if (!signedIn) return;
   await command(signedIn, { action: "profile.sidebarLayout", sidebarLayout: null, base: await layoutNow(signedIn) });
   signedIn = null;
@@ -67,11 +71,21 @@ test("favourites: Show 3 lists three, the open fifth one and a journal's Heute l
   const clear = (data: CommandData) => page.request.post("/api/command", { headers: { origin }, data });
   for (const id of before.favorites) await clear({ action: "favorite", pageId: id, value: false });
   for (const id of before.todayFavorites ?? []) await clear({ action: "favorite.today", pageId: id, value: false });
+  const mine: string[] = [];
+  let myToday: string | null = null;
+  restoreFavorites = async () => {
+    for (const id of mine) await clear({ action: "favorite", pageId: id, value: false });
+    if (myToday) await clear({ action: "favorite.today", pageId: myToday, value: false });
+    for (const id of before.favorites) await clear({ action: "favorite", pageId: id, value: true });
+    for (const id of before.todayFavorites ?? []) await clear({ action: "favorite.today", pageId: id, value: true });
+  };
   const ids = await makePages(prefix, 5);
+  mine.push(...ids);
   for (const id of ids) await command(page, { action: "favorite", pageId: id, value: true });
   // A journal's "Heute" link, after the five pages: past the limit, still listed
   // (the page browser lists page favourites only).
   const journal = created.parse(await command(page, { action: "page.create", workspaceId, spaceId, title: `${prefix} Journal`, kind: "journal" })).id;
+  myToday = journal;
   await command(page, { action: "favorite.today", pageId: journal, value: true });
   await page.goto("/#home");
   const list = page.locator("aside.sidebar #favorites-list");
