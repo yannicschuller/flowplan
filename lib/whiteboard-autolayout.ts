@@ -12,6 +12,7 @@
 //   5. positions: layers one after another, inside a layer the nodes move
 //      towards their neighbours without overlapping.
 import { connectorPoint, type WhiteboardItem } from "./whiteboard-model";
+import { isMindTopic } from "./whiteboard-mindmap";
 
 export type LayoutDirection = "TB" | "LR" | "BT" | "RL";
 // layer: a fixed layer (0 first). When every node has one, steps 1 and 2
@@ -278,7 +279,8 @@ const LAYOUT_TYPES = new Set(["sticky", "text", "shape", "card", "image", "emoji
 // keeps its top-left corner; connectors stay attached as they follow their
 // items. Returns null when there is nothing to arrange.
 export function autoLayoutItems(items: WhiteboardItem[], ids: Set<string> | null, direction: LayoutDirection) {
-  const chosen = items.filter((i) => LAYOUT_TYPES.has(i.type) && !i.locked && (!ids || !ids.size || ids.has(i.id)));
+  // Mind maps lay themselves out (lib/whiteboard-mindmap.ts).
+  const chosen = items.filter((i) => LAYOUT_TYPES.has(i.type) && !i.locked && !isMindTopic(i) && (!ids || !ids.size || ids.has(i.id)));
   if (chosen.length < 2) return null;
   const set = new Set(chosen.map((i) => i.id));
   const edges = items

@@ -6,11 +6,13 @@
 import { connectorPoint, type WhiteboardItem } from "./whiteboard-model";
 import { contentBounds } from "./whiteboard-geometry";
 import type { Draft } from "./whiteboard-template-gallery";
+import { isMindLine } from "./whiteboard-mindmap";
 
 const personal = ["votes", "stamps", "messages", "author", "locked", "covered", "resolved", "z"] as const;
 export function templateDrafts(list: WhiteboardItem[], all: WhiteboardItem[] = list): Draft[] {
   const map = new Map(all.map((i) => [i.id, i]));
-  const chosen = list.filter((i) => i.type !== "comment").sort((a, b) => (a.z || 0) - (b.z || 0));
+  // Lines of mind maps are drawn from the tree, not stored.
+  const chosen = list.filter((i) => i.type !== "comment" && !isMindLine(i)).sort((a, b) => (a.z || 0) - (b.z || 0));
   const ids = new Set(chosen.map((i) => i.id));
   const box = contentBounds(chosen, map);
   if (!box) return [];

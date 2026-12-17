@@ -31,6 +31,7 @@ import { escaped } from "../document-server";
 import { whiteboardSnapshotItems } from "../whiteboard";
 import { whiteboardRowCards } from "../whiteboard-cards";
 import { itemText, type WhiteboardItem } from "../whiteboard-model";
+import { isMindTopic, mindMarkdown, mindTrees } from "../whiteboard-mindmap";
 import {
   assignGroups,
   clusterAnswerSchema,
@@ -180,7 +181,15 @@ export async function boardText(user: Identity, items: WhiteboardItem[], limit: 
   const rows = (await filterAsync(readable, async (i) => i.type === "card" && i.rowId && i.pageId && await aiMayRead(user, i.pageId, i.rowId)))
     .map((i) => ({ pageId: i.pageId!, rowId: i.rowId! }));
   const cards = rows.length ? (await whiteboardRowCards(user, rows)) : {};
+  // Mind maps as one indented list each, at their central topic (folded
+  // branches included).
+  const maps = readable.some(isMindTopic) ? mindTrees(readable) : null;
   const line = async (item: WhiteboardItem): Promise<string | null> => {
+    if (isMindTopic(item)) {
+      if (!maps?.has(item.id)) return null;
+      const [first, ...rest] = mindMarkdown(readable, item.id).split("\n");
+      return [`- [mind map] ${oneLine(first, 1500)}`, ...rest.slice(0, limit).map((l) => `  ${l.slice(0, 1500)}`)].join("\n");
+    }
     if (item.type === "card") {
       if (!item.pageId || !(await aiMayRead(user, item.pageId, item.rowId))) return null;
       if (item.rowId) {
@@ -225,7 +234,7 @@ export async function boardText(user: Identity, items: WhiteboardItem[], limit: 
 
 export const SUMMARY_SYSTEM = (language: string) =>
   [
-    "You summarise the content of a whiteboard (sticky notes, texts, shapes, tables, comments, linked pages and records, grouped by frames) for a document that the team keeps.",
+    "You summarise the content of a whiteboard (sticky notes, texts, shapes, tables, mind maps as indented lists, comments, linked pages and records, grouped by frames) for a document that the team keeps.",
     'Answer with one JSON object only, no other text: {"summary":"two to four sentences","themes":[{"title":"theme","points":["key point"]}],"decisions":["…"],"questions":["…"],"actions":[{"text":"what to do","owner":"name or null","due":"YYYY-MM-DD or null"}]}',
     "themes: the main themes with their key points (merge duplicates, keep numbers, names and dates). decisions: what was decided or agreed. questions: what is still open or unclear. actions: concrete next steps; owner and due date only when the board names them. Empty lists when there is nothing.",
     `Write in ${language}.`,

@@ -279,6 +279,20 @@ test("linked pages the AI may not read stay out of the board text", async () => 
   assert.match(text.text, /\[linked page\] Roadmap/);
 });
 
+test("mind maps reach the board text as an indented list, folded branches included", async () => {
+  const topic = (id: string, props: Partial<WhiteboardItem>) => ({ id, type: "shape", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", ...props }) as WhiteboardItem;
+  const text = await boardText(ben, [
+    topic("r", { text: "Fest", mindLayout: "both" }),
+    topic("a", { text: "Essen", mindParent: "r", mindOrder: 1, mindSide: "right", mindFolded: true }),
+    topic("c", { text: "Kuchen", mindParent: "a", mindOrder: 1 }),
+    topic("b", { text: "Musik", mindParent: "r", mindOrder: 2, mindSide: "left" }),
+    { id: "s", type: "sticky", text: "Termin klären", x: 500, y: 0, w: 200, h: 200, z: 2 },
+  ] as WhiteboardItem[]);
+  assert.match(text.text, /- \[mind map\] Fest\n  - Essen\n    - Kuchen\n  - Musik/);
+  assert.equal((text.text.match(/Kuchen/g) || []).length, 1, "each topic once");
+  assert.match(text.text, /Termin klären/);
+});
+
 test("generate: the answer is validated and limited, invalid answers fail", async () => {
   mock.answer = () => JSON.stringify({ nodes: [{ id: "a", text: "Start", type: "start" }, { id: "b", text: "Ende", type: "end" }], edges: [{ from: "a", to: "b" }, { from: "a", to: "zz" }] });
   const chart = await generateStructure(ben, { pageId: retro, prompt: "Ein kurzer Ablauf", kind: "flowchart", locale: "de" });

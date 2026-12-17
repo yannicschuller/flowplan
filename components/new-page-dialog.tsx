@@ -11,6 +11,7 @@ import {
   FlowArrow,
   Folder,
   Gauge,
+  Graph,
   Notebook,
   NotePencil,
   PresentationChart,
@@ -34,7 +35,10 @@ import type { Bootstrap, Field, PageKind, User } from "@/lib/types";
 import { CellInput } from "./cell-input";
 import { TYPE_ICONS } from "./page-properties";
 
-type Choice = PageKind | "template";
+// "Mindmap" is a whiteboard that starts with a mind map
+// (docs/specs/mind-maps.md §3.1, components/whiteboard/pending-mindmap.ts).
+export type NewPageKind = PageKind | "mindmap";
+type Choice = NewPageKind | "template";
 
 // The sheet's own height as --np-height: with the keyboard open the CSS puts
 // its lower edge at the keyboard from the top (iOS resolves bottom: against
@@ -88,9 +92,9 @@ export function NewPageDialog({
   boot: Pick<Bootstrap, "workspace" | "spaces" | "ai">;
   title: string;
   onTitle: (title: string) => void;
-  kind: PageKind;
+  kind: NewPageKind;
   // A kind of page chosen (clears a chosen template).
-  onKind: (kind: PageKind) => void;
+  onKind: (kind: NewPageKind) => void;
   // The template chosen in the gallery (built-in or saved), if any.
   template: { name: string } | null;
   // The name field holds the template's name, not one typed by hand: it is
@@ -154,6 +158,12 @@ export function NewPageDialog({
       label: t("Whiteboard", "Whiteboard"),
       description: t("Ideen, Diagramme und Workshops auf einer unendlichen Fläche", "Ideas, diagrams and workshops on an endless canvas"),
     },
+    {
+      id: "mindmap",
+      icon: Graph,
+      label: t("Mindmap", "Mind map"),
+      description: t("Ideen in Ästen sammeln – Tab für ein Unterthema, Enter für das nächste Thema", "Ideas in branches – Tab for a subtopic, Enter for the next topic"),
+    },
     { id: "journal", icon: Notebook, label: t("Journal", "Journal"), description: t("Jeden Tag eine Seite, offene Aufgaben wandern mit", "A page every day, open tasks move along") },
     { id: "dashboard", icon: Gauge, label: t("Dashboard", "Dashboard"), description: t("Kennzahlen, Diagramme und Aufgaben auf einen Blick", "Metrics, charts and tasks at a glance") },
     { id: "notebook", icon: NotePencil, label: t("Notizbuch", "Notebook"), description: t("Handschrift auf Papier oder PDFs, mit Stift", "Handwriting on paper or PDFs, with a pen") },
@@ -173,7 +183,7 @@ export function NewPageDialog({
   ];
   // Kinds of a switched-off feature leave out their tile (#378) – unless
   // one was asked for already (it stays chosen).
-  const types = allTypes.filter((type) => type.id === chosen || type.id === "template" || moduleShownIn(hiddenModules, PAGE_KIND_MODULE[type.id]));
+  const types = allTypes.filter((type) => type.id === chosen || type.id === "template" || moduleShownIn(hiddenModules, PAGE_KIND_MODULE[type.id === "mindmap" ? "whiteboard" : type.id]));
   const choose = (id: Choice) => {
     if (id === "template") return onTemplates();
     if (id === "database" && chosen !== "database") onDatabaseChoice(rememberedDatabaseKind());

@@ -16,6 +16,7 @@ import { Modal } from "../ui";
 import { Select } from "../select";
 import { showToast } from "../toast";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
+import { isMindTopic } from "@/lib/whiteboard-mindmap";
 import { markerKinds, type MarkerKind } from "@/lib/whiteboard-diagram-model";
 import { connectorEnds, markerProps } from "@/lib/whiteboard-connector-markers";
 import { autoLayoutItems, type LayoutDirection } from "@/lib/whiteboard-autolayout";
@@ -318,7 +319,7 @@ export function DiagramStyleControls({ board, selected }: { board: BoardApi; sel
   const connectors = selected.filter((i) => i.type === "connector");
   const onlyConnectors = connectors.length > 0 && connectors.length === selected.length;
   const linkable = selected.filter((i) => !["frame", "connector", "comment", "pen"].includes(i.type));
-  const layoutable = selected.filter((i) => ["sticky", "text", "shape", "card", "image", "emoji", "table"].includes(i.type));
+  const layoutable = selected.filter((i) => ["sticky", "text", "shape", "card", "image", "emoji", "table"].includes(i.type) && !isMindTopic(i));
   const ids = new Set(layoutable.map((i) => i.id));
   const canLayout = layoutable.length >= 2 && board.items.some((c) => c.type === "connector" && c.from?.id && c.to?.id && ids.has(c.from.id) && ids.has(c.to.id));
   const timeline = selected.length === 1 && selected[0].type === "timeline" ? selected[0] : null;

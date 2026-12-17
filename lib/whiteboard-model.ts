@@ -204,7 +204,26 @@ export type WhiteboardItem = {
   // typeface of the text (absent: the board's). A sticky's `src` is its
   // cover picture.
   font?: "serif" | "mono" | "patrick";
+  // Mind maps (lib/whiteboard-mindmap.ts, docs/specs/mind-maps.md): a topic
+  // names its map (the id of the central topic; the central topic names
+  // itself), its parent, its place among its siblings and – main branches
+  // only – its side. The board places topics itself and draws the lines from
+  // `mindParent`; stored x/y are kept close for older clients and readers
+  // that do not lay out. Older clients show the topics as shapes.
+  mindMap?: string;
+  mindParent?: string;
+  mindOrder?: number;
+  mindSide?: "left" | "right";
+  mindFolded?: boolean;
+  // Central topic only: the layout and the colour theme of the map.
+  mindLayout?: MindLayout;
+  mindTheme?: string;
+  // A short note on a topic.
+  mindNote?: string;
+  // Never stored: marks the lines applyMindLayout() adds to the view.
+  mindLine?: true;
 };
+export type MindLayout = "both" | "right" | "down";
 export type WhiteboardMessage = {
   id: string;
   author: string;

@@ -4,11 +4,65 @@ keywords: Mindmap, Flussdiagramm, UML, BPMN, Mermaid, PlantUML, Excalidraw, draw
 
 # Diagramme, Mindmaps und Prototypen
 
-Auf dem Whiteboard: Mindmaps per Tab, Formenbibliotheken für Flussdiagramme und Netzwerke, Mermaid, PlantUML, Excalidraw und draw.io, Wireframes und Roadmaps.
+Auf dem Whiteboard: Mindmaps mit Ein- und Ausklappen, Formenbibliotheken für Flussdiagramme und Netzwerke, Mermaid, PlantUML, Excalidraw und draw.io, Wireframes und Roadmaps.
 
-## Mindmaps
+## Mindmaps {since=0.15.1}
 
-Einen Zettel, eine Form oder einen Text auswählen und <kbd>Tab</kbd> drücken: Rechts entsteht ein verbundener Zweig, der sofort beschriftet werden kann. <kbd>Tab</kbd> am neuen Zweig verzweigt weiter, ++⌥ Enter++ legt ein Geschwister an. Die Mindmap ordnet sich dabei selbst: Zweige stehen rechts neben ihrem Elternteil, gleichmäßig verteilt und mittig ausgerichtet. **Mindmap anordnen** in der Leiste eines Elements ordnet den ganzen Baum neu. Tippen auf einem ausgewählten Zettel beginnt direkt mit dem Schreiben.
+Eine Mindmap ist ein Baum aus Themen: in der Mitte das **zentrale Thema**, daran die Hauptäste und deren Unterthemen. Flowplan setzt jedes Thema selbst an seinen Platz und zeichnet die Linien – du schreibst nur. Ein Board kann mehrere Mindmaps enthalten.
+
+### Mindmap anlegen
+
+- **Neue Seite** → **Mindmap** legt ein Whiteboard an, das mit einer Mindmap beginnt.
+- Auf einem bestehenden Board fügt **Mindmap** unter **+** eine neue Mindmap in der Mitte der Ansicht ein.
+
+Die Mindmap beginnt mit dem zentralen Thema, ausgewählt und zum Schreiben bereit: Tippe einfach los, der Text ersetzt „Zentrales Thema“. Ein kurzer Hinweis („Tab: Unterthema · Enter: weiteres Thema“) begleitet die ersten Themen.
+
+### Mit der Tastatur
+
+Ist ein Thema ausgewählt:
+
+| Taste | Wirkung |
+| --- | --- |
+| <kbd>Tab</kbd> | Neues Unterthema, gleich zum Beschriften. Ein eingeklappter Ast klappt dabei auf |
+| <kbd>Enter</kbd> | Neues Thema direkt darunter (Geschwister). Am zentralen Thema ein neuer Hauptast |
+| <kbd>⇧</kbd> <kbd>Tab</kbd> oder <kbd>⌥</kbd> + Pfeil zur Mitte | Eine Ebene höher: Das Thema wird Geschwister seines bisherigen Elternthemas, direkt darunter |
+| <kbd>⌥</kbd> + Pfeil nach außen | Eine Ebene tiefer: Das Thema wird letztes Unterthema des Geschwisters davor |
+| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>⌥</kbd> <kbd>↓</kbd> | Mit dem Geschwister davor oder danach tauschen |
+| <kbd>Leertaste</kbd> | Ein- oder ausklappen |
+| Pfeiltasten | Zum benachbarten Thema, so wie die Mindmap auf dem Bildschirm steht |
+| Buchstabe oder Zeichen | Text bearbeiten und ersetzen |
+| <kbd>F2</kbd> oder Doppelklick | Text bearbeiten, der bisherige bleibt |
+| <kbd>Entf</kbd> oder <kbd>⌫</kbd> | Den ganzen Ast löschen |
+
+Auf Ästen rechts ist „nach außen“ <kbd>→</kbd>, auf Ästen links <kbd>←</kbd>. Ein Ast wechselt die Ebene immer als Ganzes.
+
+Beim Schreiben übernimmt <kbd>Enter</kbd> den Text, <kbd>⇧</kbd> <kbd>Enter</kbd> beginnt eine neue Zeile, <kbd>Tab</kbd> übernimmt den Text und legt ein Unterthema an, <kbd>Esc</kbd> verwirft ihn. Ein neues Thema, das leer bleibt, verschwindet wieder, und die Auswahl kehrt dorthin zurück, wo du angefangen hast.
+
+Alles geht auch ohne Tastatur: über die Leiste der Mindmap (Unterthema, Thema darunter, sichtbare Ebenen, Rückgängig, Wiederholen, Zentrieren) und das Kontextmenü.
+
+### Ein- und ausklappen
+
+Jedes Thema mit Unterthemen hat auf der Seite seiner Äste einen kleinen Knopf zum Ein- und Ausklappen. Eingeklappt zeigt er, wie viele Themen darunter verborgen sind. **Zeigen: 1 Ebene / 2 Ebenen / Alles** klappt die ganze Mindmap auf einmal bis zu dieser Tiefe auf. Wird das ausgewählte Thema verborgen, geht die Auswahl auf das nächste sichtbare Thema darüber.
+
+Wer das Board bearbeiten darf, klappt für alle ein; wer es nur ansieht, klappt nur auf dem eigenen Bildschirm ein. Ein Suchtreffer, ein Link auf ein Element oder ein Kommentar in einem eingeklappten Ast klappt ihn für dich auf.
+
+### Kontextmenü und Tastenkürzel
+
+Ein Rechtsklick auf ein Thema wählt es aus und öffnet ein Menü: Bearbeiten, Unterthema oder Thema darunter hinzufügen, Ebene höher oder tiefer, nach oben oder unten verschieben, Ein- und ausklappen, **Nur dieses Thema löschen** und Ast löschen. Jeder Eintrag zeigt sein Tastenkürzel; was nicht geht, ist ausgegraut. Auf der freien Fläche bietet das Menü die sichtbaren Ebenen, Zentrieren, Rückgängig, Wiederholen und die Tastenkürzel. Es öffnet sich auch mit der Menütaste, <kbd>⇧</kbd> <kbd>F10</kbd> oder langem Drücken.
+
+**Tastenkürzel** unten rechts (oder <kbd>⌘</kbd> <kbd>/</kbd>) blendet alle Tasten in einer Spalte neben der Mindmap ein, ohne sie zu verdecken – du kannst weiterarbeiten.
+
+### Löschen und rückgängig
+
+<kbd>Entf</kbd> löscht ein Thema mit allen Unterthemen, ohne Rückfrage; ein Hinweis „Ast gelöscht (N Themen)“ bietet **Rückgängig**. **Nur dieses Thema löschen** im Kontextmenü entfernt nur das Thema, seine Unterthemen rücken an seine Stelle. Das zentrale Thema zu löschen, löscht die ganze Mindmap. Gesperrte Themen lassen sich nicht bearbeiten, verschieben oder löschen, auch nicht als Teil eines Astes.
+
+++⌘ Z++ nimmt jeweils einen ganzen Schritt zurück: ein neues Thema samt seinem ersten Text, einen verschobenen oder gelöschten Ast, ein „Zeigen: N Ebenen“. Rückgängig betrifft nur deine eigenen Änderungen.
+
+### Zweige an freien Formen
+
+Die bisherigen Zweige funktionieren weiter wie gewohnt: Einen Zettel, eine Form oder einen Text auswählen und <kbd>Tab</kbd> drücken: Rechts entsteht ein verbundener Zweig, der sofort beschriftet werden kann. <kbd>Tab</kbd> am neuen Zweig verzweigt weiter, ++⌥ Enter++ legt ein Geschwister an. Die Mindmap ordnet sich dabei selbst: Zweige stehen rechts neben ihrem Elternteil, gleichmäßig verteilt und mittig ausgerichtet. **Mindmap anordnen** in der Leiste eines Elements ordnet den ganzen Baum neu. Tippen auf einem ausgewählten Zettel beginnt direkt mit dem Schreiben.
+
+Solche Zweige sind normale Formen mit Verbindungslinien: Du kannst sie frei verschieben und gestalten, sie kennen aber kein Ein- und Ausklappen und keine Ebenen. Dasselbe gilt für Mindmaps aus der Whiteboard-Vorlage, aus „Mit KI erstellen“ und aus Mermaid oder PlantUML. Bestehende Mindmaps bleiben, wie sie sind.
 
 ## Diagramme: Formenbibliotheken
 

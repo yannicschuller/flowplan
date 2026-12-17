@@ -37,6 +37,7 @@ Eine unendliche Fläche für Brainstorming, Abläufe und Workshops: Notizzettel,
 - **Optionen:** Ein kleines Dreieck in der Ecke markiert Werkzeuge mit Optionen. Der erste Tipp öffnet ihr Fenster, ein zweiter Tipp auf dasselbe Werkzeug schließt es; auf Touchscreens schließt es auch die erste Berührung des Boards. {since=0.9.8}
 - **+** (**Einfügen und mehr**) öffnet ein Fenster mit Suche – tippen filtert, <kbd>Enter</kbd> nimmt den ersten Treffer:
   - **Einfügen:** Bild, Bilder und Symbole, Emoji, Stempel, Seite verknüpfen (Karte mit Link auf eine Flowplan-Seite), Einbetten (Video, Webseite oder PDF, siehe [unten](#videos-webseiten-und-pdfs-einbetten)), Zeitleiste und Importieren (Excalidraw, draw.io, Mermaid, PlantUML)
+  - **Mindmap:** eine neue [Mindmap](/whiteboard-diagrams#mindmaps) in der Mitte der Ansicht {since=0.15.1}
   - **Vorlagen & Bibliothek:** [Vorlagen](/whiteboard-collaboration#vorlagen), Formenbibliothek und Racks (siehe [Racks und Verkabelung](/whiteboard-racks))
   - **KI**, wenn sie für dich eingeschaltet ist
 - **Moderation** oben rechts: Abstimmung, Timer, Privater Modus, Schätzen, Alle zu mir holen und Folge mir (siehe [Gemeinsam arbeiten](/whiteboard-collaboration#gemeinsam-arbeiten)). Ein Punkt am Knopf zeigt, dass gerade etwas läuft.

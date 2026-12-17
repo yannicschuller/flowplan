@@ -54,6 +54,7 @@ import {
 } from "@/lib/whiteboard-groups";
 import { frameMembers, frameSequence, moveFrame } from "@/lib/whiteboard-frames";
 import { searchBoard } from "@/lib/whiteboard-search";
+import { isMindLine, isMindTopic } from "@/lib/whiteboard-mindmap";
 import { boardTags, hasTag } from "@/lib/whiteboard-tags";
 import { elementLink, linkTarget } from "@/lib/whiteboard-links";
 import { continueList, insertLink, removeHeading, toggleHeading, toggleList, toggleMark, type Edit } from "@/lib/whiteboard-richtext";
@@ -121,6 +122,9 @@ export type BoardApi = {
   setFramesOpen: Dispatch<SetStateAction<boolean>>;
   // Collapsed frames (#455): `items` is the folded view, this has the rest.
   folding: FrameFolding;
+  // Mind maps: unfolds the ancestors of a topic hidden in a folded branch on
+  // this screen only (spec §4.4); true when it was hidden.
+  revealTopic?: (id: string) => boolean;
 };
 const stored = (key: string) => {
   try {
@@ -186,7 +190,9 @@ export function useBoardExtras(api: BoardApi) {
   const jump = useCallback(
     (itemId: string) => {
       const { folding } = ref.current;
-      const item = ref.current.byId.get(itemId) ?? folding.stored(itemId);
+      // A topic in a folded branch: the branch opens on this screen.
+      const hidden = ref.current.revealTopic?.(itemId) ? (ref.current.itemsMap.get(itemId)?.toJSON() as WhiteboardItem | undefined) : undefined;
+      const item = ref.current.byId.get(itemId) ?? folding.stored(itemId) ?? (hidden && { ...hidden, id: itemId });
       if (!item) {
         ref.current.onError(t("Dieses Element gibt es auf dem Board nicht mehr.", "This element is no longer on the board."));
         return;
@@ -358,16 +364,24 @@ export function useBoardExtras(api: BoardApi) {
     }),
     [api.pages, api.rowCards],
   );
-  // Collapsed frames are searched too; a hit in one opens it (#455).
+  // Collapsed frames are searched too; a hit in one opens it (#455). So are
+  // topics in folded branches of mind maps (not in the board's view).
   const allItems = api.folding.all;
-  const matches = useMemo(() => (searchOpen ? searchBoard(allItems, query, ctx) : []), [searchOpen, allItems, query, ctx]);
+  const matches = useMemo(() => {
+    if (!searchOpen) return [];
+    const shown = new Set(allItems.map((i) => i.id));
+    const folded = allItems.some(isMindTopic) ? boardItemsNow(api.itemsMap).filter((i) => isMindTopic(i) && !shown.has(i.id)) : [];
+    return searchBoard(folded.length ? [...allItems, ...folded] : allItems, query, ctx);
+  }, [searchOpen, allItems, query, ctx, api.itemsMap]);
   const current = matches.length ? matches[Math.min(hit, matches.length - 1)] : undefined;
   const lastFlown = useRef("");
   useEffect(() => {
     if (!current || lastFlown.current === `${query}:${current.id}`) return;
     lastFlown.current = `${query}:${current.id}`;
     const { folding } = ref.current;
-    const item = folding.reveal(current.id) ? folding.stored(current.id) : (ref.current.byId.get(current.id) ?? folding.stored(current.id));
+    // A topic in a folded branch: shown where it is stored until laid out.
+    const hidden = ref.current.revealTopic?.(current.id) ? (ref.current.itemsMap.get(current.id)?.toJSON() as WhiteboardItem | undefined) : undefined;
+    const item = folding.reveal(current.id) ? folding.stored(current.id) : (ref.current.byId.get(current.id) ?? folding.stored(current.id) ?? (hidden && { ...hidden, id: current.id }));
     if (item) flyTo(item);
   }, [current, query, flyTo]);
   const step = (delta: number) => {
@@ -915,7 +929,9 @@ export function useBoardExtras(api: BoardApi) {
     unitFor: (item: WhiteboardItem) => selectionUnit(item, items, entered),
     expand: (ids: Iterable<string>) => expandSelection(ids, items, entered),
     resetGroup: () => setEntered(null),
-    remapForCopy: <T extends WhiteboardItem>(list: T[]) => remapGroups(list, () => crypto.randomUUID()),
+    // Lines of mind maps are drawn, never copied (the copies' tree:
+    // mindRemapCopies once they have their ids).
+    remapForCopy: <T extends WhiteboardItem>(list: T[]) => remapGroups(list.filter((i) => !isMindLine(i)), () => crypto.randomUUID()),
     itemClass,
     worldLayer,
     overlays,

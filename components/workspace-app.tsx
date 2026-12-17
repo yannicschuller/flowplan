@@ -284,6 +284,7 @@ import type {
 } from "@/lib/types";
 import { PageExportDialog } from "./page-export";
 import { queueNotebookImport } from "./notebook/pending-import";
+import { queueMindMapOnOpen } from "./whiteboard/pending-mindmap";
 import { importLimitOf } from "@/lib/import-limit";
 import { MobileTabBar, guardChromeTouches, useShellDocument, useSoftKeyboard } from "./mobile-tab-bar";
 import { useClassicScrollbars } from "./classic-scrollbars";
@@ -819,6 +820,8 @@ export default function WorkspaceApp({
     [create, setCreate] = useState(false),
     [newTitle, setNewTitle] = useState(""),
     [newKind, setNewKind] = useState<PageKind>("document"),
+    // "Mindmap" in the dialog: a whiteboard (newKind) that starts with a map.
+    [newMindMap, setNewMindMap] = useState(false),
     // "New notebook from PDF": the file the new notebook imports.
     [notebookPdf, setNotebookPdf] = useState<File | null>(null),
     [databaseChoice, setDatabaseChoice] = useState<DatabaseChoice>("tasks"),
@@ -3858,6 +3861,7 @@ export default function WorkspaceApp({
       return;
     }
     setNewKind(kind);
+    setNewMindMap(false);
     setDatabaseChoice(rememberedDatabaseKind());
     setStarterTemplate(null);
     setSavedTemplate(null);
@@ -4099,6 +4103,7 @@ export default function WorkspaceApp({
     setStarterTemplate("starter" in template ? template.starter : null);
     setSavedTemplate("saved" in template ? { id: template.saved, name: template.name, meta: template.meta, metaSpace: sid } : null);
     setNewKind(template.kind as PageKind);
+    setNewMindMap(false);
     setSpaceId(sid);
     setParent(parentId);
     setCreate(true);
@@ -8927,9 +8932,10 @@ export default function WorkspaceApp({
         boot={{ workspace: boot.workspace, spaces: boot.spaces, ai: uiAi }}
         title={newTitle}
         onTitle={setNewTitle}
-        kind={newKind}
+        kind={newMindMap ? "mindmap" : newKind}
         onKind={(kind) => {
-          setNewKind(kind);
+          setNewKind(kind === "mindmap" ? "whiteboard" : kind);
+          setNewMindMap(kind === "mindmap");
           setStarterTemplate(null);
           setSavedTemplate(null);
           // The template's name goes with it, a name typed by hand stays.
@@ -9034,6 +9040,7 @@ export default function WorkspaceApp({
               }),
             );
             if (kind === "database" && !starterTemplate) rememberDatabaseKind(databaseChoice);
+            if (newMindMap && kind === "whiteboard" && !starterTemplate) queueMindMapOnOpen(id);
             setNotebookPdf(null);
             setCreate(false);
             setAiCreate(false);
@@ -9085,6 +9092,8 @@ export default function WorkspaceApp({
             }
           if (result?.id) {
             if (newKind === "notebook" && notebookPdf && !savedTemplate) queueNotebookImport(String(result.id), notebookPdf);
+            // "Mindmap": the board starts the map when it opens (§3.1 of docs/specs/mind-maps.md).
+            if (newMindMap && newKind === "whiteboard" && !starterTemplate && !savedTemplate) queueMindMapOnOpen(String(result.id));
             // "Diagramm-Seite": draw.io opens for the new page's diagram.
             if (starterTemplate && catalogNow()[starterTemplate]?.openDiagram)
               queueDrawioOpen(String(result.id));
