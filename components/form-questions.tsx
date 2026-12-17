@@ -6,6 +6,8 @@ import { serverMessage } from "@/lib/server-message";
 import { CellInput } from "./cell-input";
 import { FormText } from "./inline-text";
 import { FormSuggestInput, type SuggestSource } from "./form-suggest-input";
+import { FormRichAnswer } from "./form-rich-answer";
+import { richTarget } from "@/lib/form-rich-text";
 import {
   FORM_FILE_BYTES,
   FORM_FILES_PER_QUESTION,
@@ -72,7 +74,18 @@ export default function FormQuestions({
           {config.descriptions[f.id] && (
             <p className="question-description"><FormText value={config.descriptions[f.id]} /></p>
           )}
-          {questionStyle(f, config) === "long" ? (
+          {richTarget(f, config) ? (
+            // Formatting and pictures (#1269, lib/form-rich-text.ts).
+            <FormRichAnswer
+              label={f.name}
+              value={typeof values[f.id] === "string" ? (values[f.id] as string) : ""}
+              pictures
+              upload={upload}
+              disabled={disabled}
+              describedBy={errors[f.id] ? `question-${f.id}-error` : undefined}
+              onChange={(v) => onChange(f.id, v)}
+            />
+          ) : questionStyle(f, config) === "long" ? (
             <textarea
               aria-label={f.name}
               rows={5}

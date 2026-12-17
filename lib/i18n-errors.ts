@@ -2583,6 +2583,9 @@ const patterns: [RegExp, string][] = [
     "Your transcription minutes are not enough for this recording ($1 of $2 minutes left this month, $3 needed).",
   ],
   [/^Maximal (\d+) MB pro Datei\.$/, "At most $1 MB per file."],
+  // Pictures of formatted form answers (#1269, app/api/forms/[token]/handler.ts).
+  [/^(.+): maximal (\d+) Bilder\.$/, "$1: at most $2 pictures."],
+  [/^(.+): nur PNG, JPEG, GIF oder WebP\.$/, "$1: only PNG, JPEG, GIF or WebP."],
   [/^Von „(.+)“ nach „(.+)“ ist im Workflow nicht vorgesehen\.$/, "Changing from “$1” to “$2” is not part of the workflow."],
   [/^„(.+)“ braucht: (.+)\.$/, "“$1” needs: $2."],
   [/^„(.+)“ dürfen nur Verantwortliche der Datenbank setzen\.$/, "Only owners of the database may set “$1”."],

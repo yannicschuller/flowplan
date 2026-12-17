@@ -10726,9 +10726,11 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   color: var(--danger);
 }
 /* Fields fill the row; the choices' radios and boxes keep their size
-   (#715) – a radio at 100% pushed the label of "buttons" choices aside. */
+   (#715) – a radio at 100% pushed the label of "buttons" choices aside.
+   Long text too (#1269): a textarea otherwise keeps the width of its 20
+   columns, about half the form. */
 .form-question input:not([type="checkbox"], [type="radio"]),
-.form-question :is(select, .fp-select) {
+.form-question :is(select, .fp-select, textarea) {
   width: 100%;
 }
 /* Earlier answers under a text question (#374, components/form-suggest-input.tsx). */
