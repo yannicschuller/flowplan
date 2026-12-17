@@ -127,10 +127,18 @@ export default function FormulaEditor({
   const descriptionId = `${id}-description`,
     listId = `${id}-suggestions`;
   function place(value: string, position: number) {
+    setHidden(true);
+    setCursor({ start: position, end: position });
+    // The same text (a completion of a name already written out): nothing
+    // renders anew, so the caret moves now and nothing stays pending.
+    if (value === source) {
+      pendingSelection.current = null;
+      input.current?.focus();
+      input.current?.setSelectionRange(position, position);
+      return;
+    }
     pendingSelection.current = position;
     onChange(value);
-    setCursor({ start: position, end: position });
-    setHidden(true);
   }
   function insert(suggestion: FormulaSuggestion) {
     const next = insertFormulaSuggestion(
