@@ -41,6 +41,8 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
             e.preventDefault();
             e.stopPropagation();
             setTreeFilter("");
+            // Done filtering: leave the field (phones close the keyboard).
+            e.currentTarget.blur();
           }}
           placeholder={t("Seiten filtern", "Filter pages")}
           aria-label={t("Seiten filtern", "Filter pages")}

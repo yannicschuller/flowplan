@@ -4366,7 +4366,7 @@
     },
     "tests/browser/sidebar-and-records.spec.ts": {
       "upstream": "acb34be3b65a5f2f77c6fd30546212c711419b69",
-      "fork": "97a5d35a3d73455c7590c021c593ca69617afe5d"
+      "fork": "e38d0bc6f39128fd292457e0c29bf9cf2e5702de"
     },
     "tests/browser/sidebar-branch-focus.spec.ts": {
       "upstream": "0cb4988ec753e754eee48e9e0e591726a2a1ccf2",

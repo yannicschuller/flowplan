@@ -150,6 +150,7 @@ test("the page filter in the sidebar finds nested pages and keeps their parents"
   await sidebar.getByRole("searchbox", { name: "Seiten filtern" }).press("Escape");
   await expect(sidebar.locator(".page-nav").first()).toBeVisible();
   await expect(sidebar.getByRole("searchbox", { name: "Seiten filtern" })).toHaveValue("");
+  await expect(sidebar.getByRole("searchbox", { name: "Seiten filtern" })).not.toBeFocused();
   const mobile = info.project.name === "mobile";
   if (mobile) await sidebar.getByRole("button", { name: "Mehr", exact: true }).click();
   const places = mobile ? page.getByRole("dialog", { name: "Mehr" }) : await showSidebarTools(page);
