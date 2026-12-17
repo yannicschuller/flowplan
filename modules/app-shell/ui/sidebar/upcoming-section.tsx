@@ -27,7 +27,7 @@ type WidgetAnswer = { widgets: { ok: boolean; data?: { items?: DayEvent[]; sourc
 const MEETING_DAYS = 7;
 const CALENDAR_MAX = 10;
 const LIVE_EVENTS = ["flowplan:calls-changed", "flowplan:workspace-changed"];
-type Found = { meetings: MeetingListItem[]; events: DayEvent[]; sourcePages: readonly string[]; calendarFailed: boolean; at: number };
+type Found = { meetings: MeetingListItem[]; events: DayEvent[]; sourcePages: readonly string[]; calendarFailed: boolean; after: number; at: number };
 
 export function UpcomingSection({ shell, section, label }: { shell: ShellModel; section: SidebarSection; label: string }) {
   "use no memo";
@@ -69,6 +69,8 @@ export function UpcomingSection({ shell, section, label }: { shell: ShellModel; 
   const reload = useSectionReload(LIVE_EVENTS, (keys) => keys.some((k) => k.startsWith("meeting:") || (calendar && (!sourcePages || sourcePages.includes(k)))));
   const load = useCallback(
     async (signal: AbortSignal) => {
+      // Timed events that ended by now are left out before the widget's 10.
+      const after = Date.now();
       const start = new Date();
       start.setHours(0, 0, 0, 0);
       const from = start.getTime();
@@ -81,7 +83,7 @@ export function UpcomingSection({ shell, section, label }: { shell: ShellModel; 
         calendar
           ? api<WidgetAnswer>(
               "/api/home/data",
-              { workspaceId, today: localDay(), zone: localZone(), widgets: [{ id: "sidebar-upcoming", kind: "calendar", config: { range: "week", tasks: false, max: CALENDAR_MAX, after: Date.now() } }] },
+              { workspaceId, today: localDay(), zone: localZone(), widgets: [{ id: "sidebar-upcoming", kind: "calendar", config: { range: "week", tasks: false, max: CALENDAR_MAX, after } }] },
               {},
               signal,
             ).then((answer) => answer.widgets[0])
@@ -89,15 +91,16 @@ export function UpcomingSection({ shell, section, label }: { shell: ShellModel; 
       ]);
       // A calendar that failed to load is said so, not shown as empty.
       const calendarFailed = calendar && !events?.ok;
-      return { meetings, events: events?.data?.items ?? [], sourcePages: events?.data?.sourcePages ?? [], calendarFailed, at: Date.now() };
+      return { meetings, events: events?.data?.items ?? [], sourcePages: events?.data?.sourcePages ?? [], calendarFailed, after, at: Date.now() };
     },
     [workspaceId, meetingsShown, calendar],
   );
   // A full calendar answer (the widget's 10) whose timed event ended since
-  // may have left out the next one: ask once more with the new time.
+  // it was asked for may have left out the next one: ask once more with
+  // the new time.
   const [askedAfter, setAskedAfter] = useState(0);
   const capped = !!found && found.events.length >= CALENDAR_MAX;
-  const ended = capped && found.events.some((e) => e.timed && Date.parse(e.end) > found.at && Date.parse(e.end) <= now);
+  const ended = capped && found.events.some((e) => e.timed && Date.parse(e.end) > found.after && Date.parse(e.end) <= Math.max(now, found.at));
   if (ended && askedAfter !== found.at) {
     setAskedAfter(found.at);
     setDays((n) => n + 1);
