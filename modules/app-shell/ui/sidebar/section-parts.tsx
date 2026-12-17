@@ -1,7 +1,10 @@
 // What the sections that load their own entries (recent pages, upcoming
 // meetings, a database view) share: the heading as the favourites draw it
-// in a tab, the line shown without entries, and "N more".
+// in a tab, the line shown without entries, "N more" and "View all".
 import type { ReactNode } from "react";
+import { ArrowRight } from "@phosphor-icons/react";
+import { SIDEBAR_LIST_ICON } from "@/modules/ui/ui/ui";
+import { useT } from "@/modules/i18n/ui/i18n";
 
 export function SectionHeading({ label }: { label: string }) {
   return (
@@ -32,4 +35,16 @@ export function SectionMore({ count, label, onClick }: { count: number; label: s
       <span>{label}</span>
     </button>
   ) : null;
+}
+
+// "View all" (sidebar-section-preview.tsx), a row like "N more"; the arrow in
+// the icons' place, so its text lines up with the entries' titles.
+export function ViewAllRow({ onClick, label }: { onClick: () => void; label?: string }) {
+  const t = useT();
+  return (
+    <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" data-view-all="" aria-label={label} onClick={onClick}>
+      <ArrowRight aria-hidden size={SIDEBAR_LIST_ICON} className="shrink-0" />
+      <span>{t("Alle anzeigen", "View all")}</span>
+    </button>
+  );
 }

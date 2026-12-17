@@ -370,6 +370,24 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     e.preventDefault();
     e.stopPropagation();
   }
+  // A space's top level as its section previews it (Show N, sidebar-spaces.tsx):
+  // the first `limit` pages and, past them in their place, the branches that
+  // hold the Tab stop, the focused row, the open page and a page being
+  // dragged – so the open page stays reachable. null: every page (no limit,
+  // few pages, or the filter holds text: all its matches show).
+  function previewLevel(sid: string, limit: number | undefined, stop: string | null): Page[] | null {
+    if (limit === undefined || filterMatches) return null;
+    const pages = treeLevel(null, sid);
+    if (pages.length <= limit) return null;
+    const byId = indexById(activePages);
+    const keep = new Set([stop, treeFocus, screen === "page" ? pageId : null, pageDrag ? treeDragSourceRef.current : null].map((id) => levelItemOf(id, pages, byId)));
+    return pages.filter((p, index) => index < limit || keep.has(p.id));
+  }
+  // Whether a space's preview leaves pages out ("View all").
+  const previewCut = (sid: string, limit: number | undefined, stop: string | null) => {
+    const shown = previewLevel(sid, limit, stop);
+    return !!shown && shown.length < treeLevel(null, sid).length;
+  };
   function tree(
     parentId: string | null,
     sid: string,
@@ -377,8 +395,12 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     stop: string | null = null,
     // The tree items before the pages at this level (a database's records).
     before = 0,
+    // Show N of the space's section: its top level only (`previewLevel`).
+    limit?: number,
   ): React.ReactNode {
     if (level > 20) return null;
+    const preview = parentId === null ? previewLevel(sid, limit, stop) : null;
+    if (preview) return preview.map((p) => treeRow(p, sid, level, stop));
     const pages = treeLevel(parentId, sid);
     if (pages.length < VIRTUAL_LEVEL_MIN) return pages.map((p) => treeRow(p, sid, level, stop));
     // A large level (a Notion import): only the rows near the
@@ -413,13 +435,16 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
   // Sub-spaces (#818): a folder row per sub-space of `parentId` with its
   // pages and sub-spaces below, then "Unterbereich hinzufügen". Open by
   // hand (so:<id>), while filtering when something below matches.
-  function subspaceRows(parentId: string, level: number, stop: string | null): React.ReactNode {
+  // `limit`: Show N of the space's section, as `tree` got it.
+  function subspaceRows(parentId: string, level: number, stop: string | null, limit?: number): React.ReactNode {
     if (level > SUBSPACE_DEPTH + 1) return null;
     const { subs, add, count: rows } = subspaceSiblings(parentId, level);
     // After a virtualized level of pages not all siblings are rendered:
-    // each row says its place among them (`tree`).
+    // each row says its place among them (`tree`). A preview renders all
+    // its pages (`previewLevel`): the rows count themselves.
+    const virtual = level === 0 && previewLevel(parentId, limit, stop) ? false : treeLevel(null, parentId).length >= VIRTUAL_LEVEL_MIN;
     const pages = treeLevel(null, parentId).length;
-    const place = (at: number) => (pages < VIRTUAL_LEVEL_MIN ? {} : { "aria-setsize": pages + rows, "aria-posinset": pages + at + 1 });
+    const place = (at: number) => (!virtual ? {} : { "aria-setsize": pages + rows, "aria-posinset": pages + at + 1 });
     return (
       <>
         {subs.map((sub, at, shown) => {
@@ -910,6 +935,6 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
       </section>
     );
   }
-  return { filterMatches, treeStop, tree, subspaceRows, subspaceMenuView, spaceMatches, spaceCrumbs, openSubspace, treeBranchView };
+  return { filterMatches, treeStop, tree, previewLevel, previewCut, subspaceRows, subspaceMenuView, spaceMatches, spaceCrumbs, openSubspace, treeBranchView };
 }
 export type SpaceTree = ReturnType<typeof useSpaceTree>;

@@ -236,31 +236,34 @@ test("a section's tools sit on its heading, with sections above it", async ({ pa
   expect(s.y + s.height).toBeLessThanOrEqual(c.y + c.height + 1);
 });
 
-test("a new Show N applies after \"N more\"", async ({ page }, info) => {
+test("Show N of the spaces lists every space and that many top pages of each, then View all", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "The desktop sidebar.");
   const boot = await setUp(page);
   for (let i = 0; i < 5; i++) await command(page, { action: "space.create", workspaceId: boot.workspace.id, name: `Bereich ${i}` });
+  const own = z.object({ id: z.string() }).parse(await command(page, { action: "space.create", workspaceId: boot.workspace.id, name: "Bereich mit Seiten" })).id;
+  for (let i = 0; i < 4; i++) await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: own, title: `Oben ${i}`, kind: "document" });
   await page.goto("/#home");
   const sidebar = page.locator("aside.sidebar");
   const spaces = sidebar.locator('[data-section-kind="spaces"]');
   const names = spaces.locator(".space-name");
-  await expect(names).toHaveCount(6, { timeout: 30_000 });
+  const ownSpace = spaces.locator(`[data-space-id="${own}"]`);
+  const top = ownSpace.locator('[role="treeitem"][aria-level="1"]');
+  await expect(top).toHaveCount(4, { timeout: 30_000 });
+  // The demo account is shared with other specs: at least the six made here.
+  const all = await names.count();
+  expect(all).toBeGreaterThanOrEqual(7);
   const show = async (n: string) => {
     await spaces.locator(".nav-section-title").first().click({ button: "right" });
     await page.getByRole("menu", { name: "Alle Bereiche: Menü" }).getByRole("menuitem", { name: /Anzeigen/ }).click();
     await page.getByRole("menuitemradio", { name: n }).click();
   };
   await show("3");
-  await expect(names).toHaveCount(3);
-  await spaces.getByRole("button", { name: "3 weitere" }).click();
-  await expect(names).toHaveCount(6);
+  await expect(top).toHaveCount(3);
+  await expect(names).toHaveCount(all);
+  await expect(ownSpace.getByRole("button", { name: /Alle anzeigen/ })).toBeVisible();
   await show("5");
-  await expect(names).toHaveCount(5);
-  await expect(spaces.getByRole("button", { name: "1 weitere" })).toBeVisible();
-  // Back to 3: the earlier "3 more" is forgotten.
-  await show("3");
-  await expect(names).toHaveCount(3);
-  await expect(spaces.getByRole("button", { name: "3 weitere" })).toBeVisible();
+  await expect(top).toHaveCount(4);
+  await expect(ownSpace.getByRole("button", { name: /Alle anzeigen/ })).toHaveCount(0);
 });
 
 test("a branch focused in a space's own section shows there, with its way back, also after a reload", async ({ page }, info) => {

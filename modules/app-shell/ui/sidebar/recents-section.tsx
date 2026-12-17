@@ -14,7 +14,9 @@ import { openModeOf } from "@/modules/settings-kit/open-place";
 import { shownLimit, sectionDefaultLimit, SIDEBAR_LAYOUT_MAX, type SidebarSection } from "@/modules/shared/sidebar-layout";
 import { runWorkspaceAction } from "../background-tasks";
 import type { ShellModel } from "../shell-model";
-import { SectionEmpty, SectionFrame, SectionMore } from "./section-parts";
+import { browseHash } from "@/modules/ui/browse-location";
+import { SectionEmpty, SectionFrame } from "./section-parts";
+import { SidebarSectionPreview } from "./sidebar-section-preview";
 import { useSectionReload } from "./use-section-reload";
 
 const LIVE_EVENTS = ["flowplan:workspace-changed", "flowplan:pages-changed"];
@@ -28,14 +30,8 @@ export function RecentsSection({ shell, section, label }: { shell: ShellModel; s
   const { openPage } = pageOpening;
   const { pressMenu } = treeDrag;
   const { setPageMenu } = treeUi;
+  const { setMobile } = frames;
   const limit = shownLimit(section.limit, sectionDefaultLimit("recents"));
-  // "N more" lists all until the limit changes.
-  const [unlimited, setUnlimited] = useState(false);
-  const [limitSeen, setLimitSeen] = useState(limit);
-  if (limitSeen !== limit) {
-    setLimitSeen(limit);
-    setUnlimited(false);
-  }
   const [ids, setIds] = useState<string[] | null>(null);
   const workspaceId = boot.workspace.id;
   // The page whose data has loaded: its visit is recorded by then.
@@ -61,13 +57,21 @@ export function RecentsSection({ shell, section, label }: { shell: ShellModel; s
     const page = byId.get(id);
     return page ? [page] : [];
   });
-  const cut = limit !== undefined && !unlimited ? limit : pages.length;
   return (
     <SectionFrame label={label} kind="recents">
       {ids && !pages.length && <SectionEmpty>{t("Keine zuletzt geöffneten Seiten", "No recent pages")}</SectionEmpty>}
-      {pages.slice(0, cut).map((p) => (
+      <SidebarSectionPreview
+        items={pages}
+        limit={limit}
+        // The open page is the newest; listed past the limit all the same.
+        keep={(p) => screen === "page" && pageId === p.id}
+        itemKey={(p) => p.id}
+        onViewAll={() => {
+          setMobile(false);
+          location.hash = browseHash({ tab: "recents" });
+        }}
+        renderItem={(p) => (
         <button
-          key={p.id}
           type="button"
           className={`favorite-nav flex justify-start ${pageId === p.id && screen === "page" ? "selected" : ""}`}
           data-prefetch-page={p.id}
@@ -98,8 +102,8 @@ export function RecentsSection({ shell, section, label }: { shell: ShellModel; s
             </span>
           )}
         </button>
-      ))}
-      <SectionMore count={pages.length - cut} label={t(`${pages.length - cut} weitere`, `${pages.length - cut} more`)} onClick={() => setUnlimited(true)} />
+        )}
+      />
     </SectionFrame>
   );
 }
