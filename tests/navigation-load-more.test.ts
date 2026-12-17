@@ -16,9 +16,8 @@ function fakeQuery(next: { data?: { pages: Page[] }; error?: Error }) {
       calls.push("next");
       return { data: next.data, error: next.error ?? null };
     },
-    refetch: async () => {
-      calls.push("refetch");
-      return {};
+    restart: async () => {
+      calls.push("restart");
     },
   };
   return { calls, query };
@@ -35,7 +34,13 @@ test("a stale cursor reads the level again from the first page", async () => {
   assert.ok(isStaleCursor(stale));
   const { calls, query } = fakeQuery({ error: stale });
   assert.equal(await loadMore(query), null);
-  assert.deepEqual(calls, ["next", "refetch"]);
+  assert.deepEqual(calls, ["next", "restart"]);
+});
+
+test("a failed page moves focus nowhere, though pages are cached", async () => {
+  const { calls, query } = fakeQuery({ data: { pages: [{ items: [{ key: "a" }] }] }, error: new ApiError("Serverfehler", 500) });
+  assert.equal(await loadMore(query), null);
+  assert.deepEqual(calls, ["next"]);
 });
 
 test("another error is no stale cursor and reads nothing again", async () => {

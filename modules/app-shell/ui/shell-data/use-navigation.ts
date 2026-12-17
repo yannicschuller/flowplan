@@ -7,7 +7,7 @@
 // bootstrap changes (refreshNavigation): a page moved, trashed or no
 // longer readable does not stay listed.
 import { z } from "zod";
-import { useInfiniteQuery, type QueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/modules/ui/ui/ui";
 import { usePanelKey } from "@/modules/ui/ui/query-boundary";
 
@@ -55,7 +55,8 @@ const READ = { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: fa
 // "row:<database>:<record>"), page by page: loadMore (below) while hasNextPage.
 export function useNavigationLevel(workspaceId: string, parent: string, sort: NavigationSort, enabled = true) {
   const queryKey = usePanelKey([LEVEL_KEY, workspaceId, parent, sort]);
-  return useInfiniteQuery({
+  const client = useQueryClient();
+  const query = useInfiniteQuery({
     ...READ,
     queryKey,
     enabled: !!queryKey[1] && enabled,
@@ -67,12 +68,15 @@ export function useNavigationLevel(workspaceId: string, parent: string, sort: Na
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+  // Back to the first page, the loaded ones dropped (a stale cursor).
+  return { ...query, restart: () => client.resetQueries({ queryKey, exact: true }) };
 }
 
 // The person's recent pages (newest first) or favourites, page by page.
 export function useNavigationSection(workspaceId: string, name: "recents" | "favorites", enabled = true) {
   const queryKey = usePanelKey([SECTION_KEY, workspaceId, name]);
-  return useInfiniteQuery({
+  const client = useQueryClient();
+  const query = useInfiniteQuery({
     ...READ,
     queryKey,
     enabled: !!queryKey[1] && enabled,
@@ -84,6 +88,8 @@ export function useNavigationSection(workspaceId: string, name: "recents" | "fav
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+  // Back to the first page, the loaded ones dropped (a stale cursor).
+  return { ...query, restart: () => client.resetQueries({ queryKey, exact: true }) };
 }
 
 // The entries before the cursor changed since (409, code stale_cursor,
@@ -91,17 +97,21 @@ export function useNavigationSection(workspaceId: string, name: "recents" | "fav
 export const isStaleCursor = (cause: unknown) => cause instanceof ApiError && cause.status === 409 && cause.data?.code === "stale_cursor";
 
 // The next page of a level or section; the key of its first entry, null when
-// there is none. A stale cursor reads the loaded pages again from the first
-// (refetch builds each next cursor from the fresh page before it): nothing
-// is skipped, and "Load more" stays while more remain.
+// there is none. A stale cursor drops the loaded pages and reads the list
+// from its first page: nothing is skipped, and no row of an older answer
+// stays. A failed page moves the focus nowhere.
 // The two calls of an infinite query (useNavigationLevel, useNavigationSection) it makes.
-type MoreQuery<T> = { fetchNextPage: () => Promise<{ data?: { pages: T[] }; error: Error | null }>; refetch: () => Promise<object> };
+type MoreQuery<T> = { fetchNextPage: () => Promise<{ data?: { pages: T[] }; error: Error | null }>; restart: () => Promise<void> };
 export async function loadMore<T extends { items: { key: string }[] }>(query: MoreQuery<T>): Promise<string | null> {
   const result = await query.fetchNextPage();
   if (isStaleCursor(result.error)) {
-    await query.refetch();
+    // The loaded pages go (no title of a page no longer readable stays):
+    // the list is read again from its first page.
+    await query.restart();
     return null;
   }
+  // Failed: no new row to move to.
+  if (result.error) return null;
   return result.data?.pages.at(-1)?.items[0]?.key ?? null;
 }
 

@@ -314,16 +314,21 @@ test("favourites and recent pages a page at a time", async () => {
   // A favourite shown is taken out: the cursor is stale.
   await command(fay, { action: "favorite", workspaceId: wid, pageId: mine[0], value: false });
   await assert.rejects(favorites(f1.nextCursor), stale);
-  // Recent pages: newest first, a page at a time; a visit made meanwhile does not repeat one.
+  // Recent pages: newest first, a page at a time.
   const now = Date.now();
   for (const [n, p] of mine.entries()) await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", fay.id, p, now - n * 1000);
   const recents = async (cursor?: string | null) => await nav.navigationSection(fay, wid, "recents", { limit: 2, cursor });
   const r1 = await recents();
-  await run("UPDATE page_visits SET seen_at=? WHERE user_id=? AND page_id=?", now + 5000, fay.id, mine[0]);
   const r2 = await recents(r1.nextCursor);
   const r3 = await recents(r2.nextCursor);
   assert.deepEqual([...r1.items, ...r2.items, ...r3.items].map((i) => i.id), mine);
   assert.equal(r3.nextCursor, null);
+  // A page not shown yet is visited meanwhile: it moved ahead of the cursor,
+  // which is stale (continuing would skip it).
+  await run("UPDATE page_visits SET seen_at=? WHERE user_id=? AND page_id=?", now + 5000, fay.id, mine[4]);
+  await assert.rejects(recents(r1.nextCursor), stale);
+  const again = await recents();
+  assert.equal(again.items[0].id, mine[4]);
   // Exactly `limit` left: no cursor to an empty page.
   assert.equal((await nav.navigationSection(fay, wid, "recents", { limit: 5 })).nextCursor, null);
   await assert.rejects(nav.navigationSection(fay, wid, "recents", { cursor: f1.nextCursor }), { status: 400 });

@@ -248,8 +248,9 @@ async function levelItems(who: Person, parent: string): Promise<NavigationItem[]
 // the first page – no entry is skipped or repeated without notice.
 const listCursor = z.object({ v: z.literal(2), w: z.string(), of: z.string(), sort: z.enum(["tree", "title", "updated"]), at: z.number().int().min(0), h: z.string() });
 type ListCursor = z.infer<typeof listCursor>;
-// Recent pages go on after the last visit shown (newest first).
-const recentsCursor = z.object({ v: z.literal(2), w: z.string(), of: z.literal("recents"), seen: z.number(), page: z.string() });
+// Recent pages go on after the last visit shown (newest first); a visit
+// since the first page makes the cursor stale.
+const recentsCursor = z.object({ v: z.literal(2), w: z.string(), of: z.literal("recents"), seen: z.number(), page: z.string(), top: z.number() });
 const encodeCursor = (cursor: ListCursor | z.infer<typeof recentsCursor>) => Buffer.from(JSON.stringify(cursor)).toString("base64url");
 function decodeCursor<T>(text: string, schema: z.ZodType<T>) {
   try {
@@ -349,11 +350,20 @@ export async function navigationSection(user: Identity, workspaceId: string, nam
     const list = favorites.sort((a, b) => a - b).map((i) => pageRef(who, i));
     return { name, ...listPage(list, options.cursor, limit, { w: workspaceId, of: name, sort: "tree" }) };
   }
-  let after: { seen: number; page: string } | null = null;
+  let after: { seen: number; page: string; top: number } | null = null;
   if (options.cursor) {
     const cursor = decodeCursor(options.cursor, recentsCursor);
     if (cursor.w !== workspaceId) throw new HttpError(400, "Ungültiger Cursor.");
     after = cursor;
+    // A visit since the first page (a page shown or not, visited again)
+    // moved ahead of the cursor: continuing would skip it.
+    const [newer] = await orm
+      .select({ page_id: pageVisitsTable.page_id })
+      .from(pageVisitsTable)
+      .innerJoin(pagesTable, eq(pagesTable.id, pageVisitsTable.page_id))
+      .where(and(eq(pageVisitsTable.user_id, user.id), eq(pagesTable.workspace_id, workspaceId), gt(pageVisitsTable.seen_at, cursor.top)))
+      .limit(1);
+    if (newer) throw new StaleCursor();
   }
   // Visits of pages no longer read are skipped: read more of the history
   // until one more than `limit` remain (there is a next page) or it ends
@@ -371,7 +381,9 @@ export async function navigationSection(user: Identity, workspaceId: string, nam
     if (items.length > limit || visits.length < read) {
       const page = items.slice(0, limit);
       const last = page.at(-1);
-      return { name, items: page, nextCursor: items.length > limit && last ? encodeCursor({ v: 2, w: workspaceId, of: "recents", seen: last.seenAt, page: last.id }) : null };
+      // The newest visit when the list was first read: later visits make the cursor stale.
+      const top = after ? after.top : (visits[0]?.seenAt ?? 0);
+      return { name, items: page, nextCursor: items.length > limit && last ? encodeCursor({ v: 2, w: workspaceId, of: "recents", seen: last.seenAt, page: last.id, top }) : null };
     }
   }
 }
