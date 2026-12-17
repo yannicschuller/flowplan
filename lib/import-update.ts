@@ -97,11 +97,13 @@ export async function planImportMatch(user: Identity, page: Page, fields: Field[
 // keeps its value), with the checks of an edit – tags, required properties,
 // size – and the record's rules and workflows when something changed. One
 // "imported" entry per changed record in its activity. Returns how many
-// changed and how many were already so.
+// changed and how many were already so, and which records changed (the
+// per-row report of rows.import, #1263).
 // The key itself is not written: it matched, the record keeps its spelling.
 export async function applyImportUpdates(user: Identity, page: Page, fields: Field[], keyId: string, updates: readonly { id: string; cells: Record<string, unknown> }[]) {
   let updated = 0,
     unchanged = 0;
+  const changed = new Set<string>();
   const stored = new Map<string, string>();
   for (let i = 0; i < updates.length; i += 500) {
     const ids = updates.slice(i, i + 500).map((u) => u.id);
@@ -127,7 +129,8 @@ export async function applyImportUpdates(user: Identity, page: Page, fields: Fie
       run("UPDATE rows SET cells=?,updated_at=?,updated_by=?,version=version+1 WHERE id=? AND page_id=?", text, nowText(), user.id, update.id, page.id),
     );
     await rowChanged(user, page, update.id, before, after, fields);
+    changed.add(update.id);
     updated++;
   }
-  return { updated, unchanged };
+  return { updated, unchanged, changed };
 }
