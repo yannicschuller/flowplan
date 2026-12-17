@@ -961,16 +961,26 @@ export function mindRemapCopies(copies: WhiteboardItem[], newId: ReadonlyMap<str
     if (p !== undefined && p !== c.id && topics.has(p)) parent.set(c.id, p);
   }
   breakCycles([...parent.keys()], parent, (id) => parent.delete(id));
-  const rootOf = (id: string) => {
+  // Root and depth of every copied topic, each chain walked once (deep
+  // copies stay linear).
+  const known = new Map<string, { root: string; depth: number }>();
+  const place = (id: string) => {
+    const path: string[] = [];
     let at = id;
-    while (parent.has(at)) at = parent.get(at)!;
-    return at;
+    while (!known.has(at) && parent.has(at)) {
+      path.push(at);
+      at = parent.get(at)!;
+    }
+    let base = known.get(at) ?? { root: at, depth: 0 };
+    known.set(at, base);
+    for (let i = path.length - 1; i >= 0; i--) {
+      base = { root: base.root, depth: base.depth + 1 };
+      known.set(path[i], base);
+    }
+    return known.get(id)!;
   };
-  const depthOf = (id: string) => {
-    let n = 0;
-    for (let at = id; parent.has(at); at = parent.get(at)!) n++;
-    return n;
-  };
+  const rootOf = (id: string) => place(id).root;
+  const depthOf = (id: string) => place(id).depth;
   // A copied branch that starts a map of its own takes the look of its new
   // levels: the central topic's colours, the size and weight of each level.
   const leveled = (c: WhiteboardItem): WhiteboardItem => {

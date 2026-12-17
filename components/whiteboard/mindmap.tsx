@@ -515,12 +515,13 @@ export function useMindMap(api: MindMapApi) {
     const depth = treeOf(id)?.depth.get(id);
     return depth === undefined ? "" : t(`Ebene ${depth + 1 + by}`, `Level ${depth + 1 + by}`);
   };
-  // The items about to be removed, to put back by the undo offer.
+  // The items about to be removed (locked ones stay), to put back by the
+  // undo offer.
   const snapshot = (ids: Iterable<string>): Removed => {
     const out: Removed = [];
     for (const id of ids) {
       const map = ref.current.itemsMap.get(id);
-      if (map) out.push({ id, entries: [...map.entries()].map(([k, v]) => [k, v instanceof Y.Array ? { yarray: v.toJSON() } : v instanceof Y.AbstractType ? v.toJSON() : v]) });
+      if (map && !map.get("locked")) out.push({ id, entries: [...map.entries()].map(([k, v]) => [k, v instanceof Y.Array ? { yarray: v.toJSON() } : v instanceof Y.AbstractType ? v.toJSON() : v]) });
     }
     return out;
   };

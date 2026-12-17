@@ -586,6 +586,21 @@ test("mindRemapCopies: relations kept inside the copy, other topics lead new map
   assert.equal(mindTrees(copied).get("r'")!.order.length, 7);
 });
 
+test("mindRemapCopies on a very deep copy stays linear", () => {
+  const n = 30_000;
+  const ids = new Map<string, string>();
+  const copies = Array.from({ length: n }, (_, i) => {
+    ids.set(`t${i}`, `c${i}`);
+    return topic(`c${i}`, i ? `t${i - 1}` : undefined, { mindMap: "t0" });
+  });
+  ids.set("t0", "c0");
+  const start = Date.now();
+  const out = mindRemapCopies(copies, ids);
+  assert.ok(Date.now() - start < 2_000, `took ${Date.now() - start} ms`);
+  assert.equal(out[n - 1].mindMap, "c0");
+  assert.equal(out[n - 1].mindParent, `c${n - 2}`);
+});
+
 // ---- Navigation and text ----
 
 test("mindNeighbor: outwards, inwards, up and down, from the root and folded topics", () => {

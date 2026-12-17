@@ -377,8 +377,9 @@ export function useBoardExtras(api: BoardApi) {
   // What a template is saved from: topics in folded branches of mind maps
   // too, and a chosen topic with its whole branch.
   const templateSource = (() => {
+    if (!api.templatesOpen) return { items: allItems, selection: new Set<string>() };
     const selection = new Set(api.folding.forCopy(selected).map((i) => i.id));
-    if (!api.templatesOpen || !allItems.some(isMindTopic)) return { items: allItems, selection };
+    if (!allItems.some(isMindTopic)) return { items: allItems, selection };
     const shown = new Set(allItems.map((i) => i.id));
     const items = [...allItems, ...boardItemsNow(api.itemsMap).filter((i) => isMindTopic(i) && !shown.has(i.id))];
     for (const tree of mindTrees(items).values())
