@@ -11332,6 +11332,7 @@
   "Only switch it on for your own devices: the copy stays until you sign out or turn it off. You can change this at any time under Settings → Offline & devices.": "Only switch it on for your own devices: the copy stays until you sign out or turn it off. You can change this at any time under Settings → Offline & devices.",
   "Only templates you may manage. This cannot be undone.": "Only templates you may manage. This cannot be undone.",
   "Only the {0} selected sheets get this paper (PDF pages stay). Other sheets stay as they are.": "Only the {0} selected sheets get this paper (PDF pages stay). Other sheets stay as they are.",
+  "Only the account being merged holds the key of the encrypted space “{0}”. Share the space with the target account first, otherwise it could never be opened again.": "Only the account being merged holds the key of the encrypted space “{0}”. Share the space with the target account first, otherwise it could never be opened again.",
   "Only the call's moderators can create a guest link for it.": "Only the call's moderators can create a guest link for it.",
   "Only the call's moderators can do this.": "Only the call's moderators can do this.",
   "Only the call's moderators can record.": "Only the call's moderators can record.",

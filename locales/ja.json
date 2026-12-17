@@ -11332,6 +11332,7 @@
   "Only switch it on for your own devices: the copy stays until you sign out or turn it off. You can change this at any time under Settings → Offline & devices.": "ご自身のデバイスでのみオンにしてください。コピーは、ログアウトするかオフにするまで残ります。設定 → オフラインとデバイスでいつでも変更できます。",
   "Only templates you may manage. This cannot be undone.": "対象は管理できるテンプレートのみです。この操作は元に戻せません。",
   "Only the {0} selected sheets get this paper (PDF pages stay). Other sheets stay as they are.": "この用紙が適用されるのは、選択した{0}枚のシートのみです（PDF のページはそのまま）。他のシートはそのままです。",
+  "Only the account being merged holds the key of the encrypted space “{0}”. Share the space with the target account first, otherwise it could never be opened again.": "暗号化されたスペース「{0}」のキーを持っているのは、統合元のアカウントだけです。先にスペースを統合先のアカウントと共有してください。そうしないと、スペースは二度と開けなくなります。",
   "Only the call's moderators can create a guest link for it.": "この通話のゲストリンクを作成できるのは、通話のモデレーターのみです。",
   "Only the call's moderators can do this.": "これを実行できるのは、通話のモデレーターのみです。",
   "Only the call's moderators can record.": "録音・録画できるのは、通話のモデレーターのみです。",

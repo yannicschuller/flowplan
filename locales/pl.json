@@ -11332,6 +11332,7 @@
   "Only switch it on for your own devices: the copy stays until you sign out or turn it off. You can change this at any time under Settings → Offline & devices.": "Włączaj go tylko na swoich urządzeniach: kopia pozostaje do momentu wylogowania się lub wyłączenia. Możesz to zmienić w dowolnym momencie w Ustawieniach → Offline i urządzenia.",
   "Only templates you may manage. This cannot be undone.": "Tylko szablony, którymi możesz zarządzać. Tego nie można cofnąć.",
   "Only the {0} selected sheets get this paper (PDF pages stay). Other sheets stay as they are.": "Tylko wybrane arkusze ({0}) otrzymają ten papier (strony PDF pozostaną). Pozostałe prześcieradła pozostają bez zmian.",
+  "Only the account being merged holds the key of the encrypted space “{0}”. Share the space with the target account first, otherwise it could never be opened again.": "",
   "Only the call's moderators can create a guest link for it.": "Link dla gości do tego połączenia mogą utworzyć tylko jego moderatorzy.",
   "Only the call's moderators can do this.": "Może to zrobić tylko moderator rozmowy.",
   "Only the call's moderators can record.": "Nagrywać mogą tylko moderatorzy połączenia.",

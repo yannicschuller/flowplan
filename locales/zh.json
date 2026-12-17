@@ -11332,6 +11332,7 @@
   "Only switch it on for your own devices: the copy stays until you sign out or turn it off. You can change this at any time under Settings → Offline & devices.": "只在自己的设备上开启：副本会一直保留，直到你退出登录或关闭此功能。你可以随时在 设置 → 离线与设备 中更改。",
   "Only templates you may manage. This cannot be undone.": "仅限你可以管理的模板。此操作无法撤销。",
   "Only the {0} selected sheets get this paper (PDF pages stay). Other sheets stay as they are.": "只有所选的 {0} 页使用此纸张（PDF 页面保持不变）。其他页面保持原样。",
+  "Only the account being merged holds the key of the encrypted space “{0}”. Share the space with the target account first, otherwise it could never be opened again.": "",
   "Only the call's moderators can create a guest link for it.": "只有通话的主持人才能为其创建访客链接。",
   "Only the call's moderators can do this.": "只有通话的主持人可以这样做。",
   "Only the call's moderators can record.": "只有通话的主持人可以录制。",

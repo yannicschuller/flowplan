@@ -2312,6 +2312,7 @@ const exact = {
 const patterns: [RegExp, string][] = [
   // A ZIP entry that cannot be read (modules/import-export/zip-errors.ts, #1088).
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ steht nicht dort, wo das Inhaltsverzeichnis ihn angibt\.$/s, "Damaged ZIP archive: the entry “$1” is not where the table of contents places it."],
+  [/^Nur das zusammenzuführende Konto hat den Schlüssel des verschlüsselten Bereichs „(.+)“\. Gib den Bereich zuerst dem Zielkonto frei, sonst ließe er sich nie mehr öffnen\.$/s, "Only the account being merged holds the key of the encrypted space “$1”. Share the space with the target account first, otherwise it could never be opened again."],
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ ist unvollständig\.$/s, "Damaged ZIP archive: the entry “$1” is incomplete."],
   [/^Beschädigtes ZIP-Archiv: Prüfsumme oder Größe des Eintrags „(.+)“ stimmen nicht\.$/s, "Damaged ZIP archive: the checksum or size of the entry “$1” does not match."],
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ lässt sich nicht entpacken\.$/s, "Damaged ZIP archive: the entry “$1” cannot be unpacked."],

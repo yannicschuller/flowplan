@@ -11332,6 +11332,7 @@
   "Only switch it on for your own devices: the copy stays until you sign out or turn it off. You can change this at any time under Settings → Offline & devices.": "Включайте только на собственных устройствах: копия хранится до выхода из аккаунта или отключения. Изменить это можно в любое время в разделе «Настройки» → «Офлайн и устройства».",
   "Only templates you may manage. This cannot be undone.": "Только шаблоны, которыми вы можете управлять. Это действие нельзя отменить.",
   "Only the {0} selected sheets get this paper (PDF pages stay). Other sheets stay as they are.": "Эту бумагу получат только выбранные листы ({0}) (страницы PDF останутся). Остальные листы останутся как есть.",
+  "Only the account being merged holds the key of the encrypted space “{0}”. Share the space with the target account first, otherwise it could never be opened again.": "",
   "Only the call's moderators can create a guest link for it.": "Создать гостевую ссылку на звонок могут только его модераторы.",
   "Only the call's moderators can do this.": "Это могут только модераторы звонка.",
   "Only the call's moderators can record.": "Записывать могут только модераторы звонка.",
