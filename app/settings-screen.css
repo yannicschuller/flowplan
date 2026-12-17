@@ -185,6 +185,21 @@
 .sv-side-fold-all:hover {
   color: var(--text);
 }
+/* The search's line: the fold button beside it only on phones. */
+.sv-side-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.sv-side-top > .sv-side-search.settings-search {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.sv-side-fold-all-top {
+  display: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .sv-side-fold-caret {
     transition: none;
@@ -1288,6 +1303,9 @@
   .sv-layout {
     display: flex;
     flex-direction: column;
+    /* Full width: with the desktop grid's "start" the list shrank to its
+       headings once every group was folded. */
+    align-items: stretch;
   }
   .sv-layout > .sv-main {
     order: 1;
@@ -1306,6 +1324,21 @@
   .sv-side-home:not(:has(.sv-side-fold-all)),
   .sv-side-home a {
     display: none;
+  }
+  /* With the search, the fold button sits beside it instead of on a line
+     of its own; some room above it after the start page. */
+  .sv-side[data-search="true"] .sv-side-home {
+    display: none;
+  }
+  .sv-side-top {
+    margin: 16px 0 8px;
+  }
+  .sv-side-fold-all-top {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: 12px;
   }
   .sv-side-home li {
     justify-content: flex-end;

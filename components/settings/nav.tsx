@@ -103,9 +103,18 @@ export function SettingsNav({
           instead of squaring off its right corners (#825, as #205). */}
       <div ref={nav} className="sv-side-scroll">
         {searchOn && (
-          <div className="settings-search sv-side-search" role="search">
-            <MagnifyingGlass size={16} aria-hidden />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen …", "Search …")} aria-label={t("Einstellung suchen", "Search settings")} />
+          // Phones: the search and the button that folds every group share
+          // one line (the "Übersicht" line above the groups is hidden there).
+          <div className="sv-side-top">
+            <div className="settings-search sv-side-search" role="search">
+              <MagnifyingGlass size={16} aria-hidden />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen …", "Search …")} aria-label={t("Einstellung suchen", "Search settings")} />
+            </div>
+            {!results && shown.length > 1 && (
+              <button type="button" className="sv-side-fold-all sv-side-fold-all-top" aria-label={foldAllLabel} title={foldAllLabel} onClick={() => change(setAllGroups(folds, shown, !allOpen))}>
+                {allOpen ? <ArrowsInLineVertical size={16} aria-hidden /> : <ArrowsOutLineVertical size={16} aria-hidden />}
+              </button>
+            )}
           </div>
         )}
         {results ? (
