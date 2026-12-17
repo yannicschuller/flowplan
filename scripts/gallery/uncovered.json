@@ -16,7 +16,6 @@
     "components/contacts.tsx",
     "components/context-menu.tsx",
     "components/database-calendar.tsx",
-    "components/database-form.tsx",
     "components/database-sprints.tsx",
     "components/database-timeline.tsx",
     "components/dead-man-switch.tsx",

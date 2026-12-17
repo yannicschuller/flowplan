@@ -217,6 +217,36 @@ const dbPath = (c: SceneContext) => `#page=${c.ids.databaseId}`;
 const recordPath = (c: SceneContext) => `#page=${c.ids.databaseId}&row=${c.ids.rowId}`;
 
 // A view of the database by its tab, or from "More views" when the tabs do not fit.
+// A service desk form (#1269): a subject, an e-mail address and a long
+// text "Description" that takes formatting and pictures for the record's
+// document; public and anonymous. Returns the database and the form's token.
+async function richTextForm(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Service desk" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Subject", type: "text" },
+      { id: "email", name: "E-mail", type: "email" },
+      { id: "desc", name: "Description", type: "text" },
+      { id: "notes", name: "Anything else?", type: "text" },
+    ],
+    views: [...database.views, { id: "form", name: "Form", type: "form", filters: [], sorts: [] }],
+  });
+  await ctx.command({
+    action: "form.update",
+    pageId: db,
+    enabled: true,
+    internal: false,
+    anonymous: true,
+    config: { title: "Report a problem", questionStyles: { desc: "long", notes: "long" }, richText: { desc: "document" }, requiredFields: ["title", "desc"] },
+  });
+  const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token as string;
+  return { db, token };
+}
+
 async function openView(page: Page, name: string) {
   const views = page.getByRole("group", { name: "Views" });
   await views.waitFor();
@@ -1929,6 +1959,22 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Form QR code");
     },
   },
+  // The form designer: "Formatting and pictures" of a long text question
+  // and where its answer goes (#1269).
+  {
+    id: "database-form-rich-text-design",
+    group: "Databases",
+    title: "Form designer – formatting and pictures",
+    covers: ["components/database-form.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await richTextForm(ctx);
+      await ctx.open(`#page=${db}`);
+      await openView(page, "Form");
+      await button(page, "Design form").click();
+      await waitDialog(page, "Design form");
+      await dialog(page, "Design form").locator(".form-rich-design").first().scrollIntoViewIfNeeded();
+    },
+  },
   // QR codes of pages and records, the label sheet of a database (#448).
   {
     id: "page-qr",
@@ -2823,6 +2869,46 @@ const databaseScenes: Scene[] = [
     title: "Form (public)",
     path: (c) => `/forms/${c.ids.formToken}`,
     signedOut: true,
+  },
+  // A long text question with formatting and a picture (#1269), next to a
+  // plain long text question: both use the form's full width.
+  {
+    id: "form-public-rich-text",
+    group: "Public",
+    title: "Form (public) – long text with formatting and pictures",
+    signedOut: true,
+    fullPage: true,
+    covers: [
+      "components/form-rich-answer-editor.tsx",
+      "components/form-rich-answer.tsx",
+      "components/form-questions.tsx",
+      "components/form-client.tsx",
+      "app/form-rich-text.css",
+    ],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const { token } = await richTextForm(ctx);
+      await ctx.open(`/forms/${token}`);
+      await page.getByRole("textbox", { name: "Subject" }).fill("Printer on floor 2 is offline");
+      const editor = page.getByRole("textbox", { name: "Description" });
+      await editor.waitFor();
+      await editor.click();
+      await page.keyboard.type("Since this morning the printer ");
+      await button(page, /^Bold/).click();
+      await page.keyboard.type("does not answer");
+      await button(page, /^Bold/).click();
+      await page.keyboard.type(". What I tried:");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("- Switched it off and on");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Checked the cable");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button(page, "Insert picture").click()]);
+      await chooser.setFiles({ name: "printer-display.png", mimeType: "image/png", buffer: diagramPng(480, 300) });
+      await page.locator(".form-rich-image").waitFor();
+      await page.locator(".form-rich-image").evaluate((img: HTMLImageElement) => img.decode().catch(() => {}));
+    },
   },
 ];
 
