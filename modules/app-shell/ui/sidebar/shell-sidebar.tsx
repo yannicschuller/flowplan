@@ -68,10 +68,13 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           <SidebarTabBar
             items={tabItems}
             current={sidebarTab}
-            // The Home tab chosen again opens the home page (no Home row
-            // below the tabs by default).
-            onChoose={(tab) => {
-              if (tab !== sidebarTab || tabItems.find((item) => item.id === tab)?.kind !== "home") return chooseSidebarTab(tab);
+            onChoose={chooseSidebarTab}
+            // The Home tab clicked (or Enter, Space) while chosen opens the
+            // home page (no Home row below the tabs by default); the choice
+            // is recorded first, so a pending tab change keeps it.
+            onReselect={(tab) => {
+              if (tabItems.find((item) => item.id === tab)?.kind !== "home") return;
+              chooseSidebarTab(tab);
               go("home");
               setMobile(false);
             }}

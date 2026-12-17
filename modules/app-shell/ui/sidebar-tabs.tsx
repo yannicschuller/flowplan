@@ -64,6 +64,7 @@ export function SidebarTabBar({
   items,
   current,
   onChoose,
+  onReselect,
   workspaceId,
   mac,
   onMove,
@@ -84,6 +85,9 @@ export function SidebarTabBar({
   items: readonly SidebarTabItem[];
   current: string;
   onChoose: (tab: string) => void;
+  // A click on the tab already chosen (the button's own activation, not
+  // the arrow, Home or End keys of the tab list).
+  onReselect?: (tab: string) => void;
   workspaceId: string;
   mac: boolean;
   // A tab moved among the ones shown (saved by the caller).
@@ -328,7 +332,8 @@ export function SidebarTabBar({
                   swallowClick.current = false;
                   return;
                 }
-                onChoose(tab);
+                if (active && onReselect) onReselect(tab);
+                else onChoose(tab);
               }}
               onPointerDown={onPointerDown(tab)}
               onPointerMove={onPointerMove}

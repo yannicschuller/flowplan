@@ -4410,7 +4410,7 @@
     },
     "tests/browser/sidebar-tabs.spec.ts": {
       "upstream": "3ebe0a91abe511f8c2f0626d694b06f6750ec6bb",
-      "fork": "ea4078cdcb4f4200958a542d395eeebc9b0e322b"
+      "fork": "1880c3e2e0199a987cf74fc929235d9f3fa35a37"
     },
     "tests/browser/sidebar-tap-no-scroll.spec.ts": {
       "upstream": "32917115079d8fa4e72f3605b04e2e577b590c18",
