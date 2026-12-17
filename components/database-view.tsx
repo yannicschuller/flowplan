@@ -33,6 +33,7 @@ import type { MappedImport, MatchPreview, RelationPreview } from "./import-mappi
 import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
 import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
@@ -2424,6 +2425,27 @@ function DatabaseViewBody({
         ).values(),
       ]
     : shown;
+  // "Select all" (lib/table-selection.ts): in pages (#1173) or while a large
+  // database loads on scrolling (#383) the header checkbox takes the records
+  // the table shows – the page, or those loaded so far – and the selection
+  // bar offers every record of the view. Otherwise what it shows, as before.
+  const partialTable = view.type === "table" && !phoneCards && (!!pageSize || paging.window);
+  const headerRows = !partialTable
+    ? selectableRows
+    : pageSize
+      ? treeParent
+        ? onPage(treeOrder(shown, treeParent, treeCollapsed)).map((x) => x.row)
+        : onPage(shown)
+      : shown;
+  const header = headerSelection({ shownIds: headerRows.map((r) => r.id), total: shownCount, selected: selection, partial: partialTable });
+  function selectWholeView() {
+    // A window: every record of the view, from the server.
+    if (!paging.window) return setSelection(new Map(shown.map((r) => [r.id, r.version])));
+    void paging
+      .selectAll()
+      .then((ids) => setSelection(new Map(ids.map((r) => [r.id, r.version]))))
+      .catch((error) => onError(error instanceof Error ? error.message : String(error)));
+  }
   const canGroupEdit =
     editable && !!groupField && !computedTypes.includes(groupField.type);
   const canSubEdit =
@@ -5577,7 +5599,33 @@ function DatabaseViewBody({
           role="toolbar"
           aria-label={t("Ausgewählte Einträge", "Selected records")}
         >
-          <strong>{selectionRows.length} {t("ausgewählt", "selected")}</strong>
+          {header.offer ? (
+            // Gmail-like (lib/table-selection.ts): the page (or what has
+            // loaded) is selected – the whole view is one click away.
+            <span className="bulk-toolbar-scope" role="status">
+              <strong>
+                {header.offer === "all"
+                  ? t(`Alle ${shownCount.toLocaleString(LOCALE_TAG)} ausgewählt`, `All ${shownCount.toLocaleString(LOCALE_TAG)} selected`)
+                  : selectionRows.length !== headerRows.length
+                    ? `${selectionRows.length.toLocaleString(LOCALE_TAG)} ${t("ausgewählt", "selected")}`
+                    : pageSize
+                    ? t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} auf dieser Seite ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} on this page selected`)
+                    : t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} geladene Einträge ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} loaded records selected`)}
+              </strong>
+              <span aria-hidden="true">·</span>
+              {header.offer === "all" ? (
+                <button type="button" className="text-button" onClick={() => setSelection(new Map())}>
+                  {t("Auswahl aufheben", "Clear selection")}
+                </button>
+              ) : (
+                <button type="button" className="text-button" disabled={bulkBusy} onClick={selectWholeView}>
+                  {t(`Alle ${shownCount.toLocaleString(LOCALE_TAG)} auswählen`, `Select all ${shownCount.toLocaleString(LOCALE_TAG)}`)}
+                </button>
+              )}
+            </span>
+          ) : (
+            <strong>{selectionRows.length} {t("ausgewählt", "selected")}</strong>
+          )}
           {tooManyRows && (
             <span className="bulk-toolbar-limit" role="status">
               {t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`)}
@@ -5750,29 +5798,15 @@ function DatabaseViewBody({
                           type="checkbox"
                           aria-label={t("Alle sichtbaren Einträge auswählen", "Select all visible records")}
                           disabled={bulkBusy}
-                          checked={
-                            paging.window
-                              ? shownCount > 0 && selection.size >= Math.min(shownCount, ROWS_BULK_MAX + 1)
-                              : selectableRows.length > 0 &&
-                                selectableRows.every((r) => selection.has(r.id))
-                          }
-                          onChange={(e) => {
-                            // A window: every record of the view, from the server.
-                            if (paging.window && e.target.checked) {
-                              void paging
-                                .selectAll()
-                                .then((ids) => setSelection(new Map(ids.map((r) => [r.id, r.version]))))
-                                .catch((error) => onError(error instanceof Error ? error.message : String(error)));
-                              return;
-                            }
-                            setSelection(
-                              e.target.checked
-                                ? new Map(
-                                    selectableRows.map((r) => [r.id, r.version]),
-                                  )
-                                : new Map(),
-                            );
+                          checked={header.checked}
+                          ref={(el) => {
+                            if (el) el.indeterminate = header.indeterminate;
                           }}
+                          onChange={(e) =>
+                            setSelection((previous) =>
+                              toggleShown({ selection: previous, shown: headerRows, checked: e.target.checked, partial: partialTable, offer: header.offer }),
+                            )
+                          }
                         />
                       </label>
                     </div>

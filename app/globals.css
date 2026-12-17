@@ -10681,6 +10681,32 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   margin-right: auto;
   font-size: 13px;
 }
+/* The page (or what has loaded) selected: the whole view one click away
+   ("Alle 501 auswählen", lib/table-selection.ts). */
+.bulk-toolbar-scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.bulk-toolbar .bulk-toolbar-scope strong {
+  margin-right: 0;
+  color: var(--text);
+}
+.bulk-toolbar-scope .text-button {
+  padding: 2px 0;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .bulk-toolbar-scope .text-button:hover {
+    text-decoration: underline;
+  }
+}
 /* More records selected than a bulk action takes (#675). */
 .bulk-toolbar-limit {
   flex-basis: 100%;
