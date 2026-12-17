@@ -1079,6 +1079,10 @@ export type ZipFileOptions = {
   // many GB each): instead of 100 MB or the largest upload. Still within
   // the total and the compression ratio.
   nestedZipBytes?: number;
+  // The largest an entry not read at once may be, when the caller only
+  // streams such entries (modules/import-export/zip-file.ts extractZipEntry): instead
+  // of the in-memory limit.
+  lazyEntryBytes?: number;
   textBytes?: number;
   totalBytes?: number;
 };
@@ -1130,7 +1134,9 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
           ? Math.max(ARCHIVE_LIMIT, perFile, options.nestedZipBytes ?? 0)
           : options.largeEntries?.test(name)
             ? Math.max(ARCHIVE_LIMIT, perFile)
-            : perFile;
+            : options.eager(name)
+              ? perFile
+              : Math.max(perFile, options.lazyEntryBytes ?? 0);
         total += size;
         if (options.eager(name)) textLeft -= size;
         if (size > max || total > totalLimit || textLeft < 0 || (size > 1024 * 1024 && size > entry.compressedSize * MAX_RATIO))

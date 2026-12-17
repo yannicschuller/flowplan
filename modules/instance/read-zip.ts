@@ -17,6 +17,12 @@ import { instanceSettings } from "./instance-settings";
 export async function archiveFileLimit() {
   return Math.max(10, Math.min(IN_MEMORY_FILE_MB, (await instanceSettings()).maxUploadMb)) * 1024 * 1024;
 }
+// Per file of a ZIP read from disk and streamed where it is written, never
+// into memory (attachments of a Notion or Markdown export): the upload
+// limit, also above 1 GB.
+export async function streamedFileLimit() {
+  return Math.max(10, (await instanceSettings()).maxUploadMb) * 1024 * 1024;
+}
 // Foreign exports (Notion, AppFlowy, Markdown) use arbitrary names; they only
 // skip folders and macOS metadata instead of rejecting unknown entries.
 // Foreign ZIPs (imports, Git) are unpacked in memory: they get a smaller

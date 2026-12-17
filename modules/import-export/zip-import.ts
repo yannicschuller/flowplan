@@ -12,7 +12,7 @@ import { filesTable } from "@/modules/platform/db-schema/files";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { rowDocumentsTable } from "@/modules/platform/db-schema/row-documents";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
-import { archiveFileLimit } from "@/modules/instance/read-zip";
+import { archiveFileLimit, streamedFileLimit } from "@/modules/instance/read-zip";
 import { HttpError } from "@/modules/platform/http-error";
 import { ARCHIVE_LIMIT } from "@/modules/platform/zip-write";
 import { requireMember, spaceRole } from "@/modules/workspaces/permissions";
@@ -132,7 +132,9 @@ async function entriesOf(source: ZipSource, scratch: () => string) {
     const size = statSync(source.path).size;
     let total = Math.max(LAZY_ZIP_TOTAL, 2 * size),
       text = LAZY_ZIP_TEXT;
-    entries = await readZipFile(source.path, { maxEntries: maxImportEntries(), eager: (name) => TEXT_ENTRY.test(name), totalBytes: total, textBytes: text, nestedZipBytes: total });
+    // Attachments are streamed where they are written: up to the upload limit.
+    const lazyEntryBytes = await streamedFileLimit();
+    entries = await readZipFile(source.path, { maxEntries: maxImportEntries(), eager: (name) => TEXT_ENTRY.test(name), totalBytes: total, textBytes: text, nestedZipBytes: total, lazyEntryBytes });
     const names = [...entries.keys()];
     const partZips = names.length > 0 && names.every((n) => /\.zip$/i.test(n));
     // Only part ZIPs may be larger than a ZIP inside an export otherwise.
@@ -150,7 +152,7 @@ async function entriesOf(source: ZipSource, scratch: () => string) {
         if (Buffer.isBuffer(inner) || !inner.zip) continue;
         const path = resolve(scratch(), `part-${++part}.zip`);
         await extractZipEntry(inner.zip, path);
-        const read = await readZipFile(path, { maxEntries: maxImportEntries(), eager: (name) => TEXT_ENTRY.test(name), totalBytes: total, textBytes: text });
+        const read = await readZipFile(path, { maxEntries: maxImportEntries(), eager: (name) => TEXT_ENTRY.test(name), totalBytes: total, textBytes: text, lazyEntryBytes });
         for (const [name, data] of read) {
           total -= sizeOf(data);
           if (TEXT_ENTRY.test(name)) text -= sizeOf(data);

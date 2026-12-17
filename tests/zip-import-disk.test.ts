@@ -243,6 +243,28 @@ test("a name twice in a ZIP: the same content is read once, other content is ref
   rmSync(other.path, { force: true });
 });
 
+test("attachments streamed from disk may be as large as the largest upload, also above 1 GB", async () => {
+  const { streamedFileLimit } = await import("../modules/instance/read-zip");
+  const { saveInstanceSettings, instanceSettings } = await import("../modules/instance/instance-settings");
+  const before = (await instanceSettings()).maxUploadMb;
+  await saveInstanceSettings({ maxUploadMb: 2048 });
+  try {
+    assert.equal(await streamedFileLimit(), 2048 * 1024 * 1024);
+  } finally {
+    await saveInstanceSettings({ maxUploadMb: before });
+  }
+  // Beyond the in-memory limit (10 MB here) only for entries never read at once.
+  const data = randomBytes(11 * 1024 * 1024);
+  const path = write("streamed.zip", oneEntryZip("film.mov", data, { method: 0 }));
+  await assert.rejects(readZipFile(path, lazyOnly), /Größenlimit/);
+  const read = await readZipFile(path, { ...lazyOnly, lazyEntryBytes: 20 * 1024 * 1024 });
+  assert.equal(read.get("film.mov") && !Buffer.isBuffer(read.get("film.mov")) ? (read.get("film.mov") as { size: number }).size : 0, data.length);
+  const text = write("streamed-text.zip", oneEntryZip("film.md", data, { method: 0 }));
+  await assert.rejects(readZipFile(text, { maxEntries: 10, eager: () => true, lazyEntryBytes: 20 * 1024 * 1024 }), /Größenlimit/);
+  rmSync(path, { force: true });
+  rmSync(text, { force: true });
+});
+
 test("a vault ZIP larger than 100 MB imports from disk with flat memory", async () => {
   // Everything on this thread, so the measurement sees it all.
   process.env.FLOWPLAN_WORKERS = "0";
