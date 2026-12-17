@@ -88,6 +88,14 @@ export const templateDraftSchema = z
     fitSize: z.number().optional(),
     // The typeface of a text (#1084), checked by withValidExtras.
     font: z.enum(BOARD_FONTS).optional().catch(undefined),
+    // Topics of mind maps (lib/whiteboard-mindmap.ts): the tree, read again
+    // when the template is placed (placeDrafts).
+    mindMap: z.string().regex(/^[\w-]{1,64}$/).optional().catch(undefined),
+    mindParent: z.string().regex(/^[\w-]{1,64}$/).optional().catch(undefined),
+    mindOrder: finite.optional().catch(undefined),
+    mindSide: z.enum(["left", "right"]).optional().catch(undefined),
+    mindFolded: z.boolean().optional().catch(undefined),
+    mindLayout: z.enum(["both", "right", "down"]).optional().catch(undefined),
   })
   .strip();
 export type TemplateDraft = z.infer<typeof templateDraftSchema>;

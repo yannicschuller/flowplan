@@ -182,13 +182,19 @@ export async function boardText(user: Identity, items: WhiteboardItem[], limit: 
     .map((i) => ({ pageId: i.pageId!, rowId: i.rowId! }));
   const cards = rows.length ? (await whiteboardRowCards(user, rows)) : {};
   // Mind maps as one indented list each, at their central topic (folded
-  // branches included).
+  // branches included), one line per topic: every topic counts against the
+  // limit, and the list stops there.
   const maps = readable.some(isMindTopic) ? mindTrees(readable) : null;
-  const line = async (item: WhiteboardItem): Promise<string | null> => {
+  // Topics of maps cut off at the limit: counted in the total all the same.
+  let hidden = 0;
+  const line = async (item: WhiteboardItem): Promise<string[] | string | null> => {
     if (isMindTopic(item)) {
-      if (!maps?.has(item.id)) return null;
-      const [first, ...rest] = mindMarkdown(readable, item.id).split("\n");
-      return [`- [mind map] ${oneLine(first, 1500)}`, ...rest.slice(0, limit).map((l) => `  ${l.slice(0, 1500)}`)].join("\n");
+      const tree = maps?.get(item.id);
+      if (!tree) return null;
+      const [first, ...rest] = mindMarkdown(readable, item.id, limit).split("\n");
+      const lines = [`- [mind map] ${oneLine(first, 1500)}`, ...rest.map((l) => `  ${l.slice(0, 1500)}`)];
+      hidden += tree.order.length - lines.length;
+      return lines;
     }
     if (item.type === "card") {
       if (!item.pageId || !(await aiMayRead(user, item.pageId, item.rowId))) return null;
@@ -210,24 +216,25 @@ export async function boardText(user: Identity, items: WhiteboardItem[], limit: 
     ].filter(Boolean);
     return `- [${tags.join(", ")}] ${text}`;
   };
+  const lines = (list: (string[] | string | null)[]) => list.flatMap((l) => (l ? l : []));
   const used = new Set<string>();
   const sections: { title: string; lines: string[] }[] = [];
   const order = (list: WhiteboardItem[]) => [...list].sort((a, b) => a.y - b.y || a.x - b.x);
   for (const frame of frames) {
     const members = order(readable.filter((i) => i.type !== "frame" && !used.has(i.id) && inside(i, frame)));
     members.forEach((i) => used.add(i.id));
-    sections.push({ title: oneLine(frame.text || "", 200) || "Frame", lines: (await mapAsync(members, line)).filter((l): l is string => !!l) });
+    sections.push({ title: oneLine(frame.text || "", 200) || "Frame", lines: lines(await mapAsync(members, line)) });
   }
   const loose = order(readable.filter((i) => i.type !== "frame" && !used.has(i.id)));
-  if (loose.length) sections.push({ title: frames.length ? "Outside frames" : "Board", lines: (await mapAsync(loose, line)).filter((l): l is string => !!l) });
-  const total = sections.reduce((s, x) => s + x.lines.length, 0);
+  if (loose.length) sections.push({ title: frames.length ? "Outside frames" : "Board", lines: lines(await mapAsync(loose, line)) });
+  const total = sections.reduce((s, x) => s + x.lines.length, hidden);
   let included = 0;
   const parts: string[] = [];
   for (const section of sections) {
     if (included >= limit) break;
-    const lines = section.lines.slice(0, limit - included);
-    included += lines.length;
-    if (lines.length) parts.push(`## ${section.title}\n${lines.join("\n")}`);
+    const shown = section.lines.slice(0, limit - included);
+    included += shown.length;
+    if (shown.length) parts.push(`## ${section.title}\n${shown.join("\n")}`);
   }
   return { text: parts.join("\n\n"), included, total };
 }

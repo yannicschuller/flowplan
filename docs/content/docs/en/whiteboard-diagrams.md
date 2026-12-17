@@ -23,7 +23,7 @@ Select a sticky note, shape or text and press <kbd>Tab</kbd>: a connected branch
 | <kbd>F2</kbd> | Edit the text; typing replaces it |
 | <kbd>Del</kbd> | Delete the whole branch, with **Undo** |
 
-People who only view the board collapse on their own screen. Branches on loose shapes (above), from templates and from Mermaid stay ordinary shapes without levels.
+People who only view the board collapse on their own screen. Branches on loose shapes (above), from the gallery's templates and from Mermaid stay ordinary shapes without levels. A mind map you save as a template of your own comes back as a mind map, collapsed branches included.
 
 ## Diagrams: shape libraries
 

@@ -54,7 +54,7 @@ import {
 } from "@/lib/whiteboard-groups";
 import { frameMembers, frameSequence, moveFrame } from "@/lib/whiteboard-frames";
 import { searchBoard } from "@/lib/whiteboard-search";
-import { isMindLine, isMindTopic } from "@/lib/whiteboard-mindmap";
+import { isMindLine, isMindTopic, mindBranchIds, mindTrees } from "@/lib/whiteboard-mindmap";
 import { boardTags, hasTag } from "@/lib/whiteboard-tags";
 import { elementLink, linkTarget } from "@/lib/whiteboard-links";
 import { continueList, insertLink, removeHeading, toggleHeading, toggleList, toggleMark, type Edit } from "@/lib/whiteboard-richtext";
@@ -374,6 +374,17 @@ export function useBoardExtras(api: BoardApi) {
     return searchBoard([...allItems, ...boardItemsNow(api.itemsMap).filter((i) => isMindTopic(i) && !shown.has(i.id))], query, ctx);
   }, [searchOpen, allItems, query, ctx, api.itemsMap]);
   const current = matches.length ? matches[Math.min(hit, matches.length - 1)] : undefined;
+  // What a template is saved from: topics in folded branches of mind maps
+  // too, and a chosen topic with its whole branch.
+  const templateSource = (() => {
+    const selection = new Set(api.folding.forCopy(selected).map((i) => i.id));
+    if (!api.templatesOpen || !allItems.some(isMindTopic)) return { items: allItems, selection };
+    const shown = new Set(allItems.map((i) => i.id));
+    const items = [...allItems, ...boardItemsNow(api.itemsMap).filter((i) => isMindTopic(i) && !shown.has(i.id))];
+    for (const tree of mindTrees(items).values())
+      for (const id of [...selection]) if (tree.depth.has(id)) for (const b of mindBranchIds(tree, id)) selection.add(b);
+    return { items, selection };
+  })();
   const lastFlown = useRef("");
   useEffect(() => {
     if (!current || lastFlown.current === `${query}:${current.id}`) return;
@@ -810,8 +821,8 @@ export function useBoardExtras(api: BoardApi) {
           tab={galleryTab}
           pageId={api.pageId}
           editable={editable}
-          items={api.folding.all}
-          selection={new Set(api.folding.forCopy(selected).map((i) => i.id))}
+          items={templateSource.items}
+          selection={templateSource.selection}
           onClose={() => {
             api.setTemplatesOpen(false);
             setGalleryTab("gallery");

@@ -4,6 +4,7 @@
 // the outline of a pressure-sensitive pen stroke.
 import type { Point, ShapeKind, WhiteboardItem } from "./whiteboard-model";
 import { plainText } from "./whiteboard-richtext";
+import { isMindTopic, mindIndent } from "./whiteboard-mindmap";
 import { poolInner } from "./whiteboard-shapes-library";
 import { penPath, penPieces } from "./pen-outline";
 
@@ -437,31 +438,39 @@ export function strokeHit(item: Pick<WhiteboardItem, "x" | "y" | "w" | "h" | "po
 // is pasted as such.
 export const BOARD_CLIPBOARD_TYPE = "application/x-flowplan-whiteboard";
 export type BoardCopy = { token: string; text: string };
-type CopiedItem = Pick<WhiteboardItem, "text"> & Partial<Pick<WhiteboardItem, "id" | "mindMap" | "mindParent" | "mindOrder">>;
+type CopiedItem = Pick<WhiteboardItem, "text"> & Partial<Pick<WhiteboardItem, "id" | "type" | "mindMap" | "mindParent" | "mindOrder">>;
 // Topics of mind maps go as an indented list (two spaces per level among
-// the copied topics), each branch at its first topic's place.
+// the copied topics, up to MIND_TEXT_DEPTH), each branch at its first
+// topic's place. Walked with a stack: branches of any depth.
 export function boardCopyText(items: CopiedItem[]) {
   const line = (item: CopiedItem) => (typeof item.text === "string" ? plainText(item.text).replace(/\s+/g, " ").trim() : "");
-  const topics = new Map(items.filter((i) => i.id && i.mindMap).map((i) => [i.id!, i]));
+  const topics = new Map(items.filter((i) => i.id && isMindTopic(i as Pick<WhiteboardItem, "type" | "mindMap">)).map((i) => [i.id!, i]));
   const children = new Map<string, CopiedItem[]>();
   for (const topic of topics.values())
     if (topic.mindParent && topics.has(topic.mindParent) && topic.mindParent !== topic.id)
       children.set(topic.mindParent, [...(children.get(topic.mindParent) || []), topic]);
   const done = new Set<string>();
-  const branch = (topic: CopiedItem, depth: number): string[] => {
-    if (done.has(topic.id!)) return [];
-    done.add(topic.id!);
-    const text = line(topic);
-    const kids = (children.get(topic.id!) || []).sort((a, b) => (a.mindOrder ?? 0) - (b.mindOrder ?? 0) || (a.id! < b.id! ? -1 : 1));
-    return [...(text ? [`${"  ".repeat(depth)}- ${text}`] : []), ...kids.flatMap((k) => branch(k, depth + 1))];
+  const branch = (top: CopiedItem): string[] => {
+    const out: string[] = [];
+    const stack: [CopiedItem, number][] = [[top, 0]];
+    while (stack.length) {
+      const [topic, depth] = stack.pop()!;
+      if (done.has(topic.id!)) continue;
+      done.add(topic.id!);
+      const text = line(topic);
+      if (text) out.push(`${mindIndent(depth)}- ${text}`);
+      const kids = (children.get(topic.id!) || []).sort((a, b) => (a.mindOrder ?? 0) - (b.mindOrder ?? 0) || (a.id! < b.id! ? -1 : 1));
+      for (let i = kids.length - 1; i >= 0; i--) stack.push([kids[i], depth + 1]);
+    }
+    return out;
   };
   const lines = items.flatMap((item) => {
     if (!item.id || !topics.has(item.id)) return [typeof item.text === "string" ? plainText(item.text).trim() : ""];
     // Only the top of a copied branch starts it.
-    return item.mindParent && topics.has(item.mindParent) ? [] : branch(item, 0);
+    return item.mindParent && topics.has(item.mindParent) ? [] : branch(item);
   });
   // Topics in a cycle (concurrent edits) are not left out.
-  for (const topic of topics.values()) lines.push(...branch(topic, 0));
+  for (const topic of topics.values()) for (const l of branch(topic)) lines.push(l);
   return lines.filter(Boolean).join("\n");
 }
 export function pastesBoardItems(

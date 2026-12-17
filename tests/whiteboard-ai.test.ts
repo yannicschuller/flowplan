@@ -293,6 +293,17 @@ test("mind maps reach the board text as an indented list, folded branches includ
   assert.match(text.text, /Termin klären/);
 });
 
+test("a very deep mind map: the board text stops at the limit and counts every topic", async () => {
+  const topic = (id: string, props: Partial<WhiteboardItem>) => ({ id, type: "shape", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", ...props }) as WhiteboardItem;
+  const chain = [topic("r", { text: "Tief", mindLayout: "right" }), ...Array.from({ length: 26_000 }, (_, i) => topic(`t${i}`, { text: `Ebene ${i + 1}`, mindParent: i ? `t${i - 1}` : "r" }))];
+  const text = await boardText(ben, [...chain, { id: "s", type: "sticky", text: "Danach", x: 0, y: 900, w: 200, h: 200, z: 2 } as WhiteboardItem], 50);
+  assert.equal(text.total, 26_002, "every topic and the note");
+  assert.equal(text.included, 50);
+  assert.equal(text.text.split("\n").length, 51, "the heading and 50 lines");
+  assert.ok(text.text.length < 5_000);
+  assert.match(text.text, /\n {20}- Ebene 49$/, "the indent stops at depth 10");
+});
+
 test("generate: the answer is validated and limited, invalid answers fail", async () => {
   mock.answer = () => JSON.stringify({ nodes: [{ id: "a", text: "Start", type: "start" }, { id: "b", text: "Ende", type: "end" }], edges: [{ from: "a", to: "b" }, { from: "a", to: "zz" }] });
   const chart = await generateStructure(ben, { pageId: retro, prompt: "Ein kurzer Ablauf", kind: "flowchart", locale: "de" });

@@ -1078,11 +1078,16 @@ export function mindOutwardKey(items: readonly WhiteboardItem[], id: string): Mi
   if (tree?.layout === "down") return "ArrowDown";
   return tree?.side.get(id) === "left" ? "ArrowLeft" : "ArrowRight";
 }
-// The map as a Markdown list ("- topic", two spaces per level, the central
-// topic as the first line without a dash), folded topics included; notes
-// left out. Multi-line texts are joined with spaces. Given another topic:
-// its branch, that topic as the first line.
-export function mindMarkdown(items: readonly WhiteboardItem[], rootId: string): string {
+// Maps as text (the AI's board text, copies) indent at most this deep, so a
+// very deep map gives lines of bounded length.
+export const MIND_TEXT_DEPTH = 10;
+export const mindIndent = (depth: number) => "  ".repeat(Math.min(Math.max(depth, 0), MIND_TEXT_DEPTH - 1));
+// The map as a Markdown list ("- topic", two spaces per level up to
+// MIND_TEXT_DEPTH, the central topic as the first line without a dash),
+// folded topics included, at most `maxLines` lines. Multi-line texts are
+// joined with spaces. Given another topic: its branch, that topic as the
+// first line.
+export function mindMarkdown(items: readonly WhiteboardItem[], rootId: string, maxLines = Infinity): string {
   const ix = indexOf(items);
   const tree = ix.treeOf.get(rootId);
   if (!tree) return "";
@@ -1091,10 +1096,14 @@ export function mindMarkdown(items: readonly WhiteboardItem[], rootId: string): 
     return (typeof raw === "string" ? plainText(raw) : "").replace(/\s*\n\s*/g, " ").trim();
   };
   const base = tree.depth.get(rootId)!;
-  return mindBranchIds(tree, rootId)
-    .map((id) => {
-      const d = tree.depth.get(id)! - base;
-      return d === 0 ? text(id) : "  ".repeat(d - 1) + "- " + text(id);
-    })
-    .join("\n");
+  const lines: string[] = [];
+  const stack = [rootId];
+  while (stack.length && lines.length < maxLines) {
+    const id = stack.pop()!;
+    const d = tree.depth.get(id)! - base;
+    lines.push(d === 0 ? text(id) : mindIndent(d - 1) + "- " + text(id));
+    const kids = tree.children.get(id)!;
+    for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
+  }
+  return lines.join("\n");
 }

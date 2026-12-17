@@ -23,7 +23,7 @@ Einen Zettel, eine Form oder einen Text auswählen und <kbd>Tab</kbd> drücken: 
 | <kbd>F2</kbd> | Text bearbeiten; Tippen ersetzt ihn |
 | <kbd>Entf</kbd> | Den ganzen Ast löschen, mit **Rückgängig** |
 
-Wer das Board nur ansieht, klappt auf dem eigenen Bildschirm ein. Zweige an freien Formen (oben), aus Vorlagen und aus Mermaid bleiben normale Formen ohne Ebenen.
+Wer das Board nur ansieht, klappt auf dem eigenen Bildschirm ein. Zweige an freien Formen (oben), aus den Vorlagen der Galerie und aus Mermaid bleiben normale Formen ohne Ebenen. Eine Mindmap, die du als eigene Vorlage speicherst, kommt wieder als Mindmap zurück, eingeklappte Äste eingeschlossen.
 
 ## Diagramme: Formenbibliotheken
 

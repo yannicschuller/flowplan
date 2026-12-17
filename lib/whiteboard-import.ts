@@ -7,6 +7,7 @@
 import type { ShapeKind, WhiteboardItem } from "./whiteboard-model";
 import { remapLink } from "./whiteboard-diagram-model";
 import { anchorFromFractions } from "./whiteboard-connect";
+import { isMindTopic, mindRemapCopies } from "./whiteboard-mindmap";
 
 export type BoardDraft = Omit<WhiteboardItem, "z"> & { z?: number };
 export type ImportedImage = { id: string; mime: string; data: Uint8Array };
@@ -862,7 +863,7 @@ export function placeDrafts(
   const ids = new Map(drafts.map((d) => [d.id, options.newId()]));
   let top = Math.max(0, options.topZ || 0),
     bottom = Math.min(0, options.bottomZ || 0);
-  return drafts.map((d) => {
+  const placed = drafts.map((d) => {
     let item: WhiteboardItem = {
       ...d,
       id: ids.get(d.id)!,
@@ -888,6 +889,8 @@ export function placeDrafts(
     if (options.image) [item] = resolveImages([item], options.image) as WhiteboardItem[];
     return item as WhiteboardItem & { id: string };
   });
+  // Topics of mind maps point to their map and parent by the new ids.
+  return placed.some(isMindTopic) ? (mindRemapCopies(placed, ids) as (WhiteboardItem & { id: string })[]) : placed;
 }
 
 // Image items with "import:<id>" get their stored address; without one they

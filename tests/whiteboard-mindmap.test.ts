@@ -625,6 +625,15 @@ test("mindMarkdown: the whole map, folded topics included, one line per topic", 
   assert.equal(mindMarkdown(items, "nope"), "");
 });
 
+test("mindMarkdown on a very deep map: stops at the line limit, the indent stops at depth 10", () => {
+  const chain = [topic("r", undefined, { mindLayout: "right" }), ...Array.from({ length: 26_000 }, (_, i) => topic(`t${i}`, i ? `t${i - 1}` : "r"))];
+  const lines = mindMarkdown(chain, "r", 30).split("\n");
+  assert.equal(lines.length, 30);
+  assert.equal(lines[10], "                  - t9", "depth 10: nine steps of indent");
+  assert.equal(lines[29], "                  - t28", "deeper topics stay at that indent");
+  assert.ok(mindMarkdown(chain, "r").length < 26_001 * 30, "the whole map without a limit stays linear");
+});
+
 test("changing level changes the look: main branches bold with a colour of their own, deeper topics take their branch's", () => {
   const styled = (id: string, parent: string | undefined, depth: number, colors: { fill: string; stroke: string }, extra: Partial<WhiteboardItem> = {}) =>
     topic(id, parent, { fontSize: depth === 1 ? 16 : 14, ...(depth === 1 ? { bold: true } : {}), ...colors, ...extra });
