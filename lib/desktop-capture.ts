@@ -345,6 +345,9 @@ export const previewSchema = z.object({
   // The device's clock (true: 24 hours), for a person whose "Uhrzeit" is
   // automatic (#1134): the reminder chip shows it.
   hours24: z.boolean().optional(),
+  // The computer's time zone (IANA): "in 2 Stunden" (#1266) is that long
+  // from now there; without it those words stay text in the preview.
+  timeZone: z.string().max(100).optional(),
 });
 
 // The clock the reminder chip shows (#1134): the person's setting; on
@@ -365,6 +368,7 @@ export async function capturePreview(user: Identity, raw: unknown, acceptLanguag
   const context = {
     today: input.today,
     locale: input.locale,
+    zone: input.timeZone && validZone(input.timeZone) ? input.timeZone : undefined,
     literal: input.literal,
     headings,
     // ">Title": the relations with the records the text may mean (#821).
@@ -533,7 +537,8 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     const relations = input.parse ? await relationProperties(user, page, text) : [];
     // A page or the journal's day (rolled above): "#word" names a heading (#1122).
     const headings = input.parse && page.kind !== "database" ? await pageHeadingTitles(page.id) : undefined;
-    const shorthand = { today: input.today, locale: input.locale, literal: input.literal, properties: [...properties, ...relations], members: await members(page.workspace_id), task, headings };
+    // "in 2 Stunden" (#1266): from now in the capturing computer's zone.
+    const shorthand = { today: input.today, locale: input.locale, zone: input.timeZone && validZone(input.timeZone) ? input.timeZone : undefined, literal: input.literal, properties: [...properties, ...relations], members: await members(page.workspace_id), task, headings };
     // A task's reminder (#1116): "!", "!30m" … as in My tasks; a note keeps
     // its text – into a database a record is the task either way (#1136).
     const reminder = (task || page.kind === "database") && input.parse ? reminderIn(text, input.literal) : null;

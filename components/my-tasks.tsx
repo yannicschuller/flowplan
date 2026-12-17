@@ -351,6 +351,8 @@ const taskKey = (task: Task) => `${task.pageId}:${task.rowId}:${task.index}`;
 const recordKey = (r: TaskRecord) => `record:${r.pageId}:${r.rowId}`;
 // The device's today, for "morgen", "Freitag" … in a new task and the date ranges.
 const today = () => localToday();
+// This device's zone: "in 2 Stunden" (#1266) counts from now there, as task.add reads it.
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 // Someone is typing: ⌘Z / Ctrl+Z belongs to the field or the editor. A
 // box just ticked keeps the focus – that is no typing.
 const NOT_TYPED = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
@@ -916,7 +918,7 @@ export function MyTasks({
   };
   // #973: the reminder the text asks for, shown as a chip before saving.
   const draftReminder = useMemo(() => {
-    const found = quickReminder(draft, { today: today(), locale });
+    const found = quickReminder(draft, { today: today(), locale, zone: deviceZone() });
     if (!found) return "";
     const at = reminderLocalDate(found.wall, 0);
     if (!at) return "";
@@ -928,7 +930,7 @@ export function MyTasks({
   // "Morgen, Fr. 11. Dez.".
   const draftDate = useMemo(() => {
     const now = today();
-    const found = draftDue(draft, { today: now, locale });
+    const found = draftDue(draft, { today: now, locale, zone: deviceZone() });
     if (!found) return "";
     const days = Math.round((Date.parse(`${found.date}T00:00:00Z`) - Date.parse(`${now}T00:00:00Z`)) / 864e5);
     const date = new Date(`${found.date}T00:00:00Z`).toLocaleDateString(tag, {
