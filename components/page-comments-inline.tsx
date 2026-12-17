@@ -44,7 +44,12 @@ export function PageCommentsInline({
   const bodyId = useId();
   const section = useRef<HTMLElement>(null);
   const openCount = comments.filter((c) => !c.row_id && !c.resolved).length;
-  const [expanded, setExpanded] = useState(() => pageCommentsStartOpen(openCount, revealed));
+  // Open or closed by the count until the person (or a reveal) decides: the
+  // comments can arrive after the first render (a cached copy of the page
+  // first, then the server's), and the count of the first render must not
+  // stick.
+  const [chosen, setExpanded] = useState<boolean | null>(null);
+  const expanded = chosen ?? pageCommentsStartOpen(openCount, revealed);
   const seen = useRef(revealed ? -1 : reveal);
   useEffect(() => {
     if (reveal === seen.current) return;
