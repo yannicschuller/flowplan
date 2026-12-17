@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { CheckCircle, CloudArrowDown, ShieldCheck, SpinnerGap, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { formatDateTime } from "@/lib/clock";
 import type { RestoreProgress, RestoreResult } from "@/lib/setup-restore";
 import { useT } from "./i18n";
 import { PasswordInput } from "./password-input";
@@ -141,7 +142,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
           {result.restart ? t("Sicherung geprüft – fast fertig.", "Backup checked – almost done.") : t("Wiederhergestellt.", "Restored.")}
         </p>
         <p>
-          {result.createdAt ? `${t("Stand vom", "State of")} ${new Date(result.createdAt).toLocaleString(LOCALE_TAG)}: ` : ""}
+          {result.createdAt ? `${t("Stand vom", "State of")} ${formatDateTime(new Date(result.createdAt), LOCALE_TAG)}: ` : ""}
           {t(
             `${result.users} Konten, ${result.workspaces} Arbeitsbereiche, ${result.pages} Seiten, ${result.files} Dateien.`,
             `${result.users} accounts, ${result.workspaces} workspaces, ${result.pages} pages, ${result.files} files.`,

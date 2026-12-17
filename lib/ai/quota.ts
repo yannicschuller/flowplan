@@ -53,6 +53,8 @@ import type { Identity } from "../types";
 import { Temporal, validZone } from "../date-values";
 import { contentLocale, ct } from "../content-locale";
 import { localeTag } from "../i18n";
+import { languageHours, withClock, type ClockHours } from "../clock-pref";
+import { userClockHours } from "../user-clock";
 import { costOf } from "../ai-statistics";
 import { instanceAiSettings, type AiPrice } from "./settings";
 import { allGroupKeys, groupChoices, personGroupKeys, validGroupKey } from "../person-groups";
@@ -368,22 +370,31 @@ export class AiQuotaError extends HttpError {
     super(429, message);
   }
 }
-export function quotaMessage(state: Pick<QuotaPeriodState, "level" | "period" | "used" | "limit" | "resetAt">, settings: Pick<QuotaSettings, "timeZone">, alternatives: { own: boolean; device: boolean }) {
-  const [de, en] = HEADS[`${state.level}.${state.period}.${state.used >= state.limit ? "used" : "cross"}`];
-  let when = new Date(state.resetAt).toISOString();
+// "Available again from …" in the requesting person's language and clock
+// (#1276: `hours`, lib/user-clock.ts userClockHours; null – the language's).
+function resetText(resetAt: number, settings: Pick<QuotaSettings, "timeZone">, hours: ClockHours) {
   try {
-    when = new Intl.DateTimeFormat(localeTag(contentLocale()), { dateStyle: "medium", timeStyle: "short", timeZone: settings.timeZone }).format(state.resetAt);
-  } catch {}
+    // The day as dateStyle "medium" writes it; the time apart (timeStyle
+    // reads "01:00 pm" in British English with 12 hours; withClock makes
+    // the hours numeric there).
+    const tag = localeTag(contentLocale());
+    const day = new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeZone: settings.timeZone }).format(resetAt);
+    const time = new Intl.DateTimeFormat(tag, withClock({ hour: "2-digit", minute: "2-digit", timeZone: settings.timeZone }, hours ?? languageHours(tag))).format(resetAt);
+    return `${day}, ${time}`;
+  } catch {
+    return new Date(resetAt).toISOString();
+  }
+}
+export function quotaMessage(state: Pick<QuotaPeriodState, "level" | "period" | "used" | "limit" | "resetAt">, settings: Pick<QuotaSettings, "timeZone">, alternatives: { own: boolean; device: boolean }, hours: ClockHours = null) {
+  const [de, en] = HEADS[`${state.level}.${state.period}.${state.used >= state.limit ? "used" : "cross"}`];
+  const when = resetText(state.resetAt, settings, hours);
   const alt = alternatives.own && alternatives.device ? ALTERNATIVES.both : alternatives.own ? ALTERNATIVES.own : alternatives.device ? ALTERNATIVES.device : null;
   return [ct(de, en), ct(`Es gilt wieder ab ${when}.`, `It is available again from ${when}.`), alt ? ct(alt[0], alt[1]) : ""].filter(Boolean).join(" ");
 }
 
 // The continuation's limit is used up too: AI is off until `resetAt`.
-export function afterQuotaMessage(period: QuotaPeriod, model: string, resetAt: number, settings: Pick<QuotaSettings, "timeZone">, alternatives: { own: boolean; device: boolean }) {
-  let when = new Date(resetAt).toISOString();
-  try {
-    when = new Intl.DateTimeFormat(localeTag(contentLocale()), { dateStyle: "medium", timeStyle: "short", timeZone: settings.timeZone }).format(resetAt);
-  } catch {}
+export function afterQuotaMessage(period: QuotaPeriod, model: string, resetAt: number, settings: Pick<QuotaSettings, "timeZone">, alternatives: { own: boolean; device: boolean }, hours: ClockHours = null) {
+  const when = resetText(resetAt, settings, hours);
   const head =
     period === "day"
       ? ct(`Dein KI-Kontingent und die Fortsetzung mit ${model} sind für heute aufgebraucht.`, `Your AI quota and the continuation with ${model} are used up for today.`)
@@ -454,14 +465,14 @@ export async function requireQuota(
       if (spent) {
         // AI is back when either the quota or the continuation resets.
         const resetAt = Math.min(spent.resetAt, personRefusal.resetAt);
-        throw new AiQuotaError(afterQuotaMessage(spent.period, after, resetAt, settings, { own: ai.userProviders, device: ai.device }), { level: "person", period: spent.period, resetAt });
+        throw new AiQuotaError(afterQuotaMessage(spent.period, after, resetAt, settings, { own: ai.userProviders, device: ai.device }, await userClockHours(user.id, contentLocale())), { level: "person", period: spent.period, resetAt });
       }
     }
     if (!refused) return { release: reserve([...(checkInstance ? ["instance"] : []), ...(limited ? [afterKey] : [])], afterEstimate), model: after };
   }
   if (refused) {
     const own = ai.userProviders;
-    throw new AiQuotaError(quotaMessage(refused, settings, { own, device: ai.device }), { level: refused.level, period: refused.period, resetAt: refused.resetAt });
+    throw new AiQuotaError(quotaMessage(refused, settings, { own, device: ai.device }, await userClockHours(user.id, contentLocale())), { level: refused.level, period: refused.period, resetAt: refused.resetAt });
   }
   return { release: reserve(keys, estimate), model: null };
 }

@@ -94,6 +94,9 @@ export async function register() {
     await startPageReminderWorker(() => void dispatchPush());
     const { startAutomationWorker } = await import("./lib/automations");
     startAutomationWorker(() => void dispatchPush());
+    // SLA tracking (#1264): records crossing "at risk" or "missed", every minute.
+    const { startSlaWorker } = await import("./lib/sla-server");
+    startSlaWorker(() => void dispatchPush());
     // Workflows (#168): the queue of steps, the event dispatcher, schedules.
     const { startWorkflowWorker } = await import("./lib/workflows/queue");
     startWorkflowWorker();

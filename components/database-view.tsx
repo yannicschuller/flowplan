@@ -1,4 +1,5 @@
 "use client";
+import { SlaChip } from "./sla-chip";
 import { clockOptions } from "@/lib/clock";
 import { postUpload } from "@/lib/upload-progress";
 import { takeDropped, type Dropped } from "@/lib/dropped-files";
@@ -27,12 +28,13 @@ import { recordsClipboard, type ClipboardContext } from "@/lib/database-clipboar
 import { suggestedPrefix } from "@/lib/ticket-ids";
 import { NextTicketNumber, TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { importTicketNumbers } from "@/lib/import-mapping";
-import { addSummaries, emptySummary, fileKeys, importKey, updateCells, type MatchAnswer } from "@/lib/import-keys";
-import type { MappedImport, MatchPreview } from "./import-mapping";
+import { addSummaries, emptySummary, fileKeys, importKey, isRelationMatchField, updateCells, type MatchAnswer, type RelationMatchAnswer } from "@/lib/import-keys";
+import type { MappedImport, MatchPreview, RelationPreview } from "./import-mapping";
 import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
+import { useClockVersion } from "@/lib/use-clock";
 import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
 import { RowAccess, rowAccessSummary } from "./row-access";
@@ -463,6 +465,7 @@ const fieldNames: Record<FieldType, [string, string]> = {
   time: ["Zeiterfassung", "Time tracking"],
   sprint: ["Sprint", "Sprint"],
   aliases: ["Aliasse (andere Namen)", "Aliases (other names)"],
+  sla: ["SLA (Ampel)", "SLA (traffic light)"],
 };
 type RowMove = {
   viewId: string;
@@ -592,6 +595,9 @@ function CompactHead({ title, children }: { title?: ReactNode; children: ReactNo
 // Every view sets the record it sits in for its filter controls (#649); a
 // view nested in another starts without one.
 export default function DatabaseView(props: DatabaseViewProps) {
+  // Times of date properties without their own format follow the clock
+  // (#1276): the setting, the app's device clock.
+  useClockVersion();
   return (
     <ThisRecordContext.Provider value={props.data.thisRecord ?? null}>
       <DatabaseViewBody {...props} />
@@ -2219,6 +2225,13 @@ function DatabaseViewBody({
     const importFields = all.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name));
     const mapped = await mapInSlices(result.rows, csvImporter(importFields, all, csvContext()), 2000, signal);
     if (!mapped) return;
+    // Relations matched by another property (#1268): their cells go as the
+    // file has them; the server finds the records (rows.import).
+    const relationMatch = result.relationMatch;
+    for (const fieldId of Object.keys(relationMatch ?? {})) {
+      const field = importFields.find((f) => f.id === fieldId);
+      if (field) mapped.forEach((cells, i) => (cells[fieldId] = result.rows[i][field.name] ?? ""));
+    }
     const match = result.match;
     const keyProperty = match ? all.find((f) => f.id === match.fieldId) : undefined;
     if (match && (!keyProperty || result.ticket)) throw new Error(t("Die Schlüsselspalte passt nicht.", "The key column does not fit."));
@@ -2263,6 +2276,7 @@ function DatabaseViewBody({
             timeZone,
             ...(ticket ? { ticketFloor: ticket.floor } : {}),
             ...(match ? { match: { fieldId: match.fieldId, addMissing: match.addMissing } } : {}),
+            ...(relationMatch ? { relationMatch } : {}),
           },
           (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }),
         )) as BatchAnswer,
@@ -2335,6 +2349,20 @@ function DatabaseViewBody({
     const answer = (await mutate({ pageId: page.id, action: "rows.import.match", fieldId, keys: unique }, { refresh: false })) as MatchAnswer;
     return { keys, answer };
   };
+  // Relations matched by another property (#1268): the properties of the
+  // related database the person may read that can identify a record, and
+  // what a column's values would link.
+  const relationProperties = (field: Field) => {
+    const schema = field.relationPage === page.id ? fields : field.relationPage ? data.relatedSchemas?.[field.relationPage] : undefined;
+    const title = schema?.[0];
+    return { title, properties: (schema ?? []).filter((f) => f !== title && isRelationMatchField(f)) };
+  };
+  const relationTitlesMiss = (field: Field, values: string[]) => {
+    const read = csvImporter([field], fields, csvContext());
+    return values.some((v) => !!v.trim() && !(read({ [field.name]: v })[field.id] as unknown[]).length);
+  };
+  const previewRelations: RelationPreview = async (fieldId, propertyId, values) =>
+    (await mutate({ pageId: page.id, action: "rows.import.relations", fieldId, propertyId, values }, { refresh: false })) as RelationMatchAnswer;
   const copiedMessage = (count: number) =>
     count === 1 ? t("1 Eintrag kopiert", "1 record copied") : t(`${count} Einträge kopiert`, `${count} records copied`);
   async function copySelection() {
@@ -3505,6 +3533,8 @@ function DatabaseViewBody({
       const sprint = data.database.settings?.sprints?.find((s) => s.id === v);
       return sprint ? <span className={`sprint-chip sprint-${sprint.state}`}>{sprint.name}</span> : null;
     }
+    // SLA tracking (#1264): the traffic light with the time left.
+    if (f.type === "sla") return <SlaChip value={v} info={r.sla} sla={data.database.settings?.sla} compact={place === "button"} />;
     if (f.type === "time") {
       const spent = typeof v === "number" ? v : 0;
       const estimate = f.estimateField ? Number(r.cells[f.estimateField]) : NaN;
@@ -6650,6 +6680,9 @@ function DatabaseViewBody({
             fields={fields}
             canCreate={editable && allowFieldChanges}
             previewMatch={editable && (data.rowsPaged || data.rows.length > 0) ? previewMatch : undefined}
+            relationProperties={relationProperties}
+            previewRelations={previewRelations}
+            relationTitlesMiss={relationTitlesMiss}
             onClose={() => setImporting(null)}
             onError={onError}
             onImport={async (mapped, progress, signal) => {
@@ -7772,7 +7805,8 @@ function DatabaseViewBody({
               }
             >
               {/* A type of a hidden block (time tracking, #836) only for the field that has it. */}
-              {Object.entries(fieldNames).filter(([k]) => k === fieldDraft.type || moduleShownIn(hiddenModules, FIELD_MODULE[k])).map(([k, n]) => (
+              {/* The SLA property comes with SLA tracking (… → SLA), never chosen here (#1264). */}
+              {Object.entries(fieldNames).filter(([k]) => k === fieldDraft.type || (k !== "sla" && moduleShownIn(hiddenModules, FIELD_MODULE[k]))).map(([k, n]) => (
                 <option
                   key={k}
                   value={k}
@@ -8101,15 +8135,16 @@ function DatabaseViewBody({
                 {t("Zeitformat", "Time format")}
                 <Select
                   aria-label={t("Zeitformat", "Time format")}
-                  value={fieldDraft.timeFormat || "24"}
+                  value={fieldDraft.timeFormat || ""}
                   onChange={(e) =>
                     setFieldDraft((f) => ({
                       ...f,
-                      timeFormat: e.target.value as "24" | "12",
+                      // "" – automatic (#1276): the reader's clock.
+                      timeFormat: (e.target.value || undefined) as "24" | "12" | undefined,
                     }))
                   }
                 >
-                  {Object.entries(timeFormats).map(([key, label]) => (
+                  {timeFormats.map(([key, label]) => (
                     <option key={key} value={key}>
                       {t(label)}
                     </option>

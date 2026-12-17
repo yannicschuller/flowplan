@@ -39,7 +39,7 @@ import { ct } from "./content-locale";
 import { cleanHtml, escaped, htmlJson, htmlState } from "./document-server";
 import { rewriteDocument, rewriteSchema } from "./document-rewrite";
 import { readableDatabase, readOnlyFieldIds, visibleFields } from "./field-access";
-import { writableDueField } from "./database-settings-schema";
+import { rangeEndOf, writableDueField } from "./database-settings-schema";
 import { enforceQuota } from "./instance-ops";
 import { localToInstant, validDateValue, validZone } from "./date-values";
 import { ALL_DAY_OFFSETS, TIMED_OFFSETS, reminderOffsets, reminderTarget } from "./date-reminder-options";
@@ -101,13 +101,7 @@ export async function captureProperties(user: Identity, page: Page): Promise<Cap
 // property (#834): the default view first, then calendar views, then the
 // others in their order – only one the person may write.
 export function endFieldOf(views: View[], startId: string, writable: { id: string; type: string }[]) {
-  const rank = (v: View) => (v.default ? 0 : v.type === "calendar" ? 1 : 2);
-  return views
-    .filter((v) => (v.type === "calendar" || v.type === "timeline") && v.dateField === startId && v.endDateField && v.endDateField !== startId)
-    .map((v, index) => ({ v, index }))
-    .sort((a, b) => rank(a.v) - rank(b.v) || a.index - b.index)
-    .map(({ v }) => v.endDateField!)
-    .find((id) => writable.some((f) => f.id === id && f.type === "date"));
+  return rangeEndOf(views, startId, writable)?.id;
 }
 // The start date property of a range whose end is `endId` (#866): when the
 // due date is the end of a calendar or timeline view's range, a captured

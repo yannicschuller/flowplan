@@ -1,0 +1,182 @@
+/* SLA tracking for tickets (#1264, components/sla-chip.tsx,
+   components/database-sla.tsx): the traffic light of a record – a chip with
+   an icon in the state's colour and the time left – and the settings
+   dialog. Colours from the theme tokens (--ok, --warn, --danger, --muted),
+   so light and dark follow; the state's name is always in the label or the
+   chip's text, never only its colour. */
+.sla-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sla-chip .sla-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+.sla-chip .sla-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sla-chip .sla-target {
+  color: var(--muted);
+}
+.sla-chip.sla-compact {
+  font-size: var(--text-xs-plus);
+}
+.sla-ok .sla-icon {
+  color: var(--ok);
+}
+.sla-risk {
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--border));
+  background: color-mix(in srgb, var(--warn) 12%, var(--bg));
+}
+.sla-risk .sla-icon {
+  color: var(--warn);
+}
+.sla-missed {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.sla-missed .sla-icon,
+.sla-missed .sla-target {
+  color: var(--danger);
+}
+.sla-paused {
+  color: var(--secondary);
+  background: var(--hover);
+}
+.sla-paused .sla-icon {
+  color: var(--muted);
+}
+.sla-met .sla-icon {
+  color: var(--ok);
+}
+.sla-met {
+  color: var(--secondary);
+}
+
+/* The settings dialog. */
+.sla-switch {
+  font-weight: 600;
+}
+.sla-caption {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.sla-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Each weekday a toggle of its own, large enough for a finger. */
+.sla-day {
+  position: relative;
+  display: inline-flex;
+}
+.sla-day input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.sla-day span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--secondary);
+  font-weight: 600;
+}
+.sla-day input:checked + span {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--accent-strong);
+}
+.sla-day input:focus-visible + span {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+.sla-settings .automation-row label {
+  display: grid;
+  gap: 4px;
+}
+.sla-settings input[type="time"],
+.sla-settings input[type="date"],
+.sla-settings input[type="number"],
+.sla-duration {
+  min-height: 40px;
+}
+.sla-holiday-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.sla-holiday-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.sla-holiday-list .icon-button,
+.sla-target-row .icon-button {
+  min-width: 40px;
+  min-height: 40px;
+}
+.sla-targets {
+  display: grid;
+  gap: 6px;
+}
+.sla-target-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 6px;
+}
+.sla-target-row > * {
+  min-width: 0;
+}
+.sla-target-row input,
+.sla-target-row select {
+  width: 100%;
+}
+.sla-target-head {
+  color: var(--muted);
+  font-size: var(--text-xs-plus);
+  font-weight: 600;
+}
+/* Phones: the value on a line of its own, the two targets beside each other. */
+@media (max-width: 560px) {
+  .sla-target-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+  }
+  .sla-target-row > :first-child {
+    grid-column: 1 / -1;
+  }
+  .sla-target-head > :first-child:empty {
+    display: none;
+  }
+}

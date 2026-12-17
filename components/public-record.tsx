@@ -6,7 +6,8 @@
 import { coloredChoices } from "./option-chips";
 import { LinkFileIcon } from "./link-cell";
 import { linkIconHref, showsLinkIcon } from "@/lib/cell-links";
-import { requestLocale, serverT } from "@/lib/i18n-server";
+import { requestClockHours, requestLocale, serverT } from "@/lib/i18n-server";
+import type { ClockHours } from "@/lib/clock-pref";
 import { localeTag } from "@/lib/i18n";
 import { imageFileId } from "@/lib/page-appearance";
 import { isPlainView, splitViewSource } from "@/lib/image-view";
@@ -48,6 +49,8 @@ const empty = (value: unknown) =>
 // which lives in the request's async context.
 export async function renderPublicRecord(scope: RecordScope) {
   const t = await serverT();
+  // Times of date properties without their own format (#1276).
+  const hours = await requestClockHours(await requestLocale());
   const { token, page, row } = scope;
   // Images only through this share, and only the record's own.
   const shareImage = async (value: string | undefined) => {
@@ -120,7 +123,7 @@ export async function renderPublicRecord(scope: RecordScope) {
             ) : f.type === "checkbox" ? (
               t("Ja", "Yes")
             ) : (
-              propertyValue(f, values[f.id], scope.fields)
+              propertyValue(f, values[f.id], scope.fields, hours)
             )}
           </dd>
         </div>
@@ -232,7 +235,7 @@ export async function renderPublicRecord(scope: RecordScope) {
     </main>
   );
 }
-function propertyValue(f: Field, value: unknown, fields: Field[]) {
+function propertyValue(f: Field, value: unknown, fields: Field[], hours?: ClockHours) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
   // "Als Symbol" (#1079): a web address as an icon (a formula's other
@@ -242,7 +245,7 @@ function propertyValue(f: Field, value: unknown, fields: Field[]) {
     if (href) return <LinkFileIcon href={href} text={typeof value === "string" ? value : href} />;
     if (f.type === "formula") return "";
   }
-  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC");
+  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC", hours);
   if (typeof value !== "string" || !value.trim()) return "";
   return <InlineText value={value} links oneLine={false} />;
 }

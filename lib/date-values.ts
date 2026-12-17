@@ -108,6 +108,11 @@ export function fieldValue(value: unknown, zone: string) {
   const local = localValue(value, zone);
   return isTimed(local) ? local.replace(/(T\d{2}:\d{2}):00(?:\.0+)?$/, "$1") : local;
 }
+// `style.time`: "12" for "2:30 PM", else "14:30". A date property's own
+// format or the reader's clock is resolved by the caller (lib/field-format.ts
+// formatFieldDate, lib/clock-date.ts propertyClock): this module stays free
+// of the clock's modules – importing them regrouped the browser's shared
+// chunks and put the Temporal polyfill into the sign-in page's (#1163).
 export function formatDateValue(
   value: unknown,
   zone = browserZone(),

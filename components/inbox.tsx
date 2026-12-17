@@ -4,7 +4,7 @@
 // similar ones collapsed, the action that fits as a button, read/unread and
 // remove on hover (one ⋯ menu by touch), and older ones page by page.
 import { formatDateTime } from "@/lib/clock";
-import { formatDateValueHere } from "@/lib/clock-date";
+import { formatDateValueHere, meetingWhenHere } from "@/lib/clock-date";
 import { useClockVersion } from "@/lib/use-clock";
 import { Fragment, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -129,7 +129,7 @@ export function Inbox(props: InboxProps) {
   // A date reminder's date follows the clock (#1157).
   const clockVersion = useClockVersion();
   const items: Item[] = useMemo(
-    () => all.map((n) => ({ n, line: notificationLine(n, t, props.members, serverMessage, formatDateValueHere), unread: !n.read_at, date: parseTime(n.created_at) })),
+    () => all.map((n) => ({ n, line: notificationLine(n, t, props.members, serverMessage, formatDateValueHere, meetingWhenHere), unread: !n.read_at, date: parseTime(n.created_at) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- clockVersion: re-render when the clock changes
     [all, t, props.members, clockVersion],
   );

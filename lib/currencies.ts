@@ -1,0 +1,55 @@
+// The currencies of number properties (key -> [German name, ISO code]) and
+// the number formats built from them.
+// A module of its own so that lib/i18n-labels.ts (in every page's shared
+// code) does not load lib/field-format.ts with its date and clock imports.
+export const currencies = {
+  eur: ["Euro", "EUR"],
+  usd: ["US-Dollar", "USD"],
+  gbp: ["Britisches Pfund", "GBP"],
+  chf: ["Schweizer Franken", "CHF"],
+  jpy: ["Japanischer Yen", "JPY"],
+  cny: ["Chinesischer Yuan", "CNY"],
+  cad: ["Kanadischer Dollar", "CAD"],
+  aud: ["Australischer Dollar", "AUD"],
+  nzd: ["Neuseeland-Dollar", "NZD"],
+  hkd: ["Hongkong-Dollar", "HKD"],
+  sgd: ["Singapur-Dollar", "SGD"],
+  sek: ["Schwedische Krone", "SEK"],
+  nok: ["Norwegische Krone", "NOK"],
+  dkk: ["Dänische Krone", "DKK"],
+  pln: ["Polnischer Złoty", "PLN"],
+  czk: ["Tschechische Krone", "CZK"],
+  huf: ["Ungarischer Forint", "HUF"],
+  ron: ["Rumänischer Leu", "RON"],
+  try: ["Türkische Lira", "TRY"],
+  rub: ["Russischer Rubel", "RUB"],
+  inr: ["Indische Rupie", "INR"],
+  idr: ["Indonesische Rupiah", "IDR"],
+  krw: ["Südkoreanischer Won", "KRW"],
+  twd: ["Neuer Taiwan-Dollar", "TWD"],
+  thb: ["Thailändischer Baht", "THB"],
+  php: ["Philippinischer Peso", "PHP"],
+  myr: ["Malaysischer Ringgit", "MYR"],
+  brl: ["Brasilianischer Real", "BRL"],
+  mxn: ["Mexikanischer Peso", "MXN"],
+  ars: ["Argentinischer Peso", "ARS"],
+  clp: ["Chilenischer Peso", "CLP"],
+  cop: ["Kolumbianischer Peso", "COP"],
+  uyu: ["Uruguayischer Peso", "UYU"],
+  zar: ["Südafrikanischer Rand", "ZAR"],
+  ils: ["Israelischer Schekel", "ILS"],
+  aed: ["VAE-Dirham", "AED"],
+  sar: ["Saudi-Riyal", "SAR"],
+} as const;
+export const numberFormats: Record<string, string> = {
+  "": "Zahl",
+  plain: "Zahl ohne Tausendertrennzeichen",
+  decimal2: "Zahl mit 2 Nachkommastellen",
+  percent: "Prozent",
+  ...Object.fromEntries(
+    Object.entries(currencies).map(([key, [name, code]]) => [
+      key,
+      `${name} (${code})`,
+    ]),
+  ),
+};

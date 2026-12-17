@@ -26,9 +26,10 @@ import { queueIssuePush } from "./issue-sync-queue";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { reportTaskFailure, runTaskActions } from "./automation-task";
+import { slaRowChanged, slaRowCreated } from "./sla-server";
 
 type Cells = Record<string, unknown>;
-type Event = "created" | "form" | "updated" | "overdue";
+type Event = "created" | "form" | "updated" | "overdue" | "sla";
 
 const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
 const text = (v: unknown) => (typeof v === "boolean" ? String(v) : cellText(v));
@@ -153,6 +154,9 @@ export async function rowChanged(user: Identity | null | "system", page: Page, r
   const actor = user === "system" ? null : user;
   const next = await spawnNextRecord(actor, page.id, rowId, props, settings, before, after);
   if (next) await rowCreatedRules(actor, page, next);
+  // SLA tracking (#1264, lib/sla-server.ts): after the rules, so a status
+  // they set counts too.
+  await slaRowChanged(page, rowId, before);
   // The issue sync (lib/issue-sync.ts) pushes the change.
   await queueIssuePush(page.id, rowId);
 }
@@ -160,6 +164,8 @@ export async function rowCreated(user: Identity | null, page: Page, rowId: strin
   await recordWorkflowEvents({ page, rowId, actor: user, event: viaForm ? "form" : "created" });
   await runAutomations({ page, rowId, actor: user, event: viaForm ? "form" : "created" });
   await runInlineWorkflows({ page, rowId, actor: user, event: viaForm ? "form" : "created" });
+  // SLA tracking (#1264): the record's clock starts.
+  await slaRowCreated(page, rowId);
   await queueIssuePush(page.id, rowId);
 }
 
@@ -168,6 +174,7 @@ async function rowCreatedRules(actor: Identity | null, page: Page, rowId: string
   await recordWorkflowEvents({ page, rowId, actor, event: "created" });
   await runAutomations({ page, rowId, actor, event: "created" });
   await runInlineWorkflows({ page, rowId, actor, event: "created" });
+  await slaRowCreated(page, rowId);
 }
 
 /* ---------- Overdue ---------- */
@@ -240,6 +247,7 @@ export async function processScheduledAutomations(now = Date.now()) {
       const counter = { n: created, ids: [] as string[] };
       for (const rid of await runScheduledRule(a, page, who, slot, counter)) {
         await runAutomations({ page, rowId: rid, actor: who, event: "created" });
+        await slaRowCreated(page, rid);
         created++;
       }
       // "Aufgabe erstellen" into a task database (lib/automation-task.ts):

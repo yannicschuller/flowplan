@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Text- und Hintergrundfarben im Editor tragen ihre Namen jetzt in der Sprache der Oberfläche (auf Englisch „Blue“ statt „Blau“).",
+  "en": "Text and background colours in the editor are now named in the interface language (“Blue” instead of “Blau” in English).",
+  "issues": [1294]
+}

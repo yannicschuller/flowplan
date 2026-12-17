@@ -42,7 +42,7 @@ import { formatNumber } from "@/lib/field-format";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { notificationLine } from "@/lib/notification-display";
-import { formatDateValueHere } from "@/lib/clock-date";
+import { formatDateValueHere, meetingWhenHere } from "@/lib/clock-date";
 import { notificationUrl, parsePageLocation, type PageLocation } from "@/lib/page-location";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { dueLabel, dueState } from "@/lib/task-due";
@@ -533,7 +533,7 @@ function InboxWidget({ widget, config }: Props<"inbox">) {
                 {!n.read_at && <span className="sr-only">{t("Ungelesen", "Unread")} </span>}
                 {(() => {
                   // The inbox's line, short.
-                  const line = notificationLine(n, t, env.boot.members, serverMessage, formatDateValueHere);
+                  const line = notificationLine(n, t, env.boot.members, serverMessage, formatDateValueHere, meetingWhenHere);
                   return line.actor ? `${line.actor.name} ${line.title}${line.place ? ` · ${line.place}` : ""}` : line.title;
                 })()}
               </span>

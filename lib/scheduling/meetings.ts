@@ -29,6 +29,9 @@ import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } fr
 import { contentLocale } from "../content-locale";
 import { localeTag, translate, type Locale } from "../i18n";
 import { userLocale } from "../user-locale";
+import { userClockHours } from "../user-clock";
+import type { ClockHours } from "../clock-pref";
+import { meetingWhen, meetingWhenParams } from "./when-text";
 import { recurrenceSchema, recurrenceText, type Recurrence } from "../recurrence";
 import { treeChanged } from "../workspace-live";
 import type { Identity, Space } from "../types";
@@ -144,11 +147,16 @@ export function respondToken(m: MeetingRow, a: AttendeeRow, now = Date.now()) {
 }
 export const respondUrl = (m: MeetingRow, a: AttendeeRow) => `${base()}/meet/r/${respondToken(m, a)}`;
 
-export function whenText(m: Pick<MeetingRow, "start_local" | "time_zone" | "duration_min">, locale: Locale, start?: number) {
+// In the reader's clock (#1276): `hours` per member (lib/user-clock.ts
+// userClockHours); outside guests get their language's.
+export function whenText(m: Pick<MeetingRow, "start_local" | "time_zone" | "duration_min">, locale: Locale, start?: number, hours: ClockHours = null) {
   const at = start ?? localToMs(m.start_local, m.time_zone);
-  const tag = localeTag(locale);
-  const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, { ...o, timeZone: m.time_zone }).format(ms);
-  return `${fmt(at, { dateStyle: "full", timeStyle: "short" })} – ${fmt(at + m.duration_min * 60_000, { timeStyle: "short" })} (${m.time_zone})`;
+  return meetingWhen(at, m.duration_min, m.time_zone, localeTag(locale), hours);
+}
+// The params of a meeting notification for the inbox to write the time
+// anew in the reader's clock (lib/scheduling/when-text.ts).
+export function whenParams(m: Pick<MeetingRow, "start_local" | "time_zone" | "duration_min">, start?: number) {
+  return meetingWhenParams(start ?? localToMs(m.start_local, m.time_zone), m.duration_min, m.time_zone);
 }
 function ruleText(rule: Recurrence | null, tr: (de: string, en: string) => string) {
   return rule ? recurrenceText(rule, tr) : "";
@@ -190,7 +198,7 @@ async function mailTo(m: MeetingRow, a: AttendeeRow, change: Change, organizer: 
   const locale: Locale = a.user_id ? ((await userLocale(a.user_id)) ?? contentLocale()) : contentLocale();
   const tr = translate(locale);
   const who = organizer || tr("Jemand", "Someone");
-  const when = whenText(m, locale, change.occurrence);
+  const when = whenText(m, locale, change.occurrence, a.user_id ? await userClockHours(a.user_id, locale) : null);
   const rule = change.occurrence === undefined ? ruleText(ruleOf(m), tr) : "";
   const subject = {
     invite: tr(`Einladung: ${m.title}`, `Invitation: ${m.title}`),
@@ -229,14 +237,14 @@ async function mailTo(m: MeetingRow, a: AttendeeRow, change: Change, organizer: 
 async function notifyMember(m: MeetingRow, userId: string, change: Change, occurrence?: number) {
   const subtype = change.kind === "cancel" ? "meeting_cancel" : change.kind === "update" ? "meeting_update" : "meeting_invite";
   const locale = (await userLocale(userId)) ?? contentLocale();
-  const when = change.kind === "poll" ? translate(locale)("Terminabstimmung", "Finding a time") : whenText(m, locale, occurrence);
+  const when = change.kind === "poll" ? translate(locale)("Terminabstimmung", "Finding a time") : whenText(m, locale, occurrence, await userClockHours(userId, locale));
   await run(
     `INSERT INTO notifications(id,user_id,body,page_id,kind,link,${NOTIFICATION_FIELDS}) VALUES(?,?,?,NULL,'meeting',?,${NOTIFICATION_FIELD_VALUES})`,
     newId(),
     userId,
     `${{ meeting_invite: "Einladung", meeting_update: "Geändert", meeting_cancel: "Abgesagt" }[subtype]}: ${m.title}`,
     meetingHash(m.id),
-    ...notificationFields({ actorId: change.by?.id ?? null, subtype, params: { meeting: m.title, when } }),
+    ...notificationFields({ actorId: change.by?.id ?? null, subtype, params: { meeting: m.title, when, ...(change.kind === "poll" ? {} : whenParams(m, occurrence)) } }),
   );
 }
 

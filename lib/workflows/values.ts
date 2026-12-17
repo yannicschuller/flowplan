@@ -10,7 +10,7 @@ import { personCell } from "../person-values";
 export class ValueError extends Error {
   kind = "validation" as const;
 }
-const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress"]);
+const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "sla"]);
 export const writableFieldType = (field: Field) => !COMPUTED.has(field.type);
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

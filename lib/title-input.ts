@@ -22,7 +22,7 @@ type Member = { id: string; name: string; email?: string };
 // value Flowplan works out (formula, rollup; IDs and the like from before
 // #463).
 export type TitleMode = "text" | "typed" | "editor" | "readonly";
-const READONLY: FieldType[] = ["formula", "rollup", "id", "progress", "time", "created_at", "updated_at", "created_by", "updated_by"];
+const READONLY: FieldType[] = ["formula", "rollup", "id", "progress", "time", "sla", "created_at", "updated_at", "created_by", "updated_by"];
 const TEXT: FieldType[] = ["text", "url", "email", "phone"];
 export function titleMode(field: Pick<Field, "type" | "tagOptions" | "multiPerson">): TitleMode {
   if (READONLY.includes(field.type)) return "readonly";
