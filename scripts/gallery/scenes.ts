@@ -45,6 +45,69 @@ async function sharingExample(ctx: SceneContext) {
   await ctx.command({ action: "page.share", pageId, email: "partner@example.test", role: "viewer" });
 }
 
+// A helpdesk with SLA tracking (#1264): working hours around the clock (the
+// states do not depend on the hour the gallery runs), an urgent ticket at
+// risk, a normal one on track, one waiting (paused) and one done (met).
+// "Missed" needs a deadline to pass – the tests cover it.
+async function slaExample(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Helpdesk" });
+  const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
+  const { database } = await read();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      // A new database already has a "status" field: replaced by the helpdesk's.
+      ...database.fields.filter((f: { id: string }) => f.id !== "status" && f.id !== "prio"),
+      { id: "status", name: "Status", type: "select", options: ["New", "In progress", "Waiting for customer", "Done"], optionColors: { New: "gray", "In progress": "blue", "Waiting for customer": "yellow", Done: "green" } },
+      { id: "prio", name: "Priority", type: "select", options: ["Urgent", "Normal"], optionColors: { Urgent: "red", Normal: "gray" } },
+    ],
+    views: database.views,
+  });
+  await ctx.command({
+    action: "database.settings",
+    pageId: db,
+    settings: {
+      sla: {
+        enabled: true,
+        hours: { days: [1, 2, 3, 4, 5, 6, 7], from: "00:00", to: "24:00", timeZone: "UTC" },
+        holidays: [],
+        status: "status",
+        pause: ["Waiting for customer"],
+        field: "prio",
+        rules: [{ value: "Urgent", response: 30, resolution: 120 }],
+        response: 240,
+        resolution: 2880,
+        warn: { unit: "minutes", value: 60 },
+      },
+    },
+  });
+  // The table shows the helpdesk's properties next to each other (the
+  // task list's priority, due date, assignee and tags hidden), and the
+  // phone's cards show status, priority and the SLA.
+  const configured = (await read()).database;
+  const slaId = configured.fields.find((f: { type: string }) => f.type === "sla").id;
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: configured.version,
+    fields: configured.fields,
+    views: configured.views.map((v: { id: string }) =>
+      v.id === "table" ? { ...v, hiddenFields: ["priority", "date", "assignee", "tags"], phoneFields: ["status", "prio", slaId] } : v,
+    ),
+  });
+  const rows: Record<string, string> = {};
+  for (const [title, prio] of [["Checkout page down", "Urgent"], ["Invoice address wrong", "Normal"], ["Export to Excel", "Normal"], ["Password reset mail", "Normal"]])
+    rows[title] = (await ctx.command({ action: "row.create", pageId: db, cells: { title, status: "New", prio } })).id;
+  const update = async (title: string, cells: Record<string, unknown>) => {
+    const version = (await read()).rows.find((r: { id: string }) => r.id === rows[title]).version;
+    await ctx.command({ action: "row.update", pageId: db, rowId: rows[title], version, cells });
+  };
+  await update("Export to Excel", { status: "Waiting for customer" });
+  await update("Password reset mail", { status: "Done" });
+  return { db, rows };
+}
 // A flashcard deck of its own (Front/Back) with a study view.
 async function studyDeck(ctx: SceneContext, title: string, settings: Record<string, unknown> = {}) {
   const db = await ctx.fixture({ kind: "database", title });
@@ -242,6 +305,40 @@ const dbPath = (c: SceneContext) => `#page=${c.ids.databaseId}`;
 const recordPath = (c: SceneContext) => `#page=${c.ids.databaseId}&row=${c.ids.rowId}`;
 
 // A view of the database by its tab, or from "More views" when the tabs do not fit.
+// A service desk form (#1269): a subject, an e-mail address and a long
+// text "Description" that takes formatting and pictures for the record's
+// document; public and anonymous. Returns the database and the form's token.
+async function richTextForm(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Service desk" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Subject", type: "text" },
+      { id: "email", name: "E-mail", type: "email" },
+      { id: "desc", name: "Description", type: "text" },
+      { id: "notes", name: "Anything else?", type: "text" },
+    ],
+    // A new database has its form view already; reusing its id twice is
+    // refused ("Duplicate property or view").
+    views: database.views.some((v: { type: string }) => v.type === "form")
+      ? database.views
+      : [...database.views, { id: "form", name: "Form", type: "form", filters: [], sorts: [] }],
+  });
+  await ctx.command({
+    action: "form.update",
+    pageId: db,
+    enabled: true,
+    internal: false,
+    anonymous: true,
+    config: { title: "Report a problem", questionStyles: { desc: "long", notes: "long" }, richText: { desc: "document" }, requiredFields: ["title", "desc"] },
+  });
+  const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token as string;
+  return { db, token };
+}
+
 async function openView(page: Page, name: string) {
   const views = page.getByRole("group", { name: "Views" });
   await views.waitFor();
@@ -2005,6 +2102,22 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Form QR code");
     },
   },
+  // The form designer: "Formatting and pictures" of a long text question
+  // and where its answer goes (#1269).
+  {
+    id: "database-form-rich-text-design",
+    group: "Databases",
+    title: "Form designer – formatting and pictures",
+    covers: ["components/database-form.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await richTextForm(ctx);
+      await ctx.open(`#page=${db}`);
+      await openView(page, "Form");
+      await button(page, "Design form").click();
+      await waitDialog(page, "Design form");
+      await dialog(page, "Design form").locator(".form-rich-design").first().scrollIntoViewIfNeeded();
+    },
+  },
   // QR codes of pages and records, the label sheet of a database (#448).
   {
     id: "page-qr",
@@ -2125,6 +2238,29 @@ const databaseScenes: Scene[] = [
       const mapping = dialog(page, "Match the columns");
       await mapping.getByRole("radio", { name: "Update existing ones (by a key column)" }).check({ timeout: 15_000 });
       await mapping.getByText(/ updated · /).waitFor({ timeout: 15_000 });
+    },
+  },
+  // A relation column linked by another property of the related database
+  // (#1268): the tickets' "Requester" by the contacts' e-mail addresses,
+  // with the preview of the values that find no contact.
+  {
+    id: "database-import-relation-match",
+    group: "Databases",
+    title: "Import: link a relation by e-mail",
+    covers: ["components/import-mapping.tsx"],
+    path: (c) => `#page=${c.ids.ticketsId}`,
+    steps: async (page) => {
+      await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
+        name: "Old tickets.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          'Title,Requester\nPrinter jams on floor 2,Jane.Doe@example.org\nVPN drops at night,"max.miller@example.org, ada.byron@example.org"\nNew laptop,former.colleague@example.org\n',
+        ),
+      });
+      const mapping = dialog(page, "Match the columns");
+      await mapping.getByLabel("Link by (column “Requester”)").selectOption({ label: "E-mail" }, { timeout: 15_000 });
+      await mapping.getByText("3 values found").waitFor({ timeout: 15_000 });
+      await mapping.getByText(/^Not found \(1, left empty\)/).scrollIntoViewIfNeeded();
     },
   },
   {
@@ -2395,6 +2531,47 @@ const databaseScenes: Scene[] = [
       await record.getByRole("button", { name: "All", exact: true }).click();
       await record.locator(".record-feed-day .activity-entry").first().waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
+  // SLA tracking (#1264): the traffic light in a table – at risk, on track,
+  // paused, met – and in an open record's properties; the settings dialog.
+  {
+    id: "sla-table",
+    group: "Databases",
+    title: "SLA – traffic light in a table",
+    realTime: true,
+    covers: ["components/sla-chip.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await slaExample(ctx);
+      await ctx.open(`#page=${db}`);
+      await page.locator(".sla-chip").nth(3).waitFor();
+    },
+  },
+  {
+    id: "sla-record",
+    group: "Databases",
+    title: "SLA – record",
+    realTime: true,
+    steps: async (page, ctx) => {
+      const { db, rows } = await slaExample(ctx);
+      await ctx.open(`#page=${db}&row=${rows["Checkout page down"]}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.locator(".sla-chip").waitFor();
+    },
+  },
+  {
+    id: "sla-settings",
+    group: "Databases",
+    title: "SLA settings",
+    realTime: true,
+    covers: ["components/database-sla.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await slaExample(ctx);
+      await ctx.open(`#page=${db}`);
+      await button(page, "More tools").first().click();
+      await menu(page).getByRole("menuitem", { name: /^SLA \(deadlines\)/ }).click();
+      await waitDialog(page, /^SLA ·/);
     },
   },
   // Replies to requesters by e-mail (#1093): a record that came in through
@@ -2899,6 +3076,46 @@ const databaseScenes: Scene[] = [
     title: "Form (public)",
     path: (c) => `/forms/${c.ids.formToken}`,
     signedOut: true,
+  },
+  // A long text question with formatting and a picture (#1269), next to a
+  // plain long text question: both use the form's full width.
+  {
+    id: "form-public-rich-text",
+    group: "Public",
+    title: "Form (public) – long text with formatting and pictures",
+    signedOut: true,
+    fullPage: true,
+    covers: [
+      "components/form-rich-answer-editor.tsx",
+      "components/form-rich-answer.tsx",
+      "components/form-questions.tsx",
+      "components/form-client.tsx",
+      "app/form-rich-text.css",
+    ],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const { token } = await richTextForm(ctx);
+      await ctx.open(`/forms/${token}`);
+      await page.getByRole("textbox", { name: "Subject" }).fill("Printer on floor 2 is offline");
+      const editor = page.getByRole("textbox", { name: "Description" });
+      await editor.waitFor();
+      await editor.click();
+      await page.keyboard.type("Since this morning the printer ");
+      await button(page, /^Bold/).click();
+      await page.keyboard.type("does not answer");
+      await button(page, /^Bold/).click();
+      await page.keyboard.type(". What I tried:");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("- Switched it off and on");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Checked the cable");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button(page, "Insert picture").click()]);
+      await chooser.setFiles({ name: "printer-display.png", mimeType: "image/png", buffer: diagramPng(480, 300) });
+      await page.locator(".form-rich-image").waitFor();
+      await page.locator(".form-rich-image").evaluate((img: HTMLImageElement) => img.decode().catch(() => {}));
+    },
   },
 ];
 

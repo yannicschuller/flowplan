@@ -19,6 +19,13 @@
 // identify a record (an order number) updates the matching records, with a
 // preview of what is updated, added and skipped before anything happens.
 // So it is asked also when every column has its property.
+// A column that goes into a relation finds its records by their title, or
+// (#1268, lib/import-relations.ts) by another property of the related
+// database – an e-mail address, a user name –, chosen under the column, with
+// a preview of the values that find no record or several (those links stay
+// empty; nothing is created in the other database). When such a column has
+// values no record has as its title, the step is asked even if every
+// column has its property.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IMPORT_BATCH_ROWS, type ImportProgress } from "@/lib/import-batches";
 import {
@@ -34,7 +41,7 @@ import {
   type ImportRows,
   type NewFieldType,
 } from "@/lib/import-mapping";
-import { fileKeys, importPreview, isKeyField, type FileKeys, type MatchAnswer } from "@/lib/import-keys";
+import { fileKeys, importPreview, isKeyField, type FileKeys, type MatchAnswer, type RelationMatchAnswer } from "@/lib/import-keys";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Field } from "@/lib/types";
 import { useT } from "./i18n";
@@ -50,10 +57,16 @@ export type MappedImport = ImportRows & {
   ticket?: { fieldId: string; values: string[] };
   contents?: (string | null)[];
   match?: ImportMatchChoice;
+  // Relations matched by another property (#1268): relation property id →
+  // property id of its database.
+  relationMatch?: Record<string, string>;
 };
 // The keys of the file as the import reads them, and what the server says
 // about them (rows.import.match).
 export type MatchPreview = (mapped: MappedImport, fieldId: string) => Promise<{ keys: string[]; answer: MatchAnswer }>;
+// What the values of a relation column would link, matched by a property of
+// the related database (rows.import.relations).
+export type RelationPreview = (fieldId: string, propertyId: string, values: string[]) => Promise<RelationMatchAnswer>;
 
 const valueOf = (target: ColumnTarget) =>
   target.kind === "field" ? `field:${target.fieldId}` : target.kind === "new" ? `new:${target.type}` : target.kind;
@@ -77,6 +90,9 @@ export default function ImportMapping({
   onClose,
   onError,
   previewMatch,
+  relationProperties,
+  previewRelations,
+  relationTitlesMiss,
 }: {
   pageId: string;
   // The file's rows by column name (parseCsvFile, sheetRecords).
@@ -91,11 +107,44 @@ export default function ImportMapping({
   // Set when the database has records and the person may change them: the
   // step then offers the update by a key column.
   previewMatch?: MatchPreview;
+  // The properties of a relation's database it can be matched by besides
+  // the title (the ones the person may read), and their preview (#1268).
+  relationProperties?: (field: Field) => { title?: Field; properties: Field[] };
+  previewRelations?: RelationPreview;
+  // Whether some of these values of a relation column find no record by
+  // its title: then the step is asked even when every column has its
+  // property, so the person can choose another property to link by.
+  relationTitlesMiss?: (field: Field, values: string[]) => boolean;
 }) {
   const t = useT();
   const named = useMemo(() => ({ ...data, columns: data.columns.filter((c) => c.trim()) }), [data]);
-  const needed = mappingNeeded(named.columns, fields) || !!previewMatch;
   const [mappings, setMappings] = useState(() => proposeMapping(named, fields, canCreate));
+  // Per column into a relation: the property its records are found by
+  // (none: the title).
+  const [relationBy, setRelationBy] = useState<Record<string, string>>({});
+  const relationOf = (target: ColumnTarget) => {
+    if (target.kind !== "field" || !relationProperties) return undefined;
+    const field = fields.find((f) => f.id === target.fieldId);
+    return field?.type === "relation" ? { field, ...relationProperties(field) } : undefined;
+  };
+  const relationMatch = () => {
+    const out: Record<string, string> = {};
+    for (const m of mappings) {
+      const relation = relationOf(m.target);
+      const by = relationBy[m.column];
+      if (relation && by && relation.properties.some((f) => f.id === by)) out[relation.field.id] = by;
+    }
+    return Object.keys(out).length ? out : undefined;
+  };
+  const [needed] = useState(
+    () =>
+      mappingNeeded(named.columns, fields) ||
+      !!previewMatch ||
+      mappings.some((m) => {
+        const relation = relationOf(m.target);
+        return !!relation?.properties.length && !!relationTitlesMiss?.(relation.field, named.rows.slice(0, 1000).map((row) => row[m.column] ?? ""));
+      }),
+  );
   // The ticket number column (#1087): its values for the preview (long
   // ones hold no number), the copy of the old values and the prefix of a
   // new ticket number property.
@@ -224,7 +273,9 @@ export default function ImportMapping({
         onSubmit={(e) => {
           e.preventDefault();
           const mapped = applyMapping(mappings, named, fields, undefined, mode === "update" ? {} : ticketOptions());
-          void run(mode === "update" ? { ...mapped, match: matchChoice() } : mapped);
+          const relations = relationMatch();
+          const withRelations = relations ? { ...mapped, relationMatch: relations } : mapped;
+          void run(mode === "update" ? { ...withRelations, match: matchChoice() } : withRelations);
         }}
       >
         {previewMatch && (
@@ -362,6 +413,24 @@ export default function ImportMapping({
                 <option value="content">{t("Inhalt des Eintrags", "Record content")}</option>
                 <option value="skip">{t("Nicht übernehmen", "Skip")}</option>
               </Select>
+              {(() => {
+                const relation = relationOf(m.target);
+                if (!relation || !relation.properties.length) return null;
+                const by = relation.properties.some((f) => f.id === relationBy[m.column]) ? relationBy[m.column] : "";
+                return (
+                  <RelationMatch
+                    column={m.column}
+                    fieldId={relation.field.id}
+                    title={relation.title}
+                    properties={relation.properties}
+                    value={by}
+                    onChange={(id) => setRelationBy((now) => ({ ...now, [m.column]: id }))}
+                    values={named.rows.map((row) => row[m.column] ?? "")}
+                    preview={previewRelations}
+                    disabled={busy}
+                  />
+                );
+              })()}
             </li>
           ))}
         </ul>
@@ -407,5 +476,98 @@ export default function ImportMapping({
         </div>
       </form>
     </Modal>
+  );
+}
+
+// Under a column that goes into a relation (#1268): what its records are
+// found by – the title (as before) or another property of the related
+// database –, and for another property what the file's values find.
+function RelationMatch({
+  column,
+  fieldId,
+  title,
+  properties,
+  value,
+  onChange,
+  values,
+  preview,
+  disabled,
+}: {
+  column: string;
+  fieldId: string;
+  title?: Field;
+  properties: Field[];
+  value: string;
+  onChange: (propertyId: string) => void;
+  values: string[];
+  preview?: RelationPreview;
+  disabled: boolean;
+}) {
+  const t = useT();
+  const [answer, setAnswer] = useState<{ for: string; answer: RelationMatchAnswer } | "error" | null>(null);
+  useEffect(() => {
+    if (!value || !preview) return;
+    let live = true;
+    setAnswer(null);
+    const unique = [...new Set(values.map((v) => v.trim()).filter(Boolean))];
+    preview(fieldId, value, unique)
+      .then((a) => live && setAnswer({ for: value, answer: a }))
+      .catch(() => live && setAnswer("error"));
+    return () => {
+      live = false;
+    };
+    // The file's values stay the same while the step is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, fieldId]);
+  const shown = answer && answer !== "error" && answer.for === value ? answer.answer : null;
+  const more = (n: number, list: string[]) => (n > list.length ? " …" : "");
+  return (
+    <div className="import-mapping-match">
+      <label>
+        <span className="muted small">{t("Verknüpfen über", "Link by")}</span>
+        <Select
+          aria-label={t(`Verknüpfen über (Spalte „${column}“)`, `Link by (column “${column}”)`)}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+        >
+          <option value="">{title ? t(`${title.name} (Titel)`, `${title.name} (title)`) : t("Titel", "Title")}</option>
+          {properties.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </Select>
+      </label>
+      {value && (
+        <div className="import-mapping-match-preview" aria-live="polite">
+          {answer === "error" ? (
+            <p className="small">{t("Die Vorschau ist gerade nicht verfügbar.", "The preview is not available right now.")}</p>
+          ) : !shown ? (
+            <p className="muted small">{t("Vorschau wird berechnet …", "Working out the preview …")}</p>
+          ) : (
+            <>
+              <p className="small">
+                {shown.matched === 1 ? t("1 Wert gefunden", "1 value found") : t(`${shown.matched} Werte gefunden`, `${shown.matched} values found`)}
+              </p>
+              {shown.missing > 0 && (
+                <p className="muted small">
+                  {t(`Nicht gefunden (${shown.missing}, bleibt leer):`, `Not found (${shown.missing}, left empty):`)}{" "}
+                  {shown.missingValues.map((v) => v.slice(0, 40)).join(", ")}
+                  {more(shown.missing, shown.missingValues)}
+                </p>
+              )}
+              {shown.ambiguous > 0 && (
+                <p className="muted small">
+                  {t(`Mehrere Einträge (${shown.ambiguous}, bleibt leer):`, `Several records (${shown.ambiguous}, left empty):`)}{" "}
+                  {shown.ambiguousValues.map((v) => v.slice(0, 40)).join(", ")}
+                  {more(shown.ambiguous, shown.ambiguousValues)}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

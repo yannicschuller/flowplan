@@ -60,7 +60,7 @@ export type ValueContext = {
 export type Converted = { value: unknown; options?: string[] };
 
 // Database properties that take no value from a page.
-const SKIP = new Set<string>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sprint"]);
+const SKIP = new Set<string>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sprint", "sla"]);
 export const takesPageValue = (field: Field, fields: Field[]) => field.id !== fields[0]?.id && !SKIP.has(field.type);
 
 const YES = new Set(["ja", "yes", "oui", "tak", "sim", "да", "是", "true", "wahr", "x", "✓", "✔", "1", "on"]);

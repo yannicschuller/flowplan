@@ -1,4 +1,5 @@
 import { cellText } from "./database";
+import { SLA_STATES, SLA_STATE_TEXT } from "./sla-schema";
 import { toPlain } from "./inline-markdown";
 import { tr } from "./locale-tag";
 import { orderedGroupRows } from "./row-order";
@@ -51,6 +52,9 @@ export function databaseGroups(
                 // id "title", never grouped in practice) stay as they are.
                 field?.type === "text" && field.id !== "title"
                 ? toPlain(cellText(value))
+                : // The state of an SLA (#1264) by its name.
+                  field?.type === "sla" && typeof value === "string" && Object.hasOwn(SLA_STATE_TEXT, value)
+                  ? t(...SLA_STATE_TEXT[value as keyof typeof SLA_STATE_TEXT])
                 : // Numbers with their own unit (#522), e.g. "12 kg".
                   field?.type === "number" && typeof value === "number"
                   ? withUnit(cellText(value), field)
@@ -60,6 +64,8 @@ export function databaseGroups(
     if (row) groups.get(key)!.rows.push(row);
   }
   for (const option of field?.options || []) add(option);
+  // SLA (#1264): a column per state, in their order.
+  if (field?.type === "sla") for (const state of SLA_STATES) add(state);
   if (field?.type === "checkbox") {
     add(false);
     add(true);

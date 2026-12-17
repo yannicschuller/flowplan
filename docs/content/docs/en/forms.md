@@ -16,7 +16,7 @@ A form view collects answers directly as records in the database – from member
 2. **Design form** opens the editor:
    - title, description and the label of the submit button,
    - questions: order, hide, **required**, help text per question,
-   - question type: short or **long text**, **radio buttons** instead of a list, a **linear scale 1–10** for numbers,
+   - question type: short or **long text**, **radio buttons** instead of a list, a **linear scale 1–10** for numbers; long text with **Formatting and pictures** (see [Long text with formatting and pictures](#long-text-with-formatting-and-pictures)),
    - **Enter fixed suggestions** and **Suggest earlier answers** for short text questions (see [Fixed suggestion lists](#fixed-suggestion-lists) and [Earlier answers as suggestions](#earlier-answers-as-suggestions)),
    - **Only show if …** per question (see [Conditions and pages](#conditions-and-pages)),
    - **Text block before**, **Text block at the end** and **New page from here** for explanations and several pages,
@@ -29,6 +29,16 @@ A form view collects answers directly as records in the database – from member
 Flowplan checks required fields and input types in the browser and on the server. Files properties allow uploads in the form.
 
 **Formatted descriptions** {since=0.9.8}: the form's description and the questions' help texts are small editors. Selected text gets **bold**, *italic*, underline, strikethrough, `code`, a link (http, https or mailto) or a text colour from a small bar; ++⌘ B++, ++⌘ I++, ++⌘ U++, ++⌘ ⇧ X++, ++⌘ E++ and ++⌘ K++ work too. <kbd>Enter</kbd> starts a new line. It shows like that in the form in Flowplan and on the published form; existing descriptions stay as they are.
+
+### Long text with formatting and pictures {since=0.15.1}
+
+A long text question can take formatted text and pictures, like a record's document. Switch on **Formatting and pictures** at the question in **Design form**; new long text questions have it on, existing forms keep their plain text field until you switch it on.
+
+- The field gets a small toolbar: **bold**, *italic*, bulleted and numbered lists, a link (http, https or mailto) and `code`; ++⌘ B++, ++⌘ I++, ++⌘ E++ and ++⌘ K++ work too, and `- ` or `1. ` at the start of a line starts a list. It works with the keyboard, on phones, in public and anonymous forms and in the [customer portal](#customer-portal).
+- **Pictures** (PNG, JPEG, GIF or WebP) come from **Insert picture**, the clipboard or by dropping them in: up to 10 per answer, at most 10 MB each. They follow the rules of [file uploads](#share-a-form) – the 25 MB per answer, the storage limits and, in anonymous forms, the daily budget and the [spam protection](#spam-protection) – and become files of the database.
+- **Save the answer in**: **the record's document** shows the answer with its lists and pictures as blocks; the question's property then stays empty. **Property** keeps bold, italic, code and links in the text property; list items become lines and pictures links to their files. The title holds plain text only.
+- Flowplan cleans every answer on the server: only these formats, only safe links and only the pictures uploaded with the answer. A [draft](#continue-later) keeps the text but not the pictures; add them again before sending.
+- Surveys keep their plain long text questions.
 
 ### Conditions and pages
 
@@ -77,7 +87,7 @@ In anonymous and public forms the browser can still offer what was typed **on th
 
 ### Continue later
 
-In forms and surveys that are not anonymous, **Save and continue later** keeps your answers so far as a draft for you (without files). When you open the link again, you continue on the same page; after sending, the draft is gone. Drafts unchanged for half a year are deleted.
+In forms and surveys that are not anonymous, **Save and continue later** keeps your answers so far as a draft for you (without files, and without the pictures of [formatted answers](#long-text-with-formatting-and-pictures)). When you open the link again, you continue on the same page; after sending, the draft is gone. Drafts unchanged for half a year are deleted.
 
 ## Share a form
 

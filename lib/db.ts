@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 208;
+export const SCHEMA_VERSION = 209;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2014,6 +2014,9 @@ function migrate(d: DatabaseSync) {
   // name. An older version would show such a comment as written by the
   // member who imported it, hence the number.
   migrateCommentImport(d);
+  // Schema 209 – SLA tracking for tickets (#1264, lib/sla-server.ts): row_sla.
+  // (208 is the ticket import of #1263; this step needs nothing of it.)
+  migrateSla(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2313,6 +2316,19 @@ export function migrateChatWebhooks(d: DatabaseSync) {
 export function migrateCommentImport(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).some((c) => c.name === "import_author"))
     d.exec("ALTER TABLE comments ADD COLUMN import_author TEXT");
+}
+// Schema 209 – SLA tracking for tickets (#1264, lib/sla-server.ts):
+// row_sla – per record of a database with SLA tracking its clock: when it
+// started (the record's creation), the status it started with (its first
+// change away counts as the first response), when it was answered and
+// resolved and how much working time had run by then, since when it is
+// paused and the working time paused before. Gone with the record or its
+// database. Whether a threshold was announced is kept in automation_runs
+// (key "response:risk" …), as the rules do. An older version would leave
+// the clocks behind the records' changes, hence the number.
+export function migrateSla(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS row_sla(row_id TEXT PRIMARY KEY REFERENCES rows(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,started_at INTEGER NOT NULL,first_status TEXT NOT NULL DEFAULT '',responded_at INTEGER,response_elapsed INTEGER,resolved_at INTEGER,resolution_elapsed INTEGER,paused_since INTEGER,paused_ms INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS row_sla_page ON row_sla(page_id);`);
 }
 export function migrateChatImport(d: DatabaseSync) {
   const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);

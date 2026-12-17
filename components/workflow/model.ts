@@ -247,6 +247,7 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
     case "trigger.record.done":
     case "trigger.form.submitted":
     case "trigger.record.date":
+    case "trigger.record.sla":
     case "action.record.create":
     case "action.record.find":
       return c.database ? `„${page(c.database)}“` : t("Datenbank wählen", "Choose a database");

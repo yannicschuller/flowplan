@@ -1802,6 +1802,18 @@
         ]
       },
       {
+        "type": "trigger.record.sla",
+        "category": "trigger",
+        "name": [
+          "SLA gefährdet oder verpasst",
+          "SLA at risk or missed"
+        ],
+        "description": [
+          "Die Frist für die erste Antwort oder die Lösung eines Eintrags läuft bald ab oder ist abgelaufen (SLA der Datenbank).",
+          "The deadline for a record's first response or resolution is about to pass or has passed (the database's SLA)."
+        ]
+      },
+      {
         "type": "trigger.form.submitted",
         "category": "trigger",
         "name": [
