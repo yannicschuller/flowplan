@@ -1,0 +1,5 @@
+{
+  "section": "fixes",
+  "de": "Große Tabellen beim Nachladen während des Scrollens: Fußzeile und seitliche Bildlaufleiste bleiben wieder unten im Blick, auch nachdem die Tabelle vorher kürzer war (etwa mit Seiten).",
+  "en": "Large tables loading while scrolling: the footer and the sideways scrollbar stay in view at the bottom again, also after the table was shorter before (with pages, for example)."
+}
