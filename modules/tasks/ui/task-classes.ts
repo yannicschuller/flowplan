@@ -49,9 +49,10 @@ export const TASK_SOURCE = "my-task-source hover-any:underline hover-any:underli
 export const TASK_REPEAT = "my-task-repeat ml-1.5 text-sm leading-none cursor-default";
 
 // The people of a record (row and card) and "+n".
-// With the person type's icon first (#1121).
+// With the person type's icon first (#1121). `my-record-people` has no
+// style of its own: the hook the browser specs find the people by.
 export const PEOPLE =
-  "inline-flex items-center [&_.avatar+.avatar]:-ml-1.5 [&_.avatar+.avatar]:shadow-avatar-ring [&>.chip-type-icon]:mr-1 [&>.chip-type-icon]:text-muted-foreground [&>.chip-type-icon]:text-[0.75rem] [&>.chip-type-icon]:opacity-100";
+  "my-record-people inline-flex items-center [&_.avatar+.avatar]:-ml-1.5 [&_.avatar+.avatar]:shadow-avatar-ring [&>.chip-type-icon]:mr-1 [&>.chip-type-icon]:text-muted-foreground [&>.chip-type-icon]:text-[0.75rem] [&>.chip-type-icon]:opacity-100";
 export const PEOPLE_MORE = "ml-1 text-muted-foreground text-xs-plus";
 // #1131: the chip as the button that opens "Zuweisen …". Touch screens get a
 // bigger hit area that leaves the row as high as before and reaches neither
