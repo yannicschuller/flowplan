@@ -599,7 +599,7 @@ function TiptapSession({
     const kind = cause instanceof ApiError ? kindForStatus(cause.status) : "unknown";
     // A refusal the server explains ("Only public HTTPS addresses are
     // allowed.", HTTP 400) shows that reason; other messages stay private.
-    const reason = cause instanceof ApiError && kind === "unknown" ? classifyError(cause).detail : undefined;
+    const reason = cause instanceof ApiError && kind === "unknown" && (cause.status === 400 || cause.status === 422) ? classifyError(cause).detail : undefined;
     if (reason) return onError(reason);
     onError(kind === "unknown" && fallback ? fallback : describeError({ kind }, t).title);
   }, [onError, t]);
