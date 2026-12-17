@@ -97,6 +97,20 @@ test("comments off for the instance or hidden by one person: no bar, button or r
     // A colleague in the same workspace.
     const colleague = account("Lea Kollegin", [], boot.workspace.id);
 
+    // An open text comment: the bar below the document shows only with one (#1284).
+    await page.goto(`${origin}/#page=${doc.id}`);
+    const editor = page.locator(".tiptap.document-editor");
+    await expect(editor).toContainText("Alpha Bravo", { timeout: LOAD });
+    await editor.evaluate((el) => {
+      const e = (el as HTMLElement & { editor: any }).editor;
+      e.commands.focus();
+      e.commands.setTextSelection({ from: 7, to: 12 });
+    });
+    await page.keyboard.press("ControlOrMeta+Alt+m");
+    await page.getByLabel("Kommentar zur Textstelle", { exact: true }).fill("Offene Textstelle");
+    await page.getByRole("button", { name: "Kommentar senden", exact: true }).click();
+    await expect(page.locator(".inline-comment-message")).toContainText("Offene Textstelle");
+
     // On: everything shows.
     expect(await documentComments(page, doc.id)).toEqual({ bar: 1, button: 1 });
     expect((await recordComments(page, db.id, row.id)).section).toBe(1);

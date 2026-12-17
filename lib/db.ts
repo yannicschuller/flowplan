@@ -2022,6 +2022,11 @@ function migrate(d: DatabaseSync) {
   // record's activity). An older version would show internal notes to
   // guests, hence the number. (209 and 211 are taken by other branches.)
   migrateCommentNotes(d);
+  // "Unterseiten-Liste" (#1283) and "Seitenkommentare" (#1282) per person
+  // (lib/page-layout-prefs.ts): users.subpage_list and users.page_comments.
+  // An older version ignores the columns and shows the list and the panel
+  // as before, so no new number.
+  migratePageLayoutPrefs(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3960,6 +3965,14 @@ export function migrateRowChanges(d: DatabaseSync) {
 // (tests/db-indexes-383.test.ts).
 export function migrateRowOrder(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS rows_page_position ON rows(page_id,position,id)");
+}
+// users.subpage_list and users.page_comments (#1283, #1282,
+// lib/page-layout-prefs.ts): the person's sub-page list and where the page's
+// comments go (NULL: never chosen, the default).
+export function migratePageLayoutPrefs(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("subpage_list")) d.exec("ALTER TABLE users ADD COLUMN subpage_list TEXT");
+  if (!columns.includes("page_comments")) d.exec("ALTER TABLE users ADD COLUMN page_comments TEXT");
 }
 // users.discovery_folds (#1201, lib/discovery-folds.ts): which of
 // "Verwandte Seiten" and "Verlinkt von" the person keeps folded below pages

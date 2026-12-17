@@ -25,6 +25,7 @@ import { clearPlaceholders } from "./image-placeholder";
 import { holdViewTransitions, transitionView, withoutViewTransition } from "@/lib/view-transition";
 import { Select } from "./select";
 import { CommentHub } from "./comment-hub";
+import { PageCommentsInline } from "./page-comments-inline";
 import { WorkspaceIcon } from "./workspace-icon";
 import { WorkspaceMenuList } from "./workspace-menu-list";
 import { HeldKeyBadge } from "./held-keys";
@@ -420,6 +421,7 @@ import { setMotionPrefLocal, useMotionPref } from "@/lib/motion-pref-client";
 import { motionAttribute, motionPrefOf } from "@/lib/motion-pref";
 import { setFullWidthPagesLocal, useFullWidthPages } from "@/lib/page-width-pref-client";
 import { setCommentMarginLocal } from "@/lib/comment-margin-pref-client";
+import { documentKey, forgetDocumentLinks, publishDocumentLinks, setPageCommentsLocal, setSubpageListLocal, usePageCommentsPlace } from "@/lib/page-layout-prefs-client";
 import { setStrikeDoneTasksLocal, useStrikeDoneTasks } from "@/lib/done-strike-pref-client";
 import { DONE_TASKS_PLAIN_CLASS } from "@/lib/done-strike-pref";
 import { setWhiteboardCanvasLocal } from "@/lib/whiteboard-canvas-pref-client";
@@ -985,6 +987,13 @@ export default function WorkspaceApp({
   const commentsShown = featureShown("comments");
   const commentsShownRef = useRef(commentsShown);
   commentsShownRef.current = commentsShown;
+  // "Seitenkommentare: über dem Text" (#1282, lib/page-layout-prefs.ts): the
+  // page's comments below its properties instead of the panel; the speech
+  // bubble opens them there (commentsReveal) and a comment's notification
+  // opens the page with them open (commentsNoted).
+  const commentsAbove = usePageCommentsPlace() === "above";
+  const [commentsReveal, setCommentsReveal] = useState(0);
+  const [commentsNoted, setCommentsNoted] = useState<string | null>(null);
   // The symbols this person hid from the sidebar's bottom row (#589,
   // lib/sidebar-tools-pref.ts): from the first bootstrap before anything
   // renders, later ones in the effect.
@@ -1015,6 +1024,9 @@ export default function WorkspaceApp({
   const allPagesWide = useFullWidthPages(fullWidthPagesOf(boot.fullWidthPages));
   // "Textkommentare: am Rand / unter dem Dokument" (#387, lib/comment-margin-pref.ts).
   useEffect(() => setCommentMarginLocal(boot.commentMargin), [boot.commentMargin]);
+  // "Unterseiten-Liste" (#1283) and "Seitenkommentare" (#1282, lib/page-layout-prefs.ts).
+  useEffect(() => setSubpageListLocal(boot.subpageList), [boot.subpageList]);
+  useEffect(() => setPageCommentsLocal(boot.pageComments), [boot.pageComments]);
   useEffect(() => setStrikeDoneTasksLocal(boot.strikeDoneTasks), [boot.strikeDoneTasks]);
   // "Seitenleiste mit Tabs" (#1082, lib/sidebar-tabs-pref.ts).
   useEffect(() => setSidebarTabsLocal(boot.sidebarTabs), [boot.sidebarTabs]);
@@ -1444,6 +1456,23 @@ export default function WorkspaceApp({
   const setHtml = useCallback((s: string) => {
     html.current = s;
   }, []);
+  // What the open page's text links (#1283, lib/linked-pages.ts): from the
+  // page as it loads; the editor hands on its changes (onHtml below).
+  const linkedKey = data ? documentKey(data.page.id) : null;
+  const loadedHtml = data?.html;
+  // The editor's onHtml: stable per page (the editor's saving depends on it).
+  const pageHtml = useCallback(
+    (value: string) => {
+      html.current = value;
+      if (linkedKey) publishDocumentLinks(linkedKey, value);
+    },
+    [linkedKey],
+  );
+  useEffect(() => {
+    if (!linkedKey) return;
+    publishDocumentLinks(linkedKey, html.current || loadedHtml || "");
+    return () => forgetDocumentLinks(linkedKey);
+  }, [linkedKey, loadedHtml]);
   const readHtml = useCallback(
     () => html.current || dataRef.current?.html || "",
     [],
@@ -3057,10 +3086,10 @@ export default function WorkspaceApp({
     evictDock();
   }, [askOpen]);
   useEffect(() => {
-    if (!comments) return;
+    if (!comments || commentsAbove) return;
     setAsk(null);
     evictDock();
-  }, [comments]);
+  }, [comments, commentsAbove]);
   // The docked side panel of a record or a PDF (#392, lib/side-dock.ts)
   // takes the same edge: opening it closes the other two.
   const dock = useSyncExternalStore(subscribeDock, dockState, serverDockState);
@@ -3307,6 +3336,13 @@ export default function WorkspaceApp({
   // own, in place of the database's title and actions.
   const [recordView, setRecordView] = useState<{ rowId: string; title: string; icon: string; full: boolean } | null>(null);
   const recordFull = screen === "page" && data?.page.kind === "database" && !!recordView?.full;
+  // Above the text the speech bubble (and the menu, the palette, the
+  // shortcut) brings the comments into view instead of opening the panel.
+  useEffect(() => {
+    if (!comments || !commentsAbove) return;
+    setComments(false);
+    setCommentsReveal((n) => n + 1);
+  }, [comments, commentsAbove]);
   const e2eeState = useE2ee();
   // The browser tab's title (#1083, lib/tab-title.ts): the open page's or
   // record's title as shown, a screen's name; in end-to-end encrypted
@@ -5953,6 +5989,8 @@ export default function WorkspaceApp({
         ? bySelector(`[data-comment-thread="${CSS.escape(target.threadId)}"]`)
         : bySelector(`[data-mention="${CSS.escape(boot.user.id)}"]`),
     );
+    // A page comment (#1282): above the text its comments open.
+    setCommentsNoted(n.subtype?.startsWith("comment") && !target.threadId && !target.rowId ? target.pageId : null);
     // A request for someone (#528): its page with the Share dialog.
     const opened = openPage(target.pageId, target);
     if (n.subtype === "share_request") void opened.then(() => setShare(true), () => {});
@@ -7898,7 +7936,7 @@ export default function WorkspaceApp({
           ) : (
             screen === "page" &&
             data && (
-              <div className={`page-layout ${comments && commentsShown && !recordFull ? "with-comments" : ""}${boardFull ? " board-full" : ""}`}>
+              <div className={`page-layout ${comments && commentsShown && !recordFull && !commentsAbove ? "with-comments" : ""}${boardFull ? " board-full" : ""}`}>
                 <article
                   data-revalidating={revalidating ? "true" : undefined}
                   className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""} ${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}
@@ -8007,6 +8045,21 @@ export default function WorkspaceApp({
                     <>
                       {/* Review, tags and properties (#70). */}
                       {!compactHead && <PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
+                      {/* "Seitenkommentare: über dem Text" (#1282). */}
+                      {commentsAbove && commentsShown && !data.encrypted && (
+                        <PageCommentsInline
+                          key={data.page.id}
+                          pageId={data.page.id}
+                          comments={data.comments}
+                          textComments={data.page.kind === "document"}
+                          canResolve={data.role !== "viewer"}
+                          userId={boot.user.id}
+                          act={act}
+                          time={(value) => relativeTime(value, clock, locale)}
+                          reveal={commentsReveal}
+                          revealed={commentsNoted === data.page.id}
+                        />
+                      )}
                     </>
                   )}
                   </>)}
@@ -8227,8 +8280,9 @@ export default function WorkspaceApp({
                           ? (value: string) => {
                               setHtml(value);
                               keepOfflineText(data.page.id, value);
+                              publishDocumentLinks(documentKey(data.page.id), value);
                             }
-                          : setHtml
+                          : pageHtml
                       }
                       transcription={!!boot.instance?.transcription}
                       source={sourceOpen}
@@ -8277,7 +8331,7 @@ export default function WorkspaceApp({
                 {aiSummary?.pageId === data.page.id && !comments && (
                   <AiSummaryPanel target={aiSummary} onClose={() => setAiSummary(null)} />
                 )}
-                {comments && commentsShown && !recordFull && (
+                {comments && commentsShown && !recordFull && !commentsAbove && (
                   <aside className="comments-panel">
                     <header>
                       <h3>{t("Kommentare", "Comments")}</h3>

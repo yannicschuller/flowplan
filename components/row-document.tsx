@@ -17,6 +17,7 @@ import { PlaceholderMenu, editorIn } from "./placeholder-menu";
 import type { SaveStatus } from "@/lib/save-status";
 import { isPendingRow, onPendingChange, sendPendingNow } from "@/lib/offline-pending";
 import { offlineRowGeneration } from "./offline-uploads";
+import { documentKey, forgetDocumentLinks, publishDocumentLinks } from "@/lib/page-layout-prefs-client";
 const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false });
 type RowDocumentData = {
   html: string;
@@ -179,7 +180,16 @@ export default function RowDocument({
   );
   // Versions and templates are the server's: once the record is there.
   const notYet = pending || creating ? t("Geht, sobald der Eintrag synchronisiert ist.", "Available once the record is synced.") : undefined;
-  const onHtml = useCallback(() => {}, []);
+  // What the record's content links, for its sub-page list (#1283,
+  // components/record-sub-pages.tsx): as it loads and while it is typed.
+  const linksKey = documentKey(pageId, rowId);
+  const onHtml = useCallback((value: string) => publishDocumentLinks(linksKey, value), [linksKey]);
+  const loadedHtml = data?.html;
+  useEffect(() => {
+    if (loadedHtml === undefined) return;
+    publishDocumentLinks(linksKey, loadedHtml);
+  }, [linksKey, loadedHtml]);
+  useEffect(() => () => forgetDocumentLinks(linksKey), [linksKey]);
   const section = useRef<HTMLElement>(null);
   async function act(action: string, extra: Record<string, unknown> = {}) {
     try {

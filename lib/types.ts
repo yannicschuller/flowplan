@@ -507,6 +507,10 @@ export type Bootstrap = {
   fullWidthPages?: boolean;
   // "Textkommentare: am Rand / unter dem Dokument" (#387, lib/comment-margin-pref.ts).
   commentMargin?: boolean;
+  // "Unterseiten-Liste" (#1283, lib/page-layout-prefs.ts).
+  subpageList?: import("./page-layout-prefs").SubpageListPref;
+  // "Seitenkommentare: rechts / über dem Text" (#1282, lib/page-layout-prefs.ts).
+  pageComments?: import("./page-layout-prefs").PageCommentsPlace;
   // "Erledigte Aufgaben durchstreichen" (#458, lib/done-strike-pref.ts).
   strikeDoneTasks?: boolean;
   // "Whiteboard-Fläche" (#399, lib/whiteboard-canvas-pref.ts).

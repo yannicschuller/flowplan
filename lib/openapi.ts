@@ -22,6 +22,7 @@ import { TOOLBAR_BLOCKS, TOOLBAR_BUTTONS, TOOLBAR_DIVIDER, TOOLBAR_ORDER_MAX, to
 import { motionPrefSchema } from "./motion-pref";
 import { fullWidthPagesSchema } from "./page-width-pref";
 import { commentMarginSchema } from "./comment-margin-pref";
+import { pageCommentsSchema, subpageListSchema } from "./page-layout-prefs";
 import { strikeDoneTasksSchema } from "./done-strike-pref";
 import { sidebarTabLayoutSchema, sidebarTabsSchema } from "./sidebar-tabs-pref";
 import { postponeOptionsSchema } from "./postpone-options";
@@ -135,7 +136,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.subpageList", "profile.pageComments", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -834,6 +835,20 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: true (the default) shows open text comments on wide screens as cards in a margin beside their passage; false keeps them in the panel below the document. Narrow screens and phones always use the panel.",
     input: z.object({ action: z.literal("profile.commentMargin"), commentMargin: commentMarginSchema }),
     result: z.object({ commentMargin: commentMarginSchema }),
+  },
+  {
+    action: "profile.subpageList",
+    summary: "Show all sub-pages below a page, only those the text does not link, or none",
+    description: "For the caller, on all devices: the automatic list of sub-pages below a page and below a record's content. \"unlinked\" (the default) leaves out the sub-pages the page's text already links, mentions or embeds (and lists none while the text has a sub-pages block without a tag filter); \"all\" shows every sub-page; \"hide\" shows none. The sub-pages stay in the page tree either way. Delivered with the bootstrap as `subpageList`.",
+    input: z.object({ action: z.literal("profile.subpageList"), subpageList: subpageListSchema }),
+    result: z.object({ subpageList: subpageListSchema }),
+  },
+  {
+    action: "profile.pageComments",
+    summary: "Show a page's comments in the panel on the right or above the text",
+    description: "For the caller, on all devices: \"side\" (the default) opens a page's comments in the panel on the right; \"above\" shows them below the page's properties and above its content, over the width of the text, and on records opened as a page above the record's content. Delivered with the bootstrap as `pageComments`.",
+    input: z.object({ action: z.literal("profile.pageComments"), pageComments: pageCommentsSchema }),
+    result: z.object({ pageComments: pageCommentsSchema }),
   },
   {
     action: "profile.strikeDoneTasks",
