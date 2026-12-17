@@ -10,9 +10,10 @@
 // `base`. Refused as made on an older layout (409, changed in another tab
 // or on another device): the layout is loaded again, the change made once
 // more on it after a short wait, up to STALE_ATTEMPTS times. Still refused,
-// its edit fails with the server's 409, and the queue stops: that change
-// and every later one stay pending and shown, none sent or settled out of
-// turn. The next edit, the next layout from the server or – whichever
+// the queue stops and the transport hears of the 409 (`stalled`): that
+// change and every later one stay pending and shown, none sent or settled
+// out of turn. An edit settles only when its change leaves the queue –
+// saved, nothing left to change, or refused (`refused`) on a later run. The next edit, the next layout from the server or – whichever
 // comes first – a retry after STALL_RETRY_MS starts it again, from the
 // stalled change on, in the same order. Any other failure drops
 // that change only; the later ones follow. A bootstrap arriving while
@@ -29,6 +30,9 @@ export type SidebarLayoutTransport<Answer> = {
   save: (layout: SidebarLayout, base: SidebarLayout) => Promise<Answer>;
   // The layout as the server has it now (profile.sidebarLayoutState).
   reload: () => Promise<Answer>;
+  // The change stalled (refused as stale STALE_ATTEMPTS times): it stays
+  // queued and its edit unsettled; told for a notice.
+  stalled?: (cause: Error | JsonValue | undefined) => void;
 };
 const answerSchema = z.object({ sidebarLayout: parsedJson.optional() });
 const statusSchema = z.object({ status: z.number().optional() });
@@ -58,6 +62,7 @@ type Pending = {
   // Settles the edit: when saved (or nothing to save), or when it failed.
   saved: () => void;
   failed: (cause: Error | JsonValue | undefined) => void;
+  stalled: (cause: Error | JsonValue | undefined) => void;
 };
 
 // After a stall the queue starts again by itself, a little later each time
@@ -140,7 +145,7 @@ export function createSidebarLayoutStore({
           const stale = await run(entry);
           if (stale !== undefined) {
             stalled = true;
-            entry.failed(stale);
+            entry.stalled(stale);
           } else {
             pending.shift();
             entry.saved();
@@ -200,6 +205,7 @@ export function createSidebarLayoutStore({
           reload: async () => parsedJson.safeParse(await transport.reload()).data,
           saved: resolve,
           failed: reject,
+          stalled: (cause) => transport.stalled?.(cause),
         });
         show();
         resume();

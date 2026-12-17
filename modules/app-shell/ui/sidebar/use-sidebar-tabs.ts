@@ -1,7 +1,7 @@
 import { isMacPlatform } from "@/modules/ui/keymap";
 import { sidebarTabShortcut } from "@/modules/chat/sidebar-tabs";
 import { setSidebarTabsLocal, sidebarTabsPref, useSidebarTabsPref } from "@/modules/chat/sidebar-tabs-pref-client";
-import { SIDEBAR_LAYOUT_MAX, SidebarTabChangedError, addTabOp, isSidebarTabIcon, moveTabOp, neighbourSidebarTab, newCustomTab, offeredSidebarPresets, presetTab, removableSidebarTab, sidebarTabRowIds, removeTabOp, renameTabOp, resolveSidebarTabId, setTabIconOp, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabIcon, type SidebarTabPreset, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
+import { SIDEBAR_LAYOUT_MAX, SidebarTabChangedError, isSidebarTabIcon, moveTabOp, newCustomTab, offeredSidebarPresets, presetTab, removableSidebarTab, sidebarTabRowIds, renameTabOp, resolveSidebarTabId, setTabIconOp, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabIcon, type SidebarTabPreset, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useState, useEffectEvent, useRef } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
@@ -12,6 +12,7 @@ import type { Places } from "../navigation/use-places";
 import type { ShellPreferences } from "../preferences/use-shell-preferences";
 import type { TreeUi } from "./use-tree-ui";
 import { isTyping } from "../shortcuts/key-targets";
+import { addTabAndChoose, createSelectionRevision, removeTabAndChoose, type TabSelection } from "./sidebar-tab-selection";
 import { SidebarLayoutRefusedError, editSidebarLayout, sidebarLayoutNow, storeSidebarTabId, storedSidebarTabId, useSidebarLayout } from "./sidebar-layout-client";
 import { useSidebarTabName, type SidebarTabItem } from "../sidebar-tabs";
 // The sidebar's tabs: the person's layout (modules/shared/sidebar-layout.ts),
@@ -69,6 +70,8 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     editSidebarLayout(op, {
       save: (next, base) => mutate({ action: "profile.sidebarLayout", sidebarLayout: next, base }),
       reload: () => mutate({ action: "profile.sidebarLayoutState" }),
+      // Still pending: the conflict is shown, the change tried again later.
+      stalled: (cause) => notifyError(cause),
     }).catch((e) => {
       if (e instanceof SidebarTabChangedError)
         return notifyError(new Error(t("Der Tab hat sich inzwischen geändert. Lösche ihn noch einmal, um es zu bestätigen.", "The tab changed meanwhile. Delete it again to confirm.")));
@@ -103,12 +106,15 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
   if (!tabsVisited.has(sidebarTab)) setTabsVisited(new Set([...tabsVisited, sidebarTab]));
   // Each tab keeps where its list was scrolled to.
   const tabScroll = useRef<Partial<Record<string, number>>>({});
-  // Changes that settle later choose again only while the tab picked last
-  // (remembered on this device) is still the one they picked.
+  // Every choice is counted: a change that settles later chooses again
+  // only while no tab was chosen since (modules/app-shell/ui/sidebar/sidebar-tab-selection.ts).
+  const [choices] = useState(createSelectionRevision);
   const pick = (tab: string) => {
+    choices.bump();
     setPickedTab(tab);
     storeSidebarTabId(tab);
   };
+  const selection: TabSelection = { pick: (tab) => chooseSidebarTab(tab), revision: choices.revision };
   const chooseSidebarTab = (tab: string) => {
     const scroller = treeRootRef.current;
     if (scroller) tabScroll.current[sidebarTab] = scroller.scrollTop;
@@ -141,17 +147,10 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     }
     if (preset !== "blank" && !tabPresets.includes(preset)) return;
     const tab = preset === "blank" ? newCustomTab(t("Neuer Tab", "New tab")) : presetTab(preset);
-    const before = sidebarTab;
-    const done = settleLayout(addTabOp(tab));
-    chooseSidebarTab(tab.id);
+    // A preset made again where its fixed id is taken (another device)
+    // adds nothing: the tab chosen before shows again.
+    addTabAndChoose(tab, { before: sidebarTab, edit: settleLayout, layoutNow: sidebarLayoutNow, selection }).catch(notifyError);
     if (preset === "blank") setRenamingTab(tab.id);
-    // Made again on a layout where its fixed id is taken (another device):
-    // nothing was added, so the tab of that id is not shown in its place.
-    else
-      done.then(() => {
-        const added = sidebarLayoutNow().tabs.find((own) => own.id === tab.id);
-        if (added?.kind !== tab.kind && storedSidebarTabId() === tab.id) pick(before);
-      }, notifyError);
   };
   const renameTab = (tab: string, name: string) => {
     setRenamingTab(null);
@@ -172,19 +171,9 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
       t("Löschen", "Delete"),
     );
     if (!ok) return;
-    // The chosen tab gone: its neighbour shows (right, else left) – at
-    // once from what shows, then from the layout the delete was made on
-    // (another device may have reordered the tabs), unless another tab was
-    // picked meanwhile. Rows added since the confirmation refuse it.
-    const shownNext = tab === sidebarTab ? neighbourSidebarTab(visibleIds, tab) : null;
-    if (shownNext) chooseSidebarTab(shownNext);
-    await settleLayout(
-      removeTabOp(tab, available, sidebarTabRowIds(shown), (base) => {
-        if (!shownNext || storedSidebarTabId() !== shownNext) return;
-        const there = neighbourSidebarTab(visibleSidebarTabs(base, available).map((own) => own.id), tab);
-        if (there && there !== shownNext) pick(there);
-      }),
-    );
+    // The chosen tab gone: its neighbour shows. Rows added since the
+    // confirmation refuse the delete.
+    await removeTabAndChoose(tab, { available, seen: sidebarTabRowIds(shown), shown: visibleIds, chosen: sidebarTab, edit: settleLayout, selection });
   };
   // Opening a conversation from anywhere (a notification, a link, the
   // quick search) shows the tab that lists the chat – only when a place

@@ -61,6 +61,7 @@ import {
 } from "../modules/app-shell/ui/sidebar/sidebar-layout-client";
 import { shortcutAvailability } from "../modules/app-shell/ui/sidebar/shortcut-availability";
 import { hasStatus } from "./helpers/rejection";
+import { addTabAndChoose, createSelectionRevision, removeTabAndChoose, type TabSelection } from "../modules/app-shell/ui/sidebar/sidebar-tab-selection";
 
 const ids = (layout: SidebarLayout) => layout.tabs.map((tab) => tab.id);
 const withTabs = (
@@ -75,6 +76,9 @@ const customTab = (id: string) => ({
   sections: [],
 });
 
+const untilStalled = async (store: { stalled: () => boolean }) => {
+  while (!store.stalled()) await new Promise((r) => setImmediate(r));
+};
 test("the default: Home with its shortcuts and sections, then Meetings, every id fixed", () => {
   const layout = defaultSidebarLayout();
   assert.deepEqual(ids(layout), ["home", "meetings"]);
@@ -667,20 +671,24 @@ test("two 409s in a row: reloaded, waited and made again each time; the queued e
   assert.ok(sameSidebarLayout(store.layout(), s.state.layout));
 });
 
-test("refused as stale every time: the edit fails with the 409, the change stays shown and is sent with the next edit", async () => {
+test("refused as stale every time: the 409 is told, the edit stays unsettled and shown, and is sent with the next edit", async () => {
   const store = createSidebarLayoutStore({ wait: async () => {} });
   store.fromServer(defaultSidebarLayout());
   const s = server(defaultSidebarLayout());
   s.state.conflicts = STALE_ATTEMPTS;
-  await assert.rejects(
-    store.edit(moveTabOp("meetings", { calendar: true }, -1), s.transport),
-    (e: Error) => hasStatus(e, 409),
-  );
+  const told: (Error | JsonValue | undefined)[] = [];
+  let settled = false;
+  const first = store.edit(moveTabOp("meetings", { calendar: true }, -1), { ...s.transport, stalled: (cause) => told.push(cause) }).finally(() => (settled = true));
+  await untilStalled(store);
+  assert.equal(told.length, 1);
+  assert.ok(hasStatus(told[0], 409));
+  assert.equal(settled, false, "not settled at the stall");
   assert.equal(s.state.saves, STALE_ATTEMPTS);
   assert.equal(store.stalled(), true);
   assert.deepEqual(ids(store.layout()), ["meetings", "home"], "still shown");
   assert.deepEqual(ids(s.state.layout), ["home", "meetings"]);
   await store.edit(renameOp("home", "Mine"), s.transport);
+  await first;
   assert.deepEqual(ids(s.state.layout), ["meetings", "home"]);
   assert.equal(s.state.layout.tabs[1].name, "Mine");
   assert.equal(store.pendingCount(), 0);
@@ -744,7 +752,7 @@ test("stacked sidebar: Meetings beside others is left out, alone it shows", () =
   );
 });
 
-test("two opposite moves, the first refused as stale every time: nothing settles out of turn, the last choice wins", async () => {
+test("two opposite moves, the first refused as stale every time: nothing settles at the stall or out of turn, the last choice wins", async () => {
   const store = createSidebarLayoutStore({ wait: async () => {} });
   store.fromServer(defaultSidebarLayout());
   const s = server(defaultSidebarLayout());
@@ -762,12 +770,8 @@ test("two opposite moves, the first refused as stale every time: nothing settles
       () => settled.push("right saved"),
       () => settled.push("right failed"),
     );
-  await left;
-  assert.deepEqual(
-    settled,
-    ["left failed"],
-    "the second move waits behind the first",
-  );
+  await untilStalled(store);
+  assert.deepEqual(settled, [], "neither settles at the stall");
   assert.equal(store.stalled(), true);
   assert.equal(store.pendingCount(), 2);
   assert.deepEqual(
@@ -778,8 +782,9 @@ test("two opposite moves, the first refused as stale every time: nothing settles
   const savesBefore = s.state.saves;
   // The next layout from the server starts the queue again, in order.
   store.fromServer(s.state.layout);
+  await left;
   await right;
-  assert.deepEqual(settled, ["left failed", "right saved"]);
+  assert.deepEqual(settled, ["left saved", "right saved"]);
   assert.equal(
     s.state.saves - savesBefore,
     2,
@@ -834,7 +839,7 @@ test("a stalled queue starts again by itself once the contention ends: no edit, 
   const second = settledOf(
     store.edit(moveTabOp("c", { calendar: true }, -1), s.transport),
   );
-  assert.equal(await first, "failed");
+  await untilStalled(store);
   assert.deepEqual(ids(store.layout()), ["meetings", "c", "home"]);
   assert.equal(store.stalled(), true);
   assert.deepEqual(
@@ -844,6 +849,7 @@ test("a stalled queue starts again by itself once the contention ends: no edit, 
   );
   // The other device is quiet now; only the timer runs.
   clock.queue[0].run();
+  assert.equal(await first, "saved");
   assert.equal(await second, "saved");
   assert.deepEqual(ids(s.state.layout), ["meetings", "c", "home"]);
   assert.equal(store.pendingCount(), 0);
@@ -862,7 +868,7 @@ test("stalls in a row wait longer each time, up to the cap", async () => {
   const edit = settledOf(
     store.edit(moveTabOp("meetings", { calendar: true }, -1), s.transport),
   );
-  assert.equal(await edit, "failed");
+  await untilStalled(store);
   for (let i = 0; i < STALL_RETRY_MS.length; i++) {
     clock.queue[i].run();
     // The retry's run of the queue ends in the next stall.
@@ -874,7 +880,7 @@ test("stalls in a row wait longer each time, up to the cap", async () => {
     [...STALL_RETRY_MS, STALL_RETRY_MS[STALL_RETRY_MS.length - 1]],
   );
   clock.queue[clock.queue.length - 1].run();
-  while (store.pendingCount()) await new Promise((r) => setImmediate(r));
+  assert.equal(await edit, "saved");
   assert.deepEqual(ids(s.state.layout), ["meetings", "home"]);
 });
 
@@ -887,12 +893,8 @@ test("an edit before the retry cancels it, and a late timer never runs a second 
   store.fromServer(threeTabs());
   const s = server(threeTabs());
   s.state.conflicts = STALE_ATTEMPTS;
-  assert.equal(
-    await settledOf(
-      store.edit(moveTabOp("meetings", { calendar: true }, -1), s.transport),
-    ),
-    "failed",
-  );
+  const stalledMove = settledOf(store.edit(moveTabOp("meetings", { calendar: true }, -1), s.transport));
+  await untilStalled(store);
   // Saves in flight at once, counted while each one waits.
   let inFlight = 0;
   let most = 0;
@@ -923,6 +925,7 @@ test("an edit before the retry cancels it, and a late timer never runs a second 
   while (inFlight === 0) await new Promise((r) => setImmediate(r));
   release();
   assert.equal(await next, "saved");
+  assert.equal(await stalledMove, "saved");
   assert.equal(most, 1, "one save at a time");
   assert.deepEqual(ids(s.state.layout), ["meetings", "c", "home"]);
 });
@@ -1277,4 +1280,91 @@ test("the delete hands over the layout it was made on: after a 409 the neighbour
   assert.deepEqual(ids(s.state.layout), ["c", "a"]);
   assert.ok(base);
   assert.equal(neighbourSidebarTab(ids(base), "b"), "a", "on the layout changed, its right neighbour is A");
+});
+
+// The mounted sidebar's choices, as the hook counts them: no storage.
+function chooser(first: string) {
+  const counter = createSelectionRevision();
+  const state = { chosen: first };
+  const selection: TabSelection = {
+    pick: (tab) => {
+      counter.bump();
+      state.chosen = tab;
+    },
+    revision: counter.revision,
+  };
+  return { state, selection };
+}
+
+test("a preset add that stalls settles only when it leaves the queue: taken by then, the tab chosen before shows again", async () => {
+  const clock = timers();
+  const store = createSidebarLayoutStore({ wait: async () => {}, later: clock.later });
+  const start = withTabs(defaultSidebarLayout(), [defaultSidebarLayout().tabs[0]]);
+  store.fromServer(start);
+  const s = server(start);
+  s.state.conflicts = STALE_ATTEMPTS;
+  const { state, selection } = chooser("home");
+  let settled = false;
+  const added = addTabAndChoose(presetTab("meetings"), { before: "home", edit: (op) => store.edit(op, s.transport), layoutNow: store.layout, selection }).finally(() => (settled = true));
+  await untilStalled(store);
+  assert.equal(state.chosen, "meetings", "chosen at once");
+  assert.equal(settled, false, "the stall does not settle it");
+  // Another device makes a tab of its own with the id "meetings".
+  s.state.layout = withTabs(s.state.layout, [...s.state.layout.tabs, customTab("meetings")]);
+  clock.queue[0].run();
+  await added;
+  assert.equal(state.chosen, "home");
+  assert.deepEqual(ids(s.state.layout), ["home", "meetings"]);
+  assert.equal(s.state.layout.tabs[1].kind, "custom");
+  assert.equal(store.pendingCount(), 0);
+});
+
+test("a delete that stalls, then finds rows added meanwhile, rejects its caller with SidebarTabChangedError", async () => {
+  const clock = timers();
+  const store = createSidebarLayoutStore({ wait: async () => {}, later: clock.later });
+  const start = addTabOp(customTab("t1")).apply(defaultSidebarLayout());
+  store.fromServer(start);
+  const s = server(start);
+  s.state.conflicts = STALE_ATTEMPTS;
+  const { state, selection } = chooser("t1");
+  const removed = removeTabAndChoose("t1", { available: { calendar: true }, seen: [], shown: ["home", "meetings", "t1"], chosen: "t1", edit: (op) => store.edit(op, s.transport), selection });
+  const outcome = removed.then(
+    () => "saved",
+    (e: Error) => e,
+  );
+  await untilStalled(store);
+  assert.equal(state.chosen, "meetings", "its neighbour at once");
+  s.state.layout = addRowOp("t1", "sections", { id: "late", kind: "recents" }).apply(s.state.layout);
+  clock.queue[0].run();
+  const result = await outcome;
+  assert.ok(result instanceof SidebarTabChangedError);
+  assert.deepEqual(ids(s.state.layout), ["home", "meetings", "t1"], "nothing deleted");
+  assert.equal(store.pendingCount(), 0);
+});
+
+test("a delete made again on a reordered layout chooses its neighbour there, unless a tab was chosen meanwhile", async () => {
+  const mine = withTabs(defaultSidebarLayout(), [customTab("a"), customTab("b"), customTab("c")]);
+  const run = async (choose: (selection: TabSelection) => void) => {
+    const s = server(mine);
+    const store = createSidebarLayoutStore({ wait: async () => {} });
+    store.fromServer(mine);
+    // Another device saved B, A, C first: A's right neighbour there is C.
+    s.state.layout = withTabs(mine, [customTab("b"), customTab("a"), customTab("c")]);
+    const { state, selection } = chooser("a");
+    const removed = removeTabAndChoose("a", { available: { calendar: true }, seen: [], shown: ["a", "b", "c"], chosen: "a", edit: (op) => store.edit(op, s.transport), selection });
+    assert.equal(state.chosen, "b", "its neighbour here, at once");
+    choose(selection);
+    await removed;
+    assert.deepEqual(ids(s.state.layout), ["b", "c"]);
+    return state.chosen;
+  };
+  assert.equal(await run(() => {}), "c", "corrected from the layout the delete was made on");
+  assert.equal(
+    await run((selection) => {
+      selection.pick("c");
+      selection.pick("b");
+    }),
+    "b",
+    "C then B chosen by hand: B stays",
+  );
 });
