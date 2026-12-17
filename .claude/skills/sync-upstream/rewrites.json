@@ -1188,7 +1188,7 @@
       "to": [
         "tests/home-tasks-widget.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use guarded spreads to include the optional task assignee and date. Require a string action in home-tasks-widget act input while preserving fields for home.save, home.config, page.create and other commands. Use discriminated task settings and check task, calendar, dashboard and statistics payloads."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use guarded spreads to include the optional task assignee and date. Require a string action in home-tasks-widget act input while preserving fields for home.save, home.config, page.create and other commands. Use discriminated task settings and check task, calendar, dashboard and statistics payloads. Sidebar Upcoming (P4): a fork-added test that the calendar widget names its source pages and keeps all-day events with the new after option."
     },
     {
       "from": "tests/hover-cursor.test.ts",
