@@ -12,7 +12,9 @@ import { filesTable } from "@/modules/platform/db-schema/files";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { rowDocumentsTable } from "@/modules/platform/db-schema/row-documents";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
+import { archiveFileLimit } from "@/modules/instance/read-zip";
 import { HttpError } from "@/modules/platform/http-error";
+import { ARCHIVE_LIMIT } from "@/modules/platform/zip-write";
 import { requireMember, spaceRole } from "@/modules/workspaces/permissions";
 import { LAZY_ZIP_TEXT, LAZY_ZIP_TOTAL, readZip, readZipFile } from "./archive";
 import { extractZipEntry, writeZipData, zipText, type ZipData } from "./zip-file";
@@ -130,12 +132,18 @@ async function entriesOf(source: ZipSource, scratch: () => string) {
     const size = statSync(source.path).size;
     let total = Math.max(LAZY_ZIP_TOTAL, 2 * size),
       text = LAZY_ZIP_TEXT;
-    entries = await readZipFile(source.path, { maxEntries: maxImportEntries(), eager: (name) => TEXT_ENTRY.test(name), totalBytes: total, textBytes: text });
+    entries = await readZipFile(source.path, { maxEntries: maxImportEntries(), eager: (name) => TEXT_ENTRY.test(name), totalBytes: total, textBytes: text, nestedZipBytes: total });
     const names = [...entries.keys()];
+    const partZips = names.length > 0 && names.every((n) => /\.zip$/i.test(n));
+    // Only part ZIPs may be larger than a ZIP inside an export otherwise.
+    if (!partZips) {
+      const max = Math.max(ARCHIVE_LIMIT, await archiveFileLimit());
+      if (names.some((n) => /\.zip$/i.test(n) && sizeOf(entries.get(n)!) > max)) throw new HttpError(413, "Entpacktes Archiv überschreitet das Größenlimit.");
+    }
     // Notion's part ZIPs: each streamed into a file of the scratch folder
     // (checked as it is unpacked) and read from there in turn, with one
     // budget for all of them.
-    if (names.length && names.every((n) => /\.zip$/i.test(n))) {
+    if (partZips) {
       const merged = new Map<string, ZipData>();
       let part = 0;
       for (const inner of entries.values()) {

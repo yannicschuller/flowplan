@@ -1075,6 +1075,10 @@ export type ZipFileOptions = {
   eager: (name: string) => boolean;
   // As readZip's: entries that may be as large as a ZIP itself.
   largeEntries?: RegExp;
+  // The largest a nested ZIP may be (Notion's part ZIPs of a large export,
+  // many GB each): instead of 100 MB or the largest upload. Still within
+  // the total and the compression ratio.
+  nestedZipBytes?: number;
   textBytes?: number;
   totalBytes?: number;
 };
@@ -1116,7 +1120,11 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
         if (entry.compressionMethod !== 0 && entry.compressionMethod !== 8) return fail(new HttpError(400, zipEntryMethod(name, entry.compressionMethod)));
         if (entry.compressionMethod === 0 && entry.compressedSize !== entry.uncompressedSize) return fail(new HttpError(400, zipEntryMismatch(name)));
         const size = entry.uncompressedSize;
-        const max = /\.zip$/i.test(name) || options.largeEntries?.test(name) ? Math.max(ARCHIVE_LIMIT, perFile) : perFile;
+        const max = /\.zip$/i.test(name)
+          ? Math.max(ARCHIVE_LIMIT, perFile, options.nestedZipBytes ?? 0)
+          : options.largeEntries?.test(name)
+            ? Math.max(ARCHIVE_LIMIT, perFile)
+            : perFile;
         total += size;
         if (options.eager(name)) textLeft -= size;
         if (size > max || total > totalLimit || textLeft < 0 || (size > 1024 * 1024 && size > entry.compressedSize * MAX_RATIO))

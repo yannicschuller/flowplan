@@ -171,6 +171,52 @@ test("lazy entries keep the zip-bomb checks: size, checksum, ratio, names, count
   await assert.rejects(readZipFile(write("many.zip", many), lazyOnly), /doppelte oder verschlüsselte/);
 });
 
+test("a Notion export on disk whose part ZIP is larger than 100 MB and the largest upload", async () => {
+  // Notion splits a large export into part ZIPs of many GB; each part may
+  // be as large as the import allows, not only an attachment's limit.
+  const { importZip } = await import("../modules/import-export/zip-import");
+  const count = 26,
+    each = 4 * 1024 * 1024;
+  const block = randomBytes(each);
+  const part = new ZipFile();
+  const partPath = join(zips, "Export-abc-Part-1.zip");
+  const partWritten = pipeline(part.outputStream, createWriteStream(partPath));
+  let index = "# Anhänge\n\n";
+  for (let i = 0; i < count; i++) {
+    index += `[Datei ${i}](Anh%C3%A4nge%20${"a".repeat(32)}/datei${i}.bin)\n`;
+    part.addBuffer(block, `Anhänge ${"a".repeat(32)}/datei${i}.bin`, { compress: false });
+  }
+  part.addBuffer(Buffer.from(index), `Anhänge ${"a".repeat(32)}.md`);
+  part.end();
+  await partWritten;
+  assert.ok(statSync(partPath).size > ARCHIVE_LIMIT, "the part is larger than 100 MB");
+  const outer = new ZipFile();
+  const path = join(zips, "Notion-Export.zip");
+  const written = pipeline(outer.outputStream, createWriteStream(path));
+  outer.addFile(partPath, "Export-abc-Part-1.zip", { compress: false });
+  outer.end();
+  await written;
+  // The same ZIP as an attachment beside a page is no part: its old limit.
+  const attachment = new ZipFile();
+  const attachmentPath = join(zips, "Export mit Anhang.zip");
+  const attachmentWritten = pipeline(attachment.outputStream, createWriteStream(attachmentPath));
+  attachment.addBuffer(Buffer.from("# Seite\n\n[Archiv](archiv.zip)\n"), "Seite.md");
+  attachment.addFile(partPath, "archiv.zip", { compress: false });
+  attachment.end();
+  await attachmentWritten;
+  try {
+    const result = await importZip(owner, wid, space, { path });
+    assert.equal(result.files, count);
+    await assert.rejects(importZip(owner, wid, space, { path: attachmentPath }), (e: Error & { status?: number }) => e.status === 413);
+  } finally {
+    rmSync(attachmentPath, { force: true });
+    for (const f of await all<{ id: string }>("SELECT f.id FROM files f JOIN pages p ON p.id=f.page_id WHERE p.workspace_id=? AND f.name LIKE 'datei%.bin'", wid))
+      rmSync(join(uploadsDir(), f.id), { force: true });
+    rmSync(path, { force: true });
+    rmSync(partPath, { force: true });
+  }
+});
+
 test("a vault ZIP larger than 100 MB imports from disk with flat memory", async () => {
   // Everything on this thread, so the measurement sees it all.
   process.env.FLOWPLAN_WORKERS = "0";
