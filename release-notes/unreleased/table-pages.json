@@ -1,8 +1,0 @@
-{
-  "section": "features",
-  "de": "Tabellen in Seiten: „Seiten“ unter „Ansicht konfigurieren“ zeigt 20, 50, 100 oder 200 Einträge pro Seite statt Nachladen beim Scrollen, mit Seitennavigation in der Fußzeile („1–50 von 65.904“). Große Datenbanken laden genau die Seite.",
-  "en": "Tables in pages: “Pages” under “Configure view” shows 20, 50, 100 or 200 records per page instead of loading while scrolling, with page navigation in the footer (“1–50 of 65,904”). Large databases load exactly the page.",
-  "issues": [
-    1173
-  ]
-}

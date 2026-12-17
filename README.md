@@ -167,7 +167,7 @@ Step by step: [Deploy in one click](https://docs.flowplan.org/en/one-click-deplo
   <tr>
     <td valign="top">🔎 <b><a href="https://docs.flowplan.org/en/search-and-notifications">Collections and search</a></b><br>Full-text search with OCR for PDFs and Office files; keep searches and filters as collections.</td>
     <td valign="top">✨ <b><a href="https://docs.flowplan.org/en/ai">AI, optional</a></b><br>Off until an admin turns it on – locally with Ollama or with your own OpenAI, Anthropic or Gemini key.</td>
-    <td valign="top">🔄 <b><a href="https://docs.flowplan.org/en/migrate">Import and export</a></b><br>In from Notion, Confluence, AFFiNE, AppFlowy, Obsidian, Evernote and more; out as Markdown, CSV, PDF or Word.</td>
+    <td valign="top">🔄 <b><a href="https://docs.flowplan.org/en/migrate">Import and export</a></b><br>In from Notion, Confluence, AFFiNE, AppFlowy, Obsidian, Evernote and more; out as Markdown, CSV, Word or a real PDF with your own templates.</td>
   </tr>
   <tr>
     <td valign="top">📱 <b><a href="https://docs.flowplan.org/en/offline-and-apps">Apps</a></b><br>An installable web app that works offline, desktop apps, and apps for iPhone, iPad and Android.</td>
@@ -175,7 +175,7 @@ Step by step: [Deploy in one click](https://docs.flowplan.org/en/one-click-deplo
     <td valign="top">💾 <b><a href="https://docs.flowplan.org/en/storage-and-backups">Self-hosting and backups</a></b><br>One container with SQLite or PostgreSQL and a cluster, continuous backup to S3 with Litestream, scheduled encrypted backups, a Helm chart.</td>
   </tr>
   <tr>
-    <td colspan="3" valign="top">🔀 <b><a href="https://docs.flowplan.org/en/workflows">Workflows</a></b><br>Flows of nodes on a canvas, without code: a trigger – a record, page, form, schedule, mention, webhook or e-mail – then conditions, loops, waits and approvals, and actions on records and pages, notifications, AI and HTTP. Test runs, run history, versions, templates and an AI builder; a workflow never does more than the person who activated it.</td>
+    <td colspan="3" valign="top">🔀 <b><a href="https://docs.flowplan.org/en/workflows">Workflows</a></b><br>Flows of nodes on a canvas, without code: a trigger – a record, page, form, schedule, mention, webhook or e-mail – then conditions, loops, waits and approvals, and actions on records and pages, PDFs, notifications, AI and HTTP. Test runs, run history, versions, templates and an AI builder; a workflow never does more than the person who activated it.</td>
   </tr>
   <tr>
     <td colspan="3" valign="top">🧠 <b><a href="https://docs.flowplan.org/en/flashcards">Flashcards</a></b><br>Any database becomes a deck, scheduled with FSRS: front and back, cloze, typed answers, multiple choice and image occlusion, a focus mode with keys and swipes, statistics, import from Anki, Quizlet and CSV, optional AI-made cards with a review step, a widget, push reminders, studying offline and a public link to practise without an account.</td>
@@ -298,10 +298,11 @@ Table, board, calendar, timeline, gallery, list, feed, chart, form and sprint vi
 
 - 23 property types including formula, relation, rollup and **AI property**
 - Filter groups, sorting, grouping in three levels, swimlanes, calculations per column
+- **Large databases stay fast**: a search index answers in milliseconds even in 65,000 records, a quick search per view (all columns or one), frozen columns that stay editable, pages of 20 to 200 records instead of endless scrolling, and arrows to step through a view's records
 - Recurring dates and reminders, record templates, record pages with their own layout, permissions per record
 - **Projects and tickets** (optional, per database): ticket numbers like `WEB-123` linked in text, subtasks and epics, sprints with backlog, burndown and velocity, automations, status workflows, WIP limits, time tracking, Git connection for GitHub, GitLab and Gitea, dashboards
 - **Surveys** with 19 question types, conditions and results – every answer is a record
-- Import from CSV, Jira and Trello; Markdown with YAML frontmatter in both directions (Obsidian-friendly)
+- Import from CSV and Excel (also **updating existing records by a key column**), Jira and Trello; Markdown with YAML frontmatter in both directions (Obsidian-friendly)
 
 </details>
 
@@ -410,7 +411,7 @@ Arrange the home page from 20 widgets – tasks to tick off, agenda, journal tod
 
 ## Together, everywhere
 
-Live editing with cursors (Yjs/CRDT), comments and inline threads, mentions, reactions, suggested changes, an inbox, e-mail digests and Web Push. Share a page with one person, with guests through links (optionally with **password and expiry date**), publish it on the web, or turn it into a form. Flowplan installs as an app and works offline; desktop apps for macOS, Windows and Linux are at [flowplan.org/download](https://flowplan.org/download) – with quick capture from any app (shorthand like `morgen 15 Uhr #kunde @anna !hoch`, links, files, screen regions and voice notes, an offline queue; [docs](https://docs.flowplan.org/en/desktop-capture)). For **iPhone and iPad the app is on the [App Store](https://apps.apple.com/app/id6825801344)**, for **Android an app to [download](https://flowplan.org/download/android.apk)** without the Play Store (it updates itself) – with widgets, notification buttons, Siri and Shortcuts, sharing from other apps, the Apple Pencil and windows on the iPad ([Apps](https://docs.flowplan.org/en/mobile-apps)). Their notifications travel through the open-source [Flowplan push relay](https://github.com/yannicschuller/flowplan-push), end-to-end encrypted: they show their text, while the relay, Apple and Google only handle ciphertext.
+Live editing with cursors (Yjs/CRDT), comments and inline threads, mentions, reactions, suggested changes, an inbox, e-mail digests and Web Push. Chat channels and direct messages with calls, and **Slack-compatible incoming webhooks** for monitoring, CI and backup tools. Share a page with one person, with guests through links (optionally with **password and expiry date**), publish it on the web, or turn it into a form; **Settings → Sharing** lists everything you shared in one place. Flowplan installs as an app and works offline; desktop apps for macOS, Windows and Linux are at [flowplan.org/download](https://flowplan.org/download) – with quick capture from any app (shorthand like `morgen 15 Uhr #kunde @anna !hoch`, links, files, screen regions and voice notes, an offline queue; [docs](https://docs.flowplan.org/en/desktop-capture)). For **iPhone and iPad the app is on the [App Store](https://apps.apple.com/app/id6825801344)**, for **Android an app to [download](https://flowplan.org/download/android.apk)** without the Play Store (it updates itself) – with widgets, notification buttons, Siri and Shortcuts, sharing from other apps, the Apple Pencil and windows on the iPad ([Apps](https://docs.flowplan.org/en/mobile-apps)). Their notifications travel through the open-source [Flowplan push relay](https://github.com/yannicschuller/flowplan-push), end-to-end encrypted: they show their text, while the relay, Apple and Google only handle ciphertext.
 
 <p align="center">
   <img src=".github/assets/readme/mobile-board.webp" alt="The board on a phone" width="32%">
@@ -477,6 +478,7 @@ Please report vulnerabilities privately – see [SECURITY.md](SECURITY.md) for h
 <details>
 <summary><b>Operations</b></summary>
 
+- **Your own branding**: logo, app icon, app name and sign-in page for the instance and per domain, a logo and icon per workspace
 - Limits per workspace and per person (storage, own workspaces, upload size)
 - Continuous backup to S3 with Litestream, scheduled backups and Markdown exports to S3 or Git
 - Optionally [PostgreSQL](https://docs.flowplan.org/en/postgresql) instead of SQLite, [switching](https://docs.flowplan.org/en/database-migration) in both directions, and [cluster mode](https://docs.flowplan.org/en/cluster) with several instances, Redis and S3 – updates without downtime
@@ -484,7 +486,7 @@ Please report vulnerabilities privately – see [SECURITY.md](SECURITY.md) for h
 - Prometheus metrics and a health endpoint; **Settings → About Flowplan** shows the running version, commit and build date, and tells admins about a newer release
 - Move a whole instance to another server from **Settings → Instance → Storage & backup**: the new server pulls the database, files and keys directly from the old one, with a short read-only final sync
 - `FLOWPLAN_SOURCE_URL` points the source links to your modified code (AGPL §13); **Copy for bug report** there puts version, build and device (for admins also Node.js, database, storage and the install method, `FLOWPLAN_INSTALL_METHOD`) into one line
-- Docker image for `amd64` and `arm64`, a **Helm chart** for Kubernetes
+- Docker image for `amd64` and `arm64`, a **Helm chart** for Kubernetes as an OCI package (`oci://ghcr.io/anhdd-kuro/charts/flowplan`)
 
 </details>
 

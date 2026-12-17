@@ -1,9 +1,0 @@
-{
-  "section": "features",
-  "de": "PDF-Vorlagen: eigene Layouts in Typst für den Arbeitsbereich und je Datenbank – mit Logo, Kopf- und Fußzeile, Schleifen und Tabellen aus Eigenschaften, Verknüpfungen, Formeln und Rollups, beim Export mit deinen Rechten aufgelöst, mit Live-Vorschau.",
-  "en": "PDF templates: your own Typst layouts for the workspace and per database – with logo, header and footer, loops and tables from properties, relations, formulas and rollups, resolved with your rights at export time, with a live preview.",
-  "issues": [
-    1203,
-    1206
-  ]
-}

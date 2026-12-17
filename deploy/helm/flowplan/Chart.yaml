@@ -5,9 +5,9 @@ type: application
 # Version of the chart: the Flowplan release, like appVersion. The release
 # workflow sets both and publishes the chart as
 # oci://ghcr.io/anhdd-kuro/charts/flowplan (#1235).
-version: 0.14.3
+version: 0.15.0
 # The Flowplan release the chart deploys by default (image tag).
-appVersion: "0.14.3"
+appVersion: "0.15.0"
 kubeVersion: ">=1.23.0-0"
 home: https://flowplan.org
 icon: https://raw.githubusercontent.com/anhdd-kuro/knote/main/public/icon.svg

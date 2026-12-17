@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Die Seitenleiste springt beim Laden nicht mehr nach oben, und ein dort geöffnetes Menü erscheint nicht mehr außerhalb des Bildschirms.",
-  "en": "The sidebar no longer jumps to the top while the page loads, and a menu opened there no longer appears off screen.",
-  "issues": []
-}

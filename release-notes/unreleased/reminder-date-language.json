@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Erinnerungen an Datumseigenschaften nennen das Datum in deiner Sprache und deinem Uhrzeitformat – als Push, in der Desktop-App, im Posteingang, in Chat-Apps und E-Mails –, statt immer im deutschen Format.",
-  "en": "Reminders of date properties show the date in your language and time format (push, desktop app, inbox, chat apps and e-mail) instead of always in the German format.",
-  "issues": [
-    1157
-  ]
-}

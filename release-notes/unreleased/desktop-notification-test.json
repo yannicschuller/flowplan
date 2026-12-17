@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Desktop-App: Unter Einstellungen → Benachrichtigungen sagt die Testbenachrichtigung, dass sie nur Handys, Tablets und Browser erreicht, und „Testbenachrichtigung auf diesem Computer“ zeigt eine Mitteilung direkt in der App (Desktop-App 1.5.1 oder neuer).",
-  "en": "Desktop app: in Settings → Notifications the test notification says it only reaches phones, tablets and browsers, and “Test notification on this computer” shows one right in the app (desktop app 1.5.1 or newer).",
-  "issues": [
-    1241
-  ]
-}

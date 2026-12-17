@@ -1,8 +1,0 @@
-{
-  "section": "features",
-  "de": "Eigenes Branding: Unter Administration → Name & Version → Branding lädst du Logo, App-Symbol (Favicon und Symbole der installierten App erzeugt der Server) und ein Bild für die Anmeldeseite hoch und legst App-Name und Akzentfarbe der Anmeldung fest.",
-  "en": "Your own branding: under Administration → Name & version → Branding, upload a logo, an app icon (the server draws the favicon and the installed app's icons) and a sign-in picture, and set the app name and a sign-in accent colour.",
-  "issues": [
-    1127
-  ]
-}

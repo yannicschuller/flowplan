@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Große Datenbanken: Nach einer Änderung von Filter, Sortierung oder Reihenfolge lädt die Tabelle oder Liste das neue Ergebnis vom Server und zeigt alle passenden Einträge, so viele wie gezählt – nicht mehr nur die Treffer unter den bisher geladenen bis zum Neuladen der Seite.",
-  "en": "Large databases: after a change of the filter, sort or order the table or list loads the new result from the server and shows every matching record, as many as counted – no longer only the matches among the records loaded so far until the page was reloaded.",
-  "issues": [
-    1169
-  ]
-}

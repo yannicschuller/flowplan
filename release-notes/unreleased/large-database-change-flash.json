@@ -1,1 +1,0 @@
-{ "section": "fixes", "de": "Große Datenbanken: Eine geänderte Zelle springt nach dem Speichern nicht mehr kurz auf den alten Wert zurück.", "en": "Large databases: a changed cell no longer jumps back to its old value for a moment after saving." }

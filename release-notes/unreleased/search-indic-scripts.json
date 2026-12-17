@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Hindi und andere indische Schriften: Die Suche mit PostgreSQL entfernt Vokalzeichen nicht mehr wie Akzente („काम“ findet nicht mehr „कम“), und Hashtags, Erwähnungen und automatische Links trennen Wörter nicht mehr an ihnen.",
-  "en": "Hindi and other Indic scripts: search on PostgreSQL no longer removes vowel signs like accents (“काम” no longer finds “कम”), and hashtags, mentions and automatic links no longer split words at them.",
-  "issues": [
-    1251
-  ]
-}

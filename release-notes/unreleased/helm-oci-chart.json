@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Kubernetes: jedes Release veröffentlicht das Helm-Chart als OCI-Artefakt, oci://ghcr.io/yannicschuller/charts/flowplan, mit der Flowplan-Version als Chart-Version. Installieren und aktualisieren ohne Klonen des Repositorys; Argo CD, Flux und Renovate können es pinnen.",
-  "en": "Kubernetes: every release publishes the Helm chart as an OCI artifact, oci://ghcr.io/yannicschuller/charts/flowplan, with the Flowplan version as the chart version. Install and update without cloning the repository; Argo CD, Flux and Renovate can pin it.",
-  "issues": [
-    1235
-  ]
-}

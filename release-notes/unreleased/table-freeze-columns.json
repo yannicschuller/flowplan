@@ -1,8 +1,0 @@
-{
-  "section": "features",
-  "de": "Tabellen: Spalten fixieren. „Spalte fixieren“ im Menü der Spaltenüberschrift hält beliebig viele Spalten beim seitlichen Scrollen links fest, die Titelspalte nach Wahl dazu; ihre Zellen bleiben direkt bearbeitbar. Auf dem Smartphone bleibt die erste stehen.",
-  "en": "Tables: freeze columns. “Freeze column” in the column header menu keeps any number of columns at the left while the table scrolls sideways, the title column too if you like; their cells stay directly editable. On a phone the first one stays.",
-  "issues": [
-    1172
-  ]
-}

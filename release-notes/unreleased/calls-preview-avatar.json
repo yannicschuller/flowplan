@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Anrufe: Die Vorschau vor dem Beitritt zeigt bei ausgeschalteter Kamera dein Profilbild statt deiner Initialen – wie im Anruf selbst.",
-  "en": "Calls: with the camera off, the preview before joining shows your profile picture instead of your initials, as in the call itself.",
-  "issues": [
-    1125
-  ]
-}

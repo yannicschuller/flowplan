@@ -1,5 +1,0 @@
-{
-  "section": "security",
-  "de": "Datenbanken: Die Werte einer gelöschten Eigenschaft mit Leseregel sehen und finden Mitglieder außerhalb der Regel nicht mehr; gelöschte Eigenschaften nehmen ihre Werte mit (Rückgängig und der Versionsverlauf holen sie zurück).",
-  "en": "Databases: members outside a property's read rule no longer see or find its values after the property is deleted; deleted properties take their values with them (Undo and the version history bring them back)."
-}

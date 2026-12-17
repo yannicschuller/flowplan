@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Menüs und Popups bleiben beim Scrollen an ihrer Stelle im Text, statt hinterherzuhinken oder stehen zu bleiben: das „/“-Menü, Vorschläge, KI-Schreiber, Kommentare, Formeln, Auswahllisten, Datumswähler, Codeblock-Optionen, Inhaltsverzeichnis, Aufgaben- und Zeichenmenüs.",
-  "en": "While scrolling, menus and popups stay at their place in the text instead of lagging behind or staying put: the “/” menu, suggestions, AI writer, comments, formulas, select lists, date pickers, code block options, table of contents, task and drawing menus.",
-  "issues": [
-    1189
-  ]
-}
