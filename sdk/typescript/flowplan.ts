@@ -933,6 +933,8 @@ export type Comment = {
     from: string | null;
     original?: string;
   };
+  /** Since 0.15.1 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as "Name (imported)"; `name` and `author_id` are the member who imported it */
+  importedAuthor?: string;
 };
 
 export type Member = {
@@ -4710,7 +4712,7 @@ export type CommandDatabaseUpdateResult = {
   [key: string]: unknown;
 };
 
-/** Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change. */
+/** Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change – unless `match` names a key property. Importing from other tools (since 0.15.1, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it. */
 export type CommandRowCreate = {
   action: "row.create";
   /** Page ID of the database */
@@ -4723,10 +4725,25 @@ export type CommandRowCreate = {
   rowId?: string;
   /** IANA time zone for the day of `now` defaults and template placeholders (default UTC) */
   timeZone?: string;
+  /** Since 0.15.1 (#1263): update the record with the same key instead of adding one */
+  match?: {
+    /** The key property: text, number, date, select, URL, e-mail or phone (e.g. an "External ID" text property) */
+    fieldId: string;
+    /** Create the record when no record has the key (default true); false answers 404 */
+    addMissing?: boolean;
+  };
+  /** Since 0.15.1 (#1263): the original creation time (ISO 8601), API tokens with write access only */
+  createdAt?: string;
+  /** Since 0.15.1 (#1263): keep this ticket number (17 or PRJ-17) when no record has it */
+  ticketNumber?: string | number;
 };
 
 export type CommandRowCreateResult = {
   id: string;
+  /** With `match` */
+  status?: "created" | "updated" | "unchanged";
+  /** The kept `ticketNumber` */
+  number?: number;
 };
 
 /** Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Clearing a property with `required: true` that has a value is refused (400). The answer holds the record's new `rowVersion`. */
@@ -4947,6 +4964,12 @@ export type CommandRowsImport = {
   };
   /** #1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`). */
   ticketFloor?: number;
+  /** Since 0.15.1 (#1263), instead of `ticketFloor` (400 with both), also with `match`: each added record keeps the number in its ticket number property's cell (17, 0042 or PRJ-17; the number counts under the database's prefix). A number a record already has (or an earlier row of the call) and an unreadable value add nothing for that row – `ticketTaken` and `ticketInvalid` in `results`; an empty cell gets the next number. The counter moves past the highest kept number. Updated records keep their numbers. 400 when the database has no ticket number. */
+  keepTicketNumbers?: boolean;
+  /** Since 0.15.1 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`). */
+  createdAt?: (string | null)[];
+  /** Since 0.15.1 (#1263): answer `results`, what became of each row */
+  report?: boolean;
 };
 
 export type CommandRowsImportResult = {
@@ -4966,6 +4989,17 @@ export type CommandRowsImportResult = {
     readOnly: number;
     notAdded: number;
   };
+  /** With `report: true`, by the rows' index. Keep such calls to a few hundred rows so the answer stays below 64 KB, which an `Idempotency-Key` replays. */
+  results?: ({
+    index: number;
+    /** The record created or updated */
+    id?: string;
+    status: "created" | "updated" | "unchanged" | "skipped" | "error";
+    /** Why nothing changed for the row: `duplicateInDatabase` several records have the key, `duplicateInFile` the call has the key more than once, `noKey`, `readOnly`, `notAdded` (`addMissing: false`), `ticketTaken`, `ticketInvalid` */
+    reason?: "duplicateInFile" | "duplicateInDatabase" | "noKey" | "readOnly" | "notAdded" | "ticketTaken" | "ticketInvalid";
+    /** The ticket number kept */
+    number?: number;
+  })[];
 };
 
 /** Preview an import that updates records by a key column. #1175 (since 0.14.4): needs edit rights on the database and write access to the key property. For the keys of a file (`keys`, in the form `rows.import` with `match` compares them: text without formatting, white space trimmed; each key once) answers how many match exactly one record you may change (`matched`), one you may only read (`readOnly`), several records (`ambiguous`, the first 10 in `ambiguousKeys`) or none (`missing`). Records hidden from you do not count. Changes nothing. */
@@ -4985,7 +5019,7 @@ export type CommandRowsImportMatchResult = {
   ambiguousKeys: string[];
 };
 
-/** Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author). */
+/** Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author). Since 0.15.1 (#1263) API tokens with write access import a comment's history (403 for others): `createdAt`, its original time (ISO 8601, not in the future and not before 1970), and `authorName`, the original author's name (1–100 characters), shown as "Name (imported)" (`importedAuthor`) – never as a member; the comment belongs to the token's person. An imported comment notifies nobody (also not people it mentions), sends no webhook, starts no workflow, is not synced to a linked issue and can't be an `external_reply` (400); the activity log notes it (`comment.import`). */
 export type CommandCommentCreate = {
   action: "comment.create";
   pageId: string;
@@ -4994,6 +5028,10 @@ export type CommandCommentCreate = {
   content?: Record<string, unknown>;
   /** `external_reply`: send to the record's requester by e-mail (#1093) */
   kind?: "internal" | "external_reply";
+  /** Since 0.15.1 (#1263): the comment's original time (ISO 8601), API tokens with write access only */
+  createdAt?: string;
+  /** Since 0.15.1 (#1263): the original author's name, shown as "Name (imported)" */
+  authorName?: string;
 };
 
 export type CommandCommentCreateResult = {

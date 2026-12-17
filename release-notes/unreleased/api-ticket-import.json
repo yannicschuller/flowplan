@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Tickets per API importieren: Einträge werden über eine Schlüssel-Eigenschaft aktualisiert statt verdoppelt; API-Tokens mit Schreibrecht übernehmen Erstelldatum, Ticketnummern (PRJ-17) und Kommentare mit Zeitpunkt und Autor („Jane Doe (importiert)“), ohne jemanden zu benachrichtigen.",
+  "en": "Import tickets through the API: records are updated by a key property instead of duplicated; API tokens with write access keep the creation time, ticket numbers (PRJ-17) and comments with their time and author (“Jane Doe (imported)”) without notifying anyone.",
+  "issues": [1263]
+}
