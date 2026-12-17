@@ -144,10 +144,11 @@ async function keptStores(userId: string): Promise<KeptStores> {
     const doc = new Y.Doc();
     const persistence = new IndexeddbPersistence(store.name, doc);
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let opened = false;
     try {
       // A failed or blocked read never settles whenSynced: it ends after
       // STORE_WAIT and the store is listed as unreadable.
-      const opened = await Promise.race([
+      opened = await Promise.race([
         persistence.whenSynced.then(() => true),
         persistence._db.then(
           () => new Promise<boolean>(() => {}),
@@ -164,7 +165,10 @@ async function keptStores(userId: string): Promise<KeptStores> {
       unreadable.push(store);
     } finally {
       clearTimeout(timer);
-      await persistence.destroy().catch(() => console.warn("Offline export document cleanup failed"));
+      // destroy() waits for the open: after a blocked or failed one the
+      // export goes on without waiting.
+      const cleanup = persistence.destroy().catch(() => console.warn("Offline export document cleanup failed"));
+      if (opened) await cleanup;
       doc.destroy();
     }
   }
@@ -222,7 +226,9 @@ export async function exportOfflineCopy(job: RescueJob): Promise<RescueOutcome> 
   const pages = new Map<string, z.JSONType>();
   const rows = new Map<string, z.JSONType>();
   for (const [i, pageId] of ids.entries()) {
-    const answer = await json(data, pageUrl(pageId));
+    // As the app finds it offline (public/sw.js appRows): the full answer
+    // of the offline copy first, then the app's kept answer of a database.
+    const answer = (await json(data, pageUrl(pageId))) ?? (await json(data, `${pageUrl(pageId)}?rows=slim`));
     if (answer !== undefined) {
       pages.set(pageId, answer);
       for (const row of cachedRows.parse(answer).rows) {
@@ -276,9 +282,13 @@ export async function exportOfflineCopy(job: RescueJob): Promise<RescueOutcome> 
   const reserve = index.length + README_ROOM;
   const limit = way === "app" ? APP_PART : way === "download" ? BROWSER_PART : ZIP_BYTES;
   let { parts, tooLarge } = rescueParts(entries, limit, reserve, ZIP_ENTRIES);
-  // More than one ZIP fits in the chosen file: part 1 goes there, the
-  // others are downloaded, each of at most BROWSER_PART.
-  if (way === "picker" && parts.length > 1) ({ parts, tooLarge } = rescueParts(entries, BROWSER_PART, reserve, ZIP_ENTRIES));
+  // More than one ZIP holds: part 1 goes to the chosen file, the rest is
+  // downloaded in parts of at most BROWSER_PART.
+  if (way === "picker" && parts.length > 1) {
+    const rest = rescueParts(parts.slice(1).flat(), BROWSER_PART, reserve, ZIP_ENTRIES);
+    parts = [parts[0], ...rest.parts.filter((part) => part.length)];
+    tooLarge = [...tooLarge, ...rest.tooLarge];
+  }
 
   const deviceTime = `${new Date().toISOString()} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`;
   const day = new Date().toISOString().slice(0, 10);

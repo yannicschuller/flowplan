@@ -208,6 +208,7 @@ const waitingChange = z.looseObject({
   pageKind: z.string().optional(),
   name: z.string().optional(),
   title: z.string().optional(),
+  sent: z.boolean().optional().catch(undefined),
 });
 type Change = z.infer<typeof waitingChange>;
 // A failed change or a conflict wraps the change (modules/offline/ui/offline-queue.tsx).
@@ -419,7 +420,8 @@ export function planRescue(input: RescueInput): RescuePlan {
     if (change?.kind === "page" && pageId && change.workspaceId === input.workspaceId && !encryptedSpaces.has(change.spaceId || "") && !skipped.has(pageId) && !lockedIds.has(pageId))
       admitted.add(pageId);
     const rowId = id.safeParse(change?.rowId).data;
-    if ((change?.kind === "create" || change?.kind === "capture") && pageId && rowId) localRows.add(`${pageId}/${rowId}`);
+    // A record sent already (`sent`) exists on the server: the copy decides.
+    if ((change?.kind === "create" || change?.kind === "capture") && !change.sent && pageId && rowId) localRows.add(`${pageId}/${rowId}`);
   }
   // A record is left out when the copy holds all records of its database
   // and not this one (no longer readable), unless it was made here.

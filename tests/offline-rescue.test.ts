@@ -366,3 +366,15 @@ test("a part holds at most the given number of entries", () => {
   const { parts } = rescueParts(["a", "b", "c", "d", "e"].map(entry), Number.POSITIVE_INFINITY, 0, 2);
   assert.deepEqual(parts.map((p) => p.length), [2, 2, 1]);
 });
+
+test("a record made here and sent already follows the copy: hidden, it stays out", () => {
+  const plan = planRescue(
+    input({
+      queue: [{ id: "s1", kind: "create", pageId: DB, rowId: ROW_HIDDEN, cells: { title: "made here" }, sent: true, at: 1 }],
+      failed: [],
+      conflicts: [],
+      stores: [{ store: store(DB, ROW_HIDDEN, "2"), bytes: bytes(2), unsent: true }],
+    }),
+  );
+  assert.ok(!paths(plan).some((p) => p.startsWith("pending/")));
+});
