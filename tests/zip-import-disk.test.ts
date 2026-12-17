@@ -471,6 +471,20 @@ test("Notion's export: a record whose file name lost its title still finds its r
   assert.match(ann.content || "", /Ann body/);
 });
 
+test("Notion's export: a page whose name holds no title takes its heading, else the reader's “Untitled”", async () => {
+  const { withContentLocale } = await import("../modules/platform/content-locale");
+  const { pages, parentTitle } = await withContentLocale("en", () =>
+    notionImport("Notion-Nameless", {
+      [`Notes ${notionId(1)}.md`]: "# Notes\n",
+      [`Notes/ ${notionId(2)}.md`]: "# |||\n\nPiped",
+      [`Notes/ ${notionId(3)}.md`]: "Nothing but text",
+    }),
+  );
+  assert.equal(parentTitle("|||"), "Notes");
+  assert.equal(parentTitle("Untitled"), "Notes");
+  assert.equal(pages.filter((p) => p.title === "Ohne Titel").length, 0);
+});
+
 test("Notion's export: indented code and a fence's closing line keep a link's text", async () => {
   const { html } = await notionImport("Notion-Indented", {
     "a#b.txt": "a file",

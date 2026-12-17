@@ -435,6 +435,8 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   const withMarkdown = [...entries.keys()].some((path) => /\.md$/i.test(path));
   const isHtml = (path: string) => /\.html?$/i.test(path);
   const text = (path: string) => zipText(entries.get(path)!).replace(/^﻿/, "");
+  // The first line's heading of a Markdown page: its title as written.
+  const markdownHeading = (path: string) => /^#[ \t]+([^\n]*)/.exec(text(path))?.[1].trim();
   // A drawing of Obsidian's Excalidraw plugin (#935) is a whiteboard.
   const isDrawing = (path: string) => /\.md$/i.test(path) && isExcalidrawMarkdown(path, text(path));
   for (const path of entries.keys()) {
@@ -461,7 +463,8 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       key,
       path,
       kind,
-      title: exportTitle(posix.basename(path)),
+      // A Markdown page whose name lost its title ("|||" → " <id>.md") keeps its heading's.
+      title: (!exportName(posix.basename(path)) && kind === "document" && /\.md$/i.test(path) && markdownHeading(path)?.slice(0, 500)) || exportTitle(posix.basename(path)),
       depth: key.split("/").length,
     });
   }
@@ -483,14 +486,14 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   // The title a record page is matched by (pagesByTitle below).
   const recordTitle = (key: string) => {
     const path = documentPath.get(key);
-    return layout?.recordTitles.get(key) ?? (path && isHtml(path) ? htmlPage(path).title : null) ?? exportTitle(posix.basename(key));
+    return layout?.recordTitles.get(key) ?? (path && isHtml(path) ? htmlPage(path).title : null) ?? exportName(posix.basename(key));
   };
   // The titles a Notion record page may match its row by: its name's, its
   // heading's (where the name lost what a file name cannot hold), and for
   // "Untitled" the empty title of its row.
   const recordTitles = (key: string) => {
     const path = documentPath.get(key);
-    const heading = !layout && path && /\.md$/i.test(path) ? /^#[ \t]+([^\n]*)/.exec(text(path))?.[1].trim() : undefined;
+    const heading = !layout && path && /\.md$/i.test(path) ? markdownHeading(path) : undefined;
     const titles = [recordTitle(key), ...(heading === undefined ? [] : [heading])];
     if (titles.includes("Untitled")) titles.push("");
     return [...new Set(titles.map((title) => title.normalize("NFC")))];
