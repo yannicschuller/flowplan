@@ -1057,6 +1057,38 @@ export type SearchResult = {
   updatedAt?: string;
 };
 
+/** One entry of a level of the page tree: a page, or a database record with pages below it (`kind: "record"`). */
+export type NavigationItem = {
+  /** Its tree key: the page ID, or `row:<databaseId>:<rowId>` for a record; pass it as `parent` for its children */
+  key: string;
+  /** Pages: the page ID */
+  id?: string;
+  /** The page's kind, or `record` */
+  kind: string;
+  /** Pages: its space */
+  spaceId?: string;
+  /** Records: the database */
+  databaseId?: string;
+  /** Records: the record */
+  rowId?: string;
+  /** The key of the level it is listed in (`space:<id>`, a page ID or `row:<databaseId>:<rowId>`); null for a page outside the tree (an archived favourite) */
+  parentKey: string | null;
+  /** The stored title; in end-to-end encrypted spaces a placeholder, the encrypted title is `titleCipher` */
+  title: string;
+  titleCipher?: string;
+  icon: string;
+  /** How many entries its own level lists for you */
+  childCount: number;
+  /** Pages: last change (UTC) */
+  updatedAt?: string;
+  /** Pages: who created it */
+  createdBy?: string;
+  /** Journal days: the day */
+  journalDate?: string;
+  /** Recents: your last visit, milliseconds since 1970 */
+  seenAt?: number;
+};
+
 export type RecentVisit = SearchResult & {
   /** Your last visit, milliseconds since 1970 */
   visitedAt: number;
@@ -7218,12 +7250,16 @@ export class FlowplanClient {
   }>("GET", `/api/page-excerpts`, { query }, options);
   }
 
-  /** Icons of linked pages and records — For links in documents: the icon (emoji, `icon:<name>:<colour>`, `/api/files/<id>` or empty for the default) and kind of each page (`<pageId>`) or record (`<pageId>:<rowId>`) the caller may read; others are left out. A record of a database whose mentions are coloured by a select property also has `color`, its option's colour, when the caller may read that property. At most 100 IDs. Answered with `Cache-Control: no-store`. (GET /api/link-targets) */
-  async linkTargets(query: { ids: string }, options?: RequestOptions): Promise<{
+  /** Icons of linked pages and records — For links in documents: the icon (emoji, `icon:<name>:<colour>`, `/api/files/<id>` or empty for the default) and kind of each page (`<pageId>`) or record (`<pageId>:<rowId>`) the caller may read; others are left out. A record of a database whose mentions are coloured by a select property also has `color`, its option's colour, when the caller may read that property. At most 100 IDs. With `include=summary` (since 0.15.1) a page in your page list also has `title` (and `titleCipher` in encrypted spaces), `spaceId` and `parentKey` (its level in the page tree, null outside it); records stay as they are. Answered with `Cache-Control: no-store`. (GET /api/link-targets) */
+  async linkTargets(query: { ids: string; include?: "summary" }, options?: RequestOptions): Promise<{
     targets?: Record<string, {
       icon?: string;
       kind?: string;
       color?: string;
+      title?: string;
+      titleCipher?: string;
+      spaceId?: string;
+      parentKey?: string | null;
     }>;
   }> {
     return this.json<{
@@ -7231,8 +7267,55 @@ export class FlowplanClient {
       icon?: string;
       kind?: string;
       color?: string;
+      title?: string;
+      titleCipher?: string;
+      spaceId?: string;
+      parentKey?: string | null;
     }>;
   }>("GET", `/api/link-targets`, { query }, options);
+  }
+
+  /** One level of the page tree — Since 0.15.1. The entries of one level of the sidebar's page tree as you see it, a page at a time: `parent` is `space:<spaceId>` (the top of a space), a page ID or `row:<databaseId>:<rowId>` (the pages below a record). A database lists the records that have pages below them first (by title), then its pages. Journal days come as stored, every day a child of its journal. Pages in the trash, archived pages and drafts of templates are not in the tree; a page whose parent is not (or that you may not read) is listed at the top of its space. A level that exists but is empty answers `items: []`; a parent you may not see – absent, unreadable, in another workspace, in the trash, archived – answers the same 404. `sort`: `tree` (the sidebar's order), `title` (the stored title; encrypted titles sort by their placeholder) or `updated` (newest first); records always come first. Pass `nextCursor` as `cursor` for the next page, with the same `workspace`, `parent` and `sort` (400 otherwise). The list is live: an entry trashed meanwhile is simply gone, one moved across the cursor may be skipped or repeated. Answered with `Cache-Control: no-store`. (GET /api/navigation) */
+  async navigationChildren(query: { workspace: string; parent: string; sort?: "tree" | "title" | "updated"; cursor?: string; limit?: number }, options?: RequestOptions): Promise<{
+    parent: string;
+    items: NavigationItem[];
+    /** Entries of the whole level */
+    total: number;
+    /** null on the last page */
+    nextCursor: string | null;
+  }> {
+    return this.json<{
+    parent: string;
+    items: NavigationItem[];
+    /** Entries of the whole level */
+    total: number;
+    /** null on the last page */
+    nextCursor: string | null;
+  }>("GET", `/api/navigation`, { query }, options);
+  }
+
+  /** The way from a page up to its space — Since 0.15.1. The page as a tree entry, its space and the entries above it in the page tree, from the top of the space down (records it sits below included). 404 – the same for every case – when the page is not in your tree: absent, unreadable, in a workspace you are not in, in the trash, archived or a draft. Answered with `Cache-Control: no-store`. (GET /api/navigation/ancestors) */
+  async navigationAncestors(query: { page: string }, options?: RequestOptions): Promise<{
+    page: NavigationItem;
+    spaceId: string;
+    ancestors: NavigationItem[];
+  }> {
+    return this.json<{
+    page: NavigationItem;
+    spaceId: string;
+    ancestors: NavigationItem[];
+  }>("GET", `/api/navigation/ancestors`, { query }, options);
+  }
+
+  /** Your recent pages or favourites — Since 0.15.1. `recents`: the pages you visited last, newest first, only those you may still read (`seenAt`). `favorites`: your favourite pages as the sidebar lists them, archived ones included (`parentKey` null), in the tree's order. Pages only; favourite records and journals' “Today” are not part of it. Answered with `Cache-Control: no-store`. (GET /api/navigation/section) */
+  async navigationSection(query: { workspace: string; name: "recents" | "favorites"; limit?: number }, options?: RequestOptions): Promise<{
+    name: string;
+    items: NavigationItem[];
+  }> {
+    return this.json<{
+    name: string;
+    items: NavigationItem[];
+  }>("GET", `/api/navigation/section`, { query }, options);
   }
 
   /** Audio recordings of a notebook — The recordings (`fileId` is served by GET /api/files/{fileId} with range requests), whether you may add some, the storage left for them (`room`, bytes; null: no limit) and the limits (three hours, size, chunk size). With `upload`: how much of an unfinished upload the server has. Ink written during a recording carries `rec: {id, t}` (modules/notebooks/ink/README.md). Journals behind a PIN: 423 until unlocked. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/recordings) */

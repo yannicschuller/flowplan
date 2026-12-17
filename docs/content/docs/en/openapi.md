@@ -91,3 +91,17 @@ If you build Flowplan yourself, `npm run sdk` regenerates the clients; the test 
 
 > [!NOTE]
 > Through the API, the command `sidebar.state` (`{ workspaceId, changes: { "<key>": true|false } }`) saves changes; the keys are `p:<page>` (expanded), `s:<space>` (collapsed), `g:favorites`, `g:collections` and `jo:`/`jc:` for journal folders. The bootstrap returns the state as `sidebar`.
+
+## The page tree via the API {since=0.15.1}
+
+For large workspaces the page tree can be read one level at a time instead of all at once with the bootstrap. Every answer follows your permissions, as the sidebar does.
+
+- `GET /api/navigation?workspace=<id>&parent=<key>&sort=tree&limit=50` – one level of the tree. `parent` is `space:<spaceId>` (the top of a space), a page ID or `row:<databaseId>:<rowId>` (the pages below a record). The answer has `items` (each with `key`, `kind`, `title`, `icon`, `parentKey`, `childCount`; pages also with `id`, `spaceId`, `updatedAt`, `createdBy`, `journalDate`), `total` and `nextCursor`. Pass an entry's `key` as `parent` for its children, and `nextCursor` as `cursor` for the next page with the same `workspace`, `parent` and `sort`.
+  - A database lists the records that have pages below them first (`kind: "record"`, by title), then its pages. Journal days are listed as stored, each below its journal; the sidebar groups them itself.
+  - Pages in the trash, archived pages and template drafts are not in the tree. A page whose parent is not in it, or whose parent you may not read, is listed at the top of its space.
+  - `sort`: `tree` (the sidebar's order), `title` or `updated` (newest first). Records always come first. Encrypted titles sort by their placeholder.
+  - An empty level answers `items: []`. A parent you may not see (absent, unreadable, in another workspace, in the trash or archived) always answers the same 404.
+  - The list is live: an entry trashed between two pages is simply gone; one moved across the cursor may be skipped or repeated.
+- `GET /api/navigation/ancestors?page=<id>` – the page as a tree entry (`page`), its `spaceId` and the entries above it from the top of the space down (`ancestors`, records included).
+- `GET /api/navigation/section?workspace=<id>&name=recents|favorites` – your last visited pages you may still read (`seenAt`), or your favourite pages in the tree's order, archived ones included (`parentKey: null`).
+- `GET /api/link-targets?ids=…&include=summary` also returns the `title`, `spaceId` and `parentKey` of each page in your page list; records and pages behind a journal PIN stay as without `include`.

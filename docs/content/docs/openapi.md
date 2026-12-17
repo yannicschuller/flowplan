@@ -91,3 +91,17 @@ Wer Flowplan selbst baut, erzeugt die Clients mit `npm run sdk` neu; der Test `t
 
 > [!NOTE]
 > Über die API speichert der Befehl `sidebar.state` (`{ workspaceId, changes: { "<Schlüssel>": true|false } }`) Änderungen dieser Auswahl; die Schlüssel sind `p:<Seite>` (aufgeklappt), `s:<Bereich>` (zugeklappt), `g:favorites`, `g:collections` sowie `jo:`/`jc:` für Journalordner. Der Bootstrap liefert die Auswahl als `sidebar`.
+
+## Seitenbaum per API {since=0.15.1}
+
+In großen Arbeitsbereichen lässt sich der Seitenbaum Ebene für Ebene lesen statt auf einmal mit dem Bootstrap. Jede Antwort folgt deinen Rechten, wie die Seitenleiste.
+
+- `GET /api/navigation?workspace=<id>&parent=<Schlüssel>&sort=tree&limit=50` – eine Ebene des Baums. `parent` ist `space:<Bereichs-ID>` (die oberste Ebene eines Bereichs), eine Seiten-ID oder `row:<Datenbank-ID>:<Datensatz-ID>` (die Seiten unter einem Datensatz). Die Antwort enthält `items` (jeweils mit `key`, `kind`, `title`, `icon`, `parentKey`, `childCount`; Seiten zusätzlich mit `id`, `spaceId`, `updatedAt`, `createdBy`, `journalDate`), `total` und `nextCursor`. Den `key` eines Eintrags gibst du als `parent` für seine Unterseiten an, `nextCursor` als `cursor` für die nächste Seite mit gleichem `workspace`, `parent` und `sort`.
+  - Eine Datenbank nennt zuerst die Datensätze, unter denen Seiten liegen (`kind: "record"`, nach Titel), dann ihre Seiten. Journaltage kommen wie gespeichert, jeder unter seinem Journal; die Seitenleiste gruppiert sie selbst.
+  - Seiten im Papierkorb, archivierte Seiten und Vorlagenentwürfe sind nicht im Baum. Eine Seite, deren übergeordnete Seite nicht darin ist oder die du nicht lesen darfst, steht oben in ihrem Bereich.
+  - `sort`: `tree` (Reihenfolge der Seitenleiste), `title` oder `updated` (neueste zuerst). Datensätze kommen immer zuerst. Verschlüsselte Titel werden nach ihrem Platzhalter sortiert.
+  - Eine leere Ebene antwortet mit `items: []`. Eine Ebene, die du nicht sehen darfst (nicht vorhanden, nicht lesbar, in einem anderen Arbeitsbereich, im Papierkorb oder archiviert), antwortet immer mit demselben 404.
+  - Die Liste ist live: Ein Eintrag, der zwischen zwei Seiten in den Papierkorb kommt, fehlt einfach; einer, der über den Cursor hinweg verschoben wird, kann fehlen oder doppelt kommen.
+- `GET /api/navigation/ancestors?page=<id>` – die Seite als Baumeintrag (`page`), ihr `spaceId` und die Einträge über ihr von der obersten Ebene des Bereichs abwärts (`ancestors`, Datensätze eingeschlossen).
+- `GET /api/navigation/section?workspace=<id>&name=recents|favorites` – deine zuletzt besuchten Seiten, die du noch lesen darfst (`seenAt`), oder deine Favoriten in der Reihenfolge des Baums, archivierte eingeschlossen (`parentKey: null`).
+- `GET /api/link-targets?ids=…&include=summary` liefert zusätzlich `title`, `spaceId` und `parentKey` jeder Seite in deiner Seitenliste; Datensätze und Seiten hinter einer Journal-PIN bleiben wie ohne `include`.

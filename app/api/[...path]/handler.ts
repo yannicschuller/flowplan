@@ -14,6 +14,7 @@ import { windowCsv, windowRows } from "@/modules/api/row-window";
 import { bootstrapResponse } from "@/modules/workspaces/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/modules/platform/kept-answers";
 import { linkTargets } from "@/modules/document-model/link-targets";
+import { navigationAncestors, navigationChildren, navigationParams, navigationSection, navigationSectionParams, withSummaries } from "@/modules/api/navigation";
 import { pageExcerpts } from "@/modules/search/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/modules/platform/content-locale";
 import { notePresence } from "@/modules/document-model/page-presence";
@@ -1033,12 +1034,38 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         headers: { "Cache-Control": "no-store" },
       });
     }
-    // The icons of link targets (#96): pages and records one may read.
-    if (path[0] === "link-targets" && !path[1])
+    // The icons of link targets (#96): pages and records one may read;
+    // with include=summary also the title, space and place in the tree of
+    // the pages (modules/api/navigation.ts).
+    if (path[0] === "link-targets" && !path[1]) {
+      const targets = await linkTargets(user, (url.searchParams.get("ids") || "").split(",").filter(Boolean));
       return Response.json(
-        { targets: await linkTargets(user, (url.searchParams.get("ids") || "").split(",").filter(Boolean)) },
+        { targets: url.searchParams.get("include") === "summary" ? await withSummaries(user, targets) : targets },
         { headers: { "Cache-Control": "no-store" } },
       );
+    }
+    // The page tree one level at a time, the way up from a page, the
+    // favourites and recent pages (modules/api/navigation.ts).
+    if (path[0] === "navigation" && path.length === 1) {
+      const params = navigationParams.parse({
+        workspace: url.searchParams.get("workspace"),
+        parent: url.searchParams.get("parent"),
+        sort: url.searchParams.get("sort") || undefined,
+        cursor: url.searchParams.get("cursor") || undefined,
+        limit: url.searchParams.get("limit") || undefined,
+      });
+      return Response.json(await navigationChildren(user, params.workspace, params.parent, params), { headers: { "Cache-Control": "no-store" } });
+    }
+    if (path[0] === "navigation" && path[1] === "ancestors" && path.length === 2)
+      return Response.json(await navigationAncestors(user, url.searchParams.get("page") || ""), { headers: { "Cache-Control": "no-store" } });
+    if (path[0] === "navigation" && path[1] === "section" && path.length === 2) {
+      const params = navigationSectionParams.parse({
+        workspace: url.searchParams.get("workspace"),
+        name: url.searchParams.get("name"),
+        limit: url.searchParams.get("limit") || undefined,
+      });
+      return Response.json(await navigationSection(user, params.workspace, params.name, params.limit), { headers: { "Cache-Control": "no-store" } });
+    }
     // The start of the text of documents in the document list (#1010):
     // pages one may read, outside encrypted spaces and locks.
     if (path[0] === "page-excerpts" && !path[1])

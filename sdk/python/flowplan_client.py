@@ -626,6 +626,25 @@ SearchResult = TypedDict("SearchResult", {
     "updatedAt": str,  # Last change of the page or record (UTC)
 }, total=False)
 
+# One entry of a level of the page tree: a page, or a database record with pages below it (`kind: "record"`).
+NavigationItem = TypedDict("NavigationItem", {
+    "key": Required[str],  # Its tree key: the page ID, or `row:<databaseId>:<rowId>` for a record; pass it as `parent` for its children
+    "id": str,  # Pages: the page ID
+    "kind": Required[str],  # The page's kind, or `record`
+    "spaceId": str,  # Pages: its space
+    "databaseId": str,  # Records: the database
+    "rowId": str,  # Records: the record
+    "parentKey": Required[Optional[str]],  # The key of the level it is listed in (`space:<id>`, a page ID or `row:<databaseId>:<rowId>`); null for a page outside the tree (an archived favourite)
+    "title": Required[str],  # The stored title; in end-to-end encrypted spaces a placeholder, the encrypted title is `titleCipher`
+    "titleCipher": str,
+    "icon": Required[str],
+    "childCount": Required[int],  # How many entries its own level lists for you
+    "updatedAt": str,  # Pages: last change (UTC)
+    "createdBy": str,  # Pages: who created it
+    "journalDate": str,  # Journal days: the day
+    "seenAt": int,  # Recents: your last visit, milliseconds since 1970
+}, total=False)
+
 RecentVisit = dict[str, Any]
 
 ApiToken = TypedDict("ApiToken", {
@@ -4262,6 +4281,25 @@ PageExcerptsQuery = TypedDict("PageExcerptsQuery", {
 
 LinkTargetsQuery = TypedDict("LinkTargetsQuery", {
     "ids": Required[str],  # Comma-separated `<pageId>` or `<pageId>:<rowId>`
+    "include": Literal["summary"],  # `summary`: titles and places of pages
+}, total=False)
+
+NavigationChildrenQuery = TypedDict("NavigationChildrenQuery", {
+    "workspace": Required[str],  # Workspace ID
+    "parent": Required[str],  # `space:<spaceId>`, a page ID or `row:<databaseId>:<rowId>`
+    "sort": Literal["tree", "title", "updated"],  # Order
+    "cursor": str,  # `nextCursor` of the previous page
+    "limit": int,  # At most this many (1–100)
+}, total=False)
+
+NavigationAncestorsQuery = TypedDict("NavigationAncestorsQuery", {
+    "page": Required[str],  # Page ID
+}, total=False)
+
+NavigationSectionQuery = TypedDict("NavigationSectionQuery", {
+    "workspace": Required[str],  # Workspace ID
+    "name": Required[Literal["recents", "favorites"]],  # Which section
+    "limit": int,  # At most this many (1–100)
 }, total=False)
 
 NotebookRecordingsQuery = TypedDict("NotebookRecordingsQuery", {
@@ -5161,8 +5199,20 @@ class FlowplanClient:
         return self._json("GET", "/api/page-excerpts", query=dict(query) if query else None, headers=headers)
 
     def link_targets(self, query: "LinkTargetsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Icons of linked pages and records — For links in documents: the icon (emoji, `icon:<name>:<colour>`, `/api/files/<id>` or empty for the default) and kind of each page (`<pageId>`) or record (`<pageId>:<rowId>`) the caller may read; others are left out. A record of a database whose mentions are coloured by a select property also has `color`, its option's colour, when the caller may read that property. At most 100 IDs. Answered with `Cache-Control: no-store`. (GET /api/link-targets)"""
+        """Icons of linked pages and records — For links in documents: the icon (emoji, `icon:<name>:<colour>`, `/api/files/<id>` or empty for the default) and kind of each page (`<pageId>`) or record (`<pageId>:<rowId>`) the caller may read; others are left out. A record of a database whose mentions are coloured by a select property also has `color`, its option's colour, when the caller may read that property. At most 100 IDs. With `include=summary` (since 0.15.1) a page in your page list also has `title` (and `titleCipher` in encrypted spaces), `spaceId` and `parentKey` (its level in the page tree, null outside it); records stay as they are. Answered with `Cache-Control: no-store`. (GET /api/link-targets)"""
         return self._json("GET", "/api/link-targets", query=dict(query) if query else None, headers=headers)
+
+    def navigation_children(self, query: "NavigationChildrenQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """One level of the page tree — Since 0.15.1. The entries of one level of the sidebar's page tree as you see it, a page at a time: `parent` is `space:<spaceId>` (the top of a space), a page ID or `row:<databaseId>:<rowId>` (the pages below a record). A database lists the records that have pages below them first (by title), then its pages. Journal days come as stored, every day a child of its journal. Pages in the trash, archived pages and drafts of templates are not in the tree; a page whose parent is not (or that you may not read) is listed at the top of its space. A level that exists but is empty answers `items: []`; a parent you may not see – absent, unreadable, in another workspace, in the trash, archived – answers the same 404. `sort`: `tree` (the sidebar's order), `title` (the stored title; encrypted titles sort by their placeholder) or `updated` (newest first); records always come first. Pass `nextCursor` as `cursor` for the next page, with the same `workspace`, `parent` and `sort` (400 otherwise). The list is live: an entry trashed meanwhile is simply gone, one moved across the cursor may be skipped or repeated. Answered with `Cache-Control: no-store`. (GET /api/navigation)"""
+        return self._json("GET", "/api/navigation", query=dict(query) if query else None, headers=headers)
+
+    def navigation_ancestors(self, query: "NavigationAncestorsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The way from a page up to its space — Since 0.15.1. The page as a tree entry, its space and the entries above it in the page tree, from the top of the space down (records it sits below included). 404 – the same for every case – when the page is not in your tree: absent, unreadable, in a workspace you are not in, in the trash, archived or a draft. Answered with `Cache-Control: no-store`. (GET /api/navigation/ancestors)"""
+        return self._json("GET", "/api/navigation/ancestors", query=dict(query) if query else None, headers=headers)
+
+    def navigation_section(self, query: "NavigationSectionQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Your recent pages or favourites — Since 0.15.1. `recents`: the pages you visited last, newest first, only those you may still read (`seenAt`). `favorites`: your favourite pages as the sidebar lists them, archived ones included (`parentKey` null), in the tree's order. Pages only; favourite records and journals' “Today” are not part of it. Answered with `Cache-Control: no-store`. (GET /api/navigation/section)"""
+        return self._json("GET", "/api/navigation/section", query=dict(query) if query else None, headers=headers)
 
     def notebook_recordings(self, page_id: str, query: Optional["NotebookRecordingsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Audio recordings of a notebook — The recordings (`fileId` is served by GET /api/files/{fileId} with range requests), whether you may add some, the storage left for them (`room`, bytes; null: no limit) and the limits (three hours, size, chunk size). With `upload`: how much of an unfinished upload the server has. Ink written during a recording carries `rec: {id, t}` (modules/notebooks/ink/README.md). Journals behind a PIN: 423 until unlocked. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/recordings)"""
