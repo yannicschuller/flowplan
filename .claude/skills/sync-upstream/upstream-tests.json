@@ -3126,7 +3126,7 @@
     },
     "tests/browser/formula.spec.ts": {
       "upstream": "b3f44de183fcdd3f8c63831f90779b464b6ade84",
-      "fork": "b4f63311c601fcfb589fa7f591fc65d636639c8e"
+      "fork": "d042b327f6c26f7211eaa2c00b2001ce47554ee5"
     },
     "tests/browser/forward-swipe.spec.ts": {
       "upstream": "ce4da1e942e7950c5136e23a6d49af82452bafac",
@@ -3208,13 +3208,17 @@
       "upstream": "29783f1976f09f53cf2818d7327790b5a1ab843c",
       "fork": "7021077a091844705fbd654142b4dec26c0de728"
     },
+    "tests/browser/home-activity.spec.ts": {
+      "upstream": "e938473d5d2c37ba9385766f67c09e3c53064808",
+      "fork": "02fff46a1f9fc36f55d7ae116de21c00255b441f"
+    },
     "tests/browser/home-customize.spec.ts": {
       "upstream": "e7095aaa0994417a71299a70039250a81c28bfc7",
       "fork": "5a6eb7754e94d999657aabde6f08edb2da03ff71"
     },
     "tests/browser/home-masonry.spec.ts": {
       "upstream": "38ed203ab7a76f9ff596660b8cc659f22ed63cee",
-      "fork": "fe33fecfbca73cf58d77acef3cd67111b4f3b9b1"
+      "fork": "352f5b9e62071a115790cc3ca24ba2ad38cbc7b2"
     },
     "tests/browser/home-optimistic.spec.ts": {
       "upstream": "17e6d77cd7465aa6f24fd9f350e2c894ac5290fb",
@@ -3234,7 +3238,7 @@
     },
     "tests/browser/html-viewer.spec.ts": {
       "upstream": "0d436efaecab66d995059695d723eae06cd5ef64",
-      "fork": "fbc7023e9b50177f1c90a35cf6d4327e8c9bb915"
+      "fork": "41c27ef9337dfd3ff2481587787a1ccdf5ed7e0a"
     },
     "tests/browser/icon-image-picker-keys.spec.ts": {
       "upstream": "2f173cd7601bb8e1feee4b75c214feed05724b19",
@@ -3606,7 +3610,7 @@
     },
     "tests/browser/monitoring-tabs.spec.ts": {
       "upstream": "d1cd8ce2f685674c346430841dc65ab85bbb3e1c",
-      "fork": "f9ac9b03d6f9d08ac91c55f3f03ede8d9fe72ff3"
+      "fork": "6ed7f98a1370665585cafffd080f3b0207858274"
     },
     "tests/browser/motion.spec.ts": {
       "upstream": "2f605d80cbc5ede5a07abf9c7c79361cc5dca31e",
@@ -3642,7 +3646,7 @@
     },
     "tests/browser/my-tasks-clock-1117.spec.ts": {
       "upstream": "20da179d714882ad16a756506643aae07ffb5fda",
-      "fork": "fd6bd6f2923f7a55bacd7277bc912b59dd130187"
+      "fork": "b5f2a6ee067615e1a9c1adb3304a617ad9ae499b"
     },
     "tests/browser/my-tasks-done-sound.spec.ts": {
       "upstream": "3ac8cf6d576e934ec1a605bebb36c58ec7399659",
@@ -3758,7 +3762,7 @@
     },
     "tests/browser/notes-databases.spec.ts": {
       "upstream": "0df8fff9831f32018ebed0243ff1e3019f9234c0",
-      "fork": "23acef31dbefc85709ec6bdea266a1926f44c97e"
+      "fork": "1601c9f6887cfb800e6132c9991d9cc923248f47"
     },
     "tests/browser/notification-format.spec.ts": {
       "upstream": "63f600204fa8d82adaf5d2623a9513b3b1cb3333",
@@ -3818,7 +3822,7 @@
     },
     "tests/browser/offline-sync-status.spec.ts": {
       "upstream": "f77fdc860e855d8f1c04825d16e0c5d8df9403a4",
-      "fork": "7fe8821590df6ad720115bf5df5f0eca20072e52"
+      "fork": "630841c18ec816fa2ba2e415ee398cbc76611ee2"
     },
     "tests/browser/offline.spec.ts": {
       "upstream": "30ee5fd759ec9b0646880e892180df48e2900bb6",
@@ -4782,7 +4786,7 @@
     },
     "tests/browser/timeline-schedule.spec.ts": {
       "upstream": "572ee133198bad95801eceb4c4e037365984c46e",
-      "fork": "28211594fa35b0546ca13b7d18d59c4091800c59"
+      "fork": "85711e22349d51dd7486d6ee2bd4c868a2956d1b"
     },
     "tests/browser/timeline-setup.spec.ts": {
       "upstream": "17fce6cb92b65362879eb63bd7d264012ee2f960",
@@ -6646,7 +6650,7 @@
     },
     "tests/mark-shortcuts.test.ts": {
       "upstream": "63b3c36ab737d8c5e957595479a444e1015e7c73",
-      "fork": "25fd66a55ca5f34f1b2e96263e49e9987b13436f"
+      "fork": "dc9bba28404b504c251746b96e91ee523508662e"
     },
     "tests/markdown-export.test.ts": {
       "upstream": "4b82357bc71a48d3d8b5b6a975af7be73b4ce41b",
@@ -8410,7 +8414,7 @@
     },
     "tests/undo.test.ts": {
       "upstream": "15b2d8bd3788886fc1d81ab8cb0c912e501f67bd",
-      "fork": "495d6f020342af7bb99d4c31c2052341de896c2a"
+      "fork": "2bd1fd8f324037c364842c786b3f4dd984e62d22"
     },
     "tests/unlock-watch.test.ts": {
       "upstream": "f0e6ce72c0802a4b099ec35cccf614fd7ecbd681",

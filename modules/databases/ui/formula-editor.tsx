@@ -43,17 +43,23 @@ export default function FormulaEditor({
   const source = field.formula || "",
     id = useId();
   const input = useRef<HTMLTextAreaElement>(null);
-  const pendingSelection = useRef(false);
+  // The caret after an insertion, kept outside the cursor state: the key
+  // that inserts also fires onSelect with the old text's caret in the same
+  // batch, which would otherwise replace the new position.
+  const pendingSelection = useRef<number | null>(null);
   const [cursor, setCursor] = useState({
     start: source.length,
     end: source.length,
   });
+  // After the inserted text renders (source changes with every insertion).
   useLayoutSync(() => {
-    if (!pendingSelection.current) return;
-    pendingSelection.current = false;
+    if (pendingSelection.current === null) return;
+    const position = Math.min(pendingSelection.current, source.length);
+    pendingSelection.current = null;
     input.current?.focus();
-    input.current?.setSelectionRange(cursor.start, cursor.end);
-  }, [cursor]);
+    input.current?.setSelectionRange(position, position);
+    setCursor({ start: position, end: position });
+  }, [source]);
   const [focused, setFocused] = useState(false),
     [hidden, setHidden] = useState(false),
     [active, setActive] = useState(0);
@@ -121,10 +127,18 @@ export default function FormulaEditor({
   const descriptionId = `${id}-description`,
     listId = `${id}-suggestions`;
   function place(value: string, position: number) {
-    pendingSelection.current = true;
-    onChange(value);
-    setCursor({ start: position, end: position });
     setHidden(true);
+    setCursor({ start: position, end: position });
+    // The same text (a completion of a name already written out): nothing
+    // renders anew, so the caret moves now and nothing stays pending.
+    if (value === source) {
+      pendingSelection.current = null;
+      input.current?.focus();
+      input.current?.setSelectionRange(position, position);
+      return;
+    }
+    pendingSelection.current = position;
+    onChange(value);
   }
   function insert(suggestion: FormulaSuggestion) {
     const next = insertFormulaSuggestion(

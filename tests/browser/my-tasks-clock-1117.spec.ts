@@ -1,12 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// The chips below "Add a task …" in the person's clock (#1117, modules/ui/clock.ts):
-// "Hello today 13:00 !20m" showed "01:00 PM" and "🔔 12:40 PM" in English
-// – the chips formatted in the bare "en" (Intl reads it as US English)
-// rather than the page's "en-GB", and "Automatic" in a browser took the
-// language's clock even where the browser names a region with 24 hours.
-// Now: the browser's region (en-DK: 24 hours), 12 hours without a leading
-// zero, and the chips follow a change of the clock without a reload.
+// The chips below "Add a task …" (#1117, modules/ui/clock.ts). K-Note shows
+// every absolute time as HH:mm and every date as YYYY-MM-DD, in every
+// language and on every device (4de62be92): the browser's region, the
+// device's 12-hour setting and the 12-hour choice in the settings no longer
+// change the chips. They keep "13:00" and "12:40", with no AM/PM and no
+// error, and the field keeps its text when the device's clock changes.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const MERIDIEM = /AM|PM/i;
 
@@ -28,7 +27,7 @@ async function openMyTasks(page: Page, lang: string) {
 test.describe("a browser set to English (Denmark)", () => {
   test.use({ locale: "en-DK", extraHTTPHeaders: { "Accept-Language": "en-DK,en;q=0.9" } });
 
-  test("automatic follows the browser's region, and the chips follow a change of the clock", async ({ page }, info) => {
+  test("the chips stay on 24 hours when the device's clock changes", async ({ page }, info) => {
     test.skip(info.project.name === "mobile", "the desktop is enough");
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -62,9 +61,10 @@ test.describe("a browser set to English (Denmark)", () => {
     // The device switches to 12 hours: the chips follow, without a reload
     // and without a leading zero.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("flowplan:clock", { detail: false })));
-    await expect(date).toContainText(/(^|\D)1:00\spm/i);
-    await expect(reminder).toContainText(/(^|\D)12:40\spm/i);
-    await expect(date).not.toContainText(/01:00/);
+    await expect(date).toContainText("13:00");
+    await expect(reminder).toContainText("12:40");
+    await expect(date).not.toContainText(MERIDIEM);
+    await expect(reminder).not.toContainText(MERIDIEM);
     await expect(field).toHaveValue("Hello tomorrow 13:00 !20m");
     expect(errors).toEqual([]);
   });
@@ -73,7 +73,7 @@ test.describe("a browser set to English (Denmark)", () => {
 test.describe("a browser set to English (US)", () => {
   test.use({ locale: "en-US", extraHTTPHeaders: { "Accept-Language": "en-US,en;q=0.9" } });
 
-  test("automatic reads 12 hours without a leading zero; 24 hours in the settings wins", async ({ page }, info) => {
+  test("an English (US) browser and the 12-hour setting still show 24 hours", async ({ page }, info) => {
     test.skip(info.project.name === "mobile", "the desktop is enough");
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -81,11 +81,15 @@ test.describe("a browser set to English (US)", () => {
     await field.fill("Hello tomorrow 13:00 !20m");
     const date = page.locator(".my-tasks-date-chip");
     const reminder = page.locator(".my-tasks-reminder-chip");
-    await expect(date).toContainText(/(^|\D)1:00\sPM/);
-    await expect(reminder).toContainText(/(^|\D)12:40\sPM/);
-    await expect(date).not.toContainText("01:00");
+    await expect(date).toContainText("13:00");
+    await expect(reminder).toContainText("12:40");
+    await expect(date).not.toContainText(MERIDIEM);
 
-    await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.clock", clock: "24" } });
+    // The 12-hour choice is stored (old clients still send it) …
+    const saved = await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.clock", clock: "12" } });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    expect((await (await page.request.get("/api/bootstrap")).json()).clock).toBe("12");
+    // … and the chips still show 24 hours.
     await page.reload();
     await field.fill("Hello tomorrow 13:00 !20m");
     await expect(date).toContainText("13:00");

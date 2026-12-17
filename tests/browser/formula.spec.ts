@@ -150,6 +150,16 @@ test("formula suggestions, preview, stable property names and filtered summaries
     .getByRole("button", { name: "Eigenschaft Aufwand einfügen", exact: true })
     .click();
   await expect(input).toHaveValue('round(prop("Aufwand"))');
+  // Completing a name already written out changes no text: the caret still
+  // goes past it, so what is typed next follows the property.
+  await input.fill('prop("Aufwand")');
+  await input.press("End");
+  for (let i = 0; i < 7; i++) await input.press("ArrowLeft");
+  await expect(dialog.getByRole("listbox", { name: "Formelvorschläge" })).toContainText("Aufwand");
+  await input.press("Enter");
+  await expect(input).toHaveValue('prop("Aufwand")');
+  await input.pressSequentially("+1");
+  await expect(input).toHaveValue('prop("Aufwand")+1');
   await input.fill('round(prop("Aufwand") * prop("Satz"), 2)');
   await expect(dialog.getByLabel("Formelergebnis")).toHaveText("100");
   await dialog.getByLabel("Vorschaueintrag").selectOption(f.beta.id);

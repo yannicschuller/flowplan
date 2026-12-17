@@ -7,7 +7,7 @@ import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { TaskStatusMenu, type TaskStatusTarget } from "@/modules/editor-kit/ui/task-status-menu";
 import { DocumentOutline, OutlineToggle, useOutline } from "@/modules/documents/ui/document-outline";
 import { chatTextToHtml, looksLikeChatText, mathFromPastedHtml, plainLines } from "@/modules/documents/chat-paste";
-import { describeError, kindForStatus } from "@/modules/shared/error-kinds";
+import { classifyError, describeError, kindForStatus } from "@/modules/shared/error-kinds";
 import { reveal } from "@/modules/ui/motion";
 import { nativeScan, nativeScanAvailable } from "@/modules/ui/native-app";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -597,6 +597,10 @@ function TiptapSession({
     if (isCancelled(cause) || (cause instanceof Error && cause.name === "AbortError")) return;
     if (cause instanceof UnreadableFile || cause instanceof FolderNotUploadable) return onError(cause.message);
     const kind = cause instanceof ApiError ? kindForStatus(cause.status) : "unknown";
+    // A refusal the server explains ("Only public HTTPS addresses are
+    // allowed.", HTTP 400) shows that reason; other messages stay private.
+    const reason = cause instanceof ApiError && kind === "unknown" && (cause.status === 400 || cause.status === 422) ? classifyError(cause).detail : undefined;
+    if (reason) return onError(reason);
     onError(kind === "unknown" && fallback ? fallback : describeError({ kind }, t).title);
   }, [onError, t]);
   const runAction = useCallback((action: Promise<unknown>) => {

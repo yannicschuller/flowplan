@@ -1,3 +1,4 @@
+import { registerHooks } from "node:module";
 import assert from "node:assert/strict";
 import { after, test, type TestContext } from "node:test";
 import { Window, type Response as BrowserResponse } from "happy-dom";
@@ -38,6 +39,12 @@ for (const [key, value] of Object.entries(browser)) {
 }
 after(() => win.happyDOM.close());
 
+// Style sheets (e.g. the date picker's, through calendar-grid) load as empty modules.
+const styles = registerHooks({
+  load(url, context, next) {
+    return url.endsWith(".css") ? { shortCircuit: true, format: "module", source: "" } : next(url, context);
+  },
+});
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { LocaleProvider } = await import("../modules/i18n/ui/i18n");
@@ -46,6 +53,7 @@ const { notificationDefaults } = await import("../modules/platform/notification-
 const { NotificationSettings } = await import("../modules/notifications/ui/notification-settings");
 const { WeeklyDigestSettings } = await import("../modules/notifications/ui/weekly-digest-settings");
 const { default: Reminder } = await import("../modules/notifications/ui/page-reminder");
+styles.deregister();
 
 function mount(context: TestContext) {
   const container = win.document.createElement("div");

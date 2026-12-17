@@ -353,7 +353,14 @@ export function useFrameTabs({
     const nav = (window).navigation;
     // The last navigation and where it went: a replaceState() is one too,
     // without a hashchange – its type must not stick to the next change.
-    let change: { how: Change; url: string } | null = null;
+    let change: { how: Change; url: string; seq: number } | null = null;
+    // The last few navigations, for a hashchange that arrives after a newer
+    // one: in order (`seq`), with the browser's place beneath a replaced
+    // entry (`before`, as the on-time change reads it).
+    let recent: { how: Change; url: string; seq: number; before: string | null }[] = [];
+    let seq = 0;
+    // The newest navigation the tab has taken.
+    let applied = 0;
     const navigating = (e: Event) => {
       const event: Event & { navigationType?: string; destination?: { index: number; url?: string } } = e;
       const type = event.navigationType;
@@ -364,24 +371,38 @@ export function useFrameTabs({
         : type === "replace" ? "replace"
         : "unknown";
       const url = event.destination?.url || "";
+      // A state update at the unchanged address keeps the type of the
+      // navigation that brought it there.
+      if (!(how === "replace" && url === location.href)) {
+        seq += 1;
+        recent = [...recent.slice(-7), { how, url, seq, before: how === "replace" ? browserPlaceAt(-1) : null }];
+      }
       // A replaceState() of the same address on the way (the page writing
       // its state) keeps what brought it there.
       if (how === "replace" && change?.url === url) return;
-      change = { how, url };
+      change = { how, url, seq };
     };
     const changed = (event: HashChangeEvent) => {
       // Two quick keyboard steps can both happen before the first hashchange.
       // Keep the intermediate step without replacing the newer browser URL.
       if (event.newURL && event.newURL !== location.href) {
+        // A replaced step (a record stepping to the next one) took the
+        // browser's current entry, so it takes the tab's too: Back from the
+        // newer step reaches it, not the place it replaced. Once the tab has
+        // taken a newer navigation, that one replaced it already.
+        const entry = recent.findLast((step) => step.url === event.newURL);
+        const replaced = entry?.how === "replace";
+        if (replaced && applied > entry.seq) return;
         const earlier = stepOf(new URL(event.newURL).hash);
         const layout = ref.current;
         if (earlier && layout && owner.current === workspaceId && !ownSteps.current.some((step) => step.place === earlier)) {
-          const next = navigate(layout, 0, earlier, "push");
+          const next = replaced ? navigate(layout, 0, earlier, "replace", entry.before) : navigate(layout, 0, earlier, "push");
           if (next !== layout) commitFromEvent(next, { address: false });
         }
         return;
       }
       const how = change && change.url === location.href ? change.how : "unknown";
+      if (change && change.url === location.href) applied = change.seq;
       change = null;
       const l = ref.current;
       const place = hashPlace();

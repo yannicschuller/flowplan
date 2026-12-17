@@ -41835,7 +41835,7 @@
       "to": [
         "tests/browser/home-masonry.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose dataset."
+      "note": "HTML and SVG elements both expose dataset. The chart plots are role=\"region\" in the fork (de9cd17f3, strict jsx-a11y), named after their figure, so the figure regions are located with exact names."
     },
     {
       "from": "tests/browser/layout-first-paint.spec.ts",
@@ -41875,7 +41875,7 @@
       "to": [
         "tests/browser/timeline-schedule.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The unscheduled button names its drag hint through aria-describedby since de9cd17f3 (strict jsx-a11y), so the spec checks the accessible description instead of the aria-description attribute."
     },
     {
       "from": "tests/browser/trash-loading.spec.ts",
@@ -42614,7 +42614,7 @@
       "to": [
         "tests/undo.test.ts"
       ],
-      "note": "Use variable annotations to check Database[\"fields\"] values without casts. Remove the redundant cast through unknown for the Bootstrap, matchMedia and element stubs while retaining the target type. Set the React act flag and the window and global media query handlers explicitly. Run showUndo, press and showToast in block callbacks and return undefined explicitly to preserve the inferred return type. Use the installed Happy DOM window for KeyboardEvent without double assertions. Page, Row and Bootstrap fixtures are complete objects, matchMedia is happy-dom's own instead of a stand-in (no-test-doubles), and the happy-dom window is closed after the test."
+      "note": "Use variable annotations to check Database[\"fields\"] values without casts. Remove the redundant cast through unknown for the Bootstrap, matchMedia and element stubs while retaining the target type. Set the React act flag and the window and global media query handlers explicitly. Run showUndo, press and showToast in block callbacks and return undefined explicitly to preserve the inferred return type. Use the installed Happy DOM window for KeyboardEvent without double assertions. Page, Row and Bootstrap fixtures are complete objects, matchMedia is happy-dom's own instead of a stand-in (no-test-doubles), and the happy-dom window is closed after the test. The window is closed by an after hook registered after the last top-level await: Node 26 runs the file's after hooks once the tests registered so far end, even while the file still awaits its imports, which closed the window before the toast test and left focus on <body>."
     },
     {
       "from": "tests/upload-progress.test.ts",
@@ -43703,7 +43703,7 @@
       "to": [
         "tests/browser/formula.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork: added a check that accepting a completion which leaves the text unchanged still moves the caret past the property name (Codex review of PR #5)."
     },
     {
       "from": "tests/browser/group-levels-filters.spec.ts",
@@ -44701,7 +44701,7 @@
       "to": [
         "tests/mark-shortcuts.test.ts"
       ],
-      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Use the installed Happy DOM window for Event without double assertions. The editor element comes from the installed global document, so it needs no HTMLElement cast. ProseMirror's view.input is narrowed with `in` checks, and compositionEnd waits for the editor's update with a 20 ms deadline instead of a fixed 20 ms sleep (no-fixed-sleep)."
+      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Use the installed Happy DOM window for Event without double assertions. The editor element comes from the installed global document, so it needs no HTMLElement cast. ProseMirror's view.input is narrowed with `in` checks, and compositionEnd waits for the editor's update with a 20 ms deadline instead of a fixed 20 ms sleep (no-fixed-sleep). The deadline is 2 s: ProseMirror applies the composition 20 ms after compositionend (scheduleComposeEnd), and a 20 ms deadline started first fired before it on loaded CI runners."
     },
     {
       "from": "tests/pointer-drag-frames.test.ts",
@@ -77122,7 +77122,7 @@
       "to": [
         "tests/browser/my-tasks-clock-1117.spec.ts"
       ],
-      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). K-Note shows every absolute time as HH:mm in every language and on every device (4de62be92): the chips keep 13:00 and 12:40 in an en-DK browser after the device switches to 12 hours, and in an en-US browser with the 12-hour setting. Fork: the 12-hour test also asserts that profile.clock is saved and /api/bootstrap reports clock 12, so it cannot pass with an unsaved setting."
     },
     {
       "from": "tests/helpers/anki.fixture.ts",
@@ -79259,7 +79259,7 @@
       "to": [
         "tests/browser/notes-databases.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork: the capture title is found as the textbox named Titel. getByLabel(\"Titel\") also matched the database select, whose wrapping label holds every option, once a database named \"Ohne Titel\" from another spec was in the shared demo account."
     },
     {
       "from": "tests/browser/session-ended.spec.ts",
@@ -79421,7 +79421,7 @@
       "to": [
         "tests/browser/html-viewer.spec.ts"
       ],
-      "note": "Wait for the hydrated document title before checking that the sandbox leaves it unchanged. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Wait for the hydrated document title before checking that the sandbox leaves it unchanged. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The expected tab title follows modules/app-shell/tab-title.ts: K-Note with one workspace, the workspace name when other specs gave the demo account several."
     },
     {
       "from": "tests/browser/heading-typing-scroll.spec.ts",
@@ -79718,7 +79718,7 @@
       "to": [
         "tests/browser/monitoring-tabs.spec.ts"
       ],
-      "note": "Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The chart plots are role=\"region\" in the fork (de9cd17f3, strict jsx-a11y), named after their figure, so the figure regions are located with exact names."
     },
     {
       "from": "tests/browser/my-tasks-add-chips.spec.ts",
@@ -79766,7 +79766,7 @@
       "to": [
         "tests/browser/offline-sync-status.spec.ts"
       ],
-      "note": "Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The export of the offline copy (#795, fork) adds its own live region to the section, empty until an export runs, so the single-status check counts only non-empty ones."
     },
     {
       "from": "tests/browser/outline-full-width.spec.ts",
@@ -90872,6 +90872,14 @@
         "tests/visual/__screenshots__/sign-in.png"
       ],
       "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/browser/home-activity.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-activity.spec.ts"
+      ],
+      "note": "The chart plots are role=\"region\" in the fork (de9cd17f3, strict jsx-a11y), named after their figure, so the figure regions are located with exact names and the plots as regions instead of groups."
     },
     {
       "from": "tests/browser/home-scroll-top.spec.ts",

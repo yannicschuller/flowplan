@@ -39,7 +39,9 @@ async function compositionEnd(editor: import("@tiptap/core").Editor, data: strin
   Object.defineProperty(event, "data", { value: data });
   const updated = Promise.withResolvers<void>();
   const finish = () => updated.resolve();
-  const deadline = AbortSignal.timeout(20);
+  // ProseMirror applies the composition 20 ms after compositionend
+  // (scheduleComposeEnd): the deadline leaves room for a loaded machine.
+  const deadline = AbortSignal.timeout(2000);
   const timeout = () => updated.reject(deadline.reason);
   deadline.addEventListener("abort", timeout);
   editor.on("update", finish);

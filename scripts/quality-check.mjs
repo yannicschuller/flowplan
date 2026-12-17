@@ -208,6 +208,20 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // measured document 1355.1, database 1008.7, settings 890.3, settings
 // section 978.2, instance 890.3, monitoring 925.3 KB; each raised to about
 // 3 KB above.
+// 2026-12-17: the first measurement of the TanStack Start build (be968523f,
+// Vite instead of Next.js) with the client compiled by the React Compiler
+// (efd8ab631); the build job stopped before this check from 2026-12-12 on,
+// so the values above were still Next.js's. Every signed-in page grew by the
+// same 280-380 KB in every language – the shell, not the catalogue: the
+// workspace chunk alone is 628 KB (gzip) of the app's own code, plus the
+// router and query runtime. The Japanese pages add 450-570 KB over German
+// (2026-12-09 with Next.js: 390-505 KB): the catalogue parts the loaded
+// modules await (about 30 per page, modules/i18n/catalog-parts.json, as
+// designed) and the English server messages (i18n-errors, loaded while idle).
+// Measured: document 1817.5, database 1583.8, workflow 1589.8, home 1279.5,
+// settings 1351.6, settings section 1418.6, instance 1351.5, monitoring
+// 1385.5, push status 1370.3 KB; in Japanese document 2279.4, database 2060.1,
+// workflow 1988.7, home 1729.8, settings 1920.3, settings section 1987.9 KB.
 const PAGES = [
   { path: "/login", measuredKb: 293.0 },
   // The sign-in page in Japanese, the default language: the shell, the
@@ -221,7 +235,7 @@ const PAGES = [
   // alone.
   { path: "/login", name: "login (ja)", locale: "ja-JP", measuredKb: 504.6 },
   { path: "/register", measuredKb: 293.0 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1538.2 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1817.5 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
@@ -247,7 +261,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1201.8 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1583.8 },
   // A workflow page with its canvas (@xyflow/react, modules/workflows/ui):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -257,28 +271,28 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1239.3, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1589.8, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (modules/settings/ui/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (modules/home/ui/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, measuredKb: 972.5, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1011.7, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1097.0, ready: ".settings-detail .setting-group" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 1279.5, ready: ".home-grid" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1351.6, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1418.6, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1011.6, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1351.5, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (modules/settings/ui/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1040.8, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1385.5, ready: ".mon-health" },
   // The push relay's state (modules/settings/ui/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1020.8, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1370.3, ready: "#relay" },
 ];
 // The signed-in pages in Japanese: the shell, the head parts of "/" and
 // the catalogue parts each screen's code awaits (one per module it loads,
 // modules/i18n/catalog-parts.json; 29-36 requests). 2026-12-09, with the whole catalogue:
 // document 2037.6, database 1699.6, workflow 1702.2, home 1509.0, settings
 // 1543.2, settings section 1633.2 KB.
-const JAPANESE = { document: 1933.4, database: 1600.9, workflow: 1581.6, home: 1362.6, settings: 1511.0, "settings section": 1603.1 };
+const JAPANESE = { document: 2279.4, database: 2060.1, workflow: 1988.7, home: 1729.8, settings: 1920.3, "settings section": 1987.9 };
 for (const [name, measuredKb] of Object.entries(JAPANESE))
   PAGES.push({ ...PAGES.find((entry) => entry.name === name), name: `${name} (ja)`, locale: "ja-JP", measuredKb });
 const BUDGET = { jsKb: 255, lcpMs: 2500 };

@@ -85,7 +85,7 @@ test("dragging an undated record onto the timeline, drawing and clicking in its 
   // Without a valid period: the button still opens the dialog and says
   // the row can be dragged.
   const unscheduled = line(f.rows.a.id).getByRole("button", { name: "Ohne gültigen Zeitraum", exact: true });
-  await expect(unscheduled).toHaveAttribute("aria-description", "oder die Zeile auf die Timeline ziehen");
+  await expect(unscheduled).toHaveAccessibleDescription("oder die Zeile auf die Timeline ziehen");
   await unscheduled.click();
   const dialog = page.getByRole("dialog", { name: "Zeitraum bearbeiten", exact: true });
   await expect(dialog).toBeVisible();

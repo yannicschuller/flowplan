@@ -119,14 +119,17 @@ for (const key of ["window", "document", "HTMLElement", "Element", "Node", "Keyb
   Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-after(async () => {
-  await win.happyDOM.close();
-});
 const React = await import("react");
 const { act } = React;
 const { createRoot } = await import("react-dom/client");
 const { Toaster, showToast, showUndo, dismissToast, undoShownSince, toastSerial } = await import("../modules/ui/ui/toast");
 const { isMacPlatform } = await import("../modules/ui/keymap");
+// Registered after the last top-level await: the test runner runs the file's
+// after hooks once the tests registered so far end, even while the file still
+// awaits its imports, and would close the window before the toast test.
+after(async () => {
+  await win.happyDOM.close();
+});
 const mod = isMacPlatform() ? { metaKey: true } : { ctrlKey: true };
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const press = (target: EventTarget, init: { key: string; code: string; ctrlKey?: boolean; metaKey?: boolean }) =>

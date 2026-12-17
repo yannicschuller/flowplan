@@ -86,8 +86,11 @@ test("an HTML file opens in a sandboxed preview: content shown, script not run",
     });
     await page.goto(`/#page=${p.id}`);
   }
-  // The initial server title is replaced when the document loads.
-  const appTitle = `${title} · K-Note`;
+  // The initial server title is replaced when the document loads. With
+  // several workspaces (other specs make some for the same demo account) the
+  // tab names the workspace instead of K-Note (modules/app-shell/tab-title.ts).
+  const shown = await (await page.request.get("/api/bootstrap")).json();
+  const appTitle = `${title} · ${shown.workspaces.length > 1 ? shown.workspace.name : "K-Note"}`;
   await expect(page).toHaveTitle(appTitle, { timeout: 20_000 });
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   const card = editor.getByRole("button", { name: "Vorschau von „bericht.html“ öffnen" });
