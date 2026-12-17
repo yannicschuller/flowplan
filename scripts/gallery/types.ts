@@ -40,6 +40,8 @@ export type Ids = {
   publicDbToken: string;
   shareLinkToken: string;
   formToken: string;
+  // The ticket database below "Sandbox", with a relation to its contacts.
+  ticketsId: string;
 };
 
 export type FixtureOptions = {
