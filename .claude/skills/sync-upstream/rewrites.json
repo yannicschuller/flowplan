@@ -79259,7 +79259,7 @@
       "to": [
         "tests/browser/notes-databases.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork: the capture title is found as the textbox named Titel. getByLabel(\"Titel\") also matched the database select, whose wrapping label holds every option, once a database named \"Ohne Titel\" from another spec was in the shared demo account."
     },
     {
       "from": "tests/browser/session-ended.spec.ts",

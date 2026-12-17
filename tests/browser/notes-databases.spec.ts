@@ -38,7 +38,7 @@ test("databases for notes: kind on creation, capture, share and Markdown import"
   await page.goto("about:blank");
   await page.goto("/#capture");
   const capture = page.getByRole("dialog", { name: "Erfassen" });
-  await capture.getByLabel("Titel").fill(`Idee ${stamp}`);
+  await capture.getByRole("textbox", { name: "Titel", exact: true }).fill(`Idee ${stamp}`);
   // On phones the text field is folded under "+ Text" (#1119).
   if (info.project.name === "mobile") await capture.getByRole("button", { name: "Text", exact: true }).click();
   await capture.getByLabel("Text", { exact: true }).fill("Später sortieren");
