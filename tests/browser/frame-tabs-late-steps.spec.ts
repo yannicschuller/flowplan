@@ -19,7 +19,7 @@ async function setup(page: Page) {
   const tag = `${Date.now()}`;
   const create = async (title: string) =>
     createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${tag}`, kind: "document" })).id;
-  return { a: await create("Seite A"), b: await create("Seite B"), c: await create("Seite C"), tag };
+  return { a: await create("Seite A"), b: await create("Seite B"), c: await create("Seite C"), x: await create("Seite X"), tag };
 }
 
 const title = (page: Page) => page.locator(".split-primary textarea.page-title");
@@ -60,4 +60,49 @@ test("a pushed step whose state was rewritten before a newer push stays Back's t
   await expect(title(page)).toHaveValue(`Seite B ${tag}`);
   await page.waitForTimeout(500);
   await expect(page).toHaveURL(new RegExp(`page=${b}$`));
+});
+
+// X, then A: the tab's history is X → A.
+async function fromXtoA(page: Page, x: string, a: string, tag: string) {
+  await page.goto(`/#page=${x}`);
+  await expect(title(page)).toHaveValue(`Seite X ${tag}`);
+  await page.evaluate((a) => { location.hash = `page=${a}`; }, a);
+  await expect(title(page)).toHaveValue(`Seite A ${tag}`);
+}
+
+test("A replaced by B, then A pushed again: Back reaches B", async ({ page }) => {
+  const { a, b, x, tag } = await setup(page);
+  await fromXtoA(page, x, a, tag);
+  await page.evaluate(({ a, b }) => {
+    location.replace(`#page=${b}`);
+    location.hash = `page=${a}`;
+  }, { a, b });
+  await expect(page).toHaveURL(new RegExp(`page=${a}$`));
+  await expect(title(page)).toHaveValue(`Seite A ${tag}`);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`page=${b}$`));
+  await expect(title(page)).toHaveValue(`Seite B ${tag}`);
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(new RegExp(`page=${b}$`));
+});
+
+test("an entry pushed over A (an overlay) replaced late keeps A beneath it", async ({ page }) => {
+  const { a, b, c, x, tag } = await setup(page);
+  await fromXtoA(page, x, a, tag);
+  // The overlay's own entry at A's address, replaced by B, then C pushed
+  // before B's hashchange: the browser holds X → A → B → C.
+  await page.evaluate(({ b, c }) => {
+    history.pushState(history.state, "", location.href);
+    location.replace(`#page=${b}`);
+    location.hash = `page=${c}`;
+  }, { b, c });
+  await expect(title(page)).toHaveValue(`Seite C ${tag}`);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`page=${b}$`));
+  await expect(title(page)).toHaveValue(`Seite B ${tag}`);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`page=${a}$`));
+  await expect(title(page)).toHaveValue(`Seite A ${tag}`);
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(new RegExp(`page=${a}$`));
 });
