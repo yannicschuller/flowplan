@@ -427,6 +427,11 @@ export type Comment = {
   // author's name, shown as "Name (importiert)"; `name` is the member who
   // imported it.
   importedAuthor?: string;
+  // Notes of a ticket import (#1285, lib/record-import.ts): `internal` only
+  // for the team (marked "Intern", never shown to guests), `system` a
+  // system line of the other tool (shown like the record's activity).
+  internal?: boolean;
+  system?: boolean;
 };
 export type Reaction = { emoji: string; count: number; mine: boolean; names: string[] };
 export type PageCounts = {

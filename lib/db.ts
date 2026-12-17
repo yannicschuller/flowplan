@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 211;
+export const SCHEMA_VERSION = 212;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2014,6 +2014,14 @@ function migrate(d: DatabaseSync) {
   // Schema 211 – the clock a person's devices last reported (#1276,
   // lib/user-clock.ts): users.device_hours24 and device_clock_at.
   migrateDeviceClock(d);
+  // Schema 212 – notes nested in a ticket import (#1285,
+  // lib/record-import.ts): comments.import_ref, the note's id in the other
+  // tool (a re-run skips the notes a record already has), comments.internal
+  // (1: only for the team, marked "Intern"; never to guests) and
+  // comments.system (1: a system line of the other tool, shown like the
+  // record's activity). An older version would show internal notes to
+  // guests, hence the number. (209 and 211 are taken by other branches.)
+  migrateCommentNotes(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2326,6 +2334,13 @@ export function migrateCommentImport(d: DatabaseSync) {
 export function migrateSla(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS row_sla(row_id TEXT PRIMARY KEY REFERENCES rows(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,started_at INTEGER NOT NULL,first_status TEXT NOT NULL DEFAULT '',responded_at INTEGER,response_elapsed INTEGER,resolved_at INTEGER,resolution_elapsed INTEGER,paused_since INTEGER,paused_ms INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS row_sla_page ON row_sla(page_id);`);
+}
+export function migrateCommentNotes(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("import_ref")) d.exec("ALTER TABLE comments ADD COLUMN import_ref TEXT");
+  if (!columns.includes("internal")) d.exec("ALTER TABLE comments ADD COLUMN internal INTEGER");
+  if (!columns.includes("system")) d.exec("ALTER TABLE comments ADD COLUMN system INTEGER");
+  d.exec("CREATE INDEX IF NOT EXISTS comments_import_ref ON comments(page_id,row_id,import_ref) WHERE import_ref IS NOT NULL");
 }
 export function migrateChatImport(d: DatabaseSync) {
   const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
