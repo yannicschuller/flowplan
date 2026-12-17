@@ -105,6 +105,9 @@ export const widgetConfigs = {
     sources: z.array(z.object({ pageId: uuid, viewId: viewId.optional() })).max(10).default([]),
     tasks: z.boolean().default(true),
     max: count(1, 10, 8),
+    // Epoch ms: timed events that ended by then are left out before `max`
+    // (the sidebar's Upcoming section).
+    after: z.number().int().nonnegative().optional(),
   }),
   database: z.object({
     title,

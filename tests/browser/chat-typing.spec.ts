@@ -43,12 +43,10 @@ test("typing indicator: shown while one writes, gone after sending", async ({ br
 
     // Both in "Allgemein".
     await o.page.reload();
-    await o.page.getByRole("tab", { name: /^Chat/ }).click(); // the sidebar's Chat tab (#1082)
     const oNav = o.page.locator("[data-chat-nav]");
     await expect(oNav).toBeVisible({ timeout: 60_000 });
     await oNav.getByRole("link", { name: /^Allgemein/ }).click();
     await b.page.goto(`${origin}/#workspace=${wid}`);
-    await b.page.getByRole("tab", { name: /^Chat/ }).click(); // the sidebar's Chat tab (#1082)
     const bNav = b.page.locator("[data-chat-nav]");
     await expect(bNav).toBeVisible({ timeout: 60_000 });
     await bNav.getByRole("link", { name: /^Allgemein/ }).click();

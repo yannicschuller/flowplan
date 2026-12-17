@@ -61,7 +61,9 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
 // `exclude`: spaces shown as sections of their own, left out here.
 // `limit` (Show N): how many spaces are listed until "N more" – the order
 // and the moves of spaces still work on all of them.
-export function SidebarSpaces({ shell, only, exclude, limit, branch }: { shell: ShellModel; only?: string; exclude?: ReadonlySet<string>; limit?: number; branch?: boolean }) {
+// `among`: only these spaces (the layout's Private and Shared), like `only`
+// without the selection bar and "Bereich hinzufügen".
+export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { shell: ShellModel; only?: string; among?: ReadonlySet<string>; exclude?: ReadonlySet<string>; limit?: number; branch?: boolean }) {
   "use no memo";
   // "N more" lists all until the limit changes: every new Show N applies at once.
   const [unlimited, setUnlimited] = useState(false);
@@ -87,11 +89,12 @@ export function SidebarSpaces({ shell, only, exclude, limit, branch }: { shell: 
   const { foldSpace, folds } = treeFolds;
   const { branchNote } = treeUi;
   const { activePages, canCreate } = view;
-  const listed = branchPage ? [] : rootSpaces(boot.spaces).filter((space) => (only ? space.id === only : !exclude?.has(space.id)) && spaceMatches(space.id));
+  const listed = branchPage ? [] : rootSpaces(boot.spaces).filter((space) => (only ? space.id === only : !exclude?.has(space.id) && (!among || among.has(space.id))) && spaceMatches(space.id));
+  const whole = !only && !among;
   const cut = limit !== undefined && !unlimited && !filterMatches ? limit : listed.length;
   return (
     <>
-    {!only && (
+    {whole && (
     <PageSelectionBar
       safePadding={safeCollisionPadding()}
       selecting={selecting}
@@ -383,12 +386,12 @@ export function SidebarSpaces({ shell, only, exclude, limit, branch }: { shell: 
       </button>
     )}
     {/* One live region for the sidebar: a moved space or a focused branch. */}
-    {!only && (
+    {whole && (
     <p className="sr-only" role="status" aria-live="polite">
       {branchNote || spaceMoveNote}
     </p>
     )}
-    {!only && canCreate && !branchPage && (
+    {whole && canCreate && !branchPage && (
       <button className="add-space" onClick={() => setNewSpace(true)}>
         <Plus size={15} />
         {t("Bereich hinzufügen", "Add space")}

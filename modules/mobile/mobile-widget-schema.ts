@@ -73,6 +73,7 @@ export const widgetConfigs = {
     range: z.enum(["today", "3days", "week"]).default("today"),
     tasks: z.boolean().default(true),
     max: z.number().int().min(1).max(MAX_ITEMS).default(MAX_ITEMS),
+    after: z.number().int().nonnegative().optional().describe("Epoch milliseconds: timed events that ended by then are left out before `max` is applied"),
   }),
   pinned: z.object({
     // "recent": the pages the person opened last (app shortcuts on Android).

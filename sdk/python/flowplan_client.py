@@ -42,6 +42,7 @@ WidgetConfigCalendar = TypedDict("WidgetConfigCalendar", {
     "range": Literal["today", "3days", "week"],
     "tasks": bool,
     "max": int,
+    "after": int,  # Epoch milliseconds: timed events that ended by then are left out before `max` is applied
 }, total=False)
 
 # Configuration of a `pinned` widget.

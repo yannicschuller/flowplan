@@ -144,8 +144,10 @@ export type WidgetEvent = {
 
 export const zonedDay = (ms: number, zone: string) => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone).toPlainDate().toString();
 
-// Entries of one calendar source on the given days (repeating ones too).
-export async function sourceEvents(user: Identity, src: { pageId: string; viewId?: string }, days: string[], zone: string, label?: string): Promise<WidgetEvent[]> {
+// Entries of one calendar source on the given days (repeating ones too);
+// `after` (epoch ms): timed ones that ended by then are left out before
+// they count toward the 200.
+export async function sourceEvents(user: Identity, src: { pageId: string; viewId?: string }, days: string[], zone: string, label?: string, after?: number): Promise<WidgetEvent[]> {
   const access = await pageAccess(user, src.pageId);
   if (!access || access.locked || access.encrypted || access.page.kind !== "database") return [];
   let loaded: Loaded;
@@ -180,6 +182,7 @@ export async function sourceEvents(user: Identity, src: { pageId: string; viewId
         ? Temporal.Instant.fromEpochMilliseconds(range.startMs).toZonedDateTimeISO(zone).add({ days: o.shiftDays }).epochMilliseconds
         : null;
       const endMs = range.timed ? startMs! + (range.endMs - range.startMs) : null;
+      if (after !== undefined && endMs !== null && endMs <= after) continue;
       for (const d of days) {
         const covered = range.timed ? zonedDay(startMs!, zone) <= d && d <= zonedDay(Math.max(startMs!, endMs! - 1), zone) : o.from <= d && d <= shift(o.from, Temporal.PlainDate.from(startDay).until(endDay, { largestUnit: "days" }).days);
         if (!covered) continue;

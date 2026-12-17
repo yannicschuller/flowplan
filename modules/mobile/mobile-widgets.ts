@@ -374,7 +374,7 @@ const sortEvents = (a: WidgetEvent, b: WidgetEvent) =>
 async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
   const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
   const days = Array.from({ length }, (_, i) => shift(ctx.today, i));
-  const events = await flatMapAsync(await chosenSources(ctx.user, config.sources), async (s) => await sourceEvents(ctx.user, s, days, ctx.zone, s.label));
+  const events = await flatMapAsync(await chosenSources(ctx.user, config.sources), async (s) => await sourceEvents(ctx.user, s, days, ctx.zone, s.label, config.after));
   const seen = new Set<string>();
   type CalendarItem = Pick<WidgetEvent, "title" | "timed" | "calendar" | "url"> & {
     type: "event" | "task";
@@ -384,6 +384,7 @@ async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
   };
   const items = events
     .filter((e) => {
+      if (config.after !== undefined && e.timed && e.endMs !== null && e.endMs <= config.after) return false;
       const key = `${e.rowId}:${e.day}:${e.start}`;
       if (seen.has(key)) return false;
       seen.add(key);

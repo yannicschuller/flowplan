@@ -8,7 +8,8 @@ import { useState, type ReactNode } from "react";
 import { Plus } from "@phosphor-icons/react";
 import { rootSpaces, spaceAncestors } from "@/modules/workspaces/subspace-tree";
 import { CollectionsNav } from "@/modules/search/ui/collections-nav";
-import { shownLimit, stackedSidebarTabs, type SidebarLayoutTab, type SidebarRow, type SidebarSection } from "@/modules/shared/sidebar-layout";
+import { sectionKindAvailable, shownLimit, stackedSidebarTabs, type SidebarLayoutTab, type SidebarRow, type SidebarSection } from "@/modules/shared/sidebar-layout";
+import { ownPrivateSpace } from "@/modules/document-model/library";
 import { ChatNav, SidebarCalendar } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { sidebarPanelId, sidebarTabId } from "../sidebar-tabs";
@@ -17,6 +18,10 @@ import { SidebarShortcuts } from "./sidebar-shortcuts";
 import { SidebarPagesFilter, SidebarSpaces } from "./sidebar-spaces";
 import { AddRowButton, useRowEditing, type EditableRow } from "./sidebar-rows";
 import { SidebarAddDialog } from "./sidebar-add-dialog";
+import { RecentsSection } from "./recents-section";
+import { UpcomingSection } from "./upcoming-section";
+import { DatabaseViewSection } from "./database-view-section";
+import { SectionEmpty, SectionHeading } from "./section-parts";
 
 // One tab's content in the sidebar (#1082): a tabpanel while there are
 // tabs – hidden, not unmounted, when another tab shows (the page tree keeps
@@ -30,7 +35,7 @@ function SidebarPanel({ tab, active, shown, children }: { tab: string; active: b
   );
 }
 
-type SectionProps = { shell: ShellModel; section: SidebarSection };
+type SectionProps = { shell: ShellModel; section: SidebarSection; label: string };
 // While the filter holds text or a branch is focused (#318) only the tree shows.
 const treeOnly = (shell: ShellModel) => !!shell.spaceTree.filterMatches || !!shell.treeBranchState.branchPage;
 function FavoritesBlock({ shell, section }: SectionProps) {
@@ -93,8 +98,49 @@ function ChatBlock({ shell, section }: SectionProps) {
 function SpacesBlock({ shell, section }: SectionProps) {
   "use no memo";
   const host = useBranchHost(shell);
+  return <SidebarSpaces shell={shell} exclude={ownSections(shell, "spaces")} limit={section.limit} branch={!!host?.inSpaces} />;
+}
+// The root spaces shown by sections of their own in a tab that shows: one
+// space's section, and – for All spaces – the Private and Shared sections.
+function ownSections(shell: ShellModel, kind: "spaces" | "private" | "shared") {
+  const { boot } = shell.core;
+  const kinds = new Set(shell.sidebarTabState.visibleTabs.flatMap((tab) => tab.sections.map((s) => s.kind)));
   const own = new Set(shell.sidebarTabState.visibleTabs.flatMap((tab) => tab.sections.flatMap((s) => (s.kind === "space" && s.spaceId ? [s.spaceId] : []))));
-  return <SidebarSpaces shell={shell} exclude={own} limit={section.limit} branch={!!host?.inSpaces} />;
+  if (kind === "spaces")
+    for (const space of rootSpaces(boot.spaces)) if (kinds.has(ownPrivateSpace(space, boot.user.id) ? "private" : "shared")) own.add(space.id);
+  return own;
+}
+// The person's own private spaces, or the spaces shared with others
+// (the library's shelves, modules/document-model/library.ts), each drawn
+// like All spaces draws it; spaces with a section of their own are left out.
+function SpaceGroupBlock({ shell, section, label }: SectionProps) {
+  "use no memo";
+  const { core, env } = shell;
+  const { boot } = core;
+  const { t } = env;
+  const mine = section.kind === "private";
+  const exclude = ownSections(shell, mine ? "private" : "shared");
+  const among = new Set(rootSpaces(boot.spaces).flatMap((space) => (ownPrivateSpace(space, boot.user.id) === mine && !exclude.has(space.id) ? [space.id] : [])));
+  if (treeOnly(shell) && !among.size) return null;
+  return (
+    <section className={`sidebar-${section.kind}-section`} aria-label={label}>
+      <SectionHeading label={label} />
+      {!among.size && <SectionEmpty>{mine ? t("Keine privaten Bereiche", "No private spaces") : t("Keine geteilten Bereiche", "No shared spaces")}</SectionEmpty>}
+      <SidebarSpaces shell={shell} among={among} limit={section.limit} />
+    </section>
+  );
+}
+function RecentsBlock(props: SectionProps) {
+  "use no memo";
+  return treeOnly(props.shell) ? null : <RecentsSection {...props} />;
+}
+function UpcomingBlock(props: SectionProps) {
+  "use no memo";
+  return treeOnly(props.shell) ? null : <UpcomingSection {...props} />;
+}
+function DatabaseViewBlock(props: SectionProps) {
+  "use no memo";
+  return treeOnly(props.shell) ? null : <DatabaseViewSection {...props} />;
 }
 // One space as a section of its own; it shows the focused branch inside it
 // while no All spaces section does.
@@ -140,6 +186,15 @@ function sectionOf(kind: string) {
       return SpacesBlock;
     case "space":
       return SpaceBlock;
+    case "recents":
+      return RecentsBlock;
+    case "upcoming":
+      return UpcomingBlock;
+    case "databaseView":
+      return DatabaseViewBlock;
+    case "private":
+    case "shared":
+      return SpaceGroupBlock;
     default:
       return null;
   }
@@ -156,23 +211,22 @@ export function spacesTabOf(tabs: readonly SidebarLayoutTab[]) {
 // are some); others keep their place in the layout.
 function useSectionShown(shell: ShellModel) {
   "use no memo";
-  const { core, sidebarModel, sidebarTabState } = shell;
+  const { core, sidebarModel, sidebarTabState, view } = shell;
   const { boot } = core;
-  const { chatShown } = sidebarTabState;
+  const { calendarShown, chatShown } = sidebarTabState;
   const { hasFavorites } = sidebarModel;
   return (section: SidebarRow) => {
+    if (!sectionKindAvailable(section.kind, { calendar: calendarShown, chat: chatShown })) return false;
     switch (section.kind) {
       case "favorites":
         return hasFavorites;
-      case "collections":
-      case "spaces":
-        return true;
-      case "chat":
-        return chatShown;
       case "space":
         return "spaceId" in section && rootSpaces(boot.spaces).some((space) => space.id === section.spaceId);
+      // A database view of this workspace whose database the person reads.
+      case "databaseView":
+        return section.workspaceId === boot.workspace.id && view.activePages.some((p) => p.id === section.pageId && p.kind === "database");
       default:
-        return false;
+        return true;
     }
   };
 }
@@ -181,23 +235,37 @@ function useSectionShown(shell: ShellModel) {
 // "+ Add section".
 function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: SidebarLayoutTab; spaces: boolean }) {
   "use no memo";
-  const { core, env } = shell;
+  const { core, env, view } = shell;
   const { boot } = core;
   const { t } = env;
   const [adding, setAdding] = useState(false);
   const sectionShown = useSectionShown(shell);
   const shownRow = (section: SidebarRow) => (section.kind !== "spaces" || spaces) && sectionShown(section);
   const listed = tab.sections.filter(shownRow);
-  const labelOf = (section: SidebarSection) =>
-    section.kind === "favorites"
-      ? t("Favoriten", "Favourites")
-      : section.kind === "collections"
-        ? t("Sammlungen", "Collections")
-        : section.kind === "chat"
-          ? t("Chat", "Chat")
-          : section.kind === "spaces"
-            ? t("Alle Bereiche", "All spaces")
-            : (boot.spaces.find((space) => space.id === section.spaceId)?.name ?? "");
+  const labelOf = (section: SidebarSection) => {
+    switch (section.kind) {
+      case "favorites":
+        return t("Favoriten", "Favourites");
+      case "collections":
+        return t("Sammlungen", "Collections");
+      case "chat":
+        return t("Chat", "Chat");
+      case "spaces":
+        return t("Alle Bereiche", "All spaces");
+      case "recents":
+        return t("Zuletzt geöffnet", "Recents");
+      case "upcoming":
+        return t("Demnächst", "Upcoming");
+      case "private":
+        return t("Privat", "Private");
+      case "shared":
+        return t("Geteilt", "Shared");
+      case "databaseView":
+        return view.activePages.find((p) => p.id === section.pageId)?.title || t("Ohne Titel", "Untitled");
+      default:
+        return boot.spaces.find((space) => space.id === section.spaceId)?.name ?? "";
+    }
+  };
   const editable: EditableRow[] = listed.map((section) => ({ id: section.id, kind: section.kind, label: labelOf(section), limit: section.limit }));
   const { editable: editableTab, listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "sections", rows: editable, shown: shownRow });
   return (
@@ -207,7 +275,7 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
           const Section = sectionOf(section.kind);
           return Section ? (
             <div key={section.id} {...rowProps(section.id)} className="sidebar-section-row" data-section-kind={section.kind}>
-              <Section shell={shell} section={section} />
+              <Section shell={shell} section={section} label={labelOf(section)} />
             </div>
           ) : null;
         })}

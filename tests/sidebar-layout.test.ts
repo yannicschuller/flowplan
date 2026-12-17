@@ -36,6 +36,10 @@ import {
   isStoredSidebarTab,
   shownLimit,
   sidebarRowTwin,
+  newDatabaseViewSection,
+  sectionDefaultLimit,
+  sectionKindAvailable,
+  LIMITED_SECTIONS,
   addTabOp,
   newCustomTab,
   presetTab,
@@ -61,6 +65,7 @@ import {
 } from "../modules/app-shell/ui/sidebar/sidebar-layout-client";
 import { shortcutAvailability } from "../modules/app-shell/ui/sidebar/shortcut-availability";
 import { hasStatus } from "./helpers/rejection";
+import { upcomingEntries } from "../modules/app-shell/ui/sidebar/upcoming-entries";
 import { addTabAndChoose, createSelectionRevision, mountTabSelection, newSidebarMount, removeTabAndChoose, tabSelectionMounted, type TabSelection } from "../modules/app-shell/ui/sidebar/sidebar-tab-selection";
 
 const ids = (layout: SidebarLayout) => layout.tabs.map((tab) => tab.id);
@@ -1088,9 +1093,72 @@ test("adding what is there already does nothing, also when made again after a 40
   assert.notEqual(addRowOp("meetings", "shortcuts", newActionShortcut("inbox")).apply(layout), layout);
   const page = addRowOp("home", "shortcuts", newPageShortcut("p1", "w1")).apply(layout);
   assert.equal(addRowOp("home", "shortcuts", newPageShortcut("p1", "w1")).apply(page), page);
-  // Unknown kinds are not held to this.
-  const later = addRowOp("home", "sections", { id: "r1", kind: "recents" }).apply(layout);
-  assert.notEqual(addRowOp("home", "sections", { id: "r2", kind: "recents" }).apply(later), later);
+  // Unknown kinds (later versions) are not held to this.
+  const later = addRowOp("home", "sections", { id: "r1", kind: "later" }).apply(layout);
+  assert.notEqual(addRowOp("home", "sections", { id: "r2", kind: "later" }).apply(later), later);
+});
+
+test("new section kinds (P4): recents, upcoming, private and shared once in the layout; a database view once per page and view", () => {
+  const layout = defaultSidebarLayout();
+  for (const kind of ["recents", "upcoming", "private", "shared"]) {
+    const once = addRowOp("home", "sections", newSection(kind)).apply(layout);
+    assert.notEqual(once, layout, kind);
+    assert.equal(addRowOp("meetings", "sections", newSection(kind)).apply(once), once, `${kind} twice`);
+    assert.equal(sidebarRowTwin(once, "meetings", "sections", newSection(kind))?.tab.id, "home");
+  }
+  const view = addRowOp("home", "sections", newDatabaseViewSection("w1", "p1", "v1")).apply(layout);
+  assert.equal(addRowOp("meetings", "sections", newDatabaseViewSection("w1", "p1", "v1")).apply(view), view, "same view twice");
+  assert.notEqual(addRowOp("home", "sections", newDatabaseViewSection("w1", "p1", "v2")).apply(view), view, "another view");
+  assert.notEqual(addRowOp("home", "sections", newDatabaseViewSection("w1", "p2", "v1")).apply(view), view, "another database");
+  assert.notEqual(addRowOp("home", "sections", newDatabaseViewSection("w2", "p1", "v1")).apply(view), view, "another workspace");
+  // Show N: each lists a limited number.
+  for (const kind of ["recents", "upcoming", "databaseView", "private", "shared"]) assert.ok(LIMITED_SECTIONS.includes(kind), kind);
+  assert.equal(sectionDefaultLimit("recents"), 5);
+  assert.equal(sectionDefaultLimit("upcoming"), 5);
+  assert.equal(sectionDefaultLimit("databaseView"), 5);
+  assert.equal(sectionDefaultLimit("chat"), 8);
+  assert.equal(sectionDefaultLimit("private"), undefined);
+  // Stored strictly: a database view names its workspace, page and view.
+  const stored = sidebarLayoutInput.parse(view);
+  assert.deepEqual(
+    stored.tabs[0].sections.at(-1),
+    view.tabs[0].sections.at(-1),
+  );
+  const broken = { ...view, tabs: [{ ...view.tabs[0], sections: [...view.tabs[0].sections.slice(0, -1), { id: "dv", kind: "databaseView", workspaceId: "w1", pageId: "p1" }] }, view.tabs[1]] };
+  assert.equal(sidebarLayoutInput.safeParse(broken).success, false);
+});
+
+test("which section kinds can show: upcoming with the calendar or meetings, the chat while on, unknown kinds never", () => {
+  const all = { calendar: true, chat: true };
+  const none = { calendar: false, chat: false };
+  for (const kind of ["favorites", "collections", "spaces", "space", "recents", "databaseView", "private", "shared"]) {
+    assert.equal(sectionKindAvailable(kind, none), true, kind);
+  }
+  assert.equal(sectionKindAvailable("upcoming", all), true);
+  assert.equal(sectionKindAvailable("upcoming", none), false);
+  assert.equal(sectionKindAvailable("chat", all), true);
+  assert.equal(sectionKindAvailable("chat", { calendar: true }), false);
+  assert.equal(sectionKindAvailable("later", all), false);
+});
+
+test("upcoming: running and later meetings and events not over, earliest first, all-day before timed on a day", () => {
+  const now = Date.parse("2026-12-17T10:00:00");
+  const meeting = (id: string, start: string, end: string, status: "scheduled" | "poll" = "scheduled") =>
+    ({ id, title: id, start: Date.parse(start), end: Date.parse(end), timeZone: "UTC", status, series: false, response: null, organizer: true, people: 1, call: false, callRunning: false }) as never;
+  const entries = upcomingEntries(
+    [meeting("past", "2026-12-17T08:00:00", "2026-12-17T09:00:00"), meeting("live", "2026-12-17T09:30:00", "2026-12-17T10:30:00"), meeting("later", "2026-12-18T09:00:00", "2026-12-18T10:00:00"), meeting("poll", "2026-12-18T11:00:00", "2026-12-18T12:00:00", "poll")],
+    [
+      { title: "done", day: "2026-12-17", start: "2026-12-17T07:00:00", end: "2026-12-17T08:00:00", timed: true, url: "/#page=a" },
+      { title: "allday", day: "2026-12-18", start: "2026-12-18", end: "2026-12-19", timed: false, url: "/#page=b" },
+      { title: "yesterday", day: "2026-12-16", start: "2026-12-16", end: "2026-12-17", timed: false, url: "/#page=c" },
+      { title: "nolink", day: "2026-12-17", start: "2026-12-17T12:00:00", end: "2026-12-17T13:00:00", timed: true },
+    ],
+    now,
+    "2026-12-17",
+  );
+  assert.deepEqual(entries.map((e) => e.title), ["live", "allday", "later"]);
+  assert.equal(entries[0].live, true);
+  assert.equal(entries[1].hash, "#page=b");
 });
 
 test("a section kept in a hidden tab is found and brought over with its id and settings", () => {

@@ -120,7 +120,7 @@ Others see the new order within seconds; every list of spaces uses it.
 
 A click on a space's name collapses its pages or expands them again, and the same works for **Favourites** and **Collections**; the arrow in front of a page shows or hides its sub-pages. Pages with sub-pages start collapsed. On a phone **Favourites** and **Collections** start collapsed too. {since=0.12.1} The small arrow to the right of the navigation at the top (Search, Home, Inbox, My tasks …) folds it into one row of icons; their names show as tooltips. {since=0.11.4}
 
-Flowplan remembers what you expanded and collapsed – in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.
+Flowplan remembers what you expanded and collapsed – in your account, per workspace, on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.
 
 - **Open page:** opening a page expands its space and the pages above it so it is visible in the sidebar; nothing else collapses. This lasts for the visit only.
 - **Expand all / Collapse all:** in a space's **…** menu.
@@ -131,9 +131,9 @@ Flowplan remembers what you expanded and collapsed – in your account, per work
 
 At the top stay **Search** and **Ask AI**, below them the tabs. **Home**: rows as in Notion (**Home**, **Meetings**, **Inbox**, **My tasks**, **Library**, **New page**, where available), then favourites, collections, [chat](/chat) and the spaces with the filter. **Meetings** (with calendar or [meetings](/scheduled-meetings) on): month, events, next meetings; a dot for one on now or soon. On phones the rows are chips, without Home and Inbox. {since=0.15.1}
 
-<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> (Mac: <kbd>⌥</kbd>) choose; phones: swipe. **+** after the tabs: **Blank tab** (named right away), Meetings or Chat, up to 12. Right-click (long-press) a tab: **Rename** (empty: the default name), **Change icon**, **Delete tab** with its rows, **Show everything stacked**. Drag or <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> reorders, on all your devices. {since=0.15.1}
+<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> (Mac: <kbd>⌥</kbd>) choose; phones: swipe. **+** after the tabs: **Blank tab** (named right away), Meetings or Chat, up to 12. Right-click (long-press) a tab: **Rename**, **Change icon**, **Delete tab** with its rows, **Show everything stacked**. Drag or <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> reorders, on all your devices. {since=0.15.1}
 
-Point at a row (phones: long-press): ⠿ drags it, the sliders open its menu, × removes it. The menu (also right-click) has **Show** 3, 5, 10 or all for lists, **Move up**/**Move down** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) and **Move to tab**. **Add shortcut**: a place or a page; **Add section**: favourites, collections, all spaces, one space or chat, on Meetings below the calendar. {since=0.15.1}
+Point at a row (phones: long-press): ⠿ drags it, the sliders open its menu, × removes it. The menu (also right-click) has **Show** 3, 5, 10 or all for lists, **Move up**/**Move down** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) and **Move to tab**. **Add shortcut**: a place or a page; **Add section**: favourites, Recents, collections, all, private or shared spaces, one space, a database view, Upcoming (meetings, events), chat; on Meetings below the calendar. {since=0.15.1}
 
 ### Focus a branch in the sidebar {since=0.9.8}
 
