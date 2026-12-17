@@ -90561,6 +90561,18 @@
         "tests/browser/settings-sharing.spec.ts"
       ],
       "note": "Owner decision: the spec makes its own administrator in the test server's database (tests/browser/setup-wizards.ts adminContext, desktop or phone by project) instead of skipping without TEST_ADMIN_* secrets, so CI runs it; it visits / first to make the personal workspace, parses the bootstrap with zod, takes the page id through createdResult and uses absolute URLs (the context has no baseURL)."
+    },
+    {
+      "from": "modules/ui/ui/ui.tsx",
+      "names": [
+        "apiIfChanged"
+      ],
+      "to": [
+        "modules/ui/ui/ui.tsx",
+        "modules/app-shell/ui/shell-data/use-page-data.ts",
+        "modules/screens/ui/editor.tsx"
+      ],
+      "note": "Replaced by conditionalGet<T>(): each caller makes its own ETag cache at module scope (pageIfChanged, bootIfChanged, the editor's apiIfChanged), typed as it reads the answer, instead of one shared cache whose 304 answer was asserted to the caller's type (anti-slop/require-safety-comment-for-type-assertion). An upstream call apiIfChanged<T>(url) fails typecheck: give its caller a conditionalGet<T>() of its own."
     }
   ]
 }

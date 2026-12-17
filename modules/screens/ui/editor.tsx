@@ -277,7 +277,9 @@ const useSoftKeyboard = slot("useSoftKeyboard");
 import { followKeyboard, keepCaretAboveKeyboard } from "@/modules/documents/ui/keep-caret";
 import { PluginBlockView, pagePlugins, type PluginInfo } from "@/modules/editor-kit/ui/plugin-block";
 import { WorkflowButtonView } from "@/modules/editor-kit/ui/workflow-button";
-import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, requireConnection, sessionEnded, showNotice } from "@/modules/ui/ui/ui";
+import { api, ApiError, avatarPicture, conditionalGet, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, requireConnection, sessionEnded, showNotice } from "@/modules/ui/ui/ui";
+// The editor's check of its document (304: the answer it applied already).
+const apiIfChanged = conditionalGet<{ state: string | null; generation: string }>();
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange as subscribePendingChange } from "@/modules/ui/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/modules/document-model/callout-types";
 import { pageLocationHash } from "@/modules/ui/page-location";
@@ -1805,7 +1807,7 @@ function TiptapSession({
           lastPoll.current = Date.now();
           // With the ETag of the last answer: unchanged (304) is the same
           // object, and its state was applied already.
-          return apiIfChanged<{ state: string | null; generation: string }>(
+          return apiIfChanged(
             rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`,
           );
         };
@@ -1839,7 +1841,7 @@ function TiptapSession({
         // go to the server once the editor of the new generation opens
         // (modules/documents/ui/unsent-rescue.ts). The page is loaded anew.
         if (e instanceof ApiError && e.status === 409 && created.current) {
-          const now = await apiIfChanged<{ generation?: string }>(rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`).catch(() => {
+          const now = await apiIfChanged(rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`).catch(() => {
             console.warn("Document generation check failed");
             return null;
           });
