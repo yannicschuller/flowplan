@@ -90872,6 +90872,46 @@
         "tests/visual/__screenshots__/sign-in.png"
       ],
       "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/browser/home-scroll-top.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-scroll-top.spec.ts"
+      ],
+      "note": "The fork's default sidebar has no Startseite row (the Home tab names it): the start page is opened by choosing the already chosen Home tab again."
+    },
+    {
+      "from": "tests/browser/meetings.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/meetings.spec.ts"
+      ],
+      "note": "The fork's default sidebar has no Meetings row (the Meetings tab names it): the spec checks the Meetings tab and opens the meetings screen through its address."
+    },
+    {
+      "from": "tests/browser/settings-start.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-start.spec.ts"
+      ],
+      "note": "The fork's default sidebar has no Startseite row (the Home tab names it): the start page is opened by choosing the already chosen Home tab again."
+    },
+    {
+      "from": "tests/browser/sidebar-tabs-arrange.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tabs-arrange.spec.ts"
+      ],
+      "note": "The fork's default Home tab has no Meetings row: the compact drawer's chips are Meine Aufgaben (and Bibliothek where on), Meetings is not one."
+    },
+    {
+      "from": "tests/browser/sidebar-tabs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tabs.spec.ts"
+      ],
+      "note": "The fork's default Home tab has no Startseite row; the spec checks that the Home tab chosen again opens #home and chosen from the Meetings tab only switches tabs."
     }
   ]
 }

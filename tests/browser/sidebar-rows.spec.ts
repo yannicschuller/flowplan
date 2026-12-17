@@ -86,13 +86,13 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   await page.keyboard.press("Alt+ArrowUp");
   await expect
     .poll(async () => (await homeTab(page)).shortcuts.map((row) => row.action ?? row.kind).slice(0, 4))
-    .toEqual(["home", "meetings", "tasks", "inbox"]);
+    .toEqual(["tasks", "inbox", "library", "graph"]);
 
-  // Dragging Home by its handle below Inbox.
-  await shortcuts.locator('[data-shortcut="home"]').hover();
-  const handle = sidebar.getByRole("button", { name: "Startseite ziehen, um es zu verschieben" });
+  // Dragging My tasks by its handle below Graph.
+  await shortcuts.locator('[data-shortcut="tasks"]').hover();
+  const handle = sidebar.getByRole("button", { name: "Meine Aufgaben ziehen, um es zu verschieben" });
   const from = (await handle.boundingBox())!;
-  const to = (await shortcuts.locator('[data-shortcut="inbox"]').boundingBox())!;
+  const to = (await shortcuts.locator('[data-shortcut="graph"]').boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2, { steps: 12 });
@@ -100,14 +100,15 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   await page.mouse.up();
   await expect
     .poll(async () => (await homeTab(page)).shortcuts.map((row) => row.action ?? row.kind).slice(0, 4))
-    .toEqual(["meetings", "tasks", "inbox", "home"]);
+    .toEqual(["inbox", "library", "graph", "tasks"]);
 
   await page.reload();
   await expect(shortcuts.locator('[data-shortcut="graph"]')).toBeVisible({ timeout: 30_000 });
   await expect(shortcuts.locator('[data-shortcut="page"]', { hasText: title })).toBeVisible();
   await expect(shortcuts.locator('[data-shortcut="newPage"]')).toHaveCount(0);
   const order = await shortcuts.locator("[data-shortcut]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-shortcut")));
-  expect(order.slice(0, 4)).toEqual(["meetings", "tasks", "inbox", "home"]);
+  // (Library only where it is on.)
+  expect(order.filter((row) => row !== "library").slice(0, 4)).toEqual(["inbox", "graph", "tasks", "page"]);
 });
 
 test("sections: Show N, moved to the Meetings tab, added again; kept after a reload", async ({ page }, info) => {

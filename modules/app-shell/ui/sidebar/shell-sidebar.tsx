@@ -69,6 +69,15 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             items={tabItems}
             current={sidebarTab}
             onChoose={chooseSidebarTab}
+            // The Home tab clicked (or Enter, Space) while chosen opens the
+            // home page (no Home row below the tabs by default); the choice
+            // is recorded first, so a pending tab change keeps it.
+            onReselect={(tab) => {
+              chooseSidebarTab(tab);
+              if (tabItems.find((item) => item.id === tab)?.kind !== "home") return;
+              go("home");
+              setMobile(false);
+            }}
             workspaceId={boot.workspace.id}
             mac={isMacPlatform()}
             onMove={moveTab}

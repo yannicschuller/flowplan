@@ -150,8 +150,12 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
 
   // Old addresses: replaced in place, no step of their own.
   // On desktop a fresh #home load restores the last active tab.
-  const home = page.locator(".sidebar").getByRole("button", { name: "Startseite", exact: true });
-  if (info.project.name === "desktop") await home.click();
+  // (The Start tab chosen again opens it.)
+  const home = page.locator(".sidebar").getByRole("tab", { name: /^Start/ });
+  if (info.project.name === "desktop") {
+    if ((await home.getAttribute("aria-selected")) !== "true") await home.click();
+    await home.click();
+  }
   else await open(page, "#home");
   await expect(page.locator(".home-grid, .home-screen").first()).toBeVisible({ timeout: 30_000 });
   // (A hash changed while the page still hydrates is undone by Next.js.)
