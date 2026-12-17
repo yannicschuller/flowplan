@@ -73,8 +73,8 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             // home page (no Home row below the tabs by default); the choice
             // is recorded first, so a pending tab change keeps it.
             onReselect={(tab) => {
-              if (tabItems.find((item) => item.id === tab)?.kind !== "home") return;
               chooseSidebarTab(tab);
+              if (tabItems.find((item) => item.id === tab)?.kind !== "home") return;
               go("home");
               setMobile(false);
             }}
