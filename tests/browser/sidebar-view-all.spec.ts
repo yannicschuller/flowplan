@@ -57,22 +57,33 @@ async function setUp(page: Page, sections: (spaceId: string) => z.infer<typeof r
   return { workspaceId, spaceId, makePages };
 }
 
-test("favourites: Show 3 lists three, the open fifth one too, and View all opens the favourites", async ({ page }, info) => {
+test("favourites: Show 3 lists three, the open fifth one and a journal's Heute link too, and View all opens the favourites", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "The desktop sidebar; the drawer is covered by the space test.");
   const prefix = `Fav ${Date.now().toString(36)}`;
-  const { makePages } = await setUp(page, () => [{ id: "sec-favorites", kind: "favorites", limit: 3 }]);
+  const { makePages, workspaceId, spaceId } = await setUp(page, () => [{ id: "sec-favorites", kind: "favorites", limit: 3 }]);
+  // Only the favourites made here (the demo account is shared with other specs).
+  const before = z.looseObject({ favorites: z.array(z.string()), todayFavorites: z.array(z.string()).optional() }).parse(await (await page.request.get("/api/bootstrap")).json());
+  // A favourite whose page another spec trashed answers 404: nothing to clear.
+  const clear = (data: CommandData) => page.request.post("/api/command", { headers: { origin }, data });
+  for (const id of before.favorites) await clear({ action: "favorite", pageId: id, value: false });
+  for (const id of before.todayFavorites ?? []) await clear({ action: "favorite.today", pageId: id, value: false });
   const ids = await makePages(prefix, 5);
   for (const id of ids) await command(page, { action: "favorite", pageId: id, value: true });
+  // A journal's "Heute" link, after the five pages: past the limit, still listed
+  // (the page browser lists page favourites only).
+  const journal = created.parse(await command(page, { action: "page.create", workspaceId, spaceId, title: `${prefix} Journal`, kind: "journal" })).id;
+  await command(page, { action: "favorite.today", pageId: journal, value: true });
   await page.goto("/#home");
   const list = page.locator("aside.sidebar #favorites-list");
-  // Every entry but "View all" (the demo's own favourites come first).
   const rows = list.locator("[data-section-preview] > li:not(:has([data-view-all]))");
   await expect(list.getByRole("button", { name: "Alle anzeigen" })).toBeVisible({ timeout: 30_000 });
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(4);
+  await expect(list.locator(`[data-today-favorite="${journal}"]`)).toBeVisible();
+  await expect(list.locator(`[data-prefetch-page="${ids[3]}"]`)).toHaveCount(0);
 
   await page.goto(`/#page=${ids[4]}`);
   await expect(list.locator(`[data-prefetch-page="${ids[4]}"]`)).toHaveClass(/selected/, { timeout: 30_000 });
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(5);
 
   await list.getByRole("button", { name: "Alle anzeigen" }).click();
   await expect(page).toHaveURL(/#browse\/favorites$/);
@@ -126,6 +137,16 @@ test("a space: Show 3 of its top pages, the open page past them, every match whi
   await expect(tree.locator(`[data-page-id="${ids[4]}"]`)).toBeVisible({ timeout: 30_000 });
   await expect(topLevel).toHaveCount(4);
 
+  // A Shift range across the hidden fourth page selects only the pages shown.
+  if (!mobile) {
+    await section.getByRole("button", { name: "Seiten auswählen" }).click();
+    await tree.locator(`[data-page-id="${ids[1]}"] .page-nav-title`).first().click();
+    await tree.locator(`[data-page-id="${ids[4]}"] .page-nav-title`).first().click({ modifiers: ["Shift"] });
+    await expect(page.getByText("3 ausgewählt")).toBeVisible();
+    await expect(tree.locator(".multi-selected")).toHaveCount(3);
+    await section.getByRole("button", { name: "Seiten auswählen" }).click();
+  }
+
   // While filtering every match shows, without View all.
   await page.locator("#sidebar-filter input").fill(prefix);
   for (const id of ids) await expect(tree.locator(`[data-page-id="${id}"]`)).toBeVisible();
@@ -135,4 +156,20 @@ test("a space: Show 3 of its top pages, the open page past them, every match whi
   await viewAll.click();
   await expect(page).toHaveURL(new RegExp(`#browse/all/${spaceId}$`));
   if (mobile) await expect(page.locator(".app-shell.nav-open")).toHaveCount(0);
+});
+
+test("a previewed space of 200 top pages: its sub-space counts among the rows shown, not the 200", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop sidebar.");
+  const { workspaceId, spaceId } = await setUp(page, (space) => [{ id: "sec-space", kind: "space", spaceId: space, limit: 2 }]);
+  const titles = Array.from({ length: 200 }, (_, i) => `Import ${String(i).padStart(3, "0")}`);
+  for (let at = 0; at < titles.length; at += 25)
+    await Promise.all(titles.slice(at, at + 25).map((title) => command(page, { action: "page.create", workspaceId, spaceId, title, kind: "document" })));
+  await command(page, { action: "space.create", workspaceId, name: "Unterbereich", parentId: spaceId });
+  await page.goto("/#home");
+  const tree = page.locator('aside.sidebar [data-section-kind="space"] [role="tree"]');
+  await expect(tree.locator('.subspace-row[aria-level="1"]')).toBeVisible({ timeout: 30_000 });
+  // Two pages, then the sub-space: no row claims a place past the rows shown.
+  const places = await tree.locator('[role="treeitem"][aria-level="1"]').evaluateAll((items) => items.map((item) => item.getAttribute("aria-posinset")));
+  expect(places.filter((at) => at !== null && Number(at) > places.length)).toEqual([]);
+  await expect(page.locator('aside.sidebar [data-section-kind="space"]').getByRole("button", { name: /Alle anzeigen/ })).toBeVisible();
 });

@@ -37,22 +37,30 @@ export function usePageSelection({ treeIndex, setSelectedPages, lastSelected, bo
   setBulkBusy: Dispatch<SetStateAction<boolean>>;
   act: (b: Command, retry?: () => void) => Promise<CommandAnswer | null>;
 }) {
+  // The top pages each space's sidebar preview lists (Show N, written by
+  // modules/app-shell/ui/sidebar/sidebar-spaces.tsx while it renders); a space
+  // without an entry lists all of them.
+  const previewTops = useRef(new Map<string, ReadonlySet<string>>());
   // Pages in sidebar order, e.g. for range selection and move targets.
+  // `listed`: only the top pages the sidebar lists, so a range never takes
+  // pages a preview leaves out (they could be trashed unseen).
   function flatPages(
     parentId: string | null,
     sid: string,
     level = 0,
+    listed = false,
   ): { page: Page; level: number }[] {
     if (level > 20) return [];
+    const tops = listed && parentId === null ? previewTops.current.get(sid) : undefined;
     return (treeIndex.get(parentId ?? `space:${sid}`) || [])
-      .filter((p) => p.space_id === sid)
+      .filter((p) => p.space_id === sid && (!tops || tops.has(p.id)))
       .flatMap((p) => [{ page: p, level }, ...flatPages(p.id, sid, level + 1)]);
   }
   function toggleSelected(pid: string, range: boolean) {
     setSelectedPages((previous) => {
       if (range && lastSelected.current) {
         const order = boot.spaces.flatMap((sp) =>
-          flatPages(null, sp.id).map((x) => x.page.id),
+          flatPages(null, sp.id, 0, true).map((x) => x.page.id),
         );
         const a = order.indexOf(lastSelected.current),
           b = order.indexOf(pid);
@@ -290,6 +298,7 @@ export function usePageSelection({ treeIndex, setSelectedPages, lastSelected, bo
     }
   }
   return {
+    previewTops,
     toggleSelected,
     clearSelection,
     pagesLabel,

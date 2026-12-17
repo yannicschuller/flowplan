@@ -76,11 +76,11 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
   const { phone, t } = env;
   const { docList, setMobile } = frames;
   const { offlineKeep } = offlineSetup;
-  const { bulkPages, clearSelection, selectionMenuItems, tooManyPages } = pageSelection;
+  const { bulkPages, clearSelection, previewTops, selectionMenuItems, tooManyPages } = pageSelection;
   const { libraryPlace } = places;
   const { bulkBusy, selectedPages, selecting, setBulkAsRecords, setBulkDialog, setBulkTarget, setSelecting } = selection;
   const { canReorderSpaces, reorderSpaces, setSpaceDrop, spaceDrop, spaceMoveNote } = spaceOrderState;
-  const { filterMatches, previewCut, spaceMatches, subspaceRows, tree, treeBranchView, treeStop } = spaceTree;
+  const { filterMatches, previewCut, previewLevel, spaceMatches, subspaceRows, tree, treeBranchView, treeStop } = spaceTree;
   const { branchPage, foldAll } = treeBranchState;
   const { foldSpace, folds } = treeFolds;
   const { branchNote } = treeUi;
@@ -115,7 +115,11 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
           spaceClosed = !filterMatches && folded,
           spaceOrder = rootSpaces(boot.spaces).map((s) => s.id),
           reorderable = canReorderSpaces && !filterMatches,
-          stop = treeStop(space.id);
+          stop = treeStop(space.id),
+          shownTop = previewLevel(space.id, pageLimit, stop);
+        // A Shift range selects only the pages listed here (use-page-selection.tsx).
+        if (shownTop) previewTops.current.set(space.id, new Set(shownTop.map((p) => p.id)));
+        else previewTops.current.delete(space.id);
         return (
       <section
         className={`nav-section${spaceDrop?.id === space.id ? ` space-drop-${spaceDrop.placement}` : ""}${spaceClosed ? " space-collapsed" : ""}${fileDrop === `s:${space.id}` ? " space-file-drop" : ""}`}
@@ -366,7 +370,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
             <div id={`space-tree-${space.id}`}>
               <div role="tree" aria-label={t(`Seiten in ${space.name}`, `Pages in ${space.name}`)}>
                 {tree(null, space.id, 0, stop, 0, pageLimit)}
-                {subspaceRows(space.id, 0, stop)}
+                {subspaceRows(space.id, 0, stop, pageLimit)}
               </div>
               {previewCut(space.id, pageLimit, stop) && (
                 <ViewAllRow

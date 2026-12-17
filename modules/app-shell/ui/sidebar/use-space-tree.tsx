@@ -435,13 +435,16 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
   // Sub-spaces (#818): a folder row per sub-space of `parentId` with its
   // pages and sub-spaces below, then "Unterbereich hinzufügen". Open by
   // hand (so:<id>), while filtering when something below matches.
-  function subspaceRows(parentId: string, level: number, stop: string | null): React.ReactNode {
+  // `limit`: Show N of the space's section, as `tree` got it.
+  function subspaceRows(parentId: string, level: number, stop: string | null, limit?: number): React.ReactNode {
     if (level > SUBSPACE_DEPTH + 1) return null;
     const { subs, add, count: rows } = subspaceSiblings(parentId, level);
     // After a virtualized level of pages not all siblings are rendered:
-    // each row says its place among them (`tree`).
+    // each row says its place among them (`tree`). A preview renders all
+    // its pages (`previewLevel`): the rows count themselves.
+    const virtual = level === 0 && previewLevel(parentId, limit, stop) ? false : treeLevel(null, parentId).length >= VIRTUAL_LEVEL_MIN;
     const pages = treeLevel(null, parentId).length;
-    const place = (at: number) => (pages < VIRTUAL_LEVEL_MIN ? {} : { "aria-setsize": pages + rows, "aria-posinset": pages + at + 1 });
+    const place = (at: number) => (!virtual ? {} : { "aria-setsize": pages + rows, "aria-posinset": pages + at + 1 });
     return (
       <>
         {subs.map((sub, at, shown) => {
@@ -932,6 +935,6 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
       </section>
     );
   }
-  return { filterMatches, treeStop, tree, previewCut, subspaceRows, subspaceMenuView, spaceMatches, spaceCrumbs, openSubspace, treeBranchView };
+  return { filterMatches, treeStop, tree, previewLevel, previewCut, subspaceRows, subspaceMenuView, spaceMatches, spaceCrumbs, openSubspace, treeBranchView };
 }
 export type SpaceTree = ReturnType<typeof useSpaceTree>;

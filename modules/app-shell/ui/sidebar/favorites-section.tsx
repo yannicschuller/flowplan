@@ -65,7 +65,10 @@ export function FavoritesSection({
     ...favoritePageItems.map(({ p, today }) => ({ kind: "page" as const, p, today })),
     ...(boot.favoriteRows ?? []).map((row) => ({ kind: "row" as const, row })),
   ];
-  // The open place stays listed past the limit.
+  // The open place stays listed past the limit, and so do favourite records
+  // and journals' "Heute" links: the page browser (#browse/favorites, "View
+  // all") lists only page favourites.
+  const kept = (item: Favorite) => item.kind === "row" || item.today || open(item);
   const open = (item: Favorite) =>
     screen === "page" &&
     (item.kind === "row"
@@ -103,7 +106,7 @@ export function FavoritesSection({
       <SidebarSectionPreview
         items={items}
         limit={shownLimit(limit)}
-        keep={open}
+        keep={kept}
         itemKey={(item) => (item.kind === "row" ? `row:${item.row.rowId}` : item.today ? `today:${item.p.id}` : item.p.id)}
         onViewAll={() => {
           setMobile(false);
