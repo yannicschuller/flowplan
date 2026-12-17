@@ -51,6 +51,19 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
     if ("mentionColor" in patch) throw new HttpError(400, "Erwähnungen lassen sich nur nach einer Auswahl-Eigenschaft färben.");
     delete next.mentionColor;
   }
+  // SLA tracking (#1264, lib/sla.ts): the properties it names are selects
+  // of this database, the time zone is known; `since` is the server's – the
+  // moment it was switched on (records from before get no clock).
+  if (next.sla) {
+    const select = (fieldId: string | undefined) => {
+      if (fieldId && fields.find((f) => f.id === fieldId)?.type !== "select") throw new HttpError(400, "Einstellung verweist auf eine unbekannte Eigenschaft.");
+    };
+    select(next.sla.status);
+    select(next.sla.field);
+    if (!validZone(next.sla.hours.timeZone)) throw new HttpError(400, "Ungültige Zeitzone.");
+    const was = (await databaseSettings(pageId)).sla;
+    next.sla.since = was?.enabled && was.since ? was.since : next.sla.enabled ? new Date().toISOString() : was?.since;
+  }
   // A switch is stored only while on (#1090: lockComments).
   if (next.lockComments === false) delete next.lockComments;
   // Rules replaced by a workflow stay as they were (only removing them is

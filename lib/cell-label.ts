@@ -11,6 +11,7 @@ import { fileLabel, fileUrls } from "./file-cells";
 import { isFormattedText, toPlain } from "./inline-markdown";
 import { personIds } from "./person-values";
 import type { Field } from "./types";
+import { SLA_STATE_TEXT } from "./sla-schema";
 
 export type CellLabelContext = {
   // All properties of the database (which text properties are formatted).
@@ -72,6 +73,10 @@ export function cellLabel(field: Field, value: unknown, ctx: CellLabelContext = 
         break;
       case "time":
         text = typeof value === "number" && value > 0 ? formatDuration(value) : "";
+        break;
+      // SLA tracking (#1264): the state's name.
+      case "sla":
+        text = typeof value === "string" && Object.hasOwn(SLA_STATE_TEXT, value) ? t(...SLA_STATE_TEXT[value as keyof typeof SLA_STATE_TEXT]) : "";
         break;
       default:
         text = isTimestampType(field.type) ? formatTimestamp(value, field, ctx.zone) : Array.isArray(value) ? value.map((v) => cellText(v)).join(", ") : displayText(field, value, ctx.zone);

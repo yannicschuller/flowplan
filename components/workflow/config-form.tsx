@@ -183,6 +183,8 @@ const TYPE_KEY_TEXT: Record<string, [string, string]> = {
   "ai.prompt:fields": ["Felder der JSON-Antwort", "Fields of the JSON answer"],
   "trigger.webhook:fields": ["Erwartete Felder (für die Platzhalter)", "Expected fields (for placeholders)"],
   "trigger.webhook:mode": ["Absicherung", "Protection"],
+  "trigger.record.sla:level": ["Wenn die Frist", "When the deadline is"],
+  "trigger.record.sla:target": ["Frist", "Target"],
   "logic.wait:mode": ["Warten", "Wait"],
   "logic.foreach:mode": ["Reihenfolge", "Order"],
   "logic.foreach:limit": ["Höchstens Elemente", "At most items"],
@@ -223,6 +225,11 @@ const TYPE_KEY_TEXT: Record<string, [string, string]> = {
 // i18n-table: 1 – [German, English] pairs (choices)
 const ENUM_TEXT: Record<string, [string, string]> = {
   "mode.reached": ["Erreicht", "Reached"],
+  "level.risk": ["Gefährdet (Vorwarnung)", "At risk (warning)"],
+  "level.missed": ["Verpasst", "Missed"],
+  "target.any": ["Erste Antwort oder Lösung", "First response or resolution"],
+  "target.response": ["Erste Antwort", "First response"],
+  "target.resolution": ["Lösung", "Resolution"],
   "mode.overdue": ["Überfällig", "Overdue"],
   "freq.daily": ["Täglich", "Daily"],
   "freq.weekly": ["Wöchentlich", "Weekly"],

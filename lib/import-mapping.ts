@@ -29,7 +29,7 @@ import { parseTicketNumber, planTicketNumbers } from "./ticket-takeover";
 import type { Field, FieldType } from "./types";
 
 // What Flowplan fills in itself: never a column's target.
-const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time"]);
+const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"]);
 // The types a new property of an import may have (rows.import checks them).
 export const NEW_FIELD_TYPES = ["text", "number", "date", "checkbox", "url"] as const satisfies readonly FieldType[];
 export type NewFieldType = (typeof NEW_FIELD_TYPES)[number];

@@ -14,7 +14,7 @@ import type { Field, Identity } from "./types";
 
 type Cells = Record<string, unknown>;
 // Values the server computes; a successor gets its own.
-const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time"]);
+const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"]);
 
 const repeatInput = z.object({
   pageId: z.string().uuid(),

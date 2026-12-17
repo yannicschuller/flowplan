@@ -201,6 +201,7 @@ export function publicFormFields(fields: Field[], internal = false) {
         "id",
         "progress",
         "time",
+        "sla",
         ...(internal ? [] : ["person", "relation"]),
       ].includes(f.type),
   );

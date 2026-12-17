@@ -1,6 +1,6 @@
 {
   "views": 12,
-  "fieldTypes": 24,
+  "fieldTypes": 25,
   "questionTypes": 19,
   "languages": 10,
   "calloutTypes": 5,
@@ -46,7 +46,8 @@
       "progress",
       "time",
       "sprint",
-      "aliases"
+      "aliases",
+      "sla"
     ],
     "questionTypes": [
       "short",
