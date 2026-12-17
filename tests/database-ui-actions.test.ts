@@ -31,6 +31,12 @@ for (const [key, value] of Object.entries(browser)) {
 after(() => win.happyDOM.close());
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
+// Style sheets (e.g. the date picker's, through calendar-grid) load as empty modules.
+const styles = registerHooks({
+  load(url, context, next) {
+    return url.endsWith(".css") ? { shortCircuit: true, format: "module", source: "" } : next(url, context);
+  },
+});
 const { ApiError, setErrorToaster } = await import("../modules/ui/ui/ui");
 const { RowAccess } = await import("../modules/databases/ui/row-access");
 const { RecordLayoutEditor } = await import("../modules/databases/ui/record-layout-editor");
@@ -40,11 +46,6 @@ const { PageToRecord } = await import("../modules/databases/ui/page-to-record");
 const { NextTicketNumber } = await import("../modules/databases/ui/ticket-numbers");
 const { default: ImportMapping } = await import("../modules/databases/ui/import-mapping");
 
-const styles = registerHooks({
-  load(url, context, next) {
-    return url.endsWith(".css") ? { shortCircuit: true, format: "module", source: "" } : next(url, context);
-  },
-});
 const { OptionInput } = await import("../modules/databases/ui/option-picker");
 const { LinkInput } = await import("../modules/databases/ui/link-cell");
 const { useFeedFolds } = await import("../modules/databases/ui/feed-folds");
