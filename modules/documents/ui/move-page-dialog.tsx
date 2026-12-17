@@ -179,7 +179,10 @@ export function MovePageDialog({
     const work = async () => {
       try {
         const ok = await onMove({ spaceId: to.spaceId, parentId: to.parentId || null, parentRowId: to.parentId && to.rowId ? to.rowId : null, workspaceId, ...(!!meta && { meta }) });
-        if (!ok || !active()) return;
+        // The move is done: the dialog closes even when its scope changed
+        // meanwhile – the moved page leaves this workspace's list, and the
+        // app follows it into another workspace.
+        if (!ok) return;
         // "Zuletzt benutzt" of the picker, in this browser only.
         rememberMoveTarget(workspaceId, to.parentId ? `page:${to.parentId}` : `space:${to.spaceId}`);
         onClose();
