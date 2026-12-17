@@ -24,7 +24,7 @@ Die Auswahllisten (Datenbanken, Ansichten, Eigenschaften, Kalender, Formulare �
 | Widget | Was es zeigt | Einstellungen |
 | --- | --- | --- |
 | **Mein Tag** (mittel und groß) | Die Termine von heute, was heute fällig oder überfällig ist, und die Gewohnheiten von heute – Aufgaben und Gewohnheiten **direkt abhaken** | Kalender, Gewohnheiten-Datenbank |
-| **Aufgaben** | Offene Aufgaben – **direkt im Widget abhaken**; groß: etwa zehn, gruppiert nach *Überfällig*, *Heute*, *Später* | Meine Aufgaben, Einträge einer Datenbank (mit Ansicht) oder To-dos einer Seite; alle offenen, heute fällig oder überfällig |
+| **Aufgaben** | Offene Aufgaben – **direkt im Widget abhaken**; groß: etwa zehn, gruppiert nach *Überfällig*, *Heute*, *Später* | Meine Aufgaben, Einträge einer Datenbank (mit Ansicht) oder To-dos einer Seite; alle offenen, heute fällig (samt Überfälligem, oben {since=0.15.1}) oder überfällig |
 | **Heute** | Termine und fällige Aufgaben; klein: der **nächste Termin** mit Countdown und **Beitreten**; oben die ungelesenen Erwähnungen | Kalender, Zeitraum (heute, 3 Tage, Woche), fällige Aufgaben ein/aus |
 | **Seiten** | Deine Favoriten, **zuletzt geöffnete** Seiten und Bücher (Weiterlesen, mit Lesefortschritt) oder eine Seite / Datenbank-Ansicht | Zeigen, Seite, Ansicht, bis zu zwei Eigenschaften |
 | **Kennzahl** | Eine Zahl mit ihrem Trend – aus einer **Datenbank** (Anzahl, Summe, Durchschnitt, Verlauf der letzten 14 Tage) oder einer Kachel eines [Dashboards](/dashboards) | Quelle; Datenbank, Ansicht, Wert, Gruppe bzw. Dashboard und Kachel |

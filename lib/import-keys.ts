@@ -103,3 +103,16 @@ export function addSummaries(into: ImportSummary, part: Partial<ImportSummary> |
   return into;
 }
 export const emptySummary = (): ImportSummary => ({ updated: 0, added: 0, unchanged: 0, skipped: { duplicateInFile: 0, duplicateInDatabase: 0, noKey: 0, readOnly: 0, notAdded: 0 } });
+
+// Relations matched by another property of the target database (#1268): a
+// relation column of the file can find its records by an e-mail address, a
+// user name or a number instead of by their title. The properties that can
+// identify a record: one value per record, compared as importKey compares
+// keys (the ticket number as "PRJ-17" or 17).
+export const RELATION_MATCH_TYPES: readonly FieldType[] = ["text", "number", "url", "email", "phone", "select", "id"];
+export const isRelationMatchField = (field: Pick<Field, "type">) => RELATION_MATCH_TYPES.includes(field.type);
+// What the values of one relation column found (rows.import.relations, and
+// per relation property in rows.import's answer): how many values found
+// exactly one record, and the values that found none or several (the first
+// 20 of each, with their counts). Those leave their link empty.
+export type RelationMatchAnswer = { matched: number; missing: number; ambiguous: number; missingValues: string[]; ambiguousValues: string[] };

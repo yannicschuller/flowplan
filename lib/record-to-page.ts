@@ -40,7 +40,7 @@ import type { OriginField } from "./page-record-values";
 
 // Values the database computes (or that only make sense inside it) do not
 // become text.
-const COMPUTED = new Set<Field["type"]>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "sprint", "time"]);
+const COMPUTED = new Set<Field["type"]>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "sprint", "time", "sla"]);
 const FILE_URL = /\/api\/files\/([0-9a-f-]{36})/gi;
 const writes = (role: string | null) => role === "editor" || role === "owner";
 

@@ -73,6 +73,37 @@ Schlüssel gehören dem, der sie sendet: der Person in der Web-App, dem API-Toke
 
 Den Header nehmen `POST /api/command`, Uploads (`/api/upload`), Importe, Webhooks, Zeitberichte, die Issue-Synchronisierung, `/api/clipper/save` der Browser-Erweiterung und die Aktionen der Mobil-Apps; das [OpenAPI-Dokument](/openapi) kennzeichnet diese Operationen (`x-idempotent`). Die Web-App, die Mobil-Apps (Widgets, Kurzbefehle, Teilen-Menü, Mitteilungs-Buttons, offline vorgemerkte Änderungen) und die erzeugten SDKs schicken bei jeder Änderung von sich aus einen Schlüssel und behalten ihn, wenn sie wiederholen – ein Doppelklick, ein Tippen bei schwachem Empfang oder ein Wiederverbinden führt eine Änderung nie zweimal aus.
 
+## Tickets aus anderen Tools importieren {since=0.15.1}
+
+Um Tickets aus einem anderen Tracker zu übernehmen, schickst du sie mit `rows.import` und einem Token **Lesen und schreiben** in Stapeln von bis zu einigen Hundert. Eine Text-Eigenschaft wie „Externe ID“ hält den Schlüssel des anderen Tools – ein zweiter Lauf aktualisiert dann, statt zu verdoppeln:
+
+```bash
+curl -X POST https://flowplan.example.com/api/command \
+  -H "Authorization: Bearer fp_…" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: import-batch-1" \
+  -d '{"action":"rows.import","pageId":"<Datenbank-ID>",
+       "match":{"fieldId":"<Eigenschaft Externe ID>"},
+       "keepTicketNumbers":true,"report":true,
+       "rows":[{"title":"Login schlägt fehl","<Eigenschaft Externe ID>":"JIRA-17",
+                "<Eigenschaft Status>":"Offen","<Eigenschaft Ticketnummer>":"PRJ-17"}],
+       "createdAt":["2023-04-12T09:30:00Z"],
+       "contents":["## Schritte\n\n1. App öffnen\n2. **Anmelden**"]}'
+# Antwort: "results":[{"index":0,"id":"<Eintrags-ID>","status":"created","number":17}]
+
+curl -X POST https://flowplan.example.com/api/command \
+  -H "Authorization: Bearer fp_…" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: import-comment-JIRA-17-1" \
+  -d '{"action":"comment.create","pageId":"<Datenbank-ID>","rowId":"<Eintrags-ID>",
+       "body":"Unter Android nachgestellt.","authorName":"Jane Doe",
+       "createdAt":"2023-04-13T08:00:00Z"}'
+```
+
+- **Schlüssel (`match`):** Eine Zeile, deren Schlüssel genau ein Eintrag hat, aktualisiert diesen Eintrag; ein Schlüssel, den mehrere Einträge haben, ändert nichts und kommt in `results` als Fehler zurück. Auch `row.create` nimmt `match` für einzelne Einträge (409 bei mehreren Treffern).
+- **Erstellt am (`createdAt`):** ISO 8601, eine Uhrzeit ohne Zone gilt als UTC; nicht in der Zukunft, nicht vor 1970. Ansichten und Eigenschaften **Erstellt am** zeigen es, das Aktivitätsprotokoll vermerkt es. Nur Tokens mit Schreibrecht.
+- **Ticketnummern (`keepTicketNumbers`, für einen Eintrag `ticketNumber`):** Aus PRJ-17 wird die Nummer 17 unter dem Präfix der Datenbank, wenn kein Eintrag sie hat; eine vergebene Nummer ist ein Fehler dieser Zeile (409 bei `row.create`). Neue Einträge zählen nach der höchsten Nummer weiter.
+- **Text:** `contents` wandelt Markdown in das Dokument des Eintrags um. **Anhänge:** jede Datei mit `POST /api/upload` hochladen (`pageId`: die Datenbank) und ihre `url` in eine Dateien-Eigenschaft schreiben (`["/api/files/<id>"]`) oder an einen Kommentar hängen (`purpose=comment`).
+- **Kommentare:** `createdAt` und `authorName` zeigen den ursprünglichen Zeitpunkt und „Jane Doe (importiert)“; der Kommentar gehört der Person des Tokens. Importierte Kommentare benachrichtigen niemanden, senden keinen Webhook und starten keinen Workflow.
+
 ## Webhooks
 
 Webhooks haben einen eigenen Abschnitt: **Einstellungen → Webhooks** (Gruppe „Verbindungen“, nur für Eigentümer). Eigentümer eines Arbeitsbereichs legen dort mit **Webhook anlegen** Webhooks an: Adresse, Ereignisse und optional eine einzelne Datenbank. Die Liste zeigt jeden Webhook mit Format, letzter Zustellung und Ereignissen. Jeder Webhook hat eine eigene Seite (`/#settings/webhooks/<id>`) mit den Karten **Ziel** (Format, Adresse, Datenbank, Zugangsdaten für Slack/Matrix), **Ereignisse** (ein Schalter je Ereignis), **Nachricht** (nur Chat-Formate), **Vorschau** und – bei bestehenden Webhooks – **Zustellung** mit **Testnachricht senden**; gespeichert wird mit **Änderungen speichern**, gelöscht in der **Gefahrenzone** mit **Webhook löschen …**. Der geheime Schlüssel erscheint nach dem Anlegen einmal über der Liste.

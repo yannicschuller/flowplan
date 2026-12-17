@@ -16,7 +16,7 @@ Eine Formularansicht sammelt Antworten direkt als Einträge in der Datenbank –
 2. **Formular gestalten** öffnet den Editor:
    - Titel, Beschreibung und Beschriftung des Absenden-Knopfs,
    - Fragen: Reihenfolge, ausblenden, **Pflichtfeld**, Hilfetext je Frage,
-   - Frageart: kurzer oder **langer Text**, **Auswahlknöpfe** statt Liste, **Lineare Skala 1–10** für Zahlen,
+   - Frageart: kurzer oder **langer Text**, **Auswahlknöpfe** statt Liste, **Lineare Skala 1–10** für Zahlen; langer Text mit **Formatierung und Bilder** (siehe [Langer Text mit Formatierung und Bildern](#langer-text-mit-formatierung-und-bildern)),
    - **Feste Vorschläge eingeben** und **Frühere Antworten vorschlagen** bei kurzen Textfragen (siehe [Feste Vorschlagslisten](#feste-vorschlagslisten) und [Frühere Antworten als Vorschläge](#fruehere-antworten-als-vorschlaege)),
    - **Nur zeigen, wenn …** je Frage (siehe [Bedingungen und Seiten](#bedingungen-und-seiten)),
    - **Textblock davor**, **Textblock am Ende** und **Neue Seite ab hier** für Erklärungen und mehrere Seiten,
@@ -29,6 +29,16 @@ Eine Formularansicht sammelt Antworten direkt als Einträge in der Datenbank –
 Pflichtfelder und Eingabetypen prüft Flowplan im Browser und auf dem Server. Dateien-Eigenschaften erlauben Uploads im Formular.
 
 **Formatierte Beschreibungen** {since=0.9.8}: Die Beschreibung des Formulars und die Hilfetexte der Fragen sind kleine Editoren. Markierter Text bekommt über eine kleine Leiste **fett**, *kursiv*, unterstrichen, durchgestrichen, `Code`, einen Link (http, https oder mailto) oder eine Textfarbe; ++⌘ B++, ++⌘ I++, ++⌘ U++, ++⌘ ⇧ X++, ++⌘ E++ und ++⌘ K++ gehen auch. <kbd>Enter</kbd> beginnt eine neue Zeile. So erscheint es im Formular in Flowplan und im veröffentlichten Formular; bisherige Beschreibungen bleiben, wie sie sind.
+
+### Langer Text mit Formatierung und Bildern {since=0.15.1}
+
+Eine Frage mit langem Text kann formatierten Text und Bilder aufnehmen, wie das Dokument eines Eintrags. Schalte dazu in **Formular gestalten** bei der Frage **Formatierung und Bilder** ein; neue Fragen mit langem Text haben es an, bestehende Formulare behalten ihr einfaches Textfeld, bis du es einschaltest.
+
+- Das Feld bekommt eine kleine Leiste: **fett**, *kursiv*, Aufzählung und nummerierte Liste, ein Link (http, https oder mailto) und `Code`; ++⌘ B++, ++⌘ I++, ++⌘ E++ und ++⌘ K++ gehen auch, und `- ` oder `1. ` am Zeilenanfang beginnt eine Liste. Das geht mit der Tastatur, auf dem Handy, in öffentlichen und anonymen Formularen und im [Kundenportal](#kundenportal).
+- **Bilder** (PNG, JPEG, GIF oder WebP) kommen über **Bild einfügen**, aus der Zwischenablage oder per Ziehen dazu: bis zu 10 je Antwort, je höchstens 10 MB. Für sie gelten die Regeln der [Datei-Uploads](#formular-teilen) – die 25 MB je Antwort, die Speichergrenzen und in anonymen Formularen das Tagesbudget und der [Schutz vor Spam](#schutz-vor-spam) – und sie werden Dateien der Datenbank.
+- **Antwort speichern in**: **Dokument des Eintrags** zeigt die Antwort mit Listen und Bildern als Blöcke; die Eigenschaft der Frage bleibt dann leer. **Eigenschaft** behält fett, kursiv, Code und Links in der Texteigenschaft; Listenpunkte werden Zeilen, Bilder Links zu ihren Dateien. Der Titel nimmt nur reinen Text auf.
+- Flowplan bereinigt jede Antwort auf dem Server: nur diese Formate, nur sichere Links und nur die Bilder, die mit der Antwort hochgeladen wurden. Ein [Entwurf](#spaeter-weitermachen) behält den Text, aber nicht die Bilder; füge sie vor dem Absenden wieder ein.
+- Umfragen behalten ihre einfachen Fragen mit langem Text.
 
 ### Bedingungen und Seiten
 
@@ -77,7 +87,7 @@ In anonymen und öffentlichen Formularen kann der Browser trotzdem anbieten, was
 
 ### Später weitermachen
 
-In Formularen und Umfragen, die nicht anonym sind, speichert **Speichern und später weitermachen** die bisherigen Antworten als Entwurf für dich (ohne Dateien). Öffnest du den Link wieder, geht es auf derselben Seite weiter; nach dem Absenden ist der Entwurf weg. Entwürfe, die ein halbes Jahr nicht geändert wurden, werden gelöscht.
+In Formularen und Umfragen, die nicht anonym sind, speichert **Speichern und später weitermachen** die bisherigen Antworten als Entwurf für dich (ohne Dateien und ohne die Bilder [formatierter Antworten](#langer-text-mit-formatierung-und-bildern)). Öffnest du den Link wieder, geht es auf derselben Seite weiter; nach dem Absenden ist der Entwurf weg. Entwürfe, die ein halbes Jahr nicht geändert wurden, werden gelöscht.
 
 ## Formular teilen
 

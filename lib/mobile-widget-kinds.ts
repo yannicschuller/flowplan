@@ -22,7 +22,7 @@ import { HttpError } from "./auth";
 import { ct } from "./content-locale";
 import { computeMetric } from "./dashboard-metric";
 import { parseTiles } from "./dashboard-schema";
-import { doneRule, dueField, isDone, type DatabaseSettings } from "./database-settings-schema";
+import { doneRule, dueDates, dueField, isDone, recordDueField, shownDue, type DatabaseSettings } from "./database-settings-schema";
 import { hasOffset, instantOf, isTimed, validDateValue } from "./date-values";
 import { openTasksEverywhere, taskKey } from "./doc-tasks";
 import { visibleFields } from "./field-access";
@@ -34,7 +34,7 @@ import { cellText } from "./cell-text";
 import { contentLocale } from "./content-locale";
 import { localizedMessage } from "./i18n-errors";
 import { notificationUrl } from "./page-location";
-import type { Field, Identity, Page, Row } from "./types";
+import type { Field, Identity, Page, Row, View } from "./types";
 import { mapAsync } from "./each-async";
 import {
   calendarSourceList,
@@ -295,6 +295,12 @@ export async function metricData(ctx: Context, config: WidgetConfig<"metric">) {
 
 // ---- deadline: one due date ----
 
+// A database's views, for the end of a range (#1295).
+const viewList = (raw: string | null | undefined) => {
+  const views = parse<View[]>(raw, []);
+  return Array.isArray(views) ? views : [];
+};
+
 // A stored date as the answer gives it: a day as it is, a time as an
 // instant (UTC ISO; a time without offset in the phone's zone).
 function dueOf(value: unknown, zone: string): { due: string; allDay: boolean; ms: number } | null {
@@ -339,16 +345,17 @@ export async function deadlineData(ctx: Context, config: WidgetConfig<"deadline"
     return answer(clip(task.text, 120), task.due ? dueOf(task.due, ctx.zone) : null, !!task.checked, url(access.page.id, config.rowId));
   }
   if (access.page.kind !== "database") throw new HttpError(400, ct("Keine Datenbank.", "Not a database."));
-  const raw = await one<{ fields: string; settings: string | null }>("SELECT fields,settings FROM databases WHERE page_id=?", access.page.id);
+  const raw = await one<{ fields: string; settings: string | null; views: string | null }>("SELECT fields,settings,views FROM databases WHERE page_id=?", access.page.id);
   const fields = parse<Field[]>(raw?.fields, []);
   const settings = parse<DatabaseSettings | undefined>(raw?.settings, undefined);
   const shown = await visibleFields(ctx.user, access.page, fields);
   const stored = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", config.rowId ?? "", access.page.id);
   const [row] = stored ? await visibleRows(ctx.user, access.page, [{ ...stored, cells: parse<Record<string, unknown>>(stored.cells, {}) } as Row]) : [];
   if (!row) throw new HttpError(404, ct("Eintrag nicht gefunden.", "Record not found."));
-  // The database's due date and done state, only when the person may read them.
-  const dueFound = dueField(fields, settings);
-  const due = dueFound && shown.some((f) => f.id === dueFound.id) ? dueOf(row.cells[dueFound.id], ctx.zone) : null;
+  // The database's due date (a range's end, #1295) and done state, only
+  // when the person may read them.
+  const dueFound = recordDueField(shownDue(dueDates(fields, settings, viewList(raw?.views)), (f) => shown.some((s) => s.id === f.id)), row.cells);
+  const due = dueFound ? dueOf(row.cells[dueFound.id], ctx.zone) : null;
   const rule = doneRule(fields, settings);
   const done = !!rule && shown.includes(rule.field) && isDone(rule, row.cells);
   return answer(rowTitle({ fields, shown }, row), due, done, url(access.page.id, row.id), writable && !!rule && shown.includes(rule.field));
@@ -502,9 +509,9 @@ async function deadlineChoices(user: Identity, pageId: string | null) {
   const databases: ReturnType<typeof listedPage>[] = [];
   for (const page of await readablePages(user, ["database"], 400)) {
     if (page.encrypted || page.pinLocked) continue;
-    const raw = await one<{ fields: string; settings: string | null }>("SELECT fields,settings FROM databases WHERE page_id=?", page.id);
+    const raw = await one<{ fields: string; settings: string | null; views: string | null }>("SELECT fields,settings,views FROM databases WHERE page_id=?", page.id);
     const fields = parse<Field[]>(raw?.fields, []);
-    const due = dueField(fields, parse<DatabaseSettings | undefined>(raw?.settings, undefined));
+    const due = dueField(fields, parse<DatabaseSettings | undefined>(raw?.settings, undefined), viewList(raw?.views));
     if (due && (await visibleFields(user, page, fields)).some((f) => f.id === due.id)) databases.push(listedPage(page));
     if (databases.length >= 100) break;
   }
@@ -513,21 +520,22 @@ async function deadlineChoices(user: Identity, pageId: string | null) {
   if (pageId) {
     const access = await requireAccess(user, pageId);
     if (access.page.kind === "database" && !access.locked && !access.encrypted) {
-      const raw = await one<{ fields: string; settings: string | null }>("SELECT fields,settings FROM databases WHERE page_id=?", pageId);
+      const raw = await one<{ fields: string; settings: string | null; views: string | null }>("SELECT fields,settings,views FROM databases WHERE page_id=?", pageId);
       const fields = parse<Field[]>(raw?.fields, []);
       const settings = parse<DatabaseSettings | undefined>(raw?.settings, undefined);
       const shown = await visibleFields(user, access.page, fields);
-      const due = dueField(fields, settings);
+      const due = shownDue(dueDates(fields, settings, viewList(raw?.views)), (f) => shown.some((s) => s.id === f.id));
       const rule = doneRule(fields, settings);
-      if (due && shown.some((f) => f.id === due.id)) {
+      if (due) {
         const rows = await visibleRows(
           user,
           access.page,
           (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? ORDER BY position LIMIT 2000", pageId)).map((r) => ({ ...r, cells: parse<Record<string, unknown>>(r.cells, {}) }) as Row),
         );
         records = rows
-          .filter((r) => typeof r.cells[due.id] === "string" && validDateValue(r.cells[due.id]))
-          .map((r) => ({ id: r.id, title: rowTitle({ fields, shown }, r), due: String(r.cells[due.id]), done: !!rule && shown.includes(rule.field) && isDone(rule, r.cells) }))
+          .map((r) => ({ r, value: r.cells[recordDueField(due, r.cells)!.id] }))
+          .filter(({ value }) => typeof value === "string" && validDateValue(value))
+          .map(({ r, value }) => ({ id: r.id, title: rowTitle({ fields, shown }, r), due: String(value), done: !!rule && shown.includes(rule.field) && isDone(rule, r.cells) }))
           .sort((a, b) => Number(a.done) - Number(b.done) || a.due.localeCompare(b.due))
           .slice(0, 50);
       } else records = [];

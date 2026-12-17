@@ -442,6 +442,8 @@ export function operatorsFor(field?: Field): Filter["op"][] {
     return ["complete", "incomplete", "empty", "notempty"];
   if (field && ["multiselect", "relation", "person"].includes(field.type))
     return [...common, "any_of", "none_of", "all_of"];
+  // The state of an SLA (#1264): one of the fixed states (lib/sla.ts).
+  if (field?.type === "sla") return ["eq", "neq", "any_of", "none_of", "empty", "notempty"];
   if (field && ["select", "created_by", "updated_by"].includes(field.type))
     return [...common, "any_of", "none_of"];
   if (field && ["formula", "rollup"].includes(field.type))

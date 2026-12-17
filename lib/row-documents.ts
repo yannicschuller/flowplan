@@ -291,6 +291,7 @@ export async function saveRowTemplate(
         "id",
         "progress",
         "time",
+        "sla",
       ].includes(f.type)
     )
       delete cells[f.id];

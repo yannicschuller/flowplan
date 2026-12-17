@@ -42,12 +42,12 @@ Set it under **… → Status rules and done** when it should be different. Stat
 
 ## When is a record due?
 
-“My tasks”, reminders of due records (including the daily summary for chat apps and webhooks), the app's widgets and quick capture use a database's due date. Under **… → Status rules and done → Due date** you choose:
-- **Automatic** (default): a date property named like a due date – such as “Due”, “Deadline”, “Fällig”, “Échéance” or “截止日期”, then names like “Termin”, “Valid until” or “Fin de validité” –, otherwise the first date property. The option shows which one.
+“My tasks”, due reminders (also the daily summary for chat apps and webhooks), the app's widgets and quick capture use a database's due date. Under **… → Status rules and done → Due date** you choose:
+- **Automatic** (default): a date property named like a due date – such as “Due”, “Deadline” or “Échéance”, then “Termin” or “Valid until” –, else the first date property; if a calendar or timeline range starts there, its end, if set. {since=0.15.1} The option shows which one.
 - **A specific date property**, e.g. “Fin de validité” rather than “Date d'achat”.
-- **No due date**: records show without a date in “My tasks” and the widgets and trigger no due reminders.
+- **No due date**: records show without a date everywhere and trigger no reminders.
 
-If the chosen property is deleted, **Automatic** applies again.
+Deleting the chosen property restores **Automatic**.
 
 ## Status rules
 
@@ -63,7 +63,7 @@ The rules apply everywhere: table and board, bulk edits, guests and the Git conn
 
 **… → Automations** takes care of recurring steps in the form *When … only if … then …*:
 
-- **When**: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a date has passed or it is time according to a schedule (see [Scheduled automations](#scheduled-automations)).
+- **When**: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a date has passed, an [SLA](#sla) deadline is at risk or missed, or it is time according to a schedule (see [Scheduled automations](#scheduled-automations)).
 - **Only if** (optional): conditions such as “Priority is High” or “Assignee is empty”.
 - **Then**: set properties, notify, **apply a template** or **create a task** (see [Creating tasks](#creating-tasks)).
   - Values for properties can be fixed, or *today*, *now*, *the person who triggered it* or *the creator*.
@@ -76,9 +76,9 @@ Suggestions add the usual rules in one click:
 - “Assign new form records”,
 - “When Status → Approved, apply a template” (when the database has record templates).
 
-Example: *When* Status changes to “Approved”, *only if* Company is not empty, *then* apply the template “Kickoff”. Every approved record gets its kickoff page with the company name and date. Applied templates are recorded in the [activity log](/administration#activity-log) (`row.template.applied`).
+Example: *When* Status changes to “Approved”, *only if* Company is not empty, *then* apply the template “Kickoff”. Applied templates are recorded in the [activity log](/administration#activity-log) (`row.template.applied`).
 
-You format the **message** of a notification like that of a workflow: bold, italic, underline, strikethrough, code, links, new lines, `@` mentions of members (shown only – mentioned people are not notified) and formulas like `$x^2$`. The record's title always stays text. What the inbox, e-mail and push show is described under [Notify person](/workflow-nodes#notify). {since=0.10.0}
+You format the **message** of a notification like that of a workflow: formatting, links, new lines, `@` mentions (shown only, nobody is notified) and formulas like `$x^2$`. The record's title always stays text. What the inbox, e-mail and push show is described under [Notify person](/workflow-nodes#notify). {since=0.10.0}
 
 Each rule can be switched off on its own.
 
@@ -109,17 +109,17 @@ The difference: a rule acts for the database, a workflow runs as the person who 
 
 ### Scheduled automations
 
-With the trigger **it is time (schedule)** a rule creates a new record regularly, for weekly reports, monthly closings or maintenance:
+With the trigger **it is time (schedule)** a rule creates a new record regularly, e.g. for weekly reports:
 
-- **When**: every N days, every N weeks on a weekday or every N months on a day (the 31st becomes the last day of shorter months), at a time in your time zone. Examples: “Every Monday at 09:00”, “Monthly on day 1”, “Every 3 days”.
-- **Then**: **Create a record** from a record template (properties and text) or empty. Date fields can be set relative to the run, e.g. “Due: +3 days”; 0 means the same day. Or **create a task** as a record in a task database, such as “Standup {{Today}}” for the person who saves the rule {since=0.11.0}. If that fails, the date counts as done and the message goes to your inbox.
+- **When**: every N days, every N weeks on a weekday or every N months on a day (the 31st becomes the last day of shorter months), at a time in your time zone. E.g. “Every Monday at 09:00”, “Every 3 days”.
+- **Then**: **Create a record** from a record template (properties and text) or empty. Dates relative to the run, e.g. “Due: +3 days”. Or **create a task** as a record in a task database, such as “Standup {{Today}}” for the person who saves the rule {since=0.11.0}. If that fails, the date counts as done and the message goes to your inbox.
 
-The suggestion “Create a record every Monday at 09:00” sets this up with the default template.
+A suggestion sets up “every Monday at 09:00” with the default template.
 
 > [!NOTE]
 > A scheduled rule runs once per date – also after a restart – and only from when it was saved. Of the dates the server missed, only the latest runs, once. It creates records on behalf of whoever last changed it; if they lose edit rights or the database is locked, it rests. Switching it on or off keeps that person.
 
-Repeating tasks, whose next record only appears once the previous one is done, are set in the record, see [Repeating tasks](/databases#repeating-tasks).
+Repeating tasks (the next record once the previous one is done) are set in the record, see [Repeating tasks](/databases#repeating-tasks).
 
 ## WIP limits
 
@@ -128,6 +128,16 @@ On a board, **View → WIP limits** sets a maximum per column, e.g. “In progre
 - The column header then shows `2/3`.
 - When it holds more, the column is marked.
 - With **lock**, the column takes no further records – wherever they come from.
+
+## SLA {since=0.15.1}
+
+**… → SLA (deadlines)** gives new records deadlines for the **first response** and the **resolution**, in **working time** (working days, hours, time zone, holidays).
+
+- **Targets**: one for all or per value of a select (e.g. priority).
+- **First response**: the first status change or a comment by a member who didn't create the record. **Resolution**: the record is [done](#when-is-a-record-done).
+- **Pause**: in chosen statuses such as “Waiting for customer” the clock stops.
+- **Traffic light**: the “SLA” property shows the time left – green on track, amber at risk, red missed, grey paused, ✓ met – and is filterable, e.g. for dashboard tiles.
+- **At risk** (adjustable) and **missed** notify the record's people and the owners and trigger automations and [workflows](/workflow-nodes).
 
 ## Sprints
 
@@ -148,7 +158,7 @@ A property of the type **Time tracking** adds up the time worked on a record. Op
 - **In the view**: **Configure view → Show time tracking button** (table, list, board, gallery; off by default) puts ▶️ on every record to start your timer; the running one shows ⏹️ and the time. {since=0.14.0}
 - **Add time**: a duration as `45m`, `1h 30m` or `1.5h`, with a date and a note.
 - **Correcting**: you delete your own entries; owners can correct everyone's.
-- **… → Time report**: the time report of this database, switchable to the whole workspace (see [Time reports and billing](#time-reports-and-billing)). The report across all databases is also under **Settings → Time**, with labelled filters.
+- **… → Time report**: the time report of this database, switchable to the whole workspace (see [Time reports and billing](#time-reports-and-billing)). The report across all databases is also under **Settings → Time**.
 
 Wrong record? **Undo** in the brief **Timer started: …** notice (or ⌘Z / Ctrl+Z) stops the timer, deletes its entry and resumes the one it had stopped. {since=0.14.2}
 
@@ -157,23 +167,21 @@ Wrong record? **Undo** in the brief **Timer started: …** notice (or ⌘Z / Ctr
 The time report sums up the time entries of a database or of the whole workspace.
 
 - **Period**: This week (from Monday), This month, Last month or a custom period with start and end date (at most three years). The server's time zone applies.
-- **Filters**: person, database (in the workspace), project, billing status and billable yes/no. **Project** is the record a record's first relation points to (not the parent of subtasks), such as a task's project. Records without a relation are listed under **No project**.
+- **Filters**: person, database (in the workspace), project, billing status and billable yes/no. **Project** is the record a record's first relation points to (not the parent of subtasks). Records without a relation are listed under **No project**.
 - **Group** by person, project, record, database, day or week. The totals come first (total, open, billed, not billable and – with hourly rates – the amount), then a bar chart and a table per group. Clicking a bar filters by it.
 - **Time entries**: the single entries with date, person, record, project, note, duration and billing status (the first 1000; the export contains all).
-- **Export**: **CSV** (commas, decimal points) for spreadsheets and scripts, **CSV for Excel** with semicolons, decimal commas and a BOM, which a German Excel opens with a double click. Cells a spreadsheet would run as a formula start with an apostrophe.
-- **Print** outputs totals, chart and table (also save as PDF); expanded time entries come along.
+- **Export**: **CSV** (commas, decimal points), **CSV for Excel** with semicolons, decimal commas and a BOM for a German Excel. Cells a spreadsheet would run as a formula start with an apostrophe.
+- **Print** outputs totals, chart and table (also as PDF); expanded time entries come along.
 
 **Who sees what**: everyone sees their own time entries and the entries of others on records they may read. If the [property's visibility](/properties-and-formulas#property-visibility) hides the time property from someone, they only see their own time there. Own time on a record made private since shows as “Record without access”.
 
 **Billing status**: every time entry is **open**, **billed** or **not billable**. Whoever may edit the record and the time property changes the status – one by one in the list of time entries, or with **Mark as billed** for all open entries of the current selection. Not billable entries and running timers stay as they are. Every change is in the activity log (`time.billing`).
 
-**Hourly rates** (optional): workspace owners set a rate per person and/or per project under **Hourly rates**, plus the currency (e.g. EUR, CHF). A project's rate wins over the person's. Members with edit rights in the workspace see amounts; readers and guests see hours only.
-
-> Through the API: `GET /api/time-reports` with `page` or `workspace` and the same filters (`format=csv` or `format=excel` for the files), `POST /api/time-reports` with `{ "action": "billing", "status": "billed", "filter": { … } }`.
+**Hourly rates** (optional): workspace owners set a rate per person and/or per project under **Hourly rates**, plus the currency (e.g. EUR, CHF). A project's rate wins over the person's. Members with edit rights see amounts; readers and guests hours only.
 
 ## Records from all databases
 
-**My tasks** shows the records of every database of the workspace that has a status or a done checkbox in one list, together with the tasks from documents ([My tasks](/tasks-in-documents#tasks-with-assignee-and-date)). {since=0.9.8} By default these are the open ones assigned to you – through any person property.
+**My tasks** lists the records of every database with a status or done checkbox, together with the tasks from documents ([My tasks](/tasks-in-documents#tasks-with-assignee-and-date)). {since=0.9.8} By default these are the open ones assigned to you – through any person property.
 
 - You can filter by due date and person; **Source: Databases** shows only records, and under **Databases only:** you pick databases and search text. {since=0.9.8}
 - Which date counts as the due date is set per database – see [When is a record due?](#when-is-a-record-due)

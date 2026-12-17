@@ -150,6 +150,21 @@ export function notificationLine(
         detail: ((when) => (p.field && when ? `${p.field}: ${when}` : when || undefined))(date && p.value && p.zone ? date(p.value, p.zone, p.clock || undefined) : p.date),
         plain: false,
       };
+    // SLA tracking (#1264, lib/sla-server.ts): the record, the target and
+    // the database.
+    case "sla_risk":
+    case "sla_missed": {
+      const target = p.target === "response" ? t("Erste Antwort", "First response") : t("Lösung", "Resolution");
+      return {
+        category,
+        subtype,
+        title: subtype === "sla_risk" ? t(`SLA gefährdet: ${p.record || untitled}`, `SLA at risk: ${p.record || untitled}`) : t(`SLA verpasst: ${p.record || untitled}`, `SLA missed: ${p.record || untitled}`),
+        place: p.page || undefined,
+        detail: target,
+        severity: subtype === "sla_missed" ? "warn" : undefined,
+        plain: false,
+      };
+    }
     // "Erinnern …" (#810, lib/page-reminders.ts): the page, and the note.
     case "page_reminder":
       return { category, subtype, title: t(`Erinnerung: ${p.page || untitled}`, `Reminder: ${p.page || untitled}`), detail: p.note || undefined, plain: false };
@@ -203,6 +218,8 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
     case "task_due":
       return t("Zur Aufgabe", "Open task");
     case "date_reminder":
+    case "sla_risk":
+    case "sla_missed":
       return t("Zum Eintrag", "Open record");
     case "page_reminder":
       return t("Öffnen", "Open");

@@ -150,7 +150,7 @@ export const commandActionNames = [
   "row.create", "row.update", "row.delete", "row.move", "row.schedule", "row.access", "row.appearance",
   "row.recurrence", "row.repeat", "row.detachOccurrence", "row.document.sync", "row.document.rescue", "row.snapshot", "row.snapshot.restore",
   "row.template.save", "row.template.default", "row.template.delete", "row.template.apply", "row.trash.restore", "row.trash.purge",
-  "rows.import", "rows.import.match", "rows.bulk", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
+  "rows.import", "rows.import.match", "rows.import.relations", "rows.bulk", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
   "citation.import", "citation.remove", "whiteboard.sync", "whiteboard.toRecords", "dashboard.save",
   "notebook.paper", "notebook.sheet.add", "notebook.sheet.duplicate", "notebook.sheet.delete", "notebook.sheet.move", "notebook.sheet.paper", "notebook.import", "notebook.attach", "notebook.detach",
   "notebook.pictures", "notebook.stickers", "notebook.sticker.save", "notebook.sticker.rename", "notebook.sticker.delete", "notebook.sticker.insert", "notebook.templates", "notebook.template.update", "notebook.template.delete",
@@ -212,6 +212,14 @@ const cells = z
   .describe(
     "Property values by property ID (the first property is the title). Text properties other than the title hold inline Markdown (#126): **bold**, _italic_ (or *italic*), ~~strike~~, `code`, [label](https://…) links (http, https and mailto only) and \\n for a line break – no headings, lists or other blocks. A backslash keeps * _ ~ ` [ ] \\ literal, so plain text is sent escaped. Records are read the same way; the title is plain text.",
   );
+// What the values of a relation column found (#1268, lib/import-relations.ts).
+const relationMatchAnswer = z.object({
+  matched: z.number().int(),
+  missing: z.number().int(),
+  ambiguous: z.number().int(),
+  missingValues: z.array(z.string()),
+  ambiguousValues: z.array(z.string()),
+});
 // One's own chat status (lib/chat-presence.ts ownStatus).
 const chatOwnStatus = z.object({
   emoji: z.string().nullable(),
@@ -1458,9 +1466,9 @@ export const commandActions: ActionDoc[] = [
   },
   {
     action: "database.settings",
-    summary: "Change the settings of a database (done rule, due date, workflow, automations, sprints, compact header, locked comments)",
+    summary: "Change the settings of a database (done rule, due date, workflow, automations, sprints, SLA, compact header, locked comments)",
     description:
-      "Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them.",
+      "Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them. `sla` (since 0.15.1, #1264): SLA tracking – `enabled`, the working `hours` (`days` 1–7 = Monday–Sunday, `from`/`to` as HH:MM, `to` may be \"24:00\", `timeZone`), `holidays` (YYYY-MM-DD, no working time), the targets in minutes of working time – `response` (first response) and `resolution`, by default and per value of the select property `field` in `rules` (`{ value, response, resolution }`, `null`: no target) –, `status` (a select property; its first change away from the record's first status, or a comment by a member other than the record's creator, is the first response; default the done rule's select), `pause` (its values that stop the clock) and `warn` (`{ unit: \"percent\" | \"minutes\", value }`: at risk this long before a deadline). Switched on, the database gets a property of the type `sla` whose cells hold each record's state (`ok`, `risk`, `missed`, `paused`, `met`; filterable); records created before (`since`, set by the server) have none. Automations take the trigger `{ type: \"sla\", level: \"risk\" | \"missed\", target: \"any\" | \"response\" | \"resolution\" }`. The state of one record: GET /api/pages/{pageId}/rows/{rowId}/sla; records in `GET /api/pages/{pageId}` carry it as `sla`.",
     input: z.object({
       action: z.literal("database.settings"),
       pageId: uuid,
@@ -1475,6 +1483,7 @@ export const commandActions: ActionDoc[] = [
         compactHeader: settingsSchema.shape.compactHeader.nullable(),
         lockComments: settingsSchema.shape.lockComments.nullable(),
         requesterRetentionDays: settingsSchema.shape.requesterRetentionDays.nullable(),
+        sla: settingsSchema.shape.sla.nullable(),
       }).partial(),
     }),
   },
@@ -2063,7 +2072,7 @@ export const commandActions: ActionDoc[] = [
     action: "row.create",
     summary: "Create a record in a database",
     description:
-      "Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change.",
+      "Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change – unless `match` names a key property. Importing from other tools (since 0.15.1, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it.",
     input: z.object({
       action: z.literal("row.create"),
       pageId: uuid.describe("Page ID of the database"),
@@ -2071,8 +2080,21 @@ export const commandActions: ActionDoc[] = [
       templateId: z.string().max(100).optional().describe("Record template to start from"),
       rowId: uuid.optional().describe("Own ID (idempotent: repeating the call is a no-op)"),
       timeZone: z.string().max(100).optional().describe("IANA time zone for the day of `now` defaults and template placeholders (default UTC)"),
+      match: z
+        .object({
+          fieldId: z.string().max(100).describe("The key property: text, number, date, select, URL, e-mail or phone (e.g. an \"External ID\" text property)"),
+          addMissing: z.boolean().optional().describe("Create the record when no record has the key (default true); false answers 404"),
+        })
+        .optional()
+        .describe("Since 0.15.1 (#1263): update the record with the same key instead of adding one"),
+      createdAt: z.string().max(40).optional().describe("Since 0.15.1 (#1263): the original creation time (ISO 8601), API tokens with write access only"),
+      ticketNumber: z.union([z.string().max(40), z.number().int()]).optional().describe("Since 0.15.1 (#1263): keep this ticket number (17 or PRJ-17) when no record has it"),
     }),
-    result: idResult,
+    result: z.object({
+      id: uuid,
+      status: z.enum(["created", "updated", "unchanged"]).optional().describe("With `match`"),
+      number: z.number().int().optional().describe("The kept `ticketNumber`"),
+    }),
   },
   {
     action: "row.update",
@@ -2215,6 +2237,12 @@ export const commandActions: ActionDoc[] = [
         .describe(
           "#1175 (since 0.14.4): update existing records by a key column instead of only adding. A row whose key (the value of `fieldId`, compared as text without formatting, white space trimmed, letter case counting) matches exactly one record you may change updates that record: the cells the row has are written (an empty value clears it), properties without a cell keep their value. Rows without a match are added (unless `addMissing: false`). Skipped and counted in `skipped`: rows without a key (`noKey`), keys the call has more than once (`duplicateInFile`), keys several records have (`duplicateInDatabase`), records you may only read (`readOnly`) and, with `addMissing: false`, rows without a match (`notAdded`). Records hidden from you are not matched. `contents` and `documents` go only with added records; not with `ticketFloor` (400). The answer adds `updated` (records changed) and `unchanged` (matched, values already so). Changed records run their rules and workflows like an edit. Preview with `rows.import.match`.",
         ),
+      relationMatch: z
+        .record(z.string().max(100), z.string().max(100))
+        .optional()
+        .describe(
+          "#1268 (since 0.15.1): link relations by another property of their database instead of by record id. Maps a relation property's id to the id of a property of the database it points to (text, number, select, URL, e-mail, phone or ticket number; one you may read). The rows' cells of that relation property then hold values of that property: a text (split at commas, as a CSV cell; a value with a comma that a record has stays whole) or a list of texts. Compared as the key of `match` (text without formatting, white space trimmed, letter case counting; a ticket number as `PRJ-17` or `17`), except e-mail addresses: letter case and a leading `mailto:` do not count. Each value that exactly one record you may read has links that record; values that no record or several records have leave their link out and are counted in `relations`. Never creates records in the other database. At most 50 relation properties. Preview with `rows.import.relations`.",
+        ),
       ticketFloor: z
         .number()
         .int()
@@ -2224,16 +2252,49 @@ export const commandActions: ActionDoc[] = [
         .describe(
           "#1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`).",
         ),
+      keepTicketNumbers: z
+        .boolean()
+        .optional()
+        .describe(
+          "Since 0.15.1 (#1263), instead of `ticketFloor` (400 with both), also with `match`: each added record keeps the number in its ticket number property's cell (17, 0042 or PRJ-17; the number counts under the database's prefix). A number a record already has (or an earlier row of the call) and an unreadable value add nothing for that row – `ticketTaken` and `ticketInvalid` in `results`; an empty cell gets the next number. The counter moves past the highest kept number. Updated records keep their numbers. 400 when the database has no ticket number.",
+        ),
+      createdAt: z
+        .array(z.string().max(40).nullable())
+        .max(5000)
+        .optional()
+        .describe(
+          "Since 0.15.1 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`).",
+        ),
+      report: z.boolean().optional().describe("Since 0.15.1 (#1263): answer `results`, what became of each row"),
     }),
     result: z.object({
       imported: z.number().int(),
       newOptions: z.array(z.object({ id: z.string(), name: z.string(), options: z.array(z.string()) })),
       newFields: z.array(z.string()).optional(),
+      relations: z
+        .record(z.string(), relationMatchAnswer)
+        .optional()
+        .describe("With `relationMatch`: per relation property, how many of its values linked a record (`matched`), found none (`missing`) or several (`ambiguous`), with the first 20 of those values"),
       updated: z.number().int().optional(),
       unchanged: z.number().int().optional(),
       skipped: z
         .object({ duplicateInFile: z.number().int(), duplicateInDatabase: z.number().int(), noKey: z.number().int(), readOnly: z.number().int(), notAdded: z.number().int() })
         .optional(),
+      results: z
+        .array(
+          z.object({
+            index: z.number().int(),
+            id: uuid.optional().describe("The record created or updated"),
+            status: z.enum(["created", "updated", "unchanged", "skipped", "error"]),
+            reason: z
+              .enum(["duplicateInFile", "duplicateInDatabase", "noKey", "readOnly", "notAdded", "ticketTaken", "ticketInvalid"])
+              .optional()
+              .describe("Why nothing changed for the row: `duplicateInDatabase` several records have the key, `duplicateInFile` the call has the key more than once, `noKey`, `readOnly`, `notAdded` (`addMissing: false`), `ticketTaken`, `ticketInvalid`"),
+            number: z.number().int().optional().describe("The ticket number kept"),
+          }),
+        )
+        .optional()
+        .describe("With `report: true`, by the rows' index. Keep such calls to a few hundred rows so the answer stays below 64 KB, which an `Idempotency-Key` replays."),
     }),
   },
   {
@@ -2256,10 +2317,24 @@ export const commandActions: ActionDoc[] = [
     }),
   },
   {
+    action: "rows.import.relations",
+    summary: "Preview the links of a relation column matched by another property",
+    description:
+      "#1268 (since 0.15.1): needs edit rights on the database and write access to the relation property; the database it points to must be one you may read. For the cells of a file's relation column (`values`, as `rows.import` with `relationMatch` reads them) and a property of the other database (`propertyId`), answers how many values exactly one record you may read has (`matched`), how many none (`missing`) and how many several (`ambiguous`), each value counted once, with the first 20 of the values not found and not clear. Changes nothing.",
+    input: z.object({
+      action: z.literal("rows.import.relations"),
+      pageId: uuid.describe("Page ID of the database"),
+      fieldId: z.string().max(100).describe("The relation property"),
+      propertyId: z.string().max(100).describe("The property of the related database to match by"),
+      values: z.array(z.union([z.string().max(10000), z.number(), z.array(z.string().max(1000)).max(500)])).max(100000),
+    }),
+    result: relationMatchAnswer,
+  },
+  {
     action: "comment.create",
     summary: "Comment on a page or record",
     description:
-      "Plain text in `body` (\"@Full Name\" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: \"/api/files/<id>\" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: \"external_reply\"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: \"external_answer\"` (no author).",
+      "Plain text in `body` (\"@Full Name\" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: \"/api/files/<id>\" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: \"external_reply\"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: \"external_answer\"` (no author). Since 0.15.1 (#1263) API tokens with write access import a comment's history (403 for others): `createdAt`, its original time (ISO 8601, not in the future and not before 1970), and `authorName`, the original author's name (1–100 characters), shown as \"Name (imported)\" (`importedAuthor`) – never as a member; the comment belongs to the token's person. An imported comment notifies nobody (also not people it mentions), sends no webhook, starts no workflow, is not synced to a linked issue and can't be an `external_reply` (400); the activity log notes it (`comment.import`).",
     input: z.object({
       action: z.literal("comment.create"),
       pageId: uuid,
@@ -2267,6 +2342,8 @@ export const commandActions: ActionDoc[] = [
       body: z.string().trim().max(5000),
       content: z.record(z.string(), z.unknown()).optional(),
       kind: z.enum(["internal", "external_reply"]).optional().describe("`external_reply`: send to the record's requester by e-mail (#1093)"),
+      createdAt: z.string().max(40).optional().describe("Since 0.15.1 (#1263): the comment's original time (ISO 8601), API tokens with write access only"),
+      authorName: z.string().max(100).optional().describe("Since 0.15.1 (#1263): the original author's name, shown as \"Name (imported)\""),
     }),
     result: z.object({ id: uuid, kind: z.literal("external_reply").optional() }),
   },
@@ -3283,6 +3360,7 @@ const schemas: Record<string, Json> = {
         properties: { from: { type: ["string", "null"] }, original: { type: "string" } },
         required: ["from"],
       },
+      importedAuthor: { type: "string", description: "Since 0.15.1 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as \"Name (imported)\"; `name` and `author_id` are the member who imported it" },
     },
     required: ["id", "page_id", "row_id", "name", "body", "resolved", "created_at"],
   },
@@ -3783,6 +3861,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/pages/{pageId}/rows/{rowId}/backlinks", method: "get", op: { id: "rowBacklinks", tag: "Records", summary: "Records relating to this one", params: [p("pageId", "Page ID of the database"), p("rowId", "Record ID")], ok: { schema: { type: "object", additionalProperties: true }, description: "Backlinks by database" }, errors: [401, 403, 404] } },
   { path: "/api/pages/{pageId}/rows/{rowId}/requester", method: "get", op: { id: "rowRequester", tag: "Records", summary: "Whether the record can reply to its requester by e-mail", description: "Since 0.14.3 (#1093). `enabled`: an inbound e-mail address into the database has replies on; `requesters` the addresses in its requester property (empty when you may not read it); `recipients` those a reply goes to (known addresses, or all with the inbound address's `repliesUnknown`); `mayReply` whether you may send `comment.create` with `kind: \"external_reply\"` (edit rights on the record and read access to the property); `mail` whether the instance has outgoing mail and an inbound domain; `field` the property's name.", params: [p("pageId", "Page ID of the database"), p("rowId", "Record ID")], ok: { schema: { type: "object", properties: { enabled: { type: "boolean" }, requesters: { type: "array", items: { type: "string" } }, recipients: { type: "array", items: { type: "string" } }, mayReply: { type: "boolean" }, mail: { type: "boolean" }, field: { type: ["string", "null"] } }, required: ["enabled", "requesters", "recipients", "mayReply", "mail"] }, description: "The reply status" }, errors: [400, 401, 403, 404] } },
   { path: "/api/pages/{pageId}/rows/{rowId}/activity", method: "get", op: { id: "rowActivity", tag: "Records", summary: "Who changed what in a record, and when", description: "Since 0.14.3. The record's activity, newest first: changed properties (`field`, `from` → `to` as readable values – option names with their colours, people's names, record titles, dates as stored, long texts shortened), and when it was created, duplicated, moved, imported, deleted and restored. Edits of one property by one person within two minutes are one entry; `automation` names the rule or workflow that acted as its owner. Only properties you may read; kept as long as the database's versions. `next` is the `before` of the next page (null: no more).", params: [p("pageId", "Page ID of the database"), p("rowId", "Record ID"), q("before", "The `next` of the previous page"), q("limit", "Entries per page (1–200, default 50)", { type: "integer", minimum: 1, maximum: 200 })], ok: { schema: { type: "object", properties: { entries: { type: "array", items: { type: "object", additionalProperties: true, properties: { id: { type: "string" }, kind: { type: "string", enum: ["change", "created", "duplicated", "moved", "imported", "deleted", "restored", "tickets", "reply_sent", "reply_received"] }, at: { type: "string", format: "date-time" }, actor: { type: "object", additionalProperties: true }, automation: { type: "string" }, field: { type: "object", additionalProperties: true }, from: { type: "object", additionalProperties: true }, to: { type: "object", additionalProperties: true } }, required: ["id", "kind", "at", "actor"] } }, next: { type: ["string", "null"] } }, required: ["entries", "next"] }, description: "A page of the activity" }, errors: [400, 401, 403, 404] } },
+  { path: "/api/pages/{pageId}/rows/{rowId}/sla", method: "get", op: { id: "rowSla", tag: "Records", summary: "The SLA of a record", description: "Since 0.15.1 (#1264). For whoever may read the record and the database's SLA property. `enabled`: the database tracks SLA; `tracked`: the record has a clock (records created before SLA was switched on have none). `state` (`ok`, `risk`, `missed`, `paused`, `met`; null without a target), `active` the target that counts now (`response` until the first response, then `resolution`), `left` its working time left in ms (negative: overdue by), `running` whether it counts down (not paused or finished), `due` the moment it runs out if nothing pauses it, the times the clock `startedAt`, was answered (`respondedAt`), resolved (`resolvedAt`) and is paused since (`pausedSince`), and per target (`targets.response`, `targets.resolution`) the `target` and `left` in ms and whether it is `done`, `met`, `missed` or at `risk`.", params: [p("pageId", "Page ID of the database"), p("rowId", "Record ID")], ok: { schema: { type: "object", properties: { enabled: { type: "boolean" }, tracked: { type: "boolean" }, state: { type: ["string", "null"], enum: ["ok", "risk", "missed", "paused", "met", null] }, active: { type: ["string", "null"], enum: ["response", "resolution", null] }, left: { type: ["number", "null"] }, running: { type: "boolean" }, due: { type: ["string", "null"], format: "date-time" }, startedAt: { type: ["string", "null"], format: "date-time" }, respondedAt: { type: ["string", "null"], format: "date-time" }, resolvedAt: { type: ["string", "null"], format: "date-time" }, pausedSince: { type: ["string", "null"], format: "date-time" }, targets: { type: "object", additionalProperties: true } }, required: ["enabled"] }, description: "The record's SLA" }, errors: [401, 403, 404] } },
   { path: "/api/pages/{pageId}/rows/{rowId}/unlinked", method: "get", op: { id: "rowUnlinkedMentions", tag: "Records", summary: "Texts naming this record without a link", params: [p("pageId", "Page ID of the database"), p("rowId", "Record ID")], ok: { schema: { type: "object", properties: { mentions: { type: "array", items: { type: "object", additionalProperties: true } } }, required: ["mentions"] }, description: "Mentions" }, errors: [401, 403, 404] } },
   { path: "/api/pages/{pageId}/rows/{rowId}/snapshots/{snapshotId}/changes", method: "get", op: { id: "rowSnapshotChanges", tag: "Records", summary: "What a version of a record changed", params: [p("pageId", "Page ID of the database"), p("rowId", "Record ID"), p("snapshotId", "Version ID"), q("against", "Compare with this version instead", { type: "string", format: "uuid" })], ok: { schema: { type: "object", additionalProperties: true }, description: "The differences" }, errors: [401, 403, 404] } },
   { path: "/api/threads/pages", method: "get", op: { id: "commentPageMentions", tag: "Records", summary: "Pages and records to mention in a comment", description: `For "@" in comments: up to 8 pages and records of the comment's workspace the caller may read that match \`q\` (with an empty \`q\`: recently visited ones). ${noStore}`, params: [q("page", "Page ID of the comment", { type: "string", format: "uuid" }, true), q("row", "Record ID of the comment", { type: "string", format: "uuid" }), q("q", "Search text", { type: "string", maxLength: 100 })], ok: { schema: { type: "array", items: { type: "object", properties: { pageId: { type: "string", format: "uuid" }, rowId: { type: "string", format: "uuid" }, title: { type: "string" }, icon: { type: "string" }, kind: { type: "string" }, pageTitle: { type: "string" } } } }, description: "Pages and records" }, errors: [400, 401, 403, 404] } },

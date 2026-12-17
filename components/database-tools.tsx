@@ -2,7 +2,7 @@
 import { safeCollisionPadding } from "./safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple } from "@phosphor-icons/react";
+import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, TrafficSignal } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "./calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "./issue-sync-database";
@@ -14,7 +14,7 @@ import { mentionColorCandidates, mentionColorField } from "@/lib/mention-colors"
 import { commentsLockedBy } from "@/lib/comment-lock";
 import type { Database, Page, User } from "@/lib/types";
 
-export type ToolPanel = "automations" | "workflow" | "time" | "git";
+export type ToolPanel = "automations" | "workflow" | "sla" | "time" | "git";
 
 // The dialogs load with the first one opened (components/database-tool-panels.tsx);
 // a dialog opens once its code is there, so its focus lands as before.
@@ -177,6 +177,8 @@ export function DatabaseTools({
             <Dropdown.Separator className="dropdown-separator" />
             {item(<Lightning />, t("Automationen", "Automations"), () => setPanel("automations"), rules ? String(rules) : undefined)}
             {item(<FlowArrow />, t("Statusregeln und Erledigt", "Status rules and done"), () => setPanel("workflow"), settings.workflow ? "✓" : undefined)}
+            {/* SLA tracking (#1264): deadlines in working time, a traffic light per record. */}
+            {(editable || settings.sla?.enabled) && item(<TrafficSignal />, t("SLA (Fristen)", "SLA (deadlines)"), () => setPanel("sla"), settings.sla?.enabled ? "✓" : undefined)}
             {moduleShown("timetracking") && database.fields.some((f) => f.type === "time") && item(<Timer />, t("Zeiten auswerten", "Time report"), () => setPanel("time"))}
             {editable && item(<GitBranch />, t("Git-Anbindung", "Git connection"), () => setPanel("git"), settings.git ? "✓" : undefined)}
             <IssueSyncMenuItem pageId={page.id} />

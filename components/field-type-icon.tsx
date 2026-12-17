@@ -5,7 +5,7 @@
 // and the start page's widget (#1121, PropertyChipIcon).
 import {
   ArrowUpRight, At, Bell, CalendarBlank, CaretCircleDown, ChartPieSlice, CheckSquare, Circle, Clock, Function as FunctionIcon, Hash,
-  LinkSimple, ListBullets, ListChecks, MagnifyingGlass, Paperclip, PersonSimpleRun, Phone, Quotes, Repeat, Sparkle, TextT, Ticket, Timer, User,
+  LinkSimple, ListBullets, ListChecks, MagnifyingGlass, Paperclip, PersonSimpleRun, Phone, Quotes, Repeat, Sparkle, TextT, Ticket, Timer, TrafficSignal, User,
   UserCircle, type Icon,
 } from "@phosphor-icons/react";
 import type { Field, FieldType } from "@/lib/types";
@@ -35,6 +35,7 @@ export const FIELD_TYPE_ICONS: Record<FieldType, Icon> = {
   time: Timer,
   sprint: PersonSimpleRun,
   aliases: Quotes,
+  sla: TrafficSignal,
 };
 // A type without an icon of its own (none today): a neutral one – the plain
 // circle the shell already carries (CircleDashed would add its paths to

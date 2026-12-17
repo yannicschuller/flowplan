@@ -315,13 +315,18 @@ export async function setTaskProperties(user: Identity, input: unknown) {
     await run("DELETE FROM my_task_properties WHERE user_id=? AND database_id=?", user.id, page.id);
     return { databaseId: page.id, fields: null };
   }
-  const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id);
+  const raw = await one<{ fields: string; views: string | null }>("SELECT fields,views FROM databases WHERE page_id=?", page.id);
   const fields = JSON.parse(raw?.fields || "[]") as Field[];
+  let views: View[] = [];
+  try {
+    const parsed = JSON.parse(raw?.views || "[]");
+    if (Array.isArray(parsed)) views = parsed;
+  } catch {}
   const hidden = await hiddenFieldsFor(user, page, fields);
   // Only properties the person may read and My tasks can show (not the
   // status and due date it reads).
   const settings = await databaseSettings(page.id);
-  const choosable = choosableFields(fields, hidden, [doneRule(fields, settings)?.field.id, dueField(fields, settings)?.id]);
+  const choosable = choosableFields(fields, hidden, [doneRule(fields, settings)?.field.id, dueField(fields, settings, views)?.id]);
   const kept = [...new Set(b.fields)].filter((id) => choosable.some((f) => f.id === id)).slice(0, MY_TASK_PROPERTIES_MAX);
   await run(
     "INSERT INTO my_task_properties(user_id,database_id,fields,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id,database_id) DO UPDATE SET fields=excluded.fields,updated_at=excluded.updated_at",
