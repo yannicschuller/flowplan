@@ -26,7 +26,10 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   const wid = z.string().parse(boot.workspace.id);
   restore = await switchOn(page.request, wid, ["chat"]);
   await page.goto("/#home");
-  await page.evaluate(() => localStorage.removeItem("flowplan.sidebar-tab"));
+  await page.evaluate(() => {
+    localStorage.removeItem("flowplan.sidebar-tab");
+    localStorage.removeItem("flowplan.sidebar-tab-id");
+  });
   await page.reload();
 
   const sidebar = page.locator("aside.sidebar");

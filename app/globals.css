@@ -784,12 +784,12 @@ a.icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  /* Every tab the same width, each with its name. */
+  gap: 4px;
+  /* Every tab the same width, each with its name (also a long Japanese one). */
   flex: 1 1 0;
   min-width: 0;
   height: 28px;
-  padding: 0 9px;
+  padding: 0 4px;
   border: 0;
   border-radius: 6px;
   background: none;

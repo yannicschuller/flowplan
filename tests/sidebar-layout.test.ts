@@ -19,6 +19,7 @@ import {
   sidebarLayoutInput,
   sidebarLayoutOf,
   sidebarLayoutSchema,
+  stackedSidebarTabs,
   visibleSidebarTabs,
   withLegacyTabOrder,
   type SidebarLayout,
@@ -26,10 +27,13 @@ import {
 } from "../modules/shared/sidebar-layout";
 import { sidebarTabLayoutOf } from "../modules/chat/sidebar-tabs";
 import {
+  STALE_ATTEMPTS,
   createSidebarLayoutStore,
   storeSidebarTabId,
   storedSidebarTabId,
 } from "../modules/app-shell/ui/sidebar/sidebar-layout-client";
+import { shortcutAvailability } from "../modules/app-shell/ui/sidebar/shortcut-availability";
+import { hasStatus } from "./helpers/rejection";
 
 const ids = (layout: SidebarLayout) => layout.tabs.map((tab) => tab.id);
 const withTabs = (
@@ -267,7 +271,7 @@ test("unknown kinds and fields pass through, both strictly and leniently", () =>
   const moved = moveSidebarLayoutTab(
     withMeetings,
     "meetings",
-    ["home", "meetings"],
+    { calendar: true },
     -1,
   );
   assert.deepEqual(ids(moved), ["meetings", "home", "future"]);
@@ -392,13 +396,15 @@ test("which tabs show: Meetings with calendar, a custom-only layout as it is, el
     visibleSidebarTabs(meetingsOnly, { calendar: false }).map((tab) => tab.id),
     ["home"],
   );
-  // The remembered tab: the older names map, an unknown or hidden one falls back to the first shown.
-  assert.equal(resolveSidebarTabId("pages", ["home", "meetings"]), "home");
+  // The remembered tab: by its exact id – a custom tab called "pages" or
+  // "calendar" is that tab, not Home or Meetings; an unknown or hidden one
+  // falls back to the first shown.
+  assert.equal(resolveSidebarTabId("pages", ["home", "pages"]), "pages");
   assert.equal(
-    resolveSidebarTabId("calendar", ["home", "meetings"]),
-    "meetings",
+    resolveSidebarTabId("calendar", ["home", "meetings", "calendar"]),
+    "calendar",
   );
-  assert.equal(resolveSidebarTabId("calendar", ["home"]), "home");
+  assert.equal(resolveSidebarTabId("meetings", ["home"]), "home");
   assert.equal(resolveSidebarTabId("b", ["a", "b"]), "b");
   assert.equal(
     resolveSidebarTabId(null, ["a", "b"]),
@@ -413,7 +419,7 @@ test("moving a tab: by a step among the shown ones, or onto another", () => {
     ...defaultSidebarLayout().tabs,
     customTab("c"),
   ]);
-  const shown = ["home", "meetings", "c"];
+  const shown = { calendar: true };
   assert.deepEqual(ids(moveSidebarLayoutTab(layout, "home", shown, 1)), [
     "meetings",
     "home",
@@ -431,12 +437,43 @@ test("moving a tab: by a step among the shown ones, or onto another", () => {
   assert.equal(moveSidebarLayoutTab(layout, "nope", shown, 1), layout);
   // A hidden tab keeps its place between the shown ones.
   assert.deepEqual(
-    ids(moveSidebarLayoutTab(layout, "home", ["home", "c"], 1)),
+    ids(moveSidebarLayoutTab(layout, "home", { calendar: false }, 1)),
     ["meetings", "c", "home"],
   );
 });
 
-test("the device remembers the tab by its id; Home is no entry", () => {
+test("a move made again on a newer layout takes the neighbour shown there", () => {
+  const start = withTabs(defaultSidebarLayout(), [
+    ...defaultSidebarLayout().tabs,
+    customTab("x"),
+  ]);
+  const op = moveTabOp("home", { calendar: true }, 1);
+  assert.deepEqual(ids(op.apply(start)), ["meetings", "home", "x"]);
+  // Another device removed Meetings before the move was sent.
+  const without = withTabs(start, [start.tabs[0], start.tabs[2]]);
+  assert.deepEqual(ids(op.apply(without)), ["x", "home"]);
+  // A drop onto a tab keeps its target.
+  assert.deepEqual(
+    ids(moveTabOp("x", { calendar: true }, { to: "home" }).apply(start)),
+    ["x", "home", "meetings"],
+  );
+});
+
+test("a replayed move right (409 after Meetings was removed elsewhere) is sent", async () => {
+  const start = withTabs(defaultSidebarLayout(), [
+    ...defaultSidebarLayout().tabs,
+    customTab("x"),
+  ]);
+  const store = createSidebarLayoutStore({ wait: async () => {} });
+  store.fromServer(start);
+  const s = server(withTabs(start, [start.tabs[0], start.tabs[2]]));
+  await store.edit(moveTabOp("home", { calendar: true }, 1), s.transport);
+  assert.equal(s.state.saves, 2, "refused once, then sent again");
+  assert.deepEqual(ids(s.state.layout), ["x", "home"]);
+  assert.equal(store.pendingCount(), 0);
+});
+
+test("the device remembers the tab by its id, Home too; the older value is turned into an id once", () => {
   const stored = new Map<string, string>();
   const storage = {
     getItem: (k: string) => stored.get(k) ?? null,
@@ -450,13 +487,31 @@ test("the device remembers the tab by its id; Home is no entry", () => {
   storeSidebarTabId("meetings", storage);
   assert.equal(storedSidebarTabId(storage), "meetings");
   storeSidebarTabId("home", storage);
+  assert.equal(storedSidebarTabId(storage), "home", "an explicit Home is kept");
+  // Never chosen: nothing stored.
+  stored.clear();
   assert.equal(storedSidebarTabId(storage), null);
+  // Stored by a version before the layout: mapped once and moved to the new key.
+  stored.set("flowplan.sidebar-tab", "calendar");
+  assert.equal(storedSidebarTabId(storage), "meetings");
+  assert.equal(stored.get("flowplan.sidebar-tab"), undefined);
+  assert.equal(stored.get("flowplan.sidebar-tab-id"), "meetings");
+  stored.clear();
+  stored.set("flowplan.sidebar-tab", "pages");
+  assert.equal(storedSidebarTabId(storage), "home");
+  // From then on ids are exact: a custom tab with the id "pages" stays chosen.
+  storeSidebarTabId("pages", storage);
+  assert.equal(storedSidebarTabId(storage), "pages");
+  assert.equal(
+    resolveSidebarTabId(storedSidebarTabId(storage), ["home", "pages"]),
+    "pages",
+  );
 });
 
 // A server for the store: refuses a write made on another layout (409), or
 // fails once when told to.
 function server(start: SidebarLayout) {
-  const state = { layout: start, fail: 0, saves: 0 };
+  const state = { layout: start, fail: 0, saves: 0, conflicts: 0 };
   return {
     state,
     transport: {
@@ -465,6 +520,14 @@ function server(start: SidebarLayout) {
         if (state.fail > 0) {
           state.fail--;
           throw Object.assign(new Error("Server error"), { status: 500 });
+        }
+        // Another device changes the layout just before this write lands.
+        if (state.conflicts > 0) {
+          state.conflicts--;
+          state.layout = withTabs(state.layout, [
+            ...state.layout.tabs,
+            customTab(`d${state.conflicts}`),
+          ]);
         }
         if (!sameSidebarLayout(base, state.layout))
           throw Object.assign(new Error("Changed meanwhile"), { status: 409 });
@@ -494,7 +557,7 @@ test("queued changes: the first refused as stale (409) – reloaded, both made a
   ]);
   const s = server(fresh);
   const first = store.edit(
-    moveTabOp("meetings", ["home", "meetings"], -1),
+    moveTabOp("meetings", { calendar: true }, -1),
     s.transport,
   );
   const second = store.edit(renameOp("home", "Mine"), s.transport);
@@ -522,7 +585,7 @@ test("queued changes: the first fails – only it is dropped, the second is save
   const s = server(defaultSidebarLayout());
   s.state.fail = 1;
   const first = store.edit(
-    moveTabOp("meetings", ["home", "meetings"], -1),
+    moveTabOp("meetings", { calendar: true }, -1),
     s.transport,
   );
   const second = store.edit(renameOp("home", "Mine"), s.transport);
@@ -546,6 +609,111 @@ test("queued changes: the first fails – only it is dropped, the second is save
 test("a change that changes nothing is not sent", async () => {
   const store = createSidebarLayoutStore();
   const s = server(defaultSidebarLayout());
-  await store.edit(moveTabOp("home", ["home", "meetings"], -1), s.transport);
+  await store.edit(moveTabOp("home", { calendar: true }, -1), s.transport);
   assert.equal(s.state.saves, 0);
+});
+
+test("two 409s in a row: reloaded, waited and made again each time; the queued edit follows", async () => {
+  const waits: number[] = [];
+  const store = createSidebarLayoutStore({
+    wait: async (ms) => {
+      waits.push(ms);
+    },
+  });
+  store.fromServer(defaultSidebarLayout());
+  const s = server(defaultSidebarLayout());
+  s.state.conflicts = 2;
+  const first = store.edit(
+    moveTabOp("meetings", { calendar: true }, -1),
+    s.transport,
+  );
+  const second = store.edit(renameOp("home", "Mine"), s.transport);
+  await Promise.all([first, second]);
+  assert.deepEqual(waits, [100, 200], "a longer wait after each refusal");
+  assert.equal(s.state.saves, 4, "3 tries of the move, 1 rename");
+  assert.deepEqual(ids(s.state.layout), ["meetings", "home", "d1", "d0"]);
+  assert.equal(s.state.layout.tabs[1].name, "Mine");
+  assert.equal(store.pendingCount(), 0);
+  assert.ok(sameSidebarLayout(store.layout(), s.state.layout));
+});
+
+test("refused as stale every time: the edit fails with the 409, the change stays shown and is sent with the next edit", async () => {
+  const store = createSidebarLayoutStore({ wait: async () => {} });
+  store.fromServer(defaultSidebarLayout());
+  const s = server(defaultSidebarLayout());
+  s.state.conflicts = STALE_ATTEMPTS;
+  await assert.rejects(
+    store.edit(moveTabOp("meetings", { calendar: true }, -1), s.transport),
+    (e: Error) => hasStatus(e, 409),
+  );
+  assert.equal(s.state.saves, STALE_ATTEMPTS);
+  assert.equal(store.stalledCount(), 1);
+  assert.deepEqual(
+    ids(store.layout()).slice(0, 2),
+    ["meetings", "home"],
+    "still shown",
+  );
+  assert.deepEqual(ids(s.state.layout).slice(0, 2), ["home", "meetings"]);
+  await store.edit(renameOp("home", "Mine"), s.transport);
+  assert.deepEqual(ids(s.state.layout).slice(0, 2), ["meetings", "home"]);
+  assert.equal(s.state.layout.tabs[1].name, "Mine");
+  assert.equal(store.pendingCount(), 0);
+});
+
+test("shortcut availability: Study needs flashcards, Ask the AI, New page the right to create", () => {
+  const gates = {
+    screen: "home",
+    canAsk: true,
+    canCreate: true,
+    meetings: false,
+    library: false,
+    flashcards: true,
+    placeShown: () => true,
+  };
+  const all = shortcutAvailability(gates);
+  assert.equal(all.study, true);
+  assert.equal(all.ask, true);
+  assert.equal(all.newPage, true);
+  assert.equal(all.meetings, false);
+  assert.equal(
+    shortcutAvailability({ ...gates, flashcards: false }).study,
+    false,
+  );
+  assert.equal(
+    shortcutAvailability({ ...gates, flashcards: false, screen: "study" })
+      .study,
+    true,
+    "while open it stays",
+  );
+  assert.equal(shortcutAvailability({ ...gates, canAsk: false }).ask, false);
+  assert.equal(
+    shortcutAvailability({ ...gates, canCreate: false }).newPage,
+    false,
+  );
+  assert.equal(
+    shortcutAvailability({ ...gates, placeShown: () => false }).tasks,
+    false,
+  );
+  assert.equal(
+    shortcutAvailability({ ...gates, placeShown: () => false, screen: "tasks" })
+      .tasks,
+    true,
+  );
+});
+
+test("stacked sidebar: Meetings beside others is left out, alone it shows", () => {
+  const layout = defaultSidebarLayout();
+  assert.deepEqual(
+    stackedSidebarTabs(visibleSidebarTabs(layout, { calendar: true })).map(
+      (tab) => tab.id,
+    ),
+    ["home"],
+  );
+  const meetingsOnly = withTabs(layout, [layout.tabs[1]]);
+  assert.deepEqual(
+    stackedSidebarTabs(
+      visibleSidebarTabs(meetingsOnly, { calendar: true }),
+    ).map((tab) => tab.id),
+    ["meetings"],
+  );
 });

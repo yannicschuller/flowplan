@@ -6,7 +6,7 @@
 // contents follow one another in one list.
 import type { ReactNode } from "react";
 import { CollectionsNav } from "@/modules/search/ui/collections-nav";
-import type { SidebarLayoutTab, SidebarSection } from "@/modules/shared/sidebar-layout";
+import { stackedSidebarTabs, type SidebarLayoutTab, type SidebarSection } from "@/modules/shared/sidebar-layout";
 import { ChatNav, SidebarCalendar } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { sidebarPanelId, sidebarTabId } from "../sidebar-tabs";
@@ -148,11 +148,9 @@ export function SidebarTabPanels({ shell }: { shell: ShellModel }) {
   if (!tabsActive)
     return (
       <>
-        {visibleTabs
-          .filter((tab) => tab.kind !== "meetings")
-          .map((tab) => (
-            <TabContent key={tab.id} shell={shell} tab={tab} spaces={tab.id === spacesTab} />
-          ))}
+        {stackedSidebarTabs(visibleTabs).map((tab) => (
+          <TabContent key={tab.id} shell={shell} tab={tab} spaces={tab.id === spacesTab} />
+        ))}
       </>
     );
   return (

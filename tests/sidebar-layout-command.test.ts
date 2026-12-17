@@ -70,7 +70,7 @@ test("profile.sidebarLayout: default, stale base, invalid writes, reset", async 
   const meetingsFirst = moveSidebarLayoutTab(
     start,
     "meetings",
-    ["home", "meetings"],
+    { calendar: true },
     -1,
   );
   const answer = await command(anna, {
@@ -189,11 +189,75 @@ test("profile.sidebarLayout: default, stale base, invalid writes, reset", async 
   });
   assert.deepEqual((await bootstrap(anna, wid)).sidebarLayout, newer);
 
+  // An unknown row (a later version's) beside known ones: a client that
+  // swaps two known rows keeps it in its place, with its fields.
+  const unknownRow = { id: "u1", kind: "widget", size: 3 };
+  const withUnknownRow = layoutOf({
+    ...newer,
+    tabs: newer.tabs.map((tab) =>
+      tab.id === "home"
+        ? {
+            ...tab,
+            shortcuts: [
+              tab.shortcuts[0],
+              unknownRow,
+              ...tab.shortcuts.slice(1),
+            ],
+          }
+        : tab,
+    ),
+  });
+  await command(anna, {
+    action: "profile.sidebarLayout",
+    sidebarLayout: withUnknownRow,
+    base: newer,
+  });
+  const read = layoutOf(
+    z
+      .object({ sidebarLayout: z.custom<JsonValue>() })
+      .parse(await command(anna, { action: "profile.sidebarLayoutState" }))
+      .sidebarLayout,
+  );
+  const reordered = {
+    ...read,
+    tabs: read.tabs.map((tab) => {
+      if (tab.id !== "home") return tab;
+      const rows = [...tab.shortcuts];
+      const meetings = rows.findIndex((row) => row.id === "sc-meetings");
+      const inbox = rows.findIndex((row) => row.id === "sc-inbox");
+      [rows[meetings], rows[inbox]] = [rows[inbox], rows[meetings]];
+      return { ...tab, shortcuts: rows };
+    }),
+  };
+  await command(anna, {
+    action: "profile.sidebarLayout",
+    sidebarLayout: reordered,
+    base: read,
+  });
+  const home = (await bootstrap(anna, wid)).sidebarLayout?.tabs.find(
+    (tab) => tab.id === "home",
+  );
+  assert.deepEqual(
+    home?.shortcuts.slice(0, 4).map((row) => row.id),
+    ["sc-home", "u1", "sc-inbox", "sc-meetings"],
+  );
+  assert.deepEqual(home?.shortcuts[1], unknownRow);
+
+  // Without a base (a write or the reset): refused (400), nothing written –
+  // a client with a stale copy cannot overwrite another device's change.
+  const kept = (await stored(anna.id))?.sidebar_layout;
+  for (const sidebarLayout of [start, null])
+    await assert.rejects(
+      () => command(anna, { action: "profile.sidebarLayout", sidebarLayout }),
+      statusOrZod(400),
+    );
+  assert.equal((await stored(anna.id))?.sidebar_layout, kept);
+
   // Reset (null) and a layout equal to the default: stored as NULL, kept as "set".
   await command(anna, {
     action: "profile.sidebarLayout",
     sidebarLayout: null,
-    base: newer,
+    base: reordered,
   });
   assert.deepEqual(await stored(anna.id), {
     sidebar_layout: null,
@@ -204,6 +268,7 @@ test("profile.sidebarLayout: default, stale base, invalid writes, reset", async 
   await command(anna, {
     action: "profile.sidebarLayout",
     sidebarLayout: meetingsFirst,
+    base: start,
   });
   await command(anna, {
     action: "profile.sidebarLayout",

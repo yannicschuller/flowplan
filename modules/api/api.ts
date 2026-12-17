@@ -1292,7 +1292,7 @@ async function runCommand(
       // strictly (400), refused when `base` is not the layout in effect
       // (409); null resets.
       case "profile.sidebarLayout":
-        result = await setUserSidebarLayout(user.id, sidebarLayoutInput.nullable().parse(b.sidebarLayout), b.base === undefined ? undefined : sidebarLayoutInput.parse(b.base));
+        result = await setUserSidebarLayout(user.id, sidebarLayoutInput.nullable().parse(b.sidebarLayout), sidebarLayoutInput.parse(b.base));
         break;
       // The layout in effect: a client refused with 409 loads it to make its change again.
       case "profile.sidebarLayoutState":

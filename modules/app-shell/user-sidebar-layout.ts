@@ -64,13 +64,14 @@ export const sidebarLayoutStale = () =>
   );
 // `layout` (validated strictly by the caller; null: the default) replaces
 // the person's layout. `base`: the layout the change was made on, as the
-// client showed it – refused (409) when the layout in effect differs, so a
-// change made in another tab or on another device is never overwritten.
+// client showed it, required for every write and the reset too – refused
+// (409) when the layout in effect differs, so a change made in another tab
+// or on another device is never overwritten.
 // A layout equal to the default is stored as NULL.
-export async function setUserSidebarLayout(userId: string, layout: SidebarLayout | null, base?: SidebarLayout) {
+export async function setUserSidebarLayout(userId: string, layout: SidebarLayout | null, base: SidebarLayout) {
   await lockUser(userId);
   const now = await userSidebarLayoutState(userId);
-  if (base !== undefined && !sameSidebarLayout(base, now.layout)) throw new HttpError(409, sidebarLayoutStale());
+  if (!sameSidebarLayout(base, now.layout)) throw new HttpError(409, sidebarLayoutStale());
   const next = layout ?? defaultSidebarLayout();
   await writeLayout(userId, next);
   return { sidebarLayout: next };

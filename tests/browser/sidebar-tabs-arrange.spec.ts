@@ -18,7 +18,8 @@ test.afterEach(async ({ page }) => {
   await restore?.();
   restore = null;
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
-  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarLayout", sidebarLayout: null } });
+  const state = await (await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarLayoutState" } })).json();
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarLayout", sidebarLayout: null, base: state.sidebarLayout } });
   await page.request.post("/api/command", {
     headers: { origin },
     data: { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["pages", "chat", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] } },
@@ -33,6 +34,7 @@ async function setUp(page: Page, modules: string[]) {
   await page.addInitScript(() => {
     try {
       localStorage.removeItem("flowplan.sidebar-tab");
+      localStorage.removeItem("flowplan.sidebar-tab-id");
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
   });

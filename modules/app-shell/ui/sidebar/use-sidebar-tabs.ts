@@ -1,7 +1,7 @@
 import { isMacPlatform } from "@/modules/ui/keymap";
 import { sidebarTabShortcut } from "@/modules/chat/sidebar-tabs";
 import { setSidebarTabsLocal, sidebarTabsPref, useSidebarTabsPref } from "@/modules/chat/sidebar-tabs-pref-client";
-import { moveTabOp, resolveSidebarTabId, visibleSidebarTabs, type SidebarLayoutTab } from "@/modules/shared/sidebar-layout";
+import { moveTabOp, resolveSidebarTabId, visibleSidebarTabs, type SidebarLayoutTab, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
 import { useState, useEffectEvent, useRef } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import type { PageDataState } from "../shell-data/use-page-data";
@@ -54,8 +54,8 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
   };
   // A tab moved (the tab row's menu, dragging, Alt + ← / →): a change of
   // the layout, saved in turn (modules/app-shell/ui/sidebar/sidebar-layout-client.ts).
-  const moveTab = (tab: string, step: -1 | 1 | { to: string }) => {
-    editSidebarLayout(moveTabOp(tab, visibleIds, step), {
+  const moveTab = (tab: string, step: SidebarTabStep) => {
+    editSidebarLayout(moveTabOp(tab, { calendar: calendarShown }, step), {
       save: (next, base) => mutate({ action: "profile.sidebarLayout", sidebarLayout: next, base }),
       reload: () => mutate({ action: "profile.sidebarLayoutState" }),
     }).catch(notifyError);

@@ -1,7 +1,7 @@
 // The shortcut rows at the top of a sidebar tab (modules/shared/sidebar-layout.ts):
 // the places of the workspace – Home, Meetings, Inbox, My tasks, Library,
 // New page … – each an icon and its name, shown only while that place is
-// there for the person (the same gates the navigation had). On the phone's
+// there for the person (shortcut-availability.ts). On the phone's
 // compact drawer they are chips, without the places the bottom bar has.
 import type { ReactNode } from "react";
 import { MagnifyingGlass, Sparkle, House, CalendarCheck, Books, Bell, CheckSquare, NotePencil, Notebook, Cards, Graph, type Icon } from "@phosphor-icons/react";
@@ -10,6 +10,7 @@ import { openModeOf } from "@/modules/settings-kit/open-place";
 import { dueTasksLabel } from "@/modules/tasks/task-badge-label";
 import { isShortcutAction, type ShortcutAction, type SidebarLayoutTab } from "@/modules/shared/sidebar-layout";
 import type { ShellModel } from "../shell-model";
+import { shortcutAvailability } from "./shortcut-availability";
 
 type ShortcutRow = {
   label: string;
@@ -52,19 +53,18 @@ export function useShortcutRows(shell: ShellModel) {
     },
   });
   const libraryHome = screen === "library" && !libraryPlace;
+  const shown = shortcutAvailability({ screen, canAsk: commands.canAsk, canCreate, meetings: meetingsShown, library: hasLibrary, flashcards: featureShown("flashcards"), placeShown });
   return {
-    home: { label: t("Startseite", "Home"), icon: House, shown: true, inBar: true, selected: screen === "home", ...opening("home", () => go("home")) },
-    search: { label: t("Suchen", "Search"), icon: MagnifyingGlass, shown: true, inBar: true, run: () => paletteHandle.openSearch() },
-    ask: { label: t("KI fragen", "Ask AI"), icon: Sparkle, shown: commands.canAsk, run: () => sidePanels.openAsk("") },
-    newPage: { label: t("Neue Seite", "New page"), icon: NotePencil, shown: canCreate, inBar: true, run: () => addPageFlow.newPageFromNavigation() },
-    // Scheduled meetings (#953): only while switched on.
-    meetings: { label: t("Meetings", "Meetings"), icon: CalendarCheck, shown: meetingsShown, selected: screen === "meetings", run: () => go("meetings") },
-    // The library (#329): only with a space shown as a library.
-    library: { label: t("Bibliothek", "Library"), icon: Books, shown: hasLibrary, selected: libraryHome, ...opening(LIBRARY_HOME, openLibraryHome) },
+    home: { label: t("Startseite", "Home"), icon: House, shown: shown.home, inBar: true, selected: screen === "home", ...opening("home", () => go("home")) },
+    search: { label: t("Suchen", "Search"), icon: MagnifyingGlass, shown: shown.search, inBar: true, run: () => paletteHandle.openSearch() },
+    ask: { label: t("KI fragen", "Ask AI"), icon: Sparkle, shown: shown.ask, run: () => sidePanels.openAsk("") },
+    newPage: { label: t("Neue Seite", "New page"), icon: NotePencil, shown: shown.newPage, inBar: true, run: () => addPageFlow.newPageFromNavigation() },
+    meetings: { label: t("Meetings", "Meetings"), icon: CalendarCheck, shown: shown.meetings, selected: screen === "meetings", run: () => go("meetings") },
+    library: { label: t("Bibliothek", "Library"), icon: Books, shown: shown.library, selected: libraryHome, ...opening(LIBRARY_HOME, openLibraryHome) },
     inbox: {
       label: t("Posteingang", "Inbox"),
       icon: Bell,
-      shown: true,
+      shown: shown.inbox,
       inBar: true,
       selected: screen === "inbox",
       place: "inbox",
@@ -74,11 +74,10 @@ export function useShortcutRows(shell: ShellModel) {
       },
       badges: unreadNotifications > 0 && <span className="notification-count rounded-control">{unreadNotifications}</span>,
     },
-    // Hidden by the workspace (#564) – while open, it stays.
     tasks: {
       label: t("Meine Aufgaben", "My tasks"),
       icon: CheckSquare,
-      shown: placeShown("tasks") || screen === "tasks",
+      shown: shown.tasks,
       selected: screen === "tasks",
       ...opening("tasks", () => go("tasks")),
       badges: (
@@ -107,15 +106,15 @@ export function useShortcutRows(shell: ShellModel) {
         </>
       ),
     },
-    journal: { label: t("Journal: Heute", "Journal: Today"), icon: Notebook, shown: placeShown("journal"), run: () => journalOpeners.openLastJournalToday() },
+    journal: { label: t("Journal: Heute", "Journal: Today"), icon: Notebook, shown: shown.journal, run: () => journalOpeners.openLastJournalToday() },
     study: {
       label: t("Lernen", "Study"),
       icon: Cards,
-      shown: (featureShown("flashcards") && placeShown("study")) || screen === "study",
+      shown: shown.study,
       selected: screen === "study",
       run: () => go("study"),
     },
-    graph: { label: t("Graph", "Graph"), icon: Graph, shown: placeShown("graph") || screen === "graph", selected: screen === "graph", run: () => go("graph") },
+    graph: { label: t("Graph", "Graph"), icon: Graph, shown: shown.graph, selected: screen === "graph", run: () => go("graph") },
   } satisfies Record<ShortcutAction, ShortcutRow>;
 }
 

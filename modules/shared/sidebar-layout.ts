@@ -359,20 +359,32 @@ export function visibleSidebarTabs(
   );
   return shown.length ? shown : defaultSidebarLayout().tabs.slice(0, 1);
 }
-// The tab in effect: the chosen one while it shows, else the first. The
-// older tab names (stored on a device before) map to the built-in tabs.
+// The tabs listed one below the other when there is no tab row (the tabs
+// are off, or only one shows): Meetings is left out beside others – its
+// month and events belong in a tab – but shown when it is the only one.
+export function stackedSidebarTabs(
+  visible: readonly SidebarLayoutTab[],
+): SidebarLayoutTab[] {
+  const listed = visible.filter((tab) => tab.kind !== "meetings");
+  return listed.length ? listed : [...visible];
+}
+// The tab in effect: the chosen one while it shows, else the first. Only
+// exact ids: the older names a device stored ("pages", "calendar") are
+// turned into ids once, when read (sidebar-layout-client.ts), so a custom
+// tab may carry those ids too.
 export function resolveSidebarTabId(
   chosen: string | null,
   shown: readonly string[],
 ): string {
-  const id =
-    chosen === "pages"
-      ? HOME_TAB_ID
-      : chosen === "calendar"
-        ? MEETINGS_TAB_ID
-        : chosen;
-  return id && shown.includes(id) ? id : (shown[0] ?? HOME_TAB_ID);
+  return chosen && shown.includes(chosen) ? chosen : (shown[0] ?? HOME_TAB_ID);
 }
+// A tab name stored on a device before the layout, as a tab id.
+export const tabIdOfStored = (stored: string): string =>
+  stored === "pages"
+    ? HOME_TAB_ID
+    : stored === "calendar"
+      ? MEETINGS_TAB_ID
+      : stored;
 
 // Changes, each a pure function of the layout it is made on – so a change
 // refused as made on an older layout (409) is simply made again on the
@@ -383,14 +395,19 @@ export type SidebarLayoutOp = {
 };
 // A tab moved one place left (-1) or right (+1) among the tabs shown (the
 // others keep their places between them), or to the place of another shown
-// tab (`to`: before it moving left, after it moving right). Unchanged when
-// there is no such place.
+// tab (`to`, a drop on that tab: before it moving left, after it moving
+// right). The tabs shown are worked out from the layout the move is made
+// on, so a move made again on a newer layout (after a 409) takes the
+// neighbour there, not the one it had when asked. Unchanged when there is
+// no such place.
+export type SidebarTabStep = -1 | 1 | { to: string };
 export function moveSidebarLayoutTab(
   layout: SidebarLayout,
   tabId: string,
-  shown: readonly string[],
-  step: -1 | 1 | { to: string },
+  available: SidebarAvailability,
+  step: SidebarTabStep,
 ): SidebarLayout {
+  const shown = visibleSidebarTabs(layout, available).map((tab) => tab.id);
   const from = shown.indexOf(tabId);
   if (from < 0 || !layout.tabs.some((tab) => tab.id === tabId)) return layout;
   const target = step === -1 || step === 1 ? shown[from + step] : step.to;
@@ -413,9 +430,9 @@ export function moveSidebarLayoutTab(
 }
 export const moveTabOp = (
   tabId: string,
-  shown: readonly string[],
-  step: -1 | 1 | { to: string },
+  available: SidebarAvailability,
+  step: SidebarTabStep,
 ): SidebarLayoutOp => ({
   name: "moveTab",
-  apply: (layout) => moveSidebarLayoutTab(layout, tabId, shown, step),
+  apply: (layout) => moveSidebarLayoutTab(layout, tabId, available, step),
 });
