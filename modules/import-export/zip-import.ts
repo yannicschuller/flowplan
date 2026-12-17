@@ -322,13 +322,15 @@ function rowBody(markdown: string) {
 // " <id>.md", beside the CSV), or it is "Untitled" for an empty title.
 // Beside the CSVs it may be a record of any database of its folder. Where
 // a title has several pages or rows, the properties Notion writes below
-// the heading pick the row: exactly the row's filled cells. A page that
-// fits no row, or one of rows of several databases, stays a page.
+// the heading pick the row: exactly the row's filled cells. Rows alike in
+// every cell take their pages only when they are as many. A page that
+// fits no row, a row of several alike, or one of rows of several
+// databases, stays a page.
 // `data`: a CSV's header and rows. `markdown`: the page's text.
 export type RecordTable = { key: string; folder: string; data: string[][] };
 export type RecordPage = { key: string; database?: string; folder: string; name: string; notion: boolean; markdown?: () => string };
 export function recordRows(tables: RecordTable[], pages: RecordPage[]) {
-  type Row = { table: RecordTable; index: number; taken?: boolean };
+  type Row = { table: RecordTable; index: number; taken?: boolean; signature?: string };
   const add = <T,>(map: Map<string, T[]>, key: string, item: T) => {
     const list = map.get(key);
     if (list) list.push(item);
@@ -349,15 +351,34 @@ export function recordRows(tables: RecordTable[], pages: RecordPage[]) {
     row.taken = true;
     found.set(page.key, { database: row.table.key, row: row.index });
   };
-  const next = new Map<string, number>();
-  for (const page of pages) {
-    if (page.database === undefined || !page.name) continue;
-    const key = `${page.database}\u0000${page.name.normalize("NFC")}`;
-    const rows = inTable.get(key),
-      at = next.get(key) ?? 0;
-    if (!rows || at >= rows.length) continue;
-    take(page, rows[at]);
-    next.set(key, at + 1);
+  const norm = (value: string) => value.replace(/\r\n?/g, "\n").trim().normalize("NFC");
+  const signature = (cells: [string, string][]) =>
+    cells
+      .flatMap(([name, value]) => (norm(value) ? [`${norm(name)}\u0000${norm(value)}`] : []))
+      .sort()
+      .join("\u0001");
+  const rowSignature = (row: Row) => {
+    const header = row.table.data[0];
+    return (row.signature ??= signature(row.table.data[row.index + 1].slice(1).map((value, j): [string, string] => [header[j + 1] || "", value])));
+  };
+  const markdownOf = (page: RecordPage) => (page.markdown?.() ?? "").replace(/\r\n?/g, "\n");
+  const match = (rows: Row[], candidates: { page: RecordPage; markdown: string }[]) => {
+    const rowsOf = new Map<string, Row[]>(),
+      pagesOf = new Map<string, RecordPage[]>();
+    for (const row of rows) if (!row.taken) add(rowsOf, rowSignature(row), row);
+    for (const { page, markdown } of candidates) add(pagesOf, signature(recordProperties(markdown)), page);
+    for (const [key, list] of pagesOf) {
+      const fit = rowsOf.get(key);
+      // Rows of one signature are alike: as many pages take them in order.
+      if (fit && fit.length === list.length && fit.every((row) => row.table === fit[0].table)) list.forEach((page, i) => take(page, fit[i]));
+    }
+  };
+  const named = new Map<string, RecordPage[]>();
+  for (const page of pages) if (page.database !== undefined && page.name) add(named, `${page.database}\u0000${page.name.normalize("NFC")}`, page);
+  for (const [key, list] of named) {
+    const rows = inTable.get(key);
+    if (rows?.length === 1) take(list[0], rows[0]);
+    else if (rows) match(rows, list.map((page) => ({ page, markdown: markdownOf(page) })));
   }
   // The rest of Notion's records by their headings: in a database's folder
   // first, then beside the CSVs.
@@ -365,7 +386,7 @@ export function recordRows(tables: RecordTable[], pages: RecordPage[]) {
   for (const inDatabase of [true, false])
     for (const page of pages) {
       if (found.has(page.key) || !page.notion || (page.database !== undefined) !== inDatabase) continue;
-      const markdown = (page.markdown?.() ?? "").replace(/\r\n?/g, "\n");
+      const markdown = markdownOf(page);
       const heading = /^#[ \t]+([^\n]*)/.exec(markdown)?.[1].trim();
       const title = !page.name ? heading || "" : page.name === "Untitled" ? "" : heading !== undefined && heading !== page.name ? heading : null;
       if (title === null) continue;
@@ -374,31 +395,10 @@ export function recordRows(tables: RecordTable[], pages: RecordPage[]) {
       if (group) group.pages.push({ page, markdown });
       else groups.set(`${inDatabase}\u0000${at}`, { rows: (inDatabase ? inTable : inFolder).get(at) || [], pages: [{ page, markdown }] });
     }
-  const norm = (value: string) => value.replace(/\r\n?/g, "\n").trim().normalize("NFC");
-  const signature = (cells: [string, string][]) =>
-    cells
-      .flatMap(([name, value]) => (norm(value) ? [`${norm(name)}\u0000${norm(value)}`] : []))
-      .sort()
-      .join("\u0001");
   for (const group of groups.values()) {
     const rows = group.rows.filter((row) => !row.taken);
-    if (!rows.length) continue;
-    if (rows.length === 1 && group.pages.length === 1) {
-      take(group.pages[0].page, rows[0]);
-      continue;
-    }
-    const rowsOf = new Map<string, Row[]>(),
-      pagesOf = new Map<string, RecordPage[]>();
-    for (const row of rows) {
-      const [header, ...cells] = row.table.data;
-      add(rowsOf, signature(cells[row.index].slice(1).map((value, j): [string, string] => [header[j + 1] || "", value])), row);
-    }
-    for (const { page, markdown } of group.pages) add(pagesOf, signature(recordProperties(markdown)), page);
-    for (const [key, list] of pagesOf) {
-      const fit = rowsOf.get(key);
-      // Rows of one signature are alike: their pages take them in order.
-      if (fit && fit.length >= list.length && fit.every((row) => row.table === fit[0].table)) list.forEach((page, i) => take(page, fit[i]));
-    }
+    if (rows.length === 1 && group.pages.length === 1) take(group.pages[0].page, rows[0]);
+    else if (rows.length) match(rows, group.pages);
   }
   return found;
 }
@@ -686,7 +686,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     } else if (!layout && !exportName(posix.basename(node.path)) && databasesIn.has(folder)) beside.push(page);
   }
   const tables = new Set([...inDatabase.keys()].map((key) => nodes.get(key)!));
-  for (const page of beside) for (const database of databasesIn.get(page.folder)!) tables.add(database);
+  for (const folder of new Set(beside.map((page) => page.folder))) for (const database of databasesIn.get(folder)!) tables.add(database);
   // The row of each record page the CSV's rows took (rowPages).
   const recordRow = new Map<string, number>();
   for (const [key, { database, row }] of recordRows(
