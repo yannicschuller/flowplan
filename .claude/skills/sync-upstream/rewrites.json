@@ -76561,7 +76561,8 @@
         "modules/app-shell/ui/sidebar/use-tree-branch.ts",
         "modules/app-shell/ui/sidebar/use-tree-drag.ts",
         "modules/app-shell/ui/sidebar/use-tree-folds.ts",
-        "modules/app-shell/ui/use-shell-commands.ts"
+        "modules/app-shell/ui/use-shell-commands.ts",
+        "modules/shared/page-tree-index.ts"
       ],
       "note": "Untangle (workspace-app) round 2: the rest of the logic of WorkspaceApp lives in feature hooks called in the same order (journal, protected pages, undo, task day, title focus, sidebar tabs, open page, navigation, address navigation with the keydown and hash effects, offline setup, live signals, open-page view, side panels, pane chrome, workspace view, space order, tree folds, sidebar places, preload, tree branch, add page, tree drag, space tree, shell commands, sidebar model, shortcuts). Theme choice moved into useShellPreferences, the hint into useShellFrames, newPageFromTemplate into useNewPageFlow, openPageRef into usePlaces, treeRoot and branchNote into useTreeUi, the flowplan:create-workspace listener into useDialogEvents. The module consts isTyping and inKeyWidget moved to shortcuts/key-targets.ts, noIdentityChange and identityRailHere to frames/identity-rail.ts, LAST_JOURNAL to journal/last-journal.ts. Bodies are the WorkspaceApp statements moved verbatim; render-time ref writes (undoRef, shortcutRef, printOpenPageRef, favoriteOpenersRef, subPageImpl, branchRef, treeHandleDropRef, recordDropRef) and the revealedRecords loop stay in WorkspaceApp. Port those WorkspaceApp changes into the hook that holds the statement."
     },
@@ -82388,9 +82389,10 @@
         "useWorkspaceView"
       ],
       "to": [
-        "modules/app-shell/ui/shell-data/use-workspace-view.ts"
+        "modules/app-shell/ui/shell-data/use-workspace-view.ts",
+        "modules/shared/page-tree-index.ts"
       ],
-      "note": "The fork updates use-workspace-view to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates use-workspace-view to use inferred types and checked values at the assertion sites. The tree index (treeIndex) is pageTreeIndex() in modules/shared/page-tree-index.ts, shared with the server's navigation API."
     },
     {
       "from": "modules/app-shell/ui/sidebar-tab-swipe.ts",

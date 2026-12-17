@@ -6,7 +6,8 @@ import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { setLinkTargetPages } from "@/modules/editor-kit/ui/page-link-icons-store";
 import { setMentionTags } from "@/modules/documents/ui/tag-mention-store";
 import { onAppCacheClear as subscribeToAppCacheClear } from "@/modules/shared/swr-cache";
-import type { Bootstrap, Page } from "@/modules/shared/types";
+import type { Bootstrap } from "@/modules/shared/types";
+import { pageTreeIndex } from "@/modules/shared/page-tree-index";
 import { compactHeaderOn } from "@/modules/database-model/compact-header";
 import { useDecryptedTitles } from "@/modules/auth/ui/e2ee";
 import { useE2ee } from "@/modules/auth/ui/e2ee-store";
@@ -111,29 +112,9 @@ export function useWorkspaceView({ core, dialogs, env, pageView, places }: { cor
   const activePages = useMemo(() => titledPages.filter((p) => !p.deleted_at && !p.template_draft), [titledPages]);
   // Database pickers group by space and name twins apart (#520).
   const databaseLabels = useMemo(() => ({ spaces: boot.spaces.filter((sp) => !sp.deleted_at).map((sp) => ({ id: sp.id, name: sp.name })), pages: activePages }), [boot.spaces, activePages]);
-  // The tree's levels in one pass: sub pages per parent, top-level pages
-  // per space ("space:<id>") – no search through all pages per row.
-  const treeIndex = useMemo(() => {
-    // Archived pages (#806) stay readable but leave the tree.
-    const treePages = activePages.filter((p) => !p.archived_at);
-    const ids = new Set(treePages.map((p) => p.id));
-    // Pages below a record (#231) sit below the record ("row:<db>:<row>"),
-    // when the record is readable; otherwise below the database.
-    const records = new Set((boot.recordParents || []).map((r) => `${r.pageId}:${r.rowId}`));
-    const index = new Map<string, Page[]>();
-    for (const p of treePages) {
-      const key =
-        p.parent_id && ids.has(p.parent_id)
-          ? p.parent_row_id && records.has(`${p.parent_id}:${p.parent_row_id}`)
-            ? `row:${p.parent_id}:${p.parent_row_id}`
-            : p.parent_id
-          : `space:${p.space_id}`;
-      const list = index.get(key);
-      if (list) list.push(p);
-      else index.set(key, [p]);
-    }
-    return index;
-  }, [activePages, boot.recordParents]);
+  // The tree's levels in one pass (modules/shared/page-tree-index.ts): no
+  // search through all pages per row.
+  const treeIndex = useMemo(() => pageTreeIndex(activePages, boot.recordParents), [activePages, boot.recordParents]);
   // The records of a database that have sub-pages, by title.
   const recordItems = useMemo(() => {
     const byDatabase = new Map<string, NonNullable<Bootstrap["recordParents"]>>();
