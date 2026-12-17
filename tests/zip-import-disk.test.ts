@@ -625,6 +625,22 @@ test("Notion's export: a nameless record that fits rows alike in every cell stay
   assert.equal(pages.filter((p) => p.title === "|||").length, 1);
 });
 
+test("Notion's export: a nameless record takes the last row of a repeated title only when its properties fit", async () => {
+  const { rows } = await import("../modules/api/api");
+  const { pages, page } = await notionImport("Notion-Nameless-Last", {
+    [`Tasks ${notionId(1)}.csv`]: "Name,Tag\nWork,A\nWork,B\nFix,\nFix,C\n",
+    [`Tasks ${notionId(1)}/Work ${notionId(2)}.md`]: "# Work\n\nTag: B\n\nNamed B",
+    [`Tasks ${notionId(1)}/ ${notionId(3)}.md`]: "# Work\n\nTag: B\n\nNameless B",
+    [`Tasks ${notionId(1)}/Fix ${notionId(4)}.md`]: "# Fix\n\nTag: C\n\nNamed C",
+    [`Tasks ${notionId(1)}/ ${notionId(5)}.md`]: "# Fix\n\nTag: C\n\nNameless C",
+  });
+  assert.deepEqual(
+    (await rows(page("Tasks").id)).map((row) => (row.content || "").replace(/<[^>]+>/g, "").trim()),
+    ["", "Named B", "", "Named C"],
+  );
+  assert.deepEqual(pages.filter((p) => ["Work", "Fix"].includes(p.title)).map((p) => p.title).sort(), ["Fix", "Work"]);
+});
+
 test("Notion's export: a record beside several databases goes to the one whose row it matches", async () => {
   const { rows } = await import("../modules/api/api");
   const { pages, page } = await notionImport("Notion-Beside", {

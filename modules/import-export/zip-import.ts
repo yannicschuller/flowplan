@@ -397,7 +397,7 @@ export function recordRows(tables: RecordTable[], pages: RecordPage[]) {
     }
   for (const group of groups.values()) {
     const rows = group.rows.filter((row) => !row.taken);
-    if (rows.length === 1 && group.pages.length === 1) take(group.pages[0].page, rows[0]);
+    if (group.rows.length === 1 && rows.length === 1 && group.pages.length === 1) take(group.pages[0].page, rows[0]);
     else if (rows.length) match(rows, group.pages);
   }
   return found;
