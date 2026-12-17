@@ -42,12 +42,12 @@ Set it under **… → Status rules and done** when it should be different. Stat
 
 ## When is a record due?
 
-“My tasks”, reminders of due records (including the daily summary for chat apps and webhooks), the app's widgets and quick capture use a database's due date. Under **… → Status rules and done → Due date** you choose:
-- **Automatic** (default): a date property named like a due date – such as “Due”, “Deadline”, “Fällig”, “Échéance” or “截止日期”, then names like “Termin”, “Valid until” or “Fin de validité” –, otherwise the first date property. The option shows which one.
+“My tasks”, due reminders (also the daily summary for chat apps and webhooks), the app's widgets and quick capture use a database's due date. Under **… → Status rules and done → Due date** you choose:
+- **Automatic** (default): a date property named like a due date – such as “Due”, “Deadline” or “Échéance”, then “Termin” or “Valid until” –, else the first date property; if a calendar or timeline range starts there, its end, if set. {since=0.15.1} The option shows which one.
 - **A specific date property**, e.g. “Fin de validité” rather than “Date d'achat”.
-- **No due date**: records show without a date in “My tasks” and the widgets and trigger no due reminders.
+- **No due date**: records show without a date everywhere and trigger no reminders.
 
-If the chosen property is deleted, **Automatic** applies again.
+Deleting the chosen property restores **Automatic**.
 
 ## Status rules
 

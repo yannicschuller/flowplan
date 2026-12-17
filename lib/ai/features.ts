@@ -94,6 +94,16 @@ export const AI_FEATURES = [
     ],
   },
   {
+    // "Mit KI erstellen" on dashboards (#1277, lib/ai/dashboard-builder.ts):
+    // tiles from a description, saved only when the person applies them.
+    id: "dashboards",
+    label: ["KI-Dashboards", "AI dashboards"],
+    description: [
+      "Dashboards aus einer Beschreibung vorschlagen – die KI sieht nur Namen von Datenbanken, Ansichten und Eigenschaften, gespeichert wird erst, wenn du übernimmst.",
+      "Propose dashboards from a description – the AI only sees names of databases, views and properties, nothing is saved until you apply it.",
+    ],
+  },
+  {
     // The feature assistant's free text (#838, lib/ai/feature-suggest.ts):
     // a proposal of building blocks from a short description, applied only
     // with the switches.

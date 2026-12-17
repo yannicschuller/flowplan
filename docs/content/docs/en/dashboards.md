@@ -1,5 +1,5 @@
 ---
-keywords: dashboard, metrics, widgets, overview, kpi, tiles, chart, home page
+keywords: dashboard, metrics, widgets, overview, kpi, tiles, chart, home page, ai, create with ai
 ---
 
 # Dashboards
@@ -17,6 +17,18 @@ A page made of tiles: metrics, charts and views of your databases, tasks due, yo
 :::
 
 A dashboard holds up to 48 tiles. Without a title of its own a tile is named after its source – “Projects · Board” for a view, the database's or journal's name for charts and the streak, otherwise the tile's type.
+
+## Create with AI {since=0.15.1}
+
+**Create with AI** (on an empty dashboard next to **Add the first tile**, otherwise at the top next to **Edit**) proposes a whole dashboard from a description – for example: *“Service desk: open tickets by priority, hours per agent, new tickets this week.”*
+
+- The AI only sees **names** of the databases and journals you may read and that are open to the AI: views, properties with the options of select fields and how many records there are – **no contents** of records and no properties hidden from you.
+- Filters come from the views: for “open tickets” the AI picks a fitting view such as **Open**. If there is none, the tile counts all records – create the view and choose it afterwards with **Configure …**.
+- The proposal is checked against the tiles: unknown tiles and sources you or the AI may not read are left out; unknown views, properties or chart types use the default. The dialog says what was left out.
+- You see the proposal as a small overview of the tiles with size, source and values. **What should change?** refines it – for example *“Add a chart for overdue tickets”* or *“Make the priorities a donut”*; the AI gets the current proposal with it.
+- Nothing is saved before **Apply**. If the dashboard already has tiles, the first description refines them, and **Apply** replaces them. Tiles over sources the AI may not read stay unchanged.
+- Afterwards everything is edited as usual: size, order, **Configure …**, **Remove**.
+- Only with edit rights on the dashboard and when the AI feature **AI dashboards** is on for you ([Setting up AI](/ai)). Every request counts towards your [AI quota](/ai-quotas).
 
 ## Tiles
 
