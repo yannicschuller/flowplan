@@ -85,7 +85,11 @@ test.describe("a browser set to English (US)", () => {
     await expect(reminder).toContainText("12:40");
     await expect(date).not.toContainText(MERIDIEM);
 
-    await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.clock", clock: "12" } });
+    // The 12-hour choice is stored (old clients still send it) …
+    const saved = await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.clock", clock: "12" } });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    expect((await (await page.request.get("/api/bootstrap")).json()).clock).toBe("12");
+    // … and the chips still show 24 hours.
     await page.reload();
     await field.fill("Hello tomorrow 13:00 !20m");
     await expect(date).toContainText("13:00");
