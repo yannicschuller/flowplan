@@ -29,7 +29,7 @@
 import { useEffect, useState } from "react";
 import { bottomLine, showStuckScrollbar, stickyFootOffset, stickyFootRange, stuckBarRange, type StickyRange } from "@/lib/sticky-foot";
 import { PHONE_MEDIA } from "@/lib/phone-media";
-import { canScrollDrive, nameTimeline, unnameTimeline, writeRange } from "./sticky-timeline";
+import { canScrollDrive, nameTimeline, timelineElement, timelineScrollTop, unnameTimeline, writeRange } from "./sticky-timeline";
 
 const SCROLLS = /^(auto|scroll|overlay)$/;
 // The phone layout of tables (app/globals.css, the pinned column's rules).
@@ -68,11 +68,16 @@ export function useStickyTableFoot() {
     let shownRoom = "";
     // The element whose scroll timeline the animations follow (#1180).
     let timelineOn: HTMLElement | null = null;
+    // True when the timeline moved from one element to another: a running
+    // animation may stay on the old one (the name is looked up when the
+    // animation starts), so the caller restarts it a frame later.
     const follow = (scroller: HTMLElement | null) => {
-      if (scroller === timelineOn) return;
+      if (scroller === timelineOn) return false;
+      const moved = !!timelineOn && !!scroller;
       if (timelineOn) unnameTimeline(timelineOn);
       timelineOn = scroller;
       if (scroller) nameTimeline(scroller);
+      return moved;
     };
     // The ranges of footer and stand-in for the scroll-driven animation, or
     // null (no such animation: moved by script, or not at all).
@@ -157,9 +162,14 @@ export function useStickyTableFoot() {
       const y = lifted < 0 ? Math.min(0, Math.round(footTop + lifted) - footTop) : 0;
       const withBar = wider && !!proxy;
       if (scrollDriven) {
-        const timeline = scroller || document.documentElement;
-        follow(timeline);
-        const scrollTop = scroller ? scroller.scrollTop : (document.scrollingElement || document.documentElement).scrollTop;
+        const timeline = timelineElement(box, scroller);
+        if (follow(timeline)) {
+          // Moved (the pane began to scroll): off now, on again next frame.
+          animate(null, 0, false);
+          schedule();
+          return;
+        }
+        const scrollTop = timelineScrollTop(timeline);
         animate(
           stickyFootRange({ scrollTop, boxBottom: rect.bottom, footTop, rowBottom: headRow.getBoundingClientRect().bottom, headBottom, line, room, minBody: MIN_BODY }),
           room,

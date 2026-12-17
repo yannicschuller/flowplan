@@ -40,7 +40,7 @@ Below are **Your templates**: saved database templates, like your own "Notes (PA
 - **Reading mode** (book icon or ++⌘ ⌥ E++) opens the text for reading only, remembered per record. As a full page, **Full width** gives the text the whole screen.
 - An open record has its own address (`/#page=<database>&row=<record>`, as a full page with `&full=1`). It can be shared, bookmarked or linked with `@`; back and forward work. Below the properties, **Linked from** shows the records and pages that refer or link to it.
 - **Record templates** give new records properties and content. One template can be the default for new records.
-- Select several records (checkboxes on the left) to edit, duplicate or delete up to 500 at once; the version history keeps the state before.
+- Select several records (checkboxes on the left) to edit, duplicate or delete up to 500 at once; the version history keeps the state before. {since=0.15.1} The checkbox in the table's header selects only the [page](/views#table) or the records loaded so far, **Select all 501** in the selection bar the rest.
 - Deleted records sit in the database's trash and come back with their versions, visitor comments and reactions (a two-way link to a record deleted meanwhile is dropped). Quicker right after deleting: **Undo** in the notice (or ++⌘ Z++) – also for bulk edits, drags into another column, removed dates and deleted properties.
 - **Activity** {since=0.14.3}: Above the comments you choose **Comments**, **Activity** or **All**. The activity shows by day who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored – only properties you may read, kept as long as the versions.
 
