@@ -7,7 +7,7 @@ description: Bring new upstream commits (yannicschuller/flowplan) into this fork
 
 Upstream keeps its sources in `lib/` and `components/`; the fork moved them to `modules/<m>/` and has since cut some files apart. A plain `git merge` conflicts everywhere. [sync-upstream.mjs](sync-upstream.mjs) moves the merge base and the upstream tip the same way first, so only real content conflicts remain, and [port-list.mjs](port-list.mjs) says, per upstream declaration, where its change has to land in the fork.
 
-This folder holds the tools (`move.mjs`, `redirect-imports.mjs`, `sync-upstream.mjs`, `port-list.mjs`, `upstream-tests.mjs`, `moved-tree.mjs` (an upstream revision moved into the fork's layout, for `sync-upstream.mjs` and `upstream-tests.mjs`), and `ts-parse.mjs`, the TypeScript parser the first two share), the mapping they read (`modules.json`, `renames.json`, `redirects.json`, `rewrites.json`), `test-file-names.mjs` (the names the lint rule `anti-slop/test-file-names` rejects, for the port list) and `upstream-tests.json` (upstream's test files at the last sync). Commands below run from the repository root.
+This folder holds the tools (`move.mjs`, `redirect-imports.mjs`, `sync-upstream.mjs`, `port-list.mjs`, `upstream-tests.mjs`, `moved-tree.mjs` (an upstream revision moved into the fork's layout, for `sync-upstream.mjs` and `upstream-tests.mjs`), `ts-parse.mjs`, the TypeScript parser the first two share, and `json-merge3.mjs`, the three-way merge of a conflicted JSON record: [reference.md § Conflict recipes](reference.md#conflict-recipes)), the mapping they read (`modules.json`, `renames.json`, `redirects.json`, `rewrites.json`), `test-file-names.mjs` (the names the lint rule `anti-slop/test-file-names` rejects, for the port list) and `upstream-tests.json` (upstream's test files at the last sync). Commands below run from the repository root.
 
 The owner's rule (2026-12-07): refactors may cause conflicts; what must hold is that **every upstream change points at the exact place in the fork that needs it**. Your job is that every upstream change ends up in the right fork file, and every one that the tools could not place is named in your report.
 
@@ -16,6 +16,11 @@ Vocabulary: `GLOSSARY.md`. Background: `docs/architecture/modules.md` §6, `docs
 ## When to stop and ask the owner
 
 Ask, then wait, for: a `gone` item that changes behaviour (upstream fixed code the fork deleted); a conflict you can only resolve by changing upstream's or the fork's behaviour (more than "keep both" or "port verbatim"); a new module that would need a layer other than `feature`; a test failing outside the known list (step 6) that is not caused by the layout.
+
+Already decided by the owner, do not ask again:
+
+- **A new interface language** (Spanish `es` 2026-12-16, Hindi `hi` 2026-12-17): merge its catalogue `locales/<code>.json`, but do not add it to `LOCALES` (`modules/i18n/i18n.ts`; the fork offers ja, en, en-US); delete its release note; the docs pages that list the languages (`docs/content/docs/languages.md`, `first-steps.md`, DE and EN) keep the fork's list (recorded in `rewrites.json`).
+- **Helm chart publishing**: the fork publishes to `oci://ghcr.io/anhdd-kuro/charts`; keep it when upstream edits the chart workflow.
 
 Announce and continue unless told otherwise: **upstream adds a new feature area** (a new folder under `lib/` or `components/`, or a family of new `lib/<x>*.ts` files). Say what it is and the module names you propose, by the rule in step 2. Last time (`01921b5f`) chat, calls and scheduling became three new feature modules this way.
 
@@ -162,6 +167,12 @@ node --import tsx --import ./tests/helpers/cleanup.mjs --test "${(u)touched[@]}"
 Lint is part of the sync (owner, 2026-12-16): the merge's follow-ups fix the lint problems upstream's code brings, so no strict rule ends with more errors than before the sync. Count before the merge (on the fork's HEAD) and after, per rule: `pnpm exec oxlint --type-aware --config oxlint.strict.mjs -f json` (severity `error`). For every rule whose count rose, fix the new hits in upstream's code the way the fork's sweeps did (zod for outside and stored data, `instanceof` for the DOM, typed declarations; never a disable comment, `any`, `as T` or a guard that does not check), record each changed upstream file (`rewrites.json`, `--accept` for tests) and commit them as `fix(lint): …` follow-ups. `pnpm lint` must end at 0 errors. A hit that cannot be fixed without changing behaviour stays and goes into the report with file:line and why.
 
 A browser spec the merge brings with a `test.setTimeout` (or `test.slow`) fails `anti-slop/no-flake-masking`: drop the line when the test runs well inside the default minute on CI, else split it or wait on its event; record and accept the file as above.
+
+A browser spec that skips without a secret (`test.skip(!process.env.TEST_ADMIN_EMAIL, …)`) never runs on CI: let it make its own admin with `adminContext` (`tests/browser/setup-wizards.ts`, as `settings-sharing.spec.ts` does); record and accept it.
+
+An upstream test that fails only on the fork's defaults is adapted, not the code: Japanese is the default language (send `accept-language: en` where the test asserts English), the clock is 24-hour (`clockHours` returns 24), dates read `2026-12-15 (Tue) 08:00`, and `LOCALES` is ja, en, en-US. Record and accept it.
+
+New upstream screens: look at each one (desktop and phone) before calling the sync done. Upstream TSX that uses a class the fork converted to Tailwind (the `names`, `classes` and `prefixes` of the CSS entries in `rewrites.json`) merges cleanly but loses that style without any test failing; seen in Settings → Sharing (#1232: `.admin-search`, `.admin-user-filters`). Give it the utilities of the fork file that carries them (the entry's `to`) and record the declaration.
 
 Accept: `node .claude/skills/sync-upstream/upstream-tests.mjs --accept <test file>…` stores the upstream and fork blobs the note was checked against; commit `upstream-tests.json` with the note.
 

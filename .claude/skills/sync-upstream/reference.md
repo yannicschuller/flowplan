@@ -98,7 +98,7 @@ The second parent is the real upstream tip, never `$MT`: the next sync's merge b
 
 ## Conflict recipes
 
-The three kinds seen so far (`bb114088`):
+The kinds seen so far (`bb114088`; the JSON and catalogue rows: the syncs of 2026-12-16/17):
 
 | Conflict | Cause | Resolution |
 |---|---|---|
@@ -106,6 +106,8 @@ The three kinds seen so far (`bb114088`):
 | Content conflict next to a fork-only edit (`feature-modules/feature-media.ts`, `scripts/feature-media/check.ts`) | Upstream changed lines next to ones the fork changed (npm → pnpm wording). | Keep both: upstream's change with the fork's wording. |
 | `CONFLICT (modify/delete): package-lock.json deleted in HEAD` | The fork uses `pnpm-lock.yaml`. | `git rm package-lock.json`; new dependencies come in with the lockfile step. |
 | `package.json` conflicts on a `@radix-ui/*` line | Upstream bumped or added a Radix package; the fork dropped Radix for Base UI (`tests/no-radix.test.ts`). | Keep the fork's side (no Radix). A new Radix package upstream uses: map it like the dropdown menu (`packages` in `redirects.json`) or ask the owner. What the dropdown menu facade leaves out: [below](#radix-dropdown-menu-what-the-facade-leaves-out). |
+| Conflict in a JSON record (`rewrites.json`, `modules.json`, `redirects.json`, `upstream-tests.json`), mostly when the sync branch is merged into a `main` that moved meanwhile | Both sides added or edited entries. | `node .claude/skills/sync-upstream/json-merge3.mjs <file>`: keys merge one by one, list entries added on either side stay, entries removed on one side go. It lists the values both sides changed (ours kept): resolve those by hand. An entry both sides edited ends up twice: keep one with both notes. Then `node -e 'JSON.parse(require("fs").readFileSync("<file>"))'` and `git add <file>`. |
+| `modules/i18n/catalog-parts.json` or `locales/*.json` | Both sides added texts. `pnpm run i18n` (`scripts/i18n.mjs`) writes `catalog-parts.json`, `locales/en.json` and `locales/reference/de.json` from the code; every other `locales/<code>.json` holds translations it only keeps in step (new keys as `""`). | Generated file: take either side (`git checkout --theirs <file>`), run `pnpm run i18n`, `git add` what it wrote. A translation catalogue: keep both sides' entries (`json-merge3.mjs` above), then `pnpm run i18n`. |
 
 Any other conflict: take upstream's change and keep the fork's change. If both cannot hold at once, stop and ask the owner with both sides quoted. `rewritten` declarations always keep the fork's code; the upstream change is ported into it.
 
