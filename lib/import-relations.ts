@@ -6,7 +6,8 @@
 // one record that has each; rows.import.relations previews it for the
 // values of a file. Compared as the update by a key column compares keys
 // (importKey: text without formatting, white space trimmed, letter case
-// counting). Only records and properties the person may read count; a
+// counting) – e-mail addresses without "mailto:" and in any letter case
+// (#1268: LDAP and the old system spell them differently). Only records and properties the person may read count; a
 // value that finds no record or several leaves its link out, and nothing is
 // ever created in the target database.
 import { z } from "zod";
@@ -27,6 +28,9 @@ export type RelationMatch = z.infer<typeof relationMatchInput>;
 
 // How many values a preview or an answer names of each kind.
 const NAMED = 20;
+
+// An e-mail address as compared: without "mailto:", in lower case.
+export const emailKey = (text: string) => text.replace(/^mailto:/i, "").trim().toLowerCase();
 
 export type RelationMatcher = {
   field: Field;
@@ -51,6 +55,9 @@ export async function relationMatcher(user: Identity, page: Page, fields: readon
   const property = targetFields.find((f) => f.id === propertyId);
   if (!property || !isRelationMatchField(property))
     throw new HttpError(400, "Die Abgleich-Eigenschaft muss eine Text-, Zahl-, Auswahl-, URL-, E-Mail-, Telefon- oder Ticketnummer-Eigenschaft sein.");
+  // E-mail addresses ignore letter case and a leading "mailto:" (LDAP and
+  // other systems spell them differently); everything else compares as a key.
+  const key = (value: unknown) => (property.type === "email" ? emailKey(importKey(value)) : importKey(value));
   const resolve = await rowRoleResolver(user, target);
   const rows = await all<{ id: string; access: string; created_by: string | null; number: number | null; k: unknown }>(
     `SELECT id,access,created_by,number,${sql.jsonKey("cells")} AS k FROM rows WHERE page_id=?`,
@@ -70,7 +77,7 @@ export async function relationMatcher(user: Identity, page: Page, fields: readon
       // A ticket number as shown ("PRJ-17") or as its number alone.
       add(importKey(ticketId(property, row.number)), row.id);
       add(row.number ? String(row.number) : "", row.id);
-    } else add(importKey(row.k, property, targetFields), row.id);
+    } else add(property.type === "email" ? emailKey(importKey(row.k, property, targetFields)) : importKey(row.k, property, targetFields), row.id);
   }
   // A text cell splits at commas, as the import splits relation cells
   // (csvListSplitter) – but a value with a comma that a record has stays
@@ -83,7 +90,7 @@ export async function relationMatcher(user: Identity, page: Page, fields: readon
     for (let i = 0; i < parts.length; ) {
       let end = i + 1;
       for (let j = Math.min(parts.length, i + span); j > end; j--)
-        if (byKey.has(importKey(parts.slice(i, j).join(",")))) {
+        if (byKey.has(key(parts.slice(i, j).join(",")))) {
           end = j;
           break;
         }
@@ -96,13 +103,13 @@ export async function relationMatcher(user: Identity, page: Page, fields: readon
     field,
     values: (cell) => {
       const list = Array.isArray(cell)
-        ? cell.map((v) => importKey(v))
+        ? cell.map((v) => key(v))
         : typeof cell === "string"
-          ? split(cell).map((v) => importKey(v))
-          : [importKey(cell)];
+          ? split(cell).map((v) => key(v))
+          : [key(cell)];
       return [...new Set(list.filter(Boolean))];
     },
-    find: (value) => byKey.get(importKey(value)) ?? [],
+    find: (value) => byKey.get(key(value)) ?? [],
   };
 }
 

@@ -99,14 +99,14 @@ test("rows.import with relationMatch: one value, several values, not found and n
       { title: "Several", requester: "ada@example.test, alan@example.test,grace@example.test" },
       { title: "List", requester: ["alan@example.test", "nobody@example.test"] },
       { title: "Missing", requester: "nobody@example.test" },
-      // Letter case counts, as with a key column.
-      { title: "Case", requester: "ADA@example.test" },
+      // E-mail addresses: letter case and "mailto:" do not count.
+      { title: "Case", requester: "ADA@Example.test, mailto:Grace@example.test" },
       { title: "Empty", requester: "" },
     ],
   })) as Answer;
   assert.equal(answer.imported, 6);
   assert.deepEqual(answer.relations, {
-    requester: { matched: 3, missing: 2, ambiguous: 0, missingValues: ["nobody@example.test", "ADA@example.test"], ambiguousValues: [] },
+    requester: { matched: 3, missing: 1, ambiguous: 0, missingValues: ["nobody@example.test"], ambiguousValues: [] },
   });
   const rows = await cellsOf(pageId);
   const [ada, alan, grace] = [await contactId("Ada Lovelace"), await contactId("Alan Turing"), await contactId("Grace Hopper")];
@@ -114,7 +114,7 @@ test("rows.import with relationMatch: one value, several values, not found and n
   assert.deepEqual(rows.get("Several")!.requester, [ada, alan, grace]);
   assert.deepEqual(rows.get("List")!.requester, [alan]);
   assert.deepEqual(rows.get("Missing")!.requester, []);
-  assert.deepEqual(rows.get("Case")!.requester, []);
+  assert.deepEqual(rows.get("Case")!.requester, [ada, grace]);
   assert.deepEqual(rows.get("Empty")!.requester, []);
   // Nothing was created among the contacts.
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", contacts))!.n), before);
@@ -139,6 +139,25 @@ test("ambiguous values link nothing; a value with a comma a record has stays who
   await command(owner, { action: "rows.import", pageId, relationMatch: { parent: "ref" }, rows: [{ title: "Child", parent: "T-2, T-1" }] });
   const jane = (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", pageId)).find((r) => JSON.parse(r.cells).title === "Jane")!.id;
   assert.deepEqual((await cellsOf(pageId)).get("Child")!.parent, [jane]);
+});
+
+test("e-mail addresses ignore letter case: two records with one address in other cases are not clear; other types keep it", async () => {
+  const pageId = await tickets();
+  const people = await databasePage("Personen", CONTACT_FIELDS.filter((f) => f.type !== "id"), [
+    { title: "Jane 1", mail: "Jane.Doe@example.test", login: "Jane" },
+    { title: "Jane 2", mail: "jane.doe@example.test", login: "jane" },
+    { title: "Max", mail: "MAX@example.test", login: "max" },
+  ]);
+  const d = await database(pageId);
+  await command(owner, { action: "database.update", pageId, version: d.version, views: d.views, fields: [...d.fields, { id: "people", name: "Personen", type: "relation", relationPage: people }] });
+  const byMail = (await command(owner, { action: "rows.import.relations", pageId, fieldId: "people", propertyId: "mail", values: ["JANE.DOE@example.test", "mailto:max@EXAMPLE.test", "Max@example.test"] })) as RelationMatchAnswer;
+  assert.deepEqual(byMail, { matched: 1, missing: 0, ambiguous: 1, missingValues: [], ambiguousValues: ["jane.doe@example.test"] });
+  // A text property (a user name) still counts letter case: "Jane" and "jane" are two.
+  const byLogin = (await command(owner, { action: "rows.import.relations", pageId, fieldId: "people", propertyId: "login", values: ["Jane", "jane", "MAX"] })) as RelationMatchAnswer;
+  assert.deepEqual(byLogin, { matched: 2, missing: 1, ambiguous: 0, missingValues: ["MAX"], ambiguousValues: [] });
+  await command(owner, { action: "rows.import", pageId, relationMatch: { people: "mail" }, rows: [{ title: "M", people: "Mailto:Max@Example.Test" }] });
+  const maxId = (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", people)).find((r) => JSON.parse(r.cells).title === "Max")!.id;
+  assert.deepEqual((await cellsOf(pageId)).get("M")!.people, [maxId]);
 });
 
 test("ticket numbers match as shown (KON-2) or as the number", async () => {
