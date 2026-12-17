@@ -36,6 +36,14 @@ import {
   isStoredSidebarTab,
   shownLimit,
   sidebarRowTwin,
+  addTabOp,
+  newCustomTab,
+  presetTab,
+  renameTabOp,
+  setTabIconOp,
+  removeTabOp,
+  removableSidebarTab,
+  neighbourSidebarTab,
   type SidebarLayout,
   type SidebarLayoutOp,
 } from "../modules/shared/sidebar-layout";
@@ -1095,4 +1103,112 @@ test("Show N as drawn: unset is all or the default, the chat's All (the cap) lis
   assert.equal(shownLimit(undefined, 8), 8);
   assert.equal(shownLimit(5, 8), 5);
   assert.equal(shownLimit(SIDEBAR_LAYOUT_MAX.limit, 8), undefined);
+});
+
+test("adding a tab: at the end with the id it was made with; once only, also after a 409; a built-in kind once", async () => {
+  const layout = defaultSidebarLayout();
+  const tab = newCustomTab("Projects");
+  const added = addTabOp(tab).apply(layout);
+  assert.deepEqual(ids(added), ["home", "meetings", tab.id]);
+  assert.equal(added.tabs[2].name, "Projects");
+  assert.equal(addTabOp(tab).apply(added), added, "made again: nothing");
+  assert.equal(addTabOp(presetTab("meetings")).apply(layout), layout, "Meetings is there");
+  // Two devices add a tab of their own on the same layout: both stay.
+  const s = server(layout);
+  const first = createSidebarLayoutStore({ wait: async () => {} });
+  const second = createSidebarLayoutStore({ wait: async () => {} });
+  first.fromServer(layout);
+  second.fromServer(layout);
+  const other = newCustomTab("Reading");
+  await first.edit(addTabOp(tab), s.transport);
+  await second.edit(addTabOp(other), s.transport);
+  assert.deepEqual(ids(s.state.layout), ["home", "meetings", tab.id, other.id]);
+  // Meetings removed elsewhere, then added back by both: once.
+  const without = removeTabOp("meetings", { calendar: true }).apply(layout);
+  assert.deepEqual(ids(without), ["home"]);
+  const back = addTabOp(presetTab("meetings")).apply(without);
+  assert.deepEqual(ids(back), ["home", "meetings"]);
+  assert.equal(addTabOp(presetTab("meetings")).apply(back), back);
+});
+
+test("the Chat tab takes the chat section along with its id and settings, else gets a new one; it shows only with the chat on", () => {
+  const layout = setLimitOp("home", "sec-chat", 4).apply(defaultSidebarLayout());
+  const chat = addTabOp(presetTab("chat")).apply(layout);
+  assert.deepEqual(ids(chat), ["home", "meetings", "chat"]);
+  assert.deepEqual(chat.tabs[2].sections, [{ id: "sec-chat", kind: "chat", limit: 4 }]);
+  assert.ok(!chat.tabs[0].sections.some((row) => row.kind === "chat"), "moved, not copied");
+  const none = removeRowOp("home", "sec-chat").apply(defaultSidebarLayout());
+  const fresh = addTabOp(presetTab("chat")).apply(none);
+  assert.equal(fresh.tabs[2].sections.length, 1);
+  assert.equal(fresh.tabs[2].sections[0].kind, "chat");
+  assert.equal(sidebarLayoutProblem(fresh), null);
+  assert.deepEqual(visibleSidebarTabs(chat, { calendar: true }).map((tab) => tab.id), ["home", "meetings"]);
+  assert.deepEqual(visibleSidebarTabs(chat, { calendar: true, chat: true }).map((tab) => tab.id), ["home", "meetings", "chat"]);
+});
+
+test("the tab cap: a thirteenth tab is refused before it shows or is sent", async () => {
+  const full = withTabs(defaultSidebarLayout(), [...defaultSidebarLayout().tabs, ...Array.from({ length: SIDEBAR_LAYOUT_MAX.tabs - 2 }, (_, i) => customTab(`t${i}`))]);
+  assert.equal(sidebarLayoutProblem(full), null);
+  const store = createSidebarLayoutStore();
+  store.fromServer(full);
+  const s = server(full);
+  await assert.rejects(store.edit(addTabOp(newCustomTab("One more")), s.transport), (e: Error) => e instanceof SidebarLayoutRefusedError && e.problem === "tabs");
+  assert.equal(store.layout().tabs.length, SIDEBAR_LAYOUT_MAX.tabs);
+  assert.equal(s.state.saves, 0);
+});
+
+test("renaming a tab and its icon: trimmed, empty takes the default again; a gone tab is left alone, also when made again", async () => {
+  const layout = addTabOp(customTab("t1")).apply(defaultSidebarLayout());
+  const named = renameTabOp("home", "  Desk ").apply(layout);
+  assert.equal(named.tabs[0].name, "Desk");
+  assert.equal("name" in renameTabOp("home", "  ").apply(named).tabs[0], false, "the default name");
+  assert.equal(renameTabOp("home", "x".repeat(80)).apply(layout).tabs[0].name?.length, 60);
+  assert.equal(renameTabOp("gone", "A").apply(layout), layout);
+  const star = setTabIconOp("t1", "star").apply(layout);
+  assert.equal(star.tabs[2].icon, "star");
+  assert.equal("icon" in setTabIconOp("t1", undefined).apply(star).tabs[2], false);
+  assert.equal(setTabIconOp("gone", "star").apply(layout), layout);
+  assert.equal(sidebarLayoutProblem(star), null);
+  // Renamed here while another device moved the tab (409): made again there.
+  const s = server(layout);
+  const store = createSidebarLayoutStore({ wait: async () => {} });
+  store.fromServer(layout);
+  s.state.layout = moveTabOp("t1", { calendar: true }, -1).apply(layout);
+  await store.edit(renameTabOp("t1", "Projects"), s.transport);
+  assert.deepEqual(ids(s.state.layout), ["home", "t1", "meetings"]);
+  assert.equal(s.state.layout.tabs[1].name, "Projects");
+  // Removed elsewhere meanwhile: nothing is sent back.
+  const store2 = createSidebarLayoutStore({ wait: async () => {} });
+  store2.fromServer(s.state.layout);
+  s.state.layout = removeTabOp("t1", { calendar: true }).apply(s.state.layout);
+  await store2.edit(renameTabOp("t1", "Again"), s.transport);
+  assert.deepEqual(ids(s.state.layout), ["home", "meetings"]);
+});
+
+test("removing a tab: with its rows; never the last tab that shows; nothing when gone; the remembered tab falls back", () => {
+  const layout = addTabOp(customTab("t1")).apply(defaultSidebarLayout());
+  const rows = addRowOp("t1", "sections", { id: "sec-favorites2", kind: "recents" }).apply(layout);
+  const removed = removeTabOp("t1", { calendar: true }).apply(rows);
+  assert.deepEqual(ids(removed), ["home", "meetings"]);
+  assert.equal(findSidebarRow(removed, "sec-favorites2"), null);
+  // Home removed: its built-in sections are gone, so "Add section" offers them as new.
+  const noHome = removeTabOp("home", { calendar: true }).apply(layout);
+  assert.deepEqual(ids(noHome), ["meetings", "t1"]);
+  assert.equal(findSidebarRow(noHome, "sec-spaces"), null);
+  assert.notEqual(addRowOp("t1", "sections", newSection("spaces")).apply(noHome), noHome);
+  // The last tab that shows stays: Meetings hidden without the calendar.
+  const two = withTabs(layout, [layout.tabs[1], layout.tabs[2]]);
+  assert.equal(removeTabOp("t1", { calendar: false }).apply(two), two);
+  assert.equal(removableSidebarTab(two, "t1", { calendar: false }), false);
+  assert.equal(removableSidebarTab(two, "t1", { calendar: true }), true);
+  assert.deepEqual(ids(removeTabOp("meetings", { calendar: false }).apply(two)), ["t1"], "a hidden tab may go");
+  const one = withTabs(layout, [layout.tabs[0]]);
+  assert.equal(removeTabOp("home", { calendar: true }).apply(one), one);
+  assert.equal(removeTabOp("gone", { calendar: true }).apply(layout), layout);
+  // The neighbour shown after the chosen tab goes: right, else left.
+  assert.equal(neighbourSidebarTab(["home", "t1", "meetings"], "t1"), "meetings");
+  assert.equal(neighbourSidebarTab(["home", "t1"], "t1"), "home");
+  assert.equal(neighbourSidebarTab(["home"], "gone"), null);
+  // Another device remembered the removed tab: the first that shows.
+  assert.equal(resolveSidebarTabId("t1", visibleSidebarTabs(removed, { calendar: true }).map((tab) => tab.id)), "home");
 });

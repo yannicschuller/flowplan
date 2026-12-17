@@ -3,6 +3,7 @@ import { SidebarResize } from "@/modules/ui/ui/sidebar-resize";
 import { OVERLAY_MAX, OVERLAY_MIN } from "@/modules/ui/edge-swipe";
 import { isMacPlatform, shortcutHint } from "@/modules/ui/keymap";
 import { SidebarTabBar, sidebarPanelId } from "../sidebar-tabs";
+import { SidebarTabAdd } from "./sidebar-tab-add";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { MainNav } from "./main-nav";
 import { SidebarToolbar } from "./sidebar-toolbar";
@@ -24,7 +25,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { hiddenTools, profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
   const { accountItems, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
-  const { chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, setDrawerFilter, sidebarTab, tabItems, tabsActive, visibleTabs } = sidebarTabState;
+  const { addTab, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, tabsActive, visibleTabs } = sidebarTabState;
   const { endTreeHandleWithSidebar } = treeHandle;
   const { treeRoot } = treeUi;
   const { canCreate } = view;
@@ -74,6 +75,14 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             onStacked={() => chooseStacked(true)}
             meetings={meetingsShown}
             list={treeRoot}
+            presets={tabPresets}
+            onAdd={addTab}
+            renaming={renamingTab}
+            onRenameStart={setRenamingTab}
+            onRename={renameTab}
+            onRenameCancel={() => setRenamingTab(null)}
+            onIcon={setTabIcon}
+            onRemove={removeTab}
             strip={chipNav}
             // The pages filter is always shown; the magnifier is the
             // conversations filter's.
@@ -94,6 +103,12 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
               ) : undefined
             }
           />
+        )}
+        {/* Tabs on with one tab to show: only the "+" to add a second. */}
+        {!tabsActive && sidebarTabsOn && visibleTabs.length === 1 && (
+          <div className="sidebar-tabs sidebar-tabs-single">
+            <SidebarTabAdd presets={tabPresets} onAdd={addTab} />
+          </div>
         )}
         <div
           className="sidebar-scroll"

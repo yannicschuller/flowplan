@@ -1398,6 +1398,14 @@ label.hit-check {
     border-radius: 0;
     gap: 0;
   }
+  .sidebar[data-drawer-compact] .sidebar-tab-list {
+    gap: 0;
+  }
+  .sidebar[data-drawer-compact] .sidebar-tab-add {
+    width: 40px;
+    height: 44px;
+    border-radius: 0;
+  }
   .sidebar[data-drawer-compact] .sidebar-tab {
     flex: 1 1 0;
     min-width: 0;

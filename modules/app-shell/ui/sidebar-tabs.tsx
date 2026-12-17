@@ -13,11 +13,15 @@
 // press, the context menu key or Shift+F10) switches to the stacked sidebar
 // and moves the tab it was opened on; the tabs
 // are dragged into another order (with the mouse, or on touch screens held
-// first), and Alt + ← / → move the focused tab.
+// first), and Alt + ← / → move the focused tab. Tabs are added with the
+// "+" after the last one (modules/app-shell/ui/sidebar/sidebar-tab-add.tsx);
+// the menu also renames a tab in place, gives it an icon and deletes it.
 import { elementOf } from "@/modules/ui/dom-target";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, House, Rows, SquaresFour } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, House, PencilSimple, Rows, Smiley, SquaresFour, Trash } from "@phosphor-icons/react";
+import { SIDEBAR_TAB_ICONS, type SidebarTabIcon, type SidebarTabPreset } from "@/modules/shared/sidebar-layout";
+import { SidebarTabAdd, TAB_ICON_COMPONENTS, TabNameInput, useTabIconName } from "./sidebar/sidebar-tab-add";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useChatList } from "@/modules/chat/ui/chat-store";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
@@ -31,7 +35,8 @@ import type { MeetingListItem } from "@/modules/calls/meetings";
 // keyed by their ids: `home`, `meetings`, or one of their own.
 export const sidebarTabId = (tab: string) => `sidebar-tab-${tab}`;
 export const sidebarPanelId = (tab: string) => `sidebar-panel-${tab}`;
-export type SidebarTabItem = { id: string; kind: string; name: string };
+// `icon`: one the person chose; `removable`: not the last tab that shows.
+export type SidebarTabItem = { id: string; kind: string; name: string; icon?: SidebarTabIcon; removable?: boolean };
 // A built-in tab's name, else the one the person gave it.
 export function useSidebarTabName() {
   const t = useT();
@@ -48,7 +53,7 @@ export function useSidebarTabName() {
             : t("Tab", "Tab"));
 }
 const ICONS = { home: House, meetings: CalendarBlank, chat: ChatsCircle, tasks: CheckSquare } as const;
-const iconOf = (kind: string) => (kind === "home" || kind === "meetings" || kind === "chat" || kind === "tasks" ? ICONS[kind] : SquaresFour);
+const iconOf = (kind: string, icon?: SidebarTabIcon) => (icon ? TAB_ICON_COMPONENTS[icon] : kind === "home" || kind === "meetings" || kind === "chat" || kind === "tasks" ? ICONS[kind] : SquaresFour);
 
 // Touch: held this long, a tab opens its menu – or, moved then, is dragged.
 const HOLD_MS = 480;
@@ -67,6 +72,14 @@ export function SidebarTabBar({
   strip,
   after,
   list,
+  presets,
+  onAdd,
+  renaming,
+  onRenameStart,
+  onRename,
+  onRenameCancel,
+  onIcon,
+  onRemove,
 }: {
   items: readonly SidebarTabItem[];
   current: string;
@@ -85,12 +98,24 @@ export function SidebarTabBar({
   after?: ReactNode;
   // The list below the row: it follows a swipe on the row (phones).
   list?: RefObject<HTMLElement | null>;
+  // Adding a tab ("+"): the built-in ones offered again, and the choice.
+  presets?: readonly SidebarTabPreset[];
+  onAdd?: (choice: SidebarTabPreset | "blank") => void;
+  // The tab whose name is edited in place, and the menu's other changes.
+  renaming?: string | null;
+  onRenameStart?: (tab: string) => void;
+  onRename?: (tab: string, name: string) => void;
+  onRenameCancel?: () => void;
+  onIcon?: (tab: string, icon: SidebarTabIcon | undefined) => void;
+  onRemove?: (tab: string) => void;
 }) {
   const t = useT();
   const row = useRef<HTMLDivElement>(null);
   const tabs = items.map((item) => item.id);
   const itemOf = (tab: string) => items.find((item) => item.id === tab);
-  const [menu, setMenu] = useState<{ tab: string | null; x: number; y: number } | null>(null);
+  const iconName = useTabIconName();
+  // `icons`: the menu shows the icons to choose from instead.
+  const [menu, setMenu] = useState<{ tab: string | null; x: number; y: number; icons?: boolean } | null>(null);
   // A tab being dragged: where it lands (null: its own place) and how far
   // the pointer moved (the tab follows it, --tab-drag-x).
   const [drag, setDrag] = useState<{ tab: string; over: string | null } | null>(null);
@@ -106,8 +131,24 @@ export function SidebarTabBar({
   // The tabs are fixed (Home and Calendar): the menu offers the stacked
   // sidebar and moving the tab it was opened on.
   const menuItems = (): ContextMenuItem[] => {
-    const items: ContextMenuItem[] = [{ icon: <Rows size={16} aria-hidden />, label: t("Alles untereinander anzeigen", "Show everything stacked"), run: onStacked }];
     const target = menu?.tab;
+    const item = target ? itemOf(target) : undefined;
+    if (menu?.icons && target && item && onIcon)
+      return [
+        { icon: <SquaresFour size={16} aria-hidden />, label: t("Standardsymbol", "Default icon"), checked: !item.icon, run: () => onIcon(target, undefined) },
+        ...SIDEBAR_TAB_ICONS.map((icon): ContextMenuItem => {
+          const Icon = TAB_ICON_COMPONENTS[icon];
+          return { icon: <Icon size={16} aria-hidden />, label: iconName(icon), checked: item.icon === icon, run: () => onIcon(target, icon) };
+        }),
+      ];
+    const items: ContextMenuItem[] = [];
+    if (target && item) {
+      if (onRenameStart) items.push({ icon: <PencilSimple size={16} aria-hidden />, label: t("Umbenennen", "Rename"), run: () => onRenameStart(target) });
+      if (onIcon) items.push({ icon: <Smiley size={16} aria-hidden />, label: t("Symbol ändern", "Change icon"), keepOpen: true, run: () => setMenu((open) => open && { ...open, icons: true }) });
+      if (onRemove) items.push({ icon: <Trash size={16} aria-hidden />, label: t("Tab löschen", "Delete tab"), danger: true, disabled: !item.removable, run: () => onRemove(target) });
+      if (items.length) items.push("separator");
+    }
+    items.push({ icon: <Rows size={16} aria-hidden />, label: t("Alles untereinander anzeigen", "Show everything stacked"), run: onStacked });
     if (target && tabs.includes(target) && tabs.length > 1) {
       const at = tabs.indexOf(target);
       items.push(
@@ -195,9 +236,10 @@ export function SidebarTabBar({
   const dropSide = (tab: string) => (drag?.over === tab ? (tabs.indexOf(tab) > tabs.indexOf(drag.tab) ? " drop-after" : " drop-before") : "");
 
   const tablist = (
+    <div className={`sidebar-tabs${drag ? " sidebar-tabs-dragging" : ""}`}>
       <div
         ref={row}
-        className={`sidebar-tabs${drag ? " sidebar-tabs-dragging" : ""}`}
+        className="sidebar-tab-list"
         role="tablist"
         aria-label={t("Seitenleiste", "Sidebar")}
         // A sideways move here belongs to the tabs (a swipe to the
@@ -243,11 +285,29 @@ export function SidebarTabBar({
       >
         {tabs.map((tab) => {
           const item = itemOf(tab);
-          const Icon = iconOf(item?.kind ?? "");
+          const Icon = iconOf(item?.kind ?? "", item?.icon);
           const name = item?.name ?? tab;
           const active = tab === current;
           const i = tabs.indexOf(tab);
           const keys = i < 9 ? (mac ? ` (⌥ ${i + 1})` : ` (Alt + ${i + 1})`) : "";
+          if (renaming === tab && onRename)
+            return (
+              <div key={tab} className={`sidebar-tab sidebar-tab-renaming${active ? " active" : ""}`} data-sidebar-tab={tab}>
+                <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
+                <TabNameInput
+                  name={name}
+                  label={t("Name des Tabs", "Tab name")}
+                  onSave={(next) => {
+                    onRename(tab, next);
+                    focusTab(tab);
+                  }}
+                  onCancel={() => {
+                    onRenameCancel?.();
+                    focusTab(tab);
+                  }}
+                />
+              </div>
+            );
           return (
             <button
               key={tab}
@@ -280,6 +340,8 @@ export function SidebarTabBar({
           );
         })}
       </div>
+      {onAdd && <SidebarTabAdd presets={presets ?? []} onAdd={onAdd} />}
+    </div>
   );
   return (
     <>

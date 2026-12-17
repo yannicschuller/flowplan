@@ -131,11 +131,11 @@ Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arb
 
 ### Tabs in der Seitenleiste {since=0.14.3}
 
-Oben bleiben **Suchen** und **KI fragen**, darunter die Tabs. **Start**: Zeilen wie in Notion (**Startseite**, **Meetings**, **Posteingang**, **Meine Aufgaben**, **Bibliothek**, **Neue Seite**, je nach Verfügbarkeit), eine Linie, dann Favoriten, Sammlungen, [Chat](/chat) und die Bereiche mit Filter. **Meetings** (mit Kalender oder [Meetings](/scheduled-meetings)): Monat, Termine, nächste Meetings; ein Punkt für laufende oder nahe. Auf dem Handy sind die Zeilen Chips, ohne Startseite und Posteingang. {since=0.15.1}
+Oben bleiben **Suchen** und **KI fragen**, darunter die Tabs. **Start**: Zeilen wie in Notion (**Startseite**, **Meetings**, **Posteingang**, **Meine Aufgaben**, **Bibliothek**, **Neue Seite**, falls verfügbar), dann Favoriten, Sammlungen, [Chat](/chat) und die Bereiche mit Filter. **Meetings** (mit Kalender oder [Meetings](/scheduled-meetings)): Monat, Termine, nächste Meetings; ein Punkt für laufende oder nahe. Auf dem Handy sind die Zeilen Chips, ohne Startseite und Posteingang. {since=0.15.1}
 
-<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd> (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen. Rechtsklick (oder lange drücken) auf einen Tab: **Alles untereinander anzeigen**. Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet, auf allen Geräten. Griff ⠿ und **+** auf dem Handy nach langem Drücken. {since=0.14.3}
+<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen. **+** nach den Tabs: **Leerer Tab** (gleich benennen), Meetings, Chat; bis zu 12. Rechtsklick (lange drücken) auf einen Tab: **Umbenennen** (leer: Standardname), **Symbol ändern**, **Tab löschen** samt Zeilen, **Alles untereinander anzeigen**. Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet, geräteübergreifend. {since=0.15.1}
 
-Zeige auf eine Zeile (Handy: lange drücken): ⠿ zieht sie, die Regler öffnen ihr Menü, × entfernt sie. Das Menü (auch Rechtsklick) hat **Anzeigen** 3, 5, 10 oder alle für Listen, **Nach oben**/**Nach unten** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) und **In Tab verschieben**. **Verknüpfung hinzufügen** fügt einen Ort oder eine Seite hinzu, **Abschnitt hinzufügen** Favoriten, Sammlungen, alle Bereiche, einen Bereich oder Chat; der Tab Meetings nimmt sie unter seinem Kalender auf. {since=0.15.1}
+Zeige auf eine Zeile (Handy: lange drücken): ⠿ zieht sie, die Regler öffnen ihr Menü, × entfernt sie. Das Menü (auch Rechtsklick) hat **Anzeigen** 3, 5, 10 oder alle für Listen, **Nach oben**/**Nach unten** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) und **In Tab verschieben**. **Verknüpfung hinzufügen**: Ort oder Seite; **Abschnitt hinzufügen**: Favoriten, Sammlungen, alle Bereiche, ein Bereich oder Chat, bei Meetings unter dem Kalender. {since=0.15.1}
 
 ### Einen Zweig in der Seitenleiste fokussieren {since=0.9.8}
 

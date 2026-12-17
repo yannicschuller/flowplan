@@ -346,7 +346,8 @@ export function legacyTabLayoutOf(
 // custom tabs always, Meetings while calendar or meetings are on. Unknown
 // kinds are skipped (kept in the layout). With none left, the default Home
 // tab stands in, so there is always one.
-export type SidebarAvailability = { calendar: boolean };
+// `chat`: the Chat tab (P3) shows only while the chat is on.
+export type SidebarAvailability = { calendar: boolean; chat?: boolean };
 export function visibleSidebarTabs(
   layout: SidebarLayout,
   available: SidebarAvailability,
@@ -355,7 +356,8 @@ export function visibleSidebarTabs(
     (tab) =>
       tab.kind === "home" ||
       tab.kind === "custom" ||
-      (tab.kind === "meetings" && available.calendar),
+      (tab.kind === "meetings" && available.calendar) ||
+      (tab.kind === "chat" && !!available.chat),
   );
   return shown.length ? shown : defaultSidebarLayout().tabs.slice(0, 1);
 }
@@ -602,3 +604,87 @@ export const LIMITED_SECTIONS: readonly string[] = ["favorites", "collections", 
 // all of them.
 export const shownLimit = (limit: number | undefined, fallback?: number): number | undefined =>
   limit === undefined ? fallback : limit >= SIDEBAR_LAYOUT_MAX.limit ? undefined : limit;
+
+// Tabs (P3): added (a blank tab of one's own or a preset), renamed, given
+// an icon, removed. Like the rows' changes, each names its tab by id and
+// does nothing when it is gone; a tab's id is given when it is added.
+export const CHAT_TAB_ID = "chat";
+// The icons a tab can be given (a small fixed set; drawn by
+// modules/app-shell/ui/sidebar-tabs.tsx).
+export const SIDEBAR_TAB_ICONS = ["house", "calendar", "chats", "star", "folder", "book", "briefcase", "lightning", "heart", "flag"] as const;
+export type SidebarTabIcon = (typeof SIDEBAR_TAB_ICONS)[number];
+export const isSidebarTabIcon = (value: string | undefined): value is SidebarTabIcon => SIDEBAR_TAB_ICONS.some((icon) => icon === value);
+// A tab of one's own, empty, with the name it starts with.
+export const newCustomTab = (name: string): SidebarLayoutTab => ({ id: newSidebarRowId(), kind: "custom", name: name.slice(0, 60), shortcuts: [], sections: [] });
+
+// A tab added at the end. Nothing when its id is there already (made again
+// after a 409) or, for a built-in kind (Meetings, Chat), a tab of that kind
+// is. The Chat tab takes the chat section along from where it is (its id
+// and settings), else gets a new one.
+export function addSidebarTab(layout: SidebarLayout, tab: SidebarLayoutTab): SidebarLayout {
+  if (layout.tabs.some((own) => own.id === tab.id || (tab.kind !== "custom" && own.kind === tab.kind))) return layout;
+  if (tab.kind !== "chat") return { ...layout, tabs: [...layout.tabs, tab] };
+  const kept = layout.tabs.flatMap((own) => own.sections.filter((row) => row.kind === "chat").map((row) => ({ own, row })))[0];
+  const without = kept ? removeSidebarRow(layout, kept.own.id, kept.row.id) : layout;
+  return { ...without, tabs: [...without.tabs, { ...tab, sections: [kept?.row ?? tab.sections[0] ?? newSection("chat")] }] };
+}
+export const addTabOp = (tab: SidebarLayoutTab): SidebarLayoutOp => ({
+  name: "addTab",
+  apply: (layout) => addSidebarTab(layout, tab),
+});
+// The built-in tabs offered again once removed: Meetings (empty: its
+// calendar shows on top) and Chat (with the chat section).
+export type SidebarTabPreset = "meetings" | "chat";
+export const presetTab = (kind: SidebarTabPreset): SidebarLayoutTab =>
+  kind === "meetings"
+    ? { id: MEETINGS_TAB_ID, kind: "meetings", shortcuts: [], sections: [] }
+    : { id: CHAT_TAB_ID, kind: "chat", shortcuts: [], sections: [newSection("chat")] };
+
+// A tab's name: trimmed, at most 60 characters; empty takes the name off,
+// so a built-in tab shows its default (in the person's language) again.
+export function renameSidebarTab(layout: SidebarLayout, tabId: string, name: string): SidebarLayout {
+  if (!layout.tabs.some((tab) => tab.id === tabId)) return layout;
+  const trimmed = name.trim().slice(0, 60);
+  return withTab(layout, tabId, (tab) => {
+    const { name: _old, ...rest } = tab;
+    return trimmed ? { ...rest, name: trimmed } : rest;
+  });
+}
+export const renameTabOp = (tabId: string, name: string): SidebarLayoutOp => ({
+  name: "renameTab",
+  apply: (layout) => renameSidebarTab(layout, tabId, name),
+});
+// A tab's icon; undefined: the one of its kind.
+export function setSidebarTabIcon(layout: SidebarLayout, tabId: string, icon: SidebarTabIcon | undefined): SidebarLayout {
+  if (!layout.tabs.some((tab) => tab.id === tabId)) return layout;
+  return withTab(layout, tabId, (tab) => {
+    const { icon: _old, ...rest } = tab;
+    return icon ? { ...rest, icon } : rest;
+  });
+}
+export const setTabIconOp = (tabId: string, icon: SidebarTabIcon | undefined): SidebarLayoutOp => ({
+  name: "setTabIcon",
+  apply: (layout) => setSidebarTabIcon(layout, tabId, icon),
+});
+// A tab removed with its rows. Never the last tab that shows (worked out on
+// the layout the change is made on): nothing then. Built-in sections it
+// held are gone too, so "+ Add section" offers them as new.
+export function removeSidebarTab(layout: SidebarLayout, tabId: string, available: SidebarAvailability): SidebarLayout {
+  if (!layout.tabs.some((tab) => tab.id === tabId)) return layout;
+  const shown = visibleSidebarTabs(layout, available).filter((tab) => isStoredSidebarTab(layout, tab));
+  if (shown.length <= 1 && shown.some((tab) => tab.id === tabId)) return layout;
+  if (layout.tabs.length <= 1) return layout;
+  return { ...layout, tabs: layout.tabs.filter((tab) => tab.id !== tabId) };
+}
+export const removeTabOp = (tabId: string, available: SidebarAvailability): SidebarLayoutOp => ({
+  name: "removeTab",
+  apply: (layout) => removeSidebarTab(layout, tabId, available),
+});
+// Whether a tab may be removed: not the last one that shows.
+export const removableSidebarTab = (layout: SidebarLayout, tabId: string, available: SidebarAvailability) => removeSidebarTab(layout, tabId, available) !== layout;
+// The tab shown after `tabId` is removed: its right neighbour, else its left one.
+export function neighbourSidebarTab(shown: readonly string[], tabId: string): string | null {
+  const at = shown.indexOf(tabId);
+  if (at < 0) return null;
+  return shown[at + 1] ?? shown[at - 1] ?? null;
+}

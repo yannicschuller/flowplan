@@ -1,7 +1,8 @@
 import { isMacPlatform } from "@/modules/ui/keymap";
 import { sidebarTabShortcut } from "@/modules/chat/sidebar-tabs";
 import { setSidebarTabsLocal, sidebarTabsPref, useSidebarTabsPref } from "@/modules/chat/sidebar-tabs-pref-client";
-import { SIDEBAR_LAYOUT_MAX, moveTabOp, resolveSidebarTabId, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
+import { SIDEBAR_LAYOUT_MAX, addTabOp, isSidebarTabIcon, moveTabOp, neighbourSidebarTab, newCustomTab, presetTab, removableSidebarTab, removeTabOp, renameTabOp, resolveSidebarTabId, setTabIconOp, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabIcon, type SidebarTabPreset, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
+import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useState, useEffectEvent, useRef } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import type { PageDataState } from "../shell-data/use-page-data";
@@ -36,9 +37,16 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
   const tabName = useSidebarTabName();
   // The tabs this sidebar shows, whether as a row or stacked: worked out
   // from the layout alone (Meetings while calendar or meetings are on).
-  const visibleTabs: SidebarLayoutTab[] = visibleSidebarTabs(layout, { calendar: calendarShown });
+  const available = { calendar: calendarShown, chat: chatShown };
+  const visibleTabs: SidebarLayoutTab[] = visibleSidebarTabs(layout, available);
   const visibleIds = visibleTabs.map((tab) => tab.id);
-  const tabItems: SidebarTabItem[] = visibleTabs.map((tab) => ({ id: tab.id, kind: tab.kind, name: tabName(tab) }));
+  const tabItems: SidebarTabItem[] = visibleTabs.map((tab) => ({
+    id: tab.id,
+    kind: tab.kind,
+    name: tabName(tab),
+    icon: isSidebarTabIcon(tab.icon) ? tab.icon : undefined,
+    removable: removableSidebarTab(layout, tab.id, available),
+  }));
   const tabsPossible = visibleTabs.length > 1;
   const tabsActive = sidebarTabsOn && tabsPossible;
   const sidebarTabs = tabsActive ? visibleIds : [];
@@ -73,7 +81,7 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
       );
     });
   };
-  const moveTab = (tab: string, step: SidebarTabStep) => editLayout(moveTabOp(tab, { calendar: calendarShown }, step));
+  const moveTab = (tab: string, step: SidebarTabStep) => editLayout(moveTabOp(tab, available, step));
   // The phone's compact drawer: the Chat tab's filter field opened by the
   // magnifier beside the tabs (folded again when left empty).
   const [drawerFilter, setDrawerFilter] = useState(false);
@@ -108,6 +116,51 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     const root = treeRootRef.current;
     if (root && tabsActive) root.scrollTop = tabScroll.current[sidebarTab] ?? 0;
   }, [sidebarTab, tabsActive, treeRootRef]);
+  // Adding, naming and removing tabs (the "+" beside them and their menu).
+  // The built-in tabs offered again once gone: Meetings while calendar or
+  // meetings are on, Chat while the chat is.
+  const tabPresets: SidebarTabPreset[] = [
+    ...(calendarShown && !layout.tabs.some((tab) => tab.kind === "meetings") ? (["meetings"] as const) : []),
+    ...(chatShown && !layout.tabs.some((tab) => tab.kind === "chat") ? (["chat"] as const) : []),
+  ];
+  // The tab whose name is being edited in place (a new blank tab at once).
+  const [renamingTab, setRenamingTab] = useState<string | null>(null);
+  const addTab = (preset: SidebarTabPreset | "blank") => {
+    if (layout.tabs.length >= SIDEBAR_LAYOUT_MAX.tabs) {
+      notifyError(new Error(t(`Die Seitenleiste hat höchstens ${SIDEBAR_LAYOUT_MAX.tabs} Tabs.`, `The sidebar has at most ${SIDEBAR_LAYOUT_MAX.tabs} tabs.`)));
+      return;
+    }
+    const tab = preset === "blank" ? newCustomTab(t("Neuer Tab", "New tab")) : presetTab(preset);
+    editLayout(addTabOp(tab));
+    chooseSidebarTab(tab.id);
+    if (preset === "blank") setRenamingTab(tab.id);
+  };
+  const renameTab = (tab: string, name: string) => {
+    setRenamingTab(null);
+    editLayout(renameTabOp(tab, name));
+  };
+  const setTabIcon = (tab: string, icon: SidebarTabIcon | undefined) => editLayout(setTabIconOp(tab, icon));
+  const removeTab = (tab: string) => {
+    removeTabAsked(tab).catch(notifyError);
+  };
+  const removeTabAsked = async (tab: string) => {
+    const shown = visibleTabs.find((entry) => entry.id === tab);
+    if (!shown || !removableSidebarTab(layout, tab, available)) return;
+    const rows = shown.shortcuts.length + shown.sections.length;
+    const ok = await confirmDanger(
+      rows
+        ? t(`Tab „${tabName(shown)}“ mit seinen ${rows} Einträgen löschen?`, `Delete the tab “${tabName(shown)}” with its ${rows} entries?`)
+        : t(`Tab „${tabName(shown)}“ löschen?`, `Delete the tab “${tabName(shown)}”?`),
+      t("Löschen", "Delete"),
+    );
+    if (!ok) return;
+    // The chosen tab gone: its neighbour shows (right, else left).
+    if (tab === sidebarTab) {
+      const next = neighbourSidebarTab(visibleIds, tab);
+      if (next) chooseSidebarTab(next);
+    }
+    editLayout(removeTabOp(tab, available));
+  };
   // Opening a conversation from anywhere (a notification, a link, the
   // quick search) shows the tab that lists the chat – only when a place
   // opens, not when the tab is changed by hand.
@@ -134,6 +187,6 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     storeSidebarTabId(tab);
     return true;
   });
-  return { chatShown, meetingsShown, calendarShown, layout, visibleTabs, tabItems, sidebarTabs, chooseStacked, editLayout, moveTab, drawerFilter, setDrawerFilter, touchHandles, setTouchHandles, tabsPossible, tabsActive, sidebarTab, tabsVisited, chooseSidebarTab, sidebarTabKey };
+  return { chatShown, meetingsShown, calendarShown, layout, visibleTabs, tabItems, sidebarTabs, chooseStacked, editLayout, moveTab, tabPresets, addTab, renamingTab, setRenamingTab, renameTab, setTabIcon, removeTab, sidebarTabsOn, drawerFilter, setDrawerFilter, touchHandles, setTouchHandles, tabsPossible, tabsActive, sidebarTab, tabsVisited, chooseSidebarTab, sidebarTabKey };
 }
 export type SidebarTabsState = ReturnType<typeof useSidebarTabs>;

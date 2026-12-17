@@ -868,6 +868,84 @@ a.icon-button {
   flex-shrink: 0;
   min-width: 0;
 }
+/* The tabs themselves, then the "+" that adds one. */
+.sidebar-tab-list {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.sidebar-tab-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .sidebar-tab-add:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.sidebar-tab-add:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -2px;
+}
+/* One tab to show: only the "+", at the row's right end. */
+.sidebar-tabs-single {
+  justify-content: flex-end;
+  border-color: transparent;
+}
+.sidebar-tab-add-list {
+  z-index: 1000;
+  width: 240px;
+  padding: 4px;
+}
+.sidebar-tab-add-search {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.sidebar-tab-add-list [role="option"] {
+  cursor: pointer;
+}
+.sidebar-tab-add-list [role="option"].active {
+  background: var(--hover);
+}
+.sidebar-tab-add-empty {
+  padding: 6px 8px;
+  color: var(--muted);
+}
+/* A tab's name edited in place. */
+.sidebar-tab.sidebar-tab-renaming {
+  flex: 2 1 0;
+  min-width: 96px;
+  cursor: default;
+}
+.sidebar-tab-rename {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--focus-border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
 .sidebar-tab {
   position: relative;
   display: inline-flex;
@@ -902,6 +980,15 @@ a.icon-button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Many tabs: below 56 px a tab not chosen shows only its icon. */
+.sidebar-tab {
+  container-type: inline-size;
+}
+@container (max-width: 56px) {
+  .sidebar-tab:not(.active) > .sidebar-tab-label {
+    display: none;
+  }
 }
 .sidebar-tab:focus-visible {
   outline: 2px solid var(--focus-border);
