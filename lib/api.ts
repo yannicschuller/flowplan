@@ -5,6 +5,7 @@ import { rescuePageDocument, rescueRowDocument } from "./document-rescue";
 import { withReadMemo } from "./read-memo";
 import { withRowActivity } from "./row-activity-context";
 import { applyImportUpdates, importMatchInput, planImportMatch, previewImportMatch } from "./import-update";
+import { applyRelationMatch, previewRelationMatch, relationMatchInput } from "./import-relations";
 import { duplicateNewOptions } from "./option-search";
 import { sidebarPages, withKeptParts, workspaceMembers } from "./bootstrap-pages";
 import { noteRequestAction } from "./request-context";
@@ -3992,6 +3993,11 @@ async function runCommand(
           ticketField && b.ticketFloor !== undefined && b.ticketFloor !== null
             ? await importTicketNumbers(pid(), ticketValues, z.number().int().min(0).max(TICKET_MAX).parse(b.ticketFloor))
             : null;
+        // Relations matched by another property of their database (#1268,
+        // lib/import-relations.ts): those cells hold values of that
+        // property, which become the ids of the one record each finds.
+        const relationMatch = b.relationMatch === undefined || b.relationMatch === null ? null : relationMatchInput.parse(b.relationMatch);
+        const relations = relationMatch ? await applyRelationMatch(user, await write(), (await database(pid())).fields, relationMatch, imported) : null;
         // Values missing from select properties become options (and a
         // different letter case takes the option's spelling).
         const options = addImportedOptions((await database(pid())).fields, imported);
@@ -4032,6 +4038,7 @@ async function runCommand(
           imported: adding.length,
           newOptions: options.added,
           ...(newFields.length ? { newFields: newFields.map((f) => f.id) } : {}),
+          ...(relations ? { relations } : {}),
           ...(plan
             ? {
                 updated: changed.updated,
@@ -4859,6 +4866,23 @@ async function runCommand(
           fieldsNow,
           z.string().min(1).max(100).parse(b.fieldId),
           z.array(z.union([z.string().max(1000), z.number()])).max(100_000).parse(b.keys),
+        );
+        break;
+      }
+      case "rows.import.relations": {
+        // The preview of a relation column matched by another property of
+        // its database (#1268): what the file's values would link.
+        const p = await write();
+        const fieldsNow = (await database(pid())).fields;
+        const fieldId = z.string().min(1).max(100).parse(b.fieldId);
+        await assertFieldsWritable(user, p, fieldsNow, [fieldId]);
+        result = await previewRelationMatch(
+          user,
+          p,
+          fieldsNow,
+          fieldId,
+          z.string().min(1).max(100).parse(b.propertyId),
+          z.array(z.union([z.string().max(10000), z.number(), z.array(z.string().max(1000)).max(500)])).max(100_000).parse(b.values),
         );
         break;
       }

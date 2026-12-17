@@ -6,6 +6,11 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Relations matched by another property in the import (#1268, lib/import-relations.ts).
+  "Abgleich nur für Relationen.": "Matching by a property works only for relations.",
+  "Die verknüpfte Datenbank ist gesperrt.": "The related database is locked.",
+  "Die Abgleich-Eigenschaft muss eine Text-, Zahl-, Auswahl-, URL-, E-Mail-, Telefon- oder Ticketnummer-Eigenschaft sein.": "The property to match by must be a text, number, select, URL, e-mail, phone or ticket number property.",
+  "Höchstens 50 Relationen.": "At most 50 relations.",
   // Incoming chat webhooks (#1234, lib/chat-webhooks.ts).
   "Eingehende Webhooks verwalten nur Kanal-Admins.": "Only channel admins manage incoming webhooks.",
   "Eingehende Webhooks gibt es nur in Kanälen.": "Incoming webhooks exist only in channels.",

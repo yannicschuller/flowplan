@@ -150,7 +150,7 @@ export const commandActionNames = [
   "row.create", "row.update", "row.delete", "row.move", "row.schedule", "row.access", "row.appearance",
   "row.recurrence", "row.repeat", "row.detachOccurrence", "row.document.sync", "row.document.rescue", "row.snapshot", "row.snapshot.restore",
   "row.template.save", "row.template.default", "row.template.delete", "row.template.apply", "row.trash.restore", "row.trash.purge",
-  "rows.import", "rows.import.match", "rows.bulk", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
+  "rows.import", "rows.import.match", "rows.import.relations", "rows.bulk", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
   "citation.import", "citation.remove", "whiteboard.sync", "whiteboard.toRecords", "dashboard.save",
   "notebook.paper", "notebook.sheet.add", "notebook.sheet.duplicate", "notebook.sheet.delete", "notebook.sheet.move", "notebook.sheet.paper", "notebook.import", "notebook.attach", "notebook.detach",
   "notebook.pictures", "notebook.stickers", "notebook.sticker.save", "notebook.sticker.rename", "notebook.sticker.delete", "notebook.sticker.insert", "notebook.templates", "notebook.template.update", "notebook.template.delete",
@@ -212,6 +212,14 @@ const cells = z
   .describe(
     "Property values by property ID (the first property is the title). Text properties other than the title hold inline Markdown (#126): **bold**, _italic_ (or *italic*), ~~strike~~, `code`, [label](https://…) links (http, https and mailto only) and \\n for a line break – no headings, lists or other blocks. A backslash keeps * _ ~ ` [ ] \\ literal, so plain text is sent escaped. Records are read the same way; the title is plain text.",
   );
+// What the values of a relation column found (#1268, lib/import-relations.ts).
+const relationMatchAnswer = z.object({
+  matched: z.number().int(),
+  missing: z.number().int(),
+  ambiguous: z.number().int(),
+  missingValues: z.array(z.string()),
+  ambiguousValues: z.array(z.string()),
+});
 // One's own chat status (lib/chat-presence.ts ownStatus).
 const chatOwnStatus = z.object({
   emoji: z.string().nullable(),
@@ -2215,6 +2223,12 @@ export const commandActions: ActionDoc[] = [
         .describe(
           "#1175 (since 0.14.4): update existing records by a key column instead of only adding. A row whose key (the value of `fieldId`, compared as text without formatting, white space trimmed, letter case counting) matches exactly one record you may change updates that record: the cells the row has are written (an empty value clears it), properties without a cell keep their value. Rows without a match are added (unless `addMissing: false`). Skipped and counted in `skipped`: rows without a key (`noKey`), keys the call has more than once (`duplicateInFile`), keys several records have (`duplicateInDatabase`), records you may only read (`readOnly`) and, with `addMissing: false`, rows without a match (`notAdded`). Records hidden from you are not matched. `contents` and `documents` go only with added records; not with `ticketFloor` (400). The answer adds `updated` (records changed) and `unchanged` (matched, values already so). Changed records run their rules and workflows like an edit. Preview with `rows.import.match`.",
         ),
+      relationMatch: z
+        .record(z.string().max(100), z.string().max(100))
+        .optional()
+        .describe(
+          "#1268 (since 0.15.1): link relations by another property of their database instead of by record id. Maps a relation property's id to the id of a property of the database it points to (text, number, select, URL, e-mail, phone or ticket number; one you may read). The rows' cells of that relation property then hold values of that property: a text (split at commas, as a CSV cell; a value with a comma that a record has stays whole) or a list of texts. Compared as the key of `match` (text without formatting, white space trimmed, letter case counting; a ticket number as `PRJ-17` or `17`). Each value that exactly one record you may read has links that record; values that no record or several records have leave their link out and are counted in `relations`. Never creates records in the other database. At most 50 relation properties. Preview with `rows.import.relations`.",
+        ),
       ticketFloor: z
         .number()
         .int()
@@ -2229,6 +2243,10 @@ export const commandActions: ActionDoc[] = [
       imported: z.number().int(),
       newOptions: z.array(z.object({ id: z.string(), name: z.string(), options: z.array(z.string()) })),
       newFields: z.array(z.string()).optional(),
+      relations: z
+        .record(z.string(), relationMatchAnswer)
+        .optional()
+        .describe("With `relationMatch`: per relation property, how many of its values linked a record (`matched`), found none (`missing`) or several (`ambiguous`), with the first 20 of those values"),
       updated: z.number().int().optional(),
       unchanged: z.number().int().optional(),
       skipped: z
@@ -2254,6 +2272,20 @@ export const commandActions: ActionDoc[] = [
       missing: z.number().int(),
       ambiguousKeys: z.array(z.string()),
     }),
+  },
+  {
+    action: "rows.import.relations",
+    summary: "Preview the links of a relation column matched by another property",
+    description:
+      "#1268 (since 0.15.1): needs edit rights on the database and write access to the relation property; the database it points to must be one you may read. For the cells of a file's relation column (`values`, as `rows.import` with `relationMatch` reads them) and a property of the other database (`propertyId`), answers how many values exactly one record you may read has (`matched`), how many none (`missing`) and how many several (`ambiguous`), each value counted once, with the first 20 of the values not found and not clear. Changes nothing.",
+    input: z.object({
+      action: z.literal("rows.import.relations"),
+      pageId: uuid.describe("Page ID of the database"),
+      fieldId: z.string().max(100).describe("The relation property"),
+      propertyId: z.string().max(100).describe("The property of the related database to match by"),
+      values: z.array(z.union([z.string().max(10000), z.number(), z.array(z.string().max(1000)).max(500)])).max(100000),
+    }),
+    result: relationMatchAnswer,
   },
   {
     action: "comment.create",
