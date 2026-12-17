@@ -22,6 +22,7 @@ import { TOOLBAR_BLOCKS, TOOLBAR_BUTTONS, TOOLBAR_DIVIDER, TOOLBAR_ORDER_MAX, to
 import { motionPrefSchema } from "./motion-pref";
 import { fullWidthPagesSchema } from "./page-width-pref";
 import { commentMarginSchema } from "./comment-margin-pref";
+import { pageCommentsSchema, subpageListSchema } from "./page-layout-prefs";
 import { strikeDoneTasksSchema } from "./done-strike-pref";
 import { sidebarTabLayoutSchema, sidebarTabsSchema } from "./sidebar-tabs-pref";
 import { postponeOptionsSchema } from "./postpone-options";
@@ -135,7 +136,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.subpageList", "profile.pageComments", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -213,6 +214,20 @@ const cells = z
     "Property values by property ID (the first property is the title). Text properties other than the title hold inline Markdown (#126): **bold**, _italic_ (or *italic*), ~~strike~~, `code`, [label](https://…) links (http, https and mailto only) and \\n for a line break – no headings, lists or other blocks. A backslash keeps * _ ~ ` [ ] \\ literal, so plain text is sent escaped. Records are read the same way; the title is plain text.",
   );
 // What the values of a relation column found (#1268, lib/import-relations.ts).
+// Notes nested in a ticket import (#1285, lib/record-import.ts).
+const importNote = z
+  .object({
+    text: z.string().max(5000).describe("The note in Markdown (paragraphs, lists, quotes, code, bold, italic, strikethrough, links; headings become bold lines)"),
+    createdAt: z.string().max(40).nullable().optional().describe("Its original time (ISO 8601); notes are added in this order, notes without one last"),
+    authorName: z.string().max(100).nullable().optional().describe("The original author's name, shown as \"Name (imported)\""),
+    internal: z.boolean().optional().describe("Only for the team: marked \"Internal\", never shown to the workspace's guests"),
+    system: z.boolean().optional().describe("A system line of the other tool (\"Person A closed this request\"), shown muted like the record's activity"),
+    externalId: z.union([z.string().max(200), z.number().int()]).nullable().optional().describe("The note's id in the other tool: a note whose id the record already has is skipped"),
+  })
+  .describe("Since 0.15.1 (#1285): one note of a record's history, added as an imported comment");
+const importNotesAnswer = z
+  .object({ created: z.number().int(), skipped: z.number().int().describe("Notes whose `externalId` the record already had") })
+  .describe("Since 0.15.1 (#1285): what became of the notes");
 const relationMatchAnswer = z.object({
   matched: z.number().int(),
   missing: z.number().int(),
@@ -820,6 +835,20 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: true (the default) shows open text comments on wide screens as cards in a margin beside their passage; false keeps them in the panel below the document. Narrow screens and phones always use the panel.",
     input: z.object({ action: z.literal("profile.commentMargin"), commentMargin: commentMarginSchema }),
     result: z.object({ commentMargin: commentMarginSchema }),
+  },
+  {
+    action: "profile.subpageList",
+    summary: "Show all sub-pages below a page, only those the text does not link, or none",
+    description: "For the caller, on all devices: the automatic list of sub-pages below a page and below a record's content. \"unlinked\" (the default) leaves out the sub-pages the page's text already links, mentions or embeds (and lists none while the text has a sub-pages block without a tag filter); \"all\" shows every sub-page; \"hide\" shows none. The sub-pages stay in the page tree either way. Delivered with the bootstrap as `subpageList`.",
+    input: z.object({ action: z.literal("profile.subpageList"), subpageList: subpageListSchema }),
+    result: z.object({ subpageList: subpageListSchema }),
+  },
+  {
+    action: "profile.pageComments",
+    summary: "Show a page's comments in the panel on the right or above the text",
+    description: "For the caller, on all devices: \"side\" (the default) opens a page's comments in the panel on the right; \"above\" shows them below the page's properties and above its content, over the width of the text, and on records opened as a page above the record's content. Delivered with the bootstrap as `pageComments`.",
+    input: z.object({ action: z.literal("profile.pageComments"), pageComments: pageCommentsSchema }),
+    result: z.object({ pageComments: pageCommentsSchema }),
   },
   {
     action: "profile.strikeDoneTasks",
@@ -2089,11 +2118,19 @@ export const commandActions: ActionDoc[] = [
         .describe("Since 0.15.1 (#1263): update the record with the same key instead of adding one"),
       createdAt: z.string().max(40).optional().describe("Since 0.15.1 (#1263): the original creation time (ISO 8601), API tokens with write access only"),
       ticketNumber: z.union([z.string().max(40), z.number().int()]).optional().describe("Since 0.15.1 (#1263): keep this ticket number (17 or PRJ-17) when no record has it"),
+      notes: z
+        .array(importNote)
+        .max(500)
+        .optional()
+        .describe(
+          "Since 0.15.1 (#1285): the record's comment history, added as imported comments of the token's person after the record was created or updated – API tokens with write access only (403). Nobody is notified, no webhook, workflow or issue sync hears of them, nothing is mailed.",
+        ),
     }),
     result: z.object({
       id: uuid,
       status: z.enum(["created", "updated", "unchanged"]).optional().describe("With `match`"),
       number: z.number().int().optional().describe("The kept `ticketNumber`"),
+      notes: importNotesAnswer.optional(),
     }),
   },
   {
@@ -2265,6 +2302,13 @@ export const commandActions: ActionDoc[] = [
         .describe(
           "Since 0.15.1 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`).",
         ),
+      notes: z
+        .array(z.array(importNote).max(500).nullable())
+        .max(5000)
+        .optional()
+        .describe(
+          "Since 0.15.1 (#1285): each record's notes by index (`null`: none), at most 500 per record and 10,000 per call (413) – added as imported comments to the record the row created or updated (also an unchanged one; none for a skipped row). API tokens with write access only (403). A note whose `externalId` the record already has is skipped and not changed, so a re-run adds only new notes.",
+        ),
       report: z.boolean().optional().describe("Since 0.15.1 (#1263): answer `results`, what became of each row"),
     }),
     result: z.object({
@@ -2277,6 +2321,7 @@ export const commandActions: ActionDoc[] = [
         .describe("With `relationMatch`: per relation property, how many of its values linked a record (`matched`), found none (`missing`) or several (`ambiguous`), with the first 20 of those values"),
       updated: z.number().int().optional(),
       unchanged: z.number().int().optional(),
+      notes: importNotesAnswer.optional().describe("With `notes`: all records together"),
       skipped: z
         .object({ duplicateInFile: z.number().int(), duplicateInDatabase: z.number().int(), noKey: z.number().int(), readOnly: z.number().int(), notAdded: z.number().int() })
         .optional(),
@@ -2291,6 +2336,7 @@ export const commandActions: ActionDoc[] = [
               .optional()
               .describe("Why nothing changed for the row: `duplicateInDatabase` several records have the key, `duplicateInFile` the call has the key more than once, `noKey`, `readOnly`, `notAdded` (`addMissing: false`), `ticketTaken`, `ticketInvalid`"),
             number: z.number().int().optional().describe("The ticket number kept"),
+            notes: importNotesAnswer.optional(),
           }),
         )
         .optional()
@@ -2344,8 +2390,11 @@ export const commandActions: ActionDoc[] = [
       kind: z.enum(["internal", "external_reply"]).optional().describe("`external_reply`: send to the record's requester by e-mail (#1093)"),
       createdAt: z.string().max(40).optional().describe("Since 0.15.1 (#1263): the comment's original time (ISO 8601), API tokens with write access only"),
       authorName: z.string().max(100).optional().describe("Since 0.15.1 (#1263): the original author's name, shown as \"Name (imported)\""),
+      internal: z.boolean().optional().describe("Since 0.15.1 (#1285): an imported internal note – marked \"Internal\", never shown to the workspace's guests; API tokens with write access only"),
+      system: z.boolean().optional().describe("Since 0.15.1 (#1285): an imported system line, shown muted like the record's activity; API tokens with write access only"),
+      externalId: z.union([z.string().max(200), z.number().int()]).optional().describe("Since 0.15.1 (#1285): the comment's id in the other tool; when the page or record already has it, nothing is added and the answer is that comment's `id` with `skipped: true`"),
     }),
-    result: z.object({ id: uuid, kind: z.literal("external_reply").optional() }),
+    result: z.object({ id: uuid, kind: z.literal("external_reply").optional(), skipped: z.literal(true).optional().describe("Since 0.15.1 (#1285): `externalId` was imported before") }),
   },
   {
     action: "comment.resolve",
@@ -3361,6 +3410,8 @@ const schemas: Record<string, Json> = {
         required: ["from"],
       },
       importedAuthor: { type: "string", description: "Since 0.15.1 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as \"Name (imported)\"; `name` and `author_id` are the member who imported it" },
+      internal: { type: "boolean", description: "Since 0.15.1 (#1285): an imported internal note (`internal: true` on `comment.create` or a note of `row.create`/`rows.import`); guests of the workspace never get it" },
+      system: { type: "boolean", description: "Since 0.15.1 (#1285): an imported system line of the other tool" },
     },
     required: ["id", "page_id", "row_id", "name", "body", "resolved", "created_at"],
   },
@@ -3731,7 +3782,8 @@ type Op = {
   body?: { content: string; schema: Json; description?: string; required?: boolean; example?: Json };
   ok?: { status?: number; content?: string; schema?: Json; description: string };
   errors?: number[];
-  security?: "token" | "none" | "metrics" | "device";
+  // "tokenOrDevice": a personal API token or an app's device token.
+  security?: "token" | "none" | "metrics" | "device" | "tokenOrDevice";
   write?: boolean;
 };
 const errorText: Record<number, string> = {
@@ -3818,6 +3870,8 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/capture", method: "get", op: { id: "captureTargets", tag: "Workspace", summary: "Databases to capture into, and your default", params: [workspace], ok: { schema: { type: "object", additionalProperties: true }, description: "Targets" }, errors: [400, 401, 403] } },
   { path: "/api/capture/sort", method: "get", op: { id: "captureSortQueue", tag: "Workspace", summary: "Your capture inbox to sort, with suggested destinations", description: `"Eingang sortieren" (#940): only for your own capture inbox (\`capture.target\`) while you may edit it. Up to 100 \`items\` (oldest first; \`total\` counts all) with \`title\`, a text \`preview\` (a voice note's transcript included), attached \`files\` (\`kind\` audio, image or file) and a \`suggestion\` (\`target\` and its \`tier\`: "rule" – your rules –, "learned" – where you moved similar items –, or "recent" – the destination used last; null without one). \`destinations\`: spaces, sub-spaces, pages and databases with their \`path\`, \`disabled\` where you may not write or the page is locked; end-to-end encrypted spaces and the inbox are left out. \`rules\`: your rules (\`inbox.rules\`). \`ai\`: whether POST /api/ai/inbox/suggest can add an AI suggestion (destination, title and cleaned-up text, in the browser only). Apply with the command \`inbox.apply\`. ${noStore}`, params: [q("page", "Your capture inbox (a database ID)", { type: "string", format: "uuid" }, true)], ok: { schema: { type: "object", properties: { inbox: { type: "object" }, total: { type: "integer" }, items: { type: "array", items: { type: "object" } }, destinations: { type: "array", items: { type: "object" } }, rules: { type: "array", items: { type: "object" } }, titleText: { type: "boolean" }, ai: { type: "boolean" } }, required: ["inbox", "total", "items", "destinations", "rules", "ai"], additionalProperties: true }, description: "Items, destinations and rules" }, errors: [400, 401, 403, 404] } },
   { path: "/api/ai/quota", method: "get", op: { id: "aiQuota", tag: "Workspace", summary: "What is left of your AI quota", description: `The AI quota the administration set (#382) for AI through the instance's provider: per period (calendar day, week, month, year in the quota's time zone) your personal limit and the instance's ceiling, what is used and left, and when it resets. In tokens (input and output together) or, with \`unit: cost\`, in the instance's \`currency\`. \`applies: false\`: no quota applies to you (none set, or your AI uses your own provider). \`low\`: some period passed the warning threshold \`warnAt\` (per cent); \`blocked\`: one is used up – AI requests through the instance are refused (429) until it resets. \`after\`: the model your requests go on with once your personal limit is used up (null: they are refused), with the continuation's own limit – \`limit\`, \`used\` and \`left\` of its tightest period (\`limit: null\`: unlimited, only the instance's ceiling blocks), \`periods\` all of them; once that is used up too, AI through the instance is off until a period resets. Tokens need the permission “AI and transcription”. ${noStore}`, ok: { schema: { type: "object", properties: { applies: { type: "boolean" }, unit: { type: "string", enum: ["tokens", "cost"] }, currency: { type: "string" }, warnAt: { type: "integer" }, timeZone: { type: "string" }, exempt: { type: "boolean" }, low: { type: "boolean" }, blocked: { type: "boolean" }, after: { type: ["object", "null"], properties: { model: { type: "string" }, limit: { type: ["number", "null"] }, used: { type: "number" }, left: { type: ["number", "null"] }, period: { type: ["string", "null"], enum: ["day", "week", "month", "year", null] }, resetAt: { type: ["integer", "null"] }, periods: { type: "array", items: { type: "object" } } }, required: ["model", "limit", "used", "left", "periods"] }, periods: { type: "array", items: { type: "object", properties: { level: { type: "string", enum: ["person", "instance"] }, period: { type: "string", enum: ["day", "week", "month", "year"] }, limit: { type: "number" }, used: { type: "number" }, left: { type: "number" }, resetAt: { type: "integer", description: "When the period ends (ms)" } }, required: ["level", "period", "limit", "used", "left", "resetAt"] } } }, required: ["applies", "unit", "periods", "low", "blocked"], additionalProperties: true }, description: "Your quota" }, errors: [401, 403] } },
+  { path: "/api/me/clock", method: "get", op: { id: "myClock", tag: "Workspace", security: "tokenOrDevice", summary: "Your time format and the clock it resolves to", description: `Since 0.15.1 (#1276). \`clock\`: your setting under Settings → Appearance & language → Time format (\`auto\`, \`24\` or \`12\`). \`hours24\`: the clock the server uses for you now – your setting; on \`auto\` the clock your devices last reported (PUT /api/me/device-clock), else the regional format of the request's Accept-Language, else what your language uses; \`null\` when none is known. With a personal API token, the session or an app's device token. ${noStore}`, ok: { schema: { type: "object", properties: { clock: { type: "string", enum: ["auto", "12", "24"] }, hours24: { type: ["boolean", "null"] } }, required: ["clock", "hours24"], additionalProperties: false }, description: "Your clock" }, errors: [401, 404] } },
+  { path: "/api/me/device-clock", method: "put", op: { id: "reportDeviceClock", tag: "Workspace", security: "tokenOrDevice", summary: "Report the clock of your device", description: "Since 0.15.1 (#1276). `hours24`: whether the device shows times in 24 hours. The server keeps the last value reported per person and uses it on `auto` where no request says (push, e-mail, chat apps, Live Activities). The web app, the desktop app and the iPhone, iPad and Android app send it when it changes. With an app's device token, the session or a personal API token with write access. At most 30 per minute.", write: true, body: { content: "application/json", schema: { type: "object", properties: { hours24: { type: "boolean" } }, required: ["hours24"], additionalProperties: false }, required: true }, ok: { status: 204, description: "Stored" }, errors: [400, 401, 403, 404, 429] } },
   { path: "/api/transcribe/quota", method: "get", op: { id: "transcriptionQuota", tag: "Workspace", summary: "What is left of your transcription minutes", description: `Your transcription minutes (#817): voice notes, meeting recordings and live transcription count the seconds of audio sent to the transcription service, per calendar month in UTC. \`minutes\` is your limit per month (0: unlimited), \`usedSeconds\` what is used and reserved by running requests, \`leftSeconds\` what is left (null: unlimited), \`recordingMaxSeconds\` the longest single recording, \`live\` whether meetings are transcribed while recording, \`resetAt\` when the month ends (ms). Administrators are not limited. \`enabled: false\`: no transcription service on this instance. Tokens need the permission “AI and transcription”. ${noStore}`, ok: { schema: { type: "object", properties: { enabled: { type: "boolean" }, month: { type: "string", description: "YYYY-MM (UTC)" }, minutes: { type: "integer" }, usedSeconds: { type: "integer" }, leftSeconds: { type: ["integer", "null"] }, recordingMaxSeconds: { type: "integer" }, live: { type: "boolean" }, admin: { type: "boolean" }, resetAt: { type: "integer" } }, required: ["enabled", "month", "minutes", "usedSeconds", "leftSeconds", "recordingMaxSeconds", "live", "admin", "resetAt"] }, description: "Your transcription minutes" }, errors: [401, 403] } },
   { path: "/api/capture/targets", method: "get", op: { id: "desktopCaptureTargets", tag: "Workspace", summary: "Where quick capture can save", description: `For the desktop app's quick capture: the inbox (null when none is set), every database and document you may add to and the journals you may write in (today's entry), with what the shorthand fills in a database and its record templates. Pages of end-to-end encrypted spaces are never targets (\`encryptedExcluded\` counts them). \`voice\`: the instance transcribes voice notes; \`suggest\`: AI suggestions on the server and/or the device. ${noStore}`, ok: { schema: { type: "object", properties: { inbox: { type: ["object", "null"] }, targets: { type: "array", items: { type: "object" } }, encryptedExcluded: { type: "integer" }, voice: { type: "boolean" }, suggest: { type: ["object", "null"] }, maxFiles: { type: "integer" }, maxUploadMb: { type: "number" } }, required: ["inbox", "targets"], additionalProperties: true }, description: "Targets" }, errors: [401, 403] } },
   { path: "/api/capture/preview", method: "post", op: { id: "capturePreview", tag: "Workspace", summary: "Quick capture shorthand as chips", description: "Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch >Website` (German, English, French) for a target: a due date with time, an end (`15:00-15:30`, `von 15 bis 16 Uhr`, `for 30m`, `für 2 Std.`, `pendant 1h`: chip kind `end`, into the end date property a calendar or timeline view pairs with the start property, else the only date property named like an end), tags, a person, a priority and linked records – each mapped to a property the target database has, or left as text. `>Title` links a record of a relation property's database you may read (`>Projekt: 094 - Højkant` names the property): the exact title first – the longest that follows `>` –, else a title starting with or containing the words; case and accents do not count. When it may mean more than one record the chip stays text and carries `candidates` (`field`, `id`, `title`). Chip ids in `literal` stay text. `task` in the answer says whether it is saved as a task: with `task`, and always into your own page \"Aufgaben\"/\"Tasks\" of My tasks. A task's first line also takes the reminder shorthand of \"Add a task\" in My tasks (flowplan#1116): `!` on its own reminds at the due time, `!30m`, `!1h`, `!1d` that long before – chip kind `reminder` with `at` (local wall time YYYY-MM-DDTHH:MM) and `offset` (minutes), id `reminder:<token>`; only with a date in the text (or, with `dueToday`, today), otherwise the `!` stays text. A note keeps it as text – except into a database (flowplan#1136): a record is the task with `task` or without, and when the offset is one of the date property's reminder choices (timed: 0, 5, 10, 15, 30, 60, 120 minutes, 1, 2 days, 1 week; a day without time: 0, 1, 2 days, 1 week) the chip's `field.name` names the date property the text's date went into (\"🔔 Reminder (Start)\"). `!` alone and `!<n>m|h|d` never collide with the priority shorthand (`!!`, `!!!`, `!1`–`!4`, `!p1`, `!high`). Every chip has `type` (flowplan#1121): the type of the property it fills (`date`, `select`, `multiselect`, `person`, `relation`, … as GET /api/capture/fields names them), else the type its kind would fill, `reminder` for a reminder – for the icon it shows. Into a page or today's journal entry (flowplan#1122) the first `#word` of the first line that names an existing heading of the page (h1–h3; case, accents and spaces typed as `-` or `_` do not count; the first in document order) is chip kind and type `heading` with `field` `{id: \"heading\", name: \"Under\"}` and the heading as `label`: the capture goes to the end of that heading's section. Without a match it stays text. For a page or journal the answer also lists `headings` (the page's headings in document order, for suggestions while typing `#`). A moment from now (flowplan#1266: `in 30 min`, `in 2 Stunden`, `in 1h30`, `in an hour`, `dans une demi-heure`) is the due date with its time, counted from now in `timeZone`; `for 30 min` stays a duration. Nothing is saved.", body: { content: "application/json", schema: { type: "object", properties: { targetId: { type: "string" }, text: { type: "string", maxLength: 20000 }, today: { type: "string", format: "date" }, literal: { type: "array", items: { type: "string" }, maxItems: 50 }, task: { type: "boolean" }, dueToday: { type: "boolean", default: false }, locale: { type: "string", enum: ["de", "en", "fr"] }, hours24: { type: "boolean", description: "The device's clock (true: 24 hours) for a person whose time format is automatic (flowplan#1134): the reminder chip's `label` follows the person's time format, else this, else the regional format the Accept-Language header names, else the language's." }, timeZone: { type: "string", description: "The computer's time zone (IANA). A moment from now (flowplan#1266: `in 30 min`, `in 2 Stunden`, `in an hour`, `dans 2 heures`) is a date with time that long from now in this zone; without it those words stay text." } }, required: ["text", "today"], additionalProperties: false }, required: true }, ok: { schema: { type: "object", properties: { title: { type: "string" }, text: { type: "string" }, task: { type: "boolean" }, chips: { type: "array", items: { type: "object" } }, headings: { type: "array", items: { type: "string" } } }, required: ["chips"], additionalProperties: true }, description: "Title, text and chips" }, errors: [400, 401, 403, 404, 409] } },
@@ -4156,7 +4210,7 @@ function operation(o: Op): Json {
     ...(params.length ? { parameters: params.map((prm) => ({ name: prm.name, in: prm.in, required: !!prm.required, ...(prm.description ? { description: prm.description } : {}), schema: prm.schema })) } : {}),
     ...(o.body ? { requestBody: { required: o.body.required !== false, ...(o.body.description ? { description: o.body.description } : {}), content: { [o.body.content]: { schema: o.body.schema, ...(o.body.example ? { example: o.body.example } : {}) } } } } : {}),
     responses,
-    security: o.security === "none" ? [] : o.security === "metrics" ? [{ metricsToken: [] }] : o.security === "device" ? [{ deviceToken: [] }] : [{ bearerAuth: [] }],
+    security: o.security === "none" ? [] : o.security === "metrics" ? [{ metricsToken: [] }] : o.security === "device" ? [{ deviceToken: [] }] : o.security === "tokenOrDevice" ? [{ bearerAuth: [] }, { deviceToken: [] }] : [{ bearerAuth: [] }],
     ...(o.write ? { "x-write-token": true } : {}),
     ...(idempotent ? { "x-idempotent": true } : {}),
   };

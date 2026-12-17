@@ -9,7 +9,7 @@ import { HttpError } from "@/lib/auth";
 import { resolveCatalogDates } from "@/lib/template-catalog";
 import { catalogFor } from "@/lib/template-catalogs";
 import { catalogRows } from "@/lib/template-rows";
-import { requestLocale } from "@/lib/i18n-server";
+import { requestClockHours, requestLocale } from "@/lib/i18n-server";
 import { computedCells } from "@/lib/database";
 import type { Row } from "@/lib/types";
 import { templateCategories, templateKindLabel } from "@/lib/template-categories";
@@ -42,6 +42,8 @@ export default async function TemplatePreview({
 }) {
   const t = await serverT();
   const { id } = await params;
+  // Times of date properties without their own format (#1276).
+  const hours = await requestClockHours(await requestLocale());
   // Templates that come with Flowplan: "starter-<key>".
   const builtIn = id.startsWith("starter-") ? catalogFor(await requestLocale())[id.slice(8)] : undefined;
   if (id.startsWith("starter-") && !builtIn) notFound();
@@ -87,7 +89,7 @@ export default async function TemplatePreview({
                     <tr key={i}>
                       {fields.map((f) => (
                         <td key={f.id}>
-                          {f.type === "text" ? cellText(cells[f.id]) : displayText(f, cells[f.id], "UTC")}
+                          {f.type === "text" ? cellText(cells[f.id]) : displayText(f, cells[f.id], "UTC", hours)}
                         </td>
                       ))}
                     </tr>
@@ -128,7 +130,7 @@ export default async function TemplatePreview({
                               ? cellText(row.cells[f.id])
                               : f.type === "rollup"
                                 ? ""
-                                : displayText(f, resolveCatalogDates(row.cells)[f.id], "UTC")}
+                                : displayText(f, resolveCatalogDates(row.cells)[f.id], "UTC", hours)}
                         </td>
                       ))}
                     </tr>
@@ -183,7 +185,7 @@ export default async function TemplatePreview({
                     <td key={f.id}>
                       {f.type === "text"
                         ? cellText(row.cells[f.id])
-                        : displayText(f, row.cells[f.id], "UTC")}
+                        : displayText(f, row.cells[f.id], "UTC", hours)}
                     </td>
                   ))}
                 </tr>

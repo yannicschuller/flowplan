@@ -84,25 +84,31 @@ curl -X POST https://flowplan.example.com/api/command \
   -d '{"action":"rows.import","pageId":"<Datenbank-ID>",
        "match":{"fieldId":"<Eigenschaft Externe ID>"},
        "keepTicketNumbers":true,"report":true,
-       "rows":[{"title":"Login schlägt fehl","<Eigenschaft Externe ID>":"JIRA-17",
-                "<Eigenschaft Status>":"Offen","<Eigenschaft Ticketnummer>":"PRJ-17"}],
-       "createdAt":["2023-04-12T09:30:00Z"],
-       "contents":["## Schritte\n\n1. App öffnen\n2. **Anmelden**"]}'
-# Antwort: "results":[{"index":0,"id":"<Eintrags-ID>","status":"created","number":17}]
-
-curl -X POST https://flowplan.example.com/api/command \
-  -H "Authorization: Bearer fp_…" -H "Content-Type: application/json" \
-  -H "Idempotency-Key: import-comment-JIRA-17-1" \
-  -d '{"action":"comment.create","pageId":"<Datenbank-ID>","rowId":"<Eintrags-ID>",
-       "body":"Unter Android nachgestellt.","authorName":"Jane Doe",
-       "createdAt":"2023-04-13T08:00:00Z"}'
+       "rows":[{"title":"Account/Zugang anlegen","<Eigenschaft Externe ID>":"1001",
+                "<Eigenschaft Status>":"Erledigt","<Eigenschaft Zuständig>":"<Mitglieds-ID>",
+                "<Eigenschaft Angefragt von>":"Person B","<Eigenschaft Ticketnummer>":"PRJ-17"}],
+       "createdAt":["2026-12-14T13:02:43+01:00"],
+       "contents":["## Schritte\n\n1. App öffnen\n2. **Anmelden**"],
+       "notes":[[
+         {"externalId":2000006,"authorName":"Person B","createdAt":"2026-12-14T13:02:43+01:00",
+          "text":"Moin, benötigt auch die **Freigabe**."},
+         {"externalId":2000007,"authorName":"Person A","createdAt":"2026-12-14T13:30:00+01:00",
+          "text":"Freigabe bei der Teamleitung angefragt.","internal":true},
+         {"externalId":2000008,"authorName":"Person A","createdAt":"2026-12-14T14:54:04+01:00",
+          "text":"Person A hat diese Anfrage abgeschlossen","system":true}]]}'
+# Antwort: "results":[{"index":0,"id":"<Eintrags-ID>","status":"created","number":17,
+#                      "notes":{"created":3,"skipped":0}}]
 ```
 
 - **Schlüssel (`match`):** Eine Zeile, deren Schlüssel genau ein Eintrag hat, aktualisiert diesen Eintrag; ein Schlüssel, den mehrere Einträge haben, ändert nichts und kommt in `results` als Fehler zurück. Auch `row.create` nimmt `match` für einzelne Einträge (409 bei mehreren Treffern).
 - **Erstellt am (`createdAt`):** ISO 8601, eine Uhrzeit ohne Zone gilt als UTC; nicht in der Zukunft, nicht vor 1970. Ansichten und Eigenschaften **Erstellt am** zeigen es, das Aktivitätsprotokoll vermerkt es. Nur Tokens mit Schreibrecht.
 - **Ticketnummern (`keepTicketNumbers`, für einen Eintrag `ticketNumber`):** Aus PRJ-17 wird die Nummer 17 unter dem Präfix der Datenbank, wenn kein Eintrag sie hat; eine vergebene Nummer ist ein Fehler dieser Zeile (409 bei `row.create`). Neue Einträge zählen nach der höchsten Nummer weiter.
 - **Text:** `contents` wandelt Markdown in das Dokument des Eintrags um. **Anhänge:** jede Datei mit `POST /api/upload` hochladen (`pageId`: die Datenbank) und ihre `url` in eine Dateien-Eigenschaft schreiben (`["/api/files/<id>"]`) oder an einen Kommentar hängen (`purpose=comment`).
-- **Kommentare:** `createdAt` und `authorName` zeigen den ursprünglichen Zeitpunkt und „Jane Doe (importiert)“; der Kommentar gehört der Person des Tokens. Importierte Kommentare benachrichtigen niemanden, senden keinen Webhook und starten keinen Workflow.
+- **Notizen (`notes`, nach Index; bei `row.create` eine Liste):** der Verlauf des Eintrags in Markdown, als Kommentare in der Reihenfolge ihres `createdAt` angelegt, höchstens 500 je Eintrag und 10.000 je Aufruf. `authorName` zeigt „Person B (importiert)“. Eine Notiz, deren `externalId` der Eintrag schon hat, wird übersprungen und bleibt, wie sie ist – ein zweiter Lauf fügt nur neue Notizen hinzu.
+- **Intern und System:** `internal: true` kennzeichnet eine Notiz als **Intern**; Gäste des Arbeitsbereichs sehen sie nicht. `system: true` zeigt sie gedämpft wie die Aktivität des Eintrags. Importierte Notizen erreichen nie das [Kundenportal](/forms#kundenportal) oder die E-Mails an Anfragende.
+- **Einzelne Kommentare:** Auch `comment.create` nimmt `createdAt`, `authorName`, `internal`, `system` und `externalId`. Importierte Kommentare benachrichtigen niemanden, senden keinen Webhook und starten keinen Workflow.
+
+Export eines anderen Tools zuordnen: Betreff → Titel, `status` → Eigenschaft Status, `member` → Personen-Eigenschaft (Mitglieds-ID), `requested_by` → Text- oder E-Mail-Eigenschaft, `created_at` → `createdAt`; je Notiz `id` → `externalId`, `person.name` → `authorName`, `medium: "system"` → `system: true`, `internal` → `internal`.
 
 ## Webhooks
 

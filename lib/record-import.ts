@@ -5,8 +5,15 @@
 // write access (Authorization: Bearer fp_…) may set them; the app's own
 // requests and read tokens are refused. Used by row.create, rows.import and
 // comment.create (lib/api.ts).
+//
+// Notes nested in the import (#1285): row.create and rows.import take each
+// record's `notes` – its comment history – and add them as imported
+// comments after the record was created or updated (importNotes below).
+import { z } from "zod";
 import { HttpError } from "./auth";
-import { all } from "./db";
+import { all, audit, id, nowText, one, run } from "./db";
+import { lockStampFor } from "./comment-lock-server";
+import { markdownComment } from "./comment-markdown";
 import { raiseTicketCounter } from "./ticket-numbers";
 import { parseTicketNumber, TICKET_MAX } from "./ticket-takeover";
 import type { Identity } from "./types";
@@ -73,4 +80,88 @@ export async function keepTicketNumbers(pageId: string, values: readonly unknown
   }
   if (highest) await raiseTicketCounter(pageId, Math.min(TICKET_MAX, highest));
   return keep;
+}
+
+// Notes nested in an import (#1285): at most NOTES_PER_RECORD per record
+// and NOTES_PER_CALL in one call (rows.import, all records together).
+export const NOTES_PER_RECORD = 500;
+export const NOTES_PER_CALL = 10_000;
+const note = z.object({
+  // Markdown, converted to the format of comments (lib/comment-markdown.ts).
+  text: z.string().max(5000).refine((text) => text.trim().length > 0),
+  createdAt: z.string().max(40).nullable().optional(),
+  authorName: z.string().max(200).nullable().optional(),
+  // Only for the team (shown "Intern"); a system line ("Person A closed
+  // this request"), shown muted like the record's activity.
+  internal: z.boolean().optional(),
+  system: z.boolean().optional(),
+  // The note's id in the other tool: a re-run skips the notes the record
+  // already has (comments.import_ref).
+  externalId: z.union([z.string().trim().min(1).max(200), z.number().int().transform(String)]).nullable().optional(),
+});
+export type ImportNote = { body: string; content: string; at: number | null; author: string | null; internal: boolean; system: boolean; ref: string | null };
+export const notesInput = z.array(note).max(NOTES_PER_RECORD);
+
+// One record's notes, checked (times, names) and sorted by their time –
+// notes without a time keep their place after those with one. API tokens
+// with write access only.
+export function parseNotes(user: Pick<Identity, "apiScope">, value: unknown): ImportNote[] {
+  requireImportToken(user);
+  const parsed = notesInput.parse(value);
+  const notes = parsed.map((n, i) => {
+    const { content, body } = markdownComment(n.text);
+    return {
+      i,
+      body,
+      content: JSON.stringify(content),
+      at: n.createdAt === undefined || n.createdAt === null ? null : importedTime(n.createdAt),
+      author: n.authorName === undefined || n.authorName === null ? null : importedAuthor(n.authorName),
+      internal: n.internal === true,
+      system: n.system === true,
+      ref: n.externalId ?? null,
+    };
+  });
+  return notes
+    .sort((a, b) => (a.at === null ? (b.at === null ? a.i - b.i : 1) : b.at === null ? -1 : a.at - b.at || a.i - b.i))
+    .map(({ i: _, ...n }) => n);
+}
+
+// Adds a record's notes as imported comments of `user` (the token's
+// person): with their time, the original author's name, the flags and the
+// external id. A note whose external id the record already has (or an
+// earlier note of the same call) is skipped – it is not changed: a re-run
+// of the same export adds only what is new. History: nobody is notified,
+// no webhook, workflow or issue sync hears of it, nothing is mailed.
+export async function importNotes(user: Identity, pageId: string, rowId: string, notes: readonly ImportNote[]) {
+  let created = 0,
+    skipped = 0;
+  const seen = new Set<string>();
+  const lock = await lockStampFor(pageId, rowId);
+  for (const n of notes) {
+    if (n.ref !== null) {
+      if (seen.has(n.ref) || (await one("SELECT 1 FROM comments WHERE page_id=? AND row_id=? AND import_ref=?", pageId, rowId, n.ref))) {
+        skipped++;
+        continue;
+      }
+      seen.add(n.ref);
+    }
+    await run(
+      `INSERT INTO comments(id,page_id,row_id,author_id,body,rich_body,locked_at,import_author,import_ref,internal,system${n.at !== null ? ",created_at" : ""}) VALUES(?,?,?,?,?,?,?,?,?,?,?${n.at !== null ? ",?" : ""})`,
+      id(),
+      pageId,
+      rowId,
+      user.id,
+      n.body,
+      n.content,
+      lock,
+      n.author,
+      n.ref,
+      n.internal ? 1 : null,
+      n.system ? 1 : null,
+      ...(n.at !== null ? [nowText(n.at)] : []),
+    );
+    created++;
+  }
+  if (created) await audit(user.id, "comment.import", pageId, `row=${rowId} notes=${created}`);
+  return { created, skipped };
 }

@@ -678,11 +678,13 @@ export const DEMOS: Demo[] = [
     },
     play: async (page, ctx) => {
       const passage = editor(page).getByText(ctx.tx("Die neue Version erscheint am 20. Oktober für alle.", "The new version comes out on 20 October for everyone."), { exact: true });
-      await clickOn(page, page.getByRole("button", { name: rx(ctx.tx("Textkommentare (", "Text comments (")) }).first(), { pause: 400 });
       const at = await glideTo(page, passage, { dx: 0.3 });
       await page.mouse.click(at.x, at.y, { clickCount: 3 });
       await pause(page, 400);
-      await clickOn(page, button(page, ctx.tx("Neuer Textkommentar", "New text comment")), { pause: 300 });
+      // No text comments yet, so no "Text comments (n)" below the text
+      // (#1284): the selection's shortcut starts the comment.
+      await page.keyboard.press("ControlOrMeta+Alt+m");
+      await pause(page, 300);
       await page.getByLabel(ctx.tx("Kommentar zur Textstelle", "Comment on the passage"), { exact: true }).focus();
       await typeText(page, ctx.tx("Passt der Termin noch zur Messe?", "Does the date still work with the fair?"), 30);
       await ctx.still();

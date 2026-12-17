@@ -1,7 +1,7 @@
 // English for the German label tables in lib (filter operators, rollups,
 // chart options, formats …). The tables stay German because server code and
 // tests use them; the client translates them where they are shown.
-import { currencies } from "./field-format";
+import { currencies } from "./currencies";
 import { translate, type Locale } from "./i18n";
 
 const labels: Record<string, string> = {

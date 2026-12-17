@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Ticket-Import per API mit Verlauf: Jeder importierte Eintrag bringt seine Notizen mit (Markdown, Zeitpunkt, Autor); ein zweiter Lauf überspringt bekannte. Interne Notizen tragen „Intern“ und bleiben für Gäste verborgen, Systemzeilen des anderen Tools erscheinen gedämpft.",
+  "en": "Ticket import through the API with history: each imported record brings its notes (Markdown, time, author); a re-run skips known ones. Internal notes carry “Internal” and stay hidden from guests, system lines of the other tool show muted.",
+  "issues": [1285]
+}

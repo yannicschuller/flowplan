@@ -13,6 +13,8 @@ Relationen verbinden Datenbanken, Rollups rechnen über verknüpfte Einträge, F
 
 Ein Klick auf den Spaltenkopf oder **Ansicht und Eigenschaften** öffnet den Eigenschaftsdialog: Name, Typ (einer von {{facts.fieldTypes}} Eigenschaftstypen), Optionen und Format. Typwechsel übernehmen vorhandene Werte, soweit sie passen. Formate für Zahlen umfassen Währungen, Prozent, Dezimalstellen und Tausendertrennzeichen und gelten auch für Formeln mit Zahlenergebnis; Datumsfelder zeigen kurz, lang oder ISO und optional Uhrzeiten. Unter dem Feld blendet **+ Uhrzeit** ein Uhrzeitfeld ein, das mit 09:00 beginnt (ohne Datum für heute); **Uhrzeit entfernen** macht wieder einen ganztägigen Termin daraus, **Datum entfernen** löscht Datum und Uhrzeit. {since=0.9.8}
 
+Das **Zeitformat** einer Datumseigenschaft steht auf **Automatisch**: Uhrzeiten folgen dem [Uhrzeitformat](/languages#uhrzeit-24-oder-12-stunden) der Person, die sie liest. **24 Stunden** oder **12 Stunden** legen es für alle fest. {since=0.15.1}
+
 **Jetzt** daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig, danach änderst du beides wie gewohnt. {since=0.13.2}
 
 Eine neue Eigenschaft legst du in jeder Ansicht über **⋯ → Eigenschaft hinzufügen …** an – auch in Listen, Boards und Galerien, die keine Spaltenköpfe haben; in Tabellen auch mit **+** am Ende der Spaltenköpfe. {since=0.13.0}

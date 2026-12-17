@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Seitenkommentare über dem Text: Unter Einstellungen → Darstellung & Sprache → Editor stehen die Kommentare einer Seite auf Wunsch unter den Eigenschaften, so breit wie der Text, mit Antworten, Reaktionen und Bearbeiten wie im Bereich rechts; bei vielen als eine Zeile zum Aufklappen.",
+  "en": "Page comments above the text: under Settings → Appearance & language → Editor a page's comments can sit below its properties, as wide as the text, with replies, reactions and editing as in the panel on the right; with many, as one line to expand.",
+  "issues": [1282]
+}

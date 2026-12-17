@@ -722,8 +722,10 @@ test("Live Activities: a focus session pushes its start, the break and its end; 
   assert.equal(focus.props.title, "Focus");
   assert.equal(focus.props.stopLabel, "End");
   assert.ok(Math.abs(focus.props.endsAt - (started + 25 * 60_000)) < 5000);
-  // The time in the phone's time zone and language, as the app's clock() writes it.
-  const berlin = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }).format(new Date(focus.props.endsAt));
+  // The time in the phone's time zone and language; the person's clock is
+  // automatic and no device reported one, so the locale's: 12 hours without
+  // a leading zero (#1276).
+  const berlin = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", hourCycle: "h12", timeZone: "Europe/Berlin" }).format(new Date(focus.props.endsAt));
   assert.equal(focus.props.untilLabel, `until ${berlin}`);
   assert.equal(sent[0].liveActivity.staleDate, Math.ceil(focus.props.endsAt / 1000));
   // When the focus time is over: the break.

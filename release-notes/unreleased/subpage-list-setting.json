@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Unterseiten-Liste: Unter Einstellungen → Darstellung & Sprache wählst du, ob die Liste unter Seiten und Einträgen alle Unterseiten zeigt, nur die, die der Text nicht schon verlinkt, erwähnt oder einbettet (neuer Standard), oder keine. Im Seitenbaum bleiben alle.",
+  "en": "Sub-page list: under Settings → Appearance & language you choose whether the list below pages and records shows all sub-pages, only those the text does not already link, mention or embed (the new default), or none. The page tree keeps them all.",
+  "issues": [1283]
+}
