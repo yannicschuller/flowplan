@@ -69,6 +69,27 @@ test("the share's page names itself in the kept part's tag, so the ETag changes 
   assert.notEqual(session.version, viaToken.version);
 });
 
+test("a page below a record gone from a database shared in a call: never kept, never for the token", async () => {
+  const db = createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: secret, title: "Budget", kind: "database" })).id;
+  const rid = id();
+  await run("INSERT INTO rows(id,page_id,cells,created_by,access) VALUES(?,?,?,?,?)", rid, db, JSON.stringify({ title: "Q1" }), mara.id, "inherit");
+  const below = createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: secret, title: "Q1 notes", kind: "document", parentId: db, parentRowId: rid })).id;
+  // Replaced by an old version of the database: the record is gone, not in the trash.
+  await run("DELETE FROM rows WHERE id=?", rid);
+  const room2 = await newPage("Budgetrunde", team);
+  const host = id();
+  const { call: second } = await store.joinCall(mara, { kind: "page", id: room2 }, host);
+  await pageShare.startPageShare(mara, second.id, host, { page: db, role: "viewer" });
+  const guest = await user("Gast");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
+  await store.joinCall(guest, { kind: "page", id: room2 }, id());
+  const seen = await ids(guest);
+  assert.ok(seen.includes(db), "the shared database: shown");
+  assert.ok(!seen.includes(below), "its record's page: not through the call");
+  assert.ok(!(await ids(token(guest))).includes(below), "the token: not shown");
+  assert.ok(!(await ids(token(guest))).includes(db));
+});
+
 test("the presence goes stale without a write: the page is gone", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   assert.ok((await ids(vera)).includes(plan));

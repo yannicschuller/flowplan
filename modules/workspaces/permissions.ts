@@ -345,13 +345,14 @@ export async function roleWithGrants(
   page: Page,
   row: AccessRow,
   grants: RowGrant[],
+  role?: Role | null,
 ) {
   const groups = new Set(
     (await groupsOf(user.id)).map((g) => g.group_id),
   );
   return combine(
     user,
-    await pageRole(user, page),
+    role === undefined ? await pageRole(user, page) : role,
     row,
     grants.filter(
       (g) => g.user_id === user.id || (!!g.group_id && groups.has(g.group_id)),
@@ -362,10 +363,13 @@ export async function roleWithGrants(
 // record's role. A record in the trash counts with the access it had
 // (its sub-pages wait there with it); a record gone otherwise (replaced by
 // a template, an old database version) leaves its pages to the database.
+// From the database's stored role (no call's share), as workspaceRoles()
+// does: storedPageRole() is kept across requests.
 export async function subPageRecordRole(user: Identity, database: Page, rowId: string): Promise<Role | null> {
   return await memoized(`record-role:${database.id}:${rowId}:${user.id}`, async () => {
+    const stored = await storedPageRole(user, database);
     const [row] = await orm.select({ ...ACCESS_ROW, page_id: rowsTable.page_id }).from(rowsTable).where(eq(rowsTable.id, rowId)).limit(1);
-    if (row?.page_id === database.id) return await rowRole(user, database, row);
+    if (row?.page_id === database.id) return (await rowRoleResolver(user, database, stored))(row);
     const [trashed] = await orm
       .select({ payload: rowTrashTable.payload })
       .from(rowTrashTable)
@@ -378,9 +382,10 @@ export async function subPageRecordRole(user: Identity, database: Page, rowId: s
         database,
         { id: rowId, access: String(payload.row.access || "inherit"), created_by: payload.row.created_by ?? null },
         payload.grants || [],
+        stored,
       );
     }
-    return await pageRole(user, database);
+    return stored;
   });
 }
 export async function rowRole(user: Identity, page: Page, row: AccessRow) {
