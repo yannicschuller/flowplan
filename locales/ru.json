@@ -11321,6 +11321,7 @@
   "Only this group may sign in (optional)": "Входить может только эта группа (необязательно)",
   "Only this instance has a key: new backups are encrypted. The next line checks the source's stored secrets.": "Ключ есть только у этого экземпляра: новые резервные копии шифруются. Сохраненные секреты источника проверяет следующая строка.",
   "Only this many days after the account was created – and only with a confirmed e-mail address. 0 = right away, without confirmation. Recommended for publicly reachable instances with open sign-up: 7.": "Только через столько дней после создания учётной записи – и только с подтверждённым адресом электронной почты. 0 = сразу, без подтверждения. Рекомендуется для публично доступных экземпляров с открытой регистрацией: 7.",
+  "Only this person holds the key of the space – without them it could never be opened again.": "",
   "Only this published page – nothing else from K-Note is reachable under the domain.": "Только эта опубликованная страница – ничего другого из K-Note под этим доменом недоступно.",
   "Only this record is shared – not the database and no other records. Members reach it as before through the database and the record's permissions.": "Доступ открывается только к этой записи – не к базе данных и не к другим записям. Участники по-прежнему получают к ней доступ через базу данных и права записи.",
   "only this workspace counts": "учитывается только это рабочее пространство",

@@ -11321,6 +11321,7 @@
   "Only this group may sign in (optional)": "僅允許此組登入（可選）",
   "Only this instance has a key: new backups are encrypted. The next line checks the source's stored secrets.": "只有此實例有金鑰：新備份會被加密。下一行檢查來源實例儲存的機密。",
   "Only this many days after the account was created – and only with a confirmed e-mail address. 0 = right away, without confirmation. Recommended for publicly reachable instances with open sign-up: 7.": "帳號建立這麼多天後才可以，並且需要已確認的電子郵件地址。0 = 立即，無需確認。對於開放註冊且公開可存取的實例，建議設為 7。",
+  "Only this person holds the key of the space – without them it could never be opened again.": "",
   "Only this published page – nothing else from K-Note is reachable under the domain.": "僅此已發佈頁面——該網域下無法存取 K-Note 的其他任何內容。",
   "Only this record is shared – not the database and no other records. Members reach it as before through the database and the record's permissions.": "只分享此記錄——不分享資料庫，也不分享其他記錄。成員仍像以前一樣透過資料庫和記錄權限存取它。",
   "only this workspace counts": "僅此工作區算數",

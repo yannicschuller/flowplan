@@ -2063,6 +2063,7 @@ const exact = {
   "Die Mitglieder des Bereichs haben sich geändert. Bitte neu laden.": "The members of the space have changed. Please reload.",
   "Der Schlüssel des Bereichs muss erneuert werden.": "The key of the space needs to be renewed.",
   "Der Schlüssel des Bereichs wurde erneuert. Bitte neu laden.": "The key of the space was renewed. Please reload.",
+  "Nur diese Person hat den Schlüssel des Bereichs – ohne sie ließe er sich nie mehr öffnen.": "Only this person holds the key of the space – without them it could never be opened again.",
   "Inzwischen gibt es neuere Änderungen.": "There are newer changes in the meantime.",
   "Ungültiger Schlüssel.": "Invalid key.",
   // Imports from Confluence, Evernote, Google Docs and Obsidian (modules/import-export/importers).

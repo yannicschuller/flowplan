@@ -11321,6 +11321,7 @@
   "Only this group may sign in (optional)": "Nur diese Gruppe darf sich anmelden (optional)",
   "Only this instance has a key: new backups are encrypted. The next line checks the source's stored secrets.": "Nur diese Instanz hat einen Schlüssel: Neue Sicherungen werden verschlüsselt. Gespeicherte Geheimnisse der Quelle prüft die nächste Zeile.",
   "Only this many days after the account was created – and only with a confirmed e-mail address. 0 = right away, without confirmation. Recommended for publicly reachable instances with open sign-up: 7.": "Erst so viele Tage nach dem Anlegen des Kontos – und nur mit bestätigter E-Mail-Adresse. 0 = sofort, ohne Bestätigung. Für öffentlich erreichbare Instanzen mit freier Registrierung empfohlen: 7.",
+  "Only this person holds the key of the space – without them it could never be opened again.": "Nur diese Person hat den Schlüssel des Bereichs – ohne sie ließe er sich nie mehr öffnen.",
   "Only this published page – nothing else from K-Note is reachable under the domain.": "Nur diese veröffentlichte Seite – unter der Domain gibt es nichts anderes aus K-Note.",
   "Only this record is shared – not the database and no other records. Members reach it as before through the database and the record's permissions.": "Geteilt wird nur dieser Eintrag – nicht die Datenbank und keine anderen Einträge. Mitglieder erreichen ihn wie bisher über die Datenbank und die Rechte des Eintrags.",
   "only this workspace counts": "nur dieser Arbeitsbereich zählt",

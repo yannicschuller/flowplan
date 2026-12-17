@@ -11321,6 +11321,7 @@
   "Only this group may sign in (optional)": "このグループのみログインを許可（任意）",
   "Only this instance has a key: new backups are encrypted. The next line checks the source's stored secrets.": "キーがあるのはこのインスタンスのみです。新しいバックアップは暗号化されます。次の行で、ソースに保存されたシークレットを確認します。",
   "Only this many days after the account was created – and only with a confirmed e-mail address. 0 = right away, without confirmation. Recommended for publicly reachable instances with open sign-up: 7.": "アカウント作成からこの日数が経過した後のみ、かつメールアドレスが確認済みの場合のみ。0 = 確認なしで即時。登録が公開されていて外部から到達できるインスタンスには、7を推奨します。",
+  "Only this person holds the key of the space – without them it could never be opened again.": "このスペースのキーを持っているのはこの人だけです。外すと、スペースは二度と開けなくなります。",
   "Only this published page – nothing else from K-Note is reachable under the domain.": "公開されたこのページのみ – このドメインからはK-Noteのほかの内容にアクセスできません。",
   "Only this record is shared – not the database and no other records. Members reach it as before through the database and the record's permissions.": "共有されるのはこのレコードのみで、データベースや他のレコードは共有されません。メンバーは、これまでどおりデータベースとレコードの権限を通じてアクセスします。",
   "only this workspace counts": "このワークスペースのみ集計",
