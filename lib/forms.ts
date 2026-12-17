@@ -305,7 +305,9 @@ export async function saveFormSubmission(
     await emitWebhook(workspace.workspace_id, "form.submitted", payload);
     await emitWebhook(workspace.workspace_id, "row.created", payload);
   }
-  return { id: rid, cells, confirmed };
+  // `answers`: what the person gave, formatted answers as plain text – for
+  // e-mails sent after this (the customer portal's confirmation).
+  return { id: rid, cells, confirmed, answers: plainAnswers(result.cells, rich) };
 }
 
 type RichAnswer = { field: Field; target: "document" | "property"; value: string };

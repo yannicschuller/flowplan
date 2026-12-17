@@ -13,6 +13,7 @@ import {
   cleanRichAnswer,
   FORM_IMAGES_PER_QUESTION,
   parseRichAnswer,
+  plainRichAnswers,
   plainToRichAnswer,
   richAnswerHtml,
   richAnswerInline,
@@ -24,6 +25,7 @@ import { diagramPng } from "./helpers/png";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-form-rich-"));
 process.env.APP_URL = "https://flowplan.example.test";
+process.env.SMTP_HOST = "smtp.test.invalid";
 
 test("the dialect reads paragraphs, lists and pictures, and writes them back unchanged", () => {
   const text = "Hallo **fett** und _kursiv_\nzweite Zeile\n\n- eins\n- zwei\n\n1. a\n2. b\n  weiter\n\n![bild.png](/api/files/x)";
@@ -79,6 +81,21 @@ test("a text property gets inline formatting, lines for lists and links for pict
   const inline = richAnswerInline(value, (ref) => `https://flowplan.example.test${ref}`);
   assert.equal(inline, "**Fehler** beim Login\n\n• Schritt eins\n• Schritt zwei\n\n[screen.png](https://flowplan.example.test/api/files/abc)");
   assert.equal(richAnswerPlain(value), "Fehler beim Login\n\n• Schritt eins\n• Schritt zwei");
+});
+
+test("answers read back (the in-app form's thank-you placeholders) show formatted answers as plain text", () => {
+  const fields = [
+    { id: "desc", type: "text" as const },
+    { id: "notes", type: "text" as const },
+    { id: "n", type: "number" as const },
+  ];
+  const config = { questionStyles: { desc: "long", notes: "long" }, richText: { desc: "document" as const } };
+  const shown = plainRichAnswers(fields, config, {
+    desc: "**Seit heute** [kaputt](https://example.com)\n\n- eins\n- zwei\n\n1. a\n2. b\n\n![screen.png](/api/files/abc)",
+    notes: "*so* wie getippt",
+    n: 3,
+  });
+  assert.deepEqual(shown, { desc: "Seit heute kaputt\n\n• eins\n• zwei\n\n1. a\n2. b", notes: "*so* wie getippt", n: 3 });
 });
 
 test("only long text questions with the switch on take formatting", () => {
@@ -232,4 +249,27 @@ test("several questions into the document each get their name as a heading", asy
   const saved = await saveFormSubmission(dbId, owner.user, { [title]: "Zwei", desc: "Erstens", steps: "- Zweitens" }, true);
   const html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", saved.id))!.html;
   assert.equal(html, "<h3>Beschreibung</h3><p>Erstens</p><h3>Schritte</h3><ul><li><p>Zweitens</p></li></ul>");
+});
+
+test("the customer portal's confirmation e-mail shows a formatted answer as plain text", async () => {
+  await run("DELETE FROM mail_queue");
+  await act({
+    action: "form.update",
+    pageId: dbId,
+    config: { ...config({ desc: "property" }), portal: true, portalFields: ["desc"], confirmation: { enabled: true, subject: "", message: "" } },
+  });
+  const body = JSON.stringify({ cells: { [title]: "Portal", desc: "**Fett** und [Link](https://example.com)\n\n- eins\n- zwei" } });
+  const response = await route.POST(
+    new Request(url, { method: "POST", headers: { ...session, "content-type": "application/json", "content-length": String(body.length) }, body }),
+    ctx(),
+  );
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.ok((await response.json()).ticket);
+  const mail = (await all<{ recipient: string; text: string; html: string }>("SELECT recipient,text,html FROM mail_queue")).find((m) => m.recipient === member.user.email);
+  assert.ok(mail, "confirmation e-mail");
+  assert.match(mail.text, /Fett und Link/);
+  assert.match(mail.text, /• eins/);
+  assert.doesNotMatch(mail.text, /\*\*|\]\(|\\/);
+  // The property itself keeps its formatting.
+  assert.match(String((await rowByTitle("Portal")).cells.desc), /^\*\*Fett\*\* und \[Link\]\(https:\/\/example\.com\)/);
 });

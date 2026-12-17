@@ -196,6 +196,17 @@ export function richAnswerInline(source: unknown, link: (ref: string) => string 
 // placeholders, a title property): no marks, no pictures.
 export const richAnswerPlain = (source: unknown) => toPlain(richAnswerInline(source)).trim();
 
+// Answers as people read them back (thank-you placeholders, e-mails):
+// formatted answers as plain text, everything else as given.
+export function plainRichAnswers(
+  fields: Pick<Field, "id" | "type">[],
+  config: Parameters<typeof richTarget>[1],
+  values: Record<string, unknown>,
+): Record<string, unknown> {
+  const rich = new Set(fields.filter((f) => richTarget(f, config)).map((f) => f.id));
+  return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, rich.has(key) ? richAnswerPlain(value) : value]));
+}
+
 // Whether the answer says anything (a lone picture counts).
 export const richAnswerEmpty = (source: unknown) => !parseRichAnswer(source).some((b) => b.kind === "img" || (b.kind === "p" ? toPlain(b.text).trim() : b.items.some((i) => toPlain(i).trim())));
 

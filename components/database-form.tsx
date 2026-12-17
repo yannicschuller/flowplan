@@ -38,7 +38,7 @@ import { SurveyRunner } from "./survey-runner";
 import { FormText } from "./inline-text";
 import { FormTextInput } from "./form-text-input";
 import { FormSpamSettings, type BlockedAnswers } from "./form-spam-settings";
-import type { RichTarget } from "@/lib/form-rich-text";
+import { plainRichAnswers, type RichTarget } from "@/lib/form-rich-text";
 type Form = {
   token: string;
   enabled: number;
@@ -260,7 +260,8 @@ export default function DatabaseForm({
           onSubmit={async (values) => {
             requireConnection();
             if (!(await act({ action: "form.submit", cells: values }))) throw new Error(t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
-            setSent(values);
+            // The thank-you placeholders read formatted answers as text (#1269).
+            setSent(plainRichAnswers(fields, asked, values));
           }}
         />
       )}

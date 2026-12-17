@@ -11,7 +11,7 @@ import { FormHoneypot, useFormProof } from "./form-proof";
 import { formRedirect, formSuggestionsAllowed, localizedFormTexts, type FormConfig } from "@/lib/form-settings";
 import type { Field } from "@/lib/types";
 import { takePictures } from "./form-rich-images";
-import { richAnswerPlain, richTarget } from "@/lib/form-rich-text";
+import { plainRichAnswers } from "@/lib/form-rich-text";
 export default function FormClient({
   token,
   title,
@@ -85,10 +85,7 @@ export default function FormClient({
     if (!result) throw new Error(t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
     if (result.ticket) setTicket({ url: `/ticket/${result.ticket}`, mailed: !!result.mailed });
     // The thank-you page's placeholders read formatted answers as text.
-    setDone(Object.fromEntries(Object.entries(answers).map(([key, value]) => {
-      const field = fields.find((f) => f.id === key);
-      return [key, field && richTarget(field, config) ? richAnswerPlain(value) : value];
-    })));
+    setDone(plainRichAnswers(fields, config, answers));
   };
   const ticketLink = ticket && (
     <div className="ticket-link">

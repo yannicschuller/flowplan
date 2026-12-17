@@ -251,7 +251,7 @@ async function handlePOST(
         const created = await createTicket({ pageId: form.page_id, rowId: saved.id, title: form.title, fields: form.fields, cells: saved.cells, mail: !confirm });
         let mailed = created.mailed;
         if (confirm) {
-          mailed = await confirmFormAnswer(form.page_id, user, saved.cells, { sender, anonymous: !!form.anonymous, ticketUrl: created.url });
+          mailed = await confirmFormAnswer(form.page_id, user, saved.answers, { sender, anonymous: !!form.anonymous, ticketUrl: created.url });
           if (!mailed && created.email) mailed = await mailTicketLink({ token: created.token, email: created.email, title: form.title, locale: contentLocale() });
         }
         ticket = { token: created.token, mailed };
