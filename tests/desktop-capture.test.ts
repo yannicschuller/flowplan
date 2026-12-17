@@ -112,6 +112,25 @@ test("preview: chips for the target's properties; a removed chip stays text", as
   await assert.rejects(async () => await en(async () => await D.capturePreview(O, { targetId: secret, text: "x", today: TODAY })), (e: { status: number }) => e.status === 409);
 });
 
+test("in 2 hours (#1266): with the computer's zone a due time from now, without one text", async () => {
+  const p = await en(async () => await D.capturePreview(O, { text: "Call back in 2 hours", today: TODAY, locale: "en", timeZone: "Europe/Berlin" }));
+  assert.equal(p.title, "Call back");
+  const chip = p.chips.find((c) => c.kind === "date")!;
+  assert.equal(chip.applies, true);
+  const expected = Date.now() + 2 * 3_600_000;
+  const wall = new Date(expected).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16).replace(" ", "T");
+  const earlier = new Date(expected - 60_000).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16).replace(" ", "T");
+  assert.ok([wall, earlier].includes(chip.label), chip.label);
+  const without = await en(async () => await D.capturePreview(O, { text: "Call back in 2 hours", today: TODAY, locale: "en" }));
+  assert.equal(without.title, "Call back in 2 hours");
+  // Saved: the moment as an instant, half an hour from now.
+  const saved = await save(O, { text: "Rückruf in 30 min", locale: "de" });
+  const c = await cells(saved.rowId!);
+  assert.equal(c.title, "Rückruf");
+  const minutes = (Date.parse(String(c.due)) - Date.now()) / 60_000;
+  assert.ok(minutes > 28 && minutes <= 30, String(minutes));
+});
+
 test("save into the inbox: the shorthand as properties, the time in the computer's zone", async () => {
   const saved = await save(O, { text: "Angebot schreiben morgen 15 Uhr #kunde @anna !high\nmit Details" });
   assert.equal(saved.kind, "record");

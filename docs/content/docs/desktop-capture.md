@@ -36,16 +36,16 @@ Oben rechts steht, wohin gespeichert wird. Zur Wahl stehen:
 | ein **Journal** | angehängt an den **heutigen Eintrag** – fehlt der Tag noch, legt Flowplan ihn an |
 | eine **Seite** | unten an die Seite angehängt, als neuer Absatz oder als Aufgabe – in die Aufgabenliste, mit der sie endet {since=0.14.3} |
 
-Die Liste zeigt nur, wo du schreiben darfst. Zuletzt benutzte Ziele stehen oben; die App merkt sich das je Profil und startet beim nächsten Mal mit dem zuletzt gewählten Ziel.
+Die Liste zeigt nur, wo du schreiben darfst. Zuletzt benutzte Ziele stehen oben; die App startet je Profil mit dem zuletzt gewählten.
 
 > [!NOTE]
-> **Ende-zu-Ende-verschlüsselte Bereiche fehlen in der Liste.** In sie kann der Server nicht schreiben, und das Erfassen-Fenster hat – anders als das Flowplan-Fenster – keine Schlüssel. Die Liste sagt, wie viele Seiten deshalb fehlen. Für verschlüsselte Bereiche erfasse direkt im Flowplan-Fenster. Journale hinter einer PIN fehlen ebenfalls.
+> **Ende-zu-Ende-verschlüsselte Bereiche fehlen in der Liste.** Der Server kann nicht in sie schreiben, das Erfassen-Fenster hat keine Schlüssel. Die Liste sagt, wie viele Seiten deshalb fehlen. Für verschlüsselte Bereiche erfasse direkt im Flowplan-Fenster. Journale hinter einer PIN fehlen ebenfalls.
 
 **Als Aufgabe** macht aus der ersten Zeile eine offene Aufgabe, zugewiesen dir oder der Person aus dem Text. Sie erscheint sofort unter **Meine Aufgaben**.
 
 Sie bekommt **kein Datum von selbst** – fällig wird sie nur durch ein Datum im Text (`heute`, `morgen 15 Uhr`), angezeigt als Chip **📅 Fällig**. Wo du es angehakt hattest, entstehen weiter Aufgaben, nur nicht mehr fällig heute. {since=0.14.2}
 
-Die App merkt sich **Als Aufgabe** je Ziel, zu sehen an *(gemerkt)*: Hakst du es einmal fürs Journal an, wird dort jede Erfassung eine Aufgabe, bis du es abwählst.
+Die App merkt sich **Als Aufgabe** je Ziel, zu sehen an *(gemerkt)*: Einmal fürs Journal angehakt, wird dort jede Erfassung eine Aufgabe, bis du es abwählst.
 
 Was du in deine eigene Seite **Aufgaben** von Meine Aufgaben erfasst, wird immer eine Aufgabe – angehakt oder nicht. Dort ist das Kästchen angehakt und ausgegraut, mit *(hier immer)*. {since=0.12.5}
 
@@ -62,6 +62,7 @@ Was ein Chip übernimmt, verschwindet aus dem Titel. Ein **×** am Chip lässt d
 | Tage | `heute`, `morgen`, `übermorgen` · `today`, `tomorrow`, `day after tomorrow` · `aujourd'hui`, `demain`, `après-demain` | Fälligkeitsdatum |
 | Wochentage | `Freitag`, `am Fr.`, `nächsten Montag` · `friday`, `next monday` · `vendredi`, `lundi prochain` | der nächste solche Tag |
 | Abstände | `in 3 Tagen`, `nächste Woche` · `in two weeks`, `next week` · `dans une semaine`, `la semaine prochaine` | Tag (nächste Woche: deren Montag) |
+| Ab jetzt | `in 30 min`, `in 2 Stunden` · `in an hour`, `in 1h30` · `dans 2 heures` | Datum und Uhrzeit ab jetzt; `für 30 min` bleibt Dauer {since=0.15.1} |
 | Daten | `24.12.`, `24.12.2026`, `2026-12-24`, `24. Dezember` · `12/24`, `Dec 24th` · `24/12`, `le 5 novembre` | dieser Tag (ohne Jahr: der nächste) |
 | Uhrzeit | `15 Uhr`, `um 15:30` · `3pm`, `at 3:30 pm` · `15h`, `à 9h30` | Uhrzeit zum Datum (allein: heute) |
 | Ende, Dauer | `15:00-15:30`, `15.00 - 15.30`, `von 15 bis 16 Uhr`, `für 2 Std.` · `3-4pm`, `for 30m`, `for 1h30` · `de 15h à 16h`, `pendant 1h` | Ende zur Uhrzeit (über Mitternacht: am Tag danach) – ins Enddatum der Kalender- oder Timeline-Ansicht dieses Datums, sonst in die einzige Datumseigenschaft wie „Ende“; ohne Uhrzeit oder Enddatum bleibt der Text {since=0.13.0} |
@@ -161,7 +162,6 @@ Wer die App schon vorher hatte und noch nie erfasst hat, sieht einmal unten link
 
 - Gespeichert wird nur auf deiner Instanz, mit der Anmeldung des Profils und ihrer Herkunftsprüfung. Link-Vorschau, Transkription und KI laufen über die Instanz (oder auf dem Mac); die App selbst ruft keine fremden Adressen ab.
 - Auf dem Computer bleiben nur die Warteschlange und „Zuletzt erfasst“ (verschlüsselt, siehe oben), die zuletzt benutzten Ziele (nur Kennungen) und kurzzeitig Bildschirmausschnitte. Das Fenster hat eine eigene Sitzung ohne Cookies und ohne Speicher.
-- Ende-zu-Ende-verschlüsselte Bereiche sind nie Ziel.
 
 ## Voraussetzungen
 
