@@ -1188,7 +1188,7 @@
       "to": [
         "tests/home-tasks-widget.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use guarded spreads to include the optional task assignee and date. Require a string action in home-tasks-widget act input while preserving fields for home.save, home.config, page.create and other commands. Use discriminated task settings and check task, calendar, dashboard and statistics payloads."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use guarded spreads to include the optional task assignee and date. Require a string action in home-tasks-widget act input while preserving fields for home.save, home.config, page.create and other commands. Use discriminated task settings and check task, calendar, dashboard and statistics payloads. Sidebar Upcoming (P4): a fork-added test that the calendar widget names its source pages and keeps all-day events with the new after option."
     },
     {
       "from": "tests/hover-cursor.test.ts",
@@ -41793,7 +41793,7 @@
       "to": [
         "tests/zip-import-disk.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use return types to check [string, Buffer] values without casts. Narrow lazy ZIP entries and PDF chunks while retaining corruption errors, byte hashes and the memory ceiling. Fork additions: Notion part ZIPs larger than 100 MB, an entry repeated byte for byte read once, attachments streamed from disk up to the largest upload, Notion's current export (folders named by title alone, twins told apart by a short id, \"#\" and \")\" in link paths) split over part ZIPs; its edge cases: a page in a database's folder no row takes, a folder of attachments alone, a title ending like a short id, a link to a heading, links in code, thousands of one title, a record page in both folders of its database, a CSV title in another Unicode form, indented code and fence closers, an image whose path begins like a page, link paths repaired only where the Markdown parser reads a link (\"=\" opening a paragraph, indented code after a list marker, an escaped \"[\" in an image's text)."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use return types to check [string, Buffer] values without casts. Narrow lazy ZIP entries and PDF chunks while retaining corruption errors, byte hashes and the memory ceiling. Fork additions: Notion part ZIPs larger than 100 MB, an entry repeated byte for byte read once, attachments streamed from disk up to the largest upload, Notion's current export (folders named by title alone, twins told apart by a short id, \"#\" and \")\" in link paths) split over part ZIPs; its edge cases: a page in a database's folder no row takes, a folder of attachments alone, a title ending like a short id, a link to a heading, links in code, thousands of one title, a record page in both folders of its database, a CSV title in another Unicode form, indented code and fence closers, an image whose path begins like a page, link paths repaired only where the Markdown parser reads a link (\"=\" opening a paragraph, indented code after a list marker, an escaped \"[\" in an image's text), a record whose file name lost its title (beside the CSV, matched by its heading or as \"Untitled\" by an empty row title), a page whose name holds no title (its heading, else \"Untitled\" in the reader's language), a database's data sources named without Notion's ids (records in \"<DB>/<source>/\", a source copying the database's own CSV left out), a link of a scheme with a hyphen (chrome-extension:) not reported as a missing file, a source left out only where its CSV is the database's cell for cell (its record folder then the database's), rows taking pages by file name before any heading and the heading or empty-title fallback only for Notion records (name ending in an id), records of one title told apart by their exported properties across the databases beside them and by file name (whatever the ZIP's order), ambiguous ones kept as pages (a page of rows alike in every cell taking them only when as many), thousands of nameless records beside thousands of databases matched at once, thousands of rows of one title matched at once (directly and through the import), a folder of a twin's title alone a level deeper (\"Untitled/Team/\" for \"Untitled abcd-wxyz/Team <id>.md\") finding the twin's page."
     },
     {
       "from": "tests/browser/board-drop-slide.spec.ts",
@@ -43191,7 +43191,7 @@
       "to": [
         "tests/browser/voice-rooms.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that chat.channel.create returns a string ID."
+      "note": "Use createdResult in Playwright setup to check that chat.channel.create returns a string ID. Notion-style sidebar: the chat is a section of the default Home tab, so the spec no longer clicks a sidebar Chat tab before using [data-chat-nav]."
     },
     {
       "from": "tests/browser/whiteboard-mentions.spec.ts",
@@ -75071,7 +75071,7 @@
       "to": [
         "tests/browser/calls.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the audio elements selected by .call-audio audio in the track check. Drop an unused declaration or parameter (eslint/no-unused-vars)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the audio elements selected by .call-audio audio in the track check. Drop an unused declaration or parameter (eslint/no-unused-vars). Notion-style sidebar: the chat is a section of the default Home tab, so the spec no longer clicks a sidebar Chat tab before using [data-chat-nav]."
     },
     {
       "from": "tests/helpers/fake-s3.ts",
@@ -78635,7 +78635,7 @@
       "to": [
         "tests/browser/chat-dm-avatar.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion-style sidebar: the chat is a section of the default Home tab, so the spec no longer clicks a sidebar Chat tab before using [data-chat-nav]."
     },
     {
       "from": "tests/browser/collection-load-more.spec.ts",
@@ -79235,7 +79235,7 @@
       "to": [
         "tests/browser/clips.spec.ts"
       ],
-      "note": "Type the video.clip-video callback as HTMLVideoElement when checking playback speed. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Type the video.clip-video callback as HTMLVideoElement when checking playback speed. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion-style sidebar: the chat is a section of the default Home tab, so the spec no longer clicks a sidebar Chat tab before using [data-chat-nav]."
     },
     {
       "from": "tests/browser/chat-typing.spec.ts",
@@ -79243,7 +79243,7 @@
       "to": [
         "tests/browser/chat-typing.spec.ts"
       ],
-      "note": "Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion-style sidebar: the chat is a section of the default Home tab, so the spec no longer clicks a sidebar Chat tab before using [data-chat-nav]."
     },
     {
       "from": "tests/browser/chat.spec.ts",
@@ -79251,7 +79251,7 @@
       "to": [
         "tests/browser/chat.spec.ts"
       ],
-      "note": "Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion-style sidebar: the chat is a section of the default Home tab, so the spec no longer clicks a sidebar Chat tab before using [data-chat-nav]."
     },
     {
       "from": "tests/browser/notes-databases.spec.ts",
@@ -79341,7 +79341,7 @@
       "to": [
         "tests/browser/chat-presence-active.spec.ts"
       ],
-      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). no-unsignaled-poll: the first presence report resolves a deferred instead of expect.poll on the recorder; the count is still checked. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). no-unsignaled-poll: the first presence report resolves a deferred instead of expect.poll on the recorder; the count is still checked. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion-style sidebar: the chat is a section of the default Home tab; Bea's layout (profile.sidebarLayout) moves it into a Chat tab of its own, so her Home tab (\"Start\", formerly the Pages tab) shows without the chat's list. Anna's chat is the Home tab's section (no tab click)."
     },
     {
       "from": "tests/browser/google-embeds.spec.ts",
@@ -90715,6 +90715,163 @@
         "modules/app-shell/ui/sidebar/shell-sidebar.tsx"
       ],
       "note": "Notion-style sidebar (P3): the row is a box (.sidebar-tabs) holding the tablist (.sidebar-tab-list) and a \"+\" (SidebarTabAdd) that adds a blank tab or a removed Meetings/Chat tab. SidebarTabItem carries `icon` and `removable`; the tab menu adds Rename (in-place field, TabNameInput), Change icon (a second menu of SIDEBAR_TAB_ICONS) and Delete tab (app confirm dialog) before Show everything stacked. Inactive tabs below 56px show only the icon (container query)."
+    },
+    {
+      "from": "modules/document-model/library.ts",
+      "names": [
+        "libraryShelves"
+      ],
+      "to": [
+        "modules/document-model/library.ts",
+        "modules/app-shell/ui/sidebar/sidebar-home.tsx"
+      ],
+      "note": "Notion-style sidebar (P4): the shelf rule of libraryShelves (a private space of the person's own is personal, the rest shared) is the exported ownPrivateSpace, which the sidebar's Private and Shared sections use too."
+    },
+    {
+      "from": "tests/browser/tree-handles.ts",
+      "names": [
+        "holdToShowHandles"
+      ],
+      "to": [
+        "tests/browser/tree-handles.ts"
+      ],
+      "note": "Notion-style sidebar: the phone drawer's shortcuts and sections above the tree can push a page row below the screen, so holdToShowHandles scrolls the row into view before the touch (else the finger lands on the bottom bar's search)."
+    },
+    {
+      "from": "tests/visual/__screenshots__/command-palette.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/command-palette.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/database-board-dark.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/database-board-dark.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/database-board.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/database-board.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/database-table-fr.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/database-table-fr.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/database-table.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/database-table.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/document-en.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/document-en.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/document.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/document.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/home-dark.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/home-dark.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/home.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/home.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/phone-document.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/phone-document.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/phone-drawer-dark.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/phone-drawer-dark.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/phone-home.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/phone-home.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/phone-settings-home.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/phone-settings-home.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/settings-account.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/settings-account.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/settings-home.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/settings-home.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/settings-workspace.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/settings-workspace.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+    },
+    {
+      "from": "tests/visual/__screenshots__/sign-in.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/sign-in.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
     },
     {
       "from": "tests/browser/home-activity.spec.ts",

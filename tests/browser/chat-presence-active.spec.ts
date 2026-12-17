@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
+import { CHAT_TAB_ID, sidebarLayoutSchema } from "../../modules/shared/sidebar-layout";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -12,7 +13,9 @@ import { join } from "node:path";
 // while the Pages tab shows. Bea works in a document on the Pages tab; her
 // reports are held back first (so she is "away" with her tab open), then a
 // minute later (the page's clock) she types: Anna sees her "online".
-test("writing in a document on the Pages tab counts as active in the chat", async ({ browser }, info) => {
+// The chat is a section of the Home tab by default; Bea keeps hers in a
+// Chat tab of its own, so Home shows without the chat's list.
+test("writing in a document on the Home tab counts as active in the chat", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The sidebar's tabs are a desktop layout; the reporter is the same on phones.");
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -58,10 +61,14 @@ test("writing in a document on the Pages tab counts as active in the chat", asyn
       return z.looseObject({ people: z.record(z.string(), z.looseObject({ state: z.string() })) }).parse(await res.json()).people[bea.uid]?.state ?? "offline";
     };
 
-    // Bea opens a document; the sidebar shows its Pages tab.
+    // Bea opens a document; the sidebar shows its Home tab.
     const beaPage = await beaContext.newPage();
     beaPage.on("pageerror", (e) => errors.push(e.message));
     await command(beaPage.request, { action: "profile.sidebarTabs", sidebarTabs: true });
+    const base = z.object({ sidebarLayout: sidebarLayoutSchema }).parse(await command(beaPage.request, { action: "profile.sidebarLayoutState" })).sidebarLayout;
+    const chatTab = { id: CHAT_TAB_ID, kind: "chat", shortcuts: [], sections: [{ id: "sec-chat", kind: "chat" }] };
+    const withoutChat = base.tabs.map((tab) => ({ ...tab, sections: tab.sections.filter((section) => section.kind !== "chat") }));
+    await command(beaPage.request, { action: "profile.sidebarLayout", sidebarLayout: { ...base, tabs: [...withoutChat, chatTab] }, base });
     const doc = z.looseObject({ id: z.string() }).parse(await command(beaPage.request, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Entwurf", kind: "document" }));
     await beaPage.clock.install();
     let hold = true;
@@ -78,7 +85,7 @@ test("writing in a document on the Pages tab counts as active in the chat", asyn
     const editor = beaPage.locator(".page-content .ProseMirror").first();
     await expect(editor).toBeVisible({ timeout: 60_000 });
     const tabs = beaPage.locator("aside.sidebar").getByRole("tablist", { name: "Seitenleiste" });
-    await expect(tabs.getByRole("tab", { name: /^Seiten/ })).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.getByRole("tab", { name: /^Start/ })).toHaveAttribute("aria-selected", "true");
     // The chat's list is not mounted: nothing of the chat asks for presence.
     await expect(beaPage.locator("[data-chat-nav]")).toHaveCount(0);
     // Opening the workspace is use: reported once – held back here.
@@ -105,8 +112,8 @@ test("writing in a document on the Pages tab counts as active in the chat", asyn
     await expect(beaPage.locator("[data-chat-nav]")).toHaveCount(0);
 
     // Anna's direct message with Bea shows her online.
+    // Anna's chat: the Home tab's section.
     await annaPage.reload();
-    await annaPage.getByRole("tab", { name: /^Chat/ }).click();
     const row = annaPage.locator("[data-chat-nav]").getByRole("link", { name: /^Bea Schreibt/ });
     await expect(row).toBeVisible({ timeout: 60_000 });
     await expect(row.locator(".chat-presence")).toHaveAttribute("aria-label", /^Online/, { timeout: 30_000 });

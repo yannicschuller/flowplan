@@ -73,9 +73,11 @@ export function useJournalOpeners({ core, env, frames, journalDay, pageOpening, 
   // journal's "Heute" right after the journal itself –, then the favourite
   // records (#231). The favourite chord with 1 … 9 opens the 1st … 9th as a
   // click does (modules/app-shell/workspace-shortcuts.ts), also while the list is folded.
+  const favoriteSet = new Set(favorites),
+    todaySet = new Set(todayFavorites);
   const favoritePageItems = activePages
-    .filter((p) => favorites.includes(p) || todayFavorites.includes(p))
-    .flatMap((p) => [...(favorites.includes(p) ? [{ p, today: false }] : []), ...(todayFavorites.includes(p) ? [{ p, today: true }] : [])]);
+    .filter((p) => favoriteSet.has(p) || todaySet.has(p))
+    .flatMap((p) => [...(favoriteSet.has(p) ? [{ p, today: false }] : []), ...(todaySet.has(p) ? [{ p, today: true }] : [])]);
   const favoriteOpeners = [
     ...favoritePageItems.map(({ p, today }) =>
       today

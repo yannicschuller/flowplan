@@ -144,6 +144,8 @@ export const PageTreeRow = memo(function PageTreeRow({
   today,
   unsorted,
   parentTree,
+  setSize,
+  posInSet,
   canCreate,
   handles,
   draggable,
@@ -171,6 +173,10 @@ export const PageTreeRow = memo(function PageTreeRow({
   // Records still to sort in the person's capture inbox (#940): "N ungeordnet".
   unsorted?: number;
   parentTree?: string;
+  // In a virtualized level (sidebar/virtual-tree-level.tsx) not every row
+  // exists: the size of the level and the row's place in it, for screen readers.
+  setSize?: number;
+  posInSet?: number;
   canCreate: boolean;
   // A phone in the hand shows the handle and "+" of a row only once it was
   // held (app/mobile-ux.css, the compact drawer).
@@ -194,6 +200,8 @@ export const PageTreeRow = memo(function PageTreeRow({
       data-handles={handles ? "" : undefined}
       role="treeitem"
       aria-level={level + 1}
+      aria-setsize={setSize}
+      aria-posinset={posInSet}
       aria-selected={active}
       aria-expanded={expanded}
       aria-describedby={empty && emptyOpen ? `tree-empty-${p.id}` : undefined}

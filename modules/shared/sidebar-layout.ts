@@ -348,6 +348,15 @@ export function legacyTabLayoutOf(
 // tab stands in, so there is always one.
 // `chat`: the Chat tab (P3) shows only while the chat is on.
 export type SidebarAvailability = { calendar: boolean; chat?: boolean };
+// Whether a section of this kind can show here (and "+ Add section" offers
+// it): the chat while it is on, upcoming meetings and events while the
+// calendar or meetings are (both never for guests: `available`); kinds of
+// later versions never.
+export function sectionKindAvailable(kind: string, available: SidebarAvailability): boolean {
+  if (kind === "chat") return !!available.chat;
+  if (kind === "upcoming") return available.calendar;
+  return SIDEBAR_SECTION_KINDS.some((known) => known === kind);
+}
 export function visibleSidebarTabs(
   layout: SidebarLayout,
   available: SidebarAvailability,
@@ -488,17 +497,22 @@ export function sidebarLayoutProblem(layout: SidebarLayout): SidebarLayoutProble
   return "invalid";
 }
 
-// The built-in sections: each at most once in the whole layout.
+// The built-in sections: each at most once in the whole layout, like the
+// sections of recent pages, upcoming meetings and the private and shared
+// spaces.
 export const BUILT_IN_SECTIONS: readonly string[] = ["favorites", "collections", "spaces", "chat"];
-// The row already in the layout that `row` would repeat: a built-in
-// section anywhere, a space's section anywhere, the same place or page
-// as a shortcut in the same tab. Null when it repeats nothing.
+export const ONCE_SECTIONS: readonly string[] = [...BUILT_IN_SECTIONS, "recents", "upcoming", "private", "shared"];
+// The row already in the layout that `row` would repeat: a section kept
+// once anywhere, a space's section anywhere, a database view's section
+// (the same view of the same page) anywhere, the same place or page as a
+// shortcut in the same tab. Null when it repeats nothing.
 export function sidebarRowTwin(layout: SidebarLayout, tabId: string, list: SidebarRowList, row: SidebarRow): { tab: SidebarLayoutTab; row: SidebarRow } | null {
   for (const tab of layout.tabs) {
     if (list === "sections")
       for (const own of tab.sections) {
-        if (BUILT_IN_SECTIONS.includes(row.kind) && own.kind === row.kind) return { tab, row: own };
+        if (ONCE_SECTIONS.includes(row.kind) && own.kind === row.kind) return { tab, row: own };
         if (row.kind === "space" && own.kind === "space" && own.spaceId === row.spaceId) return { tab, row: own };
+        if (row.kind === "databaseView" && own.kind === "databaseView" && own.pageId === row.pageId && own.viewId === row.viewId && own.workspaceId === row.workspaceId) return { tab, row: own };
       }
     if (list === "shortcuts" && tab.id === tabId)
       for (const own of tab.shortcuts) {
@@ -530,6 +544,7 @@ export const addRowOp = (tabId: string, list: SidebarRowList, row: SidebarRow, i
 export const newActionShortcut = (name: ShortcutAction): SidebarShortcut => ({ id: newSidebarRowId(), kind: "action", action: name });
 export const newPageShortcut = (pageId: string, workspaceId: string): SidebarShortcut => ({ id: newSidebarRowId(), kind: "page", pageId, workspaceId });
 export const newSection = (kind: string, spaceId?: string): SidebarSection => (spaceId ? { id: newSidebarRowId(), kind, spaceId } : { id: newSidebarRowId(), kind });
+export const newDatabaseViewSection = (workspaceId: string, pageId: string, viewId: string): SidebarSection => ({ id: newSidebarRowId(), kind: "databaseView", workspaceId, pageId, viewId });
 
 // A row taken out of the sidebar.
 export function removeSidebarRow(layout: SidebarLayout, tabId: string, rowId: string): SidebarLayout {
@@ -603,11 +618,20 @@ export const setLimitOp = (tabId: string, rowId: string, limit: number | undefin
   apply: (layout) => setSidebarRowLimit(layout, tabId, rowId, limit),
 });
 // The sections whose entries Show N limits.
-export const LIMITED_SECTIONS: readonly string[] = ["favorites", "collections", "chat", "spaces"];
-// A section's limit as drawn: undefined lists all; the chat's direct
-// conversations without one keep their default (`fallback`), and its
-// "All" (stored as the cap, since no limit means the default there) lists
-// all of them.
+export const LIMITED_SECTIONS: readonly string[] = ["favorites", "collections", "chat", "spaces", "recents", "upcoming", "databaseView", "private", "shared"];
+// The sections that list a few entries until the person chooses: the
+// chat's direct conversations, recent pages, upcoming meetings and a
+// database view's rows. Their "All" is stored as the cap.
+const DEFAULT_LIMITS = new Map([
+  ["chat", 8],
+  ["recents", 5],
+  ["upcoming", 5],
+  ["databaseView", 5],
+]);
+export const sectionDefaultLimit = (kind: string): number | undefined => DEFAULT_LIMITS.get(kind);
+// A section's limit as drawn: undefined lists all; a section with a
+// default (`fallback`) keeps it without a limit, and its "All" (stored as
+// the cap, since no limit means the default there) lists all of them.
 export const shownLimit = (limit: number | undefined, fallback?: number): number | undefined =>
   limit === undefined ? fallback : limit >= SIDEBAR_LAYOUT_MAX.limit ? undefined : limit;
 

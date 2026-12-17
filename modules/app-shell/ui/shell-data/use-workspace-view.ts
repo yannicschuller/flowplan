@@ -148,10 +148,17 @@ export function useWorkspaceView({ core, dialogs, env, pageView, places }: { cor
     );
   const canCreate = boot.workspace.role !== "viewer" && !boot.workspace.guest;
   const writesIn = (spaceId: string) => canCreate && (!writableSpaces || writableSpaces.has(spaceId));
-  const favorites = activePages.filter((p) => boot.favorites.includes(p.id));
+  // One pass over the pages with a set each, not a search of the favourites per page.
+  const favorites = useMemo(() => {
+    const ids = new Set(boot.favorites);
+    return activePages.filter((p) => ids.has(p.id));
+  }, [activePages, boot.favorites]);
   // Journals whose "Heute" link is a favourite (#537), at the journal's
   // place among the favourites.
-  const todayFavorites = activePages.filter((p) => p.kind === "journal" && !!boot.todayFavorites?.includes(p.id));
+  const todayFavorites = useMemo(() => {
+    const ids = new Set(boot.todayFavorites);
+    return activePages.filter((p) => p.kind === "journal" && ids.has(p.id));
+  }, [activePages, boot.todayFavorites]);
   // The journal whose "Heute" favourite the open page (the journal or one
   // of its days) can add or remove.
   const todayJournal = data?.page.kind === "journal" ? data.page : data?.journalDay ? activePages.find((p) => p.id === data.journalDay!.journalId) : undefined;

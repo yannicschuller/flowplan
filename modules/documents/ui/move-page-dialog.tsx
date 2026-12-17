@@ -120,13 +120,14 @@ export function MovePageDialog({
   });
   const place = foreign ? other : current;
   // The page cannot go below itself or one of its own sub pages.
-  const excluded = useMemo(() => (page ? withDescendants(current.pages, [page.id]) : new Set<string>()), [page, current.pages]);
+  // Closed (it is always mounted, on the server too): no destinations to work out.
+  const excluded = useMemo(() => (open && page ? withDescendants(current.pages, [page.id]) : new Set<string>()), [open, page, current.pages]);
   // Every destination: spaces (their top level), pages and databases –
   // without journal days and the page's own branch.
   const untitled = t("Ohne Titel", "Untitled");
   const targets = useMemo(
-    () => (place ? moveTargets({ spaces: place.spaces, pages: place.pages, exclude: excluded, untitled }) : []),
-    [place, excluded, untitled],
+    () => (open && place ? moveTargets({ spaces: place.spaces, pages: place.pages, exclude: excluded, untitled }) : []),
+    [open, place, excluded, untitled],
   );
   const target = parentId ? `page:${parentId}` : spaceId ? `space:${spaceId}` : "";
   // A chosen value as space and parent (null: not a destination here).

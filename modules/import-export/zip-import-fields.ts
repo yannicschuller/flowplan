@@ -2,17 +2,23 @@
 // (Markdown/Notion ZIP import, modules/import-export/zip-import.ts;
 // modules/import-export/importers/notion-props.ts;
 // modules/import-export/markdown-records.ts).
+import { ct } from "@/modules/platform/content-locale";
 import type { Field } from "@/modules/shared/types";
 
 export const NOTION_ID = /\s+([0-9a-f]{32})$/i;
+// The title in an entry's name; empty where the name holds none (Notion
+// leaves out what a file name cannot hold: "|||" becomes " <id>.md").
+export function exportName(name: string) {
+  return name
+    .replace(/\.(md|html?|csv|excalidraw|drawio)$/i, "")
+    .replace(/_all$/i, "")
+    .replace(NOTION_ID, "")
+    .trim();
+}
+// …and the title a page of it gets: without one the reader's "Untitled",
+// as a page made in the app.
 export function exportTitle(name: string) {
-  return (
-    name
-      .replace(/\.(md|html?|csv|excalidraw|drawio)$/i, "")
-      .replace(/_all$/i, "")
-      .replace(NOTION_ID, "")
-      .trim() || "Ohne Titel"
-  );
+  return exportName(name) || ct("Ohne Titel", "Untitled");
 }
 
 const monthNames = [

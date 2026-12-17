@@ -48,7 +48,6 @@ test("direct message row: whole avatar and presence dot, name shortened", async 
     await command({ action: "chat.send", channelId, messageId: randomUUID(), text: "Hallo" });
 
     await page.reload();
-    await page.getByRole("tab", { name: /^Chat/ }).click(); // the sidebar's Chat tab (#1082)
     const nav = page.locator("[data-chat-nav]");
     await expect(nav).toBeVisible({ timeout: 60_000 });
     const row = nav.getByRole("link", { name: new RegExp(`^${longName}`) });

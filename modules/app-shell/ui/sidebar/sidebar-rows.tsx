@@ -19,6 +19,7 @@ import { LONG_PRESS_MS, pastThreshold, TOUCH_SLOP } from "@/modules/ui/pointer-d
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import {
   LIMITED_SECTIONS,
+  sectionDefaultLimit,
   SECTION_LIMITS,
   SIDEBAR_LAYOUT_MAX,
   isStoredSidebarTab,
@@ -63,6 +64,11 @@ function spotOf(list: HTMLElement | null, row: HTMLElement): Spot {
   const box = target.getBoundingClientRect();
   return { id: row.dataset.rowId ?? "", top: box.top - (list?.getBoundingClientRect().top ?? 0) + (list?.scrollTop ?? 0), height: box.height };
 }
+// A heading's own tools (a space's "+", "Neue Sammlung" …) move aside for
+// the row's. Reached straight by the pointer, or focused by the press that
+// clicks them, they bring no row tools: else they would jump from under the
+// pointer between press and release and leave the row's × in their place.
+const onOwnTools = (target: EventTarget | null) => !!elementOf(target)?.closest(".nav-section-tools");
 // Where a section takes keys and the right click: its heading (its entries
 // have menus and keys of their own).
 const inHeading = (list: SidebarRowList, target: EventTarget | null) => list === "shortcuts" || !!elementOf(target)?.closest(".nav-section-title");
@@ -116,6 +122,7 @@ export function useRowEditing({
     "data-row-list": list,
     onPointerOver: (e: React.PointerEvent) => {
       if (e.pointerType === "touch" || menu || dragging.current) return;
+      if (onOwnTools(e.target)) return;
       const row = rowElementOf(listRef.current, e.target);
       if (row && row.dataset.rowId !== spot?.id) setSpot(spotOf(listRef.current, row));
     },
@@ -123,6 +130,7 @@ export function useRowEditing({
       if (e.pointerType !== "touch" && !menu && !dragging.current) setSpot(null);
     },
     onFocus: (e: React.FocusEvent) => {
+      if (onOwnTools(e.target)) return;
       const row = rowElementOf(listRef.current, e.target);
       if (row && inHeading(list, e.target) && row.dataset.rowId !== spot?.id) setSpot(spotOf(listRef.current, row));
     },
@@ -316,15 +324,13 @@ function RowTools({
   );
 }
 
-// "All" of a section: no limit – the chat's direct messages have one of
-// their own by default (8), so there "All" is the cap.
-const allOf = (kind: string) => (kind === "chat" ? SIDEBAR_LAYOUT_MAX.limit : undefined);
-// The chat's direct conversations listed without a Show N of their own
-// (DIRECT_SHOWN of modules/chat/ui/chat-nav.tsx).
-export const DIRECT_DEFAULT = 8;
+// "All" of a section: no limit – a section with a default of its own (the
+// chat's direct messages, recent pages, upcoming meetings, a database
+// view's rows: sectionDefaultLimit) stores the cap.
+const allOf = (kind: string) => (sectionDefaultLimit(kind) === undefined ? undefined : SIDEBAR_LAYOUT_MAX.limit);
 // What Show N stands at.
 const limitLabel = (row: EditableRow, all: string) => {
-  const limit = shownLimit(row.limit, row.kind === "chat" ? DIRECT_DEFAULT : undefined);
+  const limit = shownLimit(row.limit, sectionDefaultLimit(row.kind));
   return limit === undefined ? all : String(limit);
 };
 
@@ -378,7 +384,7 @@ function RowMenu({
                 <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                   {[...SECTION_LIMITS, all ?? 0].map((n) => {
                     const value = n === 0 ? undefined : n;
-                    const chosen = value === row.limit;
+                    const chosen = value === (row.limit ?? sectionDefaultLimit(row.kind));
                     return (
                       <Dropdown.Item key={n} className="dropdown-item" aria-checked={chosen} role="menuitemradio" onSelect={() => editLayout(setLimitOp(tab.id, row.id, value))}>
                         <span className="sidebar-row-menu-check" aria-hidden>

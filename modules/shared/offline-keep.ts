@@ -157,7 +157,9 @@ export function keptPageIds(items: readonly KeepItem[] | undefined, pages: reado
     byId.set(page.id.toLowerCase(), page);
     if (!page.parent_id) continue;
     const parent = page.parent_id.toLowerCase();
-    children.set(parent, [...(children.get(parent) || []), page.id.toLowerCase()]);
+    const list = children.get(parent);
+    if (list) list.push(page.id.toLowerCase());
+    else children.set(parent, [page.id.toLowerCase()]);
   }
   const allowed = (page: TreePage | undefined) => !!page && !encrypted.has(page.space_id);
   const below = (id: string) => {

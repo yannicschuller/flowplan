@@ -120,9 +120,9 @@ Andere sehen sie nach Sekunden; jede Bereichsliste folgt ihr.
 
 ### Seitenleiste ein- und ausklappen
 
-Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei **Favoriten** und **Sammlungen**; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind auch **Favoriten** und **Sammlungen** zugeklappt, bis du sie aufklappst. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil rechts daneben zu einer Zeile aus Symbolen zusammen; die Namen stehen dann im Tooltip. {since=0.11.4}
+Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei **Favoriten** und **Sammlungen**; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind auch **Favoriten** und **Sammlungen** anfangs zugeklappt. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil rechts daneben zu einer Zeile aus Symbolen zusammen, Namen im Tooltip. {since=0.11.4}
 
-Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arbeitsbereich, auf allen Geräten gleich: Seiten, Bereiche, Favoriten, Sammlungen und die Jahres- und Monatsordner von Journalen. Andere sehen deine Auswahl nicht.
+Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arbeitsbereich, geräteübergreifend: Seiten, Bereiche, Favoriten, Sammlungen und die Jahres- und Monatsordner von Journalen. Andere sehen deine Auswahl nicht.
 
 - **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Das gilt nur für den Besuch.
 - **Alle aufklappen / Alle zuklappen:** im Menü **…** eines Bereichs.
@@ -133,9 +133,9 @@ Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arb
 
 Oben bleiben **Suchen** und **KI fragen**, darunter die Tabs. **Start**: Zeilen wie in Notion (**Startseite**, **Meetings**, **Posteingang**, **Meine Aufgaben**, **Bibliothek**, **Neue Seite**, falls verfügbar), dann Favoriten, Sammlungen, [Chat](/chat) und die Bereiche mit Filter. **Meetings** (mit Kalender oder [Meetings](/scheduled-meetings)): Monat, Termine, nächste Meetings; ein Punkt für laufende oder nahe. Auf dem Handy sind die Zeilen Chips, ohne Startseite und Posteingang. {since=0.15.1}
 
-<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen. **+** nach den Tabs: **Leerer Tab** (gleich benennen), Meetings, Chat; bis zu 12. Rechtsklick (lange drücken) auf einen Tab: **Umbenennen** (leer: Standardname), **Symbol ändern**, **Tab löschen** samt Zeilen, **Alles untereinander anzeigen**. Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet, geräteübergreifend. {since=0.15.1}
+<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen. **+** nach den Tabs: **Leerer Tab** (gleich benennen), Meetings, Chat; bis zu 12. Rechtsklick (lange drücken) auf einen Tab: **Umbenennen**, **Symbol ändern**, **Tab löschen** samt Zeilen, **Alles untereinander anzeigen**. Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet, geräteübergreifend. {since=0.15.1}
 
-Zeige auf eine Zeile (Handy: lange drücken): ⠿ zieht sie, die Regler öffnen ihr Menü, × entfernt sie. Das Menü (auch Rechtsklick) hat **Anzeigen** 3, 5, 10 oder alle für Listen, **Nach oben**/**Nach unten** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) und **In Tab verschieben**. **Verknüpfung hinzufügen**: Ort oder Seite; **Abschnitt hinzufügen**: Favoriten, Sammlungen, alle Bereiche, ein Bereich oder Chat, bei Meetings unter dem Kalender. {since=0.15.1}
+Zeige auf eine Zeile (Handy: lange drücken): ⠿ zieht sie, die Regler öffnen ihr Menü, × entfernt sie. Das Menü (auch Rechtsklick) hat **Anzeigen** 3, 5, 10 oder alle für Listen, **Nach oben**/**Nach unten** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) und **In Tab verschieben**. **Verknüpfung hinzufügen**: Ort oder Seite; **Abschnitt hinzufügen**: Favoriten, Zuletzt geöffnet, Sammlungen, alle, private oder geteilte Bereiche, ein Bereich, eine Datenbankansicht, Demnächst (Meetings, Termine), Chat; bei Meetings unter dem Kalender. {since=0.15.1}
 
 ### Einen Zweig in der Seitenleiste fokussieren {since=0.9.8}
 

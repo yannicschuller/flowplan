@@ -496,6 +496,9 @@ function PagesWidget({ widget, config }: Props<"pages">) {
   const t = useT();
   const env = useEnv();
   const top = env.pages.filter((p) => !p.parent_id && (!config.spaceId || p.space_id === config.spaceId));
+  // A workspace with tens of thousands of top-level pages (a Notion import)
+  // rendered every one, on the server too: the first ones, more on request.
+  const [shown, setShown] = useState(PAGES_WIDGET_STEP);
   return (
     <>
       <Heading
@@ -510,7 +513,7 @@ function PagesWidget({ widget, config }: Props<"pages">) {
         }
       />
       {!top.length && <Empty>{t("Hier gibt es noch keine Seiten.", "There are no pages here yet.")}</Empty>}
-      {top.map((p) => (
+      {top.slice(0, shown).map((p) => (
         <button key={p.id} type="button" className="home-page-row" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
           <span className="page-row-icon items-center justify-center [background:var(--surface)]">
             <PageIcon name={p.icon} size={20} />
@@ -520,9 +523,15 @@ function PagesWidget({ widget, config }: Props<"pages">) {
           <ArrowUpRight size={17} />
         </button>
       ))}
+      {top.length > shown && (
+        <button type="button" className="text-button" onClick={() => setShown(shown + PAGES_WIDGET_STEP)}>
+          {t("Mehr anzeigen", "Show more")}
+        </button>
+      )}
     </>
   );
 }
+const PAGES_WIDGET_STEP = 50;
 
 function FavoritesWidget({ widget, config }: Props<"favorites">) {
   const t = useT();

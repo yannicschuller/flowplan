@@ -24,6 +24,9 @@ function touchSession(page: Page) {
 // drag by the handle or tap the "+" hold the row first.
 export async function holdToShowHandles(page: Page, row: Locator) {
   await expect(row.locator(".nav-drag")).toBeHidden();
+  // The drawer's shortcuts and sections above the tree can push the row
+  // below the screen: the finger goes down where it shows.
+  await row.locator(".page-nav-title").scrollIntoViewIfNeeded();
   const box = (await row.locator(".page-nav-title").boundingBox())!;
   const x = box.x + Math.min(40, box.width / 2),
     y = box.y + box.height / 2;

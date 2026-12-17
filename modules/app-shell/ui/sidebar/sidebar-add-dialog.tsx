@@ -4,17 +4,19 @@
 // the person and not yet in this tab, and "Page…" – the page picker of
 // moving a page (modules/database-model/ui/move-target-picker.tsx) –
 // stored with its page and workspace. Sections, grouped like Notion's:
-// Pages (favourites, collections, all spaces, one space by name) and Chat;
-// a built-in section is offered again only once it was removed, a space
-// once.
+// Pages (favourites, collections, recent pages, all spaces, the private and
+// the shared ones, a database view: database-view-picker.tsx), Meetings
+// (upcoming meetings and events), Chat, one space by name; each is offered
+// again only once it was removed (a space, a database's view: once each).
 import { useState } from "react";
-import { ChatsCircle, FileText, FolderSimple, FunnelSimple, Star, Stack, type Icon } from "@phosphor-icons/react";
+import { CalendarCheck, ChatsCircle, ClockCounterClockwise, Database, FileText, FolderSimple, FunnelSimple, LockSimple, Star, Stack, Users, type Icon } from "@phosphor-icons/react";
 import { Modal } from "@/modules/ui/ui/ui";
 import { MoveTargetPicker, searchHoldsEscape } from "@/modules/database-model/ui/move-target-picker";
 import { moveTargets, parseTargetValue } from "@/modules/database-model/move-targets";
 import { rootSpaces } from "@/modules/workspaces/subspace-tree";
-import { SHORTCUT_ACTIONS, addRowOp, moveRowToTabOp, sidebarRowTwin, type SidebarLayoutOp, type ShortcutAction, newActionShortcut, newPageShortcut, newSection, type SidebarLayoutTab, type SidebarRow, type SidebarRowList } from "@/modules/shared/sidebar-layout";
+import { SHORTCUT_ACTIONS, addRowOp, moveRowToTabOp, sectionKindAvailable, sidebarRowTwin, type SidebarLayoutOp, type ShortcutAction, newActionShortcut, newPageShortcut, newSection, type SidebarLayoutTab, type SidebarRow, type SidebarRowList } from "@/modules/shared/sidebar-layout";
 import type { ShellModel } from "../shell-model";
+import { DatabaseViewPicker } from "./database-view-picker";
 
 type Choice = {
   key: string;
@@ -26,6 +28,7 @@ type Choice = {
   // calendar): brought over as it is, with its id and settings.
   op?: SidebarLayoutOp;
   page?: true;
+  database?: true;
 };
 
 // The places a shortcut can open, as the shortcut rows draw them
@@ -37,9 +40,10 @@ export function SidebarAddDialog({ shell, tab, list, rows, onClose }: { shell: S
   const { core, env, sidebarTabState, view } = shell;
   const { boot } = core;
   const { t } = env;
-  const { chatShown, editLayout, layout, visibleTabs } = sidebarTabState;
+  const { calendarShown, chatShown, editLayout, layout, visibleTabs } = sidebarTabState;
   const [query, setQuery] = useState("");
   const [picking, setPicking] = useState(false);
+  const [databases, setDatabases] = useState(false);
   const [target, setTarget] = useState("");
   const add = (row: SidebarRow) => {
     editLayout(addRowOp(tab.id, list, row));
@@ -76,18 +80,29 @@ export function SidebarAddDialog({ shell, tab, list, rows, onClose }: { shell: S
       if (!twin) choices.push({ ...c, row });
       else if (!visibleTabs.some((shown) => shown.id === twin.tab.id)) choices.push({ ...c, op: moveRowToTabOp(twin.tab.id, twin.row.id, tab.id) });
     };
+    const available = { calendar: calendarShown, chat: chatShown };
     offer({ key: "favorites", group: pages, label: t("Favoriten", "Favourites"), icon: <Star size={16} aria-hidden /> }, newSection("favorites"));
+    offer({ key: "recents", group: pages, label: t("Zuletzt geöffnet", "Recents"), icon: <ClockCounterClockwise size={16} aria-hidden /> }, newSection("recents"));
     offer({ key: "collections", group: pages, label: t("Sammlungen", "Collections"), icon: <FunnelSimple size={16} aria-hidden /> }, newSection("collections"));
     offer({ key: "spaces", group: pages, label: t("Alle Bereiche", "All spaces"), icon: <Stack size={16} aria-hidden /> }, newSection("spaces"));
+    offer({ key: "private", group: pages, label: t("Privat", "Private"), icon: <LockSimple size={16} aria-hidden /> }, newSection("private"));
+    offer({ key: "shared", group: pages, label: t("Geteilt", "Shared"), icon: <Users size={16} aria-hidden /> }, newSection("shared"));
+    choices.push({ key: "databaseView", group: pages, label: t("Datenbankansicht …", "Database view…"), icon: <Database size={16} aria-hidden />, database: true });
+    if (sectionKindAvailable("upcoming", available))
+      offer({ key: "upcoming", group: t("Meetings", "Meetings"), label: t("Demnächst", "Upcoming"), icon: <CalendarCheck size={16} aria-hidden /> }, newSection("upcoming"));
+    if (sectionKindAvailable("chat", available)) offer({ key: "chat", group: t("Chat", "Chat"), label: t("Chat", "Chat"), icon: <ChatsCircle size={16} aria-hidden /> }, newSection("chat"));
     for (const space of rootSpaces(boot.spaces))
       offer({ key: `space:${space.id}`, group: t("Bereich", "Space"), label: space.name, icon: <FolderSimple size={16} aria-hidden /> }, newSection("space", space.id));
-    if (chatShown) offer({ key: "chat", group: t("Chat", "Chat"), label: t("Chat", "Chat"), icon: <ChatsCircle size={16} aria-hidden /> }, newSection("chat"));
   }
   const words = query.trim().toLocaleLowerCase();
   const found = words ? choices.filter((c) => `${c.label} ${c.group}`.toLocaleLowerCase().includes(words)) : choices;
   const groups = [...new Set(found.map((c) => c.group))];
   const choose = (c: Choice) => {
     if (c.page) setPicking(true);
+    else if (c.database) {
+      setDatabases(true);
+      setQuery("");
+    }
     else if (c.op) {
       editLayout(c.op);
       onClose();
@@ -102,7 +117,7 @@ export function SidebarAddDialog({ shell, tab, list, rows, onClose }: { shell: S
     const chosen = parseTargetValue(value);
     if (chosen && chosen.kind !== "space" && chosen.kind !== "record") add(newPageShortcut(chosen.id, boot.workspace.id));
   };
-  const title = list === "shortcuts" ? (picking ? t("Seite als Verknüpfung", "Page as a shortcut") : t("Verknüpfung hinzufügen", "Add shortcut")) : t("Abschnitt hinzufügen", "Add section");
+  const title = list === "shortcuts" ? (picking ? t("Seite als Verknüpfung", "Page as a shortcut") : t("Verknüpfung hinzufügen", "Add shortcut")) : databases ? t("Datenbankansicht", "Database view") : t("Abschnitt hinzufügen", "Add section");
   return (
     <Modal
       open
@@ -120,6 +135,10 @@ export function SidebarAddDialog({ shell, tab, list, rows, onClose }: { shell: S
               {t("Hinzufügen", "Add")}
             </button>
           </>
+        ) : databases ? (
+          <button type="button" className="button" onClick={() => setDatabases(false)}>
+            {t("Zurück", "Back")}
+          </button>
         ) : undefined
       }
     >
@@ -136,15 +155,26 @@ export function SidebarAddDialog({ shell, tab, list, rows, onClose }: { shell: S
             aria-label={t("Suchen", "Search")}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && found[0]) {
+              if (e.key === "Enter" && found[0] && !databases) {
                 e.preventDefault();
                 choose(found[0]);
               }
             }}
           />
           <div className="sidebar-add-list">
-            {!found.length && <p className="sidebar-empty">{t("Nichts mehr hinzuzufügen.", "Nothing left to add.")}</p>}
-            {groups.map((group) => (
+            {databases && (
+              <DatabaseViewPicker
+                shell={shell}
+                tab={tab}
+                query={query}
+                onChoose={(op) => {
+                  editLayout(op);
+                  onClose();
+                }}
+              />
+            )}
+            {!databases && !found.length && <p className="sidebar-empty">{t("Nichts mehr hinzuzufügen.", "Nothing left to add.")}</p>}
+            {!databases && groups.map((group) => (
               <div key={group} role="group" aria-label={group}>
                 <div className="collection-nav-heading text-muted-foreground text-sm font-semibold">{group}</div>
                 {found

@@ -199,7 +199,7 @@ test("the dashboard's tile lists the dated records too", async () => {
 // The calendar widget's "Meine Aufgaben" and the stats widget's open and
 // overdue tasks follow the same lists (#1019).
 const calendarData = z.object({ items: z.array(z.object({ type: z.string(), title: z.string(), day: z.string(), rowId: z.string().nullish() })) });
-const home = async (kind: "calendar" | "stats", config: { sources?: { pageId: string; viewId: string }[]; range?: string; max?: number }) => {
+const home = async (kind: "calendar" | "stats", config: { sources?: { pageId: string; viewId: string }[]; range?: string; max?: number; after?: number; tasks?: boolean }) => {
   const [answer] = (await homeData(saskia, { workspaceId: wid, today: TODAY, zone: "Europe/Berlin", widgets: [{ id: "w", kind, config }] })).widgets;
   assert.ok(answer.ok);
   return answer.data;
@@ -224,6 +224,16 @@ test("the calendar widget lists the records due these days among my tasks", asyn
   // With the task database's own calendar as a source the record shows once, as its event.
   const both = calendarData.parse(await home("calendar", { sources: [{ pageId: tasks, viewId: "calendar" }], range: "week", max: 10 })).items;
   assert.equal(both.filter((i) => i.title === "Record tomorrow").length, 1);
+});
+
+test("the calendar widget names its sources and keeps all-day events after a given time (sidebar Upcoming)", async () => {
+  const late = Date.parse("2026-12-09T23:00:00+01:00");
+  const data = z
+    .object({ sourcePages: z.array(z.string()), items: z.array(z.object({ title: z.string() })) })
+    .parse(await home("calendar", { sources: [{ pageId: tasks, viewId: "calendar" }], range: "week", tasks: false, max: 10, after: late }));
+  assert.deepEqual(data.sourcePages, [tasks]);
+  // Dated (all-day) entries are not "ended" by a time of day.
+  assert.ok(data.items.some((i) => i.title === "Record tomorrow"));
 });
 
 test("the stats widget counts open and overdue tasks as My tasks lists them", async () => {

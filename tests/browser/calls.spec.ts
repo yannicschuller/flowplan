@@ -162,10 +162,8 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
   for (const p of [page, other]) p.on("pageerror", (e) => errors.push(e.message));
   try {
     await other.goto(`${origin}/#home`);
-    await other.getByRole("tab", { name: /^Chat/ }).click(); // the sidebar's Chat tab (#1082)
     await expect(other.locator("[data-chat-nav]")).toBeVisible({ timeout: 60_000 });
     await page.goto(`${origin}/#home`);
-    await page.getByRole("tab", { name: /^Chat/ }).click(); // the sidebar's Chat tab (#1082)
     await page.locator("[data-chat-nav]").getByRole("link", { name: new RegExp(`^${colleague}`) }).click();
     await page.getByRole("button", { name: "Anruf starten" }).click();
     await skipCheck(page);

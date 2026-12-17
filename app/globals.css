@@ -803,6 +803,8 @@ a.icon-button {
 }
 .sidebar-more-rows {
   color: var(--muted);
+  /* The sidebar font's space is narrow: "1 more" read as "1more". */
+  word-spacing: 0.2em;
 }
 .sidebar-row-menu-value {
   margin-left: auto;
