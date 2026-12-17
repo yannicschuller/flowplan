@@ -27,6 +27,8 @@ import { setUserStrikeDoneTasks, userStrikeDoneTasks } from "@/modules/documents
 import { setUserWhiteboardCanvas, userWhiteboardCanvas } from "@/modules/whiteboards/user-whiteboard-canvas";
 import { setUserPageOpen, userPageOpen } from "@/modules/documents/user-page-open";
 import { setUserSidebarTabLayout, setUserSidebarTabs, userSidebarTabLayout, userSidebarTabs } from "@/modules/app-shell/user-sidebar-tabs";
+import { setUserSidebarLayout, userSidebarLayout } from "@/modules/app-shell/user-sidebar-layout";
+import { sidebarLayoutInput } from "@/modules/shared/sidebar-layout";
 import { inWorkspaceOrder, setWorkspaceOrder } from "@/modules/workspaces/user-workspace-order";
 import { setUserPageMode, userPageMode } from "@/modules/documents/user-page-mode";
 import { pageModeSchema, spacePageModeColumn, spacePageModeOf, spacePageModeSchema } from "@/modules/shared/page-mode";
@@ -587,6 +589,8 @@ export async function bootstrap(user: Identity, wid?: string, zone?: string | nu
     sidebarTabs: await userSidebarTabs(user.id),
     // Which of those tabs show, in which order (#1082, modules/chat/sidebar-tabs.ts).
     sidebarTabLayout: await userSidebarTabLayout(user.id),
+    // The person's sidebar: tabs, shortcuts and sections (modules/shared/sidebar-layout.ts).
+    sidebarLayout: await userSidebarLayout(user.id),
     // "Seiten öffnen zum: Bearbeiten / Lesen" (#938, modules/shared/page-mode.ts).
     pageMode: await userPageMode(user.id),
     // "Ton bei neuen Benachrichtigungen" (#401, modules/shared/notification-sound.ts).
@@ -844,7 +848,7 @@ async function restorableImage(
 // (but the reads), the notification settings and the own shortcuts. Their
 // other tabs and apps hear of it over the live channel
 // (modules/workspaces/workspace-live.ts profileChanged) and load the bootstrap again.
-const OWN_SETTINGS_READS = new Set(["profile.toolbarLayoutState"]);
+const OWN_SETTINGS_READS = new Set(["profile.toolbarLayoutState", "profile.sidebarLayoutState"]);
 const OWN_SETTINGS = new Set(["shortcuts.save", "notification.prefs", "notification.reset", "notification.email", "notification.weekly"]);
 export const changesOwnSettings = (action: string) => (action.startsWith("profile.") && !OWN_SETTINGS_READS.has(action)) || OWN_SETTINGS.has(action);
 const GIT_EXPORT_ENDS = new Set([
@@ -1283,6 +1287,16 @@ async function runCommand(
       // Which sidebar tabs show and their order (#1082, modules/chat/sidebar-tabs.ts).
       case "profile.sidebarTabLayout":
         result = await setUserSidebarTabLayout(user, b.sidebarTabLayout);
+        break;
+      // The person's sidebar (modules/shared/sidebar-layout.ts): validated
+      // strictly (400), refused when `base` is not the layout in effect
+      // (409); null resets.
+      case "profile.sidebarLayout":
+        result = await setUserSidebarLayout(user.id, sidebarLayoutInput.nullable().parse(b.sidebarLayout), sidebarLayoutInput.parse(b.base));
+        break;
+      // The layout in effect: a client refused with 409 loads it to make its change again.
+      case "profile.sidebarLayoutState":
+        result = { sidebarLayout: await userSidebarLayout(user.id) };
         break;
       // The own order of the workspaces (#991, modules/workspaces/user-workspace-order.ts).
       case "profile.workspaceOrder":

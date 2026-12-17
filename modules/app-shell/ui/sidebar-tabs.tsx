@@ -7,50 +7,53 @@
 // move and choose; Alt + 1 / 2 / 3 … work from anywhere
 // (modules/app-shell/ui/workspace-app.tsx).
 //
-// The person arranges the row: its menu (right click, a long press, the
-// context menu key or Shift+F10) switches to the stacked sidebar, shows or
-// hides each tab (one stays) and moves the tab it was opened on; the tabs
+// The fork shows the tabs of the person's sidebar layout
+// (modules/shared/sidebar-layout.ts) – Home and Meetings by default –, each
+// with its name and the same width. The person arranges the row: its menu (right click, a long
+// press, the context menu key or Shift+F10) switches to the stacked sidebar
+// and moves the tab it was opened on; the tabs
 // are dragged into another order (with the mouse, or on touch screens held
-// first), and Alt + ← / → move the focused tab.
+// first), and Alt + ← / → move the focused tab. Tabs are added with the
+// "+" after the last one (modules/app-shell/ui/sidebar/sidebar-tab-add.tsx);
+// the menu also renames a tab in place, gives it an icon and deletes it.
 import { elementOf } from "@/modules/ui/dom-target";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, Files, Rows, Square, Star } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, House, PencilSimple, Rows, Smiley, SquaresFour, Trash } from "@phosphor-icons/react";
+import { SIDEBAR_TAB_ICONS, type SidebarTabIcon, type SidebarTabPreset } from "@/modules/shared/sidebar-layout";
+import { SidebarTabAdd, TAB_ICON_COMPONENTS, TabNameInput, useTabIconName } from "./sidebar/sidebar-tab-add";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useChatList } from "@/modules/chat/ui/chat-store";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { useSidebarTabSwipe } from "./sidebar-tab-swipe";
 import { api } from "@/modules/ui/ui/ui";
 import { chatBadgeTotal } from "@/modules/chat/chat-client";
-import {
-  meetingStatus,
-  mentionTotal,
-  moveSidebarTab,
-  setSidebarTabShown,
-  sidebarTabDropTarget,
-  sidebarTabsOffered,
-  tabBadgeText,
-  tabForKey,
-  type SidebarTab,
-  type SidebarTabLayout,
-  type SidebarTabsAvailable,
-} from "@/modules/chat/sidebar-tabs";
+import { meetingStatus, mentionTotal, sidebarTabDropTarget, tabBadgeText, tabForKey } from "@/modules/chat/sidebar-tabs";
 import type { MeetingListItem } from "@/modules/calls/meetings";
 
-export const sidebarTabId = (tab: SidebarTab) => `sidebar-tab-${tab}`;
-export const sidebarPanelId = (tab: SidebarTab) => `sidebar-panel-${tab}`;
-
-export function useSidebarTabNames() {
+// The tabs are the person's layout's (modules/shared/sidebar-layout.ts),
+// keyed by their ids: `home`, `meetings`, or one of their own.
+export const sidebarTabId = (tab: string) => `sidebar-tab-${tab}`;
+export const sidebarPanelId = (tab: string) => `sidebar-panel-${tab}`;
+// `icon`: one the person chose; `removable`: not the last tab that shows.
+export type SidebarTabItem = { id: string; kind: string; name: string; icon?: SidebarTabIcon; removable?: boolean };
+// A built-in tab's name, else the one the person gave it.
+export function useSidebarTabName() {
   const t = useT();
-  return {
-    pages: t("Seiten", "Pages"),
-    chat: t("Chat", "Chat"),
-    calendar: t("Kalender", "Calendar"),
-    tasks: t("Aufgaben", "Tasks"),
-    favorites: t("Favoriten", "Favourites"),
-  } satisfies Record<SidebarTab, string>;
+  return (tab: { kind: string; name?: string }) =>
+    tab.name ||
+    (tab.kind === "home"
+      ? t("Start", "Home")
+      : tab.kind === "meetings"
+        ? t("Meetings", "Meetings")
+        : tab.kind === "chat"
+          ? t("Chat", "Chat")
+          : tab.kind === "tasks"
+            ? t("Aufgaben", "Tasks")
+            : t("Tab", "Tab"));
 }
-const ICONS = { pages: Files, chat: ChatsCircle, calendar: CalendarBlank, tasks: CheckSquare, favorites: Star } as const;
+const ICONS = { home: House, meetings: CalendarBlank, chat: ChatsCircle, tasks: CheckSquare } as const;
+const iconOf = (kind: string, icon?: SidebarTabIcon) => (icon ? TAB_ICON_COMPONENTS[icon] : kind === "home" || kind === "meetings" || kind === "chat" || kind === "tasks" ? ICONS[kind] : SquaresFour);
 
 // Touch: held this long, a tab opens its menu – or, moved then, is dragged.
 const HOLD_MS = 480;
@@ -58,30 +61,33 @@ const HOLD_MS = 480;
 const DRAG_PX = 6;
 
 export function SidebarTabBar({
-  tabs,
+  items,
   current,
   onChoose,
   workspaceId,
   mac,
-  layout,
-  available,
-  onLayout,
+  onMove,
   onStacked,
   meetings,
   strip,
   after,
   list,
+  presets,
+  onAdd,
+  renaming,
+  onRenameStart,
+  onRename,
+  onRenameCancel,
+  onIcon,
+  onRemove,
 }: {
-  tabs: readonly SidebarTab[];
-  current: SidebarTab;
-  onChoose: (tab: SidebarTab) => void;
+  items: readonly SidebarTabItem[];
+  current: string;
+  onChoose: (tab: string) => void;
   workspaceId: string;
   mac: boolean;
-  // The person's order and hidden tabs, what could show, and a new layout
-  // to keep (saved by the caller).
-  layout: SidebarTabLayout;
-  available: SidebarTabsAvailable;
-  onLayout: (next: SidebarTabLayout) => void;
+  // A tab moved among the ones shown (saved by the caller).
+  onMove: (tab: string, step: -1 | 1 | { to: string }) => void;
   // "Alles untereinander anzeigen": the stacked sidebar.
   onStacked: () => void;
   // Scheduled meetings on: the Calendar tab's dot.
@@ -92,47 +98,57 @@ export function SidebarTabBar({
   after?: ReactNode;
   // The list below the row: it follows a swipe on the row (phones).
   list?: RefObject<HTMLElement | null>;
+  // Adding a tab ("+"): the built-in ones offered again, and the choice.
+  presets?: readonly SidebarTabPreset[];
+  onAdd?: (choice: SidebarTabPreset | "blank") => void;
+  // The tab whose name is edited in place, and the menu's other changes.
+  renaming?: string | null;
+  onRenameStart?: (tab: string) => void;
+  onRename?: (tab: string, name: string) => void;
+  onRenameCancel?: () => void;
+  onIcon?: (tab: string, icon: SidebarTabIcon | undefined) => void;
+  onRemove?: (tab: string) => void;
 }) {
   const t = useT();
   const row = useRef<HTMLDivElement>(null);
-  const names = useSidebarTabNames();
-  const [menu, setMenu] = useState<{ tab: SidebarTab | null; x: number; y: number } | null>(null);
+  const tabs = items.map((item) => item.id);
+  const itemOf = (tab: string) => items.find((item) => item.id === tab);
+  const iconName = useTabIconName();
+  // `icons`: the menu shows the icons to choose from instead.
+  const [menu, setMenu] = useState<{ tab: string | null; x: number; y: number; icons?: boolean } | null>(null);
   // A tab being dragged: where it lands (null: its own place) and how far
   // the pointer moved (the tab follows it, --tab-drag-x).
-  const [drag, setDrag] = useState<{ tab: SidebarTab; over: SidebarTab | null } | null>(null);
-  const press = useRef<{ tab: SidebarTab; id: number; x: number; y: number; touch: boolean; held: boolean; dragging: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
+  const [drag, setDrag] = useState<{ tab: string; over: string | null } | null>(null);
+  const press = useRef<{ tab: string; id: number; x: number; y: number; touch: boolean; held: boolean; dragging: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
   // A click right after a drag or a long press does not choose the tab.
   const swallowClick = useRef(false);
   // Phones: a sideways swipe on the row shows the neighbouring tab.
   useSidebarTabSwipe(row, list, tabs, current, onChoose);
   // By id (unique per tab), so the menu items built in render hold no ref.
-  const focusTab = (tab: SidebarTab) => requestAnimationFrame(() => document.getElementById(sidebarTabId(tab))?.focus());
+  const focusTab = (tab: string) => requestAnimationFrame(() => document.getElementById(sidebarTabId(tab))?.focus());
 
-  const move = (tab: SidebarTab, step: -1 | 1 | { to: SidebarTab }) => {
-    const next = moveSidebarTab(layout, tab, tabs, step);
-    if (next !== layout) onLayout(next);
-  };
+  const move = (tab: string, step: -1 | 1 | { to: string }) => onMove(tab, step);
+  // The tabs are fixed (Home and Calendar): the menu offers the stacked
+  // sidebar and moving the tab it was opened on.
   const menuItems = (): ContextMenuItem[] => {
-    const offered = sidebarTabsOffered(layout, available);
-    const shownCount = offered.filter((tab) => !layout.hidden.includes(tab)).length;
-    const items: ContextMenuItem[] = [
-      { icon: <Rows size={16} aria-hidden />, label: t("Alles untereinander anzeigen", "Show everything stacked"), run: onStacked },
-      "separator",
-      ...offered.map((tab): ContextMenuItem => {
-        const on = !layout.hidden.includes(tab);
-        return {
-          icon: on ? <CheckSquare size={16} weight="fill" aria-hidden /> : <Square size={16} aria-hidden />,
-          label: names[tab],
-          checkbox: true,
-          checked: on,
-          keepOpen: true,
-          // The last tab shown stays.
-          disabled: on && shownCount <= 1,
-          run: () => onLayout(setSidebarTabShown(layout, tab, !on, available)),
-        };
-      }),
-    ];
     const target = menu?.tab;
+    const item = target ? itemOf(target) : undefined;
+    if (menu?.icons && target && item && onIcon)
+      return [
+        { icon: <SquaresFour size={16} aria-hidden />, label: t("Standardsymbol", "Default icon"), checked: !item.icon, run: () => onIcon(target, undefined) },
+        ...SIDEBAR_TAB_ICONS.map((icon): ContextMenuItem => {
+          const Icon = TAB_ICON_COMPONENTS[icon];
+          return { icon: <Icon size={16} aria-hidden />, label: iconName(icon), checked: item.icon === icon, run: () => onIcon(target, icon) };
+        }),
+      ];
+    const items: ContextMenuItem[] = [];
+    if (target && item) {
+      if (onRenameStart) items.push({ icon: <PencilSimple size={16} aria-hidden />, label: t("Umbenennen", "Rename"), run: () => onRenameStart(target) });
+      if (onIcon) items.push({ icon: <Smiley size={16} aria-hidden />, label: t("Symbol ändern", "Change icon"), keepOpen: true, run: () => setMenu((open) => open && { ...open, icons: true }) });
+      if (onRemove) items.push({ icon: <Trash size={16} aria-hidden />, label: t("Tab löschen", "Delete tab"), danger: true, disabled: !item.removable, run: () => onRemove(target) });
+      if (items.length) items.push("separator");
+    }
+    items.push({ icon: <Rows size={16} aria-hidden />, label: t("Alles untereinander anzeigen", "Show everything stacked"), run: onStacked });
     if (target && tabs.includes(target) && tabs.length > 1) {
       const at = tabs.indexOf(target);
       items.push(
@@ -143,7 +159,7 @@ export function SidebarTabBar({
     }
     return items;
   };
-  const openMenu = (tab: SidebarTab | null, x: number, y: number) => setMenu({ tab, x, y });
+  const openMenu = (tab: string | null, x: number, y: number) => setMenu({ tab, x, y });
 
   // ---- Dragging (pointer; touch after holding) ----
   const mids = () =>
@@ -155,7 +171,7 @@ export function SidebarTabBar({
     if (press.current?.timer) clearTimeout(press.current.timer);
     press.current = null;
   };
-  const onPointerDown = (tab: SidebarTab) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const onPointerDown = (tab: string) => (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
     clearPress();
     const touch = e.pointerType === "touch";
@@ -217,12 +233,13 @@ export function SidebarTabBar({
   };
 
   // While dragging, the tab it would land on shows the side it goes to.
-  const dropSide = (tab: SidebarTab) => (drag?.over === tab ? (tabs.indexOf(tab) > tabs.indexOf(drag.tab) ? " drop-after" : " drop-before") : "");
+  const dropSide = (tab: string) => (drag?.over === tab ? (tabs.indexOf(tab) > tabs.indexOf(drag.tab) ? " drop-after" : " drop-before") : "");
 
   const tablist = (
+    <div className={`sidebar-tabs${drag ? " sidebar-tabs-dragging" : ""}`}>
       <div
         ref={row}
-        className={`sidebar-tabs${drag ? " sidebar-tabs-dragging" : ""}`}
+        className="sidebar-tab-list"
         role="tablist"
         aria-label={t("Seitenleiste", "Sidebar")}
         // A sideways move here belongs to the tabs (a swipe to the
@@ -267,10 +284,30 @@ export function SidebarTabBar({
         }}
       >
         {tabs.map((tab) => {
-          const Icon = ICONS[tab];
+          const item = itemOf(tab);
+          const Icon = iconOf(item?.kind ?? "", item?.icon);
+          const name = item?.name ?? tab;
           const active = tab === current;
           const i = tabs.indexOf(tab);
           const keys = i < 9 ? (mac ? ` (⌥ ${i + 1})` : ` (Alt + ${i + 1})`) : "";
+          if (renaming === tab && onRename)
+            return (
+              <div key={tab} className={`sidebar-tab sidebar-tab-renaming${active ? " active" : ""}`} data-sidebar-tab={tab}>
+                <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
+                <TabNameInput
+                  name={name}
+                  label={t("Name des Tabs", "Tab name")}
+                  onSave={(next) => {
+                    onRename(tab, next);
+                    focusTab(tab);
+                  }}
+                  onCancel={() => {
+                    onRenameCancel?.();
+                    focusTab(tab);
+                  }}
+                />
+              </div>
+            );
           return (
             <button
               key={tab}
@@ -281,7 +318,7 @@ export function SidebarTabBar({
               aria-selected={active}
               aria-controls={sidebarPanelId(tab)}
               tabIndex={active ? 0 : -1}
-              title={`${names[tab]}${keys}`}
+              title={`${name}${keys}`}
               data-sidebar-tab={tab}
               onClick={() => {
                 if (swallowClick.current) {
@@ -296,13 +333,15 @@ export function SidebarTabBar({
               onPointerCancel={onPointerCancel}
             >
               <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
-              <span className={`sidebar-tab-name ${active ? "sidebar-tab-label" : "sr-only"}`}>{names[tab]}</span>
-              {tab === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
-              {tab === "calendar" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
+              <span className="sidebar-tab-name sidebar-tab-label">{name}</span>
+              {item?.kind === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
+              {item?.kind === "meetings" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
             </button>
           );
         })}
       </div>
+      {onAdd && <SidebarTabAdd presets={presets ?? []} onAdd={onAdd} />}
+    </div>
   );
   return (
     <>
@@ -421,20 +460,5 @@ function CalendarTabDot({ workspaceId }: { workspaceId: string }) {
     <span className={`sidebar-tab-meeting ${status}`} data-sidebar-tab-meeting={status}>
       <span className="sr-only">{status === "live" ? t(", Meeting läuft", ", meeting in progress") : t(", Meeting beginnt bald", ", meeting starts soon")}</span>
     </span>
-  );
-}
-
-// "Als Tabs anzeigen" on a section's heading of the stacked sidebar (right
-// click, long press, the context menu key): back to the tabs.
-export function StackedSectionMenu({ x, y, onTabs, onClose }: { x: number; y: number; onTabs: () => void; onClose: () => void }) {
-  const t = useT();
-  return (
-    <ContextMenu
-      x={x}
-      y={y}
-      label={t("Seitenleiste", "Sidebar")}
-      items={[{ icon: <Files size={16} aria-hidden />, label: t("Als Tabs anzeigen", "Show as tabs"), run: onTabs }]}
-      onClose={onClose}
-    />
   );
 }

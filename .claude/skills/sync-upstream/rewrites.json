@@ -17273,7 +17273,7 @@
       "to": [
         "tests/browser/sidebar-and-records.spec.ts"
       ],
-      "note": "Long press on phones: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Open the sidebar filter before using its search field and check Settings in the footer and other tools in the More popup on desktop. Expect the K-Note display name or fork link in the user interface. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Record the original blob size and require it before comparing the upload. Upstream's phone-only fold of the filter (#1082) is the fork's filter toggle on every device, which the spec already opens."
+      "note": "Long press on phones: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Check Settings in the footer and other tools in the More popup on desktop. Expect the K-Note display name or fork link in the user interface. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Record the original blob size and require it before comparing the upload. Upstream's phone-only fold of the filter (#1082) does not apply: the fork always shows the filter. The fork's pages filter is always shown (e7603ba64): the spec types into it without opening it first and, after Escape, checks it is empty and no longer focused (Escape leaves the field, so the phone keyboard button does not cover Mehr) instead of hidden."
     },
     {
       "from": "app/globals.css",
@@ -21702,14 +21702,6 @@
       "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Use createdResult in Playwright setup to check that space.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space."
     },
     {
-      "from": "tests/browser/chrome-cursor.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/chrome-cursor.spec.ts"
-      ],
-      "note": "Open the sidebar filter before using its search field and check the new footer controls where applicable."
-    },
-    {
       "from": "tests/browser/compact-header.spec.ts",
       "names": [],
       "to": [
@@ -24381,7 +24373,7 @@
         ".tree-filter-empty"
       ],
       "to": [
-        "modules/app-shell/ui/sidebar/shell-sidebar.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-spaces.tsx",
         "modules/app-shell/ui/sidebar/use-space-tree.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
@@ -51596,7 +51588,7 @@
       "to": [
         "tests/db-driver.test.ts"
       ],
-      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock (at least two pool connections, a 10 s deadline inside the transaction), the next turn on SQLite. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock (at least two pool connections, a 10 s deadline inside the transaction), the next turn on SQLite. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Fork schema 208 (users.sidebar_layout, sidebar_layout_set: the Notion-style sidebar layout): the migrated version is 208; port an upstream number change as the fork's next one."
     },
     {
       "from": "tests/number-unit.test.ts",
@@ -79389,7 +79381,7 @@
       "to": [
         "tests/browser/sidebar-tabs-arrange.spec.ts"
       ],
-      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The Aufgaben tab's title is checked for the device's system (⌥ 4 on Apple, Alt + 4 elsewhere, as favorite-shortcuts.spec.ts does): upstream's CI runs on Linux, the fork's local runs on macOS. After \"Nach rechts\" the spec waits until Seiten has the focus (focusTab moves it in the next animation frame) before it focuses Aufgaben: otherwise that frame can take the focus back and Alt + ← moves Seiten (reproduced 6 of 6 with tracing on macOS). The phone's pages filter opens and folds with the toolbar's funnel, as on every device in the fork (the magnifier beside the tabs is the Chat tab's only), so the spec taps the funnel twice instead of blurring the field. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The Aufgaben tab's title is checked for the device's system (⌥ 4 on Apple, Alt + 4 elsewhere, as favorite-shortcuts.spec.ts does): upstream's CI runs on Linux, the fork's local runs on macOS. After \"Nach rechts\" the spec waits until Seiten has the focus (focusTab moves it in the next animation frame) before it focuses Aufgaben: otherwise that frame can take the focus back and Alt + ← moves Seiten (reproduced 6 of 6 with tracing on macOS). The phone's pages filter is always shown (the magnifier beside the tabs is the Chat tab's only). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): only the two tabs Start and Meetings (data-sidebar-tab home, meetings), no menu items to show or hide tabs; the reorder is saved with profile.sidebarLayout and the bootstrap's older sidebarTabLayout follows (Pages/Calendar), afterEach also resets profile.sidebarLayout; the phone's chips are the Start tab's rows (.main-nav.sidebar-shortcuts.drawer-chips). The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. profile.sidebarLayout needs a base, so the reset reads profile.sidebarLayoutState first. P2: \"Als Tabs anzeigen\" of a stacked section heading is in that section's row menu, named after it (\"Chat: Menü\") instead of \"Seitenleiste\"."
     },
     {
       "from": "tests/browser/sidebar-tabs.spec.ts",
@@ -79397,7 +79389,7 @@
       "to": [
         "tests/browser/sidebar-tabs.spec.ts"
       ],
-      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The fork folds the pages filter behind the toolbar's funnel (.tree-filter-toggle), so the spec opens it before typing. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The fork always shows the pages filter, so the spec types into it without opening it. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): two tabs of the person's layout, Start and Meetings (ids home and meetings, panel #sidebar-panel-home), Chat listed in Start; the places (Startseite, Posteingang …) are Start's shortcut rows (navigation \"Verknüpfungen\") with a divider, Search alone stays at the top. Upstream's Pages/Chat/Calendar steps become these. The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys."
     },
     {
       "from": "tests/browser/sidebar-tap-no-scroll.spec.ts",
@@ -79559,7 +79551,7 @@
       "to": [
         "tests/browser/sidebar-nav-toggle.spec.ts"
       ],
-      "note": "The fork removed the caret that folds the navigation (4de62be92, K-Note UI), so upstream #1109 (centring that caret) does not apply: on a computer the spec checks that the navigation has no .main-nav-toggle and stays unfolded; the phone part is upstream's. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "The fork removed the caret that folds the navigation (4de62be92, K-Note UI), so upstream #1109 (centring that caret) does not apply: on a computer the spec checks that the navigation has no .main-nav-toggle and stays unfolded; the phone part is upstream's. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (P1): Search alone in the top navigation (.sidebar-search-nav), the places are the Start tab's rows (.sidebar-shortcuts), so each check names its navigation."
     },
     {
       "from": "tests/browser/app-passkey.spec.ts",
@@ -90585,6 +90577,144 @@
         "release-notes/0.15.0.json"
       ],
       "note": "The fork keeps Spanish (#1244) and Hindi (#1251) out of LOCALES (owner, 2026-12-16/17), so the two \"… as an interface language\" features are gone from the in-app release note; the other items stay as upstream wrote them."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/shell-sidebar.tsx",
+        "modules/app-shell/ui/sidebar/main-nav.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-home.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-shortcuts.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-spaces.tsx",
+        "modules/app-shell/ui/sidebar/use-sidebar-tabs.ts",
+        "modules/app-shell/ui/sidebar/use-sidebar-model.tsx",
+        "modules/app-shell/ui/preferences/use-shell-preferences.ts"
+      ],
+      "note": "Notion-style sidebar (P1, modules/shared/sidebar-layout.ts): the sidebar shows the tabs of the person's layout (users.sidebar_layout, profile.sidebarLayout), keyed by tab id. MainNav keeps Search and Ask AI only; its other entries (Home, Meetings, Library, Inbox, My tasks with their badges, aria-current and middle click) are rows of the action table in sidebar-shortcuts.tsx (useShortcutRows), drawn per tab by SidebarShortcuts, plus New page. The panels (SidebarPanel, the Pages tab's filter, favourites, chat, collections and the spaces tree) moved verbatim into sidebar-home.tsx (SidebarTabPanels, one section component per kind) and sidebar-spaces.tsx (SidebarPagesFilter, SidebarSpaces); the Chat, Favoriten and Aufgaben tabs are gone (the fork's two tabs Start and Meetings). useSidebarTabs works on layout tab ids (visibleSidebarTabs, resolveSidebarTabId) instead of SidebarTab; mainNavShown is Search or Ask; the bootstrap's sidebarLayout is synced in useShellPreferences. Port upstream changes of the sidebar's JSX into the file that now holds it, and of the navigation's entries into useShortcutRows."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tabs.tsx",
+      "names": [
+        "SidebarTabBar",
+        "sidebarTabId",
+        "sidebarPanelId",
+        "useSidebarTabNames",
+        "ICONS"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tabs.tsx"
+      ],
+      "note": "Notion-style sidebar (P1): the tab row takes the person's layout tabs as items ({ id, kind, name }) keyed by id; useSidebarTabNames became useSidebarTabName (a built-in tab's name by kind, else its own), icons and the Chat badge / Calendar dot go by kind (meetings), and a move is reported through onMove(tab, step) instead of a SidebarTabLayout (onLayout)."
+    },
+    {
+      "from": "modules/chat/sidebar-tabs.ts",
+      "names": [
+        "sidebarTabDropTarget",
+        "swipeSidebarTab",
+        "sidebarTabShortcut",
+        "tabForKey"
+      ],
+      "to": [
+        "modules/chat/sidebar-tabs.ts"
+      ],
+      "note": "Notion-style sidebar (P1): generic over the tab type (Tab extends string), so the fork's layout tab ids use them; bodies unchanged."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tab-swipe.ts",
+      "names": [
+        "useSidebarTabSwipe"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tab-swipe.ts"
+      ],
+      "note": "Notion-style sidebar (P1): the shown tabs and the current one are layout tab ids (string) instead of SidebarTab."
+    },
+    {
+      "from": "modules/app-shell/user-sidebar-tabs.ts",
+      "names": [
+        "userSidebarTabLayout",
+        "setUserSidebarTabLayout"
+      ],
+      "to": [
+        "modules/app-shell/user-sidebar-tabs.ts",
+        "modules/app-shell/user-sidebar-layout.ts"
+      ],
+      "note": "Notion-style sidebar (P1): the older tab layout stays compatible with users.sidebar_layout both ways – read with Pages and Calendar in the order Home and Meetings have in the person's layout (userLegacySidebarTabLayout), written to sidebar_tab_layout under the row lock and, once the person saved a layout, moving Home and Meetings there too (setLegacySidebarTabLayout)."
+    },
+    {
+      "from": "modules/platform/db.ts",
+      "names": [
+        "SCHEMA_VERSION",
+        "migrate"
+      ],
+      "to": [
+        "modules/platform/db.ts"
+      ],
+      "note": "Fork schema 208: migrateSidebarLayout adds users.sidebar_layout and users.sidebar_layout_set (the Notion-style sidebar layout). An upstream schema step takes the fork's next number."
+    },
+    {
+      "from": "modules/chat/ui/chat-nav.tsx",
+      "names": [
+        "ChatNav"
+      ],
+      "to": [
+        "modules/chat/ui/chat-nav.tsx"
+      ],
+      "note": "Notion-style sidebar (P2): a `directLimit` prop (default DIRECT_SHOWN) is the chat section's Show N; it limits the direct conversations listed without unread messages, the channels all show."
+    },
+    {
+      "from": "modules/search/ui/collections-nav.tsx",
+      "names": [
+        "CollectionsNav"
+      ],
+      "to": [
+        "modules/search/ui/collections-nav.tsx"
+      ],
+      "note": "Notion-style sidebar (P2): a `limit` prop (Show N) lists the collections until a \"N more\" row; moving and reordering still work on the full list."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tabs.tsx",
+      "names": [
+        "StackedSectionMenu"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/sidebar-rows.tsx"
+      ],
+      "note": "Notion-style sidebar (P2): \"Show as tabs\" of a section heading in the stacked sidebar is an item of the row menu (right click, context menu key, Shift+F10, the settings button); StackedSectionMenu and its long press in shell-sidebar.tsx / use-sidebar-model.tsx are gone."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/favorites-section.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-spaces.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-home.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-shortcuts.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-rows.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-add-dialog.tsx",
+        "modules/app-shell/ui/sidebar/shell-sidebar.tsx",
+        "modules/app-shell/ui/sidebar/use-sidebar-model.tsx"
+      ],
+      "note": "Notion-style sidebar (P2): every shortcut and section row is editable (hover tools, row menu with Show N, move up/down, move to tab, remove; drag and Alt+Up/Down), \"+ Add shortcut\" and \"+ Add section\" end the lists. FavoritesSection and SidebarSpaces take a `limit` (\"N more\" row); SidebarSpaces takes `only` (one space as a section), `exclude` and `branch` (the focused branch shows in that space's section while no All spaces section does; with neither, at the top of the shown tab). The stacked heading menu moved into the row menu."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tabs.tsx",
+      "names": [
+        "SidebarTabBar",
+        "SidebarTabItem"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tabs.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-tab-add.tsx",
+        "modules/app-shell/ui/sidebar/use-sidebar-tabs.ts",
+        "modules/app-shell/ui/sidebar/shell-sidebar.tsx"
+      ],
+      "note": "Notion-style sidebar (P3): the row is a box (.sidebar-tabs) holding the tablist (.sidebar-tab-list) and a \"+\" (SidebarTabAdd) that adds a blank tab or a removed Meetings/Chat tab. SidebarTabItem carries `icon` and `removable`; the tab menu adds Rename (in-place field, TabNameInput), Change icon (a second menu of SIDEBAR_TAB_ICONS) and Delete tab (app confirm dialog) before Show everything stacked. Inactive tabs below 56px show only the icon (container query)."
     }
   ]
 }

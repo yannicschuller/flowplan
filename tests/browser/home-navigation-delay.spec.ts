@@ -69,7 +69,7 @@ test("changing the hash before hydration cancels the earlier Home click", async 
 test("a page link still opens when its response arrives after sidebar hydration", async ({ page, isMobile }) => {
   const doc = await createDocument(page, "Delayed document");
   const sidebar = page.locator("aside.sidebar");
-  const filter = sidebar.locator(".tree-filter-toggle");
+  const filter = sidebar.locator("#sidebar-filter input");
   const release = Promise.withResolvers<void>();
   let responseHeld = false;
   const matchesPage = (url: URL) => url.pathname === `/api/pages/${doc.id}`;
@@ -95,6 +95,6 @@ test("a page link still opens when its response arrives after sidebar hydration"
   await expectDocument(page, doc);
   await expect(page.locator(".route-pending")).toHaveCount(0);
   if (isMobile) await page.locator(".mobile-tab-bar").getByRole("button", { name: /^Navigation öffnen/ }).tap();
-  await filter.click();
-  await expect(filter).toHaveAttribute("aria-expanded", "true");
+  await filter.fill("x");
+  await expect(filter).toHaveValue("x");
 });

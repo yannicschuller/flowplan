@@ -8,7 +8,8 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // The fork has no caret to fold the navigation (removed in 4de62be92, the
 // K-Note UI): on a computer the navigation stays unfolded, with tabs on and off.
 async function check(page: Page) {
-  const nav = page.locator(".main-nav");
+  // The fork's sidebar layout: Search alone at the top, the places in the Start tab.
+  const nav = page.locator(".main-nav.sidebar-search-nav");
   await expect(nav.getByRole("button", { name: /^Suchen(\s|$)/ })).toBeVisible({ timeout: 30_000 });
   await expect(nav.locator(".main-nav-toggle")).toHaveCount(0);
   await expect(nav).not.toHaveClass(/\bcompact\b/);
@@ -31,7 +32,7 @@ for (const tabs of [false, true])
       // The phone's compact drawer (#1082): the navigation is one row of
       // chips (Suchen is the bottom bar's), with no caret to fold it, with
       // tabs and without.
-      const nav = page.locator(".sidebar .main-nav");
+      const nav = page.locator(".sidebar .main-nav.sidebar-shortcuts");
       await expect(nav).toHaveClass(/\bdrawer-chips\b/, { timeout: 30_000 });
       await expect(nav.locator(".main-nav-toggle")).toHaveCount(0);
       await expect(nav.getByRole("button", { name: /^Suchen/ })).toHaveCount(0);

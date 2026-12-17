@@ -13,7 +13,7 @@ import { useEffectEvent, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { canScrollBack, canScrollForward, type SidewaysBox } from "@/modules/app-shell/sideways-scroll";
 import { PHONE_MEDIA } from "@/modules/ui/phone-media";
-import { swipeSidebarTab, type SidebarTab } from "@/modules/chat/sidebar-tabs";
+import { swipeSidebarTab } from "@/modules/chat/sidebar-tabs";
 
 const DECIDE = 10;
 const SLANT = 1.3;
@@ -39,13 +39,13 @@ function boxesUpTo(target: Element | null, stop: Element): SidewaysBox[] {
 export function useSidebarTabSwipe(
   strip: RefObject<HTMLElement | null>,
   list: RefObject<HTMLElement | null> | undefined,
-  shown: readonly SidebarTab[],
-  current: SidebarTab,
-  choose: (tab: SidebarTab) => void,
+  shown: readonly string[],
+  current: string,
+  choose: (tab: string) => void,
 ) {
   // The person's order, the tab in front and the switch as they are when the finger lifts.
   const neighbour = useEffectEvent((direction: "left" | "right") => swipeSidebarTab(shown, current, direction));
-  const switchTo = useEffectEvent((tab: SidebarTab) => choose(tab));
+  const switchTo = useEffectEvent((tab: string) => choose(tab));
   const on = shown.length > 1;
   useSubscription(() => {
     const el = strip.current;
@@ -53,7 +53,7 @@ export function useSidebarTabSwipe(
     const panes = () => list?.current ?? null;
     const phone = window.matchMedia(PHONE_MEDIA);
     let start: { x: number; y: number; t: number; target: Element | null } | null = null;
-    let claimed: { to: SidebarTab; direction: "left" | "right" } | null = null;
+    let claimed: { to: string; direction: "left" | "right" } | null = null;
     let last = { x: 0, t: 0 },
       velocity = 0,
       follow = false;

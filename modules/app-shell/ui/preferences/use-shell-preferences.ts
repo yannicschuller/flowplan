@@ -3,6 +3,7 @@ import { setDisplayTimeZone } from "@/modules/shared/display-date";
 import { setPageModeLocal, setSpacePageModes } from "@/modules/document-model/page-mode-client";
 import { useProfileSwitcherWay } from "@/modules/ui/native-app";
 import { setSidebarTabLayoutLocal, setSidebarTabsLocal } from "@/modules/chat/sidebar-tabs-pref-client";
+import { setSidebarLayoutFromServer } from "../sidebar/sidebar-layout-client";
 import { useAiRoute } from "@/modules/ui/ui/ai-context";
 import { useState, useRef } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
@@ -171,6 +172,8 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     // Sidebar tabs (modules/chat/sidebar-tabs-pref-client.ts): on or stacked, and their layout.
     if (!previous || previous.boot.sidebarTabs !== boot.sidebarTabs) setSidebarTabsLocal(boot.sidebarTabs);
     if (!previous || previous.boot.sidebarTabLayout !== boot.sidebarTabLayout) setSidebarTabLayoutLocal(boot.sidebarTabLayout);
+    // The person's sidebar (modules/app-shell/ui/sidebar/sidebar-layout-client.ts).
+    if (!previous || previous.boot.sidebarLayout !== boot.sidebarLayout) setSidebarLayoutFromServer(boot.sidebarLayout);
     if (!previous || previous.myTasksFolded !== myTasksFolded) setFoldedGroupsLocal(myTasksFolded ? myTasksFolded.split("\n") : []);
     if (!previous || previous.postponeKey !== postponeKey) setPostponeOptionsLocal(JSON.parse(postponeKey));
     // "Beim Öffnen auf dem Handy" (modules/shared/start-screen.ts): the settings show it.

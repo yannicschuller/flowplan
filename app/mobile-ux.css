@@ -863,7 +863,6 @@ label.hit-check {
   }
   /* The tabs Seiten, Chat and Kalender (#1082): 44 px each. */
   .sidebar-tab {
-    min-width: 44px;
     height: 44px;
   }
   .page-nav {
@@ -939,11 +938,6 @@ label.hit-check {
   .sidebar-toolbar > button {
     width: 44px;
     height: 44px;
-  }
-  @container (width < 182px) {
-    .sidebar-toolbar > .sidebar-inbox {
-      display: none;
-    }
   }
   .main-nav {
     --nav-inset: 10px;
@@ -1404,6 +1398,14 @@ label.hit-check {
     border-radius: 0;
     gap: 0;
   }
+  .sidebar[data-drawer-compact] .sidebar-tab-list {
+    gap: 0;
+  }
+  .sidebar[data-drawer-compact] .sidebar-tab-add {
+    width: 40px;
+    height: 44px;
+    border-radius: 0;
+  }
   .sidebar[data-drawer-compact] .sidebar-tab {
     flex: 1 1 0;
     min-width: 0;
@@ -1439,7 +1441,7 @@ label.hit-check {
     width: 44px;
     height: 44px;
   }
-  .sidebar[data-drawer-compact]:not([data-filter-open]) .sidebar-panel .tree-filter:has(input:placeholder-shown) {
+  .sidebar[data-drawer-compact]:not([data-filter-open]) .sidebar-panel .tree-filter:not(#sidebar-filter):has(input:placeholder-shown) {
     display: none;
   }
 }

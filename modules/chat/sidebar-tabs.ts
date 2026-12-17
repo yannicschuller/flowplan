@@ -118,7 +118,7 @@ export function moveSidebarTab(layout: SidebarTabLayout, tab: SidebarTab, shown:
 }
 // The shown tab a dragged tab lands on: the one whose middle the pointer
 // passed (`mids`: the middles of the shown tabs from left to right).
-export function sidebarTabDropTarget(shown: readonly SidebarTab[], tab: SidebarTab, x: number, mids: readonly number[]): SidebarTab | null {
+export function sidebarTabDropTarget<Tab extends string>(shown: readonly Tab[], tab: Tab, x: number, mids: readonly number[]): Tab | null {
   const from = shown.indexOf(tab);
   if (from < 0 || mids.length !== shown.length) return null;
   let to = from;
@@ -129,7 +129,7 @@ export function sidebarTabDropTarget(shown: readonly SidebarTab[], tab: SidebarT
 
 // The neighbouring shown tab a swipe on the tab strip goes to (phones): a
 // swipe to the left shows the next one, to the right the previous one – none past the ends.
-export function swipeSidebarTab(shown: readonly SidebarTab[], current: SidebarTab, direction: "left" | "right"): SidebarTab | null {
+export function swipeSidebarTab<Tab extends string>(shown: readonly Tab[], current: Tab, direction: "left" | "right"): Tab | null {
   const at = shown.indexOf(current);
   if (at < 0) return null;
   return shown[at + (direction === "left" ? 1 : -1)] ?? null;
@@ -195,7 +195,7 @@ function safeStorage(): Storage | null {
 // alike; never with Ctrl, ⌘ or Shift held, nor while an input method
 // composes. On the Mac ⌥ + digit writes a character (¡ ™ £): there not
 // while typing in a field or the editor.
-export function sidebarTabShortcut(e: KeyLike, shown: readonly SidebarTab[], mac: boolean, typing: boolean): SidebarTab | null {
+export function sidebarTabShortcut<Tab extends string>(e: KeyLike, shown: readonly Tab[], mac: boolean, typing: boolean): Tab | null {
   if (!shown.length || e.isComposing || e.key === "Process") return null;
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
   if (mac && typing) return null;
@@ -206,7 +206,7 @@ export function sidebarTabShortcut(e: KeyLike, shown: readonly SidebarTab[], mac
 }
 
 // The tab a key moves to within the tab row (roving focus), or null.
-export function tabForKey(key: string, shown: readonly SidebarTab[], current: SidebarTab): SidebarTab | null {
+export function tabForKey<Tab extends string>(key: string, shown: readonly Tab[], current: Tab): Tab | null {
   if (!shown.length) return null;
   const at = Math.max(0, shown.indexOf(current));
   switch (key) {

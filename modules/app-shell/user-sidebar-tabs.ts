@@ -4,7 +4,8 @@
 // users.sidebar_tab_layout (NULL: the default, modules/chat/sidebar-tabs.ts).
 import { one, run } from "@/modules/platform/db";
 import { sidebarTabLayoutSchema, sidebarTabsOf, sidebarTabsSchema } from "@/modules/shared/sidebar-tabs-pref";
-import { formatSidebarTabLayout, sidebarTabLayoutOf } from "@/modules/chat/sidebar-tabs";
+import { sidebarTabLayoutOf } from "@/modules/chat/sidebar-tabs";
+import { setLegacySidebarTabLayout, userLegacySidebarTabLayout } from "./user-sidebar-layout";
 import type { Identity } from "@/modules/shared/types";
 
 export async function userSidebarTabs(userId: string) {
@@ -15,12 +16,15 @@ export async function setUserSidebarTabs(user: Identity, input: Parameters<typeo
   await run("UPDATE users SET sidebar_tabs=? WHERE id=?", sidebarTabs ? 1 : 0, user.id);
   return { sidebarTabs };
 }
+// Since the person's own sidebar (users.sidebar_layout,
+// modules/app-shell/user-sidebar-layout.ts) both ways: read with Pages and
+// Calendar in the order Home and Meetings have there, written to the
+// column and – once the person has a layout of their own – into it.
 export async function userSidebarTabLayout(userId: string) {
-  const stored = (await one<{ sidebar_tab_layout: string | null }>("SELECT sidebar_tab_layout FROM users WHERE id=?", userId))?.sidebar_tab_layout;
-  return sidebarTabLayoutOf(stored ?? null);
+  return userLegacySidebarTabLayout(userId);
 }
 export async function setUserSidebarTabLayout(user: Identity, input: Parameters<typeof sidebarTabLayoutSchema.parse>[0]) {
   const sidebarTabLayout = sidebarTabLayoutOf(sidebarTabLayoutSchema.parse(input));
-  await run("UPDATE users SET sidebar_tab_layout=? WHERE id=?", formatSidebarTabLayout(sidebarTabLayout), user.id);
+  await setLegacySidebarTabLayout(user.id, sidebarTabLayout);
   return { sidebarTabLayout };
 }

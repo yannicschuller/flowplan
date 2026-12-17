@@ -639,13 +639,6 @@ a.icon-button {
   /* Match the sidebar background immediately when the theme changes. */
   transition-property: background-color, border-color, box-shadow, opacity;
 }
-.sidebar-toolbar > .tree-filter-toggle {
-  margin-right: auto;
-}
-.sidebar-toolbar > .tree-filter-toggle[aria-expanded="true"] {
-  color: var(--blue);
-  background: var(--blue-light);
-}
 /* Keep the primary actions in view. On a short screen, both the actions
    and the tree need their own scrollable space above the account row. */
 .main-nav {
@@ -710,6 +703,123 @@ a.icon-button {
 .main-nav .notification-count + .notification-count {
   margin-left: -5px;
 }
+/* The shortcut rows at the top of a sidebar tab (modules/app-shell/ui/sidebar/sidebar-shortcuts.tsx):
+   rows like the navigation's – none of them the search field – and a thin
+   line between them and the tab's sections. */
+.main-nav.sidebar-shortcuts {
+  max-height: none;
+  overflow: visible;
+  padding-bottom: 6px;
+}
+.main-nav.sidebar-shortcuts > button:first-child {
+  margin-bottom: 0;
+  padding: 4px 9px;
+  border: 0;
+  color: var(--sidebar-list-text);
+}
+@media (pointer: fine) {
+  .main-nav.sidebar-shortcuts > button:first-child {
+    min-height: var(--sidebar-list-height);
+  }
+}
+.main-nav.sidebar-shortcuts > button:first-child > svg {
+  display: block;
+}
+.sidebar-divider {
+  flex: none;
+  height: 1px;
+  margin: 0 var(--sidebar-list-inset) 8px;
+  background: var(--border);
+}
+/* Editing a tab's rows (modules/app-shell/ui/sidebar/sidebar-rows.tsx): the
+   row under the pointer or the focus shows ⠿ in the left gutter and its
+   settings and × at the right, over a section's heading, whose own tools
+   move aside for them. A line marks where a dragged row lands. */
+[data-row-list] {
+  position: relative;
+}
+.sidebar-row-tools {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.sidebar-row-tools > * {
+  pointer-events: auto;
+}
+.sidebar-row-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.sidebar-row-handle:hover {
+  color: var(--text);
+}
+.sidebar-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: calc(var(--sidebar-list-inset) + 4px);
+  border-radius: var(--sidebar-action-radius);
+  background: var(--sidebar);
+}
+.sidebar-row-actions .icon-button {
+  width: max(24px, var(--sidebar-action-size));
+  height: max(24px, var(--sidebar-action-size));
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--sidebar-action-radius);
+}
+.sidebar-section-row[data-row-active] .nav-section-title {
+  padding-right: 60px;
+}
+[data-row-list] > [data-row-drop="before"] {
+  box-shadow: inset 0 2px 0 var(--blue);
+}
+[data-row-list] > [data-row-drop="after"] {
+  box-shadow: inset 0 -2px 0 var(--blue);
+}
+.sidebar-add-row {
+  width: calc(100% - 2 * var(--sidebar-list-inset));
+  color: var(--muted);
+}
+.sidebar-add-row > svg {
+  flex: none;
+}
+.sidebar-more-rows {
+  color: var(--muted);
+}
+.sidebar-row-menu-value {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--muted);
+}
+.sidebar-row-menu-check {
+  display: inline-block;
+  width: 1em;
+}
+.sidebar-add-dialog .sidebar-add-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.sidebar-add-dialog .sidebar-add-choice {
+  width: 100%;
+}
 .sidebar :is(.sidebar-toolbar, .main-nav, .sidebar-account, .sidebar-tools) button:focus-visible {
   outline-offset: -2px;
 }
@@ -746,8 +856,7 @@ a.icon-button {
   }
 }
 /* Tabs in the sidebar (#1082, modules/app-shell/ui/sidebar-tabs.tsx): below the
-   navigation, which then stays put above the list; icons, the active tab
-   with its name, a badge of unread chat messages on the Chat tab. */
+   navigation, which then stays put above the list; icons with names, a badge of unread chat messages on the Chat tab. */
 .sidebar-tabs {
   display: flex;
   align-items: center;
@@ -759,16 +868,95 @@ a.icon-button {
   flex-shrink: 0;
   min-width: 0;
 }
+/* The tabs themselves, then the "+" that adds one. */
+.sidebar-tab-list {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.sidebar-tab-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .sidebar-tab-add:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.sidebar-tab-add:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -2px;
+}
+/* One tab to show: only the "+", at the row's right end. */
+.sidebar-tabs-single {
+  justify-content: flex-end;
+  border-color: transparent;
+}
+.sidebar-tab-add-list {
+  z-index: 1000;
+  width: 240px;
+  padding: 4px;
+}
+.sidebar-tab-add-search {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.sidebar-tab-add-list [role="option"] {
+  cursor: pointer;
+}
+.sidebar-tab-add-list [role="option"].active {
+  background: var(--hover);
+}
+.sidebar-tab-add-empty {
+  padding: 6px 8px;
+  color: var(--muted);
+}
+/* A tab's name edited in place. */
+.sidebar-tab.sidebar-tab-renaming {
+  flex: 2 1 0;
+  min-width: 96px;
+  cursor: default;
+}
+.sidebar-tab-rename {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--focus-border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
 .sidebar-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  flex: 0 0 auto;
-  min-width: 34px;
+  gap: 4px;
+  /* Every tab the same width, each with its name (also a long Japanese one). */
+  flex: 1 1 0;
+  min-width: 0;
   height: 28px;
-  padding: 0 9px;
+  padding: 0 4px;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -784,8 +972,6 @@ a.icon-button {
   }
 }
 .sidebar-tab.active {
-  flex: 1 1 auto;
-  min-width: 0;
   background: var(--blue-light);
   color: var(--blue);
   font-weight: 600;
@@ -794,6 +980,15 @@ a.icon-button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Many tabs: below 56 px a tab not chosen shows only its icon. */
+.sidebar-tab {
+  container-type: inline-size;
+}
+@container (max-width: 56px) {
+  .sidebar-tab:not(.active) > .sidebar-tab-label {
+    display: none;
+  }
 }
 .sidebar-tab:focus-visible {
   outline: 2px solid var(--focus-border);

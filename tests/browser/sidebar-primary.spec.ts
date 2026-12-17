@@ -16,12 +16,13 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   await create("Sidebar child", parent.id);
   await command({ action: "favorite", pageId: parent.id, value: true });
   await page.goto("/#home");
-  const nav = page.locator("aside.sidebar .main-nav");
+  // Search at the top; the places are the Start tab's shortcut rows.
+  const nav = page.locator("aside.sidebar .main-nav.sidebar-search-nav");
+  const rows = page.locator("aside.sidebar .main-nav.sidebar-shortcuts");
   const toolbar = page.locator("aside.sidebar .sidebar-toolbar");
   const search = nav.getByRole("button", { name: /^Suchen/ });
-  const home = nav.getByRole("button", { name: "Startseite" });
-  const inbox = nav.getByRole("button", { name: /^Posteingang/ });
-  const tasks = nav.getByRole("button", { name: /^Meine Aufgaben/ });
+  const home = rows.getByRole("button", { name: "Startseite", exact: true });
+  const inbox = rows.locator('[data-shortcut="inbox"]');
   await expect(home).toHaveAttribute("aria-current", "page");
   const frame = (await nav.boundingBox())!;
   const field = (await search.boundingBox())!;
@@ -30,7 +31,7 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   const bar = (await toolbar.boundingBox())!;
   expect(bar.y + bar.height).toBeLessThan(field.y);
   let end = bar.x;
-  for (const control of [toolbar.locator(".tree-filter-toggle"), toolbar.locator(".sidebar-inbox"), toolbar.locator(".sidebar-new-page"), toolbar.locator(".sidebar-hide")]) {
+  for (const control of [toolbar.locator(".sidebar-new-page"), toolbar.locator(".sidebar-hide")]) {
     await control.click({ trial: true });
     const box = (await control.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(end);
@@ -40,9 +41,11 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   expect(end).toBeLessThanOrEqual(bar.x + bar.width);
   const checkRows = async () => {
     let previousBottom: number | undefined;
-    // Scheduling and library spaces add rows between Home and Inbox.
-    const optional = await nav.getByRole("button", { name: /^(Meetings|Bibliothek)$/ }).all();
-    for (const row of [home, ...optional, inbox, tasks]) {
+    // Every row in its order (Meetings and Library only where they are on).
+    const all = await rows.locator("[data-shortcut]").all();
+    expect(all.length).toBeGreaterThanOrEqual(3);
+    await expect(rows.locator("[data-shortcut]").first()).toHaveAccessibleName("Startseite");
+    for (const row of all) {
       await expect(row).toBeVisible();
       const box = (await row.boundingBox())!;
       expect(box).toMatchObject({ x: field.x, width: field.width });
@@ -86,7 +89,7 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   await expect(fold).toHaveCSS("opacity", "1");
   await inbox.hover();
   await checkRows();
-  await toolbar.locator(".sidebar-inbox").click();
+  await inbox.click();
   await expect(inbox).toHaveAttribute("aria-current", "page");
   await home.hover();
   await checkRows();

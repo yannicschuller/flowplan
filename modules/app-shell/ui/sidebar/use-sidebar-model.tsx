@@ -1,4 +1,3 @@
-import { elementOf } from "@/modules/ui/dom-target";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { parsePageLocation, notificationUrl } from "@/modules/ui/page-location";
 import { Tag as TagIcon, type Icon, Images, Cards, Trash, GearSix, ShieldCheck, Scales, Sun, Moon, SquaresFour, Graph, Gift, Question, Info as InfoIcon } from "@phosphor-icons/react";
@@ -30,12 +29,11 @@ import type { PageOpening } from "../navigation/use-open-page";
 import type { PaletteHandleState } from "../use-palette-handle";
 import type { ShellPreferences } from "../preferences/use-shell-preferences";
 import type { ShortcutState } from "../shortcuts/use-shortcut-state";
-import type { SidebarTabsState } from "./use-sidebar-tabs";
 import type { TreeDrag } from "./use-tree-drag";
 import type { TreeFolds } from "./use-tree-folds";
 import type { TreeUi } from "./use-tree-ui";
 import type { WorkspaceView } from "../shell-data/use-workspace-view";
-export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialogs, env, frames, journalOpeners, navigation, newPageFlow, pageOpening, paletteHandle, prefs, shortcutState, sidebarTabState, treeDrag, treeFolds, treeUi, view }: { addPageFlow: AddPage; addressNav: AddressNavigation; commands: ShellCommands; core: PageDataState; dialogs: ShellDialogs; env: ShellEnvironment; frames: ShellFrames; journalOpeners: JournalOpeners; navigation: Navigation; newPageFlow: NewPageFlow; pageOpening: PageOpening; paletteHandle: PaletteHandleState; prefs: ShellPreferences; shortcutState: ShortcutState; sidebarTabState: SidebarTabsState; treeDrag: TreeDrag; treeFolds: TreeFolds; treeUi: TreeUi; view: WorkspaceView }) {
+export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialogs, env, frames, journalOpeners, navigation, newPageFlow, pageOpening, paletteHandle, prefs, shortcutState, treeDrag, treeFolds, treeUi, view }: { addPageFlow: AddPage; addressNav: AddressNavigation; commands: ShellCommands; core: PageDataState; dialogs: ShellDialogs; env: ShellEnvironment; frames: ShellFrames; journalOpeners: JournalOpeners; navigation: Navigation; newPageFlow: NewPageFlow; pageOpening: PageOpening; paletteHandle: PaletteHandleState; prefs: ShellPreferences; shortcutState: ShortcutState; treeDrag: TreeDrag; treeFolds: TreeFolds; treeUi: TreeUi; view: WorkspaceView }) {
   "use no memo";
   const { addPage } = addPageFlow;
   const { switchWorkspace } = addressNav;
@@ -51,11 +49,10 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   const { openSearch } = paletteHandle;
   const { dark, featureShown, hiddenTools, placeShown, toggleTheme } = prefs;
   const { setShortcuts } = shortcutState;
-  const { meetingsShown, setStackedMenu } = sidebarTabState;
-  const { pressMenu, pressOpen } = treeDrag;
+  const { pressMenu } = treeDrag;
   const { foldGroup, groupFolded } = treeFolds;
   const { setPageMenu } = treeUi;
-  const { favorites, hasLibrary, recordView, todayFavorites } = view;
+  const { favorites, recordView, todayFavorites } = view;
   // The workspace footer keeps Settings in reach and reveals other tools on demand.
   const sidebarTools: SidebarTool[] = [
     { id: "templates", label: t("Vorlagen", "Templates"), icon: SquaresFour, onSelect: openTemplates },
@@ -198,19 +195,11 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   // The favourites (pages, journals' "Heute", records): a section of the
   // Pages tab or the stacked list, or the Favoriten tab's content (#1082,
   // never folded there).
-  // A long press on a section heading of the stacked sidebar: its menu
-  // ("Als Tabs anzeigen"); only on the heading, the rows have their own.
-  const stackedPressAll = pressOpen((x, y) => setStackedMenu({ x, y }));
-  const stackedPress = {
-    ...stackedPressAll,
-    onPointerDown: (e: React.PointerEvent) => {
-      if (elementOf(e.target)?.closest(".nav-section-title")) stackedPressAll.onPointerDown(e);
-    },
-  };
   const hasFavorites = favorites.length > 0 || todayFavorites.length > 0 || !!boot.favoriteRows?.length;
-  const favoritesSection = (inTab: boolean) => (
+  const favoritesSection = (inTab: boolean, limit?: number) => (
     <FavoritesSection
       inTab={inTab}
+      limit={limit}
       groupFolded={groupFolded}
       t={t}
       foldGroup={foldGroup}
@@ -231,11 +220,12 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   );
   // The phone's drawer is compact (#1082): Suchen, Startseite and
   // Posteingang are in the bottom bar, so the navigation keeps only the
-  // places the bar lacks – KI fragen, Bibliothek, Meetings, Meine Aufgaben –
-  // as one row of small chips, without the caret that folds it.
+  // places the bar lacks – KI fragen at the top, Bibliothek, Meetings, Meine
+  // Aufgaben in the Home tab (sidebar-shortcuts.tsx) – as small chips.
   const chipNav = phone;
-  // A row of chips with nothing in it is left out.
-  const mainNavShown = !chipNav || canAsk || hasLibrary || meetingsShown || placeShown("tasks") || screen === "tasks";
+  // The top holds Search and KI fragen: on the phone a row of chips with
+  // nothing in it is left out.
+  const mainNavShown = !chipNav || canAsk;
   // Phones rarely have a keyboard: no "Tastenkürzel" in the sheet (#620;
   // iPad and wider windows keep it in the row). The sheet follows the row's
   // choice but always keeps Settings (#589).
@@ -243,6 +233,6 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   const sidebarMore = (
     <SidebarMore tools={moreSheetOf(sidebarTools, hiddenTools).filter((tool) => tool.id !== "shortcuts")} after={(close) => <FeedbackSheetPart entries={feedback()} onChosen={close} />} />
   );
-  return { settingsTools, extraTools, hideSidebarTool, customizeSidebarTools, signOut, accountItems, openNotification, openAddedWorkspace, unreadNotifications, gettingStarted, stackedPress, hasFavorites, favoritesSection, chipNav, mainNavShown, sidebarMore };
+  return { settingsTools, extraTools, hideSidebarTool, customizeSidebarTools, signOut, accountItems, openNotification, openAddedWorkspace, unreadNotifications, gettingStarted, hasFavorites, favoritesSection, chipNav, mainNavShown, sidebarMore };
 }
 export type SidebarModel = ReturnType<typeof useSidebarModel>;

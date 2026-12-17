@@ -2,15 +2,15 @@ import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { switchOn } from "./workspace-modules";
 
-// #1082, the tabs arranged by the person: the tab row's menu switches to
-// the stacked sidebar and a section heading's menu back; it shows and hides
-// tabs (the extra Aufgaben and Favoriten too; the last one stays) and moves
-// them, as do dragging and Alt + ← / →; all of it is kept for the person
-// (bootstrap, reload) and Alt + 1 … follow the order. The Calendar tab shows
-// a dot while a meeting begins within 15 minutes, the Chat tab a mention
-// dot for an unread @mention. On a phone a sideways swipe on the tab strip
-// shows the neighbouring tab; a swipe to the left in the list closes the
-// drawer as always.
+// #1082 as the fork shows it, the two tabs of the person's sidebar layout:
+// Start and Meetings. The tab row's menu switches to the stacked sidebar and
+// a section heading's menu back; the menu, dragging and Alt + ← / → reorder
+// the two tabs; all of it is kept for the person (profile.sidebarLayout,
+// and the older sidebarTabLayout of the bootstrap follows; reload) and
+// Alt + 1 / 2 follow the order. The Meetings tab shows a dot while a meeting begins within 15
+// minutes. On a phone a sideways swipe on the tab strip shows the
+// neighbouring tab; a swipe to the left in the list closes the drawer as
+// always, and the pages filter is always shown.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 let restore: (() => Promise<void>) | null = null;
@@ -18,6 +18,8 @@ test.afterEach(async ({ page }) => {
   await restore?.();
   restore = null;
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
+  const state = await (await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarLayoutState" } })).json();
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarLayout", sidebarLayout: null, base: state.sidebarLayout } });
   await page.request.post("/api/command", {
     headers: { origin },
     data: { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["pages", "chat", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] } },
@@ -32,6 +34,7 @@ async function setUp(page: Page, modules: string[]) {
   await page.addInitScript(() => {
     try {
       localStorage.removeItem("flowplan.sidebar-tab");
+      localStorage.removeItem("flowplan.sidebar-tab-id");
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
   });
@@ -42,8 +45,9 @@ const tabNames = async (page: Page) =>
     .locator("aside.sidebar [role=tablist] [role=tab]")
     .evaluateAll((tabs) => tabs.map((t) => t.getAttribute("data-sidebar-tab") ?? undefined));
 const savedLayout = async (page: Page) => (await (await page.request.get("/api/bootstrap")).json()).sidebarTabLayout;
+const savedTabs = async (page: Page) => z.object({ order: z.array(z.string()) }).parse(await savedLayout(page)).order.filter((t) => t === "pages" || t === "calendar");
 
-test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt + n in order", async ({ page }, info) => {
+test("sidebar tabs: menu to stacked and back, reorder, kept, Alt + n in order", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Arranging with the mouse and keys; the phone has its own test below.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -52,14 +56,13 @@ test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt 
   const sidebar = page.locator("aside.sidebar");
   const tablist = sidebar.getByRole("tablist", { name: "Seitenleiste" });
   const tab = (name: RegExp) => tablist.getByRole("tab", { name });
-  await expect(tablist.getByRole("tab")).toHaveCount(3);
+  await expect.poll(() => tabNames(page)).toEqual(["home", "meetings"]);
   const menu = page.getByRole("menu", { name: "Tabs der Seitenleiste" });
 
   // Right click on the row: "Alles untereinander anzeigen" – the stacked sidebar.
-  await tab(/^Chat/).click({ button: "right" });
+  await tab(/^Meetings/).click({ button: "right" });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitemcheckbox", { name: "Seiten" })).toHaveAttribute("aria-checked", "true");
-  await expect(menu.getByRole("menuitemcheckbox", { name: "Aufgaben" })).toHaveAttribute("aria-checked", "false");
+  await expect(menu.getByRole("menuitemcheckbox")).toHaveCount(0);
   await menu.getByRole("menuitem", { name: "Alles untereinander anzeigen" }).click();
   await expect(sidebar.getByRole("tablist")).toHaveCount(0);
   await expect(sidebar.locator("[data-chat-nav]")).toBeVisible({ timeout: 60_000 });
@@ -67,90 +70,58 @@ test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt 
 
   // A section heading of the stacked sidebar: "Als Tabs anzeigen".
   await sidebar.locator("[data-chat-nav] .nav-section-title").click({ button: "right" });
-  await page.getByRole("menu", { name: "Seitenleiste" }).getByRole("menuitem", { name: "Als Tabs anzeigen" }).click();
-  await expect(tablist.getByRole("tab")).toHaveCount(3);
+  await page.getByRole("menu", { name: "Chat: Menü" }).getByRole("menuitem", { name: "Als Tabs anzeigen" }).click();
+  await expect(tablist.getByRole("tab")).toHaveCount(2);
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).sidebarTabs).toBe(true);
 
-  // The keyboard opens the same menu (Shift+F10 on a tab); show Aufgaben
-  // and Favoriten, hide Kalender – the menu stays open for more boxes.
-  await tab(/^Seiten/).focus();
+  // Reorder: "Nach rechts" in the menu of Start (Shift+F10), Alt + ← back, dragging Meetings to the front.
+  await tab(/^Start/).focus();
   await page.keyboard.press("Shift+F10");
-  await expect(menu).toBeVisible();
-  await menu.getByRole("menuitemcheckbox", { name: "Aufgaben" }).click();
-  await menu.getByRole("menuitemcheckbox", { name: "Favoriten" }).click();
-  await menu.getByRole("menuitemcheckbox", { name: "Kalender" }).click();
-  await expect(menu.getByRole("menuitemcheckbox", { name: "Kalender" })).toHaveAttribute("aria-checked", "false");
-  await page.keyboard.press("Escape");
-  await expect(menu).toHaveCount(0);
-  expect(await tabNames(page)).toEqual(["pages", "chat", "tasks", "favorites"]);
-  // The favourites moved to their own tab; Aufgaben shows My tasks' list.
-  await tab(/^Aufgaben/).click();
-  await expect(sidebar.locator("#sidebar-panel-tasks .my-tasks-compact")).toBeVisible({ timeout: 30_000 });
-  await tab(/^Favoriten/).click();
-  await expect(sidebar.locator("#sidebar-panel-favorites")).toBeVisible();
-  await expect(sidebar.locator("#sidebar-panel-pages .favorites-section")).toHaveCount(0);
-
-  // Hide all but one: the last box cannot be cleared.
-  await tab(/^Favoriten/).click({ button: "right" });
-  for (const name of ["Chat", "Aufgaben", "Favoriten"]) await menu.getByRole("menuitemcheckbox", { name }).click();
-  await expect(menu.getByRole("menuitemcheckbox", { name: "Seiten" })).toBeDisabled();
-  await page.keyboard.press("Escape");
-  expect(await tabNames(page)).toEqual(["pages"]);
-  // Back: Chat, Kalender, Aufgaben.
-  await tab(/^Seiten/).click({ button: "right" });
-  for (const name of ["Chat", "Kalender", "Aufgaben"]) await menu.getByRole("menuitemcheckbox", { name }).click();
-  await page.keyboard.press("Escape");
-  expect(await tabNames(page)).toEqual(["pages", "chat", "calendar", "tasks"]);
-
-  // Reorder: "Nach rechts" in the menu of Seiten, Alt + ← on Aufgaben, dragging Kalender to the front.
-  await tab(/^Seiten/).click({ button: "right" });
   await expect(menu.getByRole("menuitem", { name: "Nach links" })).toBeDisabled();
   await menu.getByRole("menuitem", { name: "Nach rechts" }).click();
-  expect(await tabNames(page)).toEqual(["chat", "pages", "calendar", "tasks"]);
-  // The moved tab takes the focus in the next frame; then Aufgaben.
-  await expect(tab(/^Seiten/)).toBeFocused();
-  await tab(/^Aufgaben/).focus();
+  expect(await tabNames(page)).toEqual(["meetings", "home"]);
+  // The moved tab takes the focus in the next frame.
+  await expect(tab(/^Start/)).toBeFocused();
   await page.keyboard.press("Alt+ArrowLeft");
-  expect(await tabNames(page)).toEqual(["chat", "pages", "tasks", "calendar"]);
-  await expect(tab(/^Aufgaben/)).toBeFocused();
-  const from = (await tab(/^Kalender/).boundingBox())!;
-  const to = (await tab(/^Chat/).boundingBox())!;
+  expect(await tabNames(page)).toEqual(["home", "meetings"]);
+  await expect(tab(/^Start/)).toBeFocused();
+  // The saves go one after another: the drag starts once this one is kept.
+  await expect.poll(() => savedTabs(page)).toEqual(["pages", "calendar"]);
+  const from = (await tab(/^Meetings/).boundingBox())!;
+  const to = (await tab(/^Start/).boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 - 20, from.y + from.height / 2, { steps: 4 });
   await page.mouse.move(to.x + 2, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(() => tabNames(page)).toEqual(["calendar", "chat", "pages", "tasks"]);
-  await expect.poll(() => savedLayout(page)).toEqual({ order: ["calendar", "chat", "pages", "tasks", "favorites"], hidden: ["favorites"] });
+  await expect.poll(() => tabNames(page)).toEqual(["meetings", "home"]);
+  await expect.poll(() => savedTabs(page)).toEqual(["calendar", "pages"]);
 
-  // Kept: after a reload the same row; Alt + 1 … follow it.
+  // Kept: after a reload the same row; Alt + 1 / 2 follow it.
   await page.reload();
-  await expect.poll(() => tabNames(page)).toEqual(["calendar", "chat", "pages", "tasks"]);
+  await expect.poll(() => tabNames(page)).toEqual(["meetings", "home"]);
   await Promise.allSettled([page.locator("main").first().click({ position: { x: 5, y: 5 } })]);
   await page.keyboard.press("Alt+Digit1");
-  await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("Alt+Digit3");
-  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("Alt+Digit4");
-  await expect(tab(/^Aufgaben/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Alt+Digit2");
+  await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   // The hint follows the device's system: ⌥ on Apple devices (modules/ui/keyboard-hints.ts).
   const mac = await page.evaluate(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform));
-  await expect(tab(/^Aufgaben/)).toHaveAttribute("title", mac ? "Aufgaben (⌥ 4)" : "Aufgaben (Alt + 4)");
+  await expect(tab(/^Start/)).toHaveAttribute("title", mac ? "Start (⌥ 2)" : "Start (Alt + 2)");
   expect(errors).toEqual([]);
 });
 
-test("sidebar tabs: a dot for a meeting starting soon, a mention dot on Chat", async ({ page }, info) => {
+test("sidebar tabs: a dot for a meeting starting soon", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The same row on phones.");
-  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Another member is made in the test server's database.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const boot = await setUp(page, ["chat", "scheduling"]);
+  const boot = await setUp(page, ["scheduling"]);
   const wid = boot.workspace.id;
   await page.goto("/#home");
   const tablist = page.locator("aside.sidebar").getByRole("tablist", { name: "Seitenleiste" });
   const tab = (name: RegExp) => tablist.getByRole("tab", { name });
-  await expect(tab(/^Kalender/)).toBeVisible();
-  await expect(tab(/^Kalender/).locator("[data-sidebar-tab-meeting]")).toHaveCount(0);
+  await expect(tab(/^Meetings/)).toBeVisible();
+  await expect(tab(/^Meetings/).locator("[data-sidebar-tab-meeting]")).toHaveCount(0);
 
   // A meeting in ten minutes: the dot comes with the next look at the list
   // (the window shown again).
@@ -163,33 +134,11 @@ test("sidebar tabs: a dot for a meeting starting soon, a mention dot on Chat", a
   });
   expect(created.ok(), await created.text()).toBe(true);
   await page.reload();
-  await expect(tab(/^Kalender/).locator("[data-sidebar-tab-meeting=soon]")).toBeVisible({ timeout: 30_000 });
-  await expect(tab(/^Kalender/)).toHaveAccessibleName(/Meeting beginnt bald/);
+  await expect(tab(/^Meetings/).locator("[data-sidebar-tab-meeting=soon]")).toBeVisible({ timeout: 30_000 });
+  await expect(tab(/^Meetings/)).toHaveAccessibleName(/Meeting beginnt bald/);
 
-  // An @mention from someone else: the mention dot besides the count.
-  const { DatabaseSync } = await import("node:sqlite");
-  const { join } = await import("node:path");
-  const { randomUUID, randomBytes, createHash } = await import("node:crypto");
-  const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
-  db.exec("PRAGMA busy_timeout=5000;");
-  const uid = randomUUID(),
-    token = randomBytes(32).toString("hex");
-  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `tabs:${uid}`, "Mia Mention", `${uid}@example.test`, Date.now());
-  db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 600000);
-  db.prepare("INSERT INTO members VALUES(?,?,?)").run(wid, uid, "editor");
-  db.close();
-  const dm = await page.request.post("/api/command", { headers: { origin }, data: { action: "chat.dm.open", workspaceId: wid, userIds: [uid] } });
-  expect(dm.ok(), await dm.text()).toBe(true);
-  const sent = await page.request.post("/api/command", {
-    headers: { origin, cookie: `flowplan_session=${token}` },
-    data: { action: "chat.send", channelId: (await dm.json()).id, messageId: randomUUID(), text: `Schau mal, <@${boot.user.id}>` },
-  });
-  expect(sent.ok(), await sent.text()).toBe(true);
-  await expect(tab(/^Chat/).locator("[data-sidebar-tab-mention]")).toBeVisible({ timeout: 30_000 });
-  await expect(tab(/^Chat/).locator("[data-sidebar-tab-badge]")).toBeVisible();
-  await expect(tab(/^Chat/)).toHaveAccessibleName(/1 Erwähnung/);
-  // Pages stays calm.
-  await expect(tab(/^Seiten/).locator("[data-sidebar-tab-badge], [data-sidebar-tab-mention], [data-sidebar-tab-meeting]")).toHaveCount(0);
+  // Start stays calm.
+  await expect(tab(/^Start/).locator("[data-sidebar-tab-badge], [data-sidebar-tab-mention], [data-sidebar-tab-meeting]")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -197,14 +146,14 @@ test("sidebar tabs on a phone: a sideways swipe on the tab strip shows the neigh
   test.skip(info.project.name !== "mobile", "Swiping is the phone's.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await setUp(page, ["chat"]);
+  await setUp(page, ["chat", "scheduling"]);
   await page.goto("/#home");
   const openDrawer = page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ });
   await openDrawer.click();
   const sidebar = page.locator("aside.sidebar");
   const strip = sidebar.getByRole("tablist", { name: "Seitenleiste" });
   const tab = (name: RegExp) => strip.getByRole("tab", { name });
-  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   const list = sidebar.locator(".sidebar-scroll");
   const drawerOpen = page.locator(".app-shell.nav-open");
 
@@ -228,43 +177,42 @@ test("sidebar tabs on a phone: a sideways swipe on the tab strip shows the neigh
       },
       [x0, x1, dy] as const,
     );
-  // On the strip, to the left: Chat; again: Kalender; to the right: back to Chat.
+  // On the strip, to the left: Meetings; to the right: back to Start.
   await swipe(strip, 0.8, 0.25);
-  await expect(tab(/^Chat/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
   await swipe(strip, 0.8, 0.25);
-  await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
   await swipe(strip, 0.25, 0.8);
-  await expect(tab(/^Chat/)).toHaveAttribute("aria-selected", "true");
-  // Back to Seiten; before the first tab nothing changes, and the drawer stays.
+  await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
+  // Before the first tab nothing changes, and the drawer stays.
   await swipe(strip, 0.25, 0.8);
-  await swipe(strip, 0.25, 0.8);
-  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   await expect(drawerOpen).toHaveCount(1);
   // Up and down (a little sideways) in the list scrolls: no new tab, the drawer stays.
   await swipe(list, 0.6, 0.5, 200);
-  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   await expect(drawerOpen).toHaveCount(1);
   // Reduced motion: still switches, with nothing moving along.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await swipe(strip, 0.8, 0.25);
-  await expect(tab(/^Chat/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
   await expect(list).not.toHaveAttribute("data-swipe-enter", /./);
   await expect(list).not.toHaveAttribute("data-swiping");
   await swipe(strip, 0.25, 0.8);
-  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  // In the list on the Pages tab, with tabs after it: a swipe to the left
+  // In the list on the Start tab, with a tab after it: a swipe to the left
   // closes the drawer, and the tab stays.
   await swipe(list, 0.8, 0.25);
   await expect(drawerOpen).toHaveCount(0);
   await openDrawer.click();
   await expect(drawerOpen).toHaveCount(1);
-  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   expect(errors).toEqual([]);
 });
 
-test("the phone's compact drawer: one workspace row, chips, a slim tab strip, the filter behind a magnifier", async ({ page }, info) => {
+test("the phone's compact drawer: one workspace row, chips, a slim tab strip, the pages filter shown", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The drawer is the phone layout's.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -286,8 +234,8 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
   const ws = (await sidebar.locator(".workspace-switch").boundingBox())!;
   expect(ws.height).toBeGreaterThanOrEqual(44);
   expect(ws.height).toBeLessThan(50);
-  // The bar's places are not repeated; Meetings and Meine Aufgaben are chips in one row.
-  const nav = sidebar.locator(".main-nav.drawer-chips");
+  // The bar's places are not repeated; Meetings and Meine Aufgaben are chips in one row (the Start tab's rows).
+  const nav = sidebar.locator(".main-nav.sidebar-shortcuts.drawer-chips");
   for (const name of [/^Suchen/, /^Startseite/, /^Posteingang/]) await expect(nav.getByRole("button", { name })).toHaveCount(0);
   const meetings = nav.getByRole("button", { name: /^Meetings/ });
   const tasks = nav.getByRole("button", { name: /^Meine Aufgaben/ });
@@ -299,19 +247,15 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
   // The tab strip: slim, every tab named, the chosen one underlined.
   const strip = (await sidebar.locator(".sidebar-tab-strip").boundingBox())!;
   expect(strip.height).toBeLessThanOrEqual(46);
-  await expect(sidebar.locator(".sidebar-tab-name").filter({ hasText: "Kalender" })).toBeVisible();
+  await expect(sidebar.locator(".sidebar-tab-name").filter({ hasText: "Meetings" })).toBeVisible();
   // The list starts in the upper part of the screen (it started near the
   // middle before): the drawer's own rows take less than a fifth of 844 px.
   const list = (await sidebar.locator(".sidebar-scroll").boundingBox())!;
   expect(list.y).toBeLessThan(844 / 5);
-  // The filter field is folded until the toolbar's funnel opens it, and the funnel folds it again.
-  const field = sidebar.getByRole("searchbox", { name: "Seiten filtern" });
-  const funnel = sidebar.getByRole("button", { name: "Seiten filtern" });
-  await expect(field).toBeHidden();
-  await funnel.tap();
-  await expect(field).toBeFocused();
-  await funnel.tap();
-  await expect(field).toBeHidden();
+  // The pages filter is always shown; there is no funnel and no inbox button.
+  await expect(sidebar.getByRole("searchbox", { name: "Seiten filtern" })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "Seiten filtern" })).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "Posteingang öffnen" })).toHaveCount(0);
   // Page rows show no handle and "+" until held.
   const row = sidebar.locator(`.page-nav[data-page-id="${pageId}"]`);
   await row.scrollIntoViewIfNeeded();

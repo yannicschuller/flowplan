@@ -391,6 +391,8 @@ export type Bootstrap = {
   sidebarTabs?: boolean;
   // Which sidebar tabs show, in which order (#1082, modules/chat/sidebar-tabs.ts).
   sidebarTabLayout?: import("@/modules/shared/sidebar-tab-types").SidebarTabLayout;
+  // The person's sidebar: tabs, shortcuts and sections (modules/shared/sidebar-layout.ts).
+  sidebarLayout?: import("@/modules/shared/sidebar-layout").SidebarLayout;
   // "Seiten öffnen zum" (#938, modules/shared/page-mode.ts).
   pageMode?: import("./page-mode").PageMode;
   // "Ton bei neuen Benachrichtigungen" (#401, modules/shared/notification-sound.ts).

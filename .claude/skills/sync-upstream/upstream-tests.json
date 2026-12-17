@@ -4366,7 +4366,7 @@
     },
     "tests/browser/sidebar-and-records.spec.ts": {
       "upstream": "acb34be3b65a5f2f77c6fd30546212c711419b69",
-      "fork": "1338381d83c856108b94aea893623af2fbf523c4"
+      "fork": "e38d0bc6f39128fd292457e0c29bf9cf2e5702de"
     },
     "tests/browser/sidebar-branch-focus.spec.ts": {
       "upstream": "0cb4988ec753e754eee48e9e0e591726a2a1ccf2",
@@ -4390,7 +4390,7 @@
     },
     "tests/browser/sidebar-nav-toggle.spec.ts": {
       "upstream": "7c5d3a5e9ea4d0084d9c8f91e587d39ce48d922a",
-      "fork": "e3810e3ca9e5a5e27d62746c42406f2acacddb56"
+      "fork": "e138e77bf5f217c01bf24f13ee6888782f9d4ad7"
     },
     "tests/browser/sidebar-offline-restart.spec.ts": {
       "upstream": "61a33af0acbda3f1bd516826f88b3cc9e67edf75",
@@ -4402,11 +4402,11 @@
     },
     "tests/browser/sidebar-tabs-arrange.spec.ts": {
       "upstream": "e9434b407c654a89e631fc8dd4c093710af3f7a7",
-      "fork": "e2bbe8a8d716af1c118f1129998aa9abc65b0fc2"
+      "fork": "b7de186ce190b58b1f0be5e828932c6debfd6fd3"
     },
     "tests/browser/sidebar-tabs.spec.ts": {
       "upstream": "3ebe0a91abe511f8c2f0626d694b06f6750ec6bb",
-      "fork": "41b6e23c52f2b807a7e35b5b0e777ad86221ed36"
+      "fork": "18460e22545bd62c6d27cd9d63a807e16a9401ae"
     },
     "tests/browser/sidebar-tap-no-scroll.spec.ts": {
       "upstream": "32917115079d8fa4e72f3605b04e2e577b590c18",
@@ -5598,7 +5598,7 @@
     },
     "tests/db-driver.test.ts": {
       "upstream": "7485719cb16e84853eee8c13ec39a925221a4763",
-      "fork": "11c2f3b4d0d0af946809a4cc732af84de75250e7"
+      "fork": "767301c1f80ff4adde4561c480a83e00cc80f803"
     },
     "tests/db-indexes-383.test.ts": {
       "upstream": "50f8c75ef44ac390713dbfbb725819572351ba7f",

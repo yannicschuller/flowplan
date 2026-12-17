@@ -64,7 +64,7 @@ Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Sm
 
 ### Seiten filtern
 
-**Seiten filtern** über dem Seitenbaum blendet aus, was nicht passt; übergeordnete Seiten der Treffer bleiben aufgeklappt. <kbd>Esc</kbd> leert den Filter. Vorlagen, Medien, Tags, Graph, Papierkorb, Einstellungen und Hilfe liegen als Symbolleiste unten in der Seitenleiste ([nach deiner Wahl](/settings#symbole-unten-in-der-seitenleiste) {since=0.12.1}). Auf dem Telefon listet sie **Mehr** auf, der letzte Eintrag der Seitenleiste direkt unter **Bereich hinzufügen** {since=0.12.2}; **Tastenkürzel** bleibt iPad und Computer vorbehalten. Design, **Über Flowplan**, Impressum, Datenschutz und **Abmelden** stehen im Menü des Arbeitsbereichs oben.
+**Seiten filtern** über dem Seitenbaum (immer sichtbar {since=0.15.1}) blendet aus, was nicht passt; übergeordnete Seiten der Treffer bleiben aufgeklappt. <kbd>Esc</kbd> leert den Filter. Vorlagen, Medien, Tags, Graph, Papierkorb, Einstellungen und Hilfe liegen als Symbolleiste unten in der Seitenleiste ([nach deiner Wahl](/settings#symbole-unten-in-der-seitenleiste) {since=0.12.1}). Auf dem Telefon listet sie **Mehr** auf, der letzte Eintrag der Seitenleiste direkt unter **Bereich hinzufügen** {since=0.12.2}; **Tastenkürzel** bleibt iPad und Computer vorbehalten. Design, **Über Flowplan**, Impressum, Datenschutz und **Abmelden** stehen im Menü des Arbeitsbereichs oben.
 
 ## Ordnen und verschieben
 
@@ -111,12 +111,12 @@ Eigentümerinnen und Eigentümer des Arbeitsbereichs legen fest, in welcher Reih
 - **Tastatur und Smartphone**: `…` neben dem Bereich → **Nach oben** oder **Nach unten**. Ein Bildschirmleser sagt die neue Position an.
 - **Einstellungen → Bereiche** zeigt die Bereiche in derselben Reihenfolge, mit Pfeilen zum Verschieben.
 
-Andere Mitglieder sehen die neue Reihenfolge nach wenigen Sekunden, ohne neu zu laden. Wo Bereiche zur Auswahl stehen – Verschieben, Teilen, die Browser-Erweiterung, Eintrag als Seite – gilt dieselbe Reihenfolge.
+Andere sehen sie nach Sekunden; jede Bereichsliste folgt ihr.
 
 - Neue Bereiche kommen ans Ende, ein **duplizierter** Bereich direkt hinter sein Original.
 - Ein Bereich aus dem **Papierkorb** kehrt an seinen alten Platz zurück.
-- Ein **Restore-Archiv** nimmt die Reihenfolge seiner Bereiche mit; sie kommen beim Import ans Ende. Ältere Archive ohne Reihenfolge behalten ihre bisherige.
-- Bereiche, die du nicht siehst – private Bereiche anderer, verschlüsselte Bereiche ohne Schlüssel –, behalten ihren Platz. Ihre Namen erscheinen nirgends; die Sichtbarkeit ändert sich durchs Umsortieren nicht.
+- Ein **Restore-Archiv** behält seine Reihenfolge; importierte Bereiche kommen ans Ende.
+- Bereiche, die du nicht siehst, behalten ihren Platz; ihre Namen erscheinen nirgends.
 
 ### Seitenleiste ein- und ausklappen
 
@@ -124,18 +124,18 @@ Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, e
 
 Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arbeitsbereich, auf allen Geräten gleich: Seiten, Bereiche, Favoriten, Sammlungen und die Jahres- und Monatsordner von Journalen. Andere sehen deine Auswahl nicht.
 
-- **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Dieses Aufklappen gilt nur für den Besuch – nach dem Neuladen bleibt nur offen, was du selbst aufgeklappt hast (und der Weg zur gerade geöffneten Seite).
-- **Alle aufklappen / Alle zuklappen:** im Menü **…** eines Bereichs, für alle Seiten des Bereichs.
+- **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Das gilt nur für den Besuch.
+- **Alle aufklappen / Alle zuklappen:** im Menü **…** eines Bereichs.
 - Beim Filtern des Seitenbaums ist alles mit Treffern offen.
 - Gelöschte Seiten und Bereiche fallen aus der gemerkten Auswahl heraus.
 
 ### Tabs in der Seitenleiste {since=0.14.3}
 
-Mit [Chat](/chat), Kalender oder [Meetings](/scheduled-meetings) wechseln Tabs die Seitenleiste: **Seiten**, **Chat** (mit **Ungelesene zuerst**) und **Kalender** (Monat, Termine, Meetings). Punkte zeigen @-Erwähnungen und laufende/nahe Meetings. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) wählen, Handy: über die Tabs wischen.
+Oben bleiben **Suchen** und **KI fragen**, darunter die Tabs. **Start**: Zeilen wie in Notion (**Startseite**, **Meetings**, **Posteingang**, **Meine Aufgaben**, **Bibliothek**, **Neue Seite**, falls verfügbar), dann Favoriten, Sammlungen, [Chat](/chat) und die Bereiche mit Filter. **Meetings** (mit Kalender oder [Meetings](/scheduled-meetings)): Monat, Termine, nächste Meetings; ein Punkt für laufende oder nahe. Auf dem Handy sind die Zeilen Chips, ohne Startseite und Posteingang. {since=0.15.1}
 
-Rechtsklick (oder lange drücken) auf Tabs blendet sie ein und aus, auch **Aufgaben** und **Favoriten**, oder wählt **Alles untereinander anzeigen** (zurück per Rechtsklick auf Überschriften). Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet. {since=0.14.3}
+<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen. **+** nach den Tabs: **Leerer Tab** (gleich benennen), Meetings, Chat; bis zu 12. Rechtsklick (lange drücken) auf einen Tab: **Umbenennen** (leer: Standardname), **Symbol ändern**, **Tab löschen** samt Zeilen, **Alles untereinander anzeigen**. Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet, geräteübergreifend. {since=0.15.1}
 
-Auf dem Handy: **Meetings** und **Meine Aufgaben** als Chips, Filter hinter der Lupe, Griff ⠿ und **+** nach langem Drücken. {since=0.14.3}
+Zeige auf eine Zeile (Handy: lange drücken): ⠿ zieht sie, die Regler öffnen ihr Menü, × entfernt sie. Das Menü (auch Rechtsklick) hat **Anzeigen** 3, 5, 10 oder alle für Listen, **Nach oben**/**Nach unten** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) und **In Tab verschieben**. **Verknüpfung hinzufügen**: Ort oder Seite; **Abschnitt hinzufügen**: Favoriten, Sammlungen, alle Bereiche, ein Bereich oder Chat, bei Meetings unter dem Kalender. {since=0.15.1}
 
 ### Einen Zweig in der Seitenleiste fokussieren {since=0.9.8}
 
