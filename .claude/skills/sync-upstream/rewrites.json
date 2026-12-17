@@ -31485,7 +31485,7 @@
       "to": [
         "modules/documents/ui/query-block-view.tsx"
       ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components. Its checkbox labels get mb-0 against the global label rule of app/globals.css (margin-bottom 18px, a large gap between the lines on phones), the add field mt-fixed-8 instead.",
       "inlineUtilities": true
     },
     {
@@ -90502,7 +90502,7 @@
       "to": [
         "modules/settings/ui/user/sharing.tsx"
       ],
-      "note": "Settings → Sharing follow-up: a scope load starts from an empty list (useAbortableTask onStart), so a failed load never shows the earlier list of that scope; an action reloads the scope on screen, not the one it started in; and a list answer older than the one shown is dropped (tests/settings-sharing-scope.test.ts). Upstream reloads the scope the action started in and shows it under the other scope's heading."
+      "note": "Settings → Sharing follow-up: a scope load starts from an empty list (useAbortableTask onStart), so a failed load never shows the earlier list of that scope; an action reloads the scope on screen, not the one it started in; and a list answer older than the one shown is dropped (tests/settings-sharing-scope.test.ts). Upstream reloads the scope the action started in and shows it under the other scope's heading. Layout: the search, the kind pills and the scope buttons carry the utilities of the fork's converted .admin-search, .admin-user-filters and .admin-user-filter (users.tsx), which upstream's bare class names lost; app/settings-sharing.css drops the global label margin under the selects, keeps the captions small but not the selects, and gives the rights one column (160px, a free action column of 180px from 641px on; on phones the action at the right edge)."
     },
     {
       "from": "modules/chat/ui/channel-settings.tsx",
@@ -90512,7 +90512,7 @@
       "to": [
         "modules/chat/ui/channel-settings.tsx"
       ],
-      "note": "A webhook command's answer (the only copy of a new or regenerated address) is shown as soon as the command succeeds; the list reloads on its own afterwards and a failed reload is reported without hiding the address; an older list answer never replaces a newer one (tests/browser/chat-webhook-address.spec.ts). Upstream awaits the reload inside the command, so a failed reload drops the address after the old one already stopped working."
+      "note": "A webhook command's answer (the only copy of a new or regenerated address) is shown as soon as the command succeeds; the list reloads on its own afterwards and a failed reload is reported without hiding the address; an older list answer never replaces a newer one (tests/browser/chat-webhook-address.spec.ts). Upstream awaits the reload inside the command, so a failed reload drops the address after the old one already stopped working. Layout: the name field is a wide row (input and Create on one line, as the General tab's name), and a webhook's actions sit on their own line under its name at every width, indented by the icon's width (ml-7.5), so the name and its address hint are no longer squeezed beside the buttons."
     },
     {
       "from": "docs/content/docs/languages.md",
@@ -90561,6 +90561,18 @@
         "tests/browser/settings-sharing.spec.ts"
       ],
       "note": "Owner decision: the spec makes its own administrator in the test server's database (tests/browser/setup-wizards.ts adminContext, desktop or phone by project) instead of skipping without TEST_ADMIN_* secrets, so CI runs it; it visits / first to make the personal workspace, parses the bootstrap with zod, takes the page id through createdResult and uses absolute URLs (the context has no baseURL)."
+    },
+    {
+      "from": "modules/ui/ui/ui.tsx",
+      "names": [
+        "apiIfChanged"
+      ],
+      "to": [
+        "modules/ui/ui/ui.tsx",
+        "modules/app-shell/ui/shell-data/use-page-data.ts",
+        "modules/screens/ui/editor.tsx"
+      ],
+      "note": "Replaced by conditionalGet<T>(): each caller makes its own ETag cache at module scope (pageIfChanged, bootIfChanged, the editor's apiIfChanged), typed as it reads the answer, instead of one shared cache whose 304 answer was asserted to the caller's type (anti-slop/require-safety-comment-for-type-assertion). An upstream call apiIfChanged<T>(url) fails typecheck: give its caller a conditionalGet<T>() of its own."
     }
   ]
 }

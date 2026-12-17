@@ -788,27 +788,30 @@ async function stillProcessing(r: Response) {
     return false;
   }
 }
-// Answers kept for conditional requests (apiIfChanged): the last few URLs.
-const tagged = new Map<string, { tag: string; data: unknown }>();
-// A GET the app repeats (the 10 s refresh): with the ETag of the last
+// A GET the app repeats (the 10 s refresh), with the ETag of the last
 // answer; an unchanged one (304) returns the very same object, so state
-// set from it does not change and nothing renders again.
-export async function apiIfChanged<T = Record<string, JsonValue | undefined>>(url: string, headers: Record<string, string> = {}): Promise<T> {
-  const known = tagged.get(url);
-  if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
-  const r = await fetch(url, { cache: "no-store", headers: { ...headers, ...(!!known && { "If-None-Match": known.tag }) } });
-  if (r.status === 304 && known) {
-    noticeBuild(r.headers);
-    return known.data as T;
-  }
-  const data = await readAnswer<T>(r, url, undefined);
-  const tag = r.headers.get("ETag");
-  tagged.delete(url);
-  if (tag) {
-    tagged.set(url, { tag, data });
-    for (const key of tagged.keys()) if (tagged.size > 6) tagged.delete(key);
-  }
-  return data;
+// set from it does not change and nothing renders again. Each caller makes
+// its own (at module scope) for one answer type: the cache keeps the last
+// few URLs of that caller, typed as that caller reads them.
+export function conditionalGet<T>() {
+  const tagged = new Map<string, { tag: string; data: T }>();
+  return async (url: string, headers: Record<string, string> = {}): Promise<T> => {
+    const known = tagged.get(url);
+    if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
+    const r = await fetch(url, { cache: "no-store", headers: { ...headers, ...(!!known && { "If-None-Match": known.tag }) } });
+    if (r.status === 304 && known) {
+      noticeBuild(r.headers);
+      return known.data;
+    }
+    const data = await readAnswer<T>(r, url, undefined);
+    const tag = r.headers.get("ETag");
+    tagged.delete(url);
+    if (tag) {
+      tagged.set(url, { tag, data });
+      for (const key of tagged.keys()) if (tagged.size > 6) tagged.delete(key);
+    }
+    return data;
+  };
 }
 export async function api<T = Record<string, JsonValue | undefined>>(
   url: string,

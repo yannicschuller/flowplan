@@ -128,10 +128,10 @@ export default function SharingSection() {
         actions={
           admin && (
             <div className="sharing-scope" role="group" aria-label={t("Wessen Freigaben", "Whose shares")}>
-              <button type="button" className={`admin-user-filter${scope === "mine" ? " on" : ""}`} aria-pressed={scope === "mine"} onClick={() => switchScope("mine")}>
+              <button type="button" className={`admin-user-filter inline-flex flex-none items-center gap-fixed-6 p-[0_theme(--spacing-fixed-12)] whitespace-nowrap${scope === "mine" ? " on" : ""}`} aria-pressed={scope === "mine"} onClick={() => switchScope("mine")}>
                 {t("Nur meine", "Only mine")}
               </button>
-              <button type="button" className={`admin-user-filter${scope === "all" ? " on" : ""}`} aria-pressed={scope === "all"} onClick={() => switchScope("all")}>
+              <button type="button" className={`admin-user-filter inline-flex flex-none items-center gap-fixed-6 p-[0_theme(--spacing-fixed-12)] whitespace-nowrap${scope === "all" ? " on" : ""}`} aria-pressed={scope === "all"} onClick={() => switchScope("all")}>
                 {t("Alle", "Everyone's")}
               </button>
             </div>
@@ -206,15 +206,15 @@ function Toolbar(props: {
   ];
   return (
     <div className="sharing-toolbar">
-      <span className="admin-search sharing-search">
+      <span className="admin-search sharing-search inline-flex items-center gap-fixed-8 p-[0_theme(--spacing-fixed-10)] [background:var(--bg)] text-muted-foreground">
         <MagnifyingGlass size={16} aria-hidden />
         <input type="search" aria-label={t("Nach Seitentitel suchen", "Search by page title")} placeholder={t("Seite suchen …", "Search page …")} value={props.query} onChange={(e) => props.setQuery(e.target.value)} />
       </span>
-      <div className="admin-user-filters" role="group" aria-label={t("Nach Art filtern", "Filter by kind")}>
+      <div className="admin-user-filters gap-fixed-6 [overflow:auto_hidden] overscroll-x-contain scrollbar-none p-[theme(--spacing-fixed-3)_theme(--spacing-fixed-2)] m-[calc(-1*theme(--spacing-fixed-3))_calc(-1*theme(--spacing-fixed-2))]" role="group" aria-label={t("Nach Art filtern", "Filter by kind")}>
         {kinds
           .filter(([key]) => key === "all" || props.counts[key])
           .map(([key, label]) => (
-            <button key={key} type="button" className={`admin-user-filter${props.kind === key ? " on" : ""}`} aria-pressed={props.kind === key} onClick={() => props.setKind(key)}>
+            <button key={key} type="button" className={`admin-user-filter inline-flex flex-none items-center gap-fixed-6 p-[0_theme(--spacing-fixed-12)] whitespace-nowrap${props.kind === key ? " on" : ""}`} aria-pressed={props.kind === key} onClick={() => props.setKind(key)}>
               {label}
               <span>{props.counts[key]}</span>
             </button>

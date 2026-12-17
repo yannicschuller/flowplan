@@ -10,7 +10,7 @@ import { commandOverlay, type Command } from "@/modules/app-shell/optimistic-com
 import type { UndoPlan } from "@/modules/app-shell/undo";
 import { appCache } from "@/modules/shared/swr-cache";
 import type { Bootstrap } from "@/modules/shared/types";
-import { api, apiIfChanged, ApiError, isTransient, reportError, deviceOffline, OfflineNotice } from "@/modules/ui/ui/ui";
+import { api, ApiError, conditionalGet, isTransient, reportError, deviceOffline, OfflineNotice } from "@/modules/ui/ui/ui";
 import { type SinceVisit } from "@/modules/documents/ui/page-activity";
 import { keepInWindow, pageRequest, withPageRows } from "@/modules/database-model/ui/page-rows";
 import type { RowsUpdate } from "@/modules/databases/ui/row-window";
@@ -19,6 +19,10 @@ import { type PageData } from "../page-data";
 import type { Screen } from "../screen";
 import type { ShellEnvironment } from "../use-shell-environment";
 import type { WorkspaceAppProps } from "../workspace-app-props";
+// The repeated reads of the shell (304: the same object as before).
+const pageIfChanged = conditionalGet<PageData>();
+const bootIfChanged = conditionalGet<Bootstrap>();
+
 // Cell changes on their way to the server, shown in the views meanwhile.
 // One optimistic layer (see `mutate`).
 type Layer = {
@@ -147,7 +151,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
       const pid = currentId.current;
       // A database's records: only what changed since the last answer
       // (modules/database-model/ui/page-rows.ts).
-      const p = await apiIfChanged<PageData>(pageRequest(pid, dataRef.current));
+      const p = await pageIfChanged(pageRequest(pid, dataRef.current));
       if (pid === currentId.current && version === navigationVersion.current && !navigationPending.current && count >= dataShown.current) {
         dataShown.current = count;
         setData((before) => withPageRows(p, before));
@@ -157,7 +161,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
     let result: Bootstrap;
     try {
       // Unchanged (304): the same object, setBoot changes nothing.
-      result = await apiIfChanged<Bootstrap>(
+      result = await bootIfChanged(
         `/api/bootstrap?workspace=${currentWorkspace.current}`,
       );
     } catch (error) {
@@ -218,7 +222,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
       const first = dataRef.current?.page.id !== pid;
       const p = first
         ? await api<PageData>(pageRequest(pid, null), undefined, { "X-Flowplan-Visit": "1" })
-        : await apiIfChanged<PageData>(pageRequest(pid, dataRef.current));
+        : await pageIfChanged(pageRequest(pid, dataRef.current));
       if (
         pid === currentId.current &&
         version === navigationVersion.current &&

@@ -651,19 +651,19 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
       <fieldset className="query-columns flex flex-wrap gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)] m-[0] p-[0] [border:0] min-w-[0]">
         <legend className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{config.display === "table" ? t("Spalten", "Columns") : t("Angaben", "Details")}</legend>
         {QUERY_BUILTIN_COLUMNS.map((key) => (
-          <label key={key} className="checkbox-label">
+          <label key={key} className="checkbox-label mb-0">
             <input type="checkbox" checked={config.columns.includes(key)} onChange={(e) => toggleColumn(key, e.target.checked)} />
             {columnLabel(key, t)}
           </label>
         ))}
         {propColumns.map((name) => (
-          <label key={name} className="checkbox-label">
+          <label key={name} className="checkbox-label mb-0">
             <input type="checkbox" checked={config.columns.includes(`prop:${name}`)} onChange={(e) => toggleColumn(`prop:${name}`, e.target.checked)} />
             {name}
           </label>
         ))}
         <form
-          className="query-column-add flex gap-fixed-6 flex-[1_1_100%] min-w-[0]"
+          className="query-column-add flex gap-fixed-6 flex-[1_1_100%] min-w-[0] mt-fixed-8"
           onSubmit={(e) => {
             e.preventDefault();
             if (extra.trim()) toggleColumn(`prop:${extra.trim()}`, true);
