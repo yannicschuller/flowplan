@@ -24,7 +24,7 @@ The lists to choose from (databases, views, properties, calendars, forms …) co
 | Widget | What it shows | Settings |
 | --- | --- | --- |
 | **My day** (medium and large) | Today's appointments, what is due today or overdue, and today's habits – **check off** tasks and habits right there | Calendars, habit database |
-| **Tasks** | Open tasks – **check them off right in the widget**; large: about ten, grouped *Overdue*, *Today*, *Later* | My tasks, records of a database (with view) or to-dos of a page; all open, due today or overdue |
+| **Tasks** | Open tasks – **check them off right in the widget**; large: about ten, grouped *Overdue*, *Today*, *Later* | My tasks, records of a database (with view) or to-dos of a page; all open, due today (overdue ones included, at the top {since=0.15.1}) or overdue |
 | **Today** | Appointments and tasks due; small: the **next appointment** with a countdown and **Join**; unread mentions at the top | Calendars, range (today, 3 days, week), tasks due on/off |
 | **Pages** | Your favorites, **recently opened** pages and books (continue reading, with your progress), or one page / database view | Show, page, view, up to two properties |
 | **Key figure** | One number with its trend – from a **database** (count, sum, average, its last 14 days) or a tile of a [dashboard](/dashboards) | Source; database, view, value, group, or dashboard and tile |
