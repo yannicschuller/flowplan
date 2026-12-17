@@ -215,11 +215,8 @@ export type WhiteboardItem = {
   mindOrder?: number;
   mindSide?: "left" | "right";
   mindFolded?: boolean;
-  // Central topic only: the layout and the colour theme of the map.
+  // Central topic only: the layout of the map.
   mindLayout?: MindLayout;
-  mindTheme?: string;
-  // A short note on a topic.
-  mindNote?: string;
   // Never stored: marks the lines applyMindLayout() adds to the view.
   mindLine?: true;
 };

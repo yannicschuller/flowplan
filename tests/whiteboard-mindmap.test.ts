@@ -609,7 +609,7 @@ test("mindNeighbor: outwards, inwards, up and down, from the root and folded top
 });
 
 test("mindMarkdown: the whole map, folded topics included, one line per topic", () => {
-  const items = sample().map((i) => (i.id === "a" ? { ...i, mindFolded: true, text: "Line one\nline two", mindNote: "note" } : i));
+  const items = sample().map((i) => (i.id === "a" ? { ...i, mindFolded: true, text: "Line one\nline two" } : i));
   assert.equal(mindMarkdown(items, "r"), ["r", "- Line one line two", "  - a1", "  - a2", "- b", "  - b1", "- c"].join("\n"));
   assert.equal(mindMarkdown(items, "b"), "b\n- b1");
   assert.equal(mindMarkdown(items, "nope"), "");
