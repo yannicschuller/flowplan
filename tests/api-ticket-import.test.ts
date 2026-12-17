@@ -233,6 +233,8 @@ test("comment.create: imported history keeps time and author, notifies nobody, a
 
 test("schema 208: comments.import_author", async () => {
   assert.ok(SCHEMA_VERSION >= 208);
-  const columns = (await all<{ name: string }>("PRAGMA table_info(comments)")).map((c) => c.name);
+  // db.columns(): SQLite and PostgreSQL alike (no PRAGMA in tests).
+  const { db } = await import("../lib/db-driver");
+  const columns = await db.columns("comments");
   assert.ok(columns.includes("import_author"));
 });
