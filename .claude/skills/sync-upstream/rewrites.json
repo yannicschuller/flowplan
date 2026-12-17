@@ -90339,12 +90339,13 @@
     {
       "from": "app/api/chat/webhooks/[token]/handler.ts",
       "names": [
+        "(module scope)",
         "plain"
       ],
       "to": [
         "app/api/chat/webhooks/[token]/handler.ts"
       ],
-      "note": "The Retry-After header is added with ...(!!retryAfter && …) (anti-slop no-conditional-empty-object-spread)."
+      "note": "The fork serves every handler from app/api/[...path]/route.ts without framework segment options, so `export const dynamic` is dropped. The Retry-After header is added with ...(!!retryAfter && …) (anti-slop no-conditional-empty-object-spread)."
     },
     {
       "from": "components/settings/user/sharing.tsx",

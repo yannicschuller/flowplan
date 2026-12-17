@@ -12,8 +12,6 @@ import { onPublicHost, PUBLIC_HOST_HEADER, requestHost } from "@/modules/publish
 import { CUSTOM_HOST_HEADER } from "@/modules/publishing/custom-domain-routing";
 import { receiveWebhook, WEBHOOK_BODY_BYTES } from "@/modules/chat/chat-webhooks";
 
-export const dynamic = "force-dynamic";
-
 const plain = (status: number, body: string, retryAfter?: number) =>
   new Response(body, {
     status,
