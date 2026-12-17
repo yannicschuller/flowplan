@@ -669,10 +669,15 @@ export function useMindMap(api: MindMapApi) {
       }
       return true;
     }
+    // Space folds a topic with subtopics when it is let go, unless the board
+    // was panned while it was held; the board pans with Space either way
+    // (onKeyUp). A topic without subtopics leaves Space to the board.
     if (e.key === " ") {
-      e.preventDefault();
-      if (!e.repeat && tree?.children.get(id)?.length) act.fold(id);
-      return true;
+      if (!e.repeat && tree?.children.get(id)?.length) {
+        const v = ref.current.view;
+        spaceFold.current = { id, view: `${v.x},${v.y},${v.zoom}` };
+      }
+      return false;
     }
     if (!editable) return false;
     if (e.key === "Tab") {
@@ -705,6 +710,18 @@ export function useMindMap(api: MindMapApi) {
       return true;
     }
     return false;
+  }
+
+  const spaceFold = useRef<{ id: string; view: string } | null>(null);
+  function onKeyUp(e: React.KeyboardEvent) {
+    if (e.key !== " ") return;
+    const pending = spaceFold.current;
+    spaceFold.current = null;
+    if (!pending) return;
+    const v = ref.current.view;
+    // Panned while held, or the selection moved on: no fold.
+    if (`${v.x},${v.y},${v.zoom}` !== pending.view || !ref.current.selection.has(pending.id) || ref.current.selection.size !== 1) return;
+    act.fold(pending.id);
   }
 
   // ---- Keys in the text field of a topic (spec §4.2) ----
@@ -1199,6 +1216,7 @@ export function useMindMap(api: MindMapApi) {
     // no drag, no handles.
     pinned: (item: WhiteboardItem | undefined) => isMindTopic(item) && !isMindRoot(item),
     onKeyDown,
+    onKeyUp,
     onEditorKey,
     onContextMenu,
     keepsStep,

@@ -19,7 +19,7 @@ Select a sticky note, shape or text and press <kbd>Tab</kbd>: a connected branch
 | <kbd>Tab</kbd> / <kbd>Enter</kbd> | Subtopic / sibling below |
 | <kbd>⇧</kbd> <kbd>Tab</kbd> | One level up |
 | <kbd>⌥</kbd> + arrow keys | Change the level or the order |
-| <kbd>Space</kbd> | Collapse or expand |
+| <kbd>Space</kbd> | Collapse or expand when let go; held while dragging, it moves the board |
 | <kbd>F2</kbd> | Edit the text; typing replaces it |
 | <kbd>Del</kbd> | Delete the whole branch, with **Undo** |
 

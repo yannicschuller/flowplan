@@ -19,7 +19,7 @@ Einen Zettel, eine Form oder einen Text auswählen und <kbd>Tab</kbd> drücken: 
 | <kbd>Tab</kbd> / <kbd>Enter</kbd> | Unterthema / Geschwister darunter |
 | <kbd>⇧</kbd> <kbd>Tab</kbd> | Eine Ebene höher |
 | <kbd>⌥</kbd> + Pfeiltasten | Ebene wechseln, Reihenfolge ändern |
-| <kbd>Leertaste</kbd> | Ein- oder ausklappen |
+| <kbd>Leertaste</kbd> | Beim Loslassen ein- oder ausklappen; gedrückt halten und ziehen verschiebt das Board |
 | <kbd>F2</kbd> | Text bearbeiten; Tippen ersetzt ihn |
 | <kbd>Entf</kbd> | Den ganzen Ast löschen, mit **Rückgängig** |
 

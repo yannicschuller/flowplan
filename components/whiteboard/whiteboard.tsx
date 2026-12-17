@@ -4697,7 +4697,11 @@ export default function Whiteboard({
         if (!e.repeat && !target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) undo.stopCapturing();
       }}
       onKeyDown={onKeyDown}
-      onKeyUp={(e) => e.key === " " && setSpace(false)}
+      onKeyUp={(e) => {
+        if (e.key !== " ") return;
+        setSpace(false);
+        mind.onKeyUp(e);
+      }}
       onCopy={onCopy}
       onPaste={onPaste}
       onDragOver={(e) =>
