@@ -66,6 +66,8 @@ export async function readZip(
           current: string | undefined;
         const budget = options.budget ?? { left: options.foreign ? FOREIGN_LIMIT : EXPANDED_LIMIT };
         const result = new Map<string, Buffer>();
+        // Each name as written, with its size and checksum.
+        const seen = new Map<string, { raw: string; size: number; crc: number }>();
         // What went wrong, in words (modules/import-export/zip-errors.ts).
         const fail = (e: Parameters<typeof zipError>[0]) => {
           if (failed) return;
@@ -97,9 +99,16 @@ export async function readZip(
             return;
           }
           count++;
+          // A foreign export (Notion) may repeat an entry byte for byte: read once.
+          const first = seen.get(name);
+          if (options.foreign && first && first.raw === entry.fileName && first.size === entry.uncompressedSize && first.crc === entry.crc32 >>> 0 && count <= (options.maxEntries ?? 2001)) {
+            zip.readEntry();
+            return;
+          }
           if (
             count > (options.maxEntries ?? 2001) ||
             entry.isEncrypted() ||
+            seen.has(name) ||
             result.has(name) ||
             (!options.foreign &&
               !/^flowplan\.json$|^(?:files|template-files|fonts|chat-files)\/[a-f0-9-]{36}$/.test(
@@ -114,6 +123,7 @@ export async function readZip(
             );
             return;
           }
+          seen.set(name, { raw: entry.fileName, size: entry.uncompressedSize, crc: entry.crc32 >>> 0 });
           const max =
             name === "flowplan.json"
               ? MANIFEST_LIMIT

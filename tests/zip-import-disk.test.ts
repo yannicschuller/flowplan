@@ -217,6 +217,32 @@ test("a Notion export on disk whose part ZIP is larger than 100 MB and the large
   }
 });
 
+test("a name twice in a ZIP: the same content is read once, other content is refused", async () => {
+  // Notion's large exports repeat some entries (up to 53 times), byte for byte.
+  const twice = async (name: string, second: Buffer) => {
+    const zip = new ZipFile();
+    const path = join(zips, name);
+    const written = pipeline(zip.outputStream, createWriteStream(path));
+    zip.addBuffer(Buffer.from("# Seite\n"), "Seite.md");
+    zip.addBuffer(Buffer.from("a,b\n1,2\n"), "Untitled.csv");
+    zip.addBuffer(second, "Untitled.csv");
+    zip.end();
+    await written;
+    return { path, bytes: readFileSync(path) };
+  };
+  const same = await twice("same.zip", Buffer.from("a,b\n1,2\n"));
+  const fromDisk = await readZipFile(same.path, lazyOnly);
+  assert.deepEqual([...fromDisk.keys()].sort(), ["Seite.md", "Untitled.csv"]);
+  const { readZip } = await import("../modules/instance/read-zip");
+  const inMemory = await readZip(same.bytes, { foreign: true });
+  assert.equal(inMemory.get("Untitled.csv")?.toString(), "a,b\n1,2\n");
+  const other = await twice("other.zip", Buffer.from("a,b\n3,4\n"));
+  await assert.rejects(readZipFile(other.path, lazyOnly), /doppelte oder verschlüsselte/);
+  await assert.rejects(readZip(other.bytes, { foreign: true }), /doppelte oder verschlüsselte/);
+  rmSync(same.path, { force: true });
+  rmSync(other.path, { force: true });
+});
+
 test("a vault ZIP larger than 100 MB imports from disk with flat memory", async () => {
   // Everything on this thread, so the measurement sees it all.
   process.env.FLOWPLAN_WORKERS = "0";

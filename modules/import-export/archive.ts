@@ -1095,6 +1095,7 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
         count = 0,
         failed = false;
       const result = new Map<string, ZipEntryRef>();
+      const rawNames = new Map<string, string>();
       const fail = (e: Parameters<typeof zipError>[0]) => {
         if (failed) return;
         failed = true;
@@ -1115,6 +1116,11 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
         }
         if (name.endsWith("/") || /(^|\/)(__MACOSX|\.DS_Store)(\/|$)/.test(name)) return zip.readEntry();
         count++;
+        // Notion's large exports repeat some entries byte for byte, under the
+        // same name as written: read once.
+        const first = result.get(name);
+        if (first && rawNames.get(name) === entry.fileName && first.size === entry.uncompressedSize && first.crc >>> 0 === entry.crc32 >>> 0 && count <= options.maxEntries)
+          return zip.readEntry();
         if (count > options.maxEntries || entry.isEncrypted() || result.has(name))
           return fail(new HttpError(400, "ZIP enthält unbekannte, doppelte oder verschlüsselte Einträge."));
         if (entry.compressionMethod !== 0 && entry.compressionMethod !== 8) return fail(new HttpError(400, zipEntryMethod(name, entry.compressionMethod)));
@@ -1129,6 +1135,7 @@ export async function readZipFile(path: string, options: ZipFileOptions): Promis
         if (options.eager(name)) textLeft -= size;
         if (size > max || total > totalLimit || textLeft < 0 || (size > 1024 * 1024 && size > entry.compressedSize * MAX_RATIO))
           return fail(new HttpError(413, "Entpacktes Archiv überschreitet das Größenlimit."));
+        rawNames.set(name, entry.fileName);
         result.set(name, { path, name, offset: entry.relativeOffsetOfLocalHeader, compressedSize: entry.compressedSize, size, method: entry.compressionMethod, crc: entry.crc32 });
         zip.readEntry();
       });
