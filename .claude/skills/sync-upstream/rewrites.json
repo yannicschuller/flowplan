@@ -41801,7 +41801,7 @@
       "to": [
         "tests/zip-import-disk.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use return types to check [string, Buffer] values without casts. Narrow lazy ZIP entries and PDF chunks while retaining corruption errors, byte hashes and the memory ceiling."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use return types to check [string, Buffer] values without casts. Narrow lazy ZIP entries and PDF chunks while retaining corruption errors, byte hashes and the memory ceiling. Fork additions: Notion part ZIPs larger than 100 MB, an entry repeated byte for byte read once, attachments streamed from disk up to the largest upload."
     },
     {
       "from": "tests/browser/board-drop-slide.spec.ts",
