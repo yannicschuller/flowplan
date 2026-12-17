@@ -354,6 +354,8 @@ export function useFrameTabs({
     // The last navigation and where it went: a replaceState() is one too,
     // without a hashchange – its type must not stick to the next change.
     let change: { how: Change; url: string } | null = null;
+    // The last few navigations, for a hashchange that arrives after a newer one.
+    let recent: { how: Change; url: string }[] = [];
     const navigating = (e: Event) => {
       const event: Event & { navigationType?: string; destination?: { index: number; url?: string } } = e;
       const type = event.navigationType;
@@ -364,6 +366,7 @@ export function useFrameTabs({
         : type === "replace" ? "replace"
         : "unknown";
       const url = event.destination?.url || "";
+      recent = [...recent.slice(-7), { how, url }];
       // A replaceState() of the same address on the way (the page writing
       // its state) keeps what brought it there.
       if (how === "replace" && change?.url === url) return;
@@ -373,6 +376,10 @@ export function useFrameTabs({
       // Two quick keyboard steps can both happen before the first hashchange.
       // Keep the intermediate step without replacing the newer browser URL.
       if (event.newURL && event.newURL !== location.href) {
+        // A replaced step (a record stepping to the next one) left no entry
+        // in the browser's history, so the tab keeps none either: Back from
+        // the newer step must reach what came before both.
+        if (recent.findLast((entry) => entry.url === event.newURL)?.how === "replace") return;
         const earlier = stepOf(new URL(event.newURL).hash);
         const layout = ref.current;
         if (earlier && layout && owner.current === workspaceId && !ownSteps.current.some((step) => step.place === earlier)) {
