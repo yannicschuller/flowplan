@@ -39,6 +39,7 @@ In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (�
 - **Seiten** {since=0.15.0} unter **Ansicht konfigurieren**: 20 bis 200 Einträge pro Seite statt Nachladen beim Scrollen, Blättern in der Fußzeile („1–50 von 65.904“). Neue Suche, Filter und Sortierung beginnen auf Seite 1.
 - Beim Scrollen nach unten bleibt die Kopfzeile mit den Spaltennamen oben stehen – auf der ganzen Seite, in einer Datenbank in einem Dokument, in einem geöffneten Eintrag und in der geteilten Ansicht. Sie scrollt seitlich mit den Zeilen mit und verschwindet erst, wenn das Ende der Tabelle vorbei ist. {since=0.9.7}
 - **Zellen umbrechen** unter **Ansicht konfigurieren** zeigt den ganzen Inhalt jeder Zelle: Text bricht um, Mehrfachauswahlen, Relationen und Personen stehen auf mehreren Zeilen, und jede Zeile wird so hoch wie ihre höchste Zelle – höchstens zehn Zeilen je Zelle, danach folgt „…“. Die Einstellung gehört zur Ansicht und gilt für alle, auch in verknüpften Datenbanken und veröffentlichten Tabellen. Ausgeschaltet bleibt jede Zeile einzeilig. {since=0.12.3}
+- **Zeilen abwechselnd hinterlegen** {since=0.15.1} unter **Ansicht konfigurieren** hinterlegt jede zweite Zeile dezent (pro Ansicht, anfangs aus).
 
 ## Board
 

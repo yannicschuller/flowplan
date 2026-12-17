@@ -39,6 +39,7 @@ In tables, lists, feeds, boards and galleries, records can be dragged by their *
 - **Pages** {since=0.15.0} under **Configure view**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
 - When you scroll down, the header row with the column names stays at the top – on the full page, in a database inside a document, in an open record and in the split view. It scrolls sideways together with the rows and only leaves once the end of the table has passed. {since=0.9.7}
 - **Wrap cells** under **Configure view** shows the whole content of every cell: text wraps, multi-selects, relations and people run onto several lines, and each row grows to its tallest cell – at most ten lines per cell, then "…". The setting belongs to the view and applies to everyone, also in linked databases and published tables. Switched off, every row stays on one line. {since=0.12.3}
+- **Alternate row shading** {since=0.15.1} under **Configure view** gives every other row a subtle background (per view, off at first).
 
 ## Board
 

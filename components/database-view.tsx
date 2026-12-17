@@ -5764,7 +5764,7 @@ function DatabaseViewBody({
             ref={tableRef}
             role="grid"
             aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
-            className={`data-table configurable-table${wrapCells ? " wrap-cells" : ""}`}
+            className={`data-table configurable-table${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}`}
             style={{
               // The selection column is wider on touch screens
               // (--selection-column, app/mobile-ux.css); the pinned first
@@ -7119,6 +7119,15 @@ function DatabaseViewBody({
                         disabled={!viewEditable}
                         checked={!!view.wrapCells}
                         onChange={(checked) => updateView({ wrapCells: checked || undefined })}
+                      />
+                    )}
+                    {view.type === "table" && (
+                      // Zebra rows: every other row lightly shaded.
+                      <SettingsToggle
+                        label={t("Zeilen abwechselnd hinterlegen", "Alternate row shading")}
+                        disabled={!viewEditable}
+                        checked={!!view.zebra}
+                        onChange={(checked) => updateView({ zebra: checked || undefined })}
                       />
                     )}
                     {view.type === "table" && (

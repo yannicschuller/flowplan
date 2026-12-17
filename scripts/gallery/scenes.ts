@@ -3006,6 +3006,20 @@ const databaseScenes: Scene[] = [
   // Several frozen columns (#1172) and pages (#1173) of a wide table with
   // its compact footer (#1174), scrolled sideways by the Status column: it
   // has gone under the frozen ones, Amount comes right after them.
+  // Zebra rows ("Alternate row shading") and "select all" with pages: the
+  // header box takes the page, the selection bar offers every record.
+  {
+    id: "database-table-zebra-select-page",
+    group: "Databases",
+    title: "Table with zebra rows and “Select all 45”",
+    covers: ["lib/table-selection.ts"],
+    steps: async (page, ctx) => {
+      await frozenTable(page, ctx, { zebra: true });
+      await page.getByRole("checkbox", { name: "Select all visible records" }).check();
+      await page.getByRole("button", { name: "Select all 45", exact: true }).waitFor();
+      await page.mouse.move(0, 0);
+    },
+  },
   {
     id: "database-table-frozen-pages",
     group: "Databases",
@@ -4391,7 +4405,7 @@ const mobileScenes: Scene[] = [
 
 // An order overview with ticket, order number and customer frozen, in pages
 // of 20 (#1172, #1173); phones see the table, not cards.
-async function frozenTable(page: Page, ctx: SceneContext) {
+async function frozenTable(page: Page, ctx: SceneContext, view: Record<string, unknown> = {}) {
   const db = await ctx.fixture({ kind: "database", title: "Orders" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   const title = database.fields[0].id as string;
@@ -4421,6 +4435,7 @@ async function frozenTable(page: Page, ctx: SceneContext) {
         pageSize: 20,
         calculations: { amount: "sum" },
         columnWidths: { [title]: 120, order: 120, customer: 170 },
+        ...view,
       },
     ],
   });

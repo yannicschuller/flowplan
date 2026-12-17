@@ -14,6 +14,9 @@
   --secondary: #5e5a66;
   --blue: #3b3fd8;
   --blue-light: #ecebfc;
+  /* Every other table row with "Zeilen abwechselnd hinterlegen": between
+     the page and --surface (the hover), so a hovered row still shows. */
+  --row-stripe: #f9f8f3;
   --accent-strong: #2c2fb5;
   --on-accent: #ffffff;
   /* Focus of fields and the selected table cells: from the accent too, so
@@ -8803,6 +8806,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --secondary: #b3afbd;
   --blue: #959bff;
   --blue-light: #2a2a55;
+  --row-stripe: #1a1920;
   --accent-strong: #b9bcff;
   /* Hovered primary buttons: the lighter lavender of --accent-strong,
      declared again so a dark element inside a light page resolves it here. */
@@ -10639,6 +10643,14 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   width: 16px;
   height: 16px;
   cursor: pointer;
+}
+/* Zebra rows (view.zebra, "Zeilen abwechselnd hinterlegen"): every other
+   record of a tbody (a group starts anew) lightly shaded, the frozen cells
+   too (they win over .sticky-col's page background by specificity). Hover,
+   keyboard focus and the selection keep their own colours: their rules are
+   more specific, or as specific and later. */
+.configurable-table.zebra-rows :where(tbody tr[data-row-id]:nth-child(even of [data-row-id])) > td {
+  background: var(--row-stripe);
 }
 .configurable-table .row-selected td {
   background: var(--blue-light);
@@ -24393,6 +24405,7 @@ h3 .block-reactions {
     --border: #d8d8d8;
     --blue: #1f3fbf;
     --blue-light: #eef0fb;
+    --row-stripe: #f7f7f5;
     /* Inline code and highlights as on the light page (also when printed
        from the dark theme). */
     --code-inline-fg: #bd2931;

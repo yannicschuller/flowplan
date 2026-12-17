@@ -362,6 +362,9 @@ export type View = {
   sidePanel?: import("./side-panel").SidePanelPlace;
   // Table: cells wrap to show their whole content (#638); unset is one line.
   wrapCells?: boolean;
+  // Table: every other row lightly shaded ("Zeilen abwechselnd hinterlegen");
+  // unset is off.
+  zebra?: boolean;
   // Table: the frozen columns, kept at the left (#1172, lib/frozen-columns.ts);
   // unset freezes the first visible column, [] none.
   frozenFields?: string[];
