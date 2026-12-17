@@ -43,17 +43,22 @@ export default function FormulaEditor({
   const source = field.formula || "",
     id = useId();
   const input = useRef<HTMLTextAreaElement>(null);
-  const pendingSelection = useRef(false);
+  // The caret after an insertion, kept outside the cursor state: the key
+  // that inserts also fires onSelect with the old text's caret in the same
+  // batch, which would otherwise replace the new position.
+  const pendingSelection = useRef<number | null>(null);
   const [cursor, setCursor] = useState({
     start: source.length,
     end: source.length,
   });
   useLayoutSync(() => {
-    if (!pendingSelection.current) return;
-    pendingSelection.current = false;
+    const position = pendingSelection.current;
+    if (position === null) return;
+    pendingSelection.current = null;
     input.current?.focus();
-    input.current?.setSelectionRange(cursor.start, cursor.end);
-  }, [cursor]);
+    input.current?.setSelectionRange(position, position);
+    setCursor({ start: position, end: position });
+  });
   const [focused, setFocused] = useState(false),
     [hidden, setHidden] = useState(false),
     [active, setActive] = useState(0);
@@ -121,7 +126,7 @@ export default function FormulaEditor({
   const descriptionId = `${id}-description`,
     listId = `${id}-suggestions`;
   function place(value: string, position: number) {
-    pendingSelection.current = true;
+    pendingSelection.current = position;
     onChange(value);
     setCursor({ start: position, end: position });
     setHidden(true);
