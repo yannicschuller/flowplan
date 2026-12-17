@@ -1,0 +1,259 @@
+## notifications
+  modules/notifications/ui/weekly-digest-settings.tsx -> modules/ai/client.ts
+  modules/notifications/weekly-digest.ts -> modules/ai/access.ts
+  modules/notifications/weekly-digest.ts -> modules/ai/resolve.ts
+  modules/notifications/weekly-digest.ts -> modules/ai/run.ts
+  modules/notifications/weekly-digest.ts -> modules/ai/sources.ts
+  modules/notifications/notification-actions.ts -> modules/api/api.ts
+  modules/notifications/push.ts -> modules/calls/app-tokens.ts
+  modules/notifications/notification-feed.ts -> modules/chat/chat-access.ts
+  modules/notifications/notification-feed.ts -> modules/chat/chat-presence.ts
+  modules/notifications/page-reminders.ts -> modules/chat/chat-extras.ts
+  modules/notifications/push.ts -> modules/chat/chat-access.ts
+  modules/notifications/push.ts -> modules/chat/chat-calls.ts
+  modules/notifications/push.ts -> modules/chat/chat-presence.ts
+  modules/notifications/notification-events.ts -> modules/database-model/database-settings-schema.ts
+  modules/notifications/notification-targets.ts -> modules/database-model/database-settings-schema.ts
+  modules/notifications/page-reminders.ts -> modules/database-model/database-settings-schema.ts
+  modules/notifications/notification-events.ts -> modules/databases/database-settings-store.ts
+  modules/notifications/page-reminders.ts -> modules/document-model/comment-recipients.ts
+  modules/notifications/notification-actions.ts -> modules/mobile/mobile-widget-actions.ts
+  modules/notifications/push-status.ts -> modules/mobile/mobile-devices.ts
+  modules/notifications/push-test.ts -> modules/mobile/mobile-devices.ts
+  modules/notifications/push.ts -> modules/mobile/live-activity-push.ts
+  modules/notifications/push.ts -> modules/mobile/widget-push-flush.ts
+  modules/notifications/mail.ts -> modules/page-locks/page-locks.ts
+  modules/notifications/messengers.ts -> modules/page-locks/page-locks.ts
+  modules/notifications/notification-events.ts -> modules/page-locks/page-locks.ts
+  modules/notifications/notification-feed.ts -> modules/page-locks/page-locks.ts
+  modules/notifications/notification-inbox.ts -> modules/page-locks/page-locks.ts
+  modules/notifications/push.ts -> modules/page-locks/page-locks.ts
+  modules/notifications/webhook-emit.ts -> modules/page-locks/page-locks.ts
+  modules/notifications/weekly-digest.ts -> modules/page-locks/page-locks.ts
+  modules/notifications/notification-events.ts -> modules/record-access/row-access.ts
+  modules/notifications/notification-feed.ts -> modules/record-access/row-access.ts
+  modules/notifications/page-reminders.ts -> modules/record-access/require-row.ts
+  modules/notifications/webhook-emit.ts -> modules/record-access/field-access.ts
+  modules/notifications/webhook-emit.ts -> modules/record-access/row-access.ts
+  modules/notifications/page-reminders.ts -> modules/scheduling/reminders.ts
+  modules/notifications/notification-actions.ts -> modules/tasks/doc-tasks.ts
+  modules/notifications/weekly-digest.ts -> modules/tasks/doc-tasks.ts
+  modules/notifications/notification-actions.ts -> modules/workflows/actions.ts
+  modules/notifications/webhooks.ts -> modules/workflows/hooks.ts
+## files
+  modules/files/file-pages.ts -> modules/api/api.ts
+  modules/files/file-records.ts -> modules/capture/capture.ts
+  modules/files/file-access.ts -> modules/chat/chat-file-read.ts
+  modules/files/file-links.ts -> modules/chat/chat-access.ts
+  modules/files/media-library.ts -> modules/chat/chat-files.ts
+  modules/files/upload-request.ts -> modules/chat/chat-files.ts
+  modules/files/ui/media-target-dialog.tsx -> modules/database-model/move-targets.ts
+  modules/files/file-access.ts -> modules/databases/row-files.ts
+  modules/files/file-links.ts -> modules/databases/row-files.ts
+  modules/files/file-records.ts -> modules/databases/database-operations.ts
+  modules/files/file-trash.ts -> modules/databases/row-files.ts
+  modules/files/image-placeholders.ts -> modules/databases/row-files.ts
+  modules/files/media-library.ts -> modules/databases/row-files.ts
+  modules/files/ui/media-target-dialog.tsx -> modules/databases/ui/page-to-record.tsx
+  modules/files/file-duplicates.ts -> modules/document-model/document-rewrite.ts
+  modules/files/file-pages.ts -> modules/document-model/document-server.ts
+  modules/files/file-records.ts -> modules/document-model/document-server.ts
+  modules/files/file-records.ts -> modules/document-model/row-document.ts
+  modules/files/media-reuse.ts -> modules/document-model/document-rewrite.ts
+  modules/files/ui/media-target-dialog.tsx -> modules/documents/ui/move-target-picker.tsx
+  modules/files/media-library.ts -> modules/import-export/sheet-database-place.ts
+  modules/files/office-text.ts -> modules/import-export/archive.ts
+  modules/files/package-zip.ts -> modules/import-export/stored-zip.ts
+  modules/files/file-access.ts -> modules/page-locks/page-locks.ts
+  modules/files/file-duplicates.ts -> modules/page-locks/page-locks.ts
+  modules/files/file-hashes.ts -> modules/page-locks/page-locks.ts
+  modules/files/file-links.ts -> modules/page-locks/page-locks.ts
+  modules/files/file-pages.ts -> modules/page-locks/page-locks.ts
+  modules/files/file-trash.ts -> modules/page-locks/page-locks.ts
+  modules/files/image-placeholders.ts -> modules/page-locks/page-locks.ts
+  modules/files/media-library.ts -> modules/page-locks/page-locks.ts
+  modules/files/upload-request.ts -> modules/page-locks/page-locks.ts
+  modules/files/file-records.ts -> modules/record-access/field-access.ts
+  modules/files/image-library.ts -> modules/record-access/require-row.ts
+  modules/files/media-reuse.ts -> modules/record-access/require-row.ts
+  modules/files/upload-request.ts -> modules/record-access/require-row.ts
+  modules/files/file-duplicates.ts -> modules/whiteboards/whiteboard.ts
+## admin
+  modules/admin/admin-monitoring.ts -> modules/ai/ai-statistics.ts
+  modules/admin/admin-monitoring.ts -> modules/ai/providers.ts
+  modules/admin/admin-monitoring.ts -> modules/ai/resolve.ts
+  modules/admin/admin-monitoring.ts -> modules/ai/settings.ts
+  modules/admin/admin-ops.ts -> modules/ai/settings.ts
+  modules/admin/admin-summary.ts -> modules/ai/settings.ts
+  modules/admin/limits-file.ts -> modules/ai/model-policy.ts
+  modules/admin/limits-file.ts -> modules/ai/quota.ts
+  modules/admin/limits-file.ts -> modules/ai/settings.ts
+  modules/admin/metrics.ts -> modules/ai/quota-forget.ts
+  modules/admin/recommendations-data.ts -> modules/ai/ai-statistics.ts
+  modules/admin/recommendations-data.ts -> modules/ai/settings.ts
+  modules/admin/settings-file.ts -> modules/ai/model-policy.ts
+  modules/admin/settings-file.ts -> modules/ai/quota.ts
+  modules/admin/settings-file.ts -> modules/ai/settings.ts
+  modules/admin/ui/limits-notice.tsx -> modules/ai/ui/ai-quota.tsx
+  modules/admin/ui/setup-link-dialog.tsx -> modules/ai/client.ts
+  modules/admin/admin-monitoring.ts -> modules/calls/media-status.ts
+  modules/admin/comms-stats.ts -> modules/calls/extras.ts
+  modules/admin/comms-stats.ts -> modules/calls/failures.ts
+  modules/admin/comms-stats.ts -> modules/calls/media-schema.ts
+  modules/admin/comms-stats.ts -> modules/calls/media-status.ts
+  modules/admin/comms-stats.ts -> modules/calls/transcription.ts
+  modules/admin/comms-stats.ts -> modules/calls/turn.ts
+  modules/admin/recommendations-data.ts -> modules/calls/failures.ts
+  modules/admin/recommendations-data.ts -> modules/calls/turn.ts
+  modules/admin/admin-ops.ts -> modules/forms/form-protection.ts
+  modules/admin/admin-ops.ts -> modules/import-export/importers/batches.ts
+  modules/admin/admin-ops.ts -> modules/import-export/print-snapshots.ts
+  modules/admin/encryption-status.ts -> modules/import-export/git-export.ts
+  modules/admin/scheduled-backup.ts -> modules/import-export/space-git-export.ts
+  modules/admin/scheduled-markdown-export.ts -> modules/import-export/git-export.ts
+  modules/admin/scheduled-markdown-export.ts -> modules/import-export/markdown-export.ts
+  modules/admin/feedback-target.ts -> modules/page-locks/page-locks.ts
+  modules/admin/scheduled-markdown-export.ts -> modules/page-locks/page-locks.ts
+  modules/admin/admin-ops.ts -> modules/publishing/custom-domains.ts
+## auth
+  modules/auth/account-merge.ts -> modules/ai/settings.ts
+  modules/auth/ui/encrypted-editor.tsx -> modules/ai/insert.ts
+  modules/auth/ui/encrypted-editor.tsx -> modules/ai/ui/ai-context.tsx
+  modules/auth/ui/encrypted-editor.tsx -> modules/ai/ui/ai-writer.tsx
+  modules/auth/demo-content.ts -> modules/api/starter-templates.ts
+  modules/auth/account-merge.ts -> modules/chat/chat-rekey.ts
+  modules/auth/demo-content.ts -> modules/database-model/option-colors.ts
+  modules/auth/account-merge.ts -> modules/document-model/document-rewrite.ts
+  modules/auth/demo-content.ts -> modules/document-model/document-server.ts
+  modules/auth/e2ee-markdown.ts -> modules/document-model/task-status.ts
+  modules/auth/e2ee-server.ts -> modules/document-model/document-live.ts
+  modules/auth/security-admin.ts -> modules/document-model/shared-live.ts
+  modules/auth/ui/encrypted-editor.tsx -> modules/document-model/block-ids-plugin.ts
+  modules/auth/ui/encrypted-editor.tsx -> modules/document-model/block-ids.ts
+  modules/auth/ui/encrypted-editor.tsx -> modules/document-model/document-schema.ts
+  modules/auth/ui/encrypted-editor.tsx -> modules/document-model/text-marks.ts
+  modules/auth/ui/e2ee.tsx -> modules/documents/ui/page-title-field.tsx
+  modules/auth/ui/encrypted-editor.tsx -> modules/editor-kit/editor-bridge.ts
+  modules/auth/ui/encrypted-editor.tsx -> modules/editor-kit/heading-folds-plugin.ts
+  modules/auth/ui/encrypted-editor.tsx -> modules/editor-kit/remote-selection.ts
+  modules/auth/ui/encrypted-editor.tsx -> modules/editor-kit/target.ts
+  modules/auth/ui/encrypted-editor.tsx -> modules/editor-kit/ui/task-status-menu.tsx
+  modules/auth/emergency-access.ts -> modules/import-export/markdown-export.ts
+  modules/auth/demo-content.ts -> modules/journal/journal.ts
+  modules/auth/ui/sign-out.ts -> modules/offline/ui/offline.ts
+  modules/auth/emergency-access.ts -> modules/page-locks/page-locks.ts
+  modules/auth/auth.ts -> modules/publishing/public-pages.ts
+  modules/auth/demo-content.ts -> modules/tasks/doc-tasks.ts
+  modules/auth/account-deletion.ts -> modules/timetracking/time-tracking.ts
+  modules/auth/demo-content.ts -> modules/whiteboards/whiteboard.ts
+## workspaces
+  modules/workspaces/ui/space-manager.tsx -> modules/ai/ui/ai-settings.tsx
+  modules/workspaces/sample-space.ts -> modules/api/starter-templates.ts
+  modules/workspaces/page-create.ts -> modules/database-model/database-setup.ts
+  modules/workspaces/workspace-lifecycle.ts -> modules/database-model/ticket-refs.ts
+  modules/workspaces/page-purge.ts -> modules/document-model/page-presence.ts
+  modules/workspaces/page-purge.ts -> modules/document-model/shared-live.ts
+  modules/workspaces/sample-space.ts -> modules/document-model/document-server.ts
+  modules/workspaces/subspaces.ts -> modules/document-model/page-properties.ts
+  modules/workspaces/ui/space-manager.tsx -> modules/document-model/document-flush.ts
+  modules/workspaces/ui/subspace-overview.tsx -> modules/document-model/page-link-icons.ts
+  modules/workspaces/ui/subspace-overview.tsx -> modules/document-model/page-properties.ts
+  modules/workspaces/ui/subspace-overview.tsx -> modules/document-model/ui/cover-frame.tsx
+  modules/workspaces/ui/subspace-overview.tsx -> modules/document-model/ui/tag-symbol.tsx
+  modules/workspaces/starter-content.ts -> modules/documents/page-tree.ts
+  modules/workspaces/subspace-empty.ts -> modules/documents/meta-scope-server.ts
+  modules/workspaces/ui/space-manager.tsx -> modules/documents/ui/space-protection.tsx
+  modules/workspaces/ui/space-manager.tsx -> modules/import-export/ui/space-git-export.tsx
+  modules/workspaces/page-create.ts -> modules/notebooks/notebook.ts
+  modules/workspaces/share-requests.ts -> modules/page-locks/page-locks.ts
+  modules/workspaces/starter-content.ts -> modules/page-locks/protected-pages.ts
+  modules/workspaces/subspace-empty.ts -> modules/page-locks/protected-move.ts
+  modules/workspaces/subspaces.ts -> modules/page-locks/page-locks.ts
+  modules/workspaces/page-purge.ts -> modules/publishing/record-share-revoke.ts
+  modules/workspaces/ui/page-people.tsx -> modules/publishing/ui/share-hint.tsx
+  modules/workspaces/ui/share-request.tsx -> modules/publishing/ui/share-hint.tsx
+  modules/workspaces/page-create.ts -> modules/workflows/workflow-record.ts
+## platform
+  modules/platform/request-metrics.ts -> modules/admin/metrics.ts
+  modules/platform/server-metrics.ts -> modules/admin/metrics.ts
+  modules/platform/idempotency.ts -> modules/auth/session-cookie.ts
+  modules/platform/request-metrics.ts -> modules/auth/security-detect.ts
+  modules/platform/request-metrics.ts -> modules/auth/security-events.ts
+  modules/platform/safe-fetch.ts -> modules/auth/security-events.ts
+  modules/platform/server-metrics.ts -> modules/document-model/document-live.ts
+  modules/platform/server-metrics.ts -> modules/workspaces/workspace-live.ts
+## ai
+  modules/ai/database.ts -> modules/api/api.ts
+  modules/ai/flashcards.ts -> modules/api/api.ts
+  modules/ai/plan.ts -> modules/api/api.ts
+  modules/ai/whiteboard.ts -> modules/api/api.ts
+  modules/ai/ui/ai-ask.tsx -> modules/app-shell/ui/sidebar-resize.tsx
+  modules/ai/ui/ai-settings.tsx -> modules/settings/ui/admin/parts.tsx
+## i18n
+  modules/i18n/i18n-errors.ts -> modules/auth/security-kinds.ts
+  modules/i18n/i18n-server.ts -> modules/auth/auth.ts
+  modules/i18n/i18n-labels.ts -> modules/database-model/field-format.ts
+  modules/i18n/ui/i18n.tsx -> modules/document-model/save-status.ts
+  modules/i18n/user-locale.ts -> modules/platform/db.ts
+  modules/i18n/i18n-errors.ts -> modules/publishing/content-report-reasons.ts
+## ui
+  modules/ui/ui/ui.tsx -> modules/document-model/page-mode-client.ts
+  modules/ui/ui/icon-image-picker.tsx -> modules/files/image-compress.ts
+  modules/ui/ui/icon-image-picker.tsx -> modules/files/upload-progress.ts
+  modules/ui/ui/ui.tsx -> modules/files/ui/image-placeholder.ts
+  modules/ui/ui/ui.tsx -> modules/page-locks/unlock-signal.ts
+  modules/ui/ui/legal-footer-server.tsx -> modules/publishing/content-reports.ts
+## mcp
+  modules/mcp/mcp-chat.ts -> modules/api/api.ts
+  modules/mcp/mcp-properties.ts -> modules/api/api.ts
+  modules/mcp/mcp-scheduling.ts -> modules/api/api.ts
+  modules/mcp/mcp-structure.ts -> modules/api/api.ts
+  modules/mcp/mcp.ts -> modules/api/api.ts
+## calls
+  modules/calls/breakout-board.ts -> modules/api/api.ts
+  modules/calls/ui/call-panel.tsx -> modules/app-shell/ui/side-panel.tsx
+  modules/calls/ui/pre-join.tsx -> modules/app-shell/ui/side-panel.tsx
+## capture
+  modules/capture/desktop-capture.ts -> modules/api/api.ts
+  modules/capture/ui/inbox-sort.tsx -> modules/app-shell/undo.ts
+  modules/capture/ui/start-capture.tsx -> modules/app-shell/ui/workspace-app.tsx
+## databases
+  modules/databases/linked-databases.ts -> modules/api/page-data.ts
+  modules/databases/page-open.ts -> modules/api/api.ts
+  modules/databases/ui/record-transfer.tsx -> modules/app-shell/ui/open-as-menu.tsx
+## feature-modules
+  modules/feature-modules/ui/feature-assistant.tsx -> modules/ai/client.ts
+  modules/feature-modules/feature-assistant/mcp-tools.ts -> modules/api/api.ts
+  modules/feature-modules/ui/feature-cards.tsx -> modules/whiteboards/whiteboard-canvas-pref-client.ts
+## workflows
+  modules/workflows/mcp-tools.ts -> modules/api/api.ts
+  modules/workflows/nodes/records.ts -> modules/api/api.ts
+  modules/workflows/rest.ts -> modules/api/api.ts
+## home
+  modules/home/home-widgets.ts -> modules/api/api.ts
+  modules/home/my-activity.ts -> modules/api/api.ts
+## mobile
+  modules/mobile/mobile-capture.ts -> modules/api/api.ts
+  modules/mobile/mobile-widget-actions.ts -> modules/api/api.ts
+## settings
+  modules/settings/ui/shell.tsx -> modules/app-shell/ui/history-buttons.tsx
+  modules/settings/ui/user/appearance.tsx -> modules/app-shell/edge-swipe-pref.ts
+## whiteboards
+  modules/whiteboards/whiteboard-change.ts -> modules/api/api.ts
+  modules/whiteboards/whiteboard-facilitation.ts -> modules/api/api.ts
+## documents
+  modules/documents/append-html.ts -> modules/api/api.ts
+## import-export
+  modules/import-export/sheet-database.ts -> modules/api/api.ts
+## marketplace
+  modules/marketplace/marketplace-package.ts -> modules/api/api.ts
+## meetings
+  modules/meetings/meetings.ts -> modules/api/api.ts
+## onboarding
+  modules/onboarding/ui/onboarding.tsx -> modules/settings/settings-level-client.ts
+## page-locks
+  modules/page-locks/protected-pages.ts -> modules/journal/journal-extras.ts
+## pdf
+  modules/pdf/ui/pdf-panel.tsx -> modules/app-shell/ui/side-panel.tsx
+## publishing
+  modules/publishing/ui/public-record-peek.tsx -> modules/app-shell/ui/side-panel.tsx

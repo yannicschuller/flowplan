@@ -1,0 +1,121 @@
+== peer-cycle pairs (A->B, B->A) top 25
+         admin <-> auth            20 /   9  = 29
+          auth <-> notifications   17 /  10  = 27
+     databases <-> documents       11 /  15  = 26
+          auth <-> workspaces      14 /   7  = 21
+         calls <-> chat             8 /  10  = 18
+ import-export <-> whiteboards     17 /   0  = 17
+     databases <-> workflows        5 /  11  = 16
+     databases <-> import-export    1 /  15  = 16
+            ai <-> workflows        0 /  15  = 15
+         admin <-> notifications    9 /   4  = 13
+     databases <-> publishing       1 /  12  = 13
+     documents <-> import-export    2 /  11  = 13
+     documents <-> notebooks        9 /   4  = 13
+     documents <-> publishing       1 /  12  = 13
+ import-export <-> notebooks       13 /   0  = 13
+            ai <-> capture          3 /   9  = 12
+    publishing <-> whiteboards     10 /   2  = 12
+            ai <-> journal          4 /   7  = 11
+     databases <-> tasks            1 /  10  = 11
+     documents <-> search           8 /   3  = 11
+         files <-> workspaces      10 /   1  = 11
+            ai <-> documents        3 /   7  = 10
+       capture <-> databases        9 /   1  = 10
+        mobile <-> tasks           10 /   0  = 10
+          auth <-> files            2 /   7  = 9
+== upward pairs top 15
+         admin -> ai             17
+         admin -> calls          9
+          auth -> document-model 9
+         files -> page-locks     9
+    workspaces -> document-model 9
+ notifications -> page-locks     8
+         files -> databases      7
+         admin -> import-export  6
+ notifications -> chat           6
+          auth -> editor-kit     5
+         files -> document-model 5
+           mcp -> api            5
+ notifications -> mobile         5
+ notifications -> record-access  5
+ notifications -> ai             5
+            ai -> api            4
+          auth -> ai             4
+         files -> chat           4
+         files -> record-access  4
+      platform -> auth           4
+    workspaces -> page-locks     4
+         files -> import-export  3
+ notifications -> database-model 3
+            ui -> files          3
+     workflows -> api            3
+    workspaces -> publishing     3
+    workspaces -> documents      3
+         admin -> page-locks     2
+         calls -> app-shell      2
+       capture -> app-shell      2
+     databases -> api            2
+          home -> api            2
+          i18n -> auth           2
+        mobile -> api            2
+ notifications -> tasks          2
+ notifications -> workflows      2
+      platform -> admin          2
+      settings -> app-shell      2
+   whiteboards -> api            2
+    workspaces -> database-model 2
+         admin -> forms          1
+         admin -> publishing     1
+            ai -> app-shell      1
+            ai -> settings       1
+          auth -> timetracking   1
+          auth -> chat           1
+          auth -> publishing     1
+          auth -> api            1
+          auth -> database-model 1
+          auth -> journal        1
+          auth -> tasks          1
+          auth -> whiteboards    1
+          auth -> import-export  1
+          auth -> page-locks     1
+          auth -> documents      1
+          auth -> offline        1
+         calls -> api            1
+       capture -> api            1
+     databases -> app-shell      1
+     documents -> api            1
+feature-modules -> api            1
+feature-modules -> ai             1
+feature-modules -> whiteboards    1
+         files -> whiteboards    1
+         files -> api            1
+         files -> capture        1
+         files -> database-model 1
+         files -> documents      1
+          i18n -> publishing     1
+          i18n -> database-model 1
+          i18n -> document-model 1
+          i18n -> platform       1
+ import-export -> api            1
+   marketplace -> api            1
+      meetings -> api            1
+ notifications -> api            1
+ notifications -> databases      1
+ notifications -> document-model 1
+ notifications -> scheduling     1
+ notifications -> calls          1
+    onboarding -> settings       1
+    page-locks -> journal        1
+           pdf -> app-shell      1
+      platform -> document-model 1
+      platform -> workspaces     1
+    publishing -> app-shell      1
+            ui -> publishing     1
+            ui -> document-model 1
+            ui -> page-locks     1
+    workspaces -> notebooks      1
+    workspaces -> workflows      1
+    workspaces -> api            1
+    workspaces -> ai             1
+    workspaces -> import-export  1

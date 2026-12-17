@@ -84,3 +84,14 @@ Neue Einträge und Dateien eines behaltenen Bereichs lädt die geöffnete App be
 ## Die Kopie ist keine Sicherung
 
 Die Offline-Kopie hilft dir, solange der Server nicht erreichbar ist – eine Sicherung ersetzt sie nicht. Sie verschwindet beim Abmelden oder wenn sich eine andere Person anmeldet, ein neuer Server unter derselben Adresse zeigt seine Anmeldeseite statt ihrer, und Flowplan kann keine Instanz aus ihr wiederherstellen. Geht der Server verloren, bringt nur eine Sicherung an einem anderen Ort die Daten zurück: siehe [Offline-Kopien sind keine Sicherung](/storage-and-backups#offline-kopien-sind-keine-sicherung) und [Wiederherstellen](/restore).
+
+## Offline-Kopie exportieren {since=0.15.0}
+
+Ist der Server weg – abgeschaltet, gelöscht, nicht mehr erreichbar –, rettet **Einstellungen → Offline & Geräte → Offline-Kopie exportieren** das, was dieses Gerät offline hat, als ZIP. Dafür braucht es keine Verbindung; der Server wird nicht gefragt.
+
+- **Dokumente und Journale** als HTML-Dateien (`pages/`), **Datenbanken** als CSV mit den Eigenschaften und Einträgen, die du siehst (`databases/`), dazu die Dokumente der Einträge, die auf dem Gerät gespeichert sind. Links auf andere exportierte Seiten und auf Dateien zeigen in das ZIP; `index.html` zeigt den Seitenbaum.
+- **Dateien**, auf die diese Inhalte verweisen, wenn sie gespeichert sind (`files/`).
+- **Was noch nicht beim Server war** (`pending/`): wartende, fehlgeschlagene und Konflikt-Änderungen an Einträgen, offline angelegte Seiten, offline hinzugefügte Dateien und nicht gesendete Änderungen an Dokumenten und Whiteboards, roh (Yjs-Updates je Seite und Generation).
+- **Nicht enthalten:** verschlüsselte Bereiche, Seiten hinter einer PIN oder einem Schutz, Whiteboards, Notizbücher, Dashboards, Workflows und Lernkarten-Daten. `README.txt` listet sie und alles, was fehlt – die Kopie ist nur so vollständig wie das, was das Gerät gespeichert hatte.
+
+Exportieren lässt sich nur die eigene Kopie des Arbeitsbereichs, in dem du angemeldet bist. In Chrome und Edge wählst du, wo die Datei hinkommt, und sie wird direkt dorthin geschrieben; ist die Kopie größer als 4 GB, kommt der erste Teil dorthin und die übrigen werden heruntergeladen. Andere Browser laden sie herunter, in Teilen von höchstens 500 MB. Die App für iPhone, iPad und Android übergibt sie in Teilen von höchstens 100 MB an das Teilen-Menü. Jeder Teil hat seine eigene `README.txt`; eine einzelne Datei, die größer als ein Teil ist, bleibt draußen und steht dort.

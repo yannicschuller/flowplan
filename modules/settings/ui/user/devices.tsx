@@ -15,7 +15,7 @@ export default function DevicesSection() {
   return (
     <>
       <DesktopAppCard />
-      <OfflineSettings userId={boot.user.id} workspaceId={boot.workspace.id} spaces={boot.spaces} pages={boot.pages} />
+      <OfflineSettings userId={boot.user.id} workspaceId={boot.workspace.id} workspaceName={boot.workspace.name} spaces={boot.spaces} pages={boot.pages} />
     </>
   );
 }

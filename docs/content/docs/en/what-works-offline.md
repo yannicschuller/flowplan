@@ -84,3 +84,14 @@ New records and files of a kept space are loaded by the open app when it updates
 ## The copy is not a backup
 
 The offline copy serves you while the server cannot be reached – it does not replace a backup. It goes when you sign out or another person signs in, a new server at the same address shows its sign-in page instead of it, and Flowplan cannot restore an instance from it. If the server is lost, only an off-site backup brings the data back: see [Offline copies are not a backup](/storage-and-backups#offline-copies-are-not-a-backup) and [Restore](/restore).
+
+## Export the offline copy {since=0.15.0}
+
+If the server is gone – shut down, deleted, no longer reachable –, **Settings → Offline & devices → Export the offline copy** rescues what this device has offline as a ZIP. It needs no connection; the server is not asked.
+
+- **Documents and journals** as HTML files (`pages/`), **databases** as CSV with the properties and records you see (`databases/`), plus the documents of the records stored on the device. Links to other exported pages and to files point into the ZIP; `index.html` shows the page tree.
+- **Files** these contents refer to, when they are stored (`files/`).
+- **What had not reached the server** (`pending/`): waiting, failed and conflicting record changes, pages made offline, files added offline and unsent changes to documents and whiteboards, raw (Yjs updates per page and generation).
+- **Not included:** encrypted spaces, pages behind a PIN or a protection, whiteboards, notebooks, dashboards, workflows and flashcard study data. `README.txt` lists them and everything missing – the copy is only as complete as what the device had stored.
+
+Only your own copy of the workspace you are signed in to can be exported. In Chrome and Edge you choose where the file goes, and it is written straight there; a copy larger than 4 GB puts its first part there and downloads the others. Other browsers download it, in parts of at most 500 MB. The app for iPhone, iPad and Android hands it to the share menu in parts of at most 100 MB. Every part has its own `README.txt`; a single file larger than a part is left out and listed there.

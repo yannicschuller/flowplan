@@ -37,6 +37,7 @@ import {
 import { offlineMarker, offlineSupported, type OfflineMarker } from "@/modules/ui/offline-marker";
 import { disableOffline } from "@/modules/ui/offline-disable";
 import { useOfflineMarker } from "./use-offline-keep";
+import { exportOfflineCopy, pickRescueFile, rescueFileName, rescueWay, type RescueOutcome, type RescueProgress, type RescueWay } from "./offline-rescue";
 import { refreshProblem, storageText } from "./offline-messages";
 import { offlineUnsupportedReason } from "@/modules/ui/native-app";
 import { appOfflineBridge, isStorageRefusal } from "@/modules/ui/offline-store";
@@ -48,11 +49,13 @@ import type { Page, Space } from "@/modules/shared/types";
 export function OfflineSettings({
   userId,
   workspaceId,
+  workspaceName = "",
   spaces = [],
   pages = [],
 }: {
   userId: string;
   workspaceId: string;
+  workspaceName?: string;
   // For the storage per space and the kept items (#417).
   spaces?: Space[];
   pages?: Page[];
@@ -70,7 +73,12 @@ export function OfflineSettings({
     [persisted, setPersisted] = useState<OfflinePersistence>("unknown"),
     // A refresh this tab runs that the settings did not start (#644), e.g.
     // the one on opening the app.
-    [refreshing, setRefreshing] = useState(false);
+    [refreshing, setRefreshing] = useState(false),
+    // "Export the offline copy" (#795): how this device saves it (null: an
+    // app that cannot take a file), how far it is and how it ended.
+    [way, setWay] = useState<RescueWay | null>(null),
+    [exporting, setExporting] = useState<RescueProgress | null>(null),
+    [exported, setExported] = useState("");
   const waitId = useId();
   // The status line in "Offline copy" scrolled out of view (#644): a copy of
   // it stays at the top of the pane while a sync runs.
@@ -83,6 +91,7 @@ export function OfflineSettings({
       return () => {};
     }
     setInApp(!!appOfflineBridge());
+    setWay(rescueWay());
     const sync = () => setRefreshing(offlineRefreshing());
     sync();
     window.addEventListener(OFFLINE_SYNC, sync);
@@ -211,6 +220,56 @@ export function OfflineSettings({
       );
     } finally {
       setBusy(false);
+    }
+  }
+  const exportedText = (outcome: RescueOutcome) => {
+    if (outcome.status === "refused")
+      return t(
+        "Diese Offline-Kopie gehört nicht zu dir oder zu diesem Arbeitsbereich – nichts exportiert.",
+        "This offline copy does not belong to you or to this workspace – nothing exported.",
+      );
+    const many = outcome.parts > 1;
+    // A browser says nothing about finished downloads: they are requested.
+    const done =
+      outcome.status === "app-refused"
+        ? t(
+            `Die App hat keine Datei mehr angenommen: ${outcome.handed} von ${outcome.parts} Teilen übergeben. Bitte erneut exportieren.`,
+            `The app stopped taking files: ${outcome.handed} of ${outcome.parts} parts handed over. Please export again.`,
+          )
+        : outcome.status === "saved"
+          ? many
+            ? t(
+                `Teil 1 von ${outcome.parts} gespeichert, die übrigen Teile werden heruntergeladen – prüfe, ob alle angekommen sind.`,
+                `Part 1 of ${outcome.parts} saved, the other parts are being downloaded – check that all of them arrived.`,
+              )
+            : t("Offline-Kopie als ZIP gespeichert.", "Offline copy saved as a ZIP.")
+          : outcome.status === "handed"
+            ? many
+              ? t(`Offline-Kopie als ZIP in ${outcome.parts} Teilen an die App übergeben.`, `Offline copy handed to the app as a ZIP in ${outcome.parts} parts.`)
+              : t("Offline-Kopie als ZIP an die App übergeben.", "Offline copy handed to the app as a ZIP.")
+            : many
+              ? t(
+                  `Offline-Kopie als ZIP in ${outcome.parts} Teilen zum Herunterladen gegeben – prüfe, ob alle angekommen sind.`,
+                  `Offline copy sent to download as a ZIP in ${outcome.parts} parts – check that all of them arrived.`,
+                )
+              : t("Offline-Kopie als ZIP zum Herunterladen gegeben.", "Offline copy sent to download as a ZIP.");
+    return outcome.tooLarge
+      ? `${done} ${t(`${outcome.tooLarge} zu große Dateien fehlen (siehe README.txt).`, `${outcome.tooLarge} files too large are left out (see README.txt).`)}`
+      : done;
+  };
+  async function exportCopy() {
+    if (!way) return;
+    setExported("");
+    // The place first: the click's permission for the picker ends soon.
+    const handle = way === "picker" ? await pickRescueFile(rescueFileName(workspaceName, new Date().toISOString().slice(0, 10))) : undefined;
+    if (way === "picker" && !handle) return;
+    setExporting({ phase: "pages", done: 0, total: 0 });
+    try {
+      setExported(exportedText(await exportOfflineCopy({ userId, workspaceId, way, ...(handle && { handle }), lang: locale, t, onProgress: setExporting })));
+    } catch (error) {
+      setExported(isStorageRefusal(error) ? storageText(t) : friendlyError(error));
+    } finally {
+      setExporting(null);
     }
   }
   const updated = marker?.lastRefresh;
@@ -516,6 +575,30 @@ export function OfflineSettings({
                 )}
               </p>
             </div>
+            {way && (
+              <SettingRow
+                label={t("Offline-Kopie exportieren", "Export the offline copy")}
+                description={
+                  <>
+                    {t(
+                      "Speichert, was dieses Gerät offline hat, als ZIP – ohne den Server, etwa wenn er nicht mehr erreichbar ist.",
+                      "Saves what this device has offline as a ZIP – without the server, for example when it can no longer be reached.",
+                    )}
+                    <span className="block empty:hidden" role="status" data-testid="offline-export-status">
+                      {exporting
+                        ? exporting.phase === "pages"
+                          ? t(`Seiten ${exporting.done} / ${exporting.total}`, `Pages ${exporting.done} / ${exporting.total}`)
+                          : t(`Einträge im ZIP ${exporting.done} / ${exporting.total}`, `Entries in the ZIP ${exporting.done} / ${exporting.total}`)
+                        : exported}
+                    </span>
+                  </>
+                }
+              >
+                <button className="button" disabled={!!exporting} data-testid="offline-export" onClick={() => { exportCopy().catch(unsaved); }}>
+                  {t("Exportieren", "Export")}
+                </button>
+              </SettingRow>
+            )}
             <SettingRow
               label={t("Offline-Kopien entfernen", "Remove offline copies")}
               description={t(
