@@ -58,7 +58,8 @@ async function slaExample(ctx: SceneContext) {
     pageId: db,
     version: database.version,
     fields: [
-      ...database.fields,
+      // A new database already has a "status" field: replaced by the helpdesk's.
+      ...database.fields.filter((f: { id: string }) => f.id !== "status" && f.id !== "prio"),
       { id: "status", name: "Status", type: "select", options: ["New", "In progress", "Waiting for customer", "Done"], optionColors: { New: "gray", "In progress": "blue", "Waiting for customer": "yellow", Done: "green" } },
       { id: "prio", name: "Priority", type: "select", options: ["Urgent", "Normal"], optionColors: { Urgent: "red", Normal: "gray" } },
     ],
