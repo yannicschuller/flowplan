@@ -487,6 +487,7 @@ View = TypedDict("View", {
     "recordOpen": Literal["center", "side", "full"],
     "sidePanel": Literal["beside", "over"],
     "wrapCells": bool,
+    "zebra": bool,
     "frozenFields": list[str],
     "pageSize": Union[Literal[20], Literal[50], Literal[100], Literal[200]],
     "contentMark": bool,

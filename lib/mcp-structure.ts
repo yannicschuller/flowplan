@@ -64,6 +64,7 @@ const LAYOUT_SETTINGS: Record<string, readonly View["type"][]> = {
   checklist: ["checklist"],
   tree: ["table"],
   wrapCells: ["table"],
+  zebra: ["table"],
   frozenColumns: ["table"],
   pageSize: ["table"],
   contentMark: ["table"],
@@ -99,6 +100,7 @@ const group: z.ZodType<GroupIn> = z.lazy(() =>
 const settings = z.object({
   tree: z.boolean().optional().describe("table: records below their parent record (subtasks); clears the grouping"),
   wrapCells: z.boolean().optional().describe("table: cells show their whole content"),
+  zebra: z.boolean().optional().describe("table: every other row lightly shaded (default false)"),
   frozenColumns: z
     .array(property)
     .max(80)
@@ -235,6 +237,7 @@ export function viewInfo(view: View, fields: Field[]) {
   const extra = {
     ...(view.tree ? { tree: true } : {}),
     ...(view.wrapCells ? { wrapCells: true } : {}),
+    ...(view.type === "table" && view.zebra ? { zebra: true } : {}),
     ...(view.type === "table" && view.frozenFields ? { frozenColumns: view.frozenFields.filter((id) => readable.has(id)).map((id) => name(id)) } : {}),
     ...(view.type === "table" && view.pageSize ? { pageSize: view.pageSize } : {}),
     ...(view.type === "table" && view.contentMark === false ? { contentMark: false } : {}),
@@ -455,6 +458,7 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       }
     }
     if (s.wrapCells !== undefined) next.wrapCells = s.wrapCells || undefined;
+    if (s.zebra !== undefined) next.zebra = s.zebra || undefined;
     if (s.frozenColumns !== undefined)
       next.frozenFields =
         s.frozenColumns === null

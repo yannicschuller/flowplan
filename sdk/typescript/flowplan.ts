@@ -852,6 +852,7 @@ export type View = {
   recordOpen?: "center" | "side" | "full";
   sidePanel?: "beside" | "over";
   wrapCells?: boolean;
+  zebra?: boolean;
   frozenFields?: string[];
   pageSize?: 20 | 50 | 100 | 200;
   contentMark?: boolean;
@@ -4730,6 +4731,7 @@ export type CommandDatabaseUpdate = {
     recordOpen?: "center" | "side" | "full";
     sidePanel?: "beside" | "over";
     wrapCells?: boolean;
+    zebra?: boolean;
     frozenFields?: string[];
     pageSize?: 20 | 50 | 100 | 200;
     contentMark?: boolean;

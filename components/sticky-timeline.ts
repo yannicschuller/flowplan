@@ -49,3 +49,32 @@ export function writeRange(target: HTMLElement, names: readonly [string, string,
     delete target.dataset.stickyScroll;
   }
 }
+
+const SCROLLS = /^(auto|scroll|overlay)$/;
+
+/**
+ * The element a table's header and footer animate on: the scroller that
+ * really scrolls them (`overflowing`, null for the window); while nothing
+ * scrolls yet – a short table, a page of 20, a large database's pane before
+ * its records arrived (#383) – the nearest pane that can scroll, unless the
+ * page itself does. The timeline was named on the root then and moved to the
+ * pane once the table grew (pages switched to "load while scrolling"); an
+ * animation that keeps the root's timeline, which never moves, leaves the
+ * footer and the sideways scrollbar to scroll away with the rows. Settled on
+ * the pane from the start, the timeline does not move; where it still does,
+ * the hooks restart their animations (follow()).
+ */
+export function timelineElement(from: HTMLElement, overflowing: HTMLElement | null): HTMLElement {
+  if (overflowing) return overflowing;
+  const root = document.scrollingElement || document.documentElement;
+  if (root.scrollHeight > root.clientHeight + 1) return document.documentElement;
+  for (let el = from.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    if (SCROLLS.test(getComputedStyle(el).overflowY)) return el;
+  }
+  return document.documentElement;
+}
+
+/** The scroll offset of a timeline element (the root: the page's). */
+export function timelineScrollTop(timeline: HTMLElement): number {
+  return timeline === document.documentElement ? (document.scrollingElement || document.documentElement).scrollTop : timeline.scrollTop;
+}
