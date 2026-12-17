@@ -204,20 +204,36 @@ export function useMindMap(api: MindMapApi) {
   ref.current = api;
   const hasTopics = useMemo(() => stored.some(isMindTopic), [stored]);
   const trees = useMemo(() => (hasTopics ? mindTrees(stored) : new Map<string, MindTree>()), [stored, hasTopics]);
-  const treeOf = useCallback(
-    (id: string) => {
-      for (const tree of trees.values()) if (tree.depth.has(id)) return tree;
-      return undefined;
-    },
-    [trees],
-  );
+  // Read on every render (controls, tree roles): worked out once per change
+  // of the maps, not per topic and not on pan or zoom.
+  const index = useMemo(() => {
+    const treeById = new Map<string, MindTree>();
+    // Place among its siblings (1-based) and number of siblings.
+    const place = new Map<string, [number, number]>();
+    // How many topics are below a topic (what folding it hides).
+    const below = new Map<string, number>();
+    for (const tree of trees.values()) {
+      for (const id of tree.order) treeById.set(id, tree);
+      place.set(tree.rootId, [1, 1]);
+      for (const list of tree.children.values()) list.forEach((k, i) => place.set(k, [i + 1, list.length]));
+      // Children come after their parent in tree.order: sum from the end.
+      for (let i = tree.order.length - 1; i >= 0; i--) {
+        const id = tree.order[i];
+        let n = 0;
+        for (const k of tree.children.get(id) ?? []) n += 1 + (below.get(k) ?? 0);
+        below.set(id, n);
+      }
+    }
+    return { treeById, place, below };
+  }, [trees]);
+  const treeOf = useCallback((id: string) => index.treeById.get(id), [index]);
   // Where "outwards" points for a topic (mindOutwardKey, from this render's trees).
   const outwardOf = (id: string): MindKey => {
     const tree = treeOf(id);
     if (tree?.layout === "down") return "ArrowDown";
     return tree?.side.get(id) === "left" ? "ArrowLeft" : "ArrowRight";
   };
-  const storedById = useMemo(() => new Map(stored.map((i) => [i.id, i])), [stored]);
+  const storedById = useMemo(() => (hasTopics ? new Map(stored.map((i) => [i.id, i])) : new Map<string, WhiteboardItem>()), [stored, hasTopics]);
   const single = selection.size === 1 ? [...selection][0] : null;
   const topic = single && isMindTopic(byId.get(single)) ? single : null;
 
@@ -799,8 +815,12 @@ export function useMindMap(api: MindMapApi) {
 
   // ---- Controls on the topics (spec §4.4, §4.6) ----
   const shownTopics = useMemo(() => (hasTopics ? items.filter(isMindTopic) : []), [items, hasTopics]);
-  const world: ReactNode =
-    shownTopics.length && view.zoom >= 0.3 ? (
+  // In board units: the same while the board pans; worked out again when the
+  // zoom, the maps, the folding or the selected topic change.
+  const zoom = view.zoom;
+  const world: ReactNode = useMemo(
+    () =>
+    shownTopics.length && zoom >= 0.3 ? (
       <g className="wb-mind-controls" data-ui>
         {shownTopics.map((item) => {
           const tree = treeOf(item.id);
@@ -808,8 +828,8 @@ export function useMindMap(api: MindMapApi) {
           const kids = tree.children.get(item.id)?.length ?? 0;
           const root = isMindRoot(item);
           const folded = mindFolded(item, mv.own);
-          const s = CONTROL / view.zoom,
-            gap = 4 / view.zoom;
+          const s = CONTROL / zoom,
+            gap = 4 / zoom;
           const down = tree.layout === "down";
           const left = !root && tree.side.get(item.id) === "left";
           const cy = item.y + item.h / 2;
@@ -824,12 +844,12 @@ export function useMindMap(api: MindMapApi) {
           const chosen = topic === item.id && !editing && editable && !item.locked && !api.phone;
           const out: ReactNode[] = [];
           if (foldShown) {
-            const n = folded ? mindBranchIds(tree, item.id).length - 1 : 0;
+            const n = folded ? (index.below.get(item.id) ?? 0) : 0;
             const label = folded ? t(`Ausklappen: ${plural(t, n)}`, `Expand: ${plural(t, n)}`) : t("Einklappen", "Collapse");
             const p = outAt(0);
             const w = folded && n > 9 ? s * (n > 99 ? 1.7 : 1.35) : s;
             out.push(
-              <Control key="fold" x={left && !down ? p.x - (w - s) : p.x} y={p.y} w={w} h={s} label={label} className={`wb-mind-fold${folded ? " folded" : ""}`} stroke={item.stroke} expanded={!folded} touch={api.phone ? Math.min(TOUCH / view.zoom, item.h + MIND_GAP.sibling) : undefined} onRun={() => act.fold(item.id)}>
+              <Control key="fold" x={left && !down ? p.x - (w - s) : p.x} y={p.y} w={w} h={s} label={label} className={`wb-mind-fold${folded ? " folded" : ""}`} stroke={item.stroke} expanded={!folded} touch={api.phone ? Math.min(TOUCH / zoom, item.h + MIND_GAP.sibling) : undefined} onRun={() => act.fold(item.id)}>
                 {folded ? String(n) : "−"}
               </Control>,
             );
@@ -853,7 +873,12 @@ export function useMindMap(api: MindMapApi) {
           return out.length ? <g key={item.id}>{out}</g> : null;
         })}
       </g>
-    ) : null;
+    ) : null,
+    // act and the labels read the latest board through ref; hints.suffix
+    // only depends on hints.visible and hints.mac.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shownTopics, zoom, index, mv.own, topic, editing, editable, api.phone, t, hints.visible, hints.mac],
+  );
 
   // ---- Accessibility of the topics (spec §8) ----
   // Each map is a tree that owns its topics (aria-owns in the chrome below);
@@ -867,12 +892,12 @@ export function useMindMap(api: MindMapApi) {
     if (!isMindTopic(item)) return {};
     const tree = treeOf(item.id);
     const kids = tree?.children.get(item.id)?.length ?? 0;
-    const siblings = tree?.children.get(tree.parent.get(item.id) ?? "") ?? [item.id];
+    const [pos, size] = index.place.get(item.id) ?? [1, 1];
     return {
       id: topicDomId(item.id),
       role: "treeitem",
-      "aria-posinset": siblings.indexOf(item.id) + 1,
-      "aria-setsize": siblings.length,
+      "aria-posinset": pos,
+      "aria-setsize": size,
       "aria-level": (tree?.depth.get(item.id) ?? 0) + 1,
       "aria-expanded": kids ? !mindFolded(item, mv.own) : undefined,
       "aria-selected": selection.has(item.id),
