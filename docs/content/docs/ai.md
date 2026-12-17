@@ -14,7 +14,7 @@ Optionale KI für Texte, Zusammenfassungen, Fragen an den Arbeitsbereich und Dat
 ## Grundsätze
 
 - **Aus, bis jemand sie einschaltet** – auf der Instanz und für jede Person. Einzige Ausnahme ist die [KI auf dem Gerät (Apple)](#ki-auf-dem-geraet-apple): Sie ist erlaubt, weil nichts das Gerät verlässt, und lässt sich ebenso abschalten.
-- **Jede Funktion einzeln:** Schreibassistent, {since=0.13.0} [Titelvorschläge](/ai-writing#titel-vorschlagen), Zusammenfassungen, Fragen an den Arbeitsbereich, KI in Datenbanken, KI-Aktionen, KI auf Whiteboards und {since=0.10.0} Lernkarten erstellen lassen sich von der Administration und von jeder Person getrennt erlauben oder ausschalten.
+- **Jede Funktion einzeln:** Schreibassistent, {since=0.13.0} [Titelvorschläge](/ai-writing#titel-vorschlagen), Zusammenfassungen, Fragen an den Arbeitsbereich, KI in Datenbanken, KI-Aktionen, KI auf Whiteboards, {since=0.10.0} Lernkarten erstellen und {since=0.15.1} [KI-Dashboards](/dashboards#mit-ki-erstellen) lassen sich von der Administration und von jeder Person getrennt erlauben oder ausschalten.
 - **Nur mit deinen Rechten:** Die KI liest nie mehr, als du selbst sehen darfst – und nur, was du ihr erlaubst ([Worauf die KI zugreifen darf](#worauf-die-ki-zugreifen-darf)).
 - **Du siehst, wohin deine Texte gehen:** Jede KI-Funktion nennt den Anbieter und ob die Daten den Server verlassen.
 - **Schlüssel bleiben geheim:** API-Schlüssel werden verschlüsselt gespeichert und nie wieder angezeigt ([Sicherheit der Schlüssel](#sicherheit-der-schluessel)).
