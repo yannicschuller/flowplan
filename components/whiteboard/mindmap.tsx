@@ -17,11 +17,13 @@ import type * as Y from "yjs";
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
+  ArrowElbowDownRight,
   CaretDown,
   CaretUp,
   CornersIn,
   Keyboard,
   PaintBrush,
+  RowsPlusBottom,
   PencilSimple,
   Plus,
   TextIndent,
@@ -48,10 +50,8 @@ import {
   mindBranchIds,
   mindDemote,
   mindFolded,
-  mindHiddenCount,
   mindMove,
   mindNeighbor,
-  mindOutwardKey,
   mindPromote,
   mindRemoveBranch,
   mindRemoveOnly,
@@ -78,6 +78,8 @@ const CONTROL = 24;
 const TOUCH = 44;
 // What the phone bar and the tool dock below it cover at the bottom.
 const DOCK_HEIGHT = 176;
+// The same on a phone held sideways (one row of icons).
+const DOCK_HEIGHT_LOW = 124;
 const OPPOSITE: Record<MindKey, MindKey> = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft", ArrowUp: "ArrowDown", ArrowDown: "ArrowUp" };
 const ARROWS = new Set<string>(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 
@@ -210,6 +212,12 @@ export function useMindMap(api: MindMapApi) {
     },
     [trees],
   );
+  // Where "outwards" points for a topic (mindOutwardKey, from this render's trees).
+  const outwardOf = (id: string): MindKey => {
+    const tree = treeOf(id);
+    if (tree?.layout === "down") return "ArrowDown";
+    return tree?.side.get(id) === "left" ? "ArrowLeft" : "ArrowRight";
+  };
   const storedById = useMemo(() => new Map(stored.map((i) => [i.id, i])), [stored]);
   const single = selection.size === 1 ? [...selection][0] : null;
   const topic = single && isMindTopic(byId.get(single)) ? single : null;
@@ -269,7 +277,7 @@ export function useMindMap(api: MindMapApi) {
     pendingShow.current = null;
     const m = 60,
       w = el.clientWidth - (helpShown ? HELP_WIDTH : 0),
-      h = el.clientHeight - (api.phone && editable ? DOCK_HEIGHT : 0);
+      h = el.clientHeight - (api.phone && editable ? (el.clientHeight < 500 ? DOCK_HEIGHT_LOW : DOCK_HEIGHT) : 0);
     const sx = (item.x - view.x) * view.zoom,
       sy = (item.y - view.y) * view.zoom,
       sw = item.w * view.zoom,
@@ -282,6 +290,34 @@ export function useMindMap(api: MindMapApi) {
     else if (sy + sh > h - m) dy = Math.min(sy - m, sy + sh - (h - m));
     if (dx || dy) api.setView((v) => ({ ...v, x: v.x + dx / v.zoom, y: v.y + dy / v.zoom }));
   });
+
+  // ---- Opening a board whose maps are all out of view (a phone, a new
+  // window size): the view moves to the nearest map, once per board. ----
+  const framed = useRef(false);
+  useEffect(() => {
+    if (framed.current || !hasTopics) return;
+    // Checked once the board has placed its own view (a saved one, the content).
+    const timer = setTimeout(() => {
+      const { container, view, items, fitToContent } = ref.current;
+      const el = container.current;
+      if (!el?.clientWidth) return;
+      framed.current = true;
+      const topics = items.filter(isMindTopic);
+      const seen = topics.some(
+        (i) =>
+          (i.x + i.w - view.x) * view.zoom > 0 &&
+          (i.x - view.x) * view.zoom < el.clientWidth &&
+          (i.y + i.h - view.y) * view.zoom > 0 &&
+          (i.y - view.y) * view.zoom < el.clientHeight,
+      );
+      const roots = topics.filter(isMindRoot);
+      if (seen || !roots.length) return;
+      const c = { x: view.x + el.clientWidth / 2 / view.zoom, y: view.y + el.clientHeight / 2 / view.zoom };
+      const near = roots.reduce((a, b) => (Math.hypot(b.x - c.x, b.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y) ? b : a));
+      fitToContent(topics.filter((i) => i.mindMap === near.mindMap));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [hasTopics]);
 
   // ---- A selection hidden by folding: the nearest shown ancestor (§4.4) ----
   useEffect(() => {
@@ -591,7 +627,7 @@ export function useMindMap(api: MindMapApi) {
       if (e.altKey) {
         // Alt+← is "back" in the browser: always taken here (§4.1).
         if (!editable || item.locked || !tree || isMindRoot(item)) return true;
-        const out = mindOutwardKey(storedNow(), id);
+        const out = outwardOf(id);
         const orderKeys: MindKey[] = tree.layout === "down" ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
         if (key === orderKeys[0]) act.move(id, -1);
         else if (key === orderKeys[1]) act.move(id, 1);
@@ -601,12 +637,12 @@ export function useMindMap(api: MindMapApi) {
       }
       if (e.shiftKey) return true;
       // Outwards on a folded topic unfolds it.
-      const out = isMindRoot(item) ? null : mindOutwardKey(storedNow(), id);
+      const out = isMindRoot(item) ? null : outwardOf(id);
       if (key === out && mindFolded(item, mv.own) && tree?.children.get(id)?.length) {
         act.fold(id);
         return true;
       }
-      const next = mindNeighbor(storedNow(), id, key, mv.own);
+      const next = mindNeighbor(stored, id, key, mv.own);
       if (next) {
         // Read out as the board's active tree item (boardProps).
         select(next);
@@ -733,22 +769,22 @@ export function useMindMap(api: MindMapApi) {
     }
     openMenu({ anchor: new DOMRect(e.clientX, e.clientY, 0, 0), root: nearestRoot(toWorld(e.clientX, e.clientY)) });
   }
-  const keysOf = (id: string, all: WhiteboardItem[]) => {
+  const keysOf = (id: string) => {
     const tree = treeOf(id);
     if (!tree || isMindRoot(storedById.get(id))) return { out: "ArrowRight", up: "ArrowUp", down: "ArrowDown" };
     const down = tree.layout === "down";
-    return { out: mindOutwardKey(all, id), up: down ? "ArrowLeft" : "ArrowUp", down: down ? "ArrowRight" : "ArrowDown" };
+    return { out: outwardOf(id), up: down ? "ArrowLeft" : "ArrowUp", down: down ? "ArrowRight" : "ArrowDown" };
   };
   const menuItems = (m: Menu): BlockMenuItem[] => {
     const { undo } = ref.current;
-    const all = storedNow();
+    const all = stored;
     if (m.topic) {
       const id = m.topic;
       const item = all.find((i) => i.id === id);
       if (!item) return [];
       const root = isMindRoot(item);
       const off = !editable || !!item.locked;
-      const keys = keysOf(id, all);
+      const keys = keysOf(id);
       const kids = treeOf(id)?.children.get(id)?.length ?? 0;
       const folded = mindFolded(item, mv.own);
       return [
@@ -810,6 +846,13 @@ export function useMindMap(api: MindMapApi) {
     ];
   };
 
+  // Worked out once per change of the map, not on every pan or zoom.
+  const menuList = useMemo(
+    () => (menu ? menuItems(menu) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [menu, stored, mv.own, editable, helpOpen, helpAvailable, ref.current.undo.undoStack.length, ref.current.undo.redoStack.length],
+  );
+
   // ---- Controls on the topics (spec §4.4, §4.6) ----
   const shownTopics = useMemo(() => (hasTopics ? items.filter(isMindTopic) : []), [items, hasTopics]);
   const world: ReactNode =
@@ -837,7 +880,7 @@ export function useMindMap(api: MindMapApi) {
           const chosen = topic === item.id && !editing && editable && !item.locked && !api.phone;
           const out: ReactNode[] = [];
           if (foldShown) {
-            const n = folded ? mindHiddenCount(stored, item.id, mv.own) : 0;
+            const n = folded ? mindBranchIds(tree, item.id).length - 1 : 0;
             const label = folded ? t(`Ausklappen: ${plural(t, n)}`, `Expand: ${plural(t, n)}`) : t("Einklappen", "Collapse");
             const p = outAt(0);
             const w = folded && n > 9 ? s * (n > 99 ? 1.7 : 1.35) : s;
@@ -1020,8 +1063,8 @@ export function useMindMap(api: MindMapApi) {
     const off = !!dockItem.locked;
     const folded = mindFolded(dockItem, mv.own);
     const actions: { key: string; icon: ReactNode; label: string; disabled?: boolean; danger?: boolean; pressed?: boolean; run: () => void }[] = [
-      { key: "child", icon: <Plus size={20} />, label: t("Unterthema", "Subtopic"), disabled: off, run: () => act.child(id) },
-      { key: "sibling", icon: <Plus size={20} />, label: root ? t("Hauptast", "Main branch") : t("Thema darunter", "Topic below"), run: () => act.sibling(id) },
+      { key: "child", icon: <ArrowElbowDownRight size={20} />, label: t("Unterthema", "Subtopic"), disabled: off, run: () => act.child(id) },
+      { key: "sibling", icon: <RowsPlusBottom size={20} />, label: root ? t("Hauptast", "Main branch") : t("Thema darunter", "Topic below"), run: () => act.sibling(id) },
       { key: "promote", icon: <TextOutdent size={20} />, label: t("Ebene höher", "Level up"), disabled: !mindPromote(stored, id), run: () => act.promote(id) },
       { key: "demote", icon: <TextIndent size={20} />, label: t("Ebene tiefer", "Level down"), disabled: !mindDemote(stored, id), run: () => act.demote(id) },
       { key: "edit", icon: <PencilSimple size={20} />, label: t("Bearbeiten", "Edit"), disabled: off, run: () => act.edit(id) },
@@ -1038,7 +1081,7 @@ export function useMindMap(api: MindMapApi) {
     return (
       <div className="wb-mind-dock" role="toolbar" aria-label={t("Thema", "Topic")} onPointerDown={(e) => e.stopPropagation()}>
         {actions.map((a) => (
-          <button key={a.key} className={a.danger ? "danger" : a.pressed ? "active" : undefined} aria-pressed={a.pressed} disabled={a.disabled} onClick={a.run}>
+          <button key={a.key} className={a.danger ? "danger" : a.pressed ? "active" : undefined} title={a.label} aria-pressed={a.pressed} disabled={a.disabled} onClick={a.run}>
             {a.icon}
             <span>{a.label}</span>
           </button>
@@ -1048,15 +1091,25 @@ export function useMindMap(api: MindMapApi) {
   })();
   // A tapped topic the bar would cover moves above it.
   const dockId = dockItem?.id;
+  const [, relaid] = useState(0);
   useEffect(() => {
-    if (dockId) showTopic(dockId);
+    if (!dockId) return;
+    showTopic(dockId);
+    // Turning the phone: the topic comes out from under the bar again.
+    const again = () => {
+      showTopic(dockId);
+      relaid((n) => n + 1);
+    };
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
   }, [dockId]);
 
   // ---- Chrome: hint, help, menu, announcements ----
   const hintTree = topic ? treeOf(topic) : undefined;
   const hint = editable && hints.visible && !!hintTree && hintTree.order.length < 4;
   const k = (combo: string) => formatCombo(combo, hints.mac);
-  const rows: [string, string][] = [
+  // [what to press, what it does, a key (not words like "Arrow keys")]
+  const rows: [string, string, boolean?][] = [
     [k("Tab"), t("Unterthema", "Subtopic")],
     [k("Enter"), t("Bestätigen; noch einmal: Thema darunter", "Confirm; again: topic below")],
     [k("Shift+Enter"), t("Zeilenumbruch", "New line")],
@@ -1066,11 +1119,11 @@ export function useMindMap(api: MindMapApi) {
     [k("Space"), t("Ein- oder ausklappen", "Collapse or expand")],
     [k("F2"), t("Bearbeiten, Text behalten", "Edit, keeping the text")],
     [k("Delete"), t("Ast löschen", "Delete the branch")],
-    [t("Pfeiltasten", "Arrow keys"), t("Zu einem anderen Thema", "Go to another topic")],
-    [t("Tippen", "Typing"), t("Ersetzt den Text", "Replaces the text")],
+    [t("Pfeiltasten", "Arrow keys"), t("Zu einem anderen Thema", "Go to another topic"), false],
+    [t("Tippen", "Typing"), t("Ersetzt den Text", "Replaces the text"), false],
     [k("Escape"), t("Eingabe verwerfen", "Discard the typing")],
     [k("Mod+Z"), t("Rückgängig", "Undo")],
-    [t("Rechtsklick", "Right click"), t("Menü mit allen Aktionen", "Menu with every action")],
+    [t("Rechtsklick", "Right click"), t("Menü mit allen Aktionen", "Menu with every action"), false],
     [k("Mod+/"), t("Diese Hilfe ein- oder ausblenden (Thema ausgewählt)", "Show or hide this help (topic selected)")],
   ];
   const chrome = (
@@ -1128,11 +1181,9 @@ export function useMindMap(api: MindMapApi) {
             </button>
           </header>
           <dl className="wb-mind-keys">
-            {rows.map(([key, what]) => (
+            {rows.map(([key, what, isKey = true]) => (
               <div key={key + what}>
-                <dt>
-                  <kbd>{key}</kbd>
-                </dt>
+                <dt>{isKey ? <kbd>{key}</kbd> : key}</dt>
                 <dd>{what}</dd>
               </div>
             ))}
@@ -1144,7 +1195,7 @@ export function useMindMap(api: MindMapApi) {
           <BlockMenu
             anchor={menu.anchor}
             label={menu.topic ? t("Thema", "Topic") : t("Mindmap", "Mind map")}
-            views={{ main: { title: menu.topic ? t("Thema", "Topic") : t("Mindmap", "Mind map"), items: menuItems(menu) } }}
+            views={{ main: { title: menu.topic ? t("Thema", "Topic") : t("Mindmap", "Mind map"), items: menuList } }}
             onClose={(reason) => {
               setMenu(null);
               if (reason !== "away") requestAnimationFrame(() => ref.current.container.current?.focus({ preventScroll: true }));
