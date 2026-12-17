@@ -14,11 +14,13 @@
 // readable records with pages below them stay the same, as positions into
 // the workspace's shared stored pages (about nine bytes per page); record
 // titles and the visible spaces are read per request.
+import { createHash } from "node:crypto";
 import { z } from "zod";
-import { eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, or } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { favoritesTable } from "@/modules/platform/db-schema/favorites";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
+import { pageVisitsTable } from "@/modules/platform/db-schema/page-visits";
 import { HttpError } from "@/modules/platform/http-error";
 import { VersionedCache } from "@/modules/platform/cache-versions";
 import { contentLocale } from "@/modules/platform/content-locale";
@@ -27,7 +29,6 @@ import { isGuest, memberRole, requireMember } from "@/modules/workspaces/permiss
 import { sidebarPages } from "@/modules/workspaces/bootstrap-pages";
 import { visibleSpaces } from "@/modules/workspaces/space-order";
 import { recordParents, type RecordParent } from "@/modules/databases/record-pages";
-import { recentVisits } from "@/modules/document-model/page-activity";
 import { pageTreeIndex } from "@/modules/shared/page-tree-index";
 import type { Identity, Page } from "@/modules/shared/types";
 
@@ -61,7 +62,7 @@ export const navigationParams = z.object({
   cursor: z.string().max(2000).optional(),
   limit: limitParam,
 });
-export const navigationSectionParams = z.object({ workspace: z.uuid(), name: z.enum(["recents", "favorites"]), limit: limitParam });
+export const navigationSectionParams = z.object({ workspace: z.uuid(), name: z.enum(["recents", "favorites"]), cursor: z.string().max(2000).optional(), limit: limitParam });
 
 const NOT_FOUND = "Nicht gefunden.";
 const notFound = () => new HttpError(404, NOT_FOUND);
@@ -239,15 +240,48 @@ async function levelItems(who: Person, parent: string): Promise<NavigationItem[]
   return [...(page.kind === "database" ? recordRefs(who, page.id) : []), ...refs(tree.children.subarray(tree.start[i], tree.start[i + 1]))];
 }
 
-const cursorSchema = z.object({ v: z.literal(1), w: z.string(), parent: z.string(), sort: z.enum(["tree", "title", "updated"]), after: z.string(), at: z.number().int().min(0) });
-type Cursor = z.infer<typeof cursorSchema>;
-const encodeCursor = (cursor: Cursor) => Buffer.from(JSON.stringify(cursor)).toString("base64url");
-function decodeCursor(text: string) {
+// A cursor of a list names how many entries were shown and a hash of their
+// keys in order: while those stay as they were, the next page goes on
+// exactly after them; once one of them moved, went or another came in
+// between (a rename across them, a move, the trash, access taken away), the
+// cursor is stale (409, code stale_cursor) and the list starts again from
+// the first page – no entry is skipped or repeated without notice.
+const listCursor = z.object({ v: z.literal(2), w: z.string(), of: z.string(), sort: z.enum(["tree", "title", "updated"]), at: z.number().int().min(0), h: z.string() });
+type ListCursor = z.infer<typeof listCursor>;
+// Recent pages go on after the last visit shown (newest first).
+const recentsCursor = z.object({ v: z.literal(2), w: z.string(), of: z.literal("recents"), seen: z.number(), page: z.string() });
+const encodeCursor = (cursor: ListCursor | z.infer<typeof recentsCursor>) => Buffer.from(JSON.stringify(cursor)).toString("base64url");
+function decodeCursor<T>(text: string, schema: z.ZodType<T>) {
   try {
-    return cursorSchema.parse(JSON.parse(Buffer.from(text, "base64url").toString("utf8")));
+    return schema.parse(JSON.parse(Buffer.from(text, "base64url").toString("utf8")));
   } catch {
     throw new HttpError(400, "Ungültiger Cursor.");
   }
+}
+export const STALE_CURSOR = "stale_cursor";
+// The entries before the cursor changed: load the list from its first page.
+export class StaleCursor extends HttpError {
+  extra = { code: STALE_CURSOR } as const;
+  constructor() {
+    super(409, "Die Liste hat sich geändert. Bitte von vorn laden.");
+  }
+}
+const keysHash = (items: readonly { key: string }[]) =>
+  createHash("sha256")
+    .update(items.map((item) => item.key).join("\n"))
+    .digest("base64url")
+    .slice(0, 22);
+function listPage<T extends { key: string }>(list: readonly T[], cursorText: string | null | undefined, limit: number, of: Omit<ListCursor, "v" | "at" | "h">) {
+  let from = 0;
+  if (cursorText) {
+    const cursor = decodeCursor(cursorText, listCursor);
+    if (cursor.w !== of.w || cursor.of !== of.of || cursor.sort !== of.sort) throw new HttpError(400, "Ungültiger Cursor.");
+    if (cursor.at > list.length || keysHash(list.slice(0, cursor.at)) !== cursor.h) throw new StaleCursor();
+    from = cursor.at;
+  }
+  const items = list.slice(from, from + limit);
+  const to = from + items.length;
+  return { items, nextCursor: to < list.length ? encodeCursor({ v: 2, ...of, at: to, h: keysHash(list.slice(0, to)) }) : null };
 }
 
 // Record branches first (by title, as the sidebar shows them), then the
@@ -273,26 +307,10 @@ export async function navigationChildren(
 ) {
   await requireMember(user, workspaceId);
   const sort = options.sort || "tree";
-  const limit = options.limit || NAVIGATION_LIMIT;
-  const cursor = options.cursor ? decodeCursor(options.cursor) : null;
-  if (cursor && (cursor.w !== workspaceId || cursor.parent !== parent || cursor.sort !== sort)) throw new HttpError(400, "Ungültiger Cursor.");
   const items = await levelItems(await person(user, workspaceId), parent);
   if (!items) throw notFound();
   const list = sorted(items, sort);
-  let from = 0;
-  if (cursor) {
-    const found = list.findIndex((item) => item.key === cursor.after);
-    from = found >= 0 ? found + 1 : Math.min(cursor.at, list.length);
-  }
-  const page = list.slice(from, from + limit);
-  const last = page.at(-1);
-  const more = from + page.length < list.length;
-  return {
-    parent,
-    items: page,
-    total: list.length,
-    nextCursor: more && last ? encodeCursor({ v: 1, w: workspaceId, parent, sort, after: last.key, at: from + page.length - 1 }) : null,
-  };
+  return { parent, ...listPage(list, options.cursor, options.limit || NAVIGATION_LIMIT, { w: workspaceId, of: parent, sort }), total: list.length };
 }
 
 // GET /api/navigation/ancestors: the way from the space's top down to the
@@ -319,30 +337,64 @@ export async function navigationAncestors(user: Identity, pageId: string) {
 export type NavigationSection = "recents" | "favorites";
 // GET /api/navigation/section: the person's recently visited pages (only
 // what they still read) or their favourites (as the sidebar lists them:
-// archived ones too, in the tree's order).
-export async function navigationSection(user: Identity, workspaceId: string, name: NavigationSection, limit = NAVIGATION_LIMIT) {
+// archived ones too, in the tree's order), a page at a time.
+export async function navigationSection(user: Identity, workspaceId: string, name: NavigationSection, options: { cursor?: string | null; limit?: number } = {}) {
   await requireMember(user, workspaceId);
+  const limit = options.limit || NAVIGATION_LIMIT;
   const who = await person(user, workspaceId);
   const { tree, at } = who;
   const shown = (i: number | undefined): i is number => i !== undefined && has(tree.listed, i) && !tree.stored[i].deleted_at && !tree.stored[i].template_draft;
   if (name === "favorites") {
     const favorites = (await orm.select({ page_id: favoritesTable.page_id }).from(favoritesTable).where(eq(favoritesTable.user_id, user.id))).map((f) => at.get(f.page_id)).filter(shown);
-    return { name, items: favorites.sort((a, b) => a - b).slice(0, limit).map((i) => pageRef(who, i)) };
+    const list = favorites.sort((a, b) => a - b).map((i) => pageRef(who, i));
+    return { name, ...listPage(list, options.cursor, limit, { w: workspaceId, of: name, sort: "tree" }) };
+  }
+  let after: { seen: number; page: string } | null = null;
+  if (options.cursor) {
+    const cursor = decodeCursor(options.cursor, recentsCursor);
+    if (cursor.w !== workspaceId) throw new HttpError(400, "Ungültiger Cursor.");
+    after = cursor;
   }
   // Visits of pages no longer read are skipped: read more of the history
-  // until `limit` remain or it ends (one row per visited page).
+  // until one more than `limit` remain (there is a next page) or it ends
+  // (one row per visited page).
   const items: (PageRef & { seenAt: number })[] = [];
   for (let read = 200; ; read *= 4) {
-    const visits = await recentVisits(user, workspaceId, read);
+    const visits = await visitsAfter(user, workspaceId, after, read);
     items.length = 0;
     for (const visit of visits) {
       const i = at.get(visit.pageId);
       if (!shown(i)) continue;
       items.push({ ...pageRef(who, i), seenAt: visit.seenAt });
-      if (items.length >= limit) break;
+      if (items.length > limit) break;
     }
-    if (items.length >= limit || visits.length < read) return { name, items };
+    if (items.length > limit || visits.length < read) {
+      const page = items.slice(0, limit);
+      const last = page.at(-1);
+      return { name, items: page, nextCursor: items.length > limit && last ? encodeCursor({ v: 2, w: workspaceId, of: "recents", seen: last.seenAt, page: last.id }) : null };
+    }
   }
+}
+// The person's visits of pages of the workspace, newest first, after a visit
+// already shown (one row per visited page).
+async function visitsAfter(user: Identity, workspaceId: string, after: { seen: number; page: string } | null, limit: number) {
+  const pv = pageVisitsTable;
+  return (
+    await orm
+      .select({ page_id: pv.page_id, seen_at: pv.seen_at })
+      .from(pv)
+      .innerJoin(pagesTable, eq(pagesTable.id, pv.page_id))
+      .where(
+        and(
+          eq(pv.user_id, user.id),
+          eq(pagesTable.workspace_id, workspaceId),
+          isNull(pagesTable.deleted_at),
+          after ? or(lt(pv.seen_at, after.seen), and(eq(pv.seen_at, after.seen), gt(pv.page_id, after.page))) : undefined,
+        ),
+      )
+      .orderBy(desc(pv.seen_at), asc(pv.page_id))
+      .limit(limit)
+  ).map((v) => ({ pageId: v.page_id, seenAt: v.seen_at }));
 }
 
 // For GET /api/link-targets?include=summary: the title, space and place in

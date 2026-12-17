@@ -14,11 +14,10 @@ import { isOneOf } from "@/modules/shared/is-one-of";
 import { BROWSE_TABS, browseHash, parseBrowseHash, type BrowsePlace, type BrowseTab } from "@/modules/ui/browse-location";
 import type { MemberProfile, Space } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
-import { useNavigationSection, type NavigationSort } from "../shell-data/use-navigation";
-import { BrowseTreeProvider, CREATOR_CELL, ItemRow, NAME_CELL, SpaceRow, UPDATED_CELL, type BrowseTree } from "./browse-tree";
+import { isStaleCursor, loadMore, useNavigationSection, type NavigationSort } from "../shell-data/use-navigation";
+import { BrowseTreeProvider, CREATOR_CELL, ItemRow, LoadMoreRow, NAME_CELL, SpaceRow, UPDATED_CELL, type BrowseTree } from "./browse-tree";
 
 const SORTS = ["tree", "title", "updated"] as const;
-const SECTION_LIMIT = 100;
 
 const subscribeHash = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -193,18 +192,21 @@ function Note({ children, alert }: { children: string; alert?: boolean }) {
   );
 }
 
-// Recently visited pages or favourites, one level; each opens below itself.
+// Recently visited pages or favourites, one level, a page at a time; each opens below itself.
 function SectionRows({ workspaceId, name }: { workspaceId: string; name: "recents" | "favorites" }) {
   const t = useT();
-  const { data, error } = useNavigationSection(workspaceId, name, SECTION_LIMIT);
-  if (error) return <Note alert>{t("Die Liste konnte nicht geladen werden.", "The list could not be loaded.")}</Note>;
-  if (!data) return <Note>{t("Wird geladen …", "Loading …")}</Note>;
-  if (!data.length) return <Note>{name === "recents" ? t("Noch keine besuchten Seiten", "No visited pages yet") : t("Noch keine Favoriten", "No favorites yet")}</Note>;
+  const query = useNavigationSection(workspaceId, name);
+  if (query.isPending) return <Note>{t("Wird geladen …", "Loading …")}</Note>;
+  if (!query.data) return <Note alert>{t("Die Liste konnte nicht geladen werden.", "The list could not be loaded.")}</Note>;
+  const items = query.data.pages.flatMap((p) => p.items);
+  if (!items.length) return <Note>{name === "recents" ? t("Noch keine besuchten Seiten", "No visited pages yet") : t("Noch keine Favoriten", "No favorites yet")}</Note>;
   return (
     <>
-      {data.map((item, i) => (
-        <ItemRow key={item.key} item={item} level={1} posinset={i + 1} setsize={data.length} first={i === 0} />
+      {items.map((item, i) => (
+        <ItemRow key={item.key} item={item} level={1} posinset={i + 1} setsize={query.hasNextPage ? -1 : items.length} first={i === 0} />
       ))}
+      {query.isError && !query.isFetching && !isStaleCursor(query.error) && <Note alert>{t("Die Liste konnte nicht geladen werden.", "The list could not be loaded.")}</Note>}
+      {query.hasNextPage && <LoadMoreRow parentKey={`section:${name}`} level={1} busy={query.isFetching} load={() => loadMore(query)} />}
     </>
   );
 }

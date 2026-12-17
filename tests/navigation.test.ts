@@ -204,31 +204,56 @@ test("empty levels answer 200, every level one may not see the same 404", async 
     await assert.rejects(nav.navigationAncestors(ben, pageId), { status: 404, message: "Nicht gefunden." }, pageId);
 });
 
-test("the cursor survives a trashed row; a moved sibling may be skipped; another parent's cursor is refused", async () => {
-  const seen: string[] = [];
+// Every entry of a level, from the first page through every cursor.
+async function wholeLevel(who: Identity, parent: string, options: { sort?: "tree" | "title" | "updated"; limit?: number } = {}) {
+  const keys: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const answer: Awaited<ReturnType<typeof nav.navigationChildren>> = await nav.navigationChildren(who, wid, parent, { ...options, cursor });
+    keys.push(...answer.items.map((i) => i.key));
+    cursor = answer.nextCursor;
+  } while (cursor);
+  return keys;
+}
+const stale = { status: 409, extra: { code: "stale_cursor" } };
+
+test("a cursor goes on while the entries shown stay as they were, else it is stale (409); another parent's cursor is refused", async () => {
   const first = await nav.navigationChildren(ada, wid, bulk, { limit: 50 });
   assert.equal(first.total, 250);
-  seen.push(...first.items.map((i) => i.key));
-  assert.deepEqual(seen, bulkKids.slice(0, 50));
-  // The last row shown goes to the trash; the next page goes on after it.
-  await run("UPDATE pages SET deleted_at=? WHERE id=?", "2026-12-02 10:00:00", bulkKids[49]);
+  assert.deepEqual(first.items.map((i) => i.key), bulkKids.slice(0, 50));
+  // A change below the entries shown: the next page goes on right after them.
+  await run("UPDATE pages SET deleted_at=? WHERE id=?", "2026-12-02 10:00:00", bulkKids[120]);
   const second = await nav.navigationChildren(ada, wid, bulk, { limit: 50, cursor: first.nextCursor });
-  assert.equal(second.items[0].key, bulkKids[50]);
-  seen.push(...second.items.map((i) => i.key));
-  // A sibling further down moves before the cursor: it is not repeated.
+  assert.deepEqual(second.items.map((i) => i.key), bulkKids.slice(50, 100));
+  // A sibling further down moves before the cursor: stale, not skipped.
   const moved = bulkKids[200];
   await run("UPDATE pages SET position=? WHERE id=?", -1, moved);
-  let cursor = second.nextCursor;
-  while (cursor) {
-    const next: Awaited<ReturnType<typeof nav.navigationChildren>> = await nav.navigationChildren(ada, wid, bulk, { limit: 50, cursor });
-    seen.push(...next.items.map((i) => i.key));
-    cursor = next.nextCursor;
-  }
-  assert.equal(new Set(seen).size, seen.length, "nothing twice");
-  assert.deepEqual(new Set(seen), new Set(bulkKids.filter((k) => k !== moved)));
+  await assert.rejects(nav.navigationChildren(ada, wid, bulk, { limit: 50, cursor: second.nextCursor }), stale);
+  // An entry shown goes to the trash: stale.
+  const again = await nav.navigationChildren(ada, wid, bulk, { limit: 50 });
+  await run("UPDATE pages SET deleted_at=? WHERE id=?", "2026-12-02 10:00:00", bulkKids[10]);
+  await assert.rejects(nav.navigationChildren(ada, wid, bulk, { limit: 50, cursor: again.nextCursor }), stale);
+  // From the first page again: every entry once.
+  const keys = await wholeLevel(ada, bulk, { limit: 50 });
+  assert.equal(new Set(keys).size, keys.length, "nothing twice");
+  assert.deepEqual(new Set(keys), new Set(bulkKids.filter((k) => k !== bulkKids[120] && k !== bulkKids[10])));
+  assert.equal(keys[0], moved);
   await assert.rejects(nav.navigationChildren(ada, wid, handbook, { cursor: first.nextCursor }), { status: 400 });
   await assert.rejects(nav.navigationChildren(ada, wid, bulk, { cursor: first.nextCursor, sort: "title" }), { status: 400 });
   await assert.rejects(nav.navigationChildren(ada, wid, bulk, { cursor: "not a cursor" }), { status: 400 });
+});
+
+test("by title: a later sibling renamed to sort before the last one shown makes the cursor stale, not a page skipped", async () => {
+  const shelf = await page("Shelf");
+  const kids: string[] = [];
+  for (let i = 1; i <= 51; i++) kids.push(await page(`T ${String(i).padStart(3, "0")}`, { parentId: shelf }));
+  const first = await nav.navigationChildren(ada, wid, shelf, { sort: "title", limit: 50 });
+  assert.deepEqual(first.items.map((i) => i.key), kids.slice(0, 50));
+  assert.ok(first.nextCursor);
+  await run("UPDATE pages SET title=? WHERE id=?", "T 049a", kids[50]);
+  await assert.rejects(nav.navigationChildren(ada, wid, shelf, { sort: "title", limit: 50, cursor: first.nextCursor }), stale);
+  const keys = await wholeLevel(ada, shelf, { sort: "title", limit: 50 });
+  assert.deepEqual(keys, [...kids.slice(0, 49), kids[50], kids[49]]);
 });
 
 test("sorting by title and by last change", async () => {
@@ -256,7 +281,7 @@ test("recents: a readable visit behind more than 200 unreadable ones is still fo
   const now = Date.now();
   await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", eve.id, old, now - 10_000);
   for (const [n, h] of hidden.entries()) await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", eve.id, h, now - n);
-  const items = (await nav.navigationSection(eve, wid, "recents", 1)).items;
+  const items = (await nav.navigationSection(eve, wid, "recents", { limit: 1 })).items;
   assert.deepEqual(items.map((i) => i.id), [old]);
 });
 
@@ -272,6 +297,36 @@ test("recents leave out a page no longer readable; favourites include an archive
   const favorites = (await nav.navigationSection(ada, wid, "favorites")).items;
   assert.deepEqual(favorites.map((f) => f.id), [handbook, archivedParent]);
   assert.equal(favorites[1].parentKey, null);
+});
+
+test("favourites and recent pages a page at a time", async () => {
+  const fay = await user("Fay");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, fay.id, "editor");
+  const mine: string[] = [];
+  for (let n = 0; n < 5; n++) mine.push(await page(`Fay ${n}`));
+  for (const p of mine) await command(fay, { action: "favorite", workspaceId: wid, pageId: p, value: true });
+  const favorites = async (cursor?: string | null) => await nav.navigationSection(fay, wid, "favorites", { limit: 2, cursor });
+  const f1 = await favorites();
+  const f2 = await favorites(f1.nextCursor);
+  const f3 = await favorites(f2.nextCursor);
+  assert.deepEqual([...f1.items, ...f2.items, ...f3.items].map((i) => i.id), mine);
+  assert.equal(f3.nextCursor, null);
+  // A favourite shown is taken out: the cursor is stale.
+  await command(fay, { action: "favorite", workspaceId: wid, pageId: mine[0], value: false });
+  await assert.rejects(favorites(f1.nextCursor), stale);
+  // Recent pages: newest first, a page at a time; a visit made meanwhile does not repeat one.
+  const now = Date.now();
+  for (const [n, p] of mine.entries()) await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", fay.id, p, now - n * 1000);
+  const recents = async (cursor?: string | null) => await nav.navigationSection(fay, wid, "recents", { limit: 2, cursor });
+  const r1 = await recents();
+  await run("UPDATE page_visits SET seen_at=? WHERE user_id=? AND page_id=?", now + 5000, fay.id, mine[0]);
+  const r2 = await recents(r1.nextCursor);
+  const r3 = await recents(r2.nextCursor);
+  assert.deepEqual([...r1.items, ...r2.items, ...r3.items].map((i) => i.id), mine);
+  assert.equal(r3.nextCursor, null);
+  // Exactly `limit` left: no cursor to an empty page.
+  assert.equal((await nav.navigationSection(fay, wid, "recents", { limit: 5 })).nextCursor, null);
+  await assert.rejects(nav.navigationSection(fay, wid, "recents", { cursor: f1.nextCursor }), { status: 400 });
 });
 
 test("a page shared in a call: in the tree while in the call, never for a token, gone when the presence goes stale", async (t) => {
@@ -313,6 +368,14 @@ test("over HTTP: the routes, one 404 body, link-target summaries, no unreadable 
     answers.push(level.text);
   }
   answers.push((await get(["navigation", "ancestors"], `page=${sharedChild}`)).text);
+  // A stale cursor: 409 with its code.
+  const byTitle = await nav.navigationChildren(ben, wid, bulk, { limit: 5, sort: "title" });
+  await run("UPDATE pages SET title=? WHERE id=?", "Item 999", byTitle.items[0].key);
+  const staleAnswer = await get(["navigation"], `workspace=${wid}&parent=${bulk}&sort=title&limit=5&cursor=${byTitle.nextCursor}`);
+  assert.equal(staleAnswer.status, 409);
+  assert.equal(JSON.parse(staleAnswer.text).code, "stale_cursor");
+  const sectionPage = JSON.parse((await get(["navigation", "section"], `workspace=${wid}&name=recents&limit=1`)).text);
+  assert.ok("nextCursor" in sectionPage);
   answers.push((await get(["navigation", "section"], `workspace=${wid}&name=recents`)).text);
   answers.push((await get(["navigation", "section"], `workspace=${wid}&name=favorites`)).text);
   const targets = await get(["link-targets"], `ids=${[handbook, secret, privateDb, `${tasks}:${beta}`].join(",")}&include=summary`);

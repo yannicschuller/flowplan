@@ -14,7 +14,7 @@ import { windowCsv, windowRows } from "@/modules/api/row-window";
 import { bootstrapResponse } from "@/modules/workspaces/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/modules/platform/kept-answers";
 import { linkTargets } from "@/modules/document-model/link-targets";
-import { navigationAncestors, navigationChildren, navigationParams, navigationSection, navigationSectionParams, withSummaries } from "@/modules/api/navigation";
+import { navigationAncestors, navigationChildren, navigationParams, navigationSection, navigationSectionParams, StaleCursor, withSummaries } from "@/modules/api/navigation";
 import { pageExcerpts } from "@/modules/search/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/modules/platform/content-locale";
 import { notePresence } from "@/modules/document-model/page-presence";
@@ -264,6 +264,8 @@ function error(cause: unknown) {
       ...(!!requestId && { requestId }),
       // The database a repository is already synced with, for a person who may open it (#1184).
       ...(cause instanceof RepositoryTaken && cause.extra),
+      // A page cursor of the navigation API whose list changed (code stale_cursor).
+      ...(cause instanceof StaleCursor && cause.extra),
     },
     { status },
   );
@@ -1062,9 +1064,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const params = navigationSectionParams.parse({
         workspace: url.searchParams.get("workspace"),
         name: url.searchParams.get("name"),
+        cursor: url.searchParams.get("cursor") || undefined,
         limit: url.searchParams.get("limit") || undefined,
       });
-      return Response.json(await navigationSection(user, params.workspace, params.name, params.limit), { headers: { "Cache-Control": "no-store" } });
+      return Response.json(await navigationSection(user, params.workspace, params.name, params), { headers: { "Cache-Control": "no-store" } });
     }
     // The start of the text of documents in the document list (#1010):
     // pages one may read, outside encrypted spaces and locks.

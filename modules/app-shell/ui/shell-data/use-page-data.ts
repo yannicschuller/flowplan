@@ -15,6 +15,7 @@ import { type SinceVisit } from "@/modules/documents/ui/page-activity";
 import { keepInWindow, pageRequest, withPageRows } from "@/modules/database-model/ui/page-rows";
 import type { RowsUpdate } from "@/modules/databases/ui/row-window";
 import { refreshFailed } from "../background-tasks";
+import { refreshNavigation } from "./use-navigation";
 import { type PageData } from "../page-data";
 import type { Screen } from "../screen";
 import type { ShellEnvironment } from "../use-shell-environment";
@@ -136,6 +137,8 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
   // then Back at once): the page's opening takes it up again, or the tree
   // keeps the old title until the next change.
   const bootMissed = useRef(false);
+  // The bootstrap answer shown last (the same object after a 304).
+  const lastAnswer = useRef<Bootstrap>(initial);
   // `only`: what the workspace's live signal says changed (modules/workspaces/workspace-live.ts)
   // – the bootstrap (tree, notifications) or the open page; by default both.
   const refresh = useCallback(async (only: { boot?: boolean; page?: boolean } = {}) => {
@@ -185,6 +188,11 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
     bootShown.current = count;
     bootMissed.current = false;
     setBoot(result);
+    // Changed (not a 304): the page browser's lists are read again.
+    if (result !== lastAnswer.current) {
+      lastAnswer.current = result;
+      refreshNavigation(queryClient).catch(refreshFailed);
+    }
     // A page link that led nowhere (404/403) keeps its empty state
     // (PageMissing): the refresh does not trade it for the start page – also
     // when the workspace it pointed into is no longer this person's and the
@@ -233,7 +241,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
         setData((before) => withPageRows(p, first ? null : before));
       }
     }
-  }, [localWaiting]);
+  }, [localWaiting, queryClient]);
   const refreshInBackground = useCallback(() => {
     refresh().catch(refreshFailed);
   }, [refresh]);

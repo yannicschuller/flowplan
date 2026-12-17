@@ -15,7 +15,7 @@ import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { decryptedTitle, useE2ee } from "@/modules/auth/ui/e2ee-store";
 import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { cn } from "@/modules/ui/cn";
-import { useNavigationLevel, type NavigationItem, type NavigationSort } from "../shell-data/use-navigation";
+import { isStaleCursor, loadMore, useNavigationLevel, type NavigationItem, type NavigationSort } from "../shell-data/use-navigation";
 import { browseKeyTarget } from "./browse-keys";
 
 export type BrowseTree = {
@@ -201,21 +201,28 @@ export function ItemRow({ item, level, posinset, setsize, first }: { item: Navig
   );
 }
 
-// "Load more": the next page of a level; the focus goes to its first entry.
-function LoadMoreRow({ parentKey, level, left, busy, load }: { parentKey: string; level: number; left: number; busy: boolean; load: () => Promise<string | null> }) {
+// "Load more": the next page of a level; the focus goes to its first entry
+// when it is still on "Load more" once the page is there (or "Load more"
+// went with the last page) – not when the person moved on meanwhile.
+export function LoadMoreRow({ parentKey, level, left, busy, load }: { parentKey: string; level: number; left?: number; busy: boolean; load: () => Promise<string | null> }) {
   const t = useT();
   const tree = useTree();
   const ref = useRef<HTMLDivElement>(null);
   const run = async () => {
     if (busy) return;
-    const grid = gridOf(ref.current);
-    const focused = !!ref.current?.contains(document.activeElement);
+    const row = ref.current;
+    const grid = gridOf(row);
+    const focused = !!row?.contains(document.activeElement);
     const firstKey = await load();
-    if (!firstKey) return;
-    tree.setActiveKey(firstKey);
-    if (focused) requestAnimationFrame(() => focusKey(grid, firstKey));
+    if (!firstKey || !focused) return;
+    requestAnimationFrame(() => {
+      const at = document.activeElement;
+      if (row?.isConnected ? !row.contains(at) : at && at !== document.body) return;
+      tree.setActiveKey(firstKey);
+      focusKey(grid, firstKey);
+    });
   };
-  const text = busy ? t("Wird geladen …", "Loading …") : t(`Mehr laden (${left} weitere)`, `Load more (${left} more)`);
+  const text = busy ? t("Wird geladen …", "Loading …") : left === undefined ? t("Mehr laden", "Load more") : t(`Mehr laden (${left} weitere)`, `Load more (${left} more)`);
   return (
     <Row rowKey={`more:${parentKey}`} level={level} onActivate={run} rowRef={ref}>
       <div role="gridcell" className={NAME_CELL} style={indent(level)}>
@@ -243,7 +250,7 @@ export function Level({ parent, level }: { parent: string; level: number }) {
   const tree = useTree();
   const query = useNavigationLevel(tree.workspaceId, parent, tree.sort);
   if (query.isPending) return <NoteRow level={level}>{t("Wird geladen …", "Loading …")}</NoteRow>;
-  if (query.isError)
+  if (!query.data)
     return (
       <NoteRow level={level} alert>
         {t("Diese Ebene konnte nicht geladen werden.", "This level could not be loaded.")}
@@ -257,15 +264,12 @@ export function Level({ parent, level }: { parent: string; level: number }) {
       {items.map((item, i) => (
         <ItemRow key={item.key} item={item} level={level} posinset={i + 1} setsize={total} />
       ))}
-      {query.hasNextPage && (
-        <LoadMoreRow
-          parentKey={parent}
-          level={level}
-          left={Math.max(0, total - items.length)}
-          busy={query.isFetchingNextPage}
-          load={() => query.fetchNextPage().then((r) => r.data?.pages.at(-1)?.items[0]?.key ?? null)}
-        />
+      {query.isError && !query.isFetching && !isStaleCursor(query.error) && (
+        <NoteRow level={level} alert>
+          {t("Diese Ebene konnte nicht geladen werden.", "This level could not be loaded.")}
+        </NoteRow>
       )}
+      {query.hasNextPage && <LoadMoreRow parentKey={parent} level={level} left={Math.max(0, total - items.length)} busy={query.isFetching} load={() => loadMore(query)} />}
     </>
   );
 }

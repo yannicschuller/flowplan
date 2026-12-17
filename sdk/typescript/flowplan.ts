@@ -7411,7 +7411,7 @@ export class FlowplanClient {
   }>("GET", `/api/link-targets`, { query }, options);
   }
 
-  /** One level of the page tree — Since 0.15.1. The entries of one level of the sidebar's page tree as you see it, a page at a time: `parent` is `space:<spaceId>` (the top of a space), a page ID or `row:<databaseId>:<rowId>` (the pages below a record). A database lists the records that have pages below them first (by title), then its pages. Journal days come as stored, every day a child of its journal. Pages in the trash, archived pages and drafts of templates are not in the tree; a page whose parent is not (or that you may not read) is listed at the top of its space. A level that exists but is empty answers `items: []`; a parent you may not see – absent, unreadable, in another workspace, in the trash, archived – answers the same 404. `sort`: `tree` (the sidebar's order), `title` (the stored title; encrypted titles sort by their placeholder) or `updated` (newest first); records always come first. Pass `nextCursor` as `cursor` for the next page, with the same `workspace`, `parent` and `sort` (400 otherwise). The list is live: an entry trashed meanwhile is simply gone, one moved across the cursor may be skipped or repeated. Answered with `Cache-Control: no-store`. (GET /api/navigation) */
+  /** One level of the page tree — Since 0.15.1. The entries of one level of the sidebar's page tree as you see it, a page at a time: `parent` is `space:<spaceId>` (the top of a space), a page ID or `row:<databaseId>:<rowId>` (the pages below a record). A database lists the records that have pages below them first (by title), then its pages. Journal days come as stored, every day a child of its journal. Pages in the trash, archived pages and drafts of templates are not in the tree; a page whose parent is not (or that you may not read) is listed at the top of its space. A level that exists but is empty answers `items: []`; a parent you may not see – absent, unreadable, in another workspace, in the trash, archived – answers the same 404. `sort`: `tree` (the sidebar's order), `title` (the stored title; encrypted titles sort by their placeholder) or `updated` (newest first); records always come first. Pass `nextCursor` as `cursor` for the next page, with the same `workspace`, `parent` and `sort` (400 otherwise). The next page goes on exactly after the entries already listed while those stay as they were; once one of them moved, went (trash, access taken away) or another came in between them (a rename that sorts it there), the cursor is stale: 409 with `code: "stale_cursor"`, and the level is read again from its first page. Changes further down do not matter. Answered with `Cache-Control: no-store`. (GET /api/navigation) */
   async navigationChildren(query: { workspace: string; parent: string; sort?: "tree" | "title" | "updated"; cursor?: string; limit?: number }, options?: RequestOptions): Promise<{
     parent: string;
     items: NavigationItem[];
@@ -7443,14 +7443,18 @@ export class FlowplanClient {
   }>("GET", `/api/navigation/ancestors`, { query }, options);
   }
 
-  /** Your recent pages or favourites — Since 0.15.1. `recents`: the pages you visited last, newest first, only those you may still read (`seenAt`). `favorites`: your favourite pages as the sidebar lists them, archived ones included (`parentKey` null), in the tree's order. Pages only; favourite records and journals' “Today” are not part of it. Answered with `Cache-Control: no-store`. (GET /api/navigation/section) */
-  async navigationSection(query: { workspace: string; name: "recents" | "favorites"; limit?: number }, options?: RequestOptions): Promise<{
+  /** Your recent pages or favourites — Since 0.15.1. `recents`: the pages you visited last, newest first, only those you may still read (`seenAt`). `favorites`: your favourite pages as the sidebar lists them, archived ones included (`parentKey` null), in the tree's order. Pages only; favourite records and journals' “Today” are not part of it. Pass `nextCursor` as `cursor` for the next page, with the same `workspace` and `name` (400 otherwise). Recent pages go on after the last visit listed; favourites as a level of the tree does: 409 with `code: "stale_cursor"` once a favourite already listed was taken out or another came in between, then read them again from the first page. Answered with `Cache-Control: no-store`. (GET /api/navigation/section) */
+  async navigationSection(query: { workspace: string; name: "recents" | "favorites"; cursor?: string; limit?: number }, options?: RequestOptions): Promise<{
     name: string;
     items: NavigationItem[];
+    /** null on the last page */
+    nextCursor: string | null;
   }> {
     return this.json<{
     name: string;
     items: NavigationItem[];
+    /** null on the last page */
+    nextCursor: string | null;
   }>("GET", `/api/navigation/section`, { query }, options);
   }
 
