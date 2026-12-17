@@ -180,7 +180,7 @@ export function deviceSvg(item: WhiteboardItem, items: Map<string, WhiteboardIte
     [device.manufacturer, device.model].filter(Boolean).join(" "),
     device.powerW ? formatPower(device.powerW) : "",
     device.weightKg ? formatWeight(device.weightKg) : "",
-    load ? `${t("Last", "Load")} ${formatPower(load.loadW)}${load.maxPowerW ? ` / ${formatPower(load.maxPowerW)}` : ""}` : "",
+    load ? `${t("Last", "Load||power")} ${formatPower(load.loadW)}${load.maxPowerW ? ` / ${formatPower(load.maxPowerW)}` : ""}` : "",
     bad ? t("Überschneidung mit einem anderen Gerät", "Overlaps another device") : "",
   ]
     .filter(Boolean)

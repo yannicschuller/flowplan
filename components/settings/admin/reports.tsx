@@ -129,7 +129,7 @@ function ReportList() {
         <label>
           {t("Status", "Status")}
           <select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value as Filter["status"] })}>
-            <option value="open">{t("Offen", "Open")}</option>
+            <option value="open">{t("Offen", "Open||task status")}</option>
             <option value="closed">{t("Entschieden", "Decided")}</option>
             <option value="all">{t("Alle", "All")}</option>
           </select>
@@ -396,7 +396,7 @@ function ReportPage({ id }: { id: string }) {
               {t("Konto sperren", "Suspend account")}
             </button>
             <button type="button" className="button" disabled={busy} onClick={() => void decide("dismissed")}>
-              {t("Abweisen", "Dismiss")}
+              {t("Abweisen", "Dismiss||reject")}
             </button>
           </div>
           <p className="muted small">

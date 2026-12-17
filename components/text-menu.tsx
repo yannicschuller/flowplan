@@ -980,7 +980,7 @@ export function TextMenu({
                       ))}
                   <Dropdown.Separator className="dropdown-separator" />
                   {subItem(t("Linksbündig", "Align left"), <TextAlignLeft size={16} />, () => chain().unsetTextAlign().run())}
-                  {subItem(t("Zentrieren", "Centre"), <TextAlignCenter size={16} />, () => chain().setTextAlign("center").run(), editor.isActive({ textAlign: "center" }))}
+                  {subItem(t("Zentrieren", "Centre||action"), <TextAlignCenter size={16} />, () => chain().setTextAlign("center").run(), editor.isActive({ textAlign: "center" }))}
                   {subItem(t("Rechtsbündig", "Align right"), <TextAlignRight size={16} />, () => chain().setTextAlign("right").run(), editor.isActive({ textAlign: "right" }))}
                   <Dropdown.Separator className="dropdown-separator" />
                   {subItem(t("Block nach oben", "Move block up"), <ArrowUp size={16} />, () => tools.moveBlock(-1))}

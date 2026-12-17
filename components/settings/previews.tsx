@@ -195,7 +195,7 @@ export function NotificationPreview() {
         <strong>
           {t("So sieht eine Erwähnung aus", "What a mention looks like")} <span className="sv-example">{t("Beispiel", "Example")}</span>
         </strong>
-        <span className={`sv-state ${on ? "on" : "off"}`}>{on ? t("an", "on") : t("aus", "off")}</span>
+        <span className={`sv-state ${on ? "on" : "off"}`}>{on ? t("an", "on||switch") : t("aus", "off")}</span>
       </div>
       <div className="sv-scope small" role="tablist" aria-label={t("Kanal", "Channel")}>
         {channels.map((c) => (

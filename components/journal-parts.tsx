@@ -1180,7 +1180,7 @@ export function JournalReview({
           )}
           {review.done.length > 0 && (
             <section>
-              <h3>{t("Erledigt", "Done")}</h3>
+              <h3>{t("Erledigt", "Done||state")}</h3>
               <ul className="journal-review-done">
                 {review.done.map((task, i) => (
                   <li key={`${task.dayId}-${i}`}>

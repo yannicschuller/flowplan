@@ -351,7 +351,7 @@ function MeetingDetailView({
             )}
             {m.pageId && (
               <button type="button" className="button" onClick={() => void minutes()}>
-                <FileText size={16} aria-hidden /> {t("Protokoll", "Minutes")}
+                <FileText size={16} aria-hidden /> {t("Protokoll", "Minutes||meeting")}
               </button>
             )}
           </div>

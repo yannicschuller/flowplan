@@ -34,7 +34,7 @@ export function useStickerNames() {
         info: t("Info", "Info"),
         question: t("Frage", "Question"),
         idea: t("Idee", "Idea"),
-        pin: t("Reißzwecke", "Pin"),
+        pin: t("Reißzwecke", "Pin||sticker"),
         flag: t("Fähnchen", "Flag"),
         smiley: t("Smiley", "Smiley"),
         "note-yellow": t("Haftnotiz gelb", "Sticky note yellow"),

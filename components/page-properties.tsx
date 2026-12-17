@@ -95,7 +95,7 @@ export function typeLabel(type: PagePropertyType, t: (de: string, en: string) =>
     text: t("Text", "Text"),
     number: t("Zahl", "Number"),
     date: t("Datum", "Date"),
-    select: t("Auswahl", "Select"),
+    select: t("Auswahl", "Select||property type"),
     multiselect: t("Mehrfachauswahl", "Multi-select"),
     checkbox: t("Kontrollkästchen", "Checkbox"),
     person: t("Person", "Person"),

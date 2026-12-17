@@ -254,7 +254,7 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
                 if (confirm && (await act({ action: "emergency.request", linkId: confirm.id }))) setConfirm(null);
               }}
             >
-              {t("Anfragen", "Request")}
+              {t("Anfragen", "Request||action")}
             </button>
           </>
         }

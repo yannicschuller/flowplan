@@ -446,7 +446,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                 )}
               </SettingGroup>
 
-              <SettingGroup title={t("Synchronisierung", "Sync")}>
+              <SettingGroup title={t("Synchronisierung", "Sync||noun")}>
                 <SettingRow id={`issue-direction-${page.id}`} label={t("Richtung", "Direction")}>
                   <Select id={`issue-direction-${page.id}`} className={CONTROL.lg} value={config.direction} onChange={(e) => setConfig({ ...config, direction: e.target.value as Config["direction"] })} disabled={disabled}>
                     <option value="both">{t("In beide Richtungen", "Both ways")}</option>

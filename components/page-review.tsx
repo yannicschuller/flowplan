@@ -158,7 +158,7 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
             </Select>
           </SettingsRow>
         </SettingsGroup>
-        <SettingsGroup title={t("Prüfung", "Review")}>
+        <SettingsGroup title={t("Prüfung", "Review||page")}>
           <SettingsRow label={t("Nächste Prüfung am", "Next review on")} htmlFor={`${id}-at`}>
             <input id={`${id}-at`} type="date" value={reviewAt} disabled={!editable} onChange={(e) => setReviewAt(e.target.value)} />
           </SettingsRow>

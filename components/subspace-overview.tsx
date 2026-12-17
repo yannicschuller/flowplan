@@ -350,7 +350,7 @@ function Cards({
   return (
     <>
       <div className="subspace-cards-bar">
-        <div className="subspace-filter" role="group" aria-label={t("Filter", "Filter")}>
+        <div className="subspace-filter" role="group" aria-label={t("Filter", "Filter||noun")}>
           {(
             [
               ["all", t("Alle", "All")],

@@ -607,7 +607,7 @@ export function OfflineSettings({
         )}
         {supported && !enabled && (syncing || message) && <p className="setting-note">{syncStatus}</p>}
         <SettingRow
-          label={t("Synchronisierung", "Sync")}
+          label={t("Synchronisierung", "Sync||noun")}
           description={t(
             "Dokumente und Whiteboards werden zusätzlich auf diesem Gerät gespeichert und nach Wiederherstellung der Verbindung zusammengeführt. Einträge in Datenbanken lassen sich offline anlegen, ändern und löschen; Konflikte kannst du danach auflösen.",
             "Documents and whiteboards are also stored on this device and merged once the connection is back. Database records can be created, changed and deleted offline; you can resolve conflicts afterwards.",

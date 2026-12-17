@@ -21,7 +21,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 // A value of the file in plain words.
 function valueText(t: T, v: unknown): string {
   if (v === null || v === undefined) return t("nicht festgelegt", "not set");
-  if (typeof v === "boolean") return v ? t("an", "on") : t("aus", "off");
+  if (typeof v === "boolean") return v ? t("an", "on||switch") : t("aus", "off");
   if (typeof v === "number") return v.toLocaleString(LOCALE_TAG);
   if (typeof v === "string") return v === "" ? t("leer", "empty") : t(`„${v}“`, `“${v}”`);
   if (isObj(v) && typeof v.set === "boolean" && Object.keys(v).length === 1) return v.set ? t("gesetzt", "set") : t("nicht gesetzt", "not set");

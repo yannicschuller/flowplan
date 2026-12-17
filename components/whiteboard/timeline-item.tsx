@@ -268,7 +268,7 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
             </Select>
           </label>
           <label>
-            {t("Von", "From")}
+            {t("Von", "From||range")}
             <input type="date" value={data.start} onChange={(e) => e.target.value && save({ start: e.target.value, end: e.target.value > data.end ? e.target.value : data.end })} />
           </label>
           <label>

@@ -659,8 +659,8 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
       <label className="query-settings-field">
         <span className="query-settings-label">{t("Status", "Status")}</span>
         <Select value={f.status} onChange={(e) => setTasks({ status: e.target.value as QueryTaskFilter["status"] })}>
-          <option value="open">{t("Offen", "Open")}</option>
-          <option value="done">{t("Erledigt", "Done")}</option>
+          <option value="open">{t("Offen", "Open||task status")}</option>
+          <option value="done">{t("Erledigt", "Done||state")}</option>
           <option value="all">{t("Alle", "All")}</option>
         </Select>
       </label>
@@ -679,11 +679,11 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
       {f.due === "range" && (
         <>
           <label className="query-settings-field">
-            <span className="query-settings-label">{t("Von", "From")}</span>
+            <span className="query-settings-label">{t("Von", "From||range")}</span>
             <input className="query-input" type="date" value={f.from} onChange={(e) => setTasks({ from: e.target.value })} />
           </label>
           <label className="query-settings-field">
-            <span className="query-settings-label">{t("Bis", "To")}</span>
+            <span className="query-settings-label">{t("Bis", "To||range")}</span>
             <input className="query-input" type="date" value={f.to} onChange={(e) => setTasks({ to: e.target.value })} />
           </label>
         </>
