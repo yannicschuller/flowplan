@@ -366,7 +366,9 @@ export function useFrameTabs({
         : type === "replace" ? "replace"
         : "unknown";
       const url = event.destination?.url || "";
-      recent = [...recent.slice(-7), { how, url }];
+      // A state update at the unchanged address keeps the type of the
+      // navigation that brought it there.
+      if (!(how === "replace" && url === location.href)) recent = [...recent.slice(-7), { how, url }];
       // A replaceState() of the same address on the way (the page writing
       // its state) keeps what brought it there.
       if (how === "replace" && change?.url === url) return;
@@ -376,14 +378,16 @@ export function useFrameTabs({
       // Two quick keyboard steps can both happen before the first hashchange.
       // Keep the intermediate step without replacing the newer browser URL.
       if (event.newURL && event.newURL !== location.href) {
-        // A replaced step (a record stepping to the next one) left no entry
-        // in the browser's history, so the tab keeps none either: Back from
-        // the newer step must reach what came before both.
-        if (recent.findLast((entry) => entry.url === event.newURL)?.how === "replace") return;
+        // A replaced step (a record stepping to the next one) took the
+        // browser's current entry, so it takes the tab's too: Back from the
+        // newer step reaches it, not the place it replaced. Once the tab
+        // shows the address, the newer step has replaced it already.
+        const earlierHow = recent.findLast((entry) => entry.url === event.newURL)?.how === "replace" ? "replace" : "push";
         const earlier = stepOf(new URL(event.newURL).hash);
         const layout = ref.current;
+        if (earlierHow === "replace" && layout && activePlace(layout, 0) === hashPlace()) return;
         if (earlier && layout && owner.current === workspaceId && !ownSteps.current.some((step) => step.place === earlier)) {
-          const next = navigate(layout, 0, earlier, "push");
+          const next = navigate(layout, 0, earlier, earlierHow);
           if (next !== layout) commitFromEvent(next, { address: false });
         }
         return;
