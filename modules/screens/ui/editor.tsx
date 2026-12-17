@@ -7,7 +7,7 @@ import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { TaskStatusMenu, type TaskStatusTarget } from "@/modules/editor-kit/ui/task-status-menu";
 import { DocumentOutline, OutlineToggle, useOutline } from "@/modules/documents/ui/document-outline";
 import { chatTextToHtml, looksLikeChatText, mathFromPastedHtml, plainLines } from "@/modules/documents/chat-paste";
-import { classifyError, describeError } from "@/modules/shared/error-kinds";
+import { classifyError, describeError, kindForStatus } from "@/modules/shared/error-kinds";
 import { reveal } from "@/modules/ui/motion";
 import { nativeScan, nativeScanAvailable } from "@/modules/ui/native-app";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -596,12 +596,12 @@ function TiptapSession({
   const actionFailed = useCallback((cause: unknown, fallback?: string) => {
     if (isCancelled(cause) || (cause instanceof Error && cause.name === "AbortError")) return;
     if (cause instanceof UnreadableFile || cause instanceof FolderNotUploadable) return onError(cause.message);
-    // The server's own reason ("Only public HTTPS addresses are allowed.")
-    // stays the message; the fallback only replaces a failure that says nothing.
-    const classified = classifyError(cause);
-    if (classified.kind === "unknown" && !classified.detail && fallback) return onError(fallback);
-    const { title, detail } = describeError(classified, t);
-    onError(detail ? `${title} ${detail}` : title);
+    const kind = cause instanceof ApiError ? kindForStatus(cause.status) : "unknown";
+    // A refusal the server explains ("Only public HTTPS addresses are
+    // allowed.", HTTP 400) shows that reason; other messages stay private.
+    const reason = cause instanceof ApiError && kind === "unknown" ? classifyError(cause).detail : undefined;
+    if (reason) return onError(reason);
+    onError(kind === "unknown" && fallback ? fallback : describeError({ kind }, t).title);
   }, [onError, t]);
   const runAction = useCallback((action: Promise<unknown>) => {
     action.catch(actionFailed);
