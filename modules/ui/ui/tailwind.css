@@ -2324,9 +2324,9 @@
 @source inline("min-w-fixed-46 min-w-fixed-52 min-w-fixed-520 min-w-fixed-54 min-w-fixed-56 min-w-fixed-6 min-w-fixed-64");
 @source inline("min-w-fixed-640 mix-blend-multiply ml-fixed-10 ml-fixed-2 ml-fixed-4 mr-fixed-6 mr-fixed-8 mt-fixed-1");
 @source inline("mt-fixed-10 mt-fixed-15 mt-fixed-16 mt-fixed-18 mt-fixed-2 mt-fixed-20 mt-fixed-22 mt-fixed-23");
-@source inline("mt-fixed-25 mt-fixed-26 mt-fixed-3 mt-fixed-4 mt-fixed-5 mt-fixed-6 mt-fixed-8 mx-(--sidebar-list-inset)");
-@source inline("mx-fixed-10 opacity-[0.28] opacity-[0.75] opacity-[0.7] opacity-[0.8] opacity-[0] origin-[bottom_left]");
-@source inline("p-[0] p-[0_0_theme(--spacing-fixed-14)] p-[0_theme(--spacing-fixed-10)]");
+@source inline("mt-fixed-25 mt-fixed-26 mt-fixed-3 mt-fixed-5 mt-fixed-6 mt-fixed-8 mx-(--sidebar-list-inset) mx-fixed-10");
+@source inline("opacity-[0.28] opacity-[0.75] opacity-[0.7] opacity-[0.8] opacity-[0] origin-[bottom_left] p-[0]");
+@source inline("p-[0_0_theme(--spacing-fixed-14)] p-[0_theme(--spacing-fixed-10)]");
 @source inline("p-[0_theme(--spacing-fixed-10)_theme(--spacing-fixed-10)] p-[0_theme(--spacing-fixed-12)]");
 @source inline("p-[0_theme(--spacing-fixed-14)_theme(--spacing-fixed-12)_theme(--spacing-fixed-44)]");
 @source inline("p-[0_theme(--spacing-fixed-16)] p-[0_theme(--spacing-fixed-18)] p-[0_theme(--spacing-fixed-2)]");
