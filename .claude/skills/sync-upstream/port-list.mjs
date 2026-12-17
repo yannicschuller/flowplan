@@ -22,6 +22,10 @@
 //                      or a file whose fork path the lint rule anti-slop/test-file-names
 //                      rejects (tests/image-providers-mock.ts): add it to renames.json first
 //   gone               the fork deleted the file or declaration (or style sheet, or rule) and nothing says where it went
+//   converted-class    an upstream component (.tsx/.jsx, added or changed lines) writes a class
+//                      whose style the fork moved into Tailwind utilities (a CSS entry of
+//                      rewrites.json, or css-partials.json) and no style sheet the fork ships
+//                      still styles on its own: give it the utilities of the entry's `to`
 //   other              a file that is neither code nor CSS: one line, its fork path
 //                      (rewritten, with its whole diff, when rewrites.json lists it)
 //   auto               the three-way merge carries it
@@ -29,8 +33,8 @@
 // A rewritten or moved code item with several destinations, or of a long declaration,
 // also says per hunk where its code sits in the fork (`at`, locateHunks).
 //
-// Reads modules.json, renames.json, redirects.json and rewrites.json of the checkout it runs
-// in (the fork state); the fork's files are read from the working tree.
+// Reads modules.json, renames.json, redirects.json, rewrites.json and css-partials.json of the
+// checkout it runs in (the fork state); the fork's files are read from the working tree.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -40,9 +44,9 @@ import { createVirtualFileSystem } from "typescript/unstable/fs";
 import { SyntaxKind } from "typescript/unstable/ast";
 import { FOLDERS, renamesOf, targetOf } from "./move.mjs";
 import { MESSAGES, misnamed } from "./test-file-names.mjs";
-import { cssRewritesOf, cssRulesOf, isCssEntry } from "./css-rules.mjs";
+import { classesOf, cssRewritesOf, cssRulesOf, isCssEntry } from "./css-rules.mjs";
 
-export const CATEGORIES = ["rewritten", "moved", "new-in-split-file", "unmapped", "gone", "other", "auto"];
+export const CATEGORIES = ["rewritten", "moved", "new-in-split-file", "unmapped", "gone", "converted-class", "other", "auto"];
 const WORK = CATEGORIES.filter((c) => c !== "auto");
 const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const CSS = /\.css$/;
@@ -85,12 +89,11 @@ function namesOf(st) {
   return []; // imports, re-exports, loose statements
 }
 
-// Top-level declarations in source order: { key, names, ranges: [[first, last]] (1-based lines), nodes }.
-// A declaration's leading comments belong to it; overloads share one entry.
-function declarationsOf(sf, text) {
+// Offset → 1-based line of `text`.
+function lineOf(text) {
   const starts = [0];
   for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
-  const line = (pos) => {
+  return (pos) => {
     let lo = 0, hi = starts.length - 1;
     while (lo < hi) {
       const mid = (lo + hi + 1) >> 1;
@@ -99,6 +102,12 @@ function declarationsOf(sf, text) {
     }
     return lo + 1;
   };
+}
+
+// Top-level declarations in source order: { key, names, ranges: [[first, last]] (1-based lines), nodes }.
+// A declaration's leading comments belong to it; overloads share one entry.
+function declarationsOf(sf, text) {
+  const line = lineOf(text);
   const byKey = new Map();
   for (const st of sf.statements) {
     const names = namesOf(st);
@@ -115,8 +124,8 @@ function declarationsOf(sf, text) {
   return [...byKey.values()];
 }
 
-// [{ id, file, text }] → Map id → declarations. `file` only gives the syntax (its extension).
-export function parseFiles(entries) {
+// [{ id, file, text }] → Map id → of(sourceFile, text). `file` only gives the syntax (its extension).
+function parseWith(entries, of) {
   const out = new Map();
   if (!entries.length) return out;
   const names = entries.map((e, i) => `f${i}${path.extname(e.file) || ".ts"}`);
@@ -126,12 +135,49 @@ export function parseFiles(entries) {
   const api = new API({ cwd: "/v", fs: createVirtualFileSystem(files) });
   try {
     const program = api.updateSnapshot({ openProjects: ["/v/tsconfig.json"] }).getProject("/v/tsconfig.json").program;
-    entries.forEach((e, i) => out.set(e.id, declarationsOf(program.getSourceFile(`/v/${names[i]}`), e.text)));
+    entries.forEach((e, i) => out.set(e.id, of(program.getSourceFile(`/v/${names[i]}`), e.text)));
   } finally {
     api.close();
   }
   return out;
 }
+
+// [{ id, file, text }] → Map id → declarations.
+export const parseFiles = (entries) => parseWith(entries, declarationsOf);
+
+// Class names a component writes: the string literals (and template literal parts) inside a
+// `className`/`class`/`…ClassName` attribute or a `cn`/`clsx`/`cx`/`classNames`/`twMerge` call.
+// → [{ tokens, first, last }] (1-based lines of the literal). A class built from a variable
+// (`const c = "x"; className={c}`) is not seen.
+const CLASS_ATTRIBUTE = /^(class|className|\w+ClassName)$/;
+const CLASS_CALLS = new Set(["cn", "clsx", "cx", "classNames", "twMerge"]);
+const LITERALS = new Set([K.StringLiteral, K.NoSubstitutionTemplateLiteral, K.TemplateHead, K.TemplateMiddle, K.TemplateTail]);
+const CLASS_TOKEN = /^-?[A-Za-z_][\w-]*$/;
+function classUsesIn(sf, text) {
+  const line = lineOf(text);
+  const out = [];
+  const seen = new Set();
+  const literals = (node) => {
+    if (LITERALS.has(node.kind) && !seen.has(node.pos)) {
+      seen.add(node.pos);
+      const tokens = node.text.split(/\s+/).filter((t) => CLASS_TOKEN.test(t));
+      if (tokens.length) out.push({ tokens, first: line(node.getStart(sf)), last: line(Math.max(node.getStart(sf), node.end - 1)) });
+    }
+    node.forEachChild((c) => {
+      literals(c);
+    });
+  };
+  const visit = (node) => {
+    if (node.kind === K.JsxAttribute && node.name.kind === K.Identifier && CLASS_ATTRIBUTE.test(node.name.text) && node.initializer) literals(node.initializer);
+    else if (node.kind === K.CallExpression && node.expression.kind === K.Identifier && CLASS_CALLS.has(node.expression.text)) for (const a of node.arguments) literals(a);
+    node.forEachChild((c) => {
+      visit(c);
+    });
+  };
+  visit(sf);
+  return out;
+}
+export const classUsesOf = (entries) => parseWith(entries, classUsesIn);
 
 // `git diff -U0` → Map file → [{ oldStart, oldCount, newStart, newCount, text }]
 export function parseHunks(diff) {
@@ -340,6 +386,122 @@ export function analyzeCssFile({ file, status, forkFile, baseRules = [], tipRule
   return items;
 }
 
+// ---------------------------------------------------------------- converted classes in upstream TSX
+// The fork converted rules to Tailwind and removed them from its style sheets (CSS entries of
+// rewrites.json), or moved some of a kept rule's properties into JSX (css-partials.json). An
+// upstream component that writes such a class merges cleanly and loses that style.
+
+// The class a selector styles wherever it is used: a single compound, no element, exactly one
+// class (pseudo-classes, pseudo-elements and attributes aside). `.a`, `.a:hover`, `.a::before`,
+// `.a[open]` → "a". A scoped or combined one says nothing about a bare use (`on` of
+// `.survey-stars button.on`, `input` of `.cs-name .input`): `.b .a`, `.a.on`, `button.a` → null.
+export function subjectClass(selector) {
+  const s = selector.trim();
+  let depth = 0;
+  for (const ch of s) {
+    if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    else if (!depth && /[\s>+~]/.test(ch)) return null;
+  }
+  if (!s.startsWith(".")) return null;
+  const classes = classesOf(s.replace(/\((?:[^()]|\([^()]*\))*\)/g, ""));
+  return classes.length === 1 ? classes[0] : null;
+}
+
+// A rule styles the bare class `.c` itself: its selector is `.c`, outside @media, @container,
+// @supports and @scope (a phone-only `.c` leaves the class without its base style).
+const UNCONDITIONAL = (key) => key.split(" › ").slice(0, -1).every((at) => at.startsWith("@layer"));
+export function definedClasses(rules) {
+  const out = new Set();
+  for (const r of rules) {
+    if (!UNCONDITIONAL(r.key)) continue;
+    for (const s of r.selectors) if (/^\.[\w-]+$/.test(s)) out.add(s.slice(1));
+  }
+  return out;
+}
+
+// token → the entries that converted it: [{ from, to, how }] (empty: not converted, or the fork
+// still styles the bare class). rewrites: rewrites.json; partials: css-partials.json;
+// sheetRules: Map fork path → rules of a sheet a "*" entry converted whole (its upstream version);
+// defined: definedClasses() of every style sheet the fork ships.
+// A partial class is reported even though its rule is still there: the rule lost properties.
+/** @param {{ rewrites?: any[], partials?: any[], sheetRules?: Map<string, any[]>, defined?: Set<string> }} input */
+export function convertedClassMatcher({ rewrites = [], partials = [], sheetRules = new Map(), defined = new Set() }) {
+  const exact = new Map(); // class → [{ from, to, how, kept }]
+  const add = (c, entry) => {
+    if (!c) return;
+    const list = exact.get(c) ?? [];
+    if (!list.some((e) => e.from === entry.from && e.how === entry.how)) list.push(entry);
+    exact.set(c, list);
+  };
+  const prefixes = [];
+  for (const r of rewrites.filter(isCssEntry)) {
+    const to = [r.to].flat().join(", ");
+    for (const c of r.classes ?? []) add(c, { from: r.from, to, how: "class" });
+    for (const p of r.prefixes ?? []) prefixes.push([p, { from: r.from, to, how: `prefix ${p}` }]);
+    for (const s of r.selectors ?? []) add(subjectClass(s), { from: r.from, to, how: "selector" });
+    for (const key of r.names ?? []) {
+      if (key === "*") for (const rule of sheetRules.get(r.from) ?? []) for (const s of rule.selectors) add(subjectClass(s), { from: r.from, to, how: "sheet" });
+      else if (key !== MODULE_SCOPE) for (const s of splitSelectors(key.split(" › ").pop())) add(subjectClass(s), { from: r.from, to, how: "rule" });
+    }
+  }
+  for (const p of partials) add(subjectClass(p.selector), { from: p.from, to: p.to.join(", "), how: "partial", kept: true });
+  return (token) => {
+    const hits = [...(exact.get(token) ?? []), ...prefixes.filter(([p]) => token.startsWith(p)).map(([, e]) => e)];
+    return defined.has(token) ? hits.filter((e) => e.kept) : hits;
+  };
+}
+
+// A selector list split at its top-level commas.
+function splitSelectors(list) {
+  const out = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < list.length; i++) {
+    const ch = list[i];
+    if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    else if (ch === "," && !depth) {
+      out.push(list.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  out.push(list.slice(start).trim());
+  return out.filter(Boolean);
+}
+
+// One upstream component (status A or M): every converted class on an added or changed line.
+// uses: classUsesOf() of its tip version; hunks: its -U0 hunks (unused for a new file).
+// → one item per class: { category: "converted-class", token, lines, from, to, how, edited }.
+// edited: every use is on a line whose hunk also removes a line with that class, so the fork's
+// copy of the old line may already carry the utilities (the merge conflicts or keeps them there).
+/** @param {{ file: string, status: string, forkFile: string, uses: { tokens: string[], first: number, last: number }[], hunks?: any[], match: (token: string) => { from: string, to: string, how: string }[] }} input */
+export function analyzeClassUses({ file, status, forkFile, uses, hunks = [], match }) {
+  const hunksAt = (first, last) => hunks.filter((h) => h.newCount && h.newStart <= last && h.newStart + h.newCount - 1 >= first);
+  const removed = (h, token) => {
+    const word = new RegExp(`(^|[^\\w-])${token.replace(/[-\\^$*+?.()|[\]{}]/g, "\\$&")}($|[^\\w-])`);
+    return h.text.split("\n").some((l) => l[0] === "-" && word.test(l.slice(1)));
+  };
+  const byToken = new Map();
+  for (const u of uses) {
+    const at = status === "A" ? [] : hunksAt(u.first, u.last);
+    if (status !== "A" && !at.length) continue;
+    for (const token of u.tokens) {
+      const hits = match(token);
+      if (!hits.length) continue;
+      const it = byToken.get(token) ?? { category: "converted-class", file, forkFile, status, token, lines: [], hits, edited: true };
+      if (!it.lines.includes(u.first)) it.lines.push(u.first);
+      it.edited &&= at.some((h) => removed(h, token));
+      byToken.set(token, it);
+    }
+  }
+  return [...byToken.values()].map(({ hits, ...it }) => ({
+    ...it,
+    from: [...new Set(hits.map((h) => h.from))].join(", "),
+    to: [...new Set(hits.flatMap((h) => h.to.split(", ")))].join(", "),
+    how: [...new Set(hits.map((h) => h.how))].join(", "),
+  }));
+}
+
 // ---------------------------------------------------------------- hunks in the fork
 // A declaration the fork spread over several files (or a long one): where each hunk's
 // code sits now. The probe is the hunk's removed lines and up to CONTEXT telling base lines
@@ -473,6 +635,39 @@ export function upstreamCss(to, top = process.cwd()) {
   return new Set([...cssGrep.matchAll(/\bapp\/[^"'/]+\.css/g)].map((m) => m[0]));
 }
 
+// The converted-class items of the range: the upstream components it adds or changes, against
+// the fork's CSS entries and partials and the style sheets the fork ships (working tree).
+function convertedClassItems({ changed, from, to, top, hunks, rewrites, partials, assigned, cssImported, renamed }) {
+  const components = changed.filter((c) => /\.(tsx|jsx)$/.test(c.file) && c.where.path && c.status !== "D");
+  if (!components.length) return [];
+  const text = blobs(components.map((c) => `${to}:${c.file}`), top);
+  const uses = classUsesOf(components.map((c) => ({ id: c.file, file: c.file, text: text.get(`${to}:${c.file}`) ?? "" })));
+  const rulesOf = (css) => {
+    try {
+      return cssRulesOf(css);
+    } catch {
+      return []; // a sheet postcss cannot read styles nothing here
+    }
+  };
+  const defined = new Set();
+  for (const f of git(["ls-files", "-z", "--", "*.css"], top).split("\0").filter(Boolean)) {
+    if (existsSync(path.join(top, f))) for (const c of definedClasses(rulesOf(readFileSync(path.join(top, f), "utf8")))) defined.add(c);
+  }
+  // A sheet converted whole is gone from the fork: its rules come from upstream (the tip, else the range start).
+  const whole = new Set(rewrites.filter((r) => isCssEntry(r) && r.names?.includes("*")).map((r) => r.from));
+  const sheetRules = new Map();
+  if (whole.size) {
+    const sheetsAt = (rev) => git(["ls-tree", "-r", "--name-only", "-z", rev], top).split("\0").filter((f) => CSS.test(f));
+    for (const rev of [to, from]) {
+      const found = sheetsAt(rev).map((f) => [f, forkPathOf(f, assigned, cssImported, renamed).path]).filter(([, p]) => p && whole.has(p) && !sheetRules.has(p));
+      const texts = blobs(found.map(([f]) => `${rev}:${f}`), top);
+      for (const [f, p] of found) sheetRules.set(p, rulesOf(texts.get(`${rev}:${f}`) ?? ""));
+    }
+  }
+  const match = convertedClassMatcher({ rewrites, partials, sheetRules, defined });
+  return components.flatMap((c) => analyzeClassUses({ file: c.file, status: c.status, forkFile: c.where.path, uses: uses.get(c.file) ?? [], hunks: hunks.get(c.file) ?? [], match }));
+}
+
 /** @param {{ from?: string, to?: string, repo?: string, importedCss?: Set<string> }} [options] */
 export function portList({ from, to = "upstream/main", repo = process.cwd(), importedCss } = {}) {
   const top = git(["rev-parse", "--show-toplevel"], repo).trim();
@@ -579,6 +774,7 @@ export function portList({ from, to = "upstream/main", repo = process.cwd(), imp
     for (const it of items) locate(it, content.get(`${from}:${file}`), decls.baseDecls);
     report.items.push(...items);
   }
+  report.items.push(...convertedClassItems({ changed, from, to, top, hunks, rewrites, partials, assigned, cssImported, renamed }));
   for (const it of report.items) report.counts[it.category]++;
   return report;
 }
@@ -590,6 +786,7 @@ const INTRO = {
   "new-in-split-file": "Added to a file the fork split: it probably belongs with the moved code (hint).",
   unmapped: "No fork path: add it to modules.json (or a folder rule to move.mjs) first; a name the lint rejects (rename needed): add it to renames.json.",
   gone: "The fork deleted the file or declaration and nothing records where it went: decide.",
+  "converted-class": "Upstream components use a class whose style the fork moved into Tailwind utilities (rewrites.json, css-partials.json): give them the utilities of the entry's `to` file and record the declaration.",
   other: "Files that are neither code nor CSS, merged as they are.",
 };
 // Where locateHunks found a hunk: one place, several (ambiguous), or none.
@@ -612,6 +809,7 @@ export function render(report, { skipAuto = false } = {}) {
     lines.push(`## ${c}`, "", INTRO[c], "");
     for (const i of items) {
       if (c === "unmapped") lines.push(`- \`${i.file}\` (${i.status}): ${i.note}`);
+      else if (c === "converted-class") lines.push(`- \`${i.file}\`${i.forkFile !== i.file ? ` → \`${i.forkFile}\`` : ""}: \`${i.token}\` (line ${i.lines.join(", ")}; \`${i.from}\` → ${i.to.split(", ").map((t) => `\`${t}\``).join(", ")}; ${i.how}${i.edited ? "; also on upstream's old line" : ""})`);
       else if (c === "other") lines.push(`- \`${i.file}\`${i.forkFile !== i.file ? ` → \`${i.forkFile}\`` : ""} (${i.status})${i.note ? `: ${i.note}` : ""}`);
       else {
         lines.push(`- \`${i.declaration}\` (${i.kind}) in \`${i.file}\` → fork \`${i.to ?? i.forkFile}\`${i.derived ? " (private helper, found there)" : ""}`);
