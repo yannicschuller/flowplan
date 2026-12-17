@@ -75,6 +75,7 @@
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-router-ssr-query": "^1.167.3",
     "@tanstack/react-start": "^1.170.1",
+    "@tanstack/react-virtual": "^3.15.0",
     "@tesseract.js-data/chi_sim": "^1.0.0",
     "@tesseract.js-data/deu": "^1.0.0",
     "@tesseract.js-data/eng": "^1.0.0",

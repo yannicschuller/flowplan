@@ -42,6 +42,9 @@ import type { TreeFolds } from "./use-tree-folds";
 import type { TreeHandle } from "./use-tree-handle";
 import type { TreeUi } from "./use-tree-ui";
 import type { WorkspaceView } from "../shell-data/use-workspace-view";
+import { indexById } from "@/modules/document-model/page-path";
+import { useMemo, useRef } from "react";
+import { VIRTUAL_LEVEL_MIN, VirtualTreeLevel, virtualStep } from "./virtual-tree-level";
 export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, frames, journalOpeners, offlineSetup, pageOpening, pageSelection, places, selection, sidebarTabState, spaceOrder, treeBranchState, treeDrag, treeFolds, treeHandle, treeUi, view }: { addPageFlow: AddPage; core: PageDataState; dialogs: ShellDialogs; docListPlace: DocListPlace; env: ShellEnvironment; frames: ShellFrames; journalOpeners: JournalOpeners; offlineSetup: OfflineSetup; pageOpening: PageOpening; pageSelection: PageSelection; places: Places; selection: SelectionState; sidebarTabState: SidebarTabsState; spaceOrder: SpaceOrder; treeBranchState: TreeBranch; treeDrag: TreeDrag; treeFolds: TreeFolds; treeHandle: TreeHandle; treeUi: TreeUi; view: WorkspaceView }) {
   "use no memo";
   const { addPage, fileDrop, setFileDrop, uploadFilePages } = addPageFlow;
@@ -49,7 +52,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
   const { setSpaceExport, setSpaceManager } = dialogs;
   const { docIndex, placeFromTree } = docListPlace;
   const { coarsePointer, phone, t, touchPhone } = env;
-  const { pageDragEnded: pageDragEndedRef, setMobile, setPageDrag, tabs, treeDragSource: treeDragSourceRef } = frames;
+  const { pageDrag, pageDragEnded: pageDragEndedRef, setMobile, setPageDrag, tabs, treeDragSource: treeDragSourceRef } = frames;
   const { openJournalToday } = journalOpeners;
   const { offlineKeep } = offlineSetup;
   const { openPage } = pageOpening;
@@ -200,13 +203,15 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     add: (p) => (p.kind === "journal" && deviceOffline() ? runWorkspaceAction(openJournalToday(p.id)) : addPage("document", p.id, p.space_id)),
   });
   // Pages whose title matches the filter, plus all their parent pages.
-  const filterMatches = (() => {
+  // Once per filter text and page list, not per render.
+  const untitledLabel = t("Ohne Titel", "Untitled");
+  const filterMatches = useMemo(() => {
     const query = treeFilter.trim().toLocaleLowerCase("de");
     if (!query) return null;
-    const byId = new Map(activePages.map((p) => [p.id, p]));
+    const byId = indexById(activePages);
     const shown = new Set<string>();
     for (const p of activePages)
-      if ((p.title || t("Ohne Titel", "Untitled")).toLocaleLowerCase("de").includes(query))
+      if ((p.title || untitledLabel).toLocaleLowerCase("de").includes(query))
         for (
           let at: Page | undefined = p;
           at && !shown.has(at.id);
@@ -214,7 +219,14 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
         )
           shown.add(at.id);
     return shown;
-  })();
+  }, [treeFilter, activePages, untitledLabel]);
+  const selectedSet = useMemo(() => new Set(selectedPages), [selectedPages]);
+  // Pages per space, for the sub-spaces' counts.
+  const spacePageCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of activePages) counts.set(p.space_id, (counts.get(p.space_id) ?? 0) + 1);
+    return counts;
+  }, [activePages]);
   useLayoutSync(() => {
     const move = treeMoveRef.current,
       root = treeRoot.current;
@@ -229,11 +241,24 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     treeMoveRef.current = null;
     flipList(root, items, (el) => el.getAttribute("data-page-id") ?? undefined, move.at, { duration: 220 });
   }, [treeItems, treeLayout, treeMoveRef, treeRoot]);
-  // The pages of a level of the tree, in order.
-  const treeLevel = (parentId: string | null, sid: string) =>
-    (treeIndex.get(parentId ?? `space:${sid}`) || []).filter(
-      (p) => p.space_id === sid && (!filterMatches || filterMatches.has(p.id)),
-    );
+  // The pages of a level of the tree, in order. The same array from render
+  // to render while the pages and the filter stay (a virtualized level
+  // indexes it once).
+  const levelCache = useRef<{ index: typeof treeIndex; filter: typeof filterMatches; levels: Map<string, Page[]> } | null>(null);
+  if (levelCache.current?.index !== treeIndex || levelCache.current.filter !== filterMatches)
+    levelCache.current = { index: treeIndex, filter: filterMatches, levels: new Map() };
+  const treeLevel = (parentId: string | null, sid: string): Page[] => {
+    const key = `${parentId ?? ""}|${sid}`,
+      levels = levelCache.current!.levels;
+    let level = levels.get(key);
+    if (!level) {
+      level = (treeIndex.get(parentId ?? `space:${sid}`) || []).filter(
+        (p) => p.space_id === sid && (!filterMatches || filterMatches.has(p.id)),
+      );
+      levels.set(key, level);
+    }
+    return level;
+  };
   // Below a journal the days do not all show (#49): today, the last days and
   // folders per year and month, as the journal's setting says
   // (modules/shared/journal-nav.ts). Computed once per journal and render; hidden days
@@ -265,7 +290,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
   // page, else the first page – as long as it is shown (parents unfolded).
   // With a focused branch (#318) only its pages, the root always unfolded.
   function treeStop(sid: string, root?: string): string | null {
-    const byId = new Map(activePages.map((p) => [p.id, p]));
+    const byId = indexById(activePages);
     const shownPage = (page: Page | undefined): boolean => {
       if (!page || page.space_id !== sid || (filterMatches && !filterMatches.has(page.id))) return false;
       if (root && !branchPath(activePages, page.id).includes(root)) return false;
@@ -301,25 +326,29 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     });
   }
   function treeNavKey(
-    e: React.KeyboardEvent<HTMLDivElement>,
+    e: React.KeyboardEvent<HTMLElement>,
     item: { children: boolean; closed: boolean; parentTree?: string | null; fold: (fold: boolean) => void; activate: () => void },
   ) {
     const row = e.currentTarget,
       items = [...(row.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('[role="treeitem"]') || [])],
       at = items.indexOf(row);
     const focusItem = (el?: HTMLElement) => el?.focus();
+    // In a large level not every row is rendered (virtual-tree-level.tsx).
+    const step = (el: HTMLElement | undefined, key: "ArrowDown" | "ArrowUp" | "Home" | "End") => {
+      if (!virtualStep(row, el, key)) focusItem(el);
+    };
     switch (e.key) {
       case "ArrowDown":
-        focusItem(items[at + 1]);
+        step(items[at + 1], e.key);
         break;
       case "ArrowUp":
-        focusItem(items[at - 1]);
+        step(items[at - 1], e.key);
         break;
       case "Home":
-        focusItem(items[0]);
+        step(items[0], e.key);
         break;
       case "End":
-        focusItem(items[items.length - 1]);
+        step(items[items.length - 1], e.key);
         break;
       case "ArrowRight":
         if (!item.children) return;
@@ -348,7 +377,20 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     stop: string | null = null,
   ): React.ReactNode {
     if (level > 20) return null;
-    return treeLevel(parentId, sid).map((p) => treeRow(p, sid, level, stop));
+    const pages = treeLevel(parentId, sid);
+    if (pages.length < VIRTUAL_LEVEL_MIN) return pages.map((p) => treeRow(p, sid, level, stop));
+    // A large level (a Notion import): only the rows near the
+    // window, plus the Tab stop, the focused row, the open page and a
+    // page being dragged.
+    return (
+      <VirtualTreeLevel
+        key={`${parentId ?? ""}|${sid}`}
+        items={pages}
+        keep={[stop, treeFocus, screen === "page" ? pageId : null, pageDrag ? treeDragSourceRef.current : null]}
+        scroller={treeRoot}
+        render={(p, at) => treeRow(p, sid, level, stop, { setSize: at.count, posInSet: at.index + 1 })}
+      />
+    );
   }
   // Sub-spaces (#818): a folder row per sub-space of `parentId` with its
   // pages and sub-spaces below, then "Unterbereich hinzufügen". Open by
@@ -362,7 +404,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
           .filter((sub) => spaceMatches(sub.id))
           .map((sub, _, shown) => {
             const open = !!filterMatches || folds.has(`so:${sub.id}`);
-            const count = activePages.filter((p) => p.space_id === sub.id).length;
+            const count = spacePageCounts.get(sub.id) ?? 0;
             const order = shown.map((s) => s.id),
               reorderable = writesIn(parentId) && !filterMatches && order.length > 1;
             const menuAt = (x: number, y: number) => setSubspaceMenu({ id: sub.id, x, y });
@@ -463,7 +505,15 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
         {/* Only once, at the end of a space: deeper sub-spaces are added
             from a sub-space's overview ("Unterbereich hinzufügen" there). */}
         {level === 0 && writesIn(parentId) && !filterMatches && depth < SUBSPACE_DEPTH && !boot.spaces.find((sp) => sp.id === parentId)?.encrypted && (
-          <button type="button" role="treeitem" aria-selected={false} className="page-nav add-subspace" onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}>
+          <button
+            type="button"
+            role="treeitem"
+            aria-selected={false}
+            className="page-nav add-subspace"
+            onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}
+            // The tree's keys from its last item too (End lands here).
+            onKeyDown={(e) => treeNavKey(e, { children: false, closed: true, fold: () => {}, activate: () => e.currentTarget.click() })}
+          >
             <span className="tree-toggle" aria-hidden="true" />
             <Plus size={15} aria-hidden />
             <span>{t("Unterbereich hinzufügen", "Add sub-space")}</span>
@@ -700,7 +750,8 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     level: number,
     stop: string | null,
     // root: the page of a focused branch (#318), always unfolded.
-    place: { parentTree?: string; today?: boolean; root?: boolean } = {},
+    // setSize/posInSet: its place in a virtualized level (not all rows exist).
+    place: { parentTree?: string; today?: boolean; root?: boolean; setSize?: number; posInSet?: number } = {},
   ): React.ReactNode {
         const journal = p.kind === "journal" && !filterMatches ? journalTree(p) : null;
         const records = p.kind === "database" ? recordsShown(p.id, sid) : [];
@@ -719,7 +770,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
               page={p}
               level={level}
               active={active}
-              multiSelected={selectedPages.includes(p.id)}
+              multiSelected={selectedSet.has(p.id)}
               selectMode={selecting || selectedPages.length > 0}
               selecting={selecting}
               fileDrop={fileDrop === `p:${p.id}`}
@@ -731,6 +782,8 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
               today={!!place.today}
               unsorted={boot.captureInbox?.pageId === p.id ? boot.captureInbox.unsorted : undefined}
               parentTree={place.parentTree}
+              setSize={place.setSize}
+              posInSet={place.posInSet}
               canCreate={canCreate}
               handles={touchHandles === p.id}
               draggable={canCreate && !coarsePointer}
