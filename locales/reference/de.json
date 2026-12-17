@@ -3629,6 +3629,7 @@
   "Cancelled: {0}": "Abgesagt: {0}",
   "Cancelled: {0} of {1} files were imported, the rest was not.": "Abgebrochen: {0} von {1} Dateien sind importiert, die übrigen nicht.",
   "Cancelled.": "Abgebrochen.",
+  "Cancelled. The last records sent may already be checked.": "Abgebrochen. Die zuletzt gesendeten Einträge sind vielleicht schon geprüft.",
   "Cancelling …": "Wird abgebrochen …",
   "Cannot be changed": "Nicht änderbar",
   "Cannot be changed in reading mode": "Im Lesemodus nicht änderbar",

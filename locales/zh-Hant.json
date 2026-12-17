@@ -3629,6 +3629,7 @@
   "Cancelled: {0}": "已取消：{0}",
   "Cancelled: {0} of {1} files were imported, the rest was not.": "已取消：已匯入 {1} 個檔案中的 {0} 個，其餘未匯入。",
   "Cancelled.": "已取消。",
+  "Cancelled. The last records sent may already be checked.": "",
   "Cancelling …": "正在取消 …",
   "Cannot be changed": "無法更改",
   "Cannot be changed in reading mode": "閱讀模式下無法更改",

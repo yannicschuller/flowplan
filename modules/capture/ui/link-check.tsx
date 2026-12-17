@@ -57,7 +57,11 @@ export function useLinkCheck(pageId: string, onDone: () => void) {
           ok = response.ok;
           raw = await response.json().catch(() => ({}));
         } catch {
-          if (!controller.signal.aborted) message = t("Keine Verbindung zum Server.", "No connection to the server.");
+          // Cancelled while the server worked: its batch may be written but
+          // is not counted.
+          message = controller.signal.aborted
+            ? t("Abgebrochen. Die zuletzt gesendeten Einträge sind vielleicht schon geprüft.", "Cancelled. The last records sent may already be checked.")
+            : t("Keine Verbindung zum Server.", "No connection to the server.");
           break;
         }
         const answer = ok ? checkAnswer.safeParse(raw).data : undefined;

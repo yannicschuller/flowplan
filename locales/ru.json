@@ -3629,6 +3629,7 @@
   "Cancelled: {0}": "Отменено: {0}",
   "Cancelled: {0} of {1} files were imported, the rest was not.": "Отменено: импортировано {0} из {1} файлов, остальные – нет.",
   "Cancelled.": "Отменено.",
+  "Cancelled. The last records sent may already be checked.": "",
   "Cancelling …": "Отмена …",
   "Cannot be changed": "Изменить нельзя",
   "Cannot be changed in reading mode": "Нельзя изменить в режиме чтения",

@@ -3629,6 +3629,7 @@
   "Cancelled: {0}": "रद्द किया गया: {0}",
   "Cancelled: {0} of {1} files were imported, the rest was not.": "रद्द किया गया: {1} में से {0} फ़ाइलें इंपोर्ट हुईं, बाकी नहीं।",
   "Cancelled.": "रद्द किया गया।",
+  "Cancelled. The last records sent may already be checked.": "",
   "Cancelling …": "रद्द किया जा रहा है …",
   "Cannot be changed": "बदला नहीं जा सकता",
   "Cannot be changed in reading mode": "पढ़ने के मोड में बदला नहीं जा सकता",

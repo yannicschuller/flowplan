@@ -3629,6 +3629,7 @@
   "Cancelled: {0}": "キャンセル済み：{0}",
   "Cancelled: {0} of {1} files were imported, the rest was not.": "キャンセルしました：{1}個中{0}個のファイルをインポートし、残りはインポートしていません。",
   "Cancelled.": "キャンセルしました。",
+  "Cancelled. The last records sent may already be checked.": "キャンセルしました。最後に送信したレコードは既にチェック済みの可能性があります。",
   "Cancelling …": "キャンセル中…",
   "Cannot be changed": "変更できません",
   "Cannot be changed in reading mode": "閲覧モードでは変更できません",

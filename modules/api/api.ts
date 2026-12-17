@@ -3726,6 +3726,14 @@ async function runCommand(
       }
       case "row.update": {
         const p = await write();
+        // Optional (#1176): the update holds only under this database schema
+        // version; locking the database row after write() keeps the lock order
+        // of database.update, which then waits for this commit.
+        if (b.databaseVersion !== undefined) {
+          const schema = await one<{ version: number }>(`SELECT version FROM databases WHERE page_id=?${sql.forUpdate()}`, pid());
+          if (!schema || Number(schema.version) !== z.number().int().parse(b.databaseVersion))
+            throw new HttpError(409, "Die Datenbank wurde geändert. Bitte erneut prüfen.");
+        }
         // The whole row goes to assertRowAccess(): raw.
         const rid = uuid.parse(b.rowId),
           row = await one<{

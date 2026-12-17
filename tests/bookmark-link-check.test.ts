@@ -241,20 +241,22 @@ test("a result property the person may not change refuses the check before any p
   assert.deepEqual(seen, []);
 });
 
-test("a read rule set on the link while it is probed keeps the target out of an unrestricted property", async () => {
+test("a read rule set on the link while it is probed: the record is reported changed, nothing written", async () => {
   const pageId = await database();
   const rid = await record(pageId, "https://moved.example/");
   // The probe runs after the result properties exist; the owner restricts the link meanwhile.
   const probe = async (): Promise<Probe> => {
     const fields = await fieldsOf(pageId);
-    await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields.map((f) => (f.id === "bm_url" ? { ...f, access: { read: "editors" } } : f))), pageId);
+    // As database.update does: the schema version goes up.
+    await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(fields.map((f) => (f.id === "bm_url" ? { ...f, access: { read: "editors" } } : f))), pageId);
     return { status: 200, finalUrl: "https://secret-target.example/", redirects: 1 };
   };
   const answer = await checkBookmarkLinks(editor, pageId, [rid], probe);
   const cells = await cellsOf(rid);
-  assert.equal(cells.bm_status, LINK_STATUS.redirect);
+  assert.deepEqual(answer.changed, [rid]);
+  assert.equal(answer.results.length, 0);
+  assert.equal(cells.bm_status, undefined);
   assert.equal(cells.bm_final, undefined);
-  assert.equal(answer.results[0].finalUrl, undefined);
 });
 
 test("refusals do not name a result property hidden from the person", async () => {

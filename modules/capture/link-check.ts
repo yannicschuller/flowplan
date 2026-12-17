@@ -13,7 +13,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { orm } from "@/modules/platform/orm";
-import { one, sql, transaction } from "@/modules/platform/db";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { HttpError } from "@/modules/platform/http-error";
@@ -201,19 +200,24 @@ export async function checkBookmarkLinks(user: Identity, pageId: string, rowIds:
   // ---- Result properties ----
   await ensureFields(user, pageId, role === "owner");
   // Whether the redirect target may be written, decided on the properties
-  // as they are when the record is written: a read rule set on the link
-  // while the probes ran counts.
-  const writesFinal = async (current: Field[]) => {
-    const now = current.find((f) => f.id === "bm_url");
-    const target = current.find((f) => f.id === "bm_final");
-    return (
-      !!now &&
-      !!target &&
-      !(await unwritableFieldIds(user, page, current)).has("bm_final") &&
-      // The target never reaches more people than the link itself.
-      (!readRestricted(now) || sameRead(now, target))
-    );
-  };
+  // at schema version `schema`; each write holds only under that version
+  // (row.update `databaseVersion`), so a read rule set on the link while the
+  // probes ran answers 409 instead of writing the target.
+  const [schema] = await orm
+    .select({ fields: databasesTable.fields, version: databasesTable.version })
+    .from(databasesTable)
+    .where(eq(databasesTable.page_id, pageId))
+    .limit(1);
+  if (!schema) throw new HttpError(404, "Datenbank nicht gefunden.");
+  const current: Field[] = JSON.parse(schema.fields);
+  const now = current.find((f) => f.id === "bm_url");
+  const target = current.find((f) => f.id === "bm_final");
+  const writesFinal =
+    !!now &&
+    !!target &&
+    !(await unwritableFieldIds(user, page, current)).has("bm_final") &&
+    // The target never reaches more people than the link itself.
+    (!readRestricted(now) || sameRead(now, target));
   // ---- Probe ----
   const probed: { rowId: string; url: string; version: number; probe: Probe }[] = [];
   // The workers stop at the first refused probe.
@@ -240,15 +244,16 @@ export async function checkBookmarkLinks(user: Identity, pageId: string, rowIds:
     if (!done) continue;
     const verdict = classify(item.url, done.probe);
     const cells: ResultCells = { bm_status: verdict.status, bm_checked: today };
-    let wroteFinal = false;
+    if (writesFinal) cells.bm_final = verdict.finalUrl ?? "";
     try {
-      await transaction(async () => {
-        // Locks the database's row: a property change waits for this write.
-        const current = await one<{ fields: string }>(`SELECT fields FROM databases WHERE page_id=?${sql.forUpdate()}`, pageId);
-        wroteFinal = !!current && (await writesFinal(JSON.parse(current.fields)));
-        if (wroteFinal) cells.bm_final = verdict.finalUrl ?? "";
-        await command(user, { action: "row.update", pageId, rowId: item.rowId, version: item.version, cells }, true);
-      }, user);
+      await command(user, {
+        action: "row.update",
+        pageId,
+        rowId: item.rowId,
+        version: item.version,
+        cells,
+        ...(writesFinal && { databaseVersion: Number(schema.version) }),
+      });
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
       if (e.status === 409) changed.push(item.rowId);
@@ -256,7 +261,7 @@ export async function checkBookmarkLinks(user: Identity, pageId: string, rowIds:
       continue;
     }
     const result: CheckResult = { rowId: item.rowId, status: verdict.status };
-    if (wroteFinal && verdict.finalUrl) result.finalUrl = verdict.finalUrl;
+    if (writesFinal && verdict.finalUrl) result.finalUrl = verdict.finalUrl;
     if (done.probe.status !== null) result.code = done.probe.status;
     results.push(result);
   }
