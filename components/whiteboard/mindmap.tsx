@@ -516,12 +516,29 @@ export function useMindMap(api: MindMapApi) {
     const depth = treeOf(id)?.depth.get(id);
     return depth === undefined ? "" : t(`Ebene ${depth + 1 + by}`, `Level ${depth + 1 + by}`);
   };
-  function removedToast(n: number) {
+  // The undo offer after deleting topics undoes exactly that deletion: the
+  // undo step itself while it is still the last one, else (edits since)
+  // the deleted items come back as they were and the later edits stay.
+  function removedToast(n: number, removed: readonly WhiteboardItem[] = []) {
     if (!n) return;
     const text = t(`Ast gelöscht (${plural(t, n)})`, `Branch deleted (${plural(t, n)})`);
     say(text);
+    const { undo } = ref.current;
+    undo.stopCapturing();
+    const step = undo.undoStack[undo.undoStack.length - 1];
     showUndo(text, () => {
-      ref.current.undo.undo();
+      const { undo, itemsMap, change, addItem } = ref.current;
+      if (step && undo.undoStack[undo.undoStack.length - 1] === step) {
+        undo.undo();
+        return;
+      }
+      const missing = removed.filter((i) => !itemsMap.get(i.id));
+      if (!missing.length) return;
+      undo.stopCapturing();
+      change(() => {
+        for (const { id, ...rest } of missing) addItem(rest, id);
+      });
+      undo.stopCapturing();
     });
   }
   const act = {
@@ -565,10 +582,12 @@ export function useMindMap(api: MindMapApi) {
     },
     remove(id: string) {
       finish();
-      const c = mindRemoveBranch(storedNow(), id);
+      const now = storedNow();
+      const c = mindRemoveBranch(now, id);
       if (!c) return;
+      const gone = new Set(c.remove);
       apply(c);
-      removedToast(c.remove.length);
+      removedToast(c.remove.length, now.filter((i) => gone.has(i.id)));
     },
     removeOnly(id: string) {
       finish();

@@ -1757,6 +1757,8 @@ export default function Whiteboard({
   const removeSelected = () => {
     // Topics of mind maps go with their branches, with an undo offer.
     const branches = mind.removal(selection);
+    // What goes, as stored: the undo offer can bring exactly it back.
+    const removed: WhiteboardItem[] = [];
     change(() => {
       const stored = folding.all;
       // A rack goes together with the devices in it.
@@ -1768,6 +1770,8 @@ export default function Whiteboard({
       for (const id of gone) {
         const target = byId.get(id) ?? folding.stored(id) ?? mind.stored(id);
         if (!target || target.locked) continue;
+        const was = itemsMap.get(id)?.toJSON();
+        if (was) removed.push({ ...was, id } as WhiteboardItem);
         itemsMap.delete(id);
         // Connectors attached to removed items keep their last position.
         for (const c of stored)
@@ -1787,7 +1791,7 @@ export default function Whiteboard({
           }
       }
     });
-    mind.removedToast(branches.size);
+    mind.removedToast(branches.size, removed);
   };
   const duplicate = (original = selected, offset = 24) => {
     // Copies of groups are groups of their own.
