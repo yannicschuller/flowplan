@@ -24,6 +24,7 @@ import { fullWidthPagesSchema } from "@/modules/document-model/page-width-pref";
 import { commentMarginSchema } from "@/modules/comments/comment-margin-pref";
 import { strikeDoneTasksSchema } from "@/modules/ui/done-strike-pref";
 import { sidebarTabLayoutSchema, sidebarTabsSchema } from "@/modules/shared/sidebar-tabs-pref";
+import { SHORTCUT_ACTIONS, SIDEBAR_LAYOUT_MAX, SIDEBAR_SECTION_KINDS, SIDEBAR_TAB_KINDS, sidebarLayoutSchema } from "@/modules/shared/sidebar-layout";
 import { postponeOptionsSchema } from "@/modules/shared/postpone-options";
 import { unassignedTasksSchema } from "@/modules/tasks/unassigned-tasks-pref";
 import { foldedGroupsSchema } from "@/modules/shared/my-tasks-folded";
@@ -133,7 +134,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.sidebarLayout", "profile.sidebarLayoutState", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -845,6 +846,20 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: the order of the sidebar's tabs – `pages`, `chat`, `calendar`, `tasks` (a compact My tasks) and `favorites` – and which of them are hidden. Missing tabs follow at the end; at least one tab stays shown. By default `tasks` and `favorites` are hidden. Display only. Delivered with the bootstrap as `sidebarTabLayout`.",
     input: z.object({ action: z.literal("profile.sidebarTabLayout"), sidebarTabLayout: sidebarTabLayoutSchema }),
     result: z.object({ sidebarTabLayout: sidebarTabLayoutSchema }),
+  },
+  {
+    action: "profile.sidebarLayout",
+    summary: "Arrange the sidebar: tabs, shortcuts and sections",
+    description: `For the caller, on all devices: the sidebar as \`{ v: 1, tabs }\` – at most ${SIDEBAR_LAYOUT_MAX.tabs} tabs, each with an \`id\` (1–24 letters, digits, \`-\` or \`_\`, unique across tabs and rows), a \`kind\` (${SIDEBAR_TAB_KINDS.join(", ")}), an optional \`name\` and \`icon\`, and up to ${SIDEBAR_LAYOUT_MAX.rows} \`shortcuts\` (rows at the top: \`kind: "action"\` with an \`action\` of ${SHORTCUT_ACTIONS.join(", ")}, or \`kind: "page"\` with \`pageId\` and \`workspaceId\`) and \`sections\` (lists below: ${SIDEBAR_SECTION_KINDS.join(", ")}; \`space\` names a \`spaceId\`, \`databaseView\` a \`workspaceId\`, \`pageId\` and \`viewId\`; \`limit\` 1–${SIDEBAR_LAYOUT_MAX.limit}). At most ${SIDEBAR_LAYOUT_MAX.bytes} bytes as JSON. Kinds and fields a version does not know are kept and only not shown; rows the caller cannot open are hidden, not removed. A malformed or oversized layout is refused (400). null restores the default (Home with Home, Meetings, Inbox, My tasks, Library and New page, then favourites, collections, chat and the spaces; Meetings with today's calendar); a layout equal to the default is stored as none. \`base\` (recommended): the layout the change was made on, as last read; when the layout in effect differs – changed meanwhile on another device – the write is refused with 409, and the client reads it again (\`profile.sidebarLayoutState\`) and makes its change on that. Display only. Delivered with the bootstrap as \`sidebarLayout\`; \`profile.sidebarTabLayout\` (older clients) still moves Home and Meetings.`,
+    input: z.object({ action: z.literal("profile.sidebarLayout"), sidebarLayout: sidebarLayoutSchema.nullable(), base: sidebarLayoutSchema.optional() }),
+    result: z.object({ sidebarLayout: sidebarLayoutSchema }),
+  },
+  {
+    action: "profile.sidebarLayoutState",
+    summary: "Read the caller's sidebar layout",
+    description: "The caller's sidebar layout as it applies now (`sidebarLayout`, the default when none is stored) – the `base` for the next `profile.sidebarLayout`.",
+    input: z.object({ action: z.literal("profile.sidebarLayoutState") }),
+    result: z.object({ sidebarLayout: sidebarLayoutSchema }),
   },
   {
     action: "profile.workspaceOrder",

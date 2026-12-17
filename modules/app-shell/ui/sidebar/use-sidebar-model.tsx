@@ -51,11 +51,11 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   const { openSearch } = paletteHandle;
   const { dark, featureShown, hiddenTools, placeShown, toggleTheme } = prefs;
   const { setShortcuts } = shortcutState;
-  const { meetingsShown, setStackedMenu } = sidebarTabState;
+  const { setStackedMenu } = sidebarTabState;
   const { pressMenu, pressOpen } = treeDrag;
   const { foldGroup, groupFolded } = treeFolds;
   const { setPageMenu } = treeUi;
-  const { favorites, hasLibrary, recordView, todayFavorites } = view;
+  const { favorites, recordView, todayFavorites } = view;
   // The workspace footer keeps Settings in reach and reveals other tools on demand.
   const sidebarTools: SidebarTool[] = [
     { id: "templates", label: t("Vorlagen", "Templates"), icon: SquaresFour, onSelect: openTemplates },
@@ -231,11 +231,12 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   );
   // The phone's drawer is compact (#1082): Suchen, Startseite and
   // Posteingang are in the bottom bar, so the navigation keeps only the
-  // places the bar lacks – KI fragen, Bibliothek, Meetings, Meine Aufgaben –
-  // as one row of small chips, without the caret that folds it.
+  // places the bar lacks – KI fragen at the top, Bibliothek, Meetings, Meine
+  // Aufgaben in the Home tab (sidebar-shortcuts.tsx) – as small chips.
   const chipNav = phone;
-  // A row of chips with nothing in it is left out.
-  const mainNavShown = !chipNav || canAsk || hasLibrary || meetingsShown || placeShown("tasks") || screen === "tasks";
+  // The top holds Search and KI fragen: on the phone a row of chips with
+  // nothing in it is left out.
+  const mainNavShown = !chipNav || canAsk;
   // Phones rarely have a keyboard: no "Tastenkürzel" in the sheet (#620;
   // iPad and wider windows keep it in the row). The sheet follows the row's
   // choice but always keeps Settings (#589).

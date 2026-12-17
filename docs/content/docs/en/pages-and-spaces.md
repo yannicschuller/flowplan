@@ -129,13 +129,9 @@ Flowplan remembers what you expanded and collapsed – in your account, per work
 
 ### Tabs in the sidebar {since=0.14.3}
 
-With [chat](/chat), calendar or [meetings](/scheduled-meetings) on, tabs switch the sidebar: **Pages**, **Chat** (with **Unread first**) and **Calendar** (month, events, meetings). Dots mark @mentions and meetings on now or soon. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) choose; phones: swipe across the tabs.
+At the top stay **Search** and **Ask AI**, below them two tabs of the same width. **Home**: rows as in Notion (**Home**, **Meetings**, **Inbox**, **My tasks**, **Library**, **New page**, where available), a thin line, then favourites, collections, [chat](/chat) and the spaces with the filter. **Meetings** (with calendar or [meetings](/scheduled-meetings) on): month, events, next meetings; a dot for one on now or soon. On phones the rows are chips, without Home and Inbox. {since=0.15.1}
 
-Right-click (or long-press) tabs: **Show everything stacked** (back: right-click a heading). Drag or <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> reorders. {since=0.14.3}
-
-On phones: **Meetings** and **My tasks** as chips, the filter behind the magnifier, handle ⠿ and **+** after a long press. {since=0.14.3}
-
-Only two tabs of the same width, with names: **Home** (pages, chat in it) and **Calendar**. {since=0.15.1}
+<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd> (Mac: <kbd>⌥</kbd>) choose; phones: swipe. Right-click (or long-press) a tab: **Show everything stacked**. Drag or <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> reorders, on all your devices. On phones handle ⠿ and **+** after a long press. {since=0.14.3}
 
 ### Focus a branch in the sidebar {since=0.9.8}
 

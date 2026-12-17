@@ -55,7 +55,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (modules/admin/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 207;
+export const SCHEMA_VERSION = 208;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1966,6 +1966,10 @@ function migrate(d: DatabaseSync) {
   // modules/chat/chat-webhooks.ts): chat_webhooks and the webhook columns of
   // chat_messages.
   migrateChatWebhooks(d);
+  // Schema 208 – the person's own sidebar (Notion-style tabs, shortcuts and
+  // sections, modules/shared/sidebar-layout.ts): users.sidebar_layout and
+  // users.sidebar_layout_set.
+  migrateSidebarLayout(d);
   // A database from a newer version keeps its number.
   if (Number(d.prepare("PRAGMA user_version").get()!.user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3571,6 +3575,15 @@ export function migrateSidebarTabsPref(d: DatabaseSync) {
 export function migrateSidebarTabLayout(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all()).some((c) => c.name === "sidebar_tab_layout"))
     d.exec("ALTER TABLE users ADD COLUMN sidebar_tab_layout TEXT");
+}
+// users.sidebar_layout (modules/app-shell/user-sidebar-layout.ts): the person's
+// sidebar as JSON (NULL: the default); users.sidebar_layout_set: 1 once it
+// was saved (or reset) – until then the older sidebar_tab_layout's order of
+// Home and Meetings applies.
+export function migrateSidebarLayout(d: DatabaseSync) {
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(users)");
+  if (!columns.includes("sidebar_layout")) d.exec("ALTER TABLE users ADD COLUMN sidebar_layout TEXT");
+  if (!columns.includes("sidebar_layout_set")) d.exec("ALTER TABLE users ADD COLUMN sidebar_layout_set INTEGER");
 }
 // page_reminders.paused_at (#1025, modules/notifications/page-reminders.ts): when the worker
 // last found the reminder due while its task was done (NULL: not paused).

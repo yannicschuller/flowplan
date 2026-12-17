@@ -2,11 +2,12 @@ import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { switchOn } from "./workspace-modules";
 
-// #1082 as the fork shows it, two tabs: Start (the pages) and Kalender. The
-// tab row's menu switches to the stacked sidebar and a section heading's
-// menu back; the menu, dragging and Alt + ← / → reorder the two tabs; all
-// of it is kept for the person (bootstrap, reload) and Alt + 1 / 2 follow
-// the order. The Kalender tab shows a dot while a meeting begins within 15
+// #1082 as the fork shows it, the two tabs of the person's sidebar layout:
+// Start and Meetings. The tab row's menu switches to the stacked sidebar and
+// a section heading's menu back; the menu, dragging and Alt + ← / → reorder
+// the two tabs; all of it is kept for the person (profile.sidebarLayout,
+// and the older sidebarTabLayout of the bootstrap follows; reload) and
+// Alt + 1 / 2 follow the order. The Meetings tab shows a dot while a meeting begins within 15
 // minutes. On a phone a sideways swipe on the tab strip shows the
 // neighbouring tab; a swipe to the left in the list closes the drawer as
 // always, and the pages filter is always shown.
@@ -17,6 +18,7 @@ test.afterEach(async ({ page }) => {
   await restore?.();
   restore = null;
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarLayout", sidebarLayout: null } });
   await page.request.post("/api/command", {
     headers: { origin },
     data: { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["pages", "chat", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] } },
@@ -52,11 +54,11 @@ test("sidebar tabs: menu to stacked and back, reorder, kept, Alt + n in order", 
   const sidebar = page.locator("aside.sidebar");
   const tablist = sidebar.getByRole("tablist", { name: "Seitenleiste" });
   const tab = (name: RegExp) => tablist.getByRole("tab", { name });
-  await expect.poll(() => tabNames(page)).toEqual(["pages", "calendar"]);
+  await expect.poll(() => tabNames(page)).toEqual(["home", "meetings"]);
   const menu = page.getByRole("menu", { name: "Tabs der Seitenleiste" });
 
   // Right click on the row: "Alles untereinander anzeigen" – the stacked sidebar.
-  await tab(/^Kalender/).click({ button: "right" });
+  await tab(/^Meetings/).click({ button: "right" });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitemcheckbox")).toHaveCount(0);
   await menu.getByRole("menuitem", { name: "Alles untereinander anzeigen" }).click();
@@ -70,35 +72,35 @@ test("sidebar tabs: menu to stacked and back, reorder, kept, Alt + n in order", 
   await expect(tablist.getByRole("tab")).toHaveCount(2);
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).sidebarTabs).toBe(true);
 
-  // Reorder: "Nach rechts" in the menu of Start (Shift+F10), Alt + ← back, dragging Kalender to the front.
+  // Reorder: "Nach rechts" in the menu of Start (Shift+F10), Alt + ← back, dragging Meetings to the front.
   await tab(/^Start/).focus();
   await page.keyboard.press("Shift+F10");
   await expect(menu.getByRole("menuitem", { name: "Nach links" })).toBeDisabled();
   await menu.getByRole("menuitem", { name: "Nach rechts" }).click();
-  expect(await tabNames(page)).toEqual(["calendar", "pages"]);
+  expect(await tabNames(page)).toEqual(["meetings", "home"]);
   // The moved tab takes the focus in the next frame.
   await expect(tab(/^Start/)).toBeFocused();
   await page.keyboard.press("Alt+ArrowLeft");
-  expect(await tabNames(page)).toEqual(["pages", "calendar"]);
+  expect(await tabNames(page)).toEqual(["home", "meetings"]);
   await expect(tab(/^Start/)).toBeFocused();
   // The saves go one after another: the drag starts once this one is kept.
   await expect.poll(() => savedTabs(page)).toEqual(["pages", "calendar"]);
-  const from = (await tab(/^Kalender/).boundingBox())!;
+  const from = (await tab(/^Meetings/).boundingBox())!;
   const to = (await tab(/^Start/).boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 - 20, from.y + from.height / 2, { steps: 4 });
   await page.mouse.move(to.x + 2, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(() => tabNames(page)).toEqual(["calendar", "pages"]);
+  await expect.poll(() => tabNames(page)).toEqual(["meetings", "home"]);
   await expect.poll(() => savedTabs(page)).toEqual(["calendar", "pages"]);
 
   // Kept: after a reload the same row; Alt + 1 / 2 follow it.
   await page.reload();
-  await expect.poll(() => tabNames(page)).toEqual(["calendar", "pages"]);
+  await expect.poll(() => tabNames(page)).toEqual(["meetings", "home"]);
   await Promise.allSettled([page.locator("main").first().click({ position: { x: 5, y: 5 } })]);
   await page.keyboard.press("Alt+Digit1");
-  await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Alt+Digit2");
   await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   // The hint follows the device's system: ⌥ on Apple devices (modules/ui/keyboard-hints.ts).
@@ -116,8 +118,8 @@ test("sidebar tabs: a dot for a meeting starting soon", async ({ page }, info) =
   await page.goto("/#home");
   const tablist = page.locator("aside.sidebar").getByRole("tablist", { name: "Seitenleiste" });
   const tab = (name: RegExp) => tablist.getByRole("tab", { name });
-  await expect(tab(/^Kalender/)).toBeVisible();
-  await expect(tab(/^Kalender/).locator("[data-sidebar-tab-meeting]")).toHaveCount(0);
+  await expect(tab(/^Meetings/)).toBeVisible();
+  await expect(tab(/^Meetings/).locator("[data-sidebar-tab-meeting]")).toHaveCount(0);
 
   // A meeting in ten minutes: the dot comes with the next look at the list
   // (the window shown again).
@@ -130,8 +132,8 @@ test("sidebar tabs: a dot for a meeting starting soon", async ({ page }, info) =
   });
   expect(created.ok(), await created.text()).toBe(true);
   await page.reload();
-  await expect(tab(/^Kalender/).locator("[data-sidebar-tab-meeting=soon]")).toBeVisible({ timeout: 30_000 });
-  await expect(tab(/^Kalender/)).toHaveAccessibleName(/Meeting beginnt bald/);
+  await expect(tab(/^Meetings/).locator("[data-sidebar-tab-meeting=soon]")).toBeVisible({ timeout: 30_000 });
+  await expect(tab(/^Meetings/)).toHaveAccessibleName(/Meeting beginnt bald/);
 
   // Start stays calm.
   await expect(tab(/^Start/).locator("[data-sidebar-tab-badge], [data-sidebar-tab-mention], [data-sidebar-tab-meeting]")).toHaveCount(0);
@@ -173,11 +175,11 @@ test("sidebar tabs on a phone: a sideways swipe on the tab strip shows the neigh
       },
       [x0, x1, dy] as const,
     );
-  // On the strip, to the left: Kalender; to the right: back to Start.
+  // On the strip, to the left: Meetings; to the right: back to Start.
   await swipe(strip, 0.8, 0.25);
-  await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
   await swipe(strip, 0.8, 0.25);
-  await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
   await swipe(strip, 0.25, 0.8);
   await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   // Before the first tab nothing changes, and the drawer stays.
@@ -191,7 +193,7 @@ test("sidebar tabs on a phone: a sideways swipe on the tab strip shows the neigh
   // Reduced motion: still switches, with nothing moving along.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await swipe(strip, 0.8, 0.25);
-  await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
   await expect(list).not.toHaveAttribute("data-swipe-enter", /./);
   await expect(list).not.toHaveAttribute("data-swiping");
   await swipe(strip, 0.25, 0.8);
@@ -230,8 +232,8 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
   const ws = (await sidebar.locator(".workspace-switch").boundingBox())!;
   expect(ws.height).toBeGreaterThanOrEqual(44);
   expect(ws.height).toBeLessThan(50);
-  // The bar's places are not repeated; Meetings and Meine Aufgaben are chips in one row.
-  const nav = sidebar.locator(".main-nav.drawer-chips");
+  // The bar's places are not repeated; Meetings and Meine Aufgaben are chips in one row (the Start tab's rows).
+  const nav = sidebar.locator(".main-nav.sidebar-shortcuts.drawer-chips");
   for (const name of [/^Suchen/, /^Startseite/, /^Posteingang/]) await expect(nav.getByRole("button", { name })).toHaveCount(0);
   const meetings = nav.getByRole("button", { name: /^Meetings/ });
   const tasks = nav.getByRole("button", { name: /^Meine Aufgaben/ });
@@ -243,7 +245,7 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
   // The tab strip: slim, every tab named, the chosen one underlined.
   const strip = (await sidebar.locator(".sidebar-tab-strip").boundingBox())!;
   expect(strip.height).toBeLessThanOrEqual(46);
-  await expect(sidebar.locator(".sidebar-tab-name").filter({ hasText: "Kalender" })).toBeVisible();
+  await expect(sidebar.locator(".sidebar-tab-name").filter({ hasText: "Meetings" })).toBeVisible();
   // The list starts in the upper part of the screen (it started near the
   // middle before): the drawer's own rows take less than a fifth of 844 px.
   const list = (await sidebar.locator(".sidebar-scroll").boundingBox())!;

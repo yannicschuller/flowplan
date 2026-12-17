@@ -1,0 +1,421 @@
+// The person's sidebar (Notion-style): tabs, each with shortcut rows on top
+// and sections below (favourites, collections, chat, the spaces …). Stored
+// per person in users.sidebar_layout (modules/app-shell/user-sidebar-layout.ts,
+// NULL: the default below), delivered with the bootstrap as `sidebarLayout`,
+// written with profile.sidebarLayout. Browser and server read it alike.
+//
+// Every tab and row has a stable id of its own, independent of its kind:
+// the built-in ones fixed (`home`, `sc-inbox`, `sec-spaces` …), the ones a
+// person adds random. Kinds and fields this version does not know (written
+// by a newer one) are kept as they are and only left out of the display, so
+// an older client never deletes what a newer one wrote.
+import { z } from "zod";
+import { parsedJson, type JsonValue } from "./json-value";
+import type { SidebarTabLayout } from "./sidebar-tab-types";
+
+export const SIDEBAR_LAYOUT_MAX = {
+  tabs: 12,
+  rows: 40,
+  bytes: 8192,
+  limit: 50,
+} as const;
+export const SHORTCUT_ACTIONS = [
+  "home",
+  "search",
+  "ask",
+  "newPage",
+  "meetings",
+  "library",
+  "inbox",
+  "tasks",
+  "journal",
+  "study",
+  "graph",
+] as const;
+export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
+export const isShortcutAction = (
+  value: string | undefined,
+): value is ShortcutAction =>
+  SHORTCUT_ACTIONS.some((action) => action === value);
+export const SIDEBAR_TAB_KINDS = [
+  "home",
+  "meetings",
+  "chat",
+  "tasks",
+  "custom",
+] as const;
+export const SIDEBAR_SECTION_KINDS = [
+  "favorites",
+  "spaces",
+  "space",
+  "collections",
+  "chat",
+  "recents",
+  "upcoming",
+  "databaseView",
+  "private",
+  "shared",
+] as const;
+
+const rowId = z.string().regex(/^[A-Za-z0-9_-]{1,24}$/);
+const kind = z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,23}$/);
+const ref = z.string().min(1).max(64);
+const label = z.string().max(60);
+
+const shortcutSchema = z
+  .object({
+    id: rowId,
+    kind,
+    action: z.string().max(24).optional(),
+    pageId: ref.optional(),
+    workspaceId: ref.optional(),
+  })
+  .catchall(parsedJson)
+  .refine(
+    (s) => s.kind !== "action" || !!s.action,
+    "An action shortcut names its action",
+  )
+  .refine(
+    (s) => s.kind !== "page" || (!!s.pageId && !!s.workspaceId),
+    "A page shortcut names its page and workspace",
+  );
+const sectionSchema = z
+  .object({
+    id: rowId,
+    kind,
+    spaceId: ref.optional(),
+    pageId: ref.optional(),
+    viewId: ref.optional(),
+    workspaceId: ref.optional(),
+    limit: z.number().int().min(1).max(SIDEBAR_LAYOUT_MAX.limit).optional(),
+    name: label.optional(),
+  })
+  .catchall(parsedJson)
+  .refine(
+    (s) => s.kind !== "space" || !!s.spaceId,
+    "A space section names its space",
+  )
+  .refine(
+    (s) =>
+      s.kind !== "databaseView" ||
+      (!!s.workspaceId && !!s.pageId && !!s.viewId),
+    "A database view section names its workspace, page and view",
+  );
+const tabSchema = z
+  .object({
+    id: rowId,
+    kind,
+    name: label.optional(),
+    icon: z.string().max(40).optional(),
+    shortcuts: z.array(shortcutSchema).max(SIDEBAR_LAYOUT_MAX.rows),
+    sections: z.array(sectionSchema).max(SIDEBAR_LAYOUT_MAX.rows),
+  })
+  .catchall(parsedJson);
+// The strict form: what a write must be (profile.sidebarLayout answers 400
+// otherwise – a broken or oversized layout is never replaced by the default).
+export const sidebarLayoutSchema = z
+  .object({
+    v: z.literal(1),
+    tabs: z.array(tabSchema).min(1).max(SIDEBAR_LAYOUT_MAX.tabs),
+  })
+  .catchall(parsedJson)
+  .superRefine((layout, ctx) => {
+    const ids = layout.tabs.flatMap((tab) => [
+      tab.id,
+      ...tab.shortcuts.map((s) => s.id),
+      ...tab.sections.map((s) => s.id),
+    ]);
+    if (new Set(ids).size !== ids.length)
+      ctx.addIssue({
+        code: "custom",
+        message: "Every tab and row has an id of its own",
+      });
+    if (
+      new TextEncoder().encode(JSON.stringify(layout)).length >
+      SIDEBAR_LAYOUT_MAX.bytes
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: `At most ${SIDEBAR_LAYOUT_MAX.bytes} bytes`,
+      });
+  });
+// A received layout is checked for size and depth before the schema reads it:
+// the schema's JSON check of unknown fields recurses, so a value nested
+// thousands of levels deep would overflow the stack (HTTP 500) instead of
+// answering 400.
+const MAX_DEPTH = 32;
+function jsonWithinLimits(text: string): boolean {
+  if (new TextEncoder().encode(text).length > SIDEBAR_LAYOUT_MAX.bytes)
+    return false;
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === "\\") i++;
+      else if (c === '"') quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === "{" || c === "[") {
+      if (++depth > MAX_DEPTH) return false;
+    } else if (c === "}" || c === "]") depth--;
+  }
+  return true;
+}
+const withinLimits = z.custom<JsonValue>(
+  (value) => {
+    try {
+      const text = JSON.stringify(value);
+      return text !== undefined && jsonWithinLimits(text);
+    } catch {
+      return false;
+    }
+  },
+  {
+    message: `At most ${SIDEBAR_LAYOUT_MAX.bytes} bytes and ${MAX_DEPTH} levels`,
+  },
+);
+// What profile.sidebarLayout reads from a request.
+export const sidebarLayoutInput = withinLimits.pipe(sidebarLayoutSchema);
+export type SidebarShortcut = z.output<typeof shortcutSchema>;
+export type SidebarSection = z.output<typeof sectionSchema>;
+export type SidebarLayoutTab = z.output<typeof tabSchema>;
+export type SidebarLayout = z.output<typeof sidebarLayoutSchema>;
+
+// The built-in tabs and rows, with their fixed ids.
+export const HOME_TAB_ID = "home";
+export const MEETINGS_TAB_ID = "meetings";
+const action = (id: string, name: ShortcutAction): SidebarShortcut => ({
+  id,
+  kind: "action",
+  action: name,
+});
+const section = (id: string, name: string): SidebarSection => ({
+  id,
+  kind: name,
+});
+export function defaultSidebarLayout(): SidebarLayout {
+  return {
+    v: 1,
+    tabs: [
+      {
+        id: HOME_TAB_ID,
+        kind: "home",
+        shortcuts: [
+          action("sc-home", "home"),
+          action("sc-meetings", "meetings"),
+          action("sc-inbox", "inbox"),
+          action("sc-tasks", "tasks"),
+          action("sc-library", "library"),
+          action("sc-new-page", "newPage"),
+        ],
+        sections: [
+          section("sec-favorites", "favorites"),
+          section("sec-collections", "collections"),
+          section("sec-chat", "chat"),
+          section("sec-spaces", "spaces"),
+        ],
+      },
+      { id: MEETINGS_TAB_ID, kind: "meetings", shortcuts: [], sections: [] },
+    ],
+  };
+}
+// An id for a tab or row a person adds (P2 onwards).
+export const newSidebarRowId = () =>
+  `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+// Two layouts are the same when their JSON is, whatever the order of keys.
+function canonical(value: JsonValue | undefined): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value !== null && z.util.isObject(value))
+    return `{${Object.keys(value)
+      .filter((key) => value[key] !== undefined)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`)
+      .join(",")}}`;
+  return JSON.stringify(value ?? null);
+}
+export const sameSidebarLayout = (a: SidebarLayout, b: SidebarLayout) =>
+  canonical(a) === canonical(b);
+export const isDefaultSidebarLayout = (layout: SidebarLayout) =>
+  sameSidebarLayout(layout, defaultSidebarLayout());
+
+// What a stored or received value means, leniently: a valid layout as it
+// is; otherwise the tabs and rows that are valid (an id seen before drops
+// out), and the default when none is left or the value is no layout at
+// all. A string is read as JSON (the column).
+const loose = z
+  .object({ v: z.literal(1), tabs: z.array(parsedJson) })
+  .catchall(parsedJson);
+const looseTab = tabSchema.extend({
+  shortcuts: z.array(parsedJson),
+  sections: z.array(parsedJson),
+});
+export function sidebarLayoutOf(value: JsonValue | undefined): SidebarLayout {
+  let input = value;
+  const text = z.string().safeParse(value);
+  if (text.success) {
+    try {
+      input = parsedJson.parse(JSON.parse(text.data));
+    } catch {
+      return defaultSidebarLayout();
+    }
+  }
+  const strict = sidebarLayoutSchema.safeParse(input);
+  if (strict.success) return strict.data;
+  const doc = loose.safeParse(input);
+  if (!doc.success) return defaultSidebarLayout();
+  const seen = new Set<string>();
+  const fresh = (id: string) => !seen.has(id) && !!seen.add(id);
+  const tabs: SidebarLayoutTab[] = [];
+  for (const raw of doc.data.tabs) {
+    const tab = looseTab.safeParse(raw).data;
+    if (!tab || tabs.length >= SIDEBAR_LAYOUT_MAX.tabs || !fresh(tab.id))
+      continue;
+    const shortcuts = tab.shortcuts
+      .flatMap((row) => shortcutSchema.safeParse(row).data ?? [])
+      .filter((row) => fresh(row.id));
+    const sections = tab.sections
+      .flatMap((row) => sectionSchema.safeParse(row).data ?? [])
+      .filter((row) => fresh(row.id));
+    tabs.push({
+      ...tab,
+      shortcuts: shortcuts.slice(0, SIDEBAR_LAYOUT_MAX.rows),
+      sections: sections.slice(0, SIDEBAR_LAYOUT_MAX.rows),
+    });
+  }
+  const salvaged = sidebarLayoutSchema.safeParse({ ...doc.data, tabs });
+  return salvaged.success ? salvaged.data : defaultSidebarLayout();
+}
+
+// The older tab layout (users.sidebar_tab_layout, modules/chat/sidebar-tabs.ts)
+// and this one, both ways: only the order of the built-in Home ("pages")
+// and Meetings ("calendar") tabs carries over.
+const legacyIdOf = (tabId: string) =>
+  tabId === HOME_TAB_ID
+    ? "pages"
+    : tabId === MEETINGS_TAB_ID
+      ? "calendar"
+      : null;
+// The built-in Home and Meetings tabs in the older layout's order, in the
+// places they hold; every other tab and row stays as it is.
+export function withLegacyTabOrder(
+  layout: SidebarLayout,
+  legacy: SidebarTabLayout,
+): SidebarLayout {
+  const slots = layout.tabs.flatMap((tab, at) =>
+    legacyIdOf(tab.id) ? [at] : [],
+  );
+  if (slots.length < 2) return layout;
+  const rank = (tab: SidebarLayoutTab) =>
+    legacy.order.findIndex((id) => id === legacyIdOf(tab.id));
+  const ordered = slots
+    .map((at) => layout.tabs[at])
+    .sort((a, b) => rank(a) - rank(b));
+  const tabs = [...layout.tabs];
+  slots.forEach((slot, k) => (tabs[slot] = ordered[k]));
+  return { ...layout, tabs };
+}
+// A person who never saved a layout: the default in their older order.
+export const sidebarLayoutFromLegacy = (legacy: SidebarTabLayout) =>
+  withLegacyTabOrder(defaultSidebarLayout(), legacy);
+// The older layout as older clients should see it: Pages and Calendar in
+// the order Home and Meetings have here, the rest as stored.
+export function legacyTabLayoutOf(
+  legacy: SidebarTabLayout,
+  layout: SidebarLayout,
+): SidebarTabLayout {
+  const home = layout.tabs.findIndex((tab) => tab.id === HOME_TAB_ID);
+  const meetings = layout.tabs.findIndex((tab) => tab.id === MEETINGS_TAB_ID);
+  const pages = legacy.order.indexOf("pages");
+  const calendar = legacy.order.indexOf("calendar");
+  if (
+    home < 0 ||
+    meetings < 0 ||
+    pages < 0 ||
+    calendar < 0 ||
+    home < meetings === pages < calendar
+  )
+    return legacy;
+  const order = [...legacy.order];
+  order[pages] = "calendar";
+  order[calendar] = "pages";
+  return { order, hidden: [...legacy.hidden] };
+}
+
+// What shows: the tabs this version knows and can show here – Home and
+// custom tabs always, Meetings while calendar or meetings are on. Unknown
+// kinds are skipped (kept in the layout). With none left, the default Home
+// tab stands in, so there is always one.
+export type SidebarAvailability = { calendar: boolean };
+export function visibleSidebarTabs(
+  layout: SidebarLayout,
+  available: SidebarAvailability,
+): SidebarLayoutTab[] {
+  const shown = layout.tabs.filter(
+    (tab) =>
+      tab.kind === "home" ||
+      tab.kind === "custom" ||
+      (tab.kind === "meetings" && available.calendar),
+  );
+  return shown.length ? shown : defaultSidebarLayout().tabs.slice(0, 1);
+}
+// The tab in effect: the chosen one while it shows, else the first. The
+// older tab names (stored on a device before) map to the built-in tabs.
+export function resolveSidebarTabId(
+  chosen: string | null,
+  shown: readonly string[],
+): string {
+  const id =
+    chosen === "pages"
+      ? HOME_TAB_ID
+      : chosen === "calendar"
+        ? MEETINGS_TAB_ID
+        : chosen;
+  return id && shown.includes(id) ? id : (shown[0] ?? HOME_TAB_ID);
+}
+
+// Changes, each a pure function of the layout it is made on – so a change
+// refused as made on an older layout (409) is simply made again on the
+// fresh one (modules/app-shell/ui/sidebar/sidebar-layout-client.ts).
+export type SidebarLayoutOp = {
+  name: string;
+  apply: (layout: SidebarLayout) => SidebarLayout;
+};
+// A tab moved one place left (-1) or right (+1) among the tabs shown (the
+// others keep their places between them), or to the place of another shown
+// tab (`to`: before it moving left, after it moving right). Unchanged when
+// there is no such place.
+export function moveSidebarLayoutTab(
+  layout: SidebarLayout,
+  tabId: string,
+  shown: readonly string[],
+  step: -1 | 1 | { to: string },
+): SidebarLayout {
+  const from = shown.indexOf(tabId);
+  if (from < 0 || !layout.tabs.some((tab) => tab.id === tabId)) return layout;
+  const target = step === -1 || step === 1 ? shown[from + step] : step.to;
+  if (
+    !target ||
+    target === tabId ||
+    !shown.includes(target) ||
+    !layout.tabs.some((tab) => tab.id === target)
+  )
+    return layout;
+  const right = shown.indexOf(target) > from;
+  const moving = layout.tabs.find((tab) => tab.id === tabId)!;
+  const tabs = layout.tabs.filter((tab) => tab.id !== tabId);
+  tabs.splice(
+    tabs.findIndex((tab) => tab.id === target) + (right ? 1 : 0),
+    0,
+    moving,
+  );
+  return { ...layout, tabs };
+}
+export const moveTabOp = (
+  tabId: string,
+  shown: readonly string[],
+  step: -1 | 1 | { to: string },
+): SidebarLayoutOp => ({
+  name: "moveTab",
+  apply: (layout) => moveSidebarLayoutTab(layout, tabId, shown, step),
+});

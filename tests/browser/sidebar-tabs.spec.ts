@@ -2,10 +2,11 @@ import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { switchOn } from "./workspace-modules";
 
-// #1082 as the fork shows it: two tabs below the navigation, Start (the
-// pages, with chat listed in it) and Kalender; Alt + 1 / 2 and the arrow
-// keys switch them, the Start tab keeps its state while hidden, the tab is
-// remembered on the device, and Settings → Appearance switches the tabs off.
+// #1082 as the fork shows it: the person's sidebar layout, two tabs below
+// Search, Start (its shortcut rows, then favourites, collections, chat and
+// the pages) and Meetings; Alt + 1 / 2 and the arrow keys switch them, the
+// Start tab keeps its state while hidden, the tab is remembered on the
+// device, and Settings → Appearance switches the tabs off.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 let restore: (() => Promise<void>) | null = null;
@@ -15,7 +16,7 @@ test.afterEach(async ({ page }) => {
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
 });
 
-test("sidebar tabs: Start and Kalender, switching, keys, remembered, setting off", async ({ page }, info) => {
+test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The same sidebar slides out on phones (gallery scenes).");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -31,17 +32,22 @@ test("sidebar tabs: Start and Kalender, switching, keys, remembered, setting off
   const sidebar = page.locator("aside.sidebar");
   const tablist = sidebar.getByRole("tablist", { name: "Seitenleiste" });
   const tab = (name: RegExp) => tablist.getByRole("tab", { name });
-  // The fork: two tabs, Start (the pages) and Kalender, each with its name
-  // and the same width; Chat lists in the Start tab.
+  // The fork: two tabs, Start and Meetings, each with its name and the
+  // same width; Chat lists in the Start tab.
   await expect(tablist.getByRole("tab")).toHaveCount(2);
   await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
-  const [first, second] = await Promise.all([tab(/^Start/).boundingBox(), tab(/^Kalender/).boundingBox()]);
+  const [first, second] = await Promise.all([tab(/^Start/).boundingBox(), tab(/^Meetings/).boundingBox()]);
   expect(Math.abs(first!.width - second!.width)).toBeLessThanOrEqual(1);
-  await expect(tab(/^Kalender/).locator(".sidebar-tab-label")).toBeVisible();
-  // Above the tabs, always: the navigation.
-  await expect(sidebar.getByRole("navigation", { name: "Navigation", exact: true })).toBeVisible();
-  const pagesPanel = sidebar.locator("#sidebar-panel-pages");
+  await expect(tab(/^Meetings/).locator(".sidebar-tab-label")).toBeVisible();
+  // Above the tabs, always: Search. The places are rows of the Start tab,
+  // a thin line below them.
+  await expect(sidebar.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: /^Suchen/ })).toBeVisible();
+  const pagesPanel = sidebar.locator("#sidebar-panel-home");
   await expect(pagesPanel).toBeVisible();
+  const rows = pagesPanel.getByRole("navigation", { name: "Verknüpfungen" });
+  await expect(rows.getByRole("button", { name: "Startseite" })).toHaveAttribute("aria-current", "page");
+  await expect(rows.getByRole("button", { name: /^Posteingang/ })).toBeVisible();
+  await expect(pagesPanel.locator(".sidebar-divider")).toBeVisible();
   await expect(pagesPanel.locator("[data-chat-nav]")).toBeVisible({ timeout: 60_000 });
 
   // The page filter is always shown and keeps its text while another tab shows.
@@ -52,9 +58,9 @@ test("sidebar tabs: Start and Kalender, switching, keys, remembered, setting off
   // Arrow keys within the row (roving focus), Home and End.
   await tab(/^Start/).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
-  await expect(tab(/^Kalender/)).toBeFocused();
-  await expect(tab(/^Kalender/)).toHaveAttribute("tabindex", "0");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toBeFocused();
+  await expect(tab(/^Meetings/)).toHaveAttribute("tabindex", "0");
   await expect(tab(/^Start/)).toHaveAttribute("tabindex", "-1");
   await expect(pagesPanel).toBeHidden();
   await expect(sidebar.locator(".sidebar-month-grid")).toBeVisible({ timeout: 30_000 });
@@ -66,11 +72,11 @@ test("sidebar tabs: Start and Kalender, switching, keys, remembered, setting off
   // Alt + 2 / 1 from the page.
   await Promise.allSettled([page.locator("main").first().click({ position: { x: 5, y: 5 } })]);
   await page.keyboard.press("Alt+Digit2");
-  await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
 
   // Remembered on this device.
   await page.reload();
-  await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Alt+Digit1");
   await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
 

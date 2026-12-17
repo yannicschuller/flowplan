@@ -703,6 +703,34 @@ a.icon-button {
 .main-nav .notification-count + .notification-count {
   margin-left: -5px;
 }
+/* The shortcut rows at the top of a sidebar tab (modules/app-shell/ui/sidebar/sidebar-shortcuts.tsx):
+   rows like the navigation's – none of them the search field – and a thin
+   line between them and the tab's sections. */
+.main-nav.sidebar-shortcuts {
+  max-height: none;
+  overflow: visible;
+  padding-bottom: 6px;
+}
+.main-nav.sidebar-shortcuts > button:first-child {
+  margin-bottom: 0;
+  padding: 4px 9px;
+  border: 0;
+  color: var(--sidebar-list-text);
+}
+@media (pointer: fine) {
+  .main-nav.sidebar-shortcuts > button:first-child {
+    min-height: var(--sidebar-list-height);
+  }
+}
+.main-nav.sidebar-shortcuts > button:first-child > svg {
+  display: block;
+}
+.sidebar-divider {
+  flex: none;
+  height: 1px;
+  margin: 0 var(--sidebar-list-inset) 8px;
+  background: var(--border);
+}
 .sidebar :is(.sidebar-toolbar, .main-nav, .sidebar-account, .sidebar-tools) button:focus-visible {
   outline-offset: -2px;
 }

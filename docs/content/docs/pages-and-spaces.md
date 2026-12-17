@@ -131,13 +131,9 @@ Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arb
 
 ### Tabs in der Seitenleiste {since=0.14.3}
 
-Mit [Chat](/chat), Kalender oder [Meetings](/scheduled-meetings) wechseln Tabs die Seitenleiste: **Seiten**, **Chat** (mit **Ungelesene zuerst**) und **Kalender** (Monat, Termine, Meetings). Punkte zeigen @-Erwähnungen und laufende/nahe Meetings. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) wählen, Handy: über die Tabs wischen.
+Oben bleiben **Suchen** und **KI fragen**, darunter zwei gleich breite Tabs. **Start**: Zeilen wie in Notion (**Startseite**, **Meetings**, **Posteingang**, **Meine Aufgaben**, **Bibliothek**, **Neue Seite**, je nach Verfügbarkeit), eine Linie, dann Favoriten, Sammlungen, [Chat](/chat) und die Bereiche mit Filter. **Meetings** (mit Kalender oder [Meetings](/scheduled-meetings)): Monat, Termine, nächste Meetings; ein Punkt für laufende oder nahe. Auf dem Handy sind die Zeilen Chips, ohne Startseite und Posteingang. {since=0.15.1}
 
-Rechtsklick (oder lange drücken) auf Tabs: **Alles untereinander anzeigen** (zurück per Rechtsklick auf Überschriften). Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet. {since=0.14.3}
-
-Auf dem Handy: **Meetings** und **Meine Aufgaben** als Chips, Filter hinter der Lupe, Griff ⠿ und **+** nach langem Drücken. {since=0.14.3}
-
-Nur noch zwei gleich breite Tabs mit Namen: **Start** (Seiten, Chat darin) und **Kalender**. {since=0.15.1}
+<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd> (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen. Rechtsklick (oder lange drücken) auf einen Tab: **Alles untereinander anzeigen**. Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet, auf allen Geräten. Griff ⠿ und **+** auf dem Handy nach langem Drücken. {since=0.14.3}
 
 ### Einen Zweig in der Seitenleiste fokussieren {since=0.9.8}
 

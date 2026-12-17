@@ -16,12 +16,13 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   await create("Sidebar child", parent.id);
   await command({ action: "favorite", pageId: parent.id, value: true });
   await page.goto("/#home");
-  const nav = page.locator("aside.sidebar .main-nav");
+  // Search at the top; the places are the Start tab's shortcut rows.
+  const nav = page.locator("aside.sidebar .main-nav.sidebar-search-nav");
+  const rows = page.locator("aside.sidebar .main-nav.sidebar-shortcuts");
   const toolbar = page.locator("aside.sidebar .sidebar-toolbar");
   const search = nav.getByRole("button", { name: /^Suchen/ });
-  const home = nav.getByRole("button", { name: "Startseite" });
-  const inbox = nav.getByRole("button", { name: /^Posteingang/ });
-  const tasks = nav.getByRole("button", { name: /^Meine Aufgaben/ });
+  const home = rows.getByRole("button", { name: "Startseite" });
+  const inbox = rows.getByRole("button", { name: /^Posteingang/ });
   await expect(home).toHaveAttribute("aria-current", "page");
   const frame = (await nav.boundingBox())!;
   const field = (await search.boundingBox())!;
@@ -40,9 +41,11 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   expect(end).toBeLessThanOrEqual(bar.x + bar.width);
   const checkRows = async () => {
     let previousBottom: number | undefined;
-    // Scheduling and library spaces add rows between Home and Inbox.
-    const optional = await nav.getByRole("button", { name: /^(Meetings|Bibliothek)$/ }).all();
-    for (const row of [home, ...optional, inbox, tasks]) {
+    // Every row in its order (Meetings and Library only where they are on).
+    const all = await rows.getByRole("button").all();
+    expect(all.length).toBeGreaterThanOrEqual(3);
+    await expect(rows.getByRole("button").first()).toHaveAccessibleName("Startseite");
+    for (const row of all) {
       await expect(row).toBeVisible();
       const box = (await row.boundingBox())!;
       expect(box).toMatchObject({ x: field.x, width: field.width });

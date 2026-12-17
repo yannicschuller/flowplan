@@ -1,0 +1,551 @@
+// The person's sidebar (modules/shared/sidebar-layout.ts): the default with
+// its fixed ids, the strict write schema and its caps, the lenient reader
+// that keeps what a newer version wrote, the older tab layout both ways,
+// which tabs show, and the browser's queue of named changes
+// (modules/app-shell/ui/sidebar/sidebar-layout-client.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { z } from "zod";
+import type { JsonValue } from "../modules/shared/json-value";
+import {
+  defaultSidebarLayout,
+  isDefaultSidebarLayout,
+  legacyTabLayoutOf,
+  moveSidebarLayoutTab,
+  moveTabOp,
+  resolveSidebarTabId,
+  sameSidebarLayout,
+  sidebarLayoutFromLegacy,
+  sidebarLayoutInput,
+  sidebarLayoutOf,
+  sidebarLayoutSchema,
+  visibleSidebarTabs,
+  withLegacyTabOrder,
+  type SidebarLayout,
+  type SidebarLayoutOp,
+} from "../modules/shared/sidebar-layout";
+import { sidebarTabLayoutOf } from "../modules/chat/sidebar-tabs";
+import {
+  createSidebarLayoutStore,
+  storeSidebarTabId,
+  storedSidebarTabId,
+} from "../modules/app-shell/ui/sidebar/sidebar-layout-client";
+
+const ids = (layout: SidebarLayout) => layout.tabs.map((tab) => tab.id);
+const withTabs = (
+  layout: SidebarLayout,
+  tabs: SidebarLayout["tabs"],
+): SidebarLayout => ({ ...layout, tabs });
+const customTab = (id: string) => ({
+  id,
+  kind: "custom",
+  name: id,
+  shortcuts: [],
+  sections: [],
+});
+
+test("the default: Home with its shortcuts and sections, then Meetings, every id fixed", () => {
+  const layout = defaultSidebarLayout();
+  assert.deepEqual(ids(layout), ["home", "meetings"]);
+  assert.deepEqual(
+    layout.tabs[0].shortcuts.map((s) => [s.id, s.action]),
+    [
+      ["sc-home", "home"],
+      ["sc-meetings", "meetings"],
+      ["sc-inbox", "inbox"],
+      ["sc-tasks", "tasks"],
+      ["sc-library", "library"],
+      ["sc-new-page", "newPage"],
+    ],
+  );
+  assert.deepEqual(
+    layout.tabs[0].sections.map((s) => [s.id, s.kind]),
+    [
+      ["sec-favorites", "favorites"],
+      ["sec-collections", "collections"],
+      ["sec-chat", "chat"],
+      ["sec-spaces", "spaces"],
+    ],
+  );
+  assert.deepEqual(defaultSidebarLayout(), layout, "the same every time");
+  assert.ok(sidebarLayoutSchema.safeParse(layout).success);
+  assert.ok(isDefaultSidebarLayout(sidebarLayoutOf(JSON.stringify(layout))));
+  // Key order does not matter.
+  const reordered = JSON.parse(`{"tabs":${JSON.stringify(layout.tabs)},"v":1}`);
+  assert.ok(sameSidebarLayout(sidebarLayoutOf(reordered), layout));
+});
+
+test("writes are validated strictly: caps, unique ids, required references", () => {
+  const ok = (value: JsonValue) => sidebarLayoutSchema.safeParse(value).success;
+  const base = defaultSidebarLayout();
+  assert.equal(ok({ ...base, v: 2 }), false, "unknown version");
+  assert.equal(ok(withTabs(base, [])), false, "no tab");
+  assert.equal(
+    ok(
+      withTabs(
+        base,
+        Array.from({ length: 13 }, (_, i) => customTab(`t${i}`)),
+      ),
+    ),
+    false,
+    "13 tabs",
+  );
+  assert.equal(
+    ok(
+      withTabs(
+        base,
+        Array.from({ length: 12 }, (_, i) => customTab(`t${i}`)),
+      ),
+    ),
+    true,
+    "12 tabs",
+  );
+  const rows = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `s${i}`, kind: "favorites" }));
+  assert.equal(
+    ok(withTabs(base, [{ ...customTab("c"), sections: rows(41) }])),
+    false,
+    "41 rows",
+  );
+  assert.equal(
+    ok(withTabs(base, [{ ...customTab("c"), sections: rows(40) }])),
+    true,
+    "40 rows",
+  );
+  assert.equal(
+    ok(withTabs(base, [customTab("same"), customTab("same")])),
+    false,
+    "an id twice",
+  );
+  assert.equal(
+    ok(
+      withTabs(base, [
+        { ...customTab("c"), sections: [{ id: "c", kind: "favorites" }] },
+      ]),
+    ),
+    false,
+    "a row with its tab's id",
+  );
+  assert.equal(
+    ok(withTabs(base, [customTab("bad id!")])),
+    false,
+    "an id with spaces",
+  );
+  assert.equal(
+    ok(withTabs(base, [customTab("x".repeat(25))])),
+    false,
+    "an id of 25 characters",
+  );
+  let deep: JsonValue = [];
+  for (let i = 0; i < 40; i++) deep = [deep];
+  assert.throws(
+    () => sidebarLayoutInput.parse({ ...base, extra: deep }),
+    z.ZodError,
+    "an unknown field nested 40 levels deep",
+  );
+  assert.throws(
+    () => sidebarLayoutInput.parse({ ...base, extra: "x".repeat(9000) }),
+    z.ZodError,
+    "over 8192 bytes",
+  );
+  assert.deepEqual(
+    sidebarLayoutInput.parse({ ...base, extra: [[1]] }).extra,
+    [[1]],
+    "a shallow unknown field is kept",
+  );
+  assert.equal(
+    ok(
+      withTabs(base, [
+        { ...customTab("c"), shortcuts: [{ id: "a", kind: "action" }] },
+      ]),
+    ),
+    false,
+    "an action without its name",
+  );
+  assert.equal(
+    ok(
+      withTabs(base, [
+        {
+          ...customTab("c"),
+          shortcuts: [{ id: "p", kind: "page", pageId: "x" }],
+        },
+      ]),
+    ),
+    false,
+    "a page without its workspace",
+  );
+  assert.equal(
+    ok(
+      withTabs(base, [
+        {
+          ...customTab("c"),
+          sections: [
+            { id: "d", kind: "databaseView", workspaceId: "w", pageId: "p" },
+          ],
+        },
+      ]),
+    ),
+    false,
+    "a view without its id",
+  );
+  assert.equal(
+    ok(
+      withTabs(base, [
+        {
+          ...customTab("c"),
+          sections: [
+            {
+              id: "d",
+              kind: "databaseView",
+              workspaceId: "w",
+              pageId: "p",
+              viewId: "v",
+            },
+          ],
+        },
+      ]),
+    ),
+    true,
+  );
+  assert.equal(
+    ok(
+      withTabs(base, [
+        {
+          ...customTab("c"),
+          sections: [{ id: "f", kind: "favorites", limit: 51 }],
+        },
+      ]),
+    ),
+    false,
+    "a limit over 50",
+  );
+  // At most 8 KB as JSON.
+  const big = withTabs(base, [
+    {
+      ...customTab("c"),
+      sections: rows(40).map((row) => ({ ...row, note: "x".repeat(200) })),
+    },
+  ]);
+  assert.equal(ok(big), false, "over 8 KB");
+});
+
+test("unknown kinds and fields pass through, both strictly and leniently", () => {
+  const newer = {
+    v: 1,
+    later: { flag: true },
+    tabs: [
+      {
+        id: "home",
+        kind: "home",
+        colour: "teal",
+        shortcuts: [
+          { id: "sc-x", kind: "action", action: "timeline", hint: 1 },
+        ],
+        sections: [{ id: "sec-x", kind: "galaxy", depth: 3 }],
+      },
+      { id: "future", kind: "board", shortcuts: [], sections: [] },
+    ],
+  };
+  const parsed = sidebarLayoutSchema.parse(newer);
+  assert.deepEqual(parsed, newer, "nothing dropped");
+  assert.deepEqual(sidebarLayoutOf(newer), newer);
+  assert.deepEqual(
+    sidebarLayoutOf(JSON.stringify(newer)),
+    newer,
+    "from the column",
+  );
+  // Shown: only what this version knows (the board tab is left out).
+  assert.deepEqual(
+    visibleSidebarTabs(parsed, { calendar: true }).map((tab) => tab.id),
+    ["home"],
+  );
+  // An older client reorders a known tab beside an unknown one: the unknown stays, with its fields.
+  const withMeetings = withTabs(parsed, [
+    ...parsed.tabs,
+    { id: "meetings", kind: "meetings", shortcuts: [], sections: [] },
+  ]);
+  const moved = moveSidebarLayoutTab(
+    withMeetings,
+    "meetings",
+    ["home", "meetings"],
+    -1,
+  );
+  assert.deepEqual(ids(moved), ["meetings", "home", "future"]);
+  assert.deepEqual(moved.tabs[1], newer.tabs[0]);
+  assert.deepEqual(moved.later, { flag: true });
+});
+
+test("reading leniently: broken values are the default, broken rows drop out", () => {
+  for (const value of [
+    null,
+    undefined,
+    42,
+    "",
+    "{",
+    "[]",
+    { v: 1 },
+    { v: 1, tabs: [] },
+    { tabs: [] },
+  ])
+    assert.ok(
+      isDefaultSidebarLayout(sidebarLayoutOf(value)),
+      JSON.stringify(value),
+    );
+  const salvaged = sidebarLayoutOf({
+    v: 1,
+    tabs: [
+      {
+        id: "home",
+        kind: "home",
+        shortcuts: [
+          { id: "a", kind: "action", action: "inbox" },
+          { id: "a", kind: "action", action: "home" },
+          { kind: "action" },
+        ],
+        sections: [{ id: "bad id", kind: "x" }],
+      },
+      { id: "home", kind: "custom", shortcuts: [], sections: [] },
+      "nonsense",
+    ],
+  });
+  assert.deepEqual(salvaged, {
+    v: 1,
+    tabs: [
+      {
+        id: "home",
+        kind: "home",
+        shortcuts: [{ id: "a", kind: "action", action: "inbox" }],
+        sections: [],
+      },
+    ],
+  });
+});
+
+test("the older tab layout both ways: only Home and Meetings carry over", () => {
+  const calendarFirst = sidebarTabLayoutOf(
+    "calendar,pages,chat,-tasks,-favorites",
+  );
+  assert.deepEqual(ids(sidebarLayoutFromLegacy(calendarFirst)), [
+    "meetings",
+    "home",
+  ]);
+  assert.deepEqual(ids(sidebarLayoutFromLegacy(sidebarTabLayoutOf(null))), [
+    "home",
+    "meetings",
+  ]);
+  // Back: Pages and Calendar follow Home and Meetings, everything else stays.
+  const homeFirst = defaultSidebarLayout();
+  assert.deepEqual(legacyTabLayoutOf(calendarFirst, homeFirst).order, [
+    "pages",
+    "calendar",
+    "chat",
+    "tasks",
+    "favorites",
+  ]);
+  assert.deepEqual(
+    legacyTabLayoutOf(calendarFirst, homeFirst).hidden,
+    calendarFirst.hidden,
+  );
+  assert.deepEqual(
+    legacyTabLayoutOf(calendarFirst, sidebarLayoutFromLegacy(calendarFirst)),
+    calendarFirst,
+    "unchanged when in step",
+  );
+  // An older client's order moves only the built-in tabs, in the places they hold.
+  const mine = withTabs(homeFirst, [
+    homeFirst.tabs[0],
+    customTab("mine"),
+    homeFirst.tabs[1],
+  ]);
+  assert.deepEqual(ids(withLegacyTabOrder(mine, calendarFirst)), [
+    "meetings",
+    "mine",
+    "home",
+  ]);
+  const homeOnly = withTabs(homeFirst, [homeFirst.tabs[0], customTab("mine")]);
+  assert.equal(
+    withLegacyTabOrder(homeOnly, calendarFirst),
+    homeOnly,
+    "one built-in tab: nothing to order",
+  );
+});
+
+test("which tabs show: Meetings with calendar, a custom-only layout as it is, else Home", () => {
+  const layout = defaultSidebarLayout();
+  assert.deepEqual(
+    visibleSidebarTabs(layout, { calendar: true }).map((tab) => tab.id),
+    ["home", "meetings"],
+  );
+  assert.deepEqual(
+    visibleSidebarTabs(layout, { calendar: false }).map((tab) => tab.id),
+    ["home"],
+  );
+  // After a reload with calendar off, a layout of custom tabs only keeps them.
+  const custom = withTabs(layout, [customTab("a"), customTab("b")]);
+  assert.deepEqual(
+    visibleSidebarTabs(custom, { calendar: false }).map((tab) => tab.id),
+    ["a", "b"],
+  );
+  // Nothing to show (Meetings alone, calendar off): the default Home stands in, with its fixed id.
+  const meetingsOnly = withTabs(layout, [layout.tabs[1]]);
+  assert.deepEqual(
+    visibleSidebarTabs(meetingsOnly, { calendar: false }).map((tab) => tab.id),
+    ["home"],
+  );
+  // The remembered tab: the older names map, an unknown or hidden one falls back to the first shown.
+  assert.equal(resolveSidebarTabId("pages", ["home", "meetings"]), "home");
+  assert.equal(
+    resolveSidebarTabId("calendar", ["home", "meetings"]),
+    "meetings",
+  );
+  assert.equal(resolveSidebarTabId("calendar", ["home"]), "home");
+  assert.equal(resolveSidebarTabId("b", ["a", "b"]), "b");
+  assert.equal(
+    resolveSidebarTabId(null, ["a", "b"]),
+    "a",
+    "switching back from the stacked sidebar: the first",
+  );
+  assert.equal(resolveSidebarTabId("gone", ["a", "b"]), "a");
+});
+
+test("moving a tab: by a step among the shown ones, or onto another", () => {
+  const layout = withTabs(defaultSidebarLayout(), [
+    ...defaultSidebarLayout().tabs,
+    customTab("c"),
+  ]);
+  const shown = ["home", "meetings", "c"];
+  assert.deepEqual(ids(moveSidebarLayoutTab(layout, "home", shown, 1)), [
+    "meetings",
+    "home",
+    "c",
+  ]);
+  assert.deepEqual(
+    ids(moveSidebarLayoutTab(layout, "c", shown, { to: "home" })),
+    ["c", "home", "meetings"],
+  );
+  assert.equal(
+    moveSidebarLayoutTab(layout, "home", shown, -1),
+    layout,
+    "nothing before the first",
+  );
+  assert.equal(moveSidebarLayoutTab(layout, "nope", shown, 1), layout);
+  // A hidden tab keeps its place between the shown ones.
+  assert.deepEqual(
+    ids(moveSidebarLayoutTab(layout, "home", ["home", "c"], 1)),
+    ["meetings", "c", "home"],
+  );
+});
+
+test("the device remembers the tab by its id; Home is no entry", () => {
+  const stored = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => stored.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      stored.set(k, v);
+    },
+    removeItem: (k: string) => {
+      stored.delete(k);
+    },
+  };
+  storeSidebarTabId("meetings", storage);
+  assert.equal(storedSidebarTabId(storage), "meetings");
+  storeSidebarTabId("home", storage);
+  assert.equal(storedSidebarTabId(storage), null);
+});
+
+// A server for the store: refuses a write made on another layout (409), or
+// fails once when told to.
+function server(start: SidebarLayout) {
+  const state = { layout: start, fail: 0, saves: 0 };
+  return {
+    state,
+    transport: {
+      save: async (layout: SidebarLayout, base: SidebarLayout) => {
+        state.saves++;
+        if (state.fail > 0) {
+          state.fail--;
+          throw Object.assign(new Error("Server error"), { status: 500 });
+        }
+        if (!sameSidebarLayout(base, state.layout))
+          throw Object.assign(new Error("Changed meanwhile"), { status: 409 });
+        state.layout = sidebarLayoutSchema.parse(layout);
+        return { sidebarLayout: state.layout };
+      },
+      reload: async () => ({ sidebarLayout: state.layout }),
+    },
+  };
+}
+const renameOp = (id: string, name: string): SidebarLayoutOp => ({
+  name: "renameTab",
+  apply: (layout) =>
+    withTabs(
+      layout,
+      layout.tabs.map((tab) => (tab.id === id ? { ...tab, name } : tab)),
+    ),
+});
+
+test("queued changes: the first refused as stale (409) – reloaded, both made again on the fresh layout", async () => {
+  const store = createSidebarLayoutStore();
+  store.fromServer(defaultSidebarLayout());
+  // Meanwhile another device added a tab.
+  const fresh = withTabs(defaultSidebarLayout(), [
+    ...defaultSidebarLayout().tabs,
+    customTab("other"),
+  ]);
+  const s = server(fresh);
+  const first = store.edit(
+    moveTabOp("meetings", ["home", "meetings"], -1),
+    s.transport,
+  );
+  const second = store.edit(renameOp("home", "Mine"), s.transport);
+  // Shown at once, before the server answers.
+  assert.deepEqual(ids(store.layout()), ["meetings", "home"]);
+  assert.equal(store.layout().tabs[1].name, "Mine");
+  // A bootstrap arriving now is older than what shows: ignored.
+  store.fromServer(defaultSidebarLayout());
+  assert.deepEqual(ids(store.layout()), ["meetings", "home"]);
+  await Promise.all([first, second]);
+  assert.deepEqual(
+    ids(s.state.layout),
+    ["meetings", "home", "other"],
+    "the other device's tab is kept",
+  );
+  assert.equal(s.state.layout.tabs[1].name, "Mine");
+  assert.ok(sameSidebarLayout(store.layout(), s.state.layout));
+  assert.ok(sameSidebarLayout(store.confirmed(), s.state.layout));
+  assert.equal(store.pendingCount(), 0);
+});
+
+test("queued changes: the first fails – only it is dropped, the second is saved", async () => {
+  const store = createSidebarLayoutStore();
+  store.fromServer(defaultSidebarLayout());
+  const s = server(defaultSidebarLayout());
+  s.state.fail = 1;
+  const first = store.edit(
+    moveTabOp("meetings", ["home", "meetings"], -1),
+    s.transport,
+  );
+  const second = store.edit(renameOp("home", "Mine"), s.transport);
+  await assert.rejects(first, /Server error/);
+  await second;
+  assert.deepEqual(
+    ids(s.state.layout),
+    ["home", "meetings"],
+    "the failed move is not on the server",
+  );
+  assert.equal(s.state.layout.tabs[0].name, "Mine");
+  assert.ok(
+    sameSidebarLayout(store.layout(), s.state.layout),
+    "shown: the confirmed layout, not an older snapshot",
+  );
+  // Idle again: a bootstrap applies.
+  store.fromServer(defaultSidebarLayout());
+  assert.ok(isDefaultSidebarLayout(store.layout()));
+});
+
+test("a change that changes nothing is not sent", async () => {
+  const store = createSidebarLayoutStore();
+  const s = server(defaultSidebarLayout());
+  await store.edit(moveTabOp("home", ["home", "meetings"], -1), s.transport);
+  assert.equal(s.state.saves, 0);
+});

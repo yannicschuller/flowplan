@@ -7,8 +7,9 @@
 // move and choose; Alt + 1 / 2 / 3 … work from anywhere
 // (modules/app-shell/ui/workspace-app.tsx).
 //
-// The fork shows Home (the pages) and Calendar, each with its name and the
-// same width. The person arranges the row: its menu (right click, a long
+// The fork shows the tabs of the person's sidebar layout
+// (modules/shared/sidebar-layout.ts) – Home and Meetings by default –, each
+// with its name and the same width. The person arranges the row: its menu (right click, a long
 // press, the context menu key or Shift+F10) switches to the stacked sidebar
 // and moves the tab it was opened on; the tabs
 // are dragged into another order (with the mouse, or on touch screens held
@@ -16,39 +17,38 @@
 import { elementOf } from "@/modules/ui/dom-target";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, Files, House, Rows, Star } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, Files, House, Rows, SquaresFour } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useChatList } from "@/modules/chat/ui/chat-store";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { useSidebarTabSwipe } from "./sidebar-tab-swipe";
 import { api } from "@/modules/ui/ui/ui";
 import { chatBadgeTotal } from "@/modules/chat/chat-client";
-import {
-  meetingStatus,
-  mentionTotal,
-  moveSidebarTab,
-  sidebarTabDropTarget,
-  tabBadgeText,
-  tabForKey,
-  type SidebarTab,
-  type SidebarTabLayout,
-} from "@/modules/chat/sidebar-tabs";
+import { meetingStatus, mentionTotal, sidebarTabDropTarget, tabBadgeText, tabForKey } from "@/modules/chat/sidebar-tabs";
 import type { MeetingListItem } from "@/modules/calls/meetings";
 
-export const sidebarTabId = (tab: SidebarTab) => `sidebar-tab-${tab}`;
-export const sidebarPanelId = (tab: SidebarTab) => `sidebar-panel-${tab}`;
-
-export function useSidebarTabNames() {
+// The tabs are the person's layout's (modules/shared/sidebar-layout.ts),
+// keyed by their ids: `home`, `meetings`, or one of their own.
+export const sidebarTabId = (tab: string) => `sidebar-tab-${tab}`;
+export const sidebarPanelId = (tab: string) => `sidebar-panel-${tab}`;
+export type SidebarTabItem = { id: string; kind: string; name: string };
+// A built-in tab's name, else the one the person gave it.
+export function useSidebarTabName() {
   const t = useT();
-  return {
-    pages: t("Start", "Home"),
-    chat: t("Chat", "Chat"),
-    calendar: t("Kalender", "Calendar"),
-    tasks: t("Aufgaben", "Tasks"),
-    favorites: t("Favoriten", "Favourites"),
-  } satisfies Record<SidebarTab, string>;
+  return (tab: { kind: string; name?: string }) =>
+    tab.name ||
+    (tab.kind === "home"
+      ? t("Start", "Home")
+      : tab.kind === "meetings"
+        ? t("Meetings", "Meetings")
+        : tab.kind === "chat"
+          ? t("Chat", "Chat")
+          : tab.kind === "tasks"
+            ? t("Aufgaben", "Tasks")
+            : t("Tab", "Tab"));
 }
-const ICONS = { pages: House, chat: ChatsCircle, calendar: CalendarBlank, tasks: CheckSquare, favorites: Star } as const;
+const ICONS = { home: House, meetings: CalendarBlank, chat: ChatsCircle, tasks: CheckSquare } as const;
+const iconOf = (kind: string) => (kind === "home" || kind === "meetings" || kind === "chat" || kind === "tasks" ? ICONS[kind] : SquaresFour);
 
 // Touch: held this long, a tab opens its menu – or, moved then, is dragged.
 const HOLD_MS = 480;
@@ -56,27 +56,25 @@ const HOLD_MS = 480;
 const DRAG_PX = 6;
 
 export function SidebarTabBar({
-  tabs,
+  items,
   current,
   onChoose,
   workspaceId,
   mac,
-  layout,
-  onLayout,
+  onMove,
   onStacked,
   meetings,
   strip,
   after,
   list,
 }: {
-  tabs: readonly SidebarTab[];
-  current: SidebarTab;
-  onChoose: (tab: SidebarTab) => void;
+  items: readonly SidebarTabItem[];
+  current: string;
+  onChoose: (tab: string) => void;
   workspaceId: string;
   mac: boolean;
-  // The person's order and a new layout to keep (saved by the caller).
-  layout: SidebarTabLayout;
-  onLayout: (next: SidebarTabLayout) => void;
+  // A tab moved among the ones shown (saved by the caller).
+  onMove: (tab: string, step: -1 | 1 | { to: string }) => void;
   // "Alles untereinander anzeigen": the stacked sidebar.
   onStacked: () => void;
   // Scheduled meetings on: the Calendar tab's dot.
@@ -90,23 +88,21 @@ export function SidebarTabBar({
 }) {
   const t = useT();
   const row = useRef<HTMLDivElement>(null);
-  const names = useSidebarTabNames();
-  const [menu, setMenu] = useState<{ tab: SidebarTab | null; x: number; y: number } | null>(null);
+  const tabs = items.map((item) => item.id);
+  const itemOf = (tab: string) => items.find((item) => item.id === tab);
+  const [menu, setMenu] = useState<{ tab: string | null; x: number; y: number } | null>(null);
   // A tab being dragged: where it lands (null: its own place) and how far
   // the pointer moved (the tab follows it, --tab-drag-x).
-  const [drag, setDrag] = useState<{ tab: SidebarTab; over: SidebarTab | null } | null>(null);
-  const press = useRef<{ tab: SidebarTab; id: number; x: number; y: number; touch: boolean; held: boolean; dragging: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
+  const [drag, setDrag] = useState<{ tab: string; over: string | null } | null>(null);
+  const press = useRef<{ tab: string; id: number; x: number; y: number; touch: boolean; held: boolean; dragging: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
   // A click right after a drag or a long press does not choose the tab.
   const swallowClick = useRef(false);
   // Phones: a sideways swipe on the row shows the neighbouring tab.
   useSidebarTabSwipe(row, list, tabs, current, onChoose);
   // By id (unique per tab), so the menu items built in render hold no ref.
-  const focusTab = (tab: SidebarTab) => requestAnimationFrame(() => document.getElementById(sidebarTabId(tab))?.focus());
+  const focusTab = (tab: string) => requestAnimationFrame(() => document.getElementById(sidebarTabId(tab))?.focus());
 
-  const move = (tab: SidebarTab, step: -1 | 1 | { to: SidebarTab }) => {
-    const next = moveSidebarTab(layout, tab, tabs, step);
-    if (next !== layout) onLayout(next);
-  };
+  const move = (tab: string, step: -1 | 1 | { to: string }) => onMove(tab, step);
   // The tabs are fixed (Home and Calendar): the menu offers the stacked
   // sidebar and moving the tab it was opened on.
   const menuItems = (): ContextMenuItem[] => {
@@ -122,7 +118,7 @@ export function SidebarTabBar({
     }
     return items;
   };
-  const openMenu = (tab: SidebarTab | null, x: number, y: number) => setMenu({ tab, x, y });
+  const openMenu = (tab: string | null, x: number, y: number) => setMenu({ tab, x, y });
 
   // ---- Dragging (pointer; touch after holding) ----
   const mids = () =>
@@ -134,7 +130,7 @@ export function SidebarTabBar({
     if (press.current?.timer) clearTimeout(press.current.timer);
     press.current = null;
   };
-  const onPointerDown = (tab: SidebarTab) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const onPointerDown = (tab: string) => (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
     clearPress();
     const touch = e.pointerType === "touch";
@@ -196,7 +192,7 @@ export function SidebarTabBar({
   };
 
   // While dragging, the tab it would land on shows the side it goes to.
-  const dropSide = (tab: SidebarTab) => (drag?.over === tab ? (tabs.indexOf(tab) > tabs.indexOf(drag.tab) ? " drop-after" : " drop-before") : "");
+  const dropSide = (tab: string) => (drag?.over === tab ? (tabs.indexOf(tab) > tabs.indexOf(drag.tab) ? " drop-after" : " drop-before") : "");
 
   const tablist = (
       <div
@@ -246,7 +242,9 @@ export function SidebarTabBar({
         }}
       >
         {tabs.map((tab) => {
-          const Icon = ICONS[tab];
+          const item = itemOf(tab);
+          const Icon = iconOf(item?.kind ?? "");
+          const name = item?.name ?? tab;
           const active = tab === current;
           const i = tabs.indexOf(tab);
           const keys = i < 9 ? (mac ? ` (⌥ ${i + 1})` : ` (Alt + ${i + 1})`) : "";
@@ -260,7 +258,7 @@ export function SidebarTabBar({
               aria-selected={active}
               aria-controls={sidebarPanelId(tab)}
               tabIndex={active ? 0 : -1}
-              title={`${names[tab]}${keys}`}
+              title={`${name}${keys}`}
               data-sidebar-tab={tab}
               onClick={() => {
                 if (swallowClick.current) {
@@ -275,9 +273,9 @@ export function SidebarTabBar({
               onPointerCancel={onPointerCancel}
             >
               <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
-              <span className="sidebar-tab-name sidebar-tab-label">{names[tab]}</span>
-              {tab === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
-              {tab === "calendar" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
+              <span className="sidebar-tab-name sidebar-tab-label">{name}</span>
+              {item?.kind === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
+              {item?.kind === "meetings" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
             </button>
           );
         })}
