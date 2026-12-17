@@ -1,6 +1,7 @@
 "use client";
 import { useLocale, useT } from "./i18n";
 import { mountConsentEmbeds } from "./consent-embed";
+import { mountNextcloudEmbeds } from "./nextcloud-embed";
 import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { WhiteboardEmbedView } from "./whiteboard/embed";
@@ -148,6 +149,8 @@ export function ReadOnlyDocument({
     // Click-to-load embeds (#1095): their card; on share links and published
     // pages never loaded on their own.
     const unmountConsent = mountConsentEmbeds(root, locale, !!shareToken);
+    // Nextcloud embeds (#1274): loaded through the page or the link.
+    const unmountNextcloud = mountNextcloudEmbeds(root, locale, { pageId, rowId, shareToken }, !!shareToken);
     // Images: an Expand button each (#1046, the viewer of images and diagrams).
     const undecorateImages = decorateExpandImages(root);
     // Code blocks: highlighting, line numbers, preview and collapsing
@@ -283,6 +286,7 @@ export function ReadOnlyDocument({
       undecorate();
       undecorateImages();
       unmountConsent();
+      unmountNextcloud();
       undecorateIssues();
       pluginHandles.forEach((handle) => handle.destroy());
       workflowHandles.forEach((handle) => handle.destroy());

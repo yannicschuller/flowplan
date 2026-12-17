@@ -87,6 +87,7 @@ export const SECTION_TABS = {
           "page-icon",
           "external-link-icon",
           "google-embeds",
+          "nextcloud-embeds",
           "discovery",
           "discovery-related",
           "discovery-backlinks",

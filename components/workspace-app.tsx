@@ -408,6 +408,7 @@ import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoic
 import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/lib/discovery-folds-client";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
+import { setNextcloudConsent } from "@/lib/nextcloud-consent";
 import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/lib/toolbar-layout-client";
 import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/lib/sidebar-tools-pref-client";
@@ -967,6 +968,12 @@ export default function WorkspaceApp({
   useEffect(
     () => setEmbedConsent({ google: boot.instance?.googleEmbeds !== false, always: !!boot.googleEmbedsAuto, account: true }),
     [boot.instance?.googleEmbeds, boot.googleEmbedsAuto],
+  );
+  // Nextcloud embeds (#1274, lib/nextcloud-consent.ts): the listed servers, and "always load".
+  const nextcloudServers = (boot.instance?.nextcloudServers ?? []).join("\n");
+  useEffect(
+    () => setNextcloudConsent({ servers: nextcloudServers ? nextcloudServers.split("\n") : [], always: !!boot.nextcloudEmbedsAuto, account: true }),
+    [nextcloudServers, boot.nextcloudEmbedsAuto],
   );
   // "Formatierungsleiste" (#235): the editors read it.
   useEffect(() => setFormattingToolbarLocal(boot.formattingToolbar), [boot.formattingToolbar]);

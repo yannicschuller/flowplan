@@ -21,6 +21,7 @@ import { MODEL_FORMAT_LABELS, isDrawingFormat, modelFormatOf } from "@/lib/model
 import { useT } from "./i18n";
 import { ClipPlayer } from "./clip-player";
 import { ConsentEmbedView } from "./consent-embed";
+import { nextcloudEmbedView, type NextcloudContext } from "./nextcloud-embed";
 import { embedProvider } from "@/lib/embed-providers";
 import { useLiveFileName } from "./file-live-names";
 
@@ -125,7 +126,9 @@ function ClipBlock({ node, selected }: NodeViewProps) {
   );
 }
 
-export function withPdfView<T extends TiptapNode>(media: T): T {
+// `nextcloud`: the page (and record) the editor shows, for Nextcloud embeds
+// (#1274, components/nextcloud-embed.tsx).
+export function withPdfView<T extends TiptapNode>(media: T, nextcloud: NextcloudContext = {}): T {
   return media.extend({
     addNodeView() {
       const pdf = ReactNodeViewRenderer(PdfCard);
@@ -135,6 +138,7 @@ export function withPdfView<T extends TiptapNode>(media: T): T {
       const office = ReactNodeViewRenderer(OfficeCard);
       const clip = ReactNodeViewRenderer(ClipBlock);
       const consent = ReactNodeViewRenderer(ConsentEmbedView);
+      const cloud = ReactNodeViewRenderer(nextcloudEmbedView(nextcloud));
       return (props) => {
         if (props.node.attrs.kind === "pdf") return pdf(props);
         if (props.node.attrs.kind === "model") return model(props);
@@ -143,6 +147,8 @@ export function withPdfView<T extends TiptapNode>(media: T): T {
         if (props.node.attrs.kind === "office") return office(props);
         // Click-to-load embeds (#1095, components/consent-embed.tsx).
         if (props.node.attrs.kind === "embed" && embedProvider(String(props.node.attrs.src || ""))?.consent) return consent(props);
+        // Nextcloud embeds (#1274, components/nextcloud-embed.tsx).
+        if (props.node.attrs.kind === "nextcloud") return cloud(props);
         if (props.node.attrs.kind === "clip" && /^\/api\/files\/[a-f0-9-]+$/.test(String(props.node.attrs.src))) return clip(props);
         // Everything else exactly as the schema renders it.
         const spec = props.node.type.spec.toDOM!(props.node);
