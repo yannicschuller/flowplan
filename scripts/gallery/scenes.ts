@@ -2368,7 +2368,9 @@ const databaseScenes: Scene[] = [
           { id: "day", name: "Day", type: "calendar", filters: [], sorts: [], default: true, dateField: "start", endDateField: "end", calendar: { mode: "day", timeZone: "UTC" } },
         ],
       });
-      const today = new Date().toISOString().slice(0, 10);
+      // The gallery's fixed day (GALLERY_DAY in seed.ts, the day of FIXED_TIME):
+      // the calendar opens on it.
+      const today = "2026-10-15";
       for (const [title, from, to] of [
         ["Sprint planning", "08:30", "09:30"],
         ["Admin", "09:45", "10:15"],
@@ -2377,6 +2379,7 @@ const databaseScenes: Scene[] = [
         await ctx.command({ action: "row.create", pageId: db, cells: { title, start: `${today}T${from}`, end: `${today}T${to}` } });
       await ctx.open(`#page=${db}`);
       await page.locator(".calendar-time-event.tiny").waitFor();
+      await page.locator(".calendar-time-event").first().scrollIntoViewIfNeeded();
     },
   },
   // A database's issue sync (#1184), opened by its address
