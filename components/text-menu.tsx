@@ -84,6 +84,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { CellSelection } from "@tiptap/pm/tables";
 import { blockToMath, blockToToggle } from "@/lib/block-turn";
 import { highlightColors, textColors } from "@/lib/text-marks";
+import { blockColorLabels } from "@/lib/block-colors";
 import { CLEARED_MARKS, currentTextBlock, sameKind, type TextBlockKind } from "@/lib/text-menu-turn";
 import type { AiAvailability } from "./ai-context";
 import { hasLatexText } from "@/lib/chat-paste";
@@ -187,6 +188,8 @@ export function TextMenu({
   tools?: TextMenuTools;
 }) {
   const t = useT();
+  // The swatches' names, translated (#1294).
+  const colorNames = blockColorLabels(t);
   const keyHints = useKeyboardHints();
   const locale = useLocale();
   const [place, setPlace] = useState<Place | null>(null);
@@ -886,12 +889,12 @@ export function TextMenu({
                 <div className="color-menu">
                   <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
                   <div className="color-swatches">
-                    {textColors.map(([name, color]) => (
+                    {textColors.map(([id, color]) => (
                       <Dropdown.Item
                         key={color}
                         className="color-swatch"
-                        aria-label={t(`Textfarbe ${name}`, `Text colour ${name}`)}
-                        title={name}
+                        aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
+                        title={colorNames[id]}
                         style={{ color }}
                         onSelect={() => {
                           chain().setTextColor(color).run();
@@ -904,12 +907,12 @@ export function TextMenu({
                   </div>
                   <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
                   <div className="color-swatches">
-                    {highlightColors.map(([name, color]) => (
+                    {highlightColors.map(([id, color]) => (
                       <Dropdown.Item
                         key={color}
                         className="color-swatch"
-                        aria-label={t(`Hintergrund ${name}`, `Background ${name}`)}
-                        title={name}
+                        aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
+                        title={colorNames[id]}
                         style={{ background: color }}
                         onSelect={() => {
                           chain().setHighlight({ color }).run();

@@ -6,8 +6,10 @@ import { highlightColorList, textColorList } from "./text-colors";
 // background; highlight colours clearly tinted (the text on them stays
 // dark, also in the dark theme – see globals.css).
 // The palette lives in lib/text-colors.ts (shared with inline Markdown).
-export const textColors = textColorList.map((c) => [c.de, c.hex] as const);
-export const highlightColors = highlightColorList.map((c) => [c.de, c.hex] as const);
+// [id, hex]: the menus name a colour by its id through blockColorLabels
+// (lib/block-colors.ts), translated (#1294).
+export const textColors = textColorList.map((c) => [c.id, c.hex] as const);
+export const highlightColors = highlightColorList.map((c) => [c.id, c.hex] as const);
 const HEX = /^#[0-9a-f]{6}$/i;
 function styleColor(element: HTMLElement) {
   const value = /(?:^|;)\s*color\s*:\s*(#[0-9a-f]{6})\b/i.exec(
