@@ -6,7 +6,7 @@ export type { ToolPanel } from "@/modules/screens/ui/tool-panel";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple } from "@phosphor-icons/react";
+import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, LinkBreak } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "@/modules/calendar/ui/calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "@/modules/issues/ui/issue-sync-database";
@@ -34,7 +34,10 @@ export function DatabaseTools<Result>({
   templates,
   databases,
   onAddProperty,
+  onCheckLinks,
 }: {
+  // "Links prüfen" of a bookmarks database (#1176, modules/capture/ui/link-check.tsx).
+  onCheckLinks?: () => void;
   // "Eigenschaft hinzufügen …" (#853): every view, not only a table's
   // column headers – a list, board or gallery has none.
   onAddProperty?: () => void;
@@ -106,6 +109,7 @@ export function DatabaseTools<Result>({
           <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
             {onAddProperty && item(<Plus />, t("Eigenschaft hinzufügen …", "Add property …"), onAddProperty)}
             {item(<Copy />, t("Datensatzvorlagen", "Record templates"), onTemplates)}
+            {onCheckLinks && item(<LinkBreak />, t("Links prüfen", "Check links"), onCheckLinks)}
             {colorChoices.length > 0 && (
               <Dropdown.Sub>
                 <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">

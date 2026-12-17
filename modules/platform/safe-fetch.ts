@@ -39,13 +39,19 @@ const flatHeaders = (headers: Record<string, string | string[] | undefined>) =>
 // and an IPv4 address still connects when the server answers on one family
 // only (e.g. "localhost" → ::1 first, 127.0.0.1 second on GitHub's runners;
 // a host whose AAAA record is not reachable from here).
-export function pinnedLookup(allowPrivate: boolean): LookupFunction {
+// A refused address carries `code` BLOCKED_ADDRESS, so a caller can tell it
+// from a network failure (the link check, probeUrl); the message stays.
+// `blocked` decides which addresses are internal (tests of probeUrl give
+// their own; every other caller keeps privateAddress).
+export const BLOCKED_ADDRESS = "ERR_FLOWPLAN_BLOCKED_ADDRESS";
+const blockedError = () => Object.assign(new Error("Interne Adressen sind nicht erlaubt."), { code: BLOCKED_ADDRESS });
+export function pinnedLookup(allowPrivate: boolean, blocked: (address: string) => boolean = privateAddress): LookupFunction {
   return (host, options, done) =>
     dnsLookup(host, { all: true }, (error, list) => {
       if (error) return done(error, "", 4);
-      if (!list.length || (!allowPrivate && list.some((a) => privateAddress(a.address)))) {
+      if (!list.length || (!allowPrivate && list.some((a) => blocked(a.address)))) {
         if (list.length) securityEvent("blocked.ssrf", { detail: `${host} → ${list[0].address}` });
-        return done(new Error("Interne Adressen sind nicht erlaubt."), "", 4);
+        return done(blockedError(), "", 4);
       }
       if (options.all) return done(null, list);
       done(null, list[0].address, list[0].family);
@@ -236,4 +242,98 @@ export async function safeFetch(
     url = new URL(result.location, url);
   }
   throw new HttpError(502, "Zu viele Weiterleitungen.", { service: "web", host: url });
+}
+
+// ---- Link check (#1176, modules/capture/link-check.ts) ----
+// Whether an address answers, and where it ends after its redirects: GET
+// with the same per-hop rules as safeFetch (no credentials in the address,
+// internal addresses refused – also behind a redirect or a DNS name – on a
+// fresh pinned connection), but plain http is allowed too (old bookmarks)
+// and no body is read: the connection is closed once the status line and
+// headers are in. One deadline covers every hop.
+export type ProbeFailure = "timeout" | "blocked" | "network" | "too_many_redirects" | "invalid";
+export type Probe = {
+  // The last answer's status; null when no answer came.
+  status: number | null;
+  finalUrl: string;
+  // Redirects followed (3xx with a Location).
+  redirects: number;
+  failure?: ProbeFailure;
+};
+const PROBE_HEADERS = { "user-agent": "Flowplan-LinkCheck/1.0", accept: "text/html,*/*;q=0.8" };
+const bareHost = (url: URL) => url.hostname.replace(/^\[|\]$/g, "");
+export async function probeUrl(
+  raw: string,
+  {
+    deadline = 10_000,
+    hops = 5,
+    allowPrivate = false,
+    // Tests only: which addresses count as internal (default: privateAddress).
+    blocked = privateAddress,
+  }: { deadline?: number; hops?: number; allowPrivate?: boolean; blocked?: (address: string) => boolean } = {},
+): Promise<Probe> {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return { status: null, finalUrl: raw, redirects: 0, failure: "invalid" };
+  }
+  const ends = Date.now() + deadline;
+  for (let redirects = 0; ; redirects++) {
+    const finalUrl = url.href;
+    if (!(url.protocol === "https:" || url.protocol === "http:") || url.username || url.password)
+      return { status: null, finalUrl, redirects, failure: "invalid" };
+    const host = bareHost(url);
+    if (!allowPrivate && isIP(host) && blocked(host)) {
+      securityEvent("blocked.ssrf", { detail: host });
+      return { status: null, finalUrl, redirects, failure: "blocked" };
+    }
+    const left = ends - Date.now();
+    if (left <= 0) return { status: null, finalUrl, redirects, failure: "timeout" };
+    const answer = await probeOnce(url, left, allowPrivate, blocked);
+    if ("failure" in answer) return { status: null, finalUrl, redirects, failure: answer.failure };
+    const { status, location } = answer;
+    if (status < 300 || status >= 400 || location === undefined) return { status, finalUrl, redirects };
+    if (redirects >= hops) return { status, finalUrl, redirects, failure: "too_many_redirects" };
+    try {
+      url = new URL(location, url);
+    } catch {
+      return { status, finalUrl, redirects, failure: "invalid" };
+    }
+  }
+}
+type Hop = { status: number; location?: string };
+type HopAnswer = Hop | { failure: ProbeFailure };
+function probeOnce(url: URL, timeout: number, allowPrivate: boolean, blocked: (address: string) => boolean) {
+  return new Promise<HopAnswer>((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (value: HopAnswer) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const request = url.protocol === "http:" ? httpRequest : httpsRequest;
+    let req: ReturnType<typeof httpRequest>;
+    try {
+      req = request(url, { method: "GET", headers: PROBE_HEADERS, lookup: pinnedLookup(allowPrivate, blocked), agent: false }, (res) => {
+        const hop: Hop = { status: res.statusCode || 0 };
+        if (res.headers.location !== undefined) hop.location = res.headers.location;
+        settle(hop);
+        // Status and headers are all the check needs: no body is read.
+        res.destroy();
+        req.destroy();
+      });
+    } catch {
+      return settle({ failure: "invalid" });
+    }
+    timer = setTimeout(() => {
+      settle({ failure: "timeout" });
+      req.destroy();
+    }, timeout);
+    timer.unref?.();
+    req.on("error", (error: Error & { code?: string }) => settle({ failure: error.code === BLOCKED_ADDRESS ? "blocked" : "network" }));
+    req.end();
+  });
 }

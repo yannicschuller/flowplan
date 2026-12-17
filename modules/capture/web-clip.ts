@@ -17,6 +17,7 @@ import { safeFetch } from "@/modules/platform/safe-fetch";
 import { scanHtml, VOID_ELEMENTS } from "@/modules/shared/html-tokens";
 import type { Field, View } from "@/modules/shared/types";
 import { forEachAsync } from "@/modules/shared/each-async";
+import { BROKEN_LINKS_VIEW, CHECK_FIELDS } from "./link-check";
 
 const ARTICLE_LIMIT = 200_000;
 // Pages larger than this are cut before they are read.
@@ -186,11 +187,14 @@ export const BOOKMARK_FIELDS: Field[] = [
   { id: "bm_note", name: "Notiz", type: "text" },
   { id: "bm_added", name: "Hinzugefügt", type: "date" },
   { id: "bm_read", name: "Gelesen", type: "checkbox" },
+  // The link check's results (#1176, modules/capture/link-check.ts).
+  ...CHECK_FIELDS,
 ];
 const BOOKMARK_VIEWS: View[] = [
   { id: "bm_all", name: "Alle", type: "table", filters: [], sorts: [{ field: "bm_added", direction: "desc" }] },
   { id: "bm_gallery", name: "Karten", type: "gallery", filters: [], sorts: [{ field: "bm_added", direction: "desc" }] },
   { id: "bm_unread", name: "Ungelesen", type: "list", filters: [{ field: "bm_read", op: "unchecked", value: "" }], sorts: [{ field: "bm_added", direction: "desc" }] },
+  BROKEN_LINKS_VIEW,
 ];
 // The bookmarks database of a space; created on first use.
 export async function bookmarksDatabase(workspaceId: string, spaceId: string, userId: string) {

@@ -6,6 +6,9 @@ import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
 const exact = {
+  // Checking the links of a bookmarks database (#1176, modules/capture/link-check.ts).
+  "Die Datenbank wurde geändert. Bitte erneut prüfen.": "The database was changed. Please check again.",
+  "Die Datenbank hat keine Link-Eigenschaft.": "The database has no link property.",
   // Incoming chat webhooks (#1234, modules/chat/chat-webhooks.ts).
   "Eingehende Webhooks verwalten nur Kanal-Admins.": "Only channel admins manage incoming webhooks.",
   "Eingehende Webhooks gibt es nur in Kanälen.": "Incoming webhooks exist only in channels.",
@@ -2242,6 +2245,8 @@ const exact = {
   "Nur in einen Tag des ganzen Arbeitsbereichs oder desselben Bereichs zusammenführen.": "Merge only into a tag of the whole workspace or of the same space.",
   "Den Geltungsbereich ändern nur Eigentümer des Arbeitsbereichs.": "Only workspace owners change the scope.",
   "Gleichnamige Eigenschaften eines anderen Typs lassen sich nicht zusammenführen.": "Properties of the same name but another type cannot be merged.",
+  "Eine Ergebnis-Eigenschaft hat einen anderen Typ.": "A result property has another type.",
+  "Eine Ergebnis-Eigenschaft ist nur für bestimmte Personen bearbeitbar.": "A result property can only be edited by certain people.",
   "Kein freier Name für die Kopie.": "No free name for the copy.",
   "Vorlagen für den ganzen Arbeitsbereich speichern nur Eigentümer. Speichere sie für diesen Bereich.": "Only owners save templates for the whole workspace. Save it for this space.",
   "Vorlage eines anderen Bereichs.": "Template of another space.",
@@ -2674,6 +2679,7 @@ const patterns: [RegExp, string][] = [
     "New sign-in to your account: $1. Wasn't you? Change your password and sign out all other devices under Settings → Account → Devices.",
   ],
   [/^„(.+)“ ist nur für bestimmte Personen bearbeitbar\.$/, "“$1” can only be edited by certain people."],
+  [/^Die Eigenschaft „(.+)“ hat einen anderen Typ\.$/, "The property “$1” has another type."],
   [/^Absender abgelehnt: (.+)$/, "Sender rejected: $1"],
   [/^Der Git-Anbieter antwortet mit HTTP (\d+)\.$/, "The Git provider answers with HTTP $1."],
   [/^Das Manifest ist ungültig: (.+)$/, "The manifest is invalid: $1"],

@@ -68,6 +68,12 @@ Nach jedem Speichern und Markieren erscheint außerdem oben rechts auf der Webse
 
 Die Tastenkürzel änderst du in Chrome unter `chrome://extensions/shortcuts`, in Firefox unter **Add-ons → Zahnrad → Tastenkombinationen für Erweiterungen verwalten**.
 
+## Defekte Links finden {since=0.15.0}
+
+Im Menü **…** einer Lesezeichen-Datenbank prüft **Links prüfen** die Links der Einträge, die die Ansicht gerade zeigt (gefiltert und gesucht). Flowplan ruft jede Adresse vom Server aus auf, folgt Weiterleitungen und schreibt das Ergebnis in den Eintrag: **Linkstatus** (OK, Weiterleitung, Nicht gefunden, Nicht erreichbar oder Fehler), **Geprüft** (der Tag der Prüfung) und nach einer Weiterleitung den **Ziel-Link**. Fehlen diese Eigenschaften, legt die erste Prüfung sie an. Neue Lesezeichen-Datenbanken haben sie von Anfang an, dazu die Ansicht **Defekte Links** (Nicht gefunden oder Fehler).
+
+Während der Prüfung zeigt die Datenbank „37 / 500 geprüft“; **Abbrechen** hört nach dem laufenden Schritt auf, was schon geprüft ist, bleibt gespeichert. Geprüft werden nur Einträge, die du bearbeiten darfst, und nur öffentliche Adressen mit http oder https; interne Adressen gelten als Fehler. Nach vielen Prüfungen in kurzer Zeit hält Flowplan an – später weitermachen. Wurde ein Eintrag während der Prüfung geändert, bekommt er kein Ergebnis.
+
 ## Installieren
 
 - **Chrome, Edge, Brave, Opera:** aus dem **[Chrome Web Store](https://chromewebstore.google.com/detail/flowplan-web-clipper/nfbdggkpnbofffgknafclhiiopjdgkfc)** installieren. Die Erweiterung aktualisiert sich dann selbst. In Edge erlaubst du dafür einmal **Erweiterungen aus anderen Stores**.
