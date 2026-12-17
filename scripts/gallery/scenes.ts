@@ -2377,6 +2377,45 @@ const databaseScenes: Scene[] = [
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
     },
   },
+  // A ticket imported with its history (#1285): notes in their original
+  // order with "Name (imported)", an internal note marked "Internal" and a
+  // system line of the other tool, muted like the activity. Imports need an
+  // API token with write access: one is made and revoked again.
+  {
+    id: "record-imported-notes",
+    group: "Databases",
+    title: "Record – imported notes (internal, system)",
+    covers: ["components/page-comment.tsx", "app/comment-content.css"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Service desk" });
+      const made = await ctx.command({ action: "token.create", name: "Gallery import", scope: "write" });
+      try {
+        const response = await ctx.api.post("/api/command", {
+          headers: { origin: ctx.origin, authorization: `Bearer ${made.token}` },
+          data: {
+            action: "row.create",
+            pageId: db,
+            cells: { title: "Create account for the new colleague" },
+            createdAt: "2026-12-14T13:02:43+01:00",
+            notes: [
+              { externalId: 2000006, authorName: "Person B", createdAt: "2026-12-14T13:02:43+01:00", text: "Hi, this also needs the **approval** of the team lead." },
+              { externalId: 2000007, authorName: "Person A", createdAt: "2026-12-14T13:30:00+01:00", text: "Asked the team lead, waiting for the OK.", internal: true },
+              { externalId: 2000008, authorName: "Person A", createdAt: "2026-12-14T14:54:04+01:00", text: "Person A closed this request", system: true },
+            ],
+          },
+        });
+        if (!response.ok()) throw new Error(`row.create: ${response.status()} ${(await response.text()).slice(0, 200)}`);
+        const row = await response.json();
+        await ctx.open(`#page=${db}&row=${row.id}`);
+      } finally {
+        await ctx.command({ action: "token.revoke", id: made.id });
+      }
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.locator(".comment-system").waitFor();
+      await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
   // Settings → Freigaben (#1232): the seeded publications, link and form,
   // plus a page with a protected edit link, a viewer link with an end date
   // and an open invitation – seeded once, every variant reuses it.

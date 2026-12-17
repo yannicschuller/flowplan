@@ -213,6 +213,20 @@ const cells = z
     "Property values by property ID (the first property is the title). Text properties other than the title hold inline Markdown (#126): **bold**, _italic_ (or *italic*), ~~strike~~, `code`, [label](https://…) links (http, https and mailto only) and \\n for a line break – no headings, lists or other blocks. A backslash keeps * _ ~ ` [ ] \\ literal, so plain text is sent escaped. Records are read the same way; the title is plain text.",
   );
 // What the values of a relation column found (#1268, lib/import-relations.ts).
+// Notes nested in a ticket import (#1285, lib/record-import.ts).
+const importNote = z
+  .object({
+    text: z.string().max(5000).describe("The note in Markdown (paragraphs, lists, quotes, code, bold, italic, strikethrough, links; headings become bold lines)"),
+    createdAt: z.string().max(40).nullable().optional().describe("Its original time (ISO 8601); notes are added in this order, notes without one last"),
+    authorName: z.string().max(100).nullable().optional().describe("The original author's name, shown as \"Name (imported)\""),
+    internal: z.boolean().optional().describe("Only for the team: marked \"Internal\", never shown to the workspace's guests"),
+    system: z.boolean().optional().describe("A system line of the other tool (\"Person A closed this request\"), shown muted like the record's activity"),
+    externalId: z.union([z.string().max(200), z.number().int()]).nullable().optional().describe("The note's id in the other tool: a note whose id the record already has is skipped"),
+  })
+  .describe("Since 0.15.1 (#1285): one note of a record's history, added as an imported comment");
+const importNotesAnswer = z
+  .object({ created: z.number().int(), skipped: z.number().int().describe("Notes whose `externalId` the record already had") })
+  .describe("Since 0.15.1 (#1285): what became of the notes");
 const relationMatchAnswer = z.object({
   matched: z.number().int(),
   missing: z.number().int(),
@@ -2088,11 +2102,19 @@ export const commandActions: ActionDoc[] = [
         .describe("Since 0.15.1 (#1263): update the record with the same key instead of adding one"),
       createdAt: z.string().max(40).optional().describe("Since 0.15.1 (#1263): the original creation time (ISO 8601), API tokens with write access only"),
       ticketNumber: z.union([z.string().max(40), z.number().int()]).optional().describe("Since 0.15.1 (#1263): keep this ticket number (17 or PRJ-17) when no record has it"),
+      notes: z
+        .array(importNote)
+        .max(500)
+        .optional()
+        .describe(
+          "Since 0.15.1 (#1285): the record's comment history, added as imported comments of the token's person after the record was created or updated – API tokens with write access only (403). Nobody is notified, no webhook, workflow or issue sync hears of them, nothing is mailed.",
+        ),
     }),
     result: z.object({
       id: uuid,
       status: z.enum(["created", "updated", "unchanged"]).optional().describe("With `match`"),
       number: z.number().int().optional().describe("The kept `ticketNumber`"),
+      notes: importNotesAnswer.optional(),
     }),
   },
   {
@@ -2264,6 +2286,13 @@ export const commandActions: ActionDoc[] = [
         .describe(
           "Since 0.15.1 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`).",
         ),
+      notes: z
+        .array(z.array(importNote).max(500).nullable())
+        .max(5000)
+        .optional()
+        .describe(
+          "Since 0.15.1 (#1285): each record's notes by index (`null`: none), at most 500 per record and 10,000 per call (413) – added as imported comments to the record the row created or updated (also an unchanged one; none for a skipped row). API tokens with write access only (403). A note whose `externalId` the record already has is skipped and not changed, so a re-run adds only new notes.",
+        ),
       report: z.boolean().optional().describe("Since 0.15.1 (#1263): answer `results`, what became of each row"),
     }),
     result: z.object({
@@ -2276,6 +2305,7 @@ export const commandActions: ActionDoc[] = [
         .describe("With `relationMatch`: per relation property, how many of its values linked a record (`matched`), found none (`missing`) or several (`ambiguous`), with the first 20 of those values"),
       updated: z.number().int().optional(),
       unchanged: z.number().int().optional(),
+      notes: importNotesAnswer.optional().describe("With `notes`: all records together"),
       skipped: z
         .object({ duplicateInFile: z.number().int(), duplicateInDatabase: z.number().int(), noKey: z.number().int(), readOnly: z.number().int(), notAdded: z.number().int() })
         .optional(),
@@ -2290,6 +2320,7 @@ export const commandActions: ActionDoc[] = [
               .optional()
               .describe("Why nothing changed for the row: `duplicateInDatabase` several records have the key, `duplicateInFile` the call has the key more than once, `noKey`, `readOnly`, `notAdded` (`addMissing: false`), `ticketTaken`, `ticketInvalid`"),
             number: z.number().int().optional().describe("The ticket number kept"),
+            notes: importNotesAnswer.optional(),
           }),
         )
         .optional()
@@ -2343,8 +2374,11 @@ export const commandActions: ActionDoc[] = [
       kind: z.enum(["internal", "external_reply"]).optional().describe("`external_reply`: send to the record's requester by e-mail (#1093)"),
       createdAt: z.string().max(40).optional().describe("Since 0.15.1 (#1263): the comment's original time (ISO 8601), API tokens with write access only"),
       authorName: z.string().max(100).optional().describe("Since 0.15.1 (#1263): the original author's name, shown as \"Name (imported)\""),
+      internal: z.boolean().optional().describe("Since 0.15.1 (#1285): an imported internal note – marked \"Internal\", never shown to the workspace's guests; API tokens with write access only"),
+      system: z.boolean().optional().describe("Since 0.15.1 (#1285): an imported system line, shown muted like the record's activity; API tokens with write access only"),
+      externalId: z.union([z.string().max(200), z.number().int()]).optional().describe("Since 0.15.1 (#1285): the comment's id in the other tool; when the page or record already has it, nothing is added and the answer is that comment's `id` with `skipped: true`"),
     }),
-    result: z.object({ id: uuid, kind: z.literal("external_reply").optional() }),
+    result: z.object({ id: uuid, kind: z.literal("external_reply").optional(), skipped: z.literal(true).optional().describe("Since 0.15.1 (#1285): `externalId` was imported before") }),
   },
   {
     action: "comment.resolve",
@@ -3360,6 +3394,8 @@ const schemas: Record<string, Json> = {
         required: ["from"],
       },
       importedAuthor: { type: "string", description: "Since 0.15.1 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as \"Name (imported)\"; `name` and `author_id` are the member who imported it" },
+      internal: { type: "boolean", description: "Since 0.15.1 (#1285): an imported internal note (`internal: true` on `comment.create` or a note of `row.create`/`rows.import`); guests of the workspace never get it" },
+      system: { type: "boolean", description: "Since 0.15.1 (#1285): an imported system line of the other tool" },
     },
     required: ["id", "page_id", "row_id", "name", "body", "resolved", "created_at"],
   },

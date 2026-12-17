@@ -1364,9 +1364,11 @@ async function pullComments(ctx: Context, rowId: string, issue: RemoteIssue) {
 }
 async function pushComments(ctx: Context, rowId: string, number: number) {
   if (!ctx.config.comments.push) return;
+  // Imported history (#1263, #1285: notes, internal, system lines) stays here.
   const comments = await all<{ id: string; body: string; name: string | null }>(
     `SELECT c.id,c.body,u.name FROM comments c LEFT JOIN users u ON u.id=c.author_id
       WHERE c.page_id=? AND c.row_id=? AND c.created_at>=? AND NOT EXISTS(SELECT 1 FROM issue_comment_links l WHERE l.comment_id=c.id)
+        AND c.import_author IS NULL AND c.import_ref IS NULL AND c.internal IS NULL AND c.system IS NULL
       ORDER BY c.created_at LIMIT ?`,
     ctx.page.id,
     rowId,

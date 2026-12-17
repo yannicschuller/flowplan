@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 208;
+export const SCHEMA_VERSION = 212;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2008,6 +2008,14 @@ function migrate(d: DatabaseSync) {
   // name. An older version would show such a comment as written by the
   // member who imported it, hence the number.
   migrateCommentImport(d);
+  // Schema 212 – notes nested in a ticket import (#1285,
+  // lib/record-import.ts): comments.import_ref, the note's id in the other
+  // tool (a re-run skips the notes a record already has), comments.internal
+  // (1: only for the team, marked "Intern"; never to guests) and
+  // comments.system (1: a system line of the other tool, shown like the
+  // record's activity). An older version would show internal notes to
+  // guests, hence the number. (209 and 211 are taken by other branches.)
+  migrateCommentNotes(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2307,6 +2315,13 @@ export function migrateChatWebhooks(d: DatabaseSync) {
 export function migrateCommentImport(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).some((c) => c.name === "import_author"))
     d.exec("ALTER TABLE comments ADD COLUMN import_author TEXT");
+}
+export function migrateCommentNotes(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("import_ref")) d.exec("ALTER TABLE comments ADD COLUMN import_ref TEXT");
+  if (!columns.includes("internal")) d.exec("ALTER TABLE comments ADD COLUMN internal INTEGER");
+  if (!columns.includes("system")) d.exec("ALTER TABLE comments ADD COLUMN system INTEGER");
+  d.exec("CREATE INDEX IF NOT EXISTS comments_import_ref ON comments(page_id,row_id,import_ref) WHERE import_ref IS NOT NULL");
 }
 export function migrateChatImport(d: DatabaseSync) {
   const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);

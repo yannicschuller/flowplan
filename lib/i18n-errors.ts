@@ -18,6 +18,8 @@ const exact: Record<string, string> = {
   "Der Name des Autors muss 1 bis 100 Zeichen lang sein.": "The author's name must be 1 to 100 characters long.",
   "Ticketnummern behält ein Import entweder mit keepTicketNumbers oder mit ticketFloor.": "An import keeps ticket numbers either with keepTicketNumbers or with ticketFloor.",
   "Diese Datenbank hat keine Ticketnummer.": "This database has no ticket number.",
+  // Notes nested in a ticket import (#1285, lib/record-import.ts).
+  "Höchstens 10.000 Notizen pro Aufruf.": "At most 10,000 notes per call.",
   "Diese Ticketnummer ist schon vergeben.": "This ticket number is already taken.",
   "Keine gültige Ticketnummer.": "Not a valid ticket number.",
   "Der Eintrag hat keinen Wert in der Schlüsseleigenschaft.": "The record has no value in the key property.",

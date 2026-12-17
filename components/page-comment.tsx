@@ -13,9 +13,15 @@
 // lib/requester-mail.ts) carry a mark ("Per E-Mail an Anfragende" /
 // "Extern · per E-Mail"); an answer whose quoted history was stripped
 // offers the whole mail, as plain text, below it.
+// Notes of a ticket import (#1285, lib/record-import.ts): an internal one
+// carries "Intern"; a system line of the other tool ("Person A closed this
+// request") reads like the record's activity – muted, an icon instead of
+// the avatar, its time always shown, no reactions.
 import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
-import { ArrowBendUpLeft, EnvelopeSimple, LockSimple, PencilSimple, Prohibit, Trash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, EnvelopeSimple, GearSix, LockSimple, PencilSimple, Prohibit, Trash } from "@phosphor-icons/react";
+import { sqlTimestampToIso } from "@/lib/date-values";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Comment } from "@/lib/types";
 import { CommentBody } from "./comment-body";
 import { Reactions } from "./reactions";
@@ -78,6 +84,15 @@ export function PageComment({
       ? t("Anfragende Person", "Requester")
       : comment.name;
   const importedBy = imported ? t(`Importiert von ${comment.name}`, `Imported by ${comment.name}`) : undefined;
+  const internal = comment.internal ? (
+    <span className="comment-kind comment-kind-internal">
+      <LockSimple aria-hidden /> {t("Intern", "Internal")}
+    </span>
+  ) : null;
+  const system = !!comment.system;
+  // A system line shows its time also where the list shows none.
+  const at = Date.parse(sqlTimestampToIso(comment.created_at || ""));
+  const when = time || (system && Number.isFinite(at) ? new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" }) : undefined);
   if (removed)
     return (
       <div className={`comment comment-removed ${comment.resolved ? "resolved" : ""}`}>
@@ -86,37 +101,54 @@ export function PageComment({
           <strong>{name}</strong>
           {time && <small>{time}</small>}
           {mark}
+          {internal}
           <p className="comment-removed-note">{t(`Kommentar entfernt von ${removed.by}`, `Comment removed by ${removed.by}`)}</p>
           {children}
         </div>
       </div>
     );
   return (
-    <div className={`comment ${comment.resolved ? "resolved" : ""}${comment.kind ? ` comment-${comment.kind.replace("_", "-")}` : ""}`}>
-      <Avatar name={imported || name} small />
+    <div
+      className={`comment ${comment.resolved ? "resolved" : ""}${comment.kind ? ` comment-${comment.kind.replace("_", "-")}` : ""}${system ? " comment-system" : ""}${comment.internal ? " comment-internal" : ""}`}
+    >
+      {system ? (
+        <span className="comment-system-icon">
+          <GearSix size={14} aria-hidden />
+        </span>
+      ) : (
+        <Avatar name={imported || name} small />
+      )}
       <div>
-        <strong title={importedBy}>{name}</strong>
-        {(time || edited) && (
+        {system ? (
+          editing ? (
+            <PageCommentEdit pageId={pageId} comment={comment} act={act} onDone={() => setEditing(false)} />
+          ) : (
+            <CommentBody content={comment.content} body={comment.body} />
+          )
+        ) : null}
+        <strong title={importedBy}>{system ? t(`System · ${name}`, `System · ${name}`) : name}</strong>
+        {(when || edited) && (
           <small>
-            {time}
-            {edited ? (time ? t(" · bearbeitet", " · edited") : t("bearbeitet", "edited")) : ""}
+            {when}
+            {edited ? (when ? t(" · bearbeitet", " · edited") : t("bearbeitet", "edited")) : ""}
           </small>
         )}
-        {editing ? (
+        {system ? null : editing ? (
           <PageCommentEdit pageId={pageId} comment={comment} act={act} onDone={() => setEditing(false)} />
         ) : (
           <CommentBody content={comment.content} body={comment.body} />
         )}
         {mark}
+        {internal}
         {comment.external?.original && (
           <details className="comment-mail-original">
             <summary>{t("Ganze E-Mail anzeigen", "Show full e-mail")}</summary>
             <pre>{comment.external.original}</pre>
           </details>
         )}
-        {!editing && (comment.author_id || external || mine || comment.removable) && (
+        {!editing && ((!system && (comment.author_id || external)) || mine || comment.removable) && (
           <div className="page-comment-actions">
-            {(comment.author_id || external) && (
+            {(comment.author_id || external) && !system && (
               <Reactions
                 reactions={comment.reactions || []}
                 onToggle={(emoji, active) =>

@@ -935,6 +935,10 @@ export type Comment = {
   };
   /** Since 0.15.1 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as "Name (imported)"; `name` and `author_id` are the member who imported it */
   importedAuthor?: string;
+  /** Since 0.15.1 (#1285): an imported internal note (`internal: true` on `comment.create` or a note of `row.create`/`rows.import`); guests of the workspace never get it */
+  internal?: boolean;
+  /** Since 0.15.1 (#1285): an imported system line of the other tool */
+  system?: boolean;
 };
 
 export type Member = {
@@ -4736,6 +4740,21 @@ export type CommandRowCreate = {
   createdAt?: string;
   /** Since 0.15.1 (#1263): keep this ticket number (17 or PRJ-17) when no record has it */
   ticketNumber?: string | number;
+  /** Since 0.15.1 (#1285): the record's comment history, added as imported comments of the token's person after the record was created or updated – API tokens with write access only (403). Nobody is notified, no webhook, workflow or issue sync hears of them, nothing is mailed. */
+  notes?: ({
+    /** The note in Markdown (paragraphs, lists, quotes, code, bold, italic, strikethrough, links; headings become bold lines) */
+    text: string;
+    /** Its original time (ISO 8601); notes are added in this order, notes without one last */
+    createdAt?: string | null;
+    /** The original author's name, shown as "Name (imported)" */
+    authorName?: string | null;
+    /** Only for the team: marked "Internal", never shown to the workspace's guests */
+    internal?: boolean;
+    /** A system line of the other tool ("Person A closed this request"), shown muted like the record's activity */
+    system?: boolean;
+    /** The note's id in the other tool: a note whose id the record already has is skipped */
+    externalId?: string | number | null;
+  })[];
 };
 
 export type CommandRowCreateResult = {
@@ -4744,6 +4763,12 @@ export type CommandRowCreateResult = {
   status?: "created" | "updated" | "unchanged";
   /** The kept `ticketNumber` */
   number?: number;
+  /** Since 0.15.1 (#1285): what became of the notes */
+  notes?: {
+    created: number;
+    /** Notes whose `externalId` the record already had */
+    skipped: number;
+  };
 };
 
 /** Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Clearing a property with `required: true` that has a value is refused (400). The answer holds the record's new `rowVersion`. */
@@ -4970,6 +4995,21 @@ export type CommandRowsImport = {
   keepTicketNumbers?: boolean;
   /** Since 0.15.1 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`). */
   createdAt?: (string | null)[];
+  /** Since 0.15.1 (#1285): each record's notes by index (`null`: none), at most 500 per record and 10,000 per call (413) – added as imported comments to the record the row created or updated (also an unchanged one; none for a skipped row). API tokens with write access only (403). A note whose `externalId` the record already has is skipped and not changed, so a re-run adds only new notes. */
+  notes?: (({
+    /** The note in Markdown (paragraphs, lists, quotes, code, bold, italic, strikethrough, links; headings become bold lines) */
+    text: string;
+    /** Its original time (ISO 8601); notes are added in this order, notes without one last */
+    createdAt?: string | null;
+    /** The original author's name, shown as "Name (imported)" */
+    authorName?: string | null;
+    /** Only for the team: marked "Internal", never shown to the workspace's guests */
+    internal?: boolean;
+    /** A system line of the other tool ("Person A closed this request"), shown muted like the record's activity */
+    system?: boolean;
+    /** The note's id in the other tool: a note whose id the record already has is skipped */
+    externalId?: string | number | null;
+  })[] | null)[];
   /** Since 0.15.1 (#1263): answer `results`, what became of each row */
   report?: boolean;
 };
@@ -4992,6 +5032,12 @@ export type CommandRowsImportResult = {
   }>;
   updated?: number;
   unchanged?: number;
+  /** With `notes`: all records together */
+  notes?: {
+    created: number;
+    /** Notes whose `externalId` the record already had */
+    skipped: number;
+  };
   skipped?: {
     duplicateInFile: number;
     duplicateInDatabase: number;
@@ -5009,6 +5055,12 @@ export type CommandRowsImportResult = {
     reason?: "duplicateInFile" | "duplicateInDatabase" | "noKey" | "readOnly" | "notAdded" | "ticketTaken" | "ticketInvalid";
     /** The ticket number kept */
     number?: number;
+    /** Since 0.15.1 (#1285): what became of the notes */
+    notes?: {
+      created: number;
+      /** Notes whose `externalId` the record already had */
+      skipped: number;
+    };
   })[];
 };
 
@@ -5062,11 +5114,19 @@ export type CommandCommentCreate = {
   createdAt?: string;
   /** Since 0.15.1 (#1263): the original author's name, shown as "Name (imported)" */
   authorName?: string;
+  /** Since 0.15.1 (#1285): an imported internal note – marked "Internal", never shown to the workspace's guests; API tokens with write access only */
+  internal?: boolean;
+  /** Since 0.15.1 (#1285): an imported system line, shown muted like the record's activity; API tokens with write access only */
+  system?: boolean;
+  /** Since 0.15.1 (#1285): the comment's id in the other tool; when the page or record already has it, nothing is added and the answer is that comment's `id` with `skipped: true` */
+  externalId?: string | number;
 };
 
 export type CommandCommentCreateResult = {
   id: string;
   kind?: "external_reply";
+  /** Since 0.15.1 (#1285): `externalId` was imported before */
+  skipped?: true;
 };
 
 /** Resolve or reopen a comment */
