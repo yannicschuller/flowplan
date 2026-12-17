@@ -524,10 +524,8 @@ function server(start: SidebarLayout) {
         // Another device changes the layout just before this write lands.
         if (state.conflicts > 0) {
           state.conflicts--;
-          state.layout = withTabs(state.layout, [
-            ...state.layout.tabs,
-            customTab(`d${state.conflicts}`),
-          ]);
+          // (a field this version does not know: the tabs stay as they are)
+          state.layout = { ...state.layout, touched: state.conflicts };
         }
         if (!sameSidebarLayout(base, state.layout))
           throw Object.assign(new Error("Changed meanwhile"), { status: 409 });
@@ -631,7 +629,12 @@ test("two 409s in a row: reloaded, waited and made again each time; the queued e
   await Promise.all([first, second]);
   assert.deepEqual(waits, [100, 200], "a longer wait after each refusal");
   assert.equal(s.state.saves, 4, "3 tries of the move, 1 rename");
-  assert.deepEqual(ids(s.state.layout), ["meetings", "home", "d1", "d0"]);
+  assert.deepEqual(ids(s.state.layout), ["meetings", "home"]);
+  assert.equal(
+    s.state.layout.touched,
+    0,
+    "made on the other device's last change",
+  );
   assert.equal(s.state.layout.tabs[1].name, "Mine");
   assert.equal(store.pendingCount(), 0);
   assert.ok(sameSidebarLayout(store.layout(), s.state.layout));
@@ -647,15 +650,11 @@ test("refused as stale every time: the edit fails with the 409, the change stays
     (e: Error) => hasStatus(e, 409),
   );
   assert.equal(s.state.saves, STALE_ATTEMPTS);
-  assert.equal(store.stalledCount(), 1);
-  assert.deepEqual(
-    ids(store.layout()).slice(0, 2),
-    ["meetings", "home"],
-    "still shown",
-  );
-  assert.deepEqual(ids(s.state.layout).slice(0, 2), ["home", "meetings"]);
+  assert.equal(store.stalled(), true);
+  assert.deepEqual(ids(store.layout()), ["meetings", "home"], "still shown");
+  assert.deepEqual(ids(s.state.layout), ["home", "meetings"]);
   await store.edit(renameOp("home", "Mine"), s.transport);
-  assert.deepEqual(ids(s.state.layout).slice(0, 2), ["meetings", "home"]);
+  assert.deepEqual(ids(s.state.layout), ["meetings", "home"]);
   assert.equal(s.state.layout.tabs[1].name, "Mine");
   assert.equal(store.pendingCount(), 0);
 });
@@ -716,4 +715,51 @@ test("stacked sidebar: Meetings beside others is left out, alone it shows", () =
     ).map((tab) => tab.id),
     ["meetings"],
   );
+});
+
+test("two opposite moves, the first refused as stale every time: nothing settles out of turn, the last choice wins", async () => {
+  const store = createSidebarLayoutStore({ wait: async () => {} });
+  store.fromServer(defaultSidebarLayout());
+  const s = server(defaultSidebarLayout());
+  s.state.conflicts = STALE_ATTEMPTS;
+  const settled: string[] = [];
+  const left = store
+    .edit(moveTabOp("meetings", { calendar: true }, -1), s.transport)
+    .then(
+      () => settled.push("left saved"),
+      () => settled.push("left failed"),
+    );
+  const right = store
+    .edit(moveTabOp("meetings", { calendar: true }, 1), s.transport)
+    .then(
+      () => settled.push("right saved"),
+      () => settled.push("right failed"),
+    );
+  await left;
+  assert.deepEqual(
+    settled,
+    ["left failed"],
+    "the second move waits behind the first",
+  );
+  assert.equal(store.stalled(), true);
+  assert.equal(store.pendingCount(), 2);
+  assert.deepEqual(
+    ids(store.layout()),
+    ["home", "meetings"],
+    "shown: both moves, in order",
+  );
+  const savesBefore = s.state.saves;
+  // The next layout from the server starts the queue again, in order.
+  store.fromServer(s.state.layout);
+  await right;
+  assert.deepEqual(settled, ["left failed", "right saved"]);
+  assert.equal(
+    s.state.saves - savesBefore,
+    2,
+    "both moves sent, the first then the second",
+  );
+  assert.deepEqual(ids(s.state.layout), ["home", "meetings"]);
+  assert.deepEqual(ids(store.layout()), ["home", "meetings"]);
+  assert.equal(store.pendingCount(), 0);
+  assert.equal(store.stalled(), false);
 });

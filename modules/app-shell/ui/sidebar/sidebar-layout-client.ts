@@ -5,14 +5,16 @@
 // layout it is made on. What shows is the confirmed layout with every
 // pending change made on it again, at once.
 //
-// The changes go to the server one after the other, each made on the
-// layout confirmed by then and sent with it as `base`. Refused as made on
-// an older layout (409, changed in another tab or on another device): the
-// layout is loaded again, the change made once more on it after a short
-// wait, up to STALE_ATTEMPTS times. Still refused, the edit fails with the
-// server's 409 and the change stays pending and shown; it is sent again
-// with the next edit or the next layout from the server. Any other failure
-// drops that change only; the later ones stay. A bootstrap arriving while
+// The changes go to the server one after the other, in the order they
+// were made, each made on the layout confirmed by then and sent with it as
+// `base`. Refused as made on an older layout (409, changed in another tab
+// or on another device): the layout is loaded again, the change made once
+// more on it after a short wait, up to STALE_ATTEMPTS times. Still refused,
+// its edit fails with the server's 409, and the queue stops: that change
+// and every later one stay pending and shown, none sent or settled out of
+// turn. The next edit or the next layout from the server starts it again,
+// from the stalled change on, in the same order. Any other failure drops
+// that change only; the later ones follow. A bootstrap arriving while
 // changes are on their way is older than what shows and is ignored.
 import { z } from "zod";
 import { useSyncExternalStore } from "react";
@@ -38,10 +40,9 @@ type Pending = {
   op: SidebarLayoutOp;
   send: (layout: SidebarLayout, base: SidebarLayout) => Promise<JsonValue | undefined>;
   reload: () => Promise<JsonValue | undefined>;
-  // Refused as stale STALE_ATTEMPTS times: shown, waiting to be sent again.
-  stalled: boolean;
-  // Why its last attempt failed (the edit that started it was told).
-  failure?: unknown;
+  // Settles the edit: when saved (or nothing to save), or when it failed.
+  saved: () => void;
+  failed: (cause: Error | JsonValue | undefined) => void;
 };
 
 export function createSidebarLayoutStore({ wait = pause }: { wait?: (ms: number) => Promise<void> } = {}) {
@@ -49,7 +50,10 @@ export function createSidebarLayoutStore({ wait = pause }: { wait?: (ms: number)
   let shown = confirmed;
   const pending: Pending[] = [];
   const listeners = new Set<() => void>();
-  let queue: Promise<unknown> = Promise.resolve();
+  // The queue is being worked through now / stopped at a change refused
+  // as stale STALE_ATTEMPTS times.
+  let running = false;
+  let stalled = false;
   const show = () => {
     const next = pending.reduce((layout, entry) => entry.op.apply(layout), confirmed);
     if (sameSidebarLayout(next, shown)) return;
@@ -65,68 +69,84 @@ export function createSidebarLayoutStore({ wait = pause }: { wait?: (ms: number)
     const layout = stated(await entry.send(next, confirmed));
     confirmed = layout === undefined ? next : sidebarLayoutOf(layout);
   };
-  const run = async (entry: Pending) => {
+  // Sends the change; answers the 409 that stalls it after STALE_ATTEMPTS
+  // refusals, throws any other failure.
+  const run = async (entry: Pending): Promise<Error | JsonValue | undefined> => {
     for (let attempt = 1; ; attempt++) {
       try {
         await send(entry);
-        return;
+        return undefined;
       } catch (e) {
-        if (!isStale(e instanceof Error ? e : parsedJson.safeParse(e).data)) throw e;
+        const cause = e instanceof Error ? e : parsedJson.safeParse(e).data;
+        if (!isStale(cause)) throw e;
         const fresh = stated(await entry.reload());
         if (fresh !== undefined) confirmed = sidebarLayoutOf(fresh);
         show();
-        if (attempt >= STALE_ATTEMPTS) {
-          entry.stalled = true;
-          entry.failure = e;
-          throw e;
-        }
+        if (attempt >= STALE_ATTEMPTS) return cause;
         await wait(100 * 2 ** (attempt - 1));
       }
     }
   };
-  // Through the queue; the entry leaves the pending changes when sent or
-  // dropped, and stays (shown) when stalled.
-  const enqueue = (entry: Pending) => {
-    entry.stalled = false;
-    const done = queue
-      .then(() => run(entry))
-      .finally(() => {
-        if (!entry.stalled) pending.splice(pending.indexOf(entry), 1);
+  // Works through the pending changes from the first, in order, until none
+  // are left or one stalls.
+  const drain = async () => {
+    if (running) return;
+    running = true;
+    stalled = false;
+    try {
+      while (pending.length && !stalled) {
+        const entry = pending[0];
+        try {
+          const stale = await run(entry);
+          if (stale !== undefined) {
+            stalled = true;
+            entry.failed(stale);
+          } else {
+            pending.shift();
+            entry.saved();
+          }
+        } catch (e) {
+          pending.shift();
+          entry.failed(e instanceof Error ? e : parsedJson.safeParse(e).data);
+        }
         show();
-      });
-    queue = Promise.allSettled([done]);
-    return done;
+      }
+    } finally {
+      running = false;
+    }
   };
-  // Stalled changes are sent again; their failure was reported when it
-  // happened, so a new one is only kept (still stalled).
-  const retryStalled = () => {
-    for (const entry of pending.filter((p) => p.stalled))
-      enqueue(entry).catch((e) => {
-        entry.failure = e;
+  // drain settles every edit itself; anything thrown past it is a bug and
+  // is raised where it shows (the console, the error reporter).
+  const resume = () => {
+    drain().catch((e) => {
+      queueMicrotask(() => {
+        throw e;
       });
+    });
   };
   return {
     layout: () => shown,
     confirmed: () => confirmed,
     pendingCount: () => pending.length,
-    stalledCount: () => pending.filter((entry) => entry.stalled).length,
+    stalled: () => stalled,
     fromServer(value: JsonValue | undefined) {
-      if (pending.some((entry) => !entry.stalled)) return;
+      if (pending.length && !stalled) return;
       confirmed = sidebarLayoutOf(value);
       show();
-      retryStalled();
+      if (pending.length) resume();
     },
     edit<Answer>(op: SidebarLayoutOp, transport: SidebarLayoutTransport<Answer>): Promise<void> {
-      retryStalled();
-      const entry: Pending = {
-        op,
-        send: async (layout, base) => parsedJson.safeParse(await transport.save(layout, base)).data,
-        reload: async () => parsedJson.safeParse(await transport.reload()).data,
-        stalled: false,
-      };
-      pending.push(entry);
-      show();
-      return enqueue(entry);
+      return new Promise<void>((resolve, reject) => {
+        pending.push({
+          op,
+          send: async (layout, base) => parsedJson.safeParse(await transport.save(layout, base)).data,
+          reload: async () => parsedJson.safeParse(await transport.reload()).data,
+          saved: resolve,
+          failed: reject,
+        });
+        show();
+        resume();
+      });
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
