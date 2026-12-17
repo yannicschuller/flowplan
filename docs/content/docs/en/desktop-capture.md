@@ -6,7 +6,7 @@ keywords: quick capture, global shortcut, desktop, note
 
 A shortcut opens a small window above every app: a thought, a task, a link, a file, a screen region or a voice note – into the inbox, a database, today's journal entry or a page. Offline too.
 
-Quick capture is part of the [desktop app for macOS, Windows and Linux](/desktop-app). It saves straight to your instance with the active profile's sign-in; nothing goes to third parties.
+Quick capture is part of the [desktop app for macOS, Windows and Linux](/desktop-app). It saves straight to your instance with the active profile's sign-in, never to third parties.
 
 ## At a glance
 
@@ -36,10 +36,10 @@ The top right shows where the capture goes. You can choose:
 | a **journal** | appended to **today's entry** – if the day does not exist yet, Flowplan creates it |
 | a **page** | appended at the end of the page, as a new paragraph or a task – into the task list it ends with {since=0.14.3} |
 
-The list only shows where you may write. Recently used targets come first; the app remembers them per profile and starts with the last target next time.
+The list only shows where you may write. Recently used targets come first; per profile the app starts with the last one.
 
 > [!NOTE]
-> **End-to-end encrypted spaces are not in the list.** The server cannot write into them, and the capture window – unlike the Flowplan window – has no keys. The list says how many pages are missing for that reason. For encrypted spaces, capture directly in the Flowplan window. Journals behind a PIN are left out too.
+> **End-to-end encrypted spaces are not in the list.** The server cannot write into them, and the capture window has no keys. The list says how many pages are missing for that reason. For those, capture in the Flowplan window. Journals behind a PIN are left out too.
 
 **As a task** turns the first line into an open task, assigned to you or to the person from the text. It shows up at once under **My tasks**.
 
@@ -62,6 +62,7 @@ What a chip takes over disappears from the title. The **×** on a chip keeps the
 | Days | `heute`, `morgen`, `übermorgen` · `today`, `tomorrow`, `day after tomorrow` · `aujourd'hui`, `demain`, `après-demain` | due date |
 | Weekdays | `Freitag`, `nächsten Montag` · `friday`, `next monday` · `vendredi`, `lundi prochain` | the next such day |
 | Spans | `in 3 Tagen`, `nächste Woche` · `in two weeks`, `next week` · `dans une semaine`, `la semaine prochaine` | a day (next week: its Monday) |
+| From now | `in 30 min`, `in 2 Stunden` · `in an hour`, `in 1h30` · `dans 2 heures` | date and time from now (`for 30 min`: a duration) {since=0.15.1} |
 | Dates | `24.12.`, `24.12.2026`, `2026-12-24`, `24. Dezember` · `12/24`, `Dec 24th` · `24/12`, `le 5 novembre` | that day (without a year: the next one) |
 | Times | `15 Uhr`, `um 15:30` · `3pm`, `at 3:30 pm` · `15h`, `à 9h30` | time of the date (alone: today) |
 | End, duration | `15:00-15:30`, `von 15 bis 16 Uhr`, `für 2 Std.` · `3-4pm`, `for 30m`, `for 1h30` · `de 15h à 16h`, `pendant 1h` | the end – into the end date of the calendar view on that date, else the one property like “End”; otherwise text {since=0.13.0} |
@@ -77,7 +78,7 @@ A day without a time (`tomorrow`) also fills the end date of the calendar or tim
 - The due date goes into the first date property (first one named “Due”, “Fällig”, “Échéance” …). A time counts in your computer's time zone, also when the record is only sent later from the queue.
 - `#27` is a number, not a tag; `name@example.org` stays an e-mail address; an exclamation mark at the end of a sentence stays one, `!` and `!30m` are never priority.
 - Offline the window shows no chips; the shorthand is read when the capture is sent – with the day and time zone of capturing.
-- The server reads the shorthand (one place for all apps).
+- The server reads the shorthand, for all apps alike.
 
 ### Linking records with >
 
@@ -155,13 +156,12 @@ Each has a name, a target, a shortcut (**Change**, **Off**), **Try it** and **Re
 
 After the first sign-in the app shows one more step: **How Flowplan should run on this computer** – **Turn on quick capture** (with the shortcut, **Change**, **Try it now**; a taken shortcut is reported), **Icon in the menu bar / notification area**, **Start when you sign in to the computer** and **Start minimized / in the background** (only together with starting at sign-in). Everything can be skipped and changed later under **Settings**.
 
-People who had the app before and never captured see “New: quick capture with …” once in the lower left of the window, with **Try it** and **Settings**. After closing it, a click or the first capture, the hint never comes back.
+Who had the app before and never captured sees “New: quick capture with …” once at the lower left, with **Try it** and **Settings**. Closed, clicked or after the first capture, it never comes back.
 
 ## Privacy
 
-- Captures are only stored on your instance, with the profile's sign-in and its origin check. Link previews, transcription and AI run through the instance (or on the Mac); the app itself fetches no other addresses.
-- The computer only keeps the queue and “Recently captured” (encrypted, see above), the recently used targets (identifiers only) and, briefly, screen regions. The window has a session of its own without cookies or storage.
-- End-to-end encrypted spaces are never a target.
+- Captures are stored only on your instance, with the profile's sign-in and origin check. Link previews, transcription and AI run through the instance (or on the Mac); the app itself fetches no other addresses.
+- The computer only keeps the queue and “Recently captured” (encrypted, see above), the recently used targets (identifiers only) and, briefly, screen regions. The window's own session has no cookies or storage.
 
 ## Requirements
 

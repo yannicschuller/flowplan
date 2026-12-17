@@ -360,3 +360,85 @@ test("shorthandUses: priority by name or by its options, tags in lookup order, o
   assert.equal(chip(`x${MAX_SHORTHAND_OPTIONS - 1}`)?.field?.id, "t");
   assert.equal(chip("late")?.field, null);
 });
+
+// ---- A moment from now (#1266) ----
+
+// Thursday, 17 December 2026, 14:07:30 in Berlin (CET, UTC+1).
+const NOW = Date.parse("2026-12-17T13:07:30Z");
+const fromNow = (text: string, locale = "de", now = NOW, zone = "Europe/Berlin") =>
+  tokens(text, { today: "2026-12-17", locale, zone, now })
+    .filter((t) => t.kind === "date" || t.kind === "end")
+    .map((t) => [t.kind, t.raw, t.value]);
+
+test("in 30 min, in 2 Stunden, in an hour, dans 2 heures: that long from now (#1266)", () => {
+  const at = (time: string, date = "2026-12-17") => ({ date, time });
+  const cases: [string, string, string, ReturnType<typeof at>][] = [
+    ["Rückruf in 30 min", "de", "in 30 min", at("14:37")],
+    ["Rückruf in 30 Minuten", "de", "in 30 Minuten", at("14:37")],
+    ["Pause in 2 h", "de", "in 2 h", at("16:07")],
+    ["Meeting in 2 Stunden", "de", "in 2 Stunden", at("16:07")],
+    ["los in 1 Std. bitte", "de", "in 1 Std.", at("15:07")],
+    ["Anruf in einer Stunde", "de", "in einer Stunde", at("15:07")],
+    ["in 1,5 Stunden", "de", "in 1,5 Stunden", at("15:37")],
+    ["in 1 Stunde 30 Minuten", "de", "in 1 Stunde 30 Minuten", at("15:37")],
+    ["in einer halben Stunde", "de", "in einer halben Stunde", at("14:37")],
+    ["in anderthalb Stunden", "de", "in anderthalb Stunden", at("15:37")],
+    ["call back in 30m", "en", "in 30m", at("14:37")],
+    ["call in an hour", "en", "in an hour", at("15:07")],
+    ["standup in 90 minutes", "en", "in 90 minutes", at("15:37")],
+    ["leave in 1h30", "en", "in 1h30", at("15:37")],
+    ["in 1.5 hours", "en", "in 1.5 hours", at("15:37")],
+    ["in two hours", "en", "in two hours", at("16:07")],
+    ["in half an hour", "en", "in half an hour", at("14:37")],
+    ["appeler dans une heure", "fr", "dans une heure", at("15:07")],
+    ["partir dans 2 heures", "fr", "dans 2 heures", at("16:07")],
+    ["dans 30 minutes", "fr", "dans 30 minutes", at("14:37")],
+    ["dans une demi-heure", "fr", "dans une demi-heure", at("14:37")],
+  ];
+  for (const [text, locale, raw, value] of cases) assert.deepEqual(fromNow(text, locale), [["date", raw, value]], text);
+});
+
+test("from now: over midnight, on DST days, in the person's zone", () => {
+  // 23:40 in Berlin: 30 minutes later is tomorrow.
+  assert.deepEqual(fromNow("in 30 min", "de", Date.parse("2026-12-17T22:40:00Z")), [["date", "in 30 min", { date: "2026-12-18", time: "00:10" }]]);
+  // Across the turn of the year.
+  assert.deepEqual(fromNow("in 2 hours", "en", Date.parse("2026-12-31T22:30:00Z")), [["date", "in 2 hours", { date: "2027-01-01", time: "01:30" }]]);
+  // Spring forward (28 March 2027, 02:00 → 03:00): two real hours after 01:30 are 04:30.
+  assert.deepEqual(fromNow("in 2 Stunden", "de", Date.parse("2027-03-28T00:30:00Z")), [["date", "in 2 Stunden", { date: "2027-03-28", time: "04:30" }]]);
+  // Fall back (25 October 2026, 03:00 → 02:00): an hour after 02:30 CEST is 02:30 CET.
+  assert.deepEqual(fromNow("in einer Stunde", "de", Date.parse("2026-10-25T00:30:00Z")), [["date", "in einer Stunde", { date: "2026-10-25", time: "02:30" }]]);
+  // The same moment in New York.
+  assert.deepEqual(fromNow("in 30 min", "en", NOW, "America/New_York"), [["date", "in 30 min", { date: "2026-12-17", time: "08:37" }]]);
+});
+
+test("from now: durations, days and plain text stay as they were", () => {
+  // "for 30 min" is still a duration (the end of a start time).
+  assert.deepEqual(fromNow("Meeting morgen 15 Uhr für 30 min"), [["date", "morgen 15 Uhr", { date: "2026-12-18", time: "15:00" }], ["end", "für 30 min", { date: "2026-12-18", time: "15:30" }]]);
+  assert.deepEqual(fromNow("call tomorrow 3pm (30 min)", "en"), [["date", "tomorrow 3pm", { date: "2026-12-18", time: "15:00" }], ["end", "(30 min)", { date: "2026-12-18", time: "15:30" }]]);
+  // A moment from now with a duration after it: its end.
+  assert.deepEqual(fromNow("Call in 2 hours for 30 min", "en"), [["date", "in 2 hours", { date: "2026-12-17", time: "16:07" }], ["end", "for 30 min", { date: "2026-12-17", time: "16:37" }]]);
+  // Days and weeks as before.
+  assert.deepEqual(fromNow("in 3 Tagen"), [["date", "in 3 Tagen", { date: "2026-12-20" }]]);
+  assert.deepEqual(fromNow("dans 2 semaines", "fr"), [["date", "dans 2 semaines", { date: "2026-12-31" }]]);
+  // The first date wins: "morgen" comes first.
+  assert.deepEqual(fromNow("morgen in 2 Stunden"), [["date", "morgen", { date: "2026-12-18" }]]);
+  // "in" without a number, metres, "in am", too far, minutes with decimals: text.
+  for (const text of ["in Berlin", "Zaun in 5 m Höhe", "in am", "in Stunden", "in 200 Stunden", "in 1,5 min", "in"]) assert.deepEqual(fromNow(text), [], text);
+  // Without a zone the words stay text (no clock to count from).
+  assert.deepEqual(tokens("in 30 min", { today: "2026-12-17", now: NOW }), []);
+  assert.deepEqual(tokens("in 30 min", { today: "2026-12-17", zone: "Not/AZone", now: NOW }), []);
+});
+
+test("from now: a task's chip, a date property, a removed chip", () => {
+  const parsed = parseCapture("Anruf in 2 Stunden", { today: "2026-12-17", locale: "de", zone: "Europe/Berlin", now: NOW, task: true });
+  assert.equal(parsed.title, "Anruf");
+  assert.equal(parsed.due, "2026-12-17");
+  assert.equal(parsed.chips[0].label, "2026-12-17T16:07");
+  // Into a date property with time: the moment.
+  const props: CaptureProperty[] = [{ id: "d", name: "Fällig", type: "date" }];
+  assert.deepEqual(parseCapture("Anruf in 30 min", { today: "2026-12-17", locale: "de", zone: "Europe/Berlin", now: NOW, properties: props }).cells, { d: "2026-12-17T14:37" });
+  // Same token id while the clock moves on (a removed chip stays removed).
+  const id = (now: number) => tokens("in 30 min", { today: "2026-12-17", zone: "Europe/Berlin", now })[0].id;
+  assert.equal(id(NOW), id(NOW + 5 * 60_000));
+  assert.deepEqual(parseCapture("Anruf in 30 min", { today: "2026-12-17", zone: "Europe/Berlin", now: NOW, properties: props, literal: [id(NOW)] }).cells, {});
+});

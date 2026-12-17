@@ -85,11 +85,11 @@ export const recordReminder = <R extends { pageId: string; rowId: string | null;
 // moment as local wall time and the text without the token – or null (no
 // token, or no date to count from: then the "!" stays text). `due`: a date
 // picked next to the field, it wins over one in the text.
-export function quickReminder(text: string, context: { today: string; locale?: string; due?: string | null }): { text: string; wall: string; offset: number } | null {
+export function quickReminder(text: string, context: { today: string; locale?: string; due?: string | null; zone?: string; now?: number }): { text: string; wall: string; offset: number } | null {
   const token = reminderToken(text);
   if (!token) return null;
   const rest = withoutReminder(text, token);
-  const found = tokens(rest, { today: context.today, locale: context.locale }).find((t) => t.kind === "date");
+  const found = tokens(rest, { today: context.today, locale: context.locale, zone: context.zone, now: context.now }).find((t) => t.kind === "date");
   const value = found && typeof found.value === "object" && "date" in found.value ? found.value : null;
   const date = context.due || value?.date;
   if (!date) return null;

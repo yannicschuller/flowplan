@@ -56,3 +56,14 @@ test("the chip shows the day task.add saves", async () => {
     assert.equal(task.due, draftDue(text, { today, locale })?.date, text);
   }
 });
+
+test("in 30 min, in 2 hours (#1266): the day and time from now in the device's zone, with a reminder", () => {
+  const now = Date.parse("2026-12-10T21:45:00Z");
+  assert.deepEqual(draftDue("Anrufen in 30 min", { today, locale: "de", zone: "Europe/Berlin", now }), { date: "2026-12-10", time: "23:15", fromRepeat: false });
+  assert.deepEqual(draftDue("Call in 2 hours", { today, locale: "en", zone: "Europe/Berlin", now }), { date: "2026-12-11", time: "00:45", fromRepeat: false });
+  assert.deepEqual(draftDue("Appeler dans une heure", { today, locale: "fr", zone: "Europe/Paris", now }), { date: "2026-12-10", time: "23:45", fromRepeat: false });
+  // Without a zone: text, no date.
+  assert.equal(draftDue("Anrufen in 30 min", { today, locale: "de" }), null);
+  // "!30m" still reminds that long before the due time.
+  assert.deepEqual(quickReminder("Call in 2 hours !30m", { today, locale: "en", zone: "Europe/Berlin", now }), { text: "Call in 2 hours", wall: "2026-12-11T00:15", offset: 30 });
+});

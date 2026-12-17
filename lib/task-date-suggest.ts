@@ -38,7 +38,7 @@ const LOOK_BACK = 400;
 // the caret, with inline nodes as one character each – or null. Nothing when
 // the text ends with a space (the date was not the last thing typed) or when
 // nothing but the date is there (the line would be empty).
-export function trailingTaskDate(text: string, context: { today: string; locale?: string }): TaskDateHit | null {
+export function trailingTaskDate(text: string, context: { today: string; locale?: string; zone?: string; now?: number }): TaskDateHit | null {
   if (!text || /\s$/.test(text)) return null;
   const offset = Math.max(0, text.length - LOOK_BACK);
   let rest = text.slice(offset);
@@ -57,7 +57,7 @@ export function trailingTaskDate(text: string, context: { today: string; locale?
       }
     }
     if (!due) {
-      const date = tokens(rest, { today: context.today, locale: context.locale }).find((t) => t.kind === "date" && !t.timeOnly && t.end === rest.length);
+      const date = tokens(rest, { today: context.today, locale: context.locale, zone: context.zone, now: context.now }).find((t) => t.kind === "date" && !t.timeOnly && t.end === rest.length);
       const value = date?.value as { date: string; time?: string } | undefined;
       if (date && value?.date) {
         due = value.date;
@@ -88,8 +88,9 @@ export type TaskDateSuggestion = { from: number; to: number; taskPos: number; hi
 export type TaskDateDismissed = { from: number; raw: string } | null;
 export const taskDateKey = new PluginKey<TaskDateDismissed>("taskDateSuggest");
 
-// The suggestion at the caret, or null.
-export function taskDateAt(state: EditorState, locale: string, today = localToday()): TaskDateSuggestion | null {
+// The suggestion at the caret, or null. `zone`: "in 2 Stunden" (#1266)
+// counts from now in this device's zone.
+export function taskDateAt(state: EditorState, locale: string, today = localToday(), zone = Intl.DateTimeFormat().resolvedOptions().timeZone): TaskDateSuggestion | null {
   const { selection } = state;
   if (!selection.empty) return null;
   const $from = selection.$from;
@@ -99,7 +100,7 @@ export function taskDateAt(state: EditorState, locale: string, today = localToda
   if ($from.node(-1).type.name !== "taskItem" || $from.index(-1) !== 0) return null;
   if ($from.parentOffset !== line.content.size) return null;
   // Inline nodes (mentions, chips) as one character each, as their positions.
-  const hit = trailingTaskDate(line.textBetween(0, $from.parentOffset, undefined, "\ufffc"), { today, locale });
+  const hit = trailingTaskDate(line.textBetween(0, $from.parentOffset, undefined, "\ufffc"), { today, locale, zone });
   if (!hit) return null;
   const from = $from.start() + hit.start,
     to = $from.pos;
