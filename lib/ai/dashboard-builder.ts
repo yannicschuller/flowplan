@@ -127,12 +127,22 @@ const plain = (value: unknown, max: number) =>
     .slice(0, max);
 // Markdown a model wrote: no HTML, no links or pictures (text it read must
 // not add either, as in the workflow builder).
+// Everything from a "<" to the next ">" goes, and any other angle bracket
+// too – no "<" or ">" is left at all, also for nested input like
+// "<scr<script>ipt>" that a single tag-removing pass would leave as
+// "<script" (CodeQL: incomplete multi-character sanitization).
+function withoutTags(text: string) {
+  let out = "";
+  let inTag = false;
+  for (const ch of text) {
+    if (ch === "<") inTag = true;
+    else if (ch === ">") inTag = false;
+    else if (!inTag) out += ch;
+  }
+  return out;
+}
 export function cleanTileText(value: unknown) {
-  return (typeof value === "string" ? value : "")
-    .replace(/<[^>]*>/g, "")
-    // Then no angle brackets at all: one pass leaves "<script" behind for
-    // "<scr<script>ipt>" (CodeQL).
-    .replace(/[<>]/g, "")
+  return withoutTags(typeof value === "string" ? value : "")
     .replace(/!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)/g, "")
     .replace(/\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
     .replace(/\bhttps?:\/\/\S+/gi, "")
