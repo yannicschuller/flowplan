@@ -41875,7 +41875,7 @@
       "to": [
         "tests/browser/timeline-schedule.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The unscheduled button names its drag hint through aria-describedby since de9cd17f3 (strict jsx-a11y), so the spec checks the accessible description instead of the aria-description attribute."
     },
     {
       "from": "tests/browser/trash-loading.spec.ts",
@@ -79421,7 +79421,7 @@
       "to": [
         "tests/browser/html-viewer.spec.ts"
       ],
-      "note": "Wait for the hydrated document title before checking that the sandbox leaves it unchanged. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Wait for the hydrated document title before checking that the sandbox leaves it unchanged. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The expected tab title follows modules/app-shell/tab-title.ts: K-Note with one workspace, the workspace name when other specs gave the demo account several."
     },
     {
       "from": "tests/browser/heading-typing-scroll.spec.ts",
@@ -79766,7 +79766,7 @@
       "to": [
         "tests/browser/offline-sync-status.spec.ts"
       ],
-      "note": "Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The export of the offline copy (#795, fork) adds its own live region to the section, empty until an export runs, so the single-status check counts only non-empty ones."
     },
     {
       "from": "tests/browser/outline-full-width.spec.ts",

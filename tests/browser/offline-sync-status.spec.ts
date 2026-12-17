@@ -76,8 +76,9 @@ test("offline settings: the sync status stays in view and what waits for it is d
     const barBox = (await bar.boundingBox())!;
     expect(stuck.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 1);
   }
-  // Only one status: none further down.
-  await expect(page.locator(".setting-group#offline [role=status]")).toHaveCount(1);
+  // Only one status: none further down. (The export's live region, #795,
+  // stays empty until an export runs.)
+  await expect(page.locator(".setting-group#offline [role=status]:not(:empty)")).toHaveCount(1);
 
   release();
   await expect(status).toHaveText(/offline verfügbar\./, { timeout: 120_000 });
