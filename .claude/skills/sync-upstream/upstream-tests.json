@@ -2610,7 +2610,7 @@
     },
     "tests/browser/calls.spec.ts": {
       "upstream": "108883645215463dc778c4450e44f8a4df7cfd06",
-      "fork": "8f2607c3b67ef3e8407f74a32c3e73bb833939df"
+      "fork": "94d64c230c182b87492bd365b18467e4839310cd"
     },
     "tests/browser/capture-improve.spec.ts": {
       "upstream": "eab4763af290fa2eff66d55d6146d2dfaee23e71",
@@ -2634,7 +2634,7 @@
     },
     "tests/browser/chat-dm-avatar.spec.ts": {
       "upstream": "2f85c3ee4dd0e94547d1663d2c1658328faeb4b8",
-      "fork": "75c102dfdd2945f57eb1ab13ae1959ea8f9910d6"
+      "fork": "9a5a1accaa808755f27182bb4b4cfb17eecd8c04"
     },
     "tests/browser/chat-notify-menu.spec.ts": {
       "upstream": "9c9bcd1ea2f0dd609a728b8fac2f6073a1bd19fa",
@@ -2646,15 +2646,15 @@
     },
     "tests/browser/chat-presence-active.spec.ts": {
       "upstream": "00813ef26ef6704d605b0e0c959c83d6b112ae5d",
-      "fork": "013a57f013d5d2c836023a92af3e7650d8db6bed"
+      "fork": "bc84d3eee1a3d043e7b4f6f5032eb7282d7c2afd"
     },
     "tests/browser/chat-typing.spec.ts": {
       "upstream": "c979a06673b5539f4185f47a179074897f5d19a3",
-      "fork": "5228a87ceb14355ac2d804331fec5e6e974610f0"
+      "fork": "70798f0a1ad9b456128de5b870aa50635ff8cd40"
     },
     "tests/browser/chat.spec.ts": {
       "upstream": "9cd267d195a0eadf5abe5078d45a81e65af3c911",
-      "fork": "d576988ebdaf686b8ef033516b19fe76e86eca41"
+      "fork": "793eb50b5613bcdc55f42f3830c17bb77c4c4a55"
     },
     "tests/browser/checkbox-alignment.spec.ts": {
       "upstream": "ed05c40142da9ed3b432a31c615e4cd5616cf067",
@@ -2674,7 +2674,7 @@
     },
     "tests/browser/clips.spec.ts": {
       "upstream": "9487e0374b9b9fe7f1a57d26f79e62e28106f1d7",
-      "fork": "3459dc8db57f910ec5fb0dae4c0ef64c2864d74e"
+      "fork": "dd14e92c50e66da5ed9b3cd16f25ce834327cf5a"
     },
     "tests/browser/clock.spec.ts": {
       "upstream": "9dfe2de5588f21c4b75755cd54197030ffed2fe3",
@@ -4856,6 +4856,10 @@
       "upstream": "9c47eb8934c2d6b2f8320c2f9776b7b9ca0cc9e7",
       "fork": "26cfb509938abaf361c4357c1f9b36c6bf16c6ae"
     },
+    "tests/browser/tree-handles.ts": {
+      "upstream": "27a091785336335a9a501b50b1adbbc2550625a5",
+      "fork": "eac77a024ade1341a3b82c2ca1602fcd9b3e8c62"
+    },
     "tests/browser/turn-into.spec.ts": {
       "upstream": "2b45de6cda09f104595f68ed68187993fef0021b",
       "fork": "76940618d6e4aa8d01d8337072ecac4c2f0466f5"
@@ -4918,7 +4922,7 @@
     },
     "tests/browser/voice-rooms.spec.ts": {
       "upstream": "68bda1b45ffc61916f584700d2bc90486ebf01b4",
-      "fork": "efebba7a0f3cf5adc583015ab9a76d39b8c31906"
+      "fork": "a399baa61606ce170a61a00f9e176570bf51e41d"
     },
     "tests/browser/web-clip.spec.ts": {
       "upstream": "87f011f49b38d9891e8e0f31349b1e44bc941d87",
