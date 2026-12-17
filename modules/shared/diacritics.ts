@@ -20,7 +20,8 @@ export const keepsMarks = (base: string) => LETTER.test(base) && !ACCENTED.test(
 // base: the character in canonical decomposition (NFD), lower case unless
 // `lower` is false, its marks removed where they are accents. `keep` is
 // false at the start.
-export function foldChar(ch: string, keep: boolean, lower = true): { folded: string; keep: boolean } {
+export type FoldStep = { folded: string; keep: boolean };
+export function foldChar(ch: string, keep: boolean, lower = true): FoldStep {
   const decomposed = (lower ? ch.toLowerCase() : ch).normalize("NFD");
   if (!MARK.test(decomposed)) keep = keepsMarks(decomposed);
   return { folded: keep ? decomposed : decomposed.replace(MARKS, ""), keep };

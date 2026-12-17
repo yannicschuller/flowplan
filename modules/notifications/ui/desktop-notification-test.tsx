@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { DesktopNotificationTestResult } from "@/modules/ui/native-app";
 import { cn } from "@/modules/ui/cn";
+import { errorMessage } from "@/modules/platform/error-message";
 import { PUSH_ACTIONS } from "./push-test";
 
 type Translate = Awaited<ReturnType<typeof useT>>;
@@ -62,7 +63,7 @@ export default function DesktopNotificationTest({ test, os }: { test: () => Prom
             try {
               setMessage(desktopTestText(t, await test(), os));
             } catch (error) {
-              setMessage((error as Error).message);
+              setMessage(errorMessage(error) ?? "");
             } finally {
               setBusy(false);
             }

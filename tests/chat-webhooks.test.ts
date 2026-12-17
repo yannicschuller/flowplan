@@ -8,12 +8,16 @@
 // channel and on any address but the app's own.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
+import { isZodRejection, rejectionMessage, rejectionStatus } from "./helpers/rejection";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { onPostgres } from "./helpers/backend";
 import type { Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 // Insertion order of audit rows on both backends (rowid is SQLite-only).
 const INSERT_ORDER = onPostgres ? "xmin::text::bigint,ctid" : "rowid";
 
@@ -31,22 +35,21 @@ const { saveInstanceSettings } = await import("../modules/instance/instance-sett
 const { POST } = await import("../app/api/chat/webhooks/[token]/handler");
 const { mentionsOf } = await import("../modules/chat/chat-client");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-type Result = Record<string, unknown> & { id: string };
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Result;
-const failure = async (fn: () => unknown) => {
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await api.command(as, input);
+const failure = async <T>(fn: () => T) => {
   try {
     await fn();
     return { status: 200, message: "" };
   } catch (e) {
-    return { status: (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : 500), message: (e as Error).message };
+    return { status: rejectionStatus(e) ?? (isZodRejection(e) ? 400 : 500), message: rejectionMessage(e) };
   }
 };
-const status = async (fn: () => unknown) => (await failure(fn)).status;
+const status = async <T>(fn: () => T) => (await failure(fn)).status;
 
 const olga = await account("Olga"),
   ed = await account("Ed"),
@@ -56,9 +59,9 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, ed.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
 await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] });
 const team = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? ORDER BY name LIMIT 1", wid))!.id;
-const fresh = async (name: string, by: Identity = olga) => (await act(by, { action: "chat.channel.create", spaceId: team, name })).id;
-type Created = { webhook: { id: string; name: string; hint: string; lastUsedAt: number | null }; url: string };
-const create = async (channelId: string, name = "CI", by: Identity = olga) => (await act(by, { action: "chat.webhook.create", channelId, name })) as unknown as Created;
+const fresh = async (name: string, by: Identity = olga) => createdResult(await act(by, { action: "chat.channel.create", spaceId: team, name })).id;
+const created = z.object({ webhook: z.object({ id: z.string(), name: z.string(), hint: z.string(), lastUsedAt: z.number().nullable() }), url: z.string() });
+const create = async (channelId: string, name = "CI", by: Identity = olga) => created.parse(await act(by, { action: "chat.webhook.create", channelId, name }));
 const tokenOf = (url: string) => url.split("/").pop()!;
 
 // A delivery through the handler, as the app's address receives it.
@@ -71,7 +74,7 @@ async function deliver(token: string, body: string, contentType = "application/j
   const res = await POST(request, { params: Promise.resolve({ token }) });
   return { status: res.status, text: await res.text(), type: res.headers.get("content-type"), retryAfter: res.headers.get("retry-after") };
 }
-const json = (value: unknown) => JSON.stringify(value);
+const json = (value: JsonValue) => JSON.stringify(value);
 const newest = async (channelId: string) => (await chat.channelMessages(olga, { channelId })).messages.at(-1)!;
 
 test("schema 207: chat_webhooks and the webhook columns of messages", async () => {
@@ -107,7 +110,7 @@ test("channel admins create, list, regenerate and revoke; only a hash of the tok
   await act(olga, { action: "chat.channel.admins", channelId: c, add: [vera.id] });
   const second = await create(c, "Backups", vera);
   // Regenerating: a new address, the old one stops at once.
-  const regenerated = (await act(olga, { action: "chat.webhook.regenerate", webhookId: made.webhook.id })) as unknown as Created;
+  const regenerated = created.parse(await act(olga, { action: "chat.webhook.regenerate", webhookId: made.webhook.id }));
   assert.notEqual(tokenOf(regenerated.url), token);
   assert.equal((await deliver(token, json({ text: "alt" }))).status, 403);
   assert.equal((await deliver(tokenOf(regenerated.url), json({ text: "neu" }))).text, "ok");
@@ -126,7 +129,7 @@ test("channel admins create, list, regenerate and revoke; only a hash of the tok
   const logged = (await all<{ action: string; resource_id: string }>(`SELECT action,resource_id FROM audit WHERE action LIKE 'chat.webhook.%' AND resource_id=? ORDER BY created_at,${INSERT_ORDER}`, c)).map((a) => a.action);
   assert.deepEqual(logged, ["chat.webhook.create", "chat.webhook.create", "chat.webhook.regenerate", "chat.webhook.revoke"]);
   // Direct conversations have none.
-  const dm = (await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] })).id;
+  const dm = createdResult(await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] })).id;
   assert.equal(await status(() => create(dm)), 400);
   assert.equal((await hooks.listWebhooks(olga, dm)).available, false);
   // German errors with English text.
@@ -311,7 +314,7 @@ test("404: chat off, archived, encrypted or gone channels; only the app's own ad
   );
   assert.equal(await ok.text(), "ok");
   await saveInstanceSettings({ customDomains: true });
-  const pageId = (await act(olga, { action: "page.create", workspaceId: wid, spaceId: team, title: "Doku" })).id;
+  const pageId = createdResult(await act(olga, { action: "page.create", workspaceId: wid, spaceId: team, title: "Doku" })).id;
   await run("INSERT INTO custom_domains(host,page_id,token,created_by,created_at) VALUES(?,?,?,?,?)", "docs.example.com", pageId, "flowplan-verify-0123456789abcdef0123456789abcdef", olga.id, Date.now());
   assert.equal((await deliver(token, json({ text: "x" }), "application/json", "docs.example.com")).status, 404);
   await saveInstanceSettings({ customDomains: false });

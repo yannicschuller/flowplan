@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const plain = (status: number, body: string, retryAfter?: number) =>
   new Response(body, {
     status,
-    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(retryAfter ? { "Retry-After": String(retryAfter) } : {}) },
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(!!retryAfter && { "Retry-After": String(retryAfter) }) },
   });
 
 // The app's own address: not the public pages' address, not a custom domain.

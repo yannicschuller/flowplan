@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { desktopTestText } from "../modules/notifications/ui/desktop-notification-test";
 
-const t = ((_de: string, en: string) => en) as Parameters<typeof desktopTestText>[0];
+const t: Parameters<typeof desktopTestText>[0] = (de, en) => en ?? de;
 
 test("the answer names what happened and where the system's switches are", () => {
   const shown = desktopTestText(t, { supported: true, shown: true, enabled: true }, "win32");

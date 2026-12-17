@@ -7,31 +7,37 @@
 // between "Nur meine" and "Alle" (every share of the instance;
 // #settings/sharing/all opens it there, the link of Offene Zugänge).
 // Anchor: #settings/sharing/shares.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ArrowSquareOut, ClipboardText, EnvelopeSimple, Globe, Link as LinkIcon, MagnifyingGlass, ShareNetwork, User, UsersThree } from "@phosphor-icons/react";
 import type { ShareRole, SharingItem, SharingOverview, SharingRow, SharingScope } from "@/modules/workspaces/sharing-overview";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { displayDate } from "@/modules/shared/display-date";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { Select } from "@/modules/ui/ui/select";
 import { api } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, StatusBadge } from "@/modules/ui/ui/form-primitives";
-import { useUserSettings } from "../user-context";
+import { settingsError, useUserSettings, type SettingsCommand } from "../user-context";
 import { AdminLoading } from "../shell";
 
 type T = (de: string, en: string) => string;
 type Question = { text: string; confirm: string };
 // A command of the share dialog (POST /api/command), or for an
 // administrator in "Alle" one of Offene Zugänge (POST /api/admin/security).
-type Act = (body: Record<string, unknown>, question?: Question, admin?: boolean) => Promise<void>;
+type Act = (body: SettingsCommand, question?: Question, admin?: boolean) => void;
 type KindFilter = "all" | "web" | "link" | "people" | "invitation" | "form";
-type RightFilter = "all" | "viewer" | "commenter" | "editor";
-type Sort = "date" | "page";
+const RIGHT_FILTERS = ["all", "viewer", "commenter", "editor"] as const;
+type RightFilter = (typeof RIGHT_FILTERS)[number];
+const SORTS = ["date", "page"] as const;
+type Sort = (typeof SORTS)[number];
 
 const readScope = (): SharingScope => (typeof location !== "undefined" && /^#settings\/sharing\/all$/.test(location.hash) ? "all" : "mine");
-const day = (at: number) => new Date(at).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short", year: "numeric" });
+const day = (at: number) => displayDate(at);
 const kindOf = (s: SharingItem): Exclude<KindFilter, "all"> => (s.kind === "person" || s.kind === "group" ? "people" : s.kind);
 const roleOf = (s: SharingItem): ShareRole | null => ("role" in s ? s.role : null);
 
@@ -47,67 +53,55 @@ export default function SharingSection() {
   const [place, setPlace] = useState("all");
   const [right, setRight] = useState<RightFilter>("all");
   const [sort, setSort] = useState<Sort>("date");
-  // The app's callbacks may change identity on every render.
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const load = useCallback(async () => {
-    try {
-      setData(await api<SharingOverview>(`/api/sharing?scope=${scope}`));
-    } catch (e) {
-      errorRef.current((e as Error).message);
-    }
-  }, [scope]);
-  useEffect(() => {
-    setData(null);
-    void load();
-  }, [load]);
+  // A reload that ends after a switch of "Nur meine"/"Alle" keeps the new list.
+  const scopeRef = useLiveRef(scope);
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const answer = await api<SharingOverview>(`/api/sharing?scope=${scope}`, undefined, {}, signal);
+    if (!signal?.aborted && scopeRef.current === scope) setData(answer);
+  }, [scope, scopeRef]);
+  useAbortableTask(load, { onError: (cause) => onError(settingsError(cause)) });
+  // Only the list of the scope on screen: after a switch, loading until it arrives.
+  const current = data?.scope === scope ? data : null;
   // The address of Offene Zugänge (#settings/sharing/all) while open.
-  useEffect(() => {
-    if (!admin) return;
+  useSubscription(() => {
     const sync = () => {
-      if (/^#settings\/sharing(\/|$)/.test(location.hash)) setScope(readScope());
+      if (admin && /^#settings\/sharing(\/|$)/.test(location.hash)) setScope(readScope());
     };
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, [admin]);
-  const act: Act = async (body, question, asAdmin) => {
+  const run = async (body: SettingsCommand, question?: Question, asAdmin?: boolean) => {
     if (question && !(await confirmDanger(question.text, question.confirm))) return;
     setBusy(true);
     try {
       if (asAdmin) await api("/api/admin/security", body);
       else await mutate(body);
       await load();
-    } catch (e) {
-      onError((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
-  const rows = data?.rows ?? [];
+  const act: Act = (body, question, asAdmin) => {
+    run(body, question, asAdmin).catch((cause) => onError(settingsError(cause)));
+  };
+  const rows = current?.rows ?? [];
   // The workspaces and spaces of the list, for the place filter.
-  const places = useMemo(() => {
-    const workspaces = new Map<string, string>();
-    const spaces = new Map<string, string>();
-    for (const r of rows) {
-      workspaces.set(r.workspaceId, r.workspace);
-      if (r.spaceId) spaces.set(r.spaceId, `${r.workspace} · ${r.space || t("Ohne Bereich", "No space")}`);
-    }
-    return { workspaces: [...workspaces].sort((a, b) => a[1].localeCompare(b[1])), spaces: [...spaces].sort((a, b) => a[1].localeCompare(b[1])) };
-  }, [rows, t]);
-  const shown = useMemo(() => {
-    const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    const list = rows
-      .filter((r) => words.every((w) => (r.title || "").toLocaleLowerCase().includes(w)))
-      .filter((r) => place === "all" || (place.startsWith("ws:") ? r.workspaceId === place.slice(3) : r.spaceId === place.slice(6)))
-      .map((r) => ({ ...r, shares: r.shares.filter((s) => (kind === "all" || kindOf(s) === kind) && (right === "all" || roleOf(s) === right)) }))
-      .filter((r) => r.shares.length);
-    return sort === "page" ? [...list].sort((a, b) => (a.title || "").localeCompare(b.title || "", LOCALE_TAG)) : list;
-  }, [rows, query, place, kind, right, sort]);
-  const counts = useMemo(() => {
-    const c: Record<KindFilter, number> = { all: rows.length, web: 0, link: 0, people: 0, invitation: 0, form: 0 };
-    for (const r of rows) for (const k of new Set(r.shares.map(kindOf))) c[k]++;
-    return c;
-  }, [rows]);
+  const workspaces = new Map<string, string>();
+  const spaces = new Map<string, string>();
+  for (const r of rows) {
+    workspaces.set(r.workspaceId, r.workspace);
+    if (r.spaceId) spaces.set(r.spaceId, `${r.workspace} · ${r.space || t("Ohne Bereich", "No space")}`);
+  }
+  const places = { workspaces: [...workspaces].sort((a, b) => a[1].localeCompare(b[1])), spaces: [...spaces].sort((a, b) => a[1].localeCompare(b[1])) };
+  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const filtered = rows
+    .filter((r) => words.every((w) => (r.title || "").toLocaleLowerCase().includes(w)))
+    .filter((r) => place === "all" || (place.startsWith("ws:") ? r.workspaceId === place.slice(3) : r.spaceId === place.slice(6)))
+    .map((r) => ({ ...r, shares: r.shares.filter((s) => (kind === "all" || kindOf(s) === kind) && (right === "all" || roleOf(s) === right)) }))
+    .filter((r) => r.shares.length);
+  const shown = sort === "page" ? [...filtered].sort((a, b) => (a.title || "").localeCompare(b.title || "", LOCALE_TAG)) : filtered;
+  const counts = { all: rows.length, web: 0, link: 0, people: 0, invitation: 0, form: 0 } satisfies Record<KindFilter, number>;
+  for (const r of rows) for (const k of new Set(r.shares.map(kindOf))) counts[k]++;
   const switchScope = (next: SharingScope) => {
     setScope(next);
     history.replaceState(null, "", `${location.pathname}${location.search}#settings/sharing${next === "all" ? "/all" : ""}`);
@@ -135,7 +129,7 @@ export default function SharingSection() {
           )
         }
       >
-        {!data ? (
+        {!current ? (
           <AdminLoading />
         ) : !rows.length ? (
           <EmptyState icon={<ShareNetwork size={20} />} title={scope === "all" ? t("Nichts geteilt", "Nothing shared") : t("Du hast nichts geteilt", "You have not shared anything")}>
@@ -159,7 +153,7 @@ export default function SharingSection() {
               sort={sort}
               setSort={setSort}
             />
-            {data.truncated && <p className="muted sharing-note">{t("Es werden die 500 zuletzt geänderten geteilten Seiten gezeigt.", "Showing the 500 most recently changed shared pages.")}</p>}
+            {current.truncated && <p className="muted sharing-note">{t("Es werden die 500 zuletzt geänderten geteilten Seiten gezeigt.", "Showing the 500 most recently changed shared pages.")}</p>}
             {shown.length ? (
               <ul className="sharing-list" aria-label={t("Geteilte Seiten", "Shared pages")}>
                 {shown.map((r) => (
@@ -237,7 +231,7 @@ function Toolbar(props: {
         </label>
         <label>
           <span>{t("Recht", "Right")}</span>
-          <Select aria-label={t("Nach Recht filtern", "Filter by right")} value={props.right} onChange={(e) => props.setRight(e.target.value as RightFilter)}>
+          <Select aria-label={t("Nach Recht filtern", "Filter by right")} value={props.right} onChange={(e) => props.setRight(RIGHT_FILTERS.find((r) => r === e.target.value) ?? "all")}>
             <option value="all">{t("Alle Rechte", "All rights")}</option>
             <option value="viewer">{t("Ansehen", "View||role")}</option>
             <option value="commenter">{t("Kommentieren", "Comment")}</option>
@@ -246,7 +240,7 @@ function Toolbar(props: {
         </label>
         <label>
           <span>{t("Sortieren", "Sort")}</span>
-          <Select aria-label={t("Sortieren nach", "Sort by")} value={props.sort} onChange={(e) => props.setSort(e.target.value as Sort)}>
+          <Select aria-label={t("Sortieren nach", "Sort by")} value={props.sort} onChange={(e) => props.setSort(SORTS.find((s) => s === e.target.value) ?? "date")}>
             <option value="date">{t("Zuletzt geteilt", "Shared most recently")}</option>
             <option value="page">{t("Seite (A–Z)", "Page (A–Z)")}</option>
           </Select>
@@ -311,15 +305,20 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
       {text}
     </button>
   );
-  const protection = (password: boolean, expiresAt: number | null) => [password && t("Passwort", "Password"), expiresAt && t(`bis ${day(expiresAt)}`, `until ${day(expiresAt)}`)].filter(Boolean) as string[];
+  const protection = (password: boolean, expiresAt: number | null) => {
+    const kept: string[] = [];
+    if (password) kept.push(t("Passwort", "Password"));
+    if (expiresAt) kept.push(t(`bis ${day(expiresAt)}`, `until ${day(expiresAt)}`));
+    return kept;
+  };
   switch (s.kind) {
     case "web": {
       icon = <Globe size={18} aria-hidden />;
       label = s.rowId ? t("Ein Eintrag ist im Web veröffentlicht", "A record is published on the web") : t("Im Web veröffentlicht", "Published on the web");
       details = [s.domain ? t(`eigene Domain ${s.domain}`, `own domain ${s.domain}`) : "", ...protection(s.password, s.expiresAt), s.since ? t(`seit ${day(s.since)}`, `since ${day(s.since)}`) : "", s.by ? t(`von ${s.by}`, `by ${s.by}`) : ""];
       const question = { text: t(`„${title}“ nicht mehr veröffentlichen? Die öffentliche Adresse funktioniert dann nicht mehr.`, `Stop publishing “${title}”? The public address stops working.`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") };
-      if (row.can.write) action = button(t("Veröffentlichung beenden", "Stop publishing"), () => void act(s.rowId ? { action: "record.publish", pageId, rowId: s.rowId, enabled: false } : { action: "page.publish", pageId, enabled: false }, question));
-      else if (adminFallback) action = button(t("Veröffentlichung beenden", "Stop publishing"), () => void act(s.rowId ? { action: "share.revoke", id: s.id } : { action: "publication.end", pageId }, question, true));
+      if (row.can.write) action = button(t("Veröffentlichung beenden", "Stop publishing"), () => act(s.rowId ? { action: "record.publish", pageId, rowId: s.rowId, enabled: false } : { action: "page.publish", pageId, enabled: false }, question));
+      else if (adminFallback) action = button(t("Veröffentlichung beenden", "Stop publishing"), () => act(s.rowId ? { action: "share.revoke", id: s.id } : { action: "publication.end", pageId }, question, true));
       break;
     }
     case "link": {
@@ -338,7 +337,7 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
       details = [s.subpages ? t("mit Unterseiten", "with subpages") : "", ...protection(s.password, s.expiresAt), s.since ? t(`seit ${day(s.since)}`, `since ${day(s.since)}`) : "", s.by ? t(`von ${s.by}`, `by ${s.by}`) : ""];
       control =
         row.can.write && s.token && !s.rowId ? (
-          <Select aria-label={t(`Recht des Links „${s.name}“`, `Right of the link “${s.name}”`)} value={s.role} disabled={busy} onChange={(e) => void act({ action: "share.role", pageId, token: s.token, role: e.target.value })}>
+          <Select aria-label={t(`Recht des Links „${s.name}“`, `Right of the link “${s.name}”`)} value={s.role} disabled={busy} onChange={(e) => act({ action: "share.role", pageId, token: s.token, role: e.target.value })}>
             <option value="viewer">{t("Ansehen", "View||role")}</option>
             <option value="commenter">{t("Kommentieren", "Comment")}</option>
             <option value="editor">{t("Bearbeiten", "Edit")}</option>
@@ -348,8 +347,8 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
         );
       const question = { text: t(`Den Link „${s.name}“ zu „${title}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${s.name}” to “${title}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") };
       if (row.can.write && s.token)
-        action = button(t("Link löschen", "Delete link"), () => void act(s.rowId ? { action: "record.share.revoke", pageId, rowId: s.rowId, token: s.token } : { action: "share.revoke", pageId, token: s.token }, question));
-      else if (adminFallback) action = button(t("Link löschen", "Delete link"), () => void act({ action: "share.revoke", id: s.id }, question, true));
+        action = button(t("Link löschen", "Delete link"), () => act(s.rowId ? { action: "record.share.revoke", pageId, rowId: s.rowId, token: s.token } : { action: "share.revoke", pageId, token: s.token }, question));
+      else if (adminFallback) action = button(t("Link löschen", "Delete link"), () => act({ action: "share.revoke", id: s.id }, question, true));
       break;
     }
     case "person": {
@@ -367,7 +366,7 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
       );
       details = [s.name && s.email ? s.email : ""];
       control = row.can.share ? (
-        <Select aria-label={t(`Recht von ${s.name || s.email}`, `Right of ${s.name || s.email}`)} value={s.role} disabled={busy} onChange={(e) => void act({ action: "page.shareUpdate", pageId, userId: s.userId, role: e.target.value })}>
+        <Select aria-label={t(`Recht von ${s.name || s.email}`, `Right of ${s.name || s.email}`)} value={s.role} disabled={busy} onChange={(e) => act({ action: "page.shareUpdate", pageId, userId: s.userId, role: e.target.value })}>
           <option value="viewer">{t("Ansehen", "View||role")}</option>
           <option value="editor">{t("Bearbeiten", "Edit")}</option>
         </Select>
@@ -376,7 +375,7 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
       );
       if (row.can.share)
         action = button(t("Entfernen", "Remove"), () =>
-          void act({ action: "page.shareUpdate", pageId, userId: s.userId, role: "remove" }, { text: t(`${s.name || s.email} den Zugriff auf „${title}“ entziehen?`, `Remove the access of ${s.name || s.email} to “${title}”?`), confirm: t("Entfernen", "Remove") }),
+          act({ action: "page.shareUpdate", pageId, userId: s.userId, role: "remove" }, { text: t(`${s.name || s.email} den Zugriff auf „${title}“ entziehen?`, `Remove the access of ${s.name || s.email} to “${title}”?`), confirm: t("Entfernen", "Remove") }),
         );
       break;
     }
@@ -386,7 +385,7 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
       control = <span className="sharing-role">{roleName(s.role, t)}</span>;
       if (row.can.owner)
         action = button(t("Entfernen", "Remove"), () =>
-          void act({ action: "grant.set", resourceId: pageId, groupId: s.groupId, role: "remove" }, { text: t(`Der Gruppe „${s.name}“ den Zugriff auf „${title}“ entziehen?`, `Remove the access of the group “${s.name}” to “${title}”?`), confirm: t("Entfernen", "Remove") }),
+          act({ action: "grant.set", resourceId: pageId, groupId: s.groupId, role: "remove" }, { text: t(`Der Gruppe „${s.name}“ den Zugriff auf „${title}“ entziehen?`, `Remove the access of the group “${s.name}” to “${title}”?`), confirm: t("Entfernen", "Remove") }),
         );
       break;
     }
@@ -401,7 +400,7 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
       control = <span className="sharing-role">{roleName(s.role, t)}</span>;
       if (row.can.share)
         action = button(t("Einladung zurückziehen", "Withdraw invitation"), () =>
-          void act({ action: "page.shareUpdate", pageId, email: s.email, role: "remove" }, { text: t(`Die Einladung von ${s.email} zu „${title}“ zurückziehen?`, `Withdraw the invitation of ${s.email} to “${title}”?`), confirm: t("Zurückziehen", "Withdraw") }),
+          act({ action: "page.shareUpdate", pageId, email: s.email, role: "remove" }, { text: t(`Die Einladung von ${s.email} zu „${title}“ zurückziehen?`, `Withdraw the invitation of ${s.email} to “${title}”?`), confirm: t("Zurückziehen", "Withdraw") }),
         );
       break;
     }
@@ -411,7 +410,7 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
       details = [t("Jeder mit dem Link kann Einträge senden", "Anyone with the link can send entries")];
       if (row.can.write)
         action = button(t("Formular schließen", "Close form"), () =>
-          void act({ action: "form.update", pageId, enabled: false }, { text: t(`Das Formular von „${title}“ schließen? Es nimmt dann keine Antworten mehr an.`, `Close the form of “${title}”? It no longer accepts answers.`), confirm: t("Schließen", "Close") }),
+          act({ action: "form.update", pageId, enabled: false }, { text: t(`Das Formular von „${title}“ schließen? Es nimmt dann keine Antworten mehr an.`, `Close the form of “${title}”? It no longer accepts answers.`), confirm: t("Schließen", "Close") }),
         );
       break;
     }

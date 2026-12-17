@@ -44,7 +44,6 @@ export type SharingItem =
       kind: "link";
       // The 12 first characters: Offene Zugänge's id of the link.
       id: string;
-      // The whole token only for those who may change the link.
       token?: string;
       name: string;
       role: ShareRole;
@@ -61,6 +60,7 @@ export type SharingItem =
   | { kind: "invitation"; email: string; role: "viewer" | "editor"; since: number | null }
   | { kind: "form" };
 export type SharingKind = SharingItem["kind"];
+type LinkShare = Extract<SharingItem, { kind: "link" }>;
 
 export type SharingRow = {
   pageId: string;
@@ -91,18 +91,16 @@ export type SharingRow = {
 export type SharingOverview = { scope: SharingScope; admin: boolean; rows: SharingRow[]; truncated: boolean };
 
 const MAX_PAGES = 500;
-const rank: Record<string, number> = { viewer: 1, commenter: 1, editor: 2, owner: 3 };
-// Dates come as text (UTC, "YYYY-MM-DD HH:MM:SS") or as ms.
-const ms = (value: string | number | null | undefined): number | null => {
-  if (value === null || value === undefined || value === "") return null;
-  if (typeof value === "number") return value;
+// Text dates (UTC, "YYYY-MM-DD HH:MM:SS") as ms; the INTEGER columns are ms already.
+const textMs = (value: string | null | undefined): number | null => {
+  if (!value) return null;
   const parsed = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`);
   return Number.isFinite(parsed) ? parsed : null;
 };
 const chunks = <T>(list: T[], size = 400) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
-async function inList<T>(sql: (marks: string) => string, ids: string[], ...before: unknown[]): Promise<T[]> {
+async function inList<T>(sql: (marks: string) => string, ids: string[]): Promise<T[]> {
   const out: T[] = [];
-  for (const part of chunks(ids)) out.push(...(await all<T>(sql(part.map(() => "?").join(",")), ...(before as never[]), ...part)));
+  for (const part of chunks(ids)) out.push(...(await all<T>(sql(part.map(() => "?").join(",")), ...part)));
   return out;
 }
 
@@ -221,7 +219,7 @@ export async function sharingOverview(user: Identity, scope: SharingScope = "min
     const a = access.get(page.id);
     if (!a) continue;
     const everyone = scope === "all";
-    const write = !!a.role && rank[a.role] >= 2;
+    const write = a.role === "editor" || a.role === "owner";
     // The dialog's rules (modules/publishing/share-links.ts listShareLinks, modules/workspaces/page-share.ts
     // pageShares): links for editors, addresses and invitations for those who
     // share the page, guests see nobody else.
@@ -231,18 +229,24 @@ export async function sharingOverview(user: Identity, scope: SharingScope = "min
     const shares: SharingItem[] = [];
     if (page.public_token) {
       const p = publicationOf.get(page.id);
-      shares.push({ kind: "web", domain: domainOf.get(page.id) || null, password: !!p?.password, expiresAt: p?.expires_at ?? null, since: ms(p?.published_at), by: p?.creator || "" });
+      shares.push({ kind: "web", domain: domainOf.get(page.id) || null, password: !!p?.password, expiresAt: p?.expires_at ?? null, since: textMs(p?.published_at), by: p?.creator || "" });
     }
     for (const r of recordsOf.get(page.id) || []) {
       if (r.kind === "publication")
-        shares.push({ kind: "web", id: r.token.slice(0, 12), rowId: r.row_id, domain: null, password: !!r.password, expiresAt: r.expires_at, since: ms(r.created_at), by: r.creator || "" });
+        shares.push({ kind: "web", id: r.token.slice(0, 12), rowId: r.row_id, domain: null, password: !!r.password, expiresAt: r.expires_at, since: r.created_at, by: r.creator || "" });
     }
     if (seeLinks) {
-      for (const l of linksOf.get(page.id) || [])
-        shares.push({ kind: "link", id: l.token.slice(0, 12), ...(write ? { token: l.token } : {}), name: l.name, role: l.role, subpages: !!l.include_children, password: !!l.password, expiresAt: l.expires_at, since: ms(l.created_at), by: l.creator || "" });
+      for (const l of linksOf.get(page.id) || []) {
+        const link: LinkShare = { kind: "link", id: l.token.slice(0, 12), name: l.name, role: l.role, subpages: !!l.include_children, password: !!l.password, expiresAt: l.expires_at, since: textMs(l.created_at), by: l.creator || "" };
+        if (write) link.token = l.token;
+        shares.push(link);
+      }
       for (const r of recordsOf.get(page.id) || [])
-        if (r.kind === "link")
-          shares.push({ kind: "link", id: r.token.slice(0, 12), ...(write ? { token: r.token } : {}), name: r.name, role: r.role, subpages: !!r.include_children, password: !!r.password, expiresAt: r.expires_at, since: ms(r.created_at), by: r.creator || "", rowId: r.row_id });
+        if (r.kind === "link") {
+          const link: LinkShare = { kind: "link", id: r.token.slice(0, 12), name: r.name, role: r.role, subpages: !!r.include_children, password: !!r.password, expiresAt: r.expires_at, since: r.created_at, by: r.creator || "", rowId: r.row_id };
+          if (write) link.token = r.token;
+          shares.push(link);
+        }
     }
     if (seePeople)
       for (const g of grantsOf.get(page.id) || []) {
@@ -251,7 +255,7 @@ export async function sharingOverview(user: Identity, scope: SharingScope = "min
         } else if (g.user_id && g.name !== null && (everyone || g.user_id !== user.id))
           shares.push({ kind: "person", userId: g.user_id, name: g.name, email: seeAddresses ? g.email || "" : "", role: g.role, guest: !!g.guest });
       }
-    if (seeAddresses) for (const i of invitesOf.get(page.id) || []) shares.push({ kind: "invitation", email: i.email, role: i.role, since: ms(i.created_at) });
+    if (seeAddresses) for (const i of invitesOf.get(page.id) || []) shares.push({ kind: "invitation", email: i.email, role: i.role, since: i.created_at });
     if (forms.has(page.id)) shares.push({ kind: "form" });
     if (!shares.length) continue;
     const dates = shares.map((s) => ("since" in s ? s.since : null)).filter((d): d is number => d !== null);

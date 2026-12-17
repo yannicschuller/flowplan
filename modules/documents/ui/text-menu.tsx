@@ -782,13 +782,15 @@ export function TextMenu({
   const pasteByKeys = pasteKeys ? t(`Mit ${pasteKeys} einfügen`, `Paste with ${pasteKeys}`) : t("Mit der Tastatur einfügen", "Paste with the keyboard");
   const clip = (command: ClipboardCommand) => {
     close();
-    void cutOrCopy(command, (c) => document.execCommand(c), desktopApp()?.edit).then((done) => {
-      if (!done)
-        showToast({
-          text: command === "cut" ? t("Ausschneiden nicht möglich.", "Cutting failed.") : t("Kopieren nicht möglich.", "Copying failed."),
-          tone: "error",
-        });
-    });
+    cutOrCopy(command, (c) => document.execCommand(c), desktopApp()?.edit)
+      .then((done) => {
+        if (!done)
+          showToast({
+            text: command === "cut" ? t("Ausschneiden nicht möglich.", "Cutting failed.") : t("Kopieren nicht möglich.", "Copying failed."),
+            tone: "error",
+          });
+      })
+      .catch(documentFailed);
   };
   const paste = async () => {
     close();
@@ -1099,7 +1101,9 @@ export function TextMenu({
         <div className="text-menu-format text-menu-turn text-menu-clipboard" role="group" aria-label={t("Zwischenablage", "Clipboard")}>
           {clipButton(t("Ausschneiden", "Cut"), "Mod+X", <Scissors size={16} />, empty || !editable, () => clip("cut"))}
           {clipButton(t("Kopieren", "Copy"), "Mod+C", <Copy size={16} />, empty, () => clip("copy"))}
-          {clipButton(t("Einfügen", "Paste"), "Mod+V", <ClipboardText size={16} />, !editable || !pasteFrom, () => void paste(), editable && !pasteFrom ? pasteByKeys : undefined)}
+          {clipButton(t("Einfügen", "Paste"), "Mod+V", <ClipboardText size={16} />, !editable || !pasteFrom, () => {
+            paste().catch(documentFailed);
+          }, editable && !pasteFrom ? pasteByKeys : undefined)}
         </div>
       )}
       {editable && latex && (

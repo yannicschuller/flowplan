@@ -1204,7 +1204,7 @@
       "to": [
         "tests/i18n.test.ts"
       ],
-      "note": "Japanese default (3c60a0169, 627db4d93): pickLocale falls back to Japanese and only ja and en are offered (offeredLocalesOnly), Russian keeps its catalogue but is not offered. Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Remove the redundant cast through unknown for the Row fixture while retaining the target type. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Observe console.warn with a node:test spy that still logs instead of replacing it (no-test-doubles). no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Spanish (#1244) joins as a catalogue language, not an offered one: upstream's \"Spanish is offered\" test checks instead that Spanish is not offered (every Spanish browser and a Spanish cookie get Japanese, it-IT,es-US with en gets English), keeps its catalogue, es-ES dates, decimal comma and the English docs; the pickLocale case it-IT,es stays (es is not offered)."
+      "note": "Japanese default (3c60a0169, 627db4d93): pickLocale falls back to Japanese and only ja and en are offered (offeredLocalesOnly), Russian keeps its catalogue but is not offered. Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Remove the redundant cast through unknown for the Row fixture while retaining the target type. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Observe console.warn with a node:test spy that still logs instead of replacing it (no-test-doubles). no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Spanish (#1244) joins as a catalogue language, not an offered one: upstream's \"Spanish is offered\" test checks instead that Spanish is not offered (every Spanish browser and a Spanish cookie get Japanese, it-IT,es-US with en gets English), keeps its catalogue, es-ES dates, decimal comma and the English docs; the pickLocale case it-IT,es stays (es is not offered). Hindi (upstream merge ae7c54eb) likewise: upstream's \"Hindi is offered\" test checks that Hindi is not offered (Hindi browsers and a Hindi cookie get Japanese; with en or en-US in the header that wins), keeps its catalogue, hi-IN dates and digit grouping, the English docs and Devanagari export names."
     },
     {
       "from": "tests/icon-weights.test.ts",
@@ -44886,7 +44886,7 @@
       "to": [
         "modules/chat/ui/channel-settings.tsx"
       ],
-      "note": "Upstream merge ae7c54eb: the webhook list loads through useAbortableTask with the request's AbortSignal instead of a useEffect (the fork's dialog has no useEffect), and the last use shows with displayDateTime like the rest of the fork's dates instead of formatDateTime(LOCALE_TAG, clockOptions)."
+      "note": "Upstream merge ae7c54eb: the webhook list loads through useAbortableTask with the request's AbortSignal instead of a useEffect (the fork's dialog has no useEffect), and the last use shows with displayDateTime like the rest of the fork's dates instead of formatDateTime(LOCALE_TAG, clockOptions). Tailwind: the list and address block use the members list's utilities (BUTTONS, PERSON_BUTTON, FOOT_NOTE); command bodies are a typed WebhookCommand and floating promises go through runSettingsAction."
     },
     {
       "from": "modules/notifications/ui/desktop-notification-test.tsx",
@@ -77197,7 +77197,7 @@
       "to": [
         "tests/browser/language-menu.spec.ts"
       ],
-      "note": "Japanese default (627db4d93, cee8d8f91): the fork offers Japanese (default) and English only; the specs use an English or Spanish browser, check the three entries and Japanese for an unsupported browser, and reset the shared demo account's language. Upstream's French and Russian specs are dropped. Traditional Chinese (749084a1) is also outside the fork's language list. Resets the profile language in an afterEach hook, which gets time of its own after a timeout, instead of a finally block under a raised timeout. Spanish (#1244, upstream: 10 menu entries, 🇪🇸 Español in the settings list) is not offered either, so an es-ES browser still stands for an unsupported language."
+      "note": "Japanese default (627db4d93, cee8d8f91): the fork offers Japanese (default) and English only; the specs use an English or Spanish browser, check the three entries and Japanese for an unsupported browser, and reset the shared demo account's language. Upstream's French and Russian specs are dropped. Traditional Chinese (749084a1) is also outside the fork's language list. Resets the profile language in an afterEach hook, which gets time of its own after a timeout, instead of a finally block under a raised timeout. Spanish (#1244, upstream: 10 menu entries, 🇪🇸 Español in the settings list) is not offered either, so an es-ES browser still stands for an unsupported language. Hindi (upstream merge ae7c54eb) is a catalogue only, so upstream's 11-entry menu and the Hindi option are not checked."
     },
     {
       "from": "tests/browser/offline-app.spec.ts",
@@ -90246,7 +90246,242 @@
       "to": [
         "tests/chat-webhooks.test.ts"
       ],
-      "note": "The fork has no Next.js: requests are plain Request objects. textMentions is chat-client.ts mentionsOf."
+      "note": "The fork has no Next.js: requests are plain Request objects; textMentions is chat-client.ts mentionsOf. Strict lint: casts replaced by the shared helpers (createdResult, rejection) and a zod schema for the create and regenerate results; the assertions are unchanged."
+    },
+    {
+      "from": "modules/chat/ui/chat.css",
+      "names": [
+        ".chat-webhook-avatar",
+        ".chat-webhook-badge",
+        ".chat-cards",
+        ".chat-card-pretext",
+        ".chat-card",
+        ".chat-card.color-green",
+        ".chat-card.color-yellow",
+        ".chat-card.color-orange",
+        ".chat-card.color-red",
+        ".chat-card.color-pink",
+        ".chat-card.color-purple",
+        ".chat-card.color-blue",
+        ".chat-card.color-gray",
+        ".chat-card-author, .chat-card-footer",
+        ".chat-card-title",
+        "a.chat-card-title",
+        ".chat-card-text .ai-md > :last-child, .chat-card-pretext .ai-md > :last-child, .chat-card-fields dd .ai-md > :last-child",
+        ".chat-card-text .ai-md > :first-child, .chat-card-pretext .ai-md > :first-child, .chat-card-fields dd .ai-md > :first-child",
+        ".chat-card-fields",
+        ".chat-card-field",
+        ".chat-card-field.short",
+        ".chat-card-fields dt",
+        ".chat-card-fields dd",
+        "@media (max-width: 600px) › .chat-card-field.short",
+        ".cs-webhooks",
+        ".cs-webhook",
+        ".cs-webhook + .cs-webhook",
+        ".cs-webhook-icon",
+        ".cs-webhook-text",
+        ".cs-webhook-text strong",
+        ".cs-webhook-text small",
+        ".cs-webhook-url",
+        ".cs-webhook-url .input",
+        "@media (max-width: 600px) › .cs-webhook",
+        "@media (max-width: 600px) › .cs-webhook-text",
+        "@media (max-width: 600px) › .cs-webhook .cs-person-actions",
+        "@media (max-width: 600px) › .cs-webhook-url"
+      ],
+      "to": [
+        "modules/chat/ui/chat-message.tsx",
+        "modules/chat/ui/channel-settings.tsx"
+      ],
+      "note": "Tailwind (upstream merge ae7c54eb, incoming webhooks #1234): the webhook avatar, badge and cards (chat-message.tsx: CARD, CARD_NOTE, CARD_STRIPE – a static map from CardColor to border-l-(--block-*)) and the channel's webhook list (channel-settings.tsx: the members list's BUTTONS and PERSON_BUTTON, FOOT_NOTE) are utilities; the rules are not in chat.css. The cards' .ai-md first/last margins come from the existing .chat-message-text .ai-md rules. The badge and the action row get no-select (their old names matched the chrome rules). @media (max-width: 600px) → at-sheet:."
+    },
+    {
+      "from": "lib/chat-webhook-format.ts",
+      "names": [
+        "str",
+        "arr",
+        "obj",
+        "CONTROL",
+        "label",
+        "textObject",
+        "safeLink",
+        "richText",
+        "richTextBlock",
+        "blocksMarkdown",
+        "cardColor",
+        "card",
+        "parseWebhookPayload",
+        "storedCards"
+      ],
+      "to": [
+        "modules/chat/chat-webhook-format.ts"
+      ],
+      "note": "Strict lint: the Slack payload is read through a lenient zod schema (a wrong-typed field counts as left out, as with upstream's str/arr/obj) and the functions take parsed types instead of unknown. storedCards checks each stored card with a zod schema: damaged JSON shows no cards, a damaged card is left out, an unknown colour shows none. The control-character regex uses \\p{Cc} for the same characters."
+    },
+    {
+      "from": "lib/chat-webhooks.ts",
+      "names": [
+        "requireWebhookChannel",
+        "requireWebhook",
+        "listWebhooks",
+        "createWebhook",
+        "regenerateWebhook",
+        "revokeWebhook",
+        "answer",
+        "payloadOf",
+        "receiveWebhook"
+      ],
+      "to": [
+        "modules/chat/chat-webhooks.ts"
+      ],
+      "note": "Strict lint: named input schemas typed through Parameters<typeof schema.parse>[0]; payloadOf returns the parsed post and jsonOf reads the JSON. Answers, status codes and limits are unchanged."
+    },
+    {
+      "from": "app/api/chat/webhooks/[token]/handler.ts",
+      "names": [
+        "plain"
+      ],
+      "to": [
+        "app/api/chat/webhooks/[token]/handler.ts"
+      ],
+      "note": "The Retry-After header is added with ...(!!retryAfter && …) (anti-slop no-conditional-empty-object-spread)."
+    },
+    {
+      "from": "components/settings/user/sharing.tsx",
+      "names": [
+        "SharingSection",
+        "ShareItem",
+        "Toolbar",
+        "day",
+        "Act",
+        "RightFilter",
+        "Sort"
+      ],
+      "to": [
+        "modules/settings/ui/user/sharing.tsx"
+      ],
+      "note": "Loading uses useAbortableTask instead of useEffect and a ref, the hash listener useSubscription, errors settingsError; a reload is ignored once the scope changed. Actions catch their own errors instead of void, the selects narrow through const lists, the memos are plain code (React Compiler), and dates use displayDate like the fork's other settings lists."
+    },
+    {
+      "from": "lib/sharing-overview.ts",
+      "names": [
+        "ms",
+        "rank",
+        "inList",
+        "sharingOverview"
+      ],
+      "to": [
+        "modules/workspaces/sharing-overview.ts"
+      ],
+      "note": "Strict lint: ms is textMs for the TEXT date columns only (INTEGER columns are numbers on both backends), the rank table is a role check, inList lost its unused rest parameter, and link tokens are set on a typed LinkShare instead of a conditional spread."
+    },
+    {
+      "from": "components/text-menu.tsx",
+      "names": [
+        "TextMenu"
+      ],
+      "to": [
+        "modules/documents/ui/text-menu.tsx"
+      ],
+      "note": "Upstream merge ae7c54eb: the clipboard row's promises end in .catch(documentFailed) instead of void (anti-slop no-void)."
+    },
+    {
+      "from": "lib/text-menu-clipboard.ts",
+      "names": [
+        "cutOrCopy",
+        "pasteContent",
+        "PasteTarget"
+      ],
+      "to": [
+        "modules/ui/text-menu-clipboard.ts"
+      ],
+      "note": "Strict lint: cutOrCopy checks the desktop method by presence (a non-function still fails inside the try); pasteContent takes a PasteTarget that only needs dom.dispatchEvent, so tests pass a typed stand-in."
+    },
+    {
+      "from": "lib/diacritics.ts",
+      "names": [
+        "foldChar",
+        "FoldStep"
+      ],
+      "to": [
+        "modules/shared/diacritics.ts"
+      ],
+      "note": "The return type is a named FoldStep (anti-slop no-known-value-widening)."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "sharingExample",
+        "pages"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "Upstream merge ae7c54eb: the API answers of sharingExample and the chat-channel-webhooks and chat-webhook-message scenes are zod parses instead of casts."
+    },
+    {
+      "from": "tests/sharing-overview.test.ts",
+      "names": [],
+      "to": [
+        "tests/sharing-overview.test.ts"
+      ],
+      "note": "Strict lint: casts are typed Identity bindings and zod parses of the command results."
+    },
+    {
+      "from": "tests/browser/settings-sharing.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-sharing.spec.ts"
+      ],
+      "note": "No flake masking: the raised test timeout and the click fallback after a failed selectOption are removed; the shareLinks reply is a zod parse and command takes JsonValue."
+    },
+    {
+      "from": "tests/text-menu-clipboard.test.ts",
+      "names": [],
+      "to": [
+        "tests/text-menu-clipboard.test.ts"
+      ],
+      "note": "Strict lint: a typed ClipboardItem fake, instanceof instead of casts, globals swapped with saved descriptors (withGlobals), no void."
+    },
+    {
+      "from": "tests/desktop-notification-test.test.ts",
+      "names": [],
+      "to": [
+        "tests/desktop-notification-test.test.ts"
+      ],
+      "note": "Strict lint: t is a typed declaration instead of a cast."
+    },
+    {
+      "from": "tests/browser/text-menu-clipboard.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/text-menu-clipboard.spec.ts"
+      ],
+      "note": "JsonValue command body; the raised test timeout is removed (anti-slop no-flake-masking)."
+    },
+    {
+      "from": "components/chat/chat-message.tsx",
+      "names": [
+        "ChatMessageItem",
+        "WebhookCards",
+        "CARD_COLOR"
+      ],
+      "to": [
+        "modules/chat/ui/chat-message.tsx"
+      ],
+      "note": "Tailwind (upstream merge ae7c54eb): the webhook avatar, badge and cards are utilities; the CARD_COLOR regex is a static CARD_STRIPE map from CardColor to border-l-(--block-*)."
+    },
+    {
+      "from": "lib/chat.ts",
+      "names": [
+        "postWebhookMessage",
+        "notifyMessage",
+        "notify"
+      ],
+      "to": [
+        "modules/chat/chat-messages.ts"
+      ],
+      "note": "Strict lint: the author of a message notification is Pick<Identity, \"id\" | \"name\">, all the notifications read, so the webhook's { id: \"\", name } is passed without a cast; postWebhookMessage's comms-stats failure logs \"Chat message count failed\" like sendMessage."
     }
   ]
 }

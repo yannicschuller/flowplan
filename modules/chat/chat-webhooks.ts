@@ -41,7 +41,8 @@ import { CHAT_TEXTS, chatEnabled, requireChannel, type ChatChannel } from "@/mod
 import { encryptedSpace } from "@/modules/auth/e2ee-server";
 import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import { cleanName } from "./chat-slack-format";
-import { parseWebhookPayload, WebhookPayloadRefused, WEBHOOK_LIMITS } from "./chat-webhook-format";
+import { parseWebhookPayload, WebhookPayloadRefused, WEBHOOK_LIMITS, type WebhookPost } from "./chat-webhook-format";
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { Identity, Space } from "@/modules/shared/types";
 
 export const WEBHOOK_TEXTS = {
@@ -105,7 +106,7 @@ async function view(row: WebhookRow): Promise<ChatWebhookView> {
 
 // The channel, for a channel admin of an unencrypted space; `change`: chat
 // is on and the channel is not archived.
-async function requireWebhookChannel(user: Identity, channelId: unknown, change: boolean) {
+async function requireWebhookChannel(user: Identity, channelId: Parameters<typeof uuid.parse>[0], change: boolean) {
   const { channel, access } = await requireChannel(user, channelId);
   if (channel.kind !== "channel") fail(400, WEBHOOK_TEXTS.notChannel);
   if (!access.channelAdmin) fail(403, WEBHOOK_TEXTS.noManage);
@@ -116,7 +117,7 @@ async function requireWebhookChannel(user: Identity, channelId: unknown, change:
   }
   return channel;
 }
-async function requireWebhook(user: Identity, webhookId: unknown, change: boolean) {
+async function requireWebhook(user: Identity, webhookId: Parameters<typeof uuid.parse>[0], change: boolean) {
   const row = await one<WebhookRow>("SELECT * FROM chat_webhooks WHERE id=?", uuid.parse(webhookId));
   if (!row) fail(404, WEBHOOK_TEXTS.notFound);
   const channel = await requireWebhookChannel(user, row!.channel_id, change);
@@ -126,9 +127,10 @@ async function requireWebhook(user: Identity, webhookId: unknown, change: boolea
 // GET /api/chat/webhooks?channel=: the channel's webhooks, newest first.
 // `available`: webhooks can be made here (not in direct conversations or
 // encrypted spaces) – the list is then empty.
-export async function listWebhooks(user: Identity, channelId: unknown) {
+export async function listWebhooks(user: Identity, channelId: Parameters<typeof uuid.parse>[0]) {
   const { channel, access } = await requireChannel(user, channelId);
-  if (channel.kind !== "channel" || access.encrypted) return { available: false, webhooks: [] as ChatWebhookView[] };
+  const none: ChatWebhookView[] = [];
+  if (channel.kind !== "channel" || access.encrypted) return { available: false, webhooks: none };
   if (!access.channelAdmin) fail(403, WEBHOOK_TEXTS.noManage);
   const rows = await all<WebhookRow>("SELECT * FROM chat_webhooks WHERE channel_id=? ORDER BY created_at DESC,id", channel.id);
   const webhooks: ChatWebhookView[] = [];
@@ -142,8 +144,9 @@ const webhookName = z
   .pipe(z.string().min(1));
 
 // chat.webhook.create: the webhook and its address (shown this once).
-export async function createWebhook(user: Identity, input: unknown) {
-  const b = z.object({ channelId: uuid, name: webhookName }).parse(input);
+const createWebhookInput = z.object({ channelId: uuid, name: webhookName });
+export async function createWebhook(user: Identity, input: Parameters<typeof createWebhookInput.parse>[0]) {
+  const b = createWebhookInput.parse(input);
   const channel = await requireWebhookChannel(user, b.channelId, true);
   const count = Number((await one<{ n: number | string }>("SELECT COUNT(*) n FROM chat_webhooks WHERE channel_id=?", channel.id))?.n || 0);
   if (count >= WEBHOOKS_PER_CHANNEL) fail(409, WEBHOOK_TEXTS.tooMany);
@@ -165,8 +168,9 @@ export async function createWebhook(user: Identity, input: unknown) {
 }
 
 // chat.webhook.regenerate: a new address; the old one stops at once.
-export async function regenerateWebhook(user: Identity, input: unknown) {
-  const b = z.object({ webhookId: uuid }).parse(input);
+const webhookInput = z.object({ webhookId: uuid });
+export async function regenerateWebhook(user: Identity, input: Parameters<typeof webhookInput.parse>[0]) {
+  const b = webhookInput.parse(input);
   const { row, channel } = await requireWebhook(user, b.webhookId, true);
   const token = newToken();
   await run("UPDATE chat_webhooks SET token_hash=?,token_hint=?,rotated_at=? WHERE id=?", hashToken(token), token.slice(-4), Date.now(), row.id);
@@ -177,8 +181,8 @@ export async function regenerateWebhook(user: Identity, input: unknown) {
 
 // chat.webhook.revoke: the address stops; the messages it posted stay.
 // Also in an archived channel or with chat off (cleaning up stays possible).
-export async function revokeWebhook(user: Identity, input: unknown) {
-  const b = z.object({ webhookId: uuid }).parse(input);
+export async function revokeWebhook(user: Identity, input: Parameters<typeof webhookInput.parse>[0]) {
+  const b = webhookInput.parse(input);
   const { row, channel } = await requireWebhook(user, b.webhookId, false);
   await run("DELETE FROM chat_webhooks WHERE id=?", row.id);
   await audit(user.id, "chat.webhook.revoke", channel.id, row.name);
@@ -188,16 +192,19 @@ export async function revokeWebhook(user: Identity, input: unknown) {
 // ---- Deliveries ----
 
 export type WebhookAnswer = { status: number; body: string; retryAfter?: number };
-const answer = (status: number, body: string, retryAfter?: number): WebhookAnswer => ({ status, body, ...(retryAfter ? { retryAfter } : {}) });
+const answer = (status: number, body: string, retryAfter?: number): WebhookAnswer => ({ status, body, ...(!!retryAfter && { retryAfter }) });
 
 // The payload's JSON: the body itself, or the form field `payload`.
-function payloadOf(contentType: string | null, body: Buffer): unknown {
+function payloadOf(contentType: string | null, body: Buffer): WebhookPost {
   const type = (contentType || "").split(";")[0].trim().toLowerCase();
   const text = body.toString("utf8");
   const json = type === "application/x-www-form-urlencoded" ? new URLSearchParams(text).get("payload") : text;
   if (!json) throw new WebhookPayloadRefused("invalid_payload");
+  return parseWebhookPayload(jsonOf(json));
+}
+function jsonOf(json: string): JsonValue {
   try {
-    return JSON.parse(json) as unknown;
+    return JSON.parse(json);
   } catch {
     throw new WebhookPayloadRefused("invalid_payload");
   }
@@ -216,9 +223,9 @@ export async function receiveWebhook(token: string, contentType: string | null, 
   if (channel.archived_at) return answer(404, "channel_is_archived");
   if (!allow(`chat-hook:${hook.id}`, WEBHOOK_RATE.minute, 60_000, now)) return answer(429, "rate_limited", 60);
   if (!allow(`chat-hook-hour:${hook.id}`, WEBHOOK_RATE.hour, 3_600_000, now)) return answer(429, "rate_limited", 3600);
-  let post;
+  let post: WebhookPost;
   try {
-    post = parseWebhookPayload(payloadOf(contentType, body));
+    post = payloadOf(contentType, body);
   } catch (e) {
     if (e instanceof WebhookPayloadRefused) return answer(400, e.code);
     throw e;

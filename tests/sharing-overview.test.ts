@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-sharing-overview-"));
 const { run, one, id } = await import("../modules/platform/db");
@@ -19,11 +20,13 @@ const { parsePageLocation, pageLocationHash } = await import("../modules/ui/page
 const person = async (name: string, isAdmin = false) => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } as Identity;
+  const identity: Identity = { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" };
+  return identity;
 };
+const created = z.looseObject({ id: z.string() });
 const page = async (user: Identity, workspaceId: string, title: string, kind = "document") => {
   const space = (await bootstrap(user, workspaceId)).spaces[0].id;
-  return ((await command(user, { action: "page.create", workspaceId, spaceId: space, title, kind })) as { id: string }).id;
+  return created.parse(await command(user, { action: "page.create", workspaceId, spaceId: space, title, kind })).id;
 };
 
 const cara = await person("Cara");
@@ -36,11 +39,11 @@ const own = await createWorkspace(fritz.id, "Fritz privat");
 
 // Cara's plan: a link, the publication, Dana, a group and an invitation.
 const plan = await page(cara, team, "Plan");
-const { token: planLink } = (await command(cara, { action: "share.create", workspaceId: team, pageId: plan, name: "Team-Link", role: "viewer", password: "ein langes Passwort" })) as { token: string };
+const { token: planLink } = z.looseObject({ token: z.string() }).parse(await command(cara, { action: "share.create", workspaceId: team, pageId: plan, name: "Team-Link", role: "viewer", password: "ein langes Passwort" }));
 await command(cara, { action: "page.publish", workspaceId: team, pageId: plan, enabled: true });
 await command(cara, { action: "page.share", workspaceId: team, pageId: plan, email: dana.email, role: "editor" });
 await command(cara, { action: "page.share", workspaceId: team, pageId: plan, email: "neu@example.test", role: "viewer" });
-const group = ((await command(cara, { action: "group.create", workspaceId: team, name: "Vertrieb" })) as { id: string }).id;
+const group = created.parse(await command(cara, { action: "group.create", workspaceId: team, name: "Vertrieb" })).id;
 await command(cara, { action: "grant.set", workspaceId: team, resourceId: plan, groupId: group, role: "viewer" });
 // A public form on Cara's database.
 const db = await page(cara, team, "Anfragen", "database");
@@ -81,7 +84,8 @@ test("mine: a page one no longer sees is left out, even when one shared it", asy
 
 test("all: administrators only, refused for everyone else on the server", async () => {
   await assert.rejects(async () => await sharingOverview(cara, "all"), /Administrator/);
-  await assert.rejects(async () => await sharingOverview({ ...root, apiScope: "read" } as Identity, "all"), /API-Token/);
+  const rootToken: Identity = { ...root, apiScope: "read" };
+  await assert.rejects(async () => await sharingOverview(rootToken, "all"), /API-Token/);
   const everyone = await sharingOverview(root, "all");
   assert.equal(everyone.admin, true);
   const ids = everyone.rows.map((r) => r.pageId);

@@ -315,7 +315,7 @@ export async function postWebhookMessage(
     console.error("Chat message count failed", { channelId: channel.id, error });
   });
   const message = (await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=?", messageId))!;
-  await notifyMessage({ id: "", name: post.name } as Identity, channel, message, { people: [], channel: false }, { excerpt: post.summary });
+  await notifyMessage({ id: "", name: post.name }, channel, message, { people: [], channel: false }, { excerpt: post.summary });
   chatsChanged([channel.id]);
   return messageId;
 }
@@ -475,7 +475,9 @@ async function channelLabel(channel: ChatChannel) {
   if (channel.kind === "direct" || channel.name_cipher) return null;
   return channel.general ? "Allgemein" : channel.name;
 }
-async function notify(recipient: string, kind: "mention" | "chat", body: string, actor: Identity, subtype: "chat_mention" | "chat_message", channel: ChatChannel, message: ChatMessageRow, excerpt: string | null) {
+// Who a notification names: a person, or a webhook (no id, its name).
+type MessageAuthor = Pick<Identity, "id" | "name">;
+async function notify(recipient: string, kind: "mention" | "chat", body: string, actor: MessageAuthor, subtype: "chat_mention" | "chat_message", channel: ChatChannel, message: ChatMessageRow, excerpt: string | null) {
   const label = await channelLabel(channel);
   const fields = notificationFields({ actorId: actor.id, subtype, params: { actor: actor.name, ...(!!label && { channel: `#${label}` }) }, excerpt });
   if (kind === "chat") {
@@ -517,7 +519,7 @@ async function notify(recipient: string, kind: "mention" | "chat", body: string,
 // writers of a thread for its replies. Never the writer, never anyone who
 // may not read the conversation.
 async function notifyMessage(
-  user: Identity,
+  user: MessageAuthor,
   channel: ChatChannel,
   message: ChatMessageRow,
   mentions: { people: string[]; channel: boolean },

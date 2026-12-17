@@ -19,7 +19,7 @@ import { ChatText, type ChatRefs } from "./chat-text";
 import { ChatComposer, type ComposerPage } from "./chat-composer";
 import { toComposer, type ChatMessage, type ComposerRef } from "@/modules/chat/chat-client";
 import { cn } from "@/modules/ui/cn";
-import type { WebhookCard } from "@/modules/chat/chat-webhook-format";
+import type { CardColor, WebhookCard } from "@/modules/chat/chat-webhook-format";
 
 export type MessageActions = {
   react: (m: ChatMessage, emoji: string, on: boolean) => void;
@@ -97,7 +97,7 @@ export function ChatMessageItem({
             {timeOf(m.createdAt)}
           </time>
         ) : m.webhook ? (
-          <span className="chat-webhook-avatar" aria-hidden="true">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-fixed-8 bg-surface text-[1.125rem] leading-none text-secondary-text" aria-hidden="true">
             {m.webhook.icon || <WebhooksLogo size={18} />}
           </span>
         ) : (
@@ -109,7 +109,7 @@ export function ChatMessageItem({
           <header className="flex items-baseline gap-2">
             <strong>{name}</strong>
             {m.webhook && (
-              <span className="chat-webhook-badge" title={t("Von einem eingehenden Webhook gepostet", "Posted by an incoming webhook")}>
+              <span className="no-select self-center rounded-fixed-4 bg-hover px-1.25 text-2xs leading-4 font-semibold tracking-[0.02em] text-secondary-text uppercase" title={t("Von einem eingehenden Webhook gepostet", "Posted by an incoming webhook")}>
                 {t("Webhook", "Webhook")}
               </span>
             )}
@@ -302,8 +302,21 @@ export function ChatMessageItem({
 // Slack's legacy attachments of a webhook's message (modules/chat/chat-webhook-format.ts):
 // cards with a coloured stripe (a named colour – a class, never a style),
 // the pretext above, author, title (a link only to http(s) or mailto), text,
-// fields and footer. The Markdown parts render like any message's text.
-const CARD_COLOR = /^(green|yellow|orange|red|pink|purple|blue|gray)$/;
+// fields and footer. The Markdown parts render like any message's text; the
+// margins of their first and last block come from `.chat-message-text .ai-md`
+// (chat.css), which holds the cards. A card without a colour has the border's.
+const CARD_STRIPE = {
+  green: "border-l-(--block-green)",
+  yellow: "border-l-(--block-yellow)",
+  orange: "border-l-(--block-orange)",
+  red: "border-l-(--block-red)",
+  pink: "border-l-(--block-pink)",
+  purple: "border-l-(--block-purple)",
+  blue: "border-l-(--block-blue)",
+  gray: "border-l-(--block-gray)",
+} satisfies Record<CardColor, string>;
+const CARD = "display-grid gap-1 rounded-[0.375rem] border border-l-4 border-border bg-background px-3 py-2";
+const CARD_NOTE = "text-xs text-muted-foreground";
 const cardLink = (href: string | undefined) => (href && /^(https?:|mailto:)/i.test(href) ? href : null);
 function WebhookCards({
   cards,
@@ -320,34 +333,34 @@ function WebhookCards({
 }) {
   const md = (text: string) => <ChatText text={text} refs={refs} me={me} people={people} pages={pages} />;
   return (
-    <div className="chat-cards">
+    <div className="mt-1 display-grid max-w-160 gap-2">
       {cards.map((c, i) => {
         const link = cardLink(c.titleLink);
         return (
-          <div key={i} className="chat-card-wrap">
-            {c.pretext && <div className="chat-card-pretext">{md(c.pretext)}</div>}
-            <section className={`chat-card${c.color && CARD_COLOR.test(c.color) ? ` color-${c.color}` : ""}`}>
-              {c.author && <div className="chat-card-author">{c.author}</div>}
+          <div key={i}>
+            {c.pretext && <div className="mb-1">{md(c.pretext)}</div>}
+            <section className={cn(CARD, c.color ? CARD_STRIPE[c.color] : "border-l-border")}>
+              {c.author && <div className={CARD_NOTE}>{c.author}</div>}
               {c.title &&
                 (link ? (
-                  <a className="chat-card-title" href={link} target="_blank" rel="noopener noreferrer">
+                  <a className="font-semibold text-primary" href={link} target="_blank" rel="noopener noreferrer">
                     {c.title}
                   </a>
                 ) : (
-                  <div className="chat-card-title">{c.title}</div>
+                  <div className="font-semibold">{c.title}</div>
                 ))}
-              {c.text && <div className="chat-card-text">{md(c.text)}</div>}
+              {c.text && <div>{md(c.text)}</div>}
               {!!c.fields?.length && (
-                <dl className="chat-card-fields">
+                <dl className="mx-0 mt-0.5 mb-0 display-grid grid-cols-2 gap-x-4 gap-y-1.5">
                   {c.fields.map((f, j) => (
-                    <div key={j} className={`chat-card-field${f.short ? " short" : ""}`}>
-                      {f.title && <dt>{f.title}</dt>}
-                      {f.value && <dd>{md(f.value)}</dd>}
+                    <div key={j} className={cn("min-w-0", f.short ? "col-auto at-sheet:col-span-full" : "col-span-full")}>
+                      {f.title && <dt className="text-xs font-semibold">{f.title}</dt>}
+                      {f.value && <dd className="m-0 wrap-anywhere">{md(f.value)}</dd>}
                     </div>
                   ))}
                 </dl>
               )}
-              {c.footer && <div className="chat-card-footer">{c.footer}</div>}
+              {c.footer && <div className={CARD_NOTE}>{c.footer}</div>}
             </section>
           </div>
         );

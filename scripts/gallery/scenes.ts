@@ -38,7 +38,7 @@ async function documentReady(page: Page) {
 // The shares of "Partner handbook" (Settings → Freigaben, #1232), made once.
 async function sharingExample(ctx: SceneContext) {
   const title = "Partner handbook";
-  const listed = (await (await ctx.api.get("/api/sharing")).json()) as { rows?: { title: string }[] };
+  const listed = z.object({ rows: z.array(z.object({ title: z.string() })).optional() }).parse(await (await ctx.api.get("/api/sharing")).json());
   if (listed.rows?.some((r) => r.title === title)) return;
   const pageId = await ctx.fixture({ title });
   const day = 86_400_000;
@@ -603,8 +603,8 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "monitoring") as { id: string } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "monitoring", topic: "Alarme und Deployments" })) as { id: string });
+      const known = z.object({ id: z.string() }).optional().parse(list.channels.find((c: { name: string | null }) => c.name === "monitoring"));
+      const channel = known ?? z.object({ id: z.string() }).parse(await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "monitoring", topic: "Alarme und Deployments" }));
       const hooks = await (await ctx.api.get(`/api/chat/webhooks?channel=${channel.id}`)).json();
       if (!hooks.webhooks.length) await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" });
       await ctx.open(`#chat/${channel.id}`);
@@ -623,10 +623,11 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "alarme") as { id: string; lastSeq: number } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "alarme" })) as { id: string; lastSeq?: number });
+      const channelShape = z.object({ id: z.string(), lastSeq: z.number().optional() });
+      const known = channelShape.optional().parse(list.channels.find((c: { name: string | null }) => c.name === "alarme"));
+      const channel = known ?? channelShape.parse(await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "alarme" }));
       if (!channel.lastSeq) {
-        const made = (await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" })) as { url: string };
+        const made = z.object({ url: z.string() }).parse(await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" }));
         const token = made.url.split("/").pop();
         await ctx.api.post(`/api/chat/webhooks/${token}`, {
           headers: { "Content-Type": "application/json" },

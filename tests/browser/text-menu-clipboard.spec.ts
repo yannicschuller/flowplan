@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -25,7 +26,7 @@ async function wordAt(page: Page, word: string) {
 // A document with this HTML, opened; `locked` makes it read-only.
 async function documentWith(page: Page, html: string, locked = false) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const res = await page.request.post("/api/command", { headers: { origin }, data });
     expect(res.ok(), await res.text()).toBe(true);
     return res.json();
@@ -49,7 +50,6 @@ async function documentWith(page: Page, html: string, locked = false) {
 
 test("right click: cut, copy and paste as icons; copy and paste keep the formatting", async ({ page, context, baseURL }, info) => {
   test.skip(info.project.name !== "desktop", "A right click with the mouse.");
-  test.setTimeout(120_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
   const editor = await documentWith(page, "<p><strong>Erste Zeile</strong> und mehr</p>");
   await expect(editor.locator("strong")).toHaveText("Erste Zeile");

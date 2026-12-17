@@ -42,18 +42,19 @@ test("paste comes from the desktop app first, then the clipboard API, else nowhe
   assert.equal(pasteSource({ cut: paste }, {}), null);
 });
 
-const item = (data: Record<string, Blob | string>) => ({
+const item = (data: Record<string, Blob | string>): ClipboardItem => ({
+  presentationStyle: "unspecified",
   types: Object.keys(data),
   getType: async (type: string) => {
-    const value = data[type];
-    return typeof value === "string" ? new Blob([value], { type }) : value;
+    const value = data[type] ?? "";
+    return value instanceof Blob ? value : new Blob([value], { type });
   },
 });
 
 test("reading the clipboard: its HTML, text and images", async () => {
   const png = new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
   const content = await readClipboard({
-    read: async () => [item({ "text/html": "<b>fett</b>", "text/plain": "fett" }), item({ "image/png": png, "text/plain": "second" }), item({ "application/x-other": "x" })] as never,
+    read: async () => [item({ "text/html": "<b>fett</b>", "text/plain": "fett" }), item({ "image/png": png, "text/plain": "second" }), item({ "application/x-other": "x" })],
   });
   assert.equal(content.html, "<b>fett</b>");
   assert.equal(content.text, "fett", "the first text");
@@ -69,23 +70,43 @@ test("reading the clipboard: its HTML, text and images", async () => {
 });
 
 // A stand-in for the editor's view: what reached it.
+type Seen = { events: Event[]; html: string[]; text: string[] };
 function view() {
-  const seen: { events: Event[]; html: string[]; text: string[] } = { events: [], html: [], text: [] };
+  const seen: Seen = { events: [], html: [], text: [] };
   return {
     seen,
     view: {
-      dom: { dispatchEvent: (event: Event) => (seen.events.push(event), true) } as unknown as HTMLElement,
+      dom: { dispatchEvent: (event: Event) => (seen.events.push(event), true) },
       pasteHTML: (html: string) => (seen.html.push(html), true),
       pasteText: (text: string) => (seen.text.push(text), true),
     },
   };
 }
 
+// The browser's DataTransfer and ClipboardEvent, swapped for a test and put back after it.
+type Constructor = new (...args: never[]) => object;
+function withGlobals(values: { DataTransfer?: Constructor | undefined; ClipboardEvent?: Constructor | undefined }, run: () => void) {
+  const before = Object.keys(values).map((name) => ({ name, descriptor: Object.getOwnPropertyDescriptor(globalThis, name) }));
+  for (const [name, value] of Object.entries(values)) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  try {
+    run();
+  } finally {
+    for (const { name, descriptor } of before) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  }
+}
+
 test("pasting: a paste event with the content, as from the keys", () => {
   class FakeTransfer {
     data = new Map<string, string>();
     files: File[] = [];
-    items = { add: (file: File) => void this.files.push(file) };
+    items = {
+      add: (file: File) => {
+        this.files.push(file);
+      },
+    };
     setData(type: string, value: string) {
       this.data.set(type, value);
     }
@@ -97,16 +118,13 @@ test("pasting: a paste event with the content, as from the keys", () => {
       this.clipboardData = init.clipboardData ?? null;
     }
   }
-  const g = globalThis as Record<string, unknown>;
-  const before = { DataTransfer: g.DataTransfer, ClipboardEvent: g.ClipboardEvent };
-  g.DataTransfer = FakeTransfer;
-  g.ClipboardEvent = FakeClipboardEvent;
-  try {
+  withGlobals({ DataTransfer: FakeTransfer, ClipboardEvent: FakeClipboardEvent }, () => {
     const { seen, view: v } = view();
     const image = new File([new Uint8Array([1])], "image.png", { type: "image/png" });
     assert.equal(pasteContent(v, { html: "<b>fett</b>", text: "fett", files: [image] }), true);
     assert.equal(seen.events.length, 1);
-    const event = seen.events[0] as FakeClipboardEvent;
+    const event = seen.events[0];
+    assert.ok(event instanceof FakeClipboardEvent);
     assert.equal(event.type, "paste");
     assert.equal(event.bubbles, true);
     assert.equal(event.cancelable, true);
@@ -117,24 +135,19 @@ test("pasting: a paste event with the content, as from the keys", () => {
     // Nothing on the clipboard: nothing happens.
     assert.equal(pasteContent(v, { html: "", text: "", files: [] }), false);
     assert.equal(seen.events.length, 1);
-  } finally {
-    g.DataTransfer = before.DataTransfer;
-    g.ClipboardEvent = before.ClipboardEvent;
-  }
+  });
 });
 
 test("pasting where a paste event carries no data (Safari, no DataTransfer): the editor's paste logic", () => {
-  const g = globalThis as Record<string, unknown>;
-  const before = { DataTransfer: g.DataTransfer, ClipboardEvent: g.ClipboardEvent };
   // A ClipboardEvent that drops its data, as Safari's does.
-  g.DataTransfer = class {
+  class DroppingTransfer {
     setData() {}
     items = { add() {} };
-  };
-  g.ClipboardEvent = class extends Event {
+  }
+  class DroppingClipboardEvent extends Event {
     clipboardData = null;
-  };
-  try {
+  }
+  withGlobals({ DataTransfer: DroppingTransfer, ClipboardEvent: DroppingClipboardEvent }, () => {
     const { seen, view: v } = view();
     assert.equal(pasteContent(v, { html: "<i>x</i>", text: "x", files: [] }), true);
     assert.deepEqual(seen.html, ["<i>x</i>"]);
@@ -142,11 +155,9 @@ test("pasting where a paste event carries no data (Safari, no DataTransfer): the
     assert.equal(pasteContent(v, { html: "", text: "nur Text", files: [] }), true);
     assert.deepEqual(seen.text, ["nur Text"]);
     // No DataTransfer at all.
-    g.DataTransfer = undefined;
-    assert.equal(pasteContent(v, { html: "", text: "y", files: [] }), true);
+    withGlobals({ DataTransfer: undefined }, () => {
+      assert.equal(pasteContent(v, { html: "", text: "y", files: [] }), true);
+    });
     assert.deepEqual(seen.text, ["nur Text", "y"]);
-  } finally {
-    g.DataTransfer = before.DataTransfer;
-    g.ClipboardEvent = before.ClipboardEvent;
-  }
+  });
 });

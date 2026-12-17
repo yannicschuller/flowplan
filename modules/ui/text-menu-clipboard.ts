@@ -29,7 +29,7 @@ export async function cutOrCopy(
   }
   if (done) return true;
   const run = desktop?.[command];
-  if (typeof run !== "function") return false;
+  if (!run) return false;
   try {
     return (await run()) === true;
   } catch {
@@ -69,11 +69,14 @@ export async function readClipboard(clipboard: ClipboardReader): Promise<Clipboa
 
 export const emptyContent = (content: ClipboardContent) => !content.html && !content.text && !content.files.length;
 
+// The parts of the editor's view a paste needs (an EditorView has them).
+export type PasteTarget = Pick<EditorView, "pasteHTML" | "pasteText"> & { dom: Pick<EventTarget, "dispatchEvent"> };
+
 // Into the editor as a paste event with the content – the editor's paste
 // handling (and its plugins: images, links, Markdown) takes it as from the
 // keys. Where a browser's ClipboardEvent carries no data (Safari), the
 // editor's paste logic for the HTML or the text.
-export function pasteContent(view: Pick<EditorView, "dom" | "pasteHTML" | "pasteText">, content: ClipboardContent): boolean {
+export function pasteContent(view: PasteTarget, content: ClipboardContent): boolean {
   if (emptyContent(content)) return false;
   let data: DataTransfer | null = null;
   try {

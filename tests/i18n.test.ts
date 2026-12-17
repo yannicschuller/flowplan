@@ -194,10 +194,19 @@ test("Spanish is not offered but keeps its catalogue, es-ES dates and the Englis
 });
 
 // Hindi: standard Hindi in Devanagari, polite "आप"; dates and numbers in
-// hi-IN (Indian digit grouping, decimal point).
-test("Hindi is offered: every Hindi browser gets it, hi-IN dates, the English docs", async () => {
+// hi-IN (Indian digit grouping, decimal point). The fork offers only Japanese
+// and English: Hindi keeps its catalogue (like Spanish) and every Hindi
+// browser gets Japanese.
+test("Hindi is not offered but keeps its catalogue, hi-IN dates and the English docs", async () => {
   const { LOCALES, LANGUAGES, docsLanguage, isLocale, decimalComma } = await import("../modules/i18n/i18n");
-  assert.ok(LOCALES.includes("hi") && isLocale("hi"));
+  await offeredLocalesOnly(() => {
+    assert.ok(!LOCALES.includes("hi") && !isLocale("hi"));
+    for (const header of ["hi", "hi-IN", "hi-in", "hi_IN"]) assert.equal(pickLocale(undefined, header), "ja", header);
+    assert.equal(pickLocale(undefined, "hi-IN,hi;q=0.9,en;q=0.8"), "en");
+    assert.equal(pickLocale(undefined, "en-US;q=0.5,hi;q=0.9"), "en-US");
+    assert.equal(pickLocale(undefined, "en-IN,en;q=0.9"), "en");
+    assert.equal(pickLocale("hi", "de-DE"), "ja");
+  });
   assert.equal(LANGUAGES.hi.name, "हिन्दी");
   assert.equal(LANGUAGES.hi.flag, "🇮🇳");
   assert.equal(localeTag("hi"), "hi-IN");
@@ -205,12 +214,10 @@ test("Hindi is offered: every Hindi browser gets it, hi-IN dates, the English do
   assert.equal(docsLanguage("hi"), "en");
   assert.ok(!decimalComma("hi"));
   assert.equal((1234567.5).toLocaleString(localeTag("hi")), "12,34,567.5");
-  for (const header of ["hi", "hi-IN", "hi-in", "hi_IN", "hi-IN,hi;q=0.9,en;q=0.8", "en-US;q=0.5,hi;q=0.9"]) assert.equal(pickLocale(undefined, header), "hi", header);
-  assert.equal(pickLocale(undefined, "en-IN,en;q=0.9"), "en");
-  assert.equal(pickLocale("de", "hi-IN"), "de");
-  assert.equal(pickLocale("hi", "de-DE"), "hi");
-  const { SERVER_CATALOGS } = await import("../modules/i18n/i18n-catalogs-server");
+  const { SERVER_CATALOGS, ensureCatalog } = await import("../modules/i18n/i18n-catalogs-server");
   assert.ok(SERVER_CATALOGS.includes("hi"));
+  await ensureCatalog("hi");
+  assert.equal(translate("hi")("Anmelden", "Sign in"), "साइन इन करें");
   // Export file names keep Devanagari vowel signs (marks, not letters).
   const { exportName } = await import("../modules/shared/export-name");
   assert.equal(exportName("बैठक की योजना"), "बैठक की योजना");

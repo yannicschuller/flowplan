@@ -1,4 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+import { z } from "zod";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Settings → Freigaben (#1232): a page shared by link and published shows
 // up with both, found by its title; the link's right changes and the link
@@ -6,7 +8,6 @@ import { test, expect, type Page } from "@playwright/test";
 // öffnen" opens the page's dialog, and an administrator switches to "Alle".
 // The security check keeps a summary that links here.
 test("Freigaben: list, search, change a link's right, delete it, open the share dialog", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -14,7 +15,7 @@ test("Freigaben: list, search, change a link's right, delete it, open the share 
   test.skip(!process.env.TEST_ADMIN_EMAIL, "Needs an administrator account (TEST_ADMIN_*).");
   await page.request.post("/api/auth/password", { headers: { origin }, data: { email: process.env.TEST_ADMIN_EMAIL, password: process.env.TEST_ADMIN_PASSWORD } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -34,16 +35,10 @@ test("Freigaben: list, search, change a link's right, delete it, open the share 
   await expect(row).toContainText("Link „Agentur“");
 
   // The link's right, with the share dialog's checks (share.role).
-  const choose = async (combobox: ReturnType<Page["getByRole"]>, label: string, value: string) => {
-    await combobox.selectOption(value).catch(async () => {
-      await combobox.click();
-      await page.getByRole("option", { name: label }).click();
-    });
-  };
-  await choose(row.getByRole("combobox", { name: "Recht des Links „Agentur“" }), "Bearbeiten", "editor");
+  await row.getByRole("combobox", { name: "Recht des Links „Agentur“" }).selectOption("editor");
   await expect(row).toContainText("ohne Schutz");
-  const links = (await (await page.request.get(`/api/pages/${pageId}`)).json()).shareLinks as { role: string }[];
-  expect(links.map((l) => l.role)).toEqual(["editor"]);
+  const opened = z.looseObject({ shareLinks: z.array(z.looseObject({ role: z.string() })) }).parse(await (await page.request.get(`/api/pages/${pageId}`)).json());
+  expect(opened.shareLinks.map((l) => l.role)).toEqual(["editor"]);
 
   // Deleting it asks first.
   await row.getByRole("button", { name: "Link löschen" }).click();

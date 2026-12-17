@@ -37,6 +37,7 @@ import { cn } from "@/modules/ui/cn";
 // A member's actions: quieter and smaller than the dialog's buttons.
 const PERSON_BUTTON = "button compact px-2.5 py-1 text-sm-plus text-secondary-text";
 const BUTTONS = "inline-flex flex-wrap gap-2";
+const FOOT_NOTE = "m-0 border-t border-t-border px-4 py-3 text-sm leading-normal text-muted-foreground";
 import type { ChannelPerson } from "@/modules/chat/chat-settings";
 import type { ChatWebhookView } from "@/modules/chat/chat-webhooks";
 import { copyRefusedText, copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
@@ -907,6 +908,10 @@ function HistorySection({ channel, status, update, workspaceDays }: { channel: C
 
 // ---- Webhooks ----
 
+type WebhookCommand =
+  | { action: "chat.webhook.create"; channelId: string; name: string }
+  | { action: "chat.webhook.regenerate" | "chat.webhook.revoke"; webhookId: string };
+
 // Incoming webhooks (#1234, modules/chat/chat-webhooks.ts): create one with a name,
 // its address shown once to copy; regenerate (a new address, the old one
 // stops) and revoke; the list with the last use. Channel admins only.
@@ -925,7 +930,7 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
     setWebhooks(answer.webhooks);
   }, [channel.id]);
   useAbortableTask(load, { onError: (e) => reportError(e) });
-  const command = async (body: Record<string, unknown>) =>
+  const command = async (body: WebhookCommand) =>
     run(async () => {
       const answer = await api<{ webhook?: ChatWebhookView; url?: string }>("/api/command", body);
       await load();
@@ -975,11 +980,11 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
         title={t("Neuer Webhook", "New webhook")}
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) void create();
+          if (name.trim()) runSettingsAction(create());
         }}
       >
         <Row label={t("Name", "Name")} htmlFor={`${id}-name`} hint={t("So heißen seine Nachrichten im Kanal, solange das Programm keinen eigenen Namen schickt.", "The name its messages show in the channel, unless the program sends one of its own.")}>
-          <span className="cs-buttons">
+          <span className={BUTTONS}>
             <input id={`${id}-name`} className="input control-md" value={name} maxLength={80} placeholder={t("z. B. Alertmanager", "e.g. Alertmanager")} onChange={(e) => setName(e.target.value)} disabled={channel.archived} />
             <button type="submit" className="button primary" disabled={!name.trim() || channel.archived}>
               {t("Erstellen", "Create")}
@@ -988,43 +993,47 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
         </Row>
       </SettingsGroup>
       {fresh && (
-        <SettingsGroup title={t("Adresse des Webhooks", "The webhook's address")} className="cs-webhook-fresh">
-          <div className="cs-block">
-            <small>{t("Kopiere sie jetzt: Sie wird nur dieses eine Mal angezeigt. Wer sie kennt, kann in diesen Kanal posten.", "Copy it now: it is shown only this once. Anyone who knows it can post to this channel.")}</small>
-            <span className="cs-webhook-url">
-              <input className="input" readOnly value={fresh.url} aria-label={t("Adresse des Webhooks", "The webhook's address")} onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" className="button" onClick={() => void copy(fresh.url)}>
+        <SettingsGroup title={t("Adresse des Webhooks", "The webhook's address")}>
+          <div className="display-grid gap-2 px-4 pt-2 pb-4">
+            <small className="text-sm-plus text-muted-foreground">{t("Kopiere sie jetzt: Sie wird nur dieses eine Mal angezeigt. Wer sie kennt, kann in diesen Kanal posten.", "Copy it now: it is shown only this once. Anyone who knows it can post to this channel.")}</small>
+            <span className="flex gap-2 at-sheet:flex-col">
+              <input className="input min-w-0 flex-1 font-code text-sm" readOnly value={fresh.url} aria-label={t("Adresse des Webhooks", "The webhook's address")} onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" className="button" onClick={() => runSettingsAction(copy(fresh.url))}>
                 <Copy size={15} aria-hidden="true" />
                 {copied === "ok" ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
               </button>
             </span>
-            {copied === "refused" && <small role="alert">{copyRefusedText(t)}</small>}
+            {copied === "refused" && (
+              <small role="alert" className="text-sm-plus text-muted-foreground">
+                {copyRefusedText(t)}
+              </small>
+            )}
           </div>
         </SettingsGroup>
       )}
       <SettingsGroup title={t("Webhooks dieses Kanals", "This channel's webhooks")}>
         {webhooks === null ? null : webhooks.length === 0 ? (
-          <p className="cs-foot-note">{t("Noch keine Webhooks.", "No webhooks yet.")}</p>
+          <p className={FOOT_NOTE}>{t("Noch keine Webhooks.", "No webhooks yet.")}</p>
         ) : (
-          <ul className="cs-webhooks">
-            {webhooks.map((w) => (
-              <li key={w.id} className="cs-webhook">
-                <span className="cs-webhook-icon" aria-hidden="true">
+          <ul className="m-0 list-none px-0 py-1">
+            {webhooks.map((w, i) => (
+              <li key={w.id} className={cn("flex items-center gap-3 px-4 py-2 at-sheet:flex-wrap", i > 0 && "border-t border-t-border")}>
+                <span className="inline-flex text-secondary-text" aria-hidden="true">
                   <WebhooksLogo size={18} />
                 </span>
-                <span className="cs-webhook-text">
-                  <strong>{w.name}</strong>
-                  <small>
+                <span className="display-grid min-w-0 flex-1 gap-0.5 at-sheet:flex-[1_1_calc(100%-2.75rem)]">
+                  <strong className="truncate font-medium">{w.name}</strong>
+                  <small className="text-sm text-muted-foreground">
                     {`…${w.hint}`} · {w.lastUsedAt ? t(`Zuletzt benutzt ${when(w.lastUsedAt)}`, `Last used ${when(w.lastUsedAt)}`) : t("Noch nie benutzt", "Never used")}
                     {w.createdBy ? ` · ${t(`erstellt von ${w.createdBy.name}`, `created by ${w.createdBy.name}`)}` : ""}
                   </small>
                 </span>
-                <span className="cs-person-actions">
-                  <button type="button" className="button compact" onClick={() => void regenerate(w)} disabled={channel.archived}>
+                <span className="no-select flex flex-wrap justify-end gap-2 at-sheet:ml-8">
+                  <button type="button" className={PERSON_BUTTON} onClick={() => runSettingsAction(regenerate(w))} disabled={channel.archived}>
                     <ArrowsClockwise size={14} aria-hidden="true" />
                     {t("Neu erzeugen", "Regenerate")}
                   </button>
-                  <button type="button" className="button compact danger" onClick={() => void revoke(w)}>
+                  <button type="button" className={cn(PERSON_BUTTON, "danger")} onClick={() => runSettingsAction(revoke(w))}>
                     <Trash size={14} aria-hidden="true" />
                     {t("Widerrufen", "Revoke")}
                   </button>
@@ -1033,7 +1042,7 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
             ))}
           </ul>
         )}
-        <p className="cs-foot-note">
+        <p className={FOOT_NOTE}>
           {t(
             "Das Programm schickt JSON wie an Slack (text, attachments, blocks). Erwähnungen werden nur als Text gezeigt und benachrichtigen niemanden. Wer „Alle Nachrichten“ eingestellt hat, wird wie bei jeder Nachricht benachrichtigt.",
             "The program sends JSON as to Slack (text, attachments, blocks). Mentions show only as text and notify nobody. People set to “All messages” are notified as for any message.",
