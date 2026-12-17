@@ -147,12 +147,16 @@ export const parseFiles = (entries) => parseWith(entries, declarationsOf);
 
 // Class names a component writes: the string literals (and template literal parts) inside a
 // `className`/`class`/`…ClassName` attribute or a `cn`/`clsx`/`cx`/`classNames`/`twMerge` call.
-// → [{ tokens, first, last }] (1-based lines of the literal). A class built from a variable
-// (`const c = "x"; className={c}`) is not seen.
+// → [{ tokens, first, last }], one per line of a literal (1-based), so a multi-line class string
+// counts only its changed lines. JSX character references (`&#32;`) are decoded. A conditional
+// gives its two results, not its condition; a comparison gives nothing (`mode === "x" ? …`).
+// A class built from a variable (`const c = "x"; className={c}`) is not seen.
 const CLASS_ATTRIBUTE = /^(class|className|\w+ClassName)$/;
 const CLASS_CALLS = new Set(["cn", "clsx", "cx", "classNames", "twMerge"]);
 const LITERALS = new Set([K.StringLiteral, K.NoSubstitutionTemplateLiteral, K.TemplateHead, K.TemplateMiddle, K.TemplateTail]);
 const CLASS_TOKEN = /^-?[A-Za-z_][\w-]*$/;
+const COMPARISONS = new Set([K.EqualsEqualsEqualsToken, K.ExclamationEqualsEqualsToken, K.EqualsEqualsToken, K.ExclamationEqualsToken]);
+const decoded = (text) => text.replace(/&#(\d+);|&#x([\da-f]+);/gi, (_, dec, hex) => String.fromCodePoint(dec ? Number(dec) : Number.parseInt(hex, 16)));
 function classUsesIn(sf, text) {
   const line = lineOf(text);
   const out = [];
@@ -160,9 +164,18 @@ function classUsesIn(sf, text) {
   const literals = (node) => {
     if (LITERALS.has(node.kind) && !seen.has(node.pos)) {
       seen.add(node.pos);
-      const tokens = node.text.split(/\s+/).filter((t) => CLASS_TOKEN.test(t));
-      if (tokens.length) out.push({ tokens, first: line(node.getStart(sf)), last: line(Math.max(node.getStart(sf), node.end - 1)) });
+      const start = line(node.getStart(sf));
+      decoded(node.text).split("\n").forEach((part, i) => {
+        const tokens = part.split(/\s+/).filter((t) => CLASS_TOKEN.test(t));
+        if (tokens.length) out.push({ tokens, first: start + i, last: start + i });
+      });
     }
+    if (node.kind === K.ConditionalExpression) {
+      literals(node.whenTrue);
+      literals(node.whenFalse);
+      return;
+    }
+    if (node.kind === K.BinaryExpression && COMPARISONS.has(node.operatorToken.kind)) return;
     node.forEachChild((c) => {
       literals(c);
     });
@@ -638,7 +651,8 @@ export function upstreamCss(to, top = process.cwd()) {
 // The converted-class items of the range: the upstream components it adds or changes, against
 // the fork's CSS entries and partials and the style sheets the fork ships (working tree).
 function convertedClassItems({ changed, from, to, top, hunks, rewrites, partials, assigned, cssImported, renamed }) {
-  const components = changed.filter((c) => /\.(tsx|jsx)$/.test(c.file) && c.where.path && c.status !== "D");
+  // An unmapped component is scanned too (its fork path is not known yet: the upstream path stands in).
+  const components = changed.filter((c) => /\.(tsx|jsx)$/.test(c.file) && c.status !== "D");
   if (!components.length) return [];
   const text = blobs(components.map((c) => `${to}:${c.file}`), top);
   const uses = classUsesOf(components.map((c) => ({ id: c.file, file: c.file, text: text.get(`${to}:${c.file}`) ?? "" })));
@@ -665,7 +679,7 @@ function convertedClassItems({ changed, from, to, top, hunks, rewrites, partials
     }
   }
   const match = convertedClassMatcher({ rewrites, partials, sheetRules, defined });
-  return components.flatMap((c) => analyzeClassUses({ file: c.file, status: c.status, forkFile: c.where.path, uses: uses.get(c.file) ?? [], hunks: hunks.get(c.file) ?? [], match }));
+  return components.flatMap((c) => analyzeClassUses({ file: c.file, status: c.status, forkFile: c.where.path ?? `${c.file} (unmapped)`, uses: uses.get(c.file) ?? [], hunks: hunks.get(c.file) ?? [], match }));
 }
 
 /** @param {{ from?: string, to?: string, repo?: string, importedCss?: Set<string> }} [options] */

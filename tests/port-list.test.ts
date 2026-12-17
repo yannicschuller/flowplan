@@ -1224,6 +1224,18 @@ test("a changed upstream component: only classes on added or changed lines, mark
   assert.match(render(report), /## converted-class\n\n.*\n\n- `components\/settings\/user\/sharing\.tsx` → `modules\/settings\/ui\/user\/sharing\.tsx`: `admin-search` \(line 4; `app\/globals\.css` → `modules\/settings\/ui\/admin\/users\.tsx`; partial; also on upstream's old line\)/);
 });
 
+test("class strings: each line of a multi-line one counts alone, a condition is not a class, character references are decoded", () => {
+  const multi = (last: string) => lines("export const A = () => (", '  <div className="admin-search', `    ${last}" />`, ");");
+  // Only the second line changed: the converted class on the first is not reported.
+  assert.deepEqual(classItems("M", multi("wide"), diffOf("components/a.tsx", multi("small"), multi("wide"))), []);
+  // The condition's value never reaches the element; its two results do.
+  const conditional = lines("export const B = ({ mode }: { mode: string }) => (", '  <div className={mode === "admin-search" ? "wide" : "cs-webhook"} />', ");");
+  assert.deepEqual(classItems("A", conditional).map((i) => i.token), ["cs-webhook"]);
+  // An encoded space separates two classes at run time.
+  const encoded = lines("export const C = () => (", '  <div className="admin-search&#32;wide" />', ");");
+  assert.deepEqual(classItems("A", encoded).map((i) => i.token), ["admin-search"]);
+});
+
 test("the port list reports converted classes of a range against the fork's style sheets, in the counts and the JSON", async () => {
   const { mkdirSync } = await import("node:fs");
   const dir = mkdtempSync(join(tmpdir(), "port-list-classes-"));
