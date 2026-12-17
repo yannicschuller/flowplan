@@ -1,8 +1,0 @@
-{
-  "section": "features",
-  "de": "Dateien umbenennen: im Menü des Dateiblocks, in Datei-Eigenschaften, in der Vorschau und in den Medien. Die Endung bleibt; Downloads, Suche, Exporte und Dateikarten zeigen den neuen Namen, Links und Rechte bleiben. Auch über die API und MCP.",
-  "en": "Rename files from the file block's menu, Files properties, the preview and Media. The extension stays; downloads, search, exports and file cards show the new name, links and permissions stay. Also through the API and MCP.",
-  "issues": [
-    1138
-  ]
-}

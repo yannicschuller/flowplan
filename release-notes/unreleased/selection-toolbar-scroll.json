@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Beim Scrollen bleibt das Menü über markiertem Text an der Markierung, statt kurz stehen zu bleiben, andere Zeilen zu verdecken und dann nachzuspringen.",
-  "en": "While scrolling, the menu over selected text stays with the selection instead of briefly standing still, covering other lines and then jumping after it.",
-  "issues": [
-    1186
-  ]
-}

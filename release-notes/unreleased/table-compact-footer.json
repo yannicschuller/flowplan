@@ -1,8 +1,0 @@
-{
-  "section": "features",
-  "de": "Die Fußzeile unter Tabellen ist kompakt: Anzahl und Berechnungen stehen in einer schmalen Zeile unter ihren Spalten, „Berechnen“ erscheint beim Zeigen mit der Maus.",
-  "en": "The footer below tables is compact: the count and the calculations share one slim line under their columns, “Calculate” appears when you point at it.",
-  "issues": [
-    1174
-  ]
-}

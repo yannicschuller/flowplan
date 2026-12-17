@@ -1,8 +1,0 @@
-{
-  "section": "features",
-  "de": "Im geöffneten Eintrag einer Datenbank blättern Pfeile oben (oder ⌥ ↑/↓, K/J) zum vorherigen und nächsten Eintrag der Ansicht – mit ihrer Sortierung, ihren Filtern, Gruppen und ihrer Suche, in Seitenleiste, Dialog und ganzer Seite. Von woanders geöffnet, führt „Zurück zu …“ dorthin zurück.",
-  "en": "In an open database record, arrows at the top (or ⌥ ↑/↓, K/J) step to the previous and next record of the view – with its sort, filters, groups and search, in the side peek, the dialog and the full page. Opened from somewhere else, “Back to …” leads back there.",
-  "issues": [
-    1200
-  ]
-}

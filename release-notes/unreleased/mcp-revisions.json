@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Der MCP-Server spricht jetzt auch die Protokollversionen 2025-11-25 und 2026-07-28, die zweite ohne Handshake und mit server/discover; ältere Clients verbinden sich wie bisher.",
-  "en": "The MCP server now also speaks protocol versions 2025-11-25 and 2026-07-28, the latter without a handshake and with server/discover; older clients connect as before.",
-  "issues": [
-    1230
-  ]
-}

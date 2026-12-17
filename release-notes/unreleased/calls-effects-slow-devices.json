@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Anrufe: Weichzeichner und Hintergrundbild bremsen die Seite auf Geräten ohne Grafikbeschleunigung oder mit langsamem Prozessor nicht mehr aus: Der Hintergrund wird sparsamer weichgezeichnet, und wo es nötig ist, zeichnet Flowplan weniger und kleinere Bilder.",
-  "en": "Calls: background blur and pictures no longer bog down the page on devices without graphics acceleration or with a slow processor: the blur is cheaper, and where needed Flowplan draws fewer and smaller frames.",
-  "issues": [
-    1198
-  ]
-}

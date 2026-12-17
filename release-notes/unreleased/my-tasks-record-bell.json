@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Meine Aufgaben: Die Glocke eines Eintrags zeigte eine Erinnerung an, wenn nur eine Aufgabe im Dokument des Eintrags eine hatte. Jetzt zeigt sie nur die eigene Erinnerung des Eintrags, die Glocke der Aufgabe die der Aufgabe.",
-  "en": "My tasks: a record's bell showed a reminder when only a task in the record's document had one. It now shows only the record's own reminder, and the task's bell the task's.",
-  "issues": [
-    1132
-  ]
-}

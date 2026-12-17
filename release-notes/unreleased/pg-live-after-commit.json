@@ -1,5 +1,0 @@
-{
-  "section": "fixes",
-  "de": "PostgreSQL: Änderungen am Seitenbaum, an Rechten und an Bereichen erscheinen in offenen Tabs zuverlässig sofort, statt manchmal erst mit der nächsten Änderung.",
-  "en": "PostgreSQL: changes to the page tree, permissions and spaces reliably show up in open tabs right away, instead of sometimes only with the next change."
-}

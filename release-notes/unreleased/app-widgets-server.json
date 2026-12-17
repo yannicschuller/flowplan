@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "App-Widgets: Die Branding-Farbe der Instanz ist ihre Standardfarbe, neue Widgets Posteingang und Instanzstatus, „Erledigt“ im Widget Frist, sofortige Aktualisierung per Push auch auf Android und überall dasselbe Flowplan-Blau.",
-  "en": "App widgets: the instance's branding colour is their default colour, new Inbox and Instance status widgets, \"done\" in the Deadline widget, instant updates by push on Android too and the same Flowplan blue everywhere.",
-  "issues": [
-    1147
-  ]
-}

@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "„Issues synchronisieren“ ist aufgeräumt wie die Einstellungen. Fehlende Eigenschaften legst du dort direkt an, offen/geschlossen ist je Status vorausgefüllt, und ein schon verbundenes Repository nennt seine Datenbank samt Link, wenn du sie öffnen darfst.",
-  "en": "“Sync issues” is laid out like the settings. Missing properties are created right there, open/closed comes prefilled per status, and an already connected repository names and links its database, if you may open it.",
-  "issues": [
-    1184
-  ]
-}

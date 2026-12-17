@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Beim Scrollen durch lange Tabellen bleibt die Fußzeile mit Anzahl, Berechnungen und Scrollleiste unten am Fenster und die Kopfzeile oben, statt kurz in die Zeilen zu rutschen.",
-  "en": "While scrolling through long tables, the footer with the count, the calculations and the scrollbar stays at the bottom of the window and the header row at the top, instead of briefly sliding into the rows.",
-  "issues": [
-    1180
-  ]
-}
