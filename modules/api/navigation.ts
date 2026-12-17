@@ -329,14 +329,20 @@ export async function navigationSection(user: Identity, workspaceId: string, nam
     const favorites = (await orm.select({ page_id: favoritesTable.page_id }).from(favoritesTable).where(eq(favoritesTable.user_id, user.id))).map((f) => at.get(f.page_id)).filter(shown);
     return { name, items: favorites.sort((a, b) => a - b).slice(0, limit).map((i) => pageRef(who, i)) };
   }
+  // Visits of pages no longer read are skipped: read more of the history
+  // until `limit` remain or it ends (one row per visited page).
   const items: (PageRef & { seenAt: number })[] = [];
-  for (const visit of await recentVisits(user, workspaceId, 200)) {
-    const i = at.get(visit.pageId);
-    if (!shown(i)) continue;
-    items.push({ ...pageRef(who, i), seenAt: visit.seenAt });
-    if (items.length >= limit) break;
+  for (let read = 200; ; read *= 4) {
+    const visits = await recentVisits(user, workspaceId, read);
+    items.length = 0;
+    for (const visit of visits) {
+      const i = at.get(visit.pageId);
+      if (!shown(i)) continue;
+      items.push({ ...pageRef(who, i), seenAt: visit.seenAt });
+      if (items.length >= limit) break;
+    }
+    if (items.length >= limit || visits.length < read) return { name, items };
   }
-  return { name, items };
 }
 
 // For GET /api/link-targets?include=summary: the title, space and place in

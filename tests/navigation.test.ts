@@ -247,6 +247,19 @@ test("journal days are listed as stored children of their journal", async () => 
   assert.equal(older.journalDate, "2026-01-01");
 });
 
+test("recents: a readable visit behind more than 200 unreadable ones is still found", async () => {
+  const eve = await user("Eve");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, eve.id, "editor");
+  const old = await page("Older visit");
+  const hidden: string[] = [];
+  for (let n = 0; n < 205; n++) hidden.push(await page(`Hidden ${n}`, { spaceId: secretSpace }));
+  const now = Date.now();
+  await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", eve.id, old, now - 10_000);
+  for (const [n, h] of hidden.entries()) await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", eve.id, h, now - n);
+  const items = (await nav.navigationSection(eve, wid, "recents", 1)).items;
+  assert.deepEqual(items.map((i) => i.id), [old]);
+});
+
 test("recents leave out a page no longer readable; favourites include an archived one", async () => {
   const revoked = await page("Soon private");
   await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", ben.id, handbook, Date.now() - 1000);
