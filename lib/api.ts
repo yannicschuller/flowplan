@@ -1,10 +1,12 @@
 import { MAX_PROPERTIES } from "./page-properties";
+import { slaCommented } from "./sla-server";
 import { fillPagePlaceholders } from "./page-placeholders";
 import { replacedState } from "./document-lineage";
 import { rescuePageDocument, rescueRowDocument } from "./document-rescue";
 import { withReadMemo } from "./read-memo";
 import { withRowActivity } from "./row-activity-context";
 import { applyImportUpdates, importMatchInput, planImportMatch, previewImportMatch } from "./import-update";
+import { applyRelationMatch, previewRelationMatch, relationMatchInput } from "./import-relations";
 import { importedAuthor, importedTime, keepTicketNumbers, requireImportToken } from "./record-import";
 import { duplicateNewOptions } from "./option-search";
 import { sidebarPages, withKeptParts, workspaceMembers } from "./bootstrap-pages";
@@ -4046,6 +4048,11 @@ async function runCommand(
           ticketField && b.ticketFloor !== undefined && b.ticketFloor !== null
             ? await importTicketNumbers(pid(), ticketValues, z.number().int().min(0).max(TICKET_MAX).parse(b.ticketFloor))
             : null;
+        // Relations matched by another property of their database (#1268,
+        // lib/import-relations.ts): those cells hold values of that
+        // property, which become the ids of the one record each finds.
+        const relationMatch = b.relationMatch === undefined || b.relationMatch === null ? null : relationMatchInput.parse(b.relationMatch);
+        const relations = relationMatch ? await applyRelationMatch(user, await write(), (await database(pid())).fields, relationMatch, imported) : null;
         // The records' original creation times (#1263), by index: API
         // tokens with write access only, not in the future, not before 1970;
         // only for added records (an updated one keeps its own).
@@ -4097,6 +4104,7 @@ async function runCommand(
           imported: adding.length,
           newOptions: options.added,
           ...(newFields.length ? { newFields: newFields.map((f) => f.id) } : {}),
+          ...(relations ? { relations } : {}),
           ...(plan
             ? {
                 updated: changed.updated,
@@ -4239,6 +4247,13 @@ async function runCommand(
         if (!wasLocked && commentsLockedBy(saved)) await stampLockedComments(p.id);
         // Progress properties follow the done rule.
         const fieldsNow = prepareSubtaskFields(p, structuredClone(before), saved);
+        // SLA tracking switched on (#1264): the property that shows the
+        // state, once (it stays when switched off, with its last values).
+        if (saved.sla?.enabled && !fieldsNow.some((f) => f.type === "sla")) {
+          let fieldId = "sla";
+          for (let n = 2; fieldsNow.some((f) => f.id === fieldId); n++) fieldId = `sla${n}`;
+          fieldsNow.push({ id: fieldId, name: "SLA", type: "sla" });
+        }
         if (JSON.stringify(fieldsNow) !== JSON.stringify(before))
           await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fieldsNow), p.id);
         result = clientSettings(saved);
@@ -4500,6 +4515,8 @@ async function runCommand(
         const attachments = commentAttachments(formatted?.content).length;
         await emitWebhook(p.workspace_id, "comment.created", { pageId: p.id, rowId: b.rowId ? uuid.parse(b.rowId) : null, text: body, ...(attachments ? { attachments } : {}) }, user.name);
         await commentEvent(p.id, b.rowId ? uuid.parse(b.rowId) : null, user.id, { id: null, text: body, attachments });
+        // SLA tracking (#1264): a member's comment is the first response.
+        await slaCommented(p.id, b.rowId ? uuid.parse(b.rowId) : null, user.id);
         if (b.rowId) await queueIssuePush(p.id, uuid.parse(b.rowId));
         // Followers, the owner, the record's people, earlier commenters and
         // whoever "@Name" names – not the whole workspace, and only who may
@@ -4960,6 +4977,23 @@ async function runCommand(
           fieldsNow,
           z.string().min(1).max(100).parse(b.fieldId),
           z.array(z.union([z.string().max(1000), z.number()])).max(100_000).parse(b.keys),
+        );
+        break;
+      }
+      case "rows.import.relations": {
+        // The preview of a relation column matched by another property of
+        // its database (#1268): what the file's values would link.
+        const p = await write();
+        const fieldsNow = (await database(pid())).fields;
+        const fieldId = z.string().min(1).max(100).parse(b.fieldId);
+        await assertFieldsWritable(user, p, fieldsNow, [fieldId]);
+        result = await previewRelationMatch(
+          user,
+          p,
+          fieldsNow,
+          fieldId,
+          z.string().min(1).max(100).parse(b.propertyId),
+          z.array(z.union([z.string().max(10000), z.number(), z.array(z.string().max(1000)).max(500)])).max(100_000).parse(b.values),
         );
         break;
       }

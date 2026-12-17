@@ -763,6 +763,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const { requesterStatus } = await import("@/lib/requester-mail");
       return NextResponse.json(await requesterStatus(user, z.uuid().parse(path[1]), z.uuid().parse(path[3])), { headers: { "Cache-Control": "no-store" } });
     }
+    // The record's SLA (#1264, lib/sla-server.ts).
+    if (path.length === 5 && path[0] === "pages" && path[2] === "rows" && path[4] === "sla") {
+      const { rowSla } = await import("@/lib/sla-server");
+      return NextResponse.json(await rowSla(user, z.uuid().parse(path[1]), z.uuid().parse(path[3])), { headers: { "Cache-Control": "no-store" } });
+    }
     // The record's activity (#1091, lib/row-activity.ts): newest first,
     // ?before=<next of the last page>&limit=1..200.
     if (path.length === 5 && path[0] === "pages" && path[2] === "rows" && path[4] === "activity") {

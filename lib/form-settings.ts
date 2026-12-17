@@ -53,6 +53,11 @@ export const formConfigSchema = z.object({
   questionStyles: z
     .record(z.string(), z.enum(["long", "buttons", "scale"]))
     .default({}),
+  // Long text questions that take formatting and pictures (#1269,
+  // lib/form-rich-text.ts) and where their answer goes: the record's
+  // document or the question's own property. Without an entry a long text
+  // question stays a plain text field (forms saved before keep theirs).
+  richText: z.record(z.string(), z.enum(["document", "property"])).default({}),
   // Customer portal: each request gets a private link with its status and a
   // conversation with the team; these properties are shown there.
   portal: z.boolean().default(false),
@@ -196,6 +201,7 @@ export function publicFormFields(fields: Field[], internal = false) {
         "id",
         "progress",
         "time",
+        "sla",
         ...(internal ? [] : ["person", "relation"]),
       ].includes(f.type),
   );

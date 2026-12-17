@@ -1,4 +1,5 @@
 import { commentEvent } from "./workflows/hooks";
+import { slaCommented } from "./sla-server";
 import { hiddenRowIds } from "./row-access";
 import { commentRecipients, mayHearComment } from "./comment-recipients";
 import { mentionWebhook } from "./webhooks";
@@ -408,6 +409,7 @@ export async function inlineCommentCommand(
       body,
     );
     await commentEvent(page.id, rowId || null, user.id, { id: messageId, text: body, inline: true, attachments: commentAttachments(messageInputValue.content).length });
+    await slaCommented(page.id, rowId || null, user.id);
     return { id: threadId };
   }
   const threadId = z.uuid().parse(input.threadId),
@@ -529,6 +531,7 @@ export async function inlineCommentCommand(
       body,
     );
     await commentEvent(page.id, thread.row_id || null, user.id, { id: messageId, text: body, inline: true, attachments: commentAttachments(messageInputValue.content).length });
+    await slaCommented(page.id, thread.row_id || null, user.id);
   } else {
     const messageId = z.uuid().parse(input.messageId),
       message = await one<StoredMessage>(

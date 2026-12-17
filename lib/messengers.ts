@@ -491,6 +491,7 @@ const kindTitles: Record<NotificationKind, [string, string]> = {
   content_report: ["Meldung", "Report"],
   chat: ["Chat", "Chat"],
   meeting: ["Meeting", "Meeting"],
+  sla: ["SLA", "SLA"],
 };
 const excerpt = (text: string, max = 280) => {
   const flat = text.replace(/\s+/g, " ").trim();

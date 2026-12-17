@@ -29,7 +29,7 @@ import {
 } from "./calendar-event-text";
 import type { Field, Identity, Page, Row, View } from "./types";
 
-const COMPUTED = new Set<Field["type"]>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time"]);
+const COMPUTED = new Set<Field["type"]>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"]);
 const PEOPLE = new Set<Field["type"]>(["person", "created_by", "updated_by"]);
 
 export type EventDecor = {

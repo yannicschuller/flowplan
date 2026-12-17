@@ -71,7 +71,7 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
       .catch((e) => console.warn(`Gallery seed: no ${extra.type} view (${String(e.message).slice(0, 120)})`));
   }
 
-  await seedTasks(api, command, { workspaceId, spaceId, parentId: sandboxId });
+  const { ticketsId } = await seedTasks(api, command, { workspaceId, spaceId, parentId: sandboxId });
 
   await command({ action: "page.publish", pageId: base.documentId, enabled: true });
   const publicDocToken = (await read(base.documentId)).page.public_token as string;
@@ -125,6 +125,7 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
     publicDbToken,
     shareLinkToken,
     formToken,
+    ticketsId,
   };
 }
 
@@ -156,8 +157,24 @@ async function seedTasks(
     const current = (await (await api.get(`/api/pages/${id}`)).json()).database;
     await command({ action: "database.update", pageId: id, version: current.version, fields, views: current.views });
     for (const cells of rows) await command({ action: "row.create", pageId: id, cells });
+    return id;
   };
-  await database(
+  // Contacts (as from LDAP) the tickets link to: the import can find them by
+  // their e-mail address (#1268, the scene "database-import-relation-match").
+  const contactsId = await database(
+    "Contacts",
+    [
+      { id: "title", name: "Name", type: "text" },
+      { id: "mail", name: "E-mail", type: "email" },
+      { id: "login", name: "User name", type: "text" },
+    ],
+    [
+      { title: "Jane Doe", mail: "jane.doe@example.org", login: "jdoe" },
+      { title: "Max Miller", mail: "max.miller@example.org", login: "mmiller" },
+      { title: "Ada Byron", mail: "ada.byron@example.org", login: "abyron" },
+    ],
+  );
+  const ticketsId = await database(
     "Tickets",
     [
       { id: "title", name: "Title", type: "text" },
@@ -165,6 +182,7 @@ async function seedTasks(
       { id: "who", name: "Assignee", type: "person" },
       { id: "due", name: "Due", type: "date" },
       { id: "key", name: "ID", type: "id", prefix: "TIC" },
+      { id: "requester", name: "Requester", type: "relation", relationPage: contactsId },
     ],
     [
       { title: "Sign-in on the tablet does not work", status: "In progress", who: me, due: "2026-10-13" },
@@ -181,6 +199,7 @@ async function seedTasks(
     ],
     [{ title: "Shape Up", who: me }],
   );
+  return { ticketsId };
 }
 
 export function commandFor(api: APIRequestContext, origin: string) {
