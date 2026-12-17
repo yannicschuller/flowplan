@@ -51,14 +51,15 @@ export default function FormulaEditor({
     start: source.length,
     end: source.length,
   });
+  // After the inserted text renders (source changes with every insertion).
   useLayoutSync(() => {
-    const position = pendingSelection.current;
-    if (position === null) return;
+    if (pendingSelection.current === null) return;
+    const position = Math.min(pendingSelection.current, source.length);
     pendingSelection.current = null;
     input.current?.focus();
     input.current?.setSelectionRange(position, position);
     setCursor({ start: position, end: position });
-  });
+  }, [source]);
   const [focused, setFocused] = useState(false),
     [hidden, setHidden] = useState(false),
     [active, setActive] = useState(0);
