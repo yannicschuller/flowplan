@@ -240,6 +240,9 @@ export function SidebarTabBar({
       <div
         ref={row}
         className="sidebar-tab-list"
+        // From four tabs on, every tab shows only its icon (the name in its
+        // tooltip and for screen readers); up to three, names shorten.
+        data-icons-only={tabs.length >= 4 ? "" : undefined}
         role="tablist"
         aria-label={t("Seitenleiste", "Sidebar")}
         // A sideways move here belongs to the tabs (a swipe to the

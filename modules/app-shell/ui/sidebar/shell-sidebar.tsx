@@ -68,7 +68,13 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           <SidebarTabBar
             items={tabItems}
             current={sidebarTab}
-            onChoose={chooseSidebarTab}
+            // The Home tab chosen again opens the home page (no Home row
+            // below the tabs by default).
+            onChoose={(tab) => {
+              if (tab !== sidebarTab || tabItems.find((item) => item.id === tab)?.kind !== "home") return chooseSidebarTab(tab);
+              go("home");
+              setMobile(false);
+            }}
             workspaceId={boot.workspace.id}
             mac={isMacPlatform()}
             onMove={moveTab}
