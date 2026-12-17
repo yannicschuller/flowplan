@@ -219,7 +219,7 @@ test("the AI limit names the reset time in the person's clock", () => {
 // ---- The remembered device clock ----
 
 test("users.device_hours24: migration 211, the remembered clock on automatic before the language", async () => {
-  assert.equal(db.SCHEMA_VERSION, 211);
+  assert.ok(db.SCHEMA_VERSION >= 211, "the clock columns came with 211");
   const columns = (await db.all<{ name: string }>("SELECT * FROM users LIMIT 0")) as unknown as never[];
   void columns;
   const { user } = await account("Dora", "de");

@@ -542,6 +542,8 @@ Comment = TypedDict("Comment", {
     "kind": Literal["external_reply", "external_answer"],  # Since 0.14.3 (#1093), read-only: absent for an internal note; `external_reply` a reply sent to the requester by e-mail, `external_answer` the requester's answer received by e-mail (no `author_id`; `name` is the sender). Both are always `locked`.
     "external": dict[str, Any],  # An `external_answer`: `from` its sender (null once the database's retention cleared it), `original` the whole mail text when quoted history was stripped from `body`
     "importedAuthor": str,  # Since 0.15.1 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as "Name (imported)"; `name` and `author_id` are the member who imported it
+    "internal": bool,  # Since 0.15.1 (#1285): an imported internal note (`internal: true` on `comment.create` or a note of `row.create`/`rows.import`); guests of the workspace never get it
+    "system": bool,  # Since 0.15.1 (#1285): an imported system line of the other tool
 }, total=False)
 
 Member = TypedDict("Member", {
@@ -2936,12 +2938,14 @@ CommandRowCreate = TypedDict("CommandRowCreate", {
     "match": dict[str, Any],  # Since 0.15.1 (#1263): update the record with the same key instead of adding one
     "createdAt": str,  # Since 0.15.1 (#1263): the original creation time (ISO 8601), API tokens with write access only
     "ticketNumber": Union[str, int],  # Since 0.15.1 (#1263): keep this ticket number (17 or PRJ-17) when no record has it
+    "notes": list[dict[str, Any]],  # Since 0.15.1 (#1285): the record's comment history, added as imported comments of the token's person after the record was created or updated – API tokens with write access only (403). Nobody is notified, no webhook, workflow or issue sync hears of them, nothing is mailed.
 }, total=False)
 
 CommandRowCreateResult = TypedDict("CommandRowCreateResult", {
     "id": Required[str],
     "status": Literal["created", "updated", "unchanged"],  # With `match`
     "number": int,  # The kept `ticketNumber`
+    "notes": dict[str, Any],  # Since 0.15.1 (#1285): what became of the notes
 }, total=False)
 
 # Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Clearing a property with `required: true` that has a value is refused (400). The answer holds the record's new `rowVersion`.
@@ -3080,6 +3084,7 @@ CommandRowsImport = TypedDict("CommandRowsImport", {
     "ticketFloor": int,  # #1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`).
     "keepTicketNumbers": bool,  # Since 0.15.1 (#1263), instead of `ticketFloor` (400 with both), also with `match`: each added record keeps the number in its ticket number property's cell (17, 0042 or PRJ-17; the number counts under the database's prefix). A number a record already has (or an earlier row of the call) and an unreadable value add nothing for that row – `ticketTaken` and `ticketInvalid` in `results`; an empty cell gets the next number. The counter moves past the highest kept number. Updated records keep their numbers. 400 when the database has no ticket number.
     "createdAt": list[Optional[str]],  # Since 0.15.1 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`).
+    "notes": list[Optional[list[dict[str, Any]]]],  # Since 0.15.1 (#1285): each record's notes by index (`null`: none), at most 500 per record and 10,000 per call (413) – added as imported comments to the record the row created or updated (also an unchanged one; none for a skipped row). API tokens with write access only (403). A note whose `externalId` the record already has is skipped and not changed, so a re-run adds only new notes.
     "report": bool,  # Since 0.15.1 (#1263): answer `results`, what became of each row
 }, total=False)
 
@@ -3090,6 +3095,7 @@ CommandRowsImportResult = TypedDict("CommandRowsImportResult", {
     "relations": dict[str, dict[str, Any]],  # With `relationMatch`: per relation property, how many of its values linked a record (`matched`), found none (`missing`) or several (`ambiguous`), with the first 20 of those values
     "updated": int,
     "unchanged": int,
+    "notes": dict[str, Any],  # With `notes`: all records together
     "skipped": dict[str, Any],
     "results": list[dict[str, Any]],  # With `report: true`, by the rows' index. Keep such calls to a few hundred rows so the answer stays below 64 KB, which an `Idempotency-Key` replays.
 }, total=False)
@@ -3137,11 +3143,15 @@ CommandCommentCreate = TypedDict("CommandCommentCreate", {
     "kind": Literal["internal", "external_reply"],  # `external_reply`: send to the record's requester by e-mail (#1093)
     "createdAt": str,  # Since 0.15.1 (#1263): the comment's original time (ISO 8601), API tokens with write access only
     "authorName": str,  # Since 0.15.1 (#1263): the original author's name, shown as "Name (imported)"
+    "internal": bool,  # Since 0.15.1 (#1285): an imported internal note – marked "Internal", never shown to the workspace's guests; API tokens with write access only
+    "system": bool,  # Since 0.15.1 (#1285): an imported system line, shown muted like the record's activity; API tokens with write access only
+    "externalId": Union[str, int],  # Since 0.15.1 (#1285): the comment's id in the other tool; when the page or record already has it, nothing is added and the answer is that comment's `id` with `skipped: true`
 }, total=False)
 
 CommandCommentCreateResult = TypedDict("CommandCommentCreateResult", {
     "id": Required[str],
     "kind": Literal["external_reply"],
+    "skipped": Literal[True],  # Since 0.15.1 (#1285): `externalId` was imported before
 }, total=False)
 
 # Resolve or reopen a comment
