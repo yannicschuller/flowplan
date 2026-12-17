@@ -4,65 +4,26 @@ keywords: mind map, flowchart, uml, bpmn, mermaid, plantuml, excalidraw, draw.io
 
 # Diagrams, mind maps and prototypes
 
-On the whiteboard: mind maps with collapsible branches, shape libraries for flowcharts and networks, Mermaid, PlantUML, Excalidraw and draw.io, wireframes and roadmaps.
+On the whiteboard: mind maps with Tab, shape libraries for flowcharts and networks, Mermaid, PlantUML, Excalidraw and draw.io, wireframes and roadmaps.
 
-## Mind maps {since=0.15.1}
+## Mind maps
 
-A mind map is a tree of topics: the **central topic** in the middle, the main branches around it and their subtopics. Flowplan puts every topic in its place and draws the lines – you just write. A board can hold several mind maps.
+Select a sticky note, shape or text and press <kbd>Tab</kbd>: a connected branch appears on the right, ready to be labelled. <kbd>Tab</kbd> on the new branch branches further, ++⌥ Enter++ adds a sibling. The mind map arranges itself: branches sit to the right of their parent, evenly spaced and centred. **Arrange mind map** in an element's bar rearranges the whole tree. Typing on a selected sticky note starts writing right away.
 
-### Create a mind map
+### Mind maps with levels {since=0.15.1}
 
-- **New page** → **Mind map** creates a whiteboard that starts with a mind map.
-- On an existing board, **Mind map** under **+** inserts a new mind map in the middle of the view.
-
-The mind map starts with the central topic, selected and ready for typing: just start typing, your text replaces “Central topic”. A short hint (“Tab: subtopic · Enter: another topic”) accompanies the first topics.
-
-### With the keyboard
-
-With a topic selected:
+**Mind map** under **+** starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, **Shortcuts** at the bottom right every key.
 
 | Key | Effect |
 | --- | --- |
-| <kbd>Tab</kbd> | New subtopic, ready to be labelled. A collapsed branch expands |
-| <kbd>Enter</kbd> | New topic right below (a sibling). On the central topic a new main branch |
-| <kbd>⇧</kbd> <kbd>Tab</kbd> or <kbd>⌥</kbd> + arrow towards the centre | One level up: the topic becomes a sibling of its former parent, right below it |
-| <kbd>⌥</kbd> + arrow outwards | One level down: the topic becomes the last subtopic of the sibling before it |
-| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>⌥</kbd> <kbd>↓</kbd> | Swap with the sibling before or after |
+| <kbd>Tab</kbd> / <kbd>Enter</kbd> | Subtopic / sibling below |
+| <kbd>⇧</kbd> <kbd>Tab</kbd> | One level up |
+| <kbd>⌥</kbd> + arrow keys | Change the level or the order |
 | <kbd>Space</kbd> | Collapse or expand |
-| Arrow keys | Go to the neighbouring topic, as the mind map is shown on screen |
-| A letter or character | Edit and replace the text |
-| <kbd>F2</kbd> or double-click | Edit and keep the text |
-| <kbd>Del</kbd> or <kbd>⌫</kbd> | Delete the whole branch |
+| <kbd>F2</kbd> | Edit the text; typing replaces it |
+| <kbd>Del</kbd> | Delete the whole branch, with **Undo** |
 
-On branches on the right, “outwards” is <kbd>→</kbd>; on branches on the left, <kbd>←</kbd>. A branch always changes its level as a whole.
-
-While typing, <kbd>Enter</kbd> keeps the text, <kbd>⇧</kbd> <kbd>Enter</kbd> starts a new line, <kbd>Tab</kbd> keeps the text and adds a subtopic, and <kbd>Esc</kbd> discards it. A new topic left empty disappears again, and the selection goes back to where you started.
-
-Everything works without a keyboard too: with the mind map's bar (subtopic, topic below, levels shown, undo, redo, centre) and the context menu.
-
-### Collapse and expand
-
-Every topic with subtopics has a small button on the side of its branches to collapse and expand it. Collapsed, it shows how many topics are hidden below. **Show: 1 level / 2 levels / All** expands the whole mind map to that depth at once. When the selected topic gets hidden, the selection moves to the nearest visible topic above it.
-
-People who may edit the board collapse for everyone; people who only view it collapse on their own screen. A search result, a link to an element or a comment in a collapsed branch expands it for you.
-
-### Context menu and shortcuts
-
-Right-clicking a topic selects it and opens a menu: edit, add a subtopic or a topic below, one level up or down, move up or down, collapse and expand, **Delete only this topic** and delete the branch. Every entry shows its shortcut; what is not possible is greyed out. On the empty canvas the menu offers the levels shown, centre, undo, redo and the shortcuts. It also opens with the menu key, <kbd>⇧</kbd> <kbd>F10</kbd> or a long press.
-
-**Shortcuts** at the bottom right (or <kbd>⌘</kbd> <kbd>/</kbd>) shows every key in a column beside the mind map, without covering it – you can keep working.
-
-### Delete and undo
-
-<kbd>Del</kbd> deletes a topic with all its subtopics, without asking; a notice “Branch deleted (N topics)” offers **Undo**. **Delete only this topic** in the context menu removes just the topic, its subtopics move up into its place. Deleting the central topic deletes the whole mind map. Locked topics cannot be edited, moved or deleted, not even as part of a branch.
-
-++⌘ Z++ takes back one whole step at a time: a new topic with its first text, a moved or deleted branch, a “Show N levels”. Undo only affects your own changes.
-
-### Branches on loose shapes
-
-The branches you know keep working: select a sticky note, shape or text and press <kbd>Tab</kbd>: a connected branch appears on the right, ready to be labelled. <kbd>Tab</kbd> on the new branch branches further, ++⌥ Enter++ adds a sibling. The mind map arranges itself: branches sit to the right of their parent, evenly spaced and centred. **Arrange mind map** in an element's bar rearranges the whole tree. Typing on a selected sticky note starts writing right away.
-
-Such branches are ordinary shapes with connectors: you can move and style them freely, but they have no collapsing and no levels. The same goes for mind maps from the whiteboard template, from “Create with AI” and from Mermaid or PlantUML. Existing mind maps stay as they are.
+People who only view the board collapse on their own screen. Branches on loose shapes (above), from templates and from Mermaid stay ordinary shapes without levels.
 
 ## Diagrams: shape libraries
 

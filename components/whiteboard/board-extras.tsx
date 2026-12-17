@@ -369,9 +369,9 @@ export function useBoardExtras(api: BoardApi) {
   const allItems = api.folding.all;
   const matches = useMemo(() => {
     if (!searchOpen) return [];
+    if (!allItems.some(isMindTopic)) return searchBoard(allItems, query, ctx);
     const shown = new Set(allItems.map((i) => i.id));
-    const folded = allItems.some(isMindTopic) ? boardItemsNow(api.itemsMap).filter((i) => isMindTopic(i) && !shown.has(i.id)) : [];
-    return searchBoard(folded.length ? [...allItems, ...folded] : allItems, query, ctx);
+    return searchBoard([...allItems, ...boardItemsNow(api.itemsMap).filter((i) => isMindTopic(i) && !shown.has(i.id))], query, ctx);
   }, [searchOpen, allItems, query, ctx, api.itemsMap]);
   const current = matches.length ? matches[Math.min(hit, matches.length - 1)] : undefined;
   const lastFlown = useRef("");

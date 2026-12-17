@@ -89,7 +89,7 @@ A page of figures and charts that several people look at together is a [dashboar
 ::: steps
 
 1. Click **+** next to a space in the sidebar or choose **New page** on the home screen.
-2. Enter a name at the top and choose the kind below it: **Document**, **Database**, **Whiteboard**, **Mind map**, **Journal**, **Dashboard**, **Notebook**, **Workflow** or **From a template** (the arrow keys work too). A line below describes the chosen kind, a database or notebook shows its options right there, and **Space** sets where the page is created. A **Mind map** is a whiteboard that starts with a [mind map](/whiteboard-diagrams#mind-maps). {since=0.15.1}
+2. Enter a name at the top and choose the kind below it: **Document**, **Database**, **Whiteboard**, **Journal**, **Dashboard**, **Notebook**, **Workflow** or **From a template** (the arrow keys work too). A line below describes the chosen kind, a database or notebook shows its options right there, and **Space** sets where the page is created.
 3. **Create page** (on phones the buttons stay above the on-screen keyboard) and start writing. Everything is saved automatically, even without a connection.
 
 :::

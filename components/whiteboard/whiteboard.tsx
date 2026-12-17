@@ -242,7 +242,6 @@ import { ownColorProps, ownColorSet, ownColorsFor, withOwnColors, type OwnColorP
 import { FoldButton, useFrameFolding } from "./frame-collapse";
 // Mind maps (docs/specs/mind-maps.md): view, keyboard, controls (mindmap.tsx).
 import { dropMindLines, storableProps, useMindMap, useMindView } from "./mindmap";
-import { takeMindMapOnOpen } from "./pending-mindmap";
 import { isMindLine, isMindTopic, mindRemapCopies } from "@/lib/whiteboard-mindmap";
 import { BoardColorPicker } from "./board-color-picker";
 import { focusMenu, useMenuKeys } from "../menu-keys";
@@ -3403,13 +3402,6 @@ export default function Whiteboard({
     docked: framesOpen || !!diagramDock(diagram?.kind) || (facilitation.estimating && !pokerHidden),
     phone: layout.dock,
   });
-  // "Neue Seite → Mindmap" (pending-mindmap.ts): the map starts once the
-  // board is open, as from "+ → Mindmap".
-  useEffect(() => {
-    // Once per page: taken here, so no second run makes another map.
-    if (editable && takeMindMapOnOpen(pageId)) requestAnimationFrame(() => mind.insert());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, editable]);
   // One right-docked panel at a time (#722): the one opened last stays,
   // the others close. Planning poker runs for everyone and cannot be closed
   // here, so it steps aside and comes back once no other panel is open.
@@ -4695,7 +4687,7 @@ export default function Whiteboard({
       // or a stretch of typing. An insert, a drag, a lock or a duplicate
       // made right after another is still undone alone.
       onPointerDownCapture={(e) => mind.keepsStep(e) || undo.stopCapturing()}
-      onContextMenu={(e) => mind.onContextMenu(e, toWorld)}
+      onContextMenu={(e) => mind.onContextMenu(e)}
       onKeyDownCapture={(e) => {
         const target = e.target as HTMLElement;
         if (!e.repeat && !target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) undo.stopCapturing();

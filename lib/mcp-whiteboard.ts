@@ -555,12 +555,12 @@ async function removeWhiteboardItems(user: Identity, args: { pageId: string; ids
   const removed: string[] = [];
   await changeBoard(user, page, (map, current) => {
     const known = new Map(current.map((i) => [i.id, i]));
-    for (const id of args.ids) if (!known.has(id)) throw missing(id);
     // A topic of a mind map goes with its branch, as on the board.
     const gone = withBranches(args.ids, current);
     for (const id of gone) {
       const item = known.get(id);
-      if (item?.locked) throw new HttpError(409, `Element ${id.slice(0, 100)} ist gesperrt.`);
+      if (!item) throw missing(id);
+      if (item.locked) throw new HttpError(409, `Element ${id.slice(0, 100)} ist gesperrt.`);
     }
     for (const id of gone) {
       map.delete(id);

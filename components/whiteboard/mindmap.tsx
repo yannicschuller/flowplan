@@ -104,7 +104,6 @@ export function storableProps(props: Partial<WhiteboardItem>, stored: readonly W
 }
 const plural = (t: T, n: number) => (n === 1 ? t("1 Thema", "1 topic") : t(`${n} Themen`, `${n} topics`));
 const topicName = (t: T, item: WhiteboardItem | undefined) => (item?.text || "").replace(/\s+/g, " ").trim().slice(0, 60) || t("ohne Text", "untitled");
-const isSlash = (e: React.KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "/" || e.code === "Slash");
 
 // ---- The view ----
 
@@ -162,7 +161,7 @@ type Session = {
   stackLen: number;
   selectAll?: boolean;
 };
-type Menu = { anchor: DOMRect; topic?: string; root?: string };
+type Menu = { anchor: DOMRect; topic: string };
 
 export type MindMapApi = {
   mv: MindView;
@@ -291,8 +290,9 @@ export function useMindMap(api: MindMapApi) {
     if (dx || dy) api.setView((v) => ({ ...v, x: v.x + dx / v.zoom, y: v.y + dy / v.zoom }));
   });
 
-  // ---- Opening a board whose maps are all out of view (a phone, a new
-  // window size): the view moves to the nearest map, once per board. ----
+  // ---- Opening a board with a map and nothing at all in view (a phone, a
+  // new window size): the view moves to the nearest map, once per board. A
+  // saved view that shows anything stays as it is. ----
   const framed = useRef(false);
   useEffect(() => {
     if (framed.current || !hasTopics) return;
@@ -303,8 +303,9 @@ export function useMindMap(api: MindMapApi) {
       if (!el?.clientWidth) return;
       framed.current = true;
       const topics = items.filter(isMindTopic);
-      const seen = topics.some(
+      const seen = items.some(
         (i) =>
+          i.type !== "connector" &&
           (i.x + i.w - view.x) * view.zoom > 0 &&
           (i.x - view.x) * view.zoom < el.clientWidth &&
           (i.y + i.h - view.y) * view.zoom > 0 &&
@@ -594,25 +595,9 @@ export function useMindMap(api: MindMapApi) {
       if (e.key === "Enter" || e.key === "Tab" || e.key === "Escape") return editorKey(e, opening);
       return false;
     }
-    if (!topic) {
-      // The board's background menu by keyboard (a map on the board).
-      if ((e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) && hasTopics && !selection.size) {
-        e.preventDefault();
-        menuByKey.current = Date.now();
-        const el = api.container.current?.getBoundingClientRect();
-        if (el) openMenu({ anchor: new DOMRect(el.left + el.width / 2, el.top + el.height / 2, 0, 0), root: nearestRoot() });
-        return true;
-      }
-      return false;
-    }
+    if (!topic) return false;
     const id = topic;
     const item = byId.get(id)!;
-    // Ctrl+/ with a topic selected: this help, not the app's overview.
-    if (isSlash(e) && helpAvailable) {
-      e.preventDefault();
-      toggleHelp();
-      return true;
-    }
     if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
       e.preventDefault();
       menuByKey.current = Date.now();
@@ -712,11 +697,6 @@ export function useMindMap(api: MindMapApi) {
       } else act.child(id);
       return true;
     }
-    if (isSlash(e) && helpAvailable) {
-      e.preventDefault();
-      toggleHelp();
-      return true;
-    }
     return false;
   }
   const onEditorKey = (e: React.KeyboardEvent, item: WhiteboardItem) => (isMindTopic(item) ? editorKey(e, item.id) : false);
@@ -734,19 +714,7 @@ export function useMindMap(api: MindMapApi) {
       y = (box?.top ?? 0) + (item.y + item.h - view.y) * view.zoom;
     return new DOMRect(x, y + 4, 0, 0);
   };
-  // The map nearest to a point on the board (by default the view's middle).
-  const nearestRoot = (p?: Point) => {
-    const at = p ?? ref.current.center();
-    let best: string | undefined,
-      dist = Infinity;
-    for (const item of ref.current.items)
-      if (isMindRoot(item)) {
-        const d = Math.hypot(item.x + item.w / 2 - at.x, item.y + item.h / 2 - at.y);
-        if (d < dist) [best, dist] = [item.id, d];
-      }
-    return best;
-  };
-  function onContextMenu(e: React.MouseEvent, toWorld: (x: number, y: number) => Point) {
+  function onContextMenu(e: React.MouseEvent) {
     const target = e.target as Element;
     // Typing: the browser's own menu (paste, spelling).
     if (target.closest?.("textarea, input, [contenteditable=true]")) return;
@@ -757,17 +725,17 @@ export function useMindMap(api: MindMapApi) {
     if (!target.closest?.(".wb-canvas")) return;
     const id = target.closest?.("[data-item]")?.getAttribute("data-item");
     const item = id ? byId.get(id) : undefined;
-    // Other elements keep the browser's menu, as before.
-    if (item && !isMindTopic(item)) return;
-    if (!item && !hasTopics) return;
-    e.preventDefault();
     // The menu key without a pointer: at the selected topic.
-    if (!item && e.button !== 2 && topic) return openMenu({ anchor: topicRect(byId.get(topic)!), topic });
-    if (item) {
-      ref.current.setSelection(new Set([item.id]));
-      return openMenu({ anchor: new DOMRect(e.clientX, e.clientY, 0, 0), topic: item.id });
+    if (!item && e.button !== 2 && topic) {
+      e.preventDefault();
+      return openMenu({ anchor: topicRect(byId.get(topic)!), topic });
     }
-    openMenu({ anchor: new DOMRect(e.clientX, e.clientY, 0, 0), root: nearestRoot(toWorld(e.clientX, e.clientY)) });
+    // Everything else (other elements, the empty canvas) keeps the
+    // browser's menu, as before.
+    if (!item || !isMindTopic(item)) return;
+    e.preventDefault();
+    ref.current.setSelection(new Set([item.id]));
+    openMenu({ anchor: new DOMRect(e.clientX, e.clientY, 0, 0), topic: item.id });
   }
   const keysOf = (id: string) => {
     const tree = treeOf(id);
@@ -776,81 +744,57 @@ export function useMindMap(api: MindMapApi) {
     return { out: outwardOf(id), up: down ? "ArrowLeft" : "ArrowUp", down: down ? "ArrowRight" : "ArrowDown" };
   };
   const menuItems = (m: Menu): BlockMenuItem[] => {
-    const { undo } = ref.current;
     const all = stored;
-    if (m.topic) {
-      const id = m.topic;
-      const item = all.find((i) => i.id === id);
-      if (!item) return [];
-      const root = isMindRoot(item);
-      const off = !editable || !!item.locked;
-      const keys = keysOf(id);
-      const kids = treeOf(id)?.children.get(id)?.length ?? 0;
-      const folded = mindFolded(item, mv.own);
-      return [
-        { icon: <PencilSimple size={16} />, label: t("Text bearbeiten", "Edit text"), shortcut: "F2", disabled: off, run: () => act.edit(id) },
-        "separator",
-        { icon: <Plus size={16} />, label: t("Unterthema hinzufügen", "Add subtopic"), shortcut: "Tab", disabled: off, run: () => act.child(id) },
-        {
-          icon: <Plus size={16} />,
-          label: root ? t("Hauptast hinzufügen", "Add main branch") : t("Thema darunter hinzufügen", "Add topic below"),
-          shortcut: "Enter",
-          disabled: !editable,
-          run: () => act.sibling(id),
-        },
-        "separator",
-        { icon: <TextOutdent size={16} />, label: t("Eine Ebene höher", "Promote one level"), shortcut: "Shift+Tab", disabled: !editable || !mindPromote(all, id), run: () => act.promote(id) },
-        { icon: <TextIndent size={16} />, label: t("Eine Ebene tiefer", "Demote one level"), shortcut: `Alt+${keys.out}`, disabled: !editable || !mindDemote(all, id), run: () => act.demote(id) },
-        { icon: <CaretUp size={16} />, label: t("Thema nach oben", "Move topic up"), shortcut: `Alt+${keys.up}`, disabled: !editable || !mindMove(all, id, -1), run: () => act.move(id, -1) },
-        { icon: <CaretDown size={16} />, label: t("Thema nach unten", "Move topic down"), shortcut: `Alt+${keys.down}`, disabled: !editable || !mindMove(all, id, 1), run: () => act.move(id, 1) },
-        "separator",
-        {
-          icon: folded ? <Plus size={16} /> : <CaretUp size={16} />,
-          label: folded ? t("Ast ausklappen", "Expand branch") : t("Ast einklappen", "Collapse branch"),
-          shortcut: "Space",
-          disabled: !kids,
-          run: () => act.fold(id),
-        },
-        "separator",
-        { icon: <Trash size={16} />, label: t("Nur dieses Thema löschen", "Delete only this topic"), danger: true, disabled: !editable || !mindRemoveOnly(all, id), run: () => act.removeOnly(id) },
-        {
-          icon: <Trash size={16} />,
-          label: root ? t("Mindmap löschen", "Delete mind map") : t("Ast löschen", "Delete branch"),
-          shortcut: "Delete",
-          danger: true,
-          disabled: !editable || !mindRemoveBranch(all, id),
-          run: () => act.remove(id),
-        },
-      ];
-    }
-    const root = m.root;
+    const id = m.topic;
+    const item = all.find((i) => i.id === id);
+    if (!item) return [];
+    const root = isMindRoot(item);
+    const off = !editable || !!item.locked;
+    const keys = keysOf(id);
+    const kids = treeOf(id)?.children.get(id)?.length ?? 0;
+    const folded = mindFolded(item, mv.own);
     return [
-      { icon: null, label: t("Zeigen: 1 Ebene", "Show: 1 level"), disabled: !root, run: () => root && act.levels(root, 1) },
-      { icon: null, label: t("Zeigen: 2 Ebenen", "Show: 2 levels"), disabled: !root, run: () => root && act.levels(root, 2) },
-      { icon: null, label: t("Zeigen: Alles", "Show: All"), disabled: !root, run: () => root && act.levels(root, 99) },
+      { icon: <PencilSimple size={16} />, label: t("Text bearbeiten", "Edit text"), shortcut: "F2", disabled: off, run: () => act.edit(id) },
       "separator",
-      { icon: <CornersIn size={16} />, label: t("Mindmap zentrieren", "Center the mind map"), disabled: !root, run: () => root && act.center(root) },
-      ...(editable
-        ? ([
-            "separator",
-            { icon: <ArrowCounterClockwise size={16} />, label: t("Rückgängig", "Undo"), shortcut: "Mod+Z", disabled: !undo.undoStack.length, run: act.undo },
-            { icon: <ArrowClockwise size={16} />, label: t("Wiederholen", "Redo"), shortcut: hints.mac ? "Mod+Shift+Z" : "Mod+Y", disabled: !undo.redoStack.length, run: act.redo },
-          ] as BlockMenuItem[])
-        : []),
-      ...(helpAvailable
-        ? ([
-            "separator",
-            { icon: <Keyboard size={16} />, label: helpOpen ? t("Tastenkürzel ausblenden", "Hide shortcuts") : t("Tastenkürzel zeigen", "Show shortcuts"), run: () => toggleHelp() },
-          ] as BlockMenuItem[])
-        : []),
-    ];
+      { icon: <Plus size={16} />, label: t("Unterthema hinzufügen", "Add subtopic"), shortcut: "Tab", disabled: off, run: () => act.child(id) },
+      {
+        icon: <Plus size={16} />,
+        label: root ? t("Hauptast hinzufügen", "Add main branch") : t("Thema darunter hinzufügen", "Add topic below"),
+        shortcut: "Enter",
+        disabled: !editable,
+        run: () => act.sibling(id),
+      },
+      "separator",
+      { icon: <TextOutdent size={16} />, label: t("Eine Ebene höher", "Promote one level"), shortcut: "Shift+Tab", disabled: !editable || !mindPromote(all, id), run: () => act.promote(id) },
+      { icon: <TextIndent size={16} />, label: t("Eine Ebene tiefer", "Demote one level"), shortcut: `Alt+${keys.out}`, disabled: !editable || !mindDemote(all, id), run: () => act.demote(id) },
+      { icon: <CaretUp size={16} />, label: t("Thema nach oben", "Move topic up"), shortcut: `Alt+${keys.up}`, disabled: !editable || !mindMove(all, id, -1), run: () => act.move(id, -1) },
+      { icon: <CaretDown size={16} />, label: t("Thema nach unten", "Move topic down"), shortcut: `Alt+${keys.down}`, disabled: !editable || !mindMove(all, id, 1), run: () => act.move(id, 1) },
+      "separator",
+      {
+        icon: folded ? <Plus size={16} /> : <CaretUp size={16} />,
+        label: folded ? t("Ast ausklappen", "Expand branch") : t("Ast einklappen", "Collapse branch"),
+        shortcut: "Space",
+        disabled: !kids,
+        run: () => act.fold(id),
+      },
+      "separator",
+      { icon: <Trash size={16} />, label: t("Nur dieses Thema löschen", "Delete only this topic"), danger: true, disabled: !editable || !mindRemoveOnly(all, id), run: () => act.removeOnly(id) },
+      {
+        icon: <Trash size={16} />,
+        label: root ? t("Mindmap löschen", "Delete mind map") : t("Ast löschen", "Delete branch"),
+        shortcut: "Delete",
+        danger: true,
+        disabled: !editable || !mindRemoveBranch(all, id),
+        run: () => act.remove(id),
+      },
+      ];
   };
 
   // Worked out once per change of the map, not on every pan or zoom.
   const menuList = useMemo(
     () => (menu ? menuItems(menu) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [menu, stored, mv.own, editable, helpOpen, helpAvailable, ref.current.undo.undoStack.length, ref.current.undo.redoStack.length],
+    [menu, stored, mv.own, editable],
   );
 
   // ---- Controls on the topics (spec §4.4, §4.6) ----
@@ -1124,7 +1068,6 @@ export function useMindMap(api: MindMapApi) {
     [k("Escape"), t("Eingabe verwerfen", "Discard the typing")],
     [k("Mod+Z"), t("Rückgängig", "Undo")],
     [t("Rechtsklick", "Right click"), t("Menü mit allen Aktionen", "Menu with every action"), false],
-    [k("Mod+/"), t("Diese Hilfe ein- oder ausblenden (Thema ausgewählt)", "Show or hide this help (topic selected)")],
   ];
   const chrome = (
     <>
@@ -1194,8 +1137,8 @@ export function useMindMap(api: MindMapApi) {
         <div className="wb-mind-menu" onKeyDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
           <BlockMenu
             anchor={menu.anchor}
-            label={menu.topic ? t("Thema", "Topic") : t("Mindmap", "Mind map")}
-            views={{ main: { title: menu.topic ? t("Thema", "Topic") : t("Mindmap", "Mind map"), items: menuList } }}
+            label={t("Thema", "Topic")}
+            views={{ main: { title: t("Thema", "Topic"), items: menuList } }}
             onClose={(reason) => {
               setMenu(null);
               if (reason !== "away") requestAnimationFrame(() => ref.current.container.current?.focus({ preventScroll: true }));

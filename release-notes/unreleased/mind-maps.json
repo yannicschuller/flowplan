@@ -1,5 +1,5 @@
 {
   "section": "features",
-  "de": "Mindmaps: „Neue Seite“ → „Mindmap“ oder „+“ → „Mindmap“ auf dem Whiteboard. Tab legt ein Unterthema an, Enter ein Thema darunter, Flowplan ordnet alles selbst an. Äste klappen ein und aus, ein Kontextmenü zeigt die Tastenkürzel, ⌘ / blendet alle Tasten ein. Tab-Zweige an Formen bleiben.",
-  "en": "Mind maps: “New page” → “Mind map” or “+” → “Mind map” on a whiteboard. Tab adds a subtopic, Enter a topic below, Flowplan arranges everything itself. Branches collapse and expand, a context menu shows the shortcuts, ⌘ / shows all keys. Tab branches on shapes keep working."
+  "de": "Mindmaps: „+“ → „Mindmap“ auf dem Whiteboard. Tab legt ein Unterthema an, Enter ein Thema darunter, Flowplan ordnet alles selbst an. Äste klappen ein und aus, ein Rechtsklick auf ein Thema zeigt alle Aktionen mit ihren Tastenkürzeln, „Tastenkürzel“ unten rechts blendet alle Tasten ein. Tab-Zweige an Formen bleiben.",
+  "en": "Mind maps: “+” → “Mind map” on a whiteboard. Tab adds a subtopic, Enter a topic below, Flowplan arranges everything itself. Branches collapse and expand, a right-click on a topic shows every action with its shortcut, “Shortcuts” at the bottom right shows all keys. Tab branches on shapes keep working."
 }

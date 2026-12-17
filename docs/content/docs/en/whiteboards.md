@@ -37,7 +37,7 @@ An infinite canvas for brainstorming, processes and workshops: sticky notes, sha
 - **Options:** a small corner triangle marks tools with options. A tap opens them; a second tap on the tool, or on touch screens the first touch on the board, closes them. {since=0.9.8}
 - **+** (**Insert and more**) opens a panel with a search – typing filters, <kbd>Enter</kbd> takes the first match:
   - **Insert:** image, images and icons, emoji, stamp, link page (a card linking to a Flowplan page), embed (video, web page or PDF, see [below](#embed-videos-web-pages-and-pdfs)), timeline and import (Excalidraw, draw.io, Mermaid, PlantUML)
-  - **Mind map:** a new [mind map](/whiteboard-diagrams#mind-maps) in the middle of the view {since=0.15.1}
+  - **Mind map:** a new [mind map](/whiteboard-diagrams#mind-maps-with-levels) in the middle of the view {since=0.15.1}
   - **Templates & library:** [templates](/whiteboard-collaboration#templates), shape library and racks (see [Racks and cabling](/whiteboard-racks))
   - **AI**, when it is on for you
 - **Facilitation** at the top right: voting, timer, private mode, estimation, bring everyone here and follow me (see [Work together](/whiteboard-collaboration#work-together)). A dot on the button shows that something is running.

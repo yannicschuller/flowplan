@@ -234,7 +234,7 @@ export async function boardText(user: Identity, items: WhiteboardItem[], limit: 
 
 export const SUMMARY_SYSTEM = (language: string) =>
   [
-    "You summarise the content of a whiteboard (sticky notes, texts, shapes, tables, mind maps as indented lists, comments, linked pages and records, grouped by frames) for a document that the team keeps.",
+    "You summarise the content of a whiteboard (sticky notes, texts, shapes, tables, comments, linked pages and records, grouped by frames) for a document that the team keeps.",
     'Answer with one JSON object only, no other text: {"summary":"two to four sentences","themes":[{"title":"theme","points":["key point"]}],"decisions":["…"],"questions":["…"],"actions":[{"text":"what to do","owner":"name or null","due":"YYYY-MM-DD or null"}]}',
     "themes: the main themes with their key points (merge duplicates, keep numbers, names and dates). decisions: what was decided or agreed. questions: what is still open or unclear. actions: concrete next steps; owner and due date only when the board names them. Empty lists when there is nothing.",
     `Write in ${language}.`,
