@@ -1,26 +1,20 @@
 ---
-keywords: language, translation, German, English, French, Chinese, Russian, Polish, Portuguese, Spanish, Español, Hindi, हिन्दी, India, Traditional Chinese, 繁體中文, zh-Hant, Taiwan, Hong Kong, help translate, translate.flowplan.org, community, time format, 24-hour clock, 12-hour clock, AM/PM
+keywords: language, translation, Japanese, 日本語, English, English (US), help translate, translate.flowplan.org, community, time format, 24-hour clock, 12-hour clock, AM/PM
 new: help-translate 2026-11-17
 ---
 
 # Languages and translations
 
-Flowplan is available in {{facts.languages|word}} languages: **German, English, Spanish** (Español), **French, Hindi** (हिन्दी), **Polish** (Polski), **European Portuguese** (Português), **Simplified Chinese** (简体中文), **Russian** (Русский) **and Traditional Chinese** (繁體中文, [translation in progress](#traditional-chinese)). English also comes as **English (US)**: the same texts, but dates with the month first and weeks starting on Sunday. Further languages can be added without changing the app's code – with any translation tool that understands JSON files.
+Flowplan is available in {{facts.languages|word}} languages: **Japanese** (日本語) **and English**. English also comes as **English (US)**: the same texts, but dates with the month first and weeks starting on Sunday. Japanese is the default.
 
 > [!TIP]
 > Help bring Flowplan to your language: at [translate.flowplan.org](https://translate.flowplan.org) you translate right in the browser, signed in with GitHub – [here’s how](#help-translate).
 
 ## Choosing a language
 
-Flowplan follows your browser's language; languages Flowplan does not know show English. Under **Settings → Appearance & language → Language** you pick a language (with its flag) from the list – it then applies on all devices, also to e-mails and push notifications; **Automatic (follows the browser)** undoes the choice and picks English (US) for browsers set to US English (`en-US`), English for other English browsers. On the sign-in page the small button in the footer (e.g. **🇬🇧 EN**) opens a menu with all languages.
+Flowplan follows your browser's language; browsers set to any other language get Japanese. Under **Settings → Appearance & language → Language** you pick 日本語 🇯🇵, English 🇬🇧 or English (US) 🇺🇸 from the list – it then applies on all devices, also to e-mails and push notifications; **Automatic (follows the browser)** undoes the choice and picks English (US) for browsers set to US English (`en-US`), English for other English browsers and Japanese for all others. On the sign-in page the small button in the footer (e.g. **🇯🇵 JA**) opens a menu with these languages. {since=0.15.0}
 
-Chinese browsers set to Taiwan, Hong Kong or Macau (`zh-TW`, `zh-HK`, `zh-MO`) or to Traditional script (`zh-Hant`) get Simplified Chinese while the [Traditional Chinese translation](#traditional-chinese) is in progress – until then you pick Traditional Chinese (with dates and numbers in `zh-Hant-TW`) yourself in the language menu. Once it is done, these browsers get it automatically. Other Chinese browsers (`zh`, `zh-CN`, `zh-SG`, `zh-Hans`) get Simplified Chinese. {since=0.14.2}
-
-Spanish (Español) is a neutral Spanish for Spain and Latin America, using “tú”. Every Spanish browser gets it, whatever its region (`es`, `es-ES`, `es-MX`, `es-419` …). {since=0.15.0}
-
-Hindi (हिन्दी) is standard Hindi in Devanagari script, using the polite “आप”. Every Hindi browser gets it (`hi`, `hi-IN`); browsers set to Indian English (`en-IN`) stay with English. {since=0.15.0}
-
-Dates, times and numbers follow the language (French: `fr-FR`, e.g. “15 oct. 2026” and “2 400,5”; Chinese: `zh-CN`, e.g. “2026年10月15日”; Russian: `ru-RU`, e.g. “15 окт. 2026 г.” and “2 400,5”; Polish: `pl-PL`; Portuguese: `pt-PT`; Spanish: `es-ES`, e.g. “15 oct 2026” and “2400,5” {since=0.15.0}; Hindi: `hi-IN`, e.g. “15 अक्टू॰ 2026” and “12,34,567.5” with Indian digit grouping {since=0.15.0}). Calculations in notes use the decimal comma in French, Polish, Portuguese, Russian and Spanish as well. Calendars start the week on Sunday in English (US) and on Monday in every other language – unless the view sets its own week start.
+Dates, times and numbers follow the language (Japanese: `ja-JP`, e.g. “2026年10月15日”; English: `en-GB`, e.g. “15 Oct 2026”; English (US): `en-US`, e.g. “Oct 15, 2026”). {since=0.15.0} Calendars start the week on Sunday in English (US) and on Monday in Japanese and English – unless the view sets its own week start.
 
 ### Time format: 24 or 12 hours {since=0.14.0}
 
@@ -28,11 +22,7 @@ Under **Settings → Appearance & language → Time format** you choose how Flow
 
 This applies to times all over the interface, such as “Completed this day” in the [journal](/journal), My tasks, chat, meetings, reminders and dates in the text. Date properties in databases keep the time format set in each property. E-mails and push notifications still follow the language. Only the date of a date property's reminder appears in your language and time format in push notifications, e-mails, chat apps and the desktop app. {since=0.15.0}
 
-What you create yourself – pages, databases, properties – stays in the language it was made in. Templates and example content exist in German and English; accounts in the other languages get the English ones.
-
-### Traditional Chinese {since=0.14.2}
-
-Traditional Chinese (繁體中文) is a language of its own with its own catalogue, not a variant of Simplified Chinese. Its translation is **in progress**: texts not translated yet show in English, never in Simplified Chinese – in the web app as well as in e-mails, push notifications and messages from the server. For now it covers the web app; the app for iPhone, iPad and Android and the desktop app follow. The AI features, the release notes and this documentation use English for it. You can help translate at [translate.flowplan.org](#help-translate).
+What you create yourself – pages, databases, properties – stays in the language it was made in. Templates and example content exist in German and English; Japanese accounts get the English ones. {since=0.15.0}
 
 ## Help translate
 
@@ -81,7 +71,7 @@ German and English sit side by side in the code. Every further language is a **c
 
    This creates `locales/it.json` with every text and empty translations.
 2. Translate – by hand or with a tool such as Weblate, Crowdin, POEditor or Lokalise (format “JSON key-value” or “i18next JSON”, source file `locales/en.json`). Machine translation (e.g. DeepL) works as a draft; please keep placeholders and HTML tags unchanged.
-3. Register the language: in `modules/i18n/i18n.ts` under `LANGUAGES` with its name and date format (`it: { name: "Italiano", tag: "it-IT" }`), and import the catalogue in `modules/i18n/i18n-catalogs.ts`.
+3. Register the language: in `modules/i18n/i18n.ts` under `LANGUAGES` with its name and date format (`it: { name: "Italiano", tag: "it-IT" }`), and import the catalogue in `modules/i18n/i18n-catalogs.ts`. To offer it in the language menu, also add it to `LOCALES` in `modules/i18n/i18n.ts`. {since=0.15.0}
 4. Check:
 
    ```sh

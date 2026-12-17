@@ -1,26 +1,20 @@
 ---
-keywords: Sprache, Übersetzung, Deutsch, Englisch, Französisch, Chinesisch, Russisch, Polnisch, Portugiesisch, Spanisch, Español, Hindi, हिन्दी, Indien, traditionelles Chinesisch, 繁體中文, zh-Hant, Taiwan, Hongkong, übersetzen helfen, translate.flowplan.org, Community, Uhrzeit, 24 Stunden, 12 Stunden, AM/PM
+keywords: Sprache, Übersetzung, Japanisch, 日本語, Englisch, English (US), übersetzen helfen, translate.flowplan.org, Community, Uhrzeit, 24 Stunden, 12 Stunden, AM/PM
 new: beim-uebersetzen-helfen 2026-11-17
 ---
 
 # Sprachen und Übersetzungen
 
-Flowplan gibt es in {{facts.languages|word}} Sprachen: **Deutsch, Englisch, Spanisch** (Español), **Französisch, Hindi** (हिन्दी), **Polnisch** (Polski), **europäisches Portugiesisch** (Português), **vereinfachtes Chinesisch** (简体中文), **Russisch** (Русский) **und traditionelles Chinesisch** (繁體中文, [Übersetzung in Arbeit](#traditionelles-chinesisch)). Englisch gibt es zusätzlich als **English (US)**: dieselben Texte, aber Datumsangaben mit dem Monat zuerst und Wochen ab Sonntag. Weitere Sprachen lassen sich ohne Änderungen am Code der App hinzufügen – mit jedem Übersetzungswerkzeug, das JSON-Dateien versteht.
+Flowplan gibt es in {{facts.languages|word}} Sprachen: **Japanisch** (日本語) **und Englisch**. Englisch gibt es zusätzlich als **English (US)**: dieselben Texte, aber Datumsangaben mit dem Monat zuerst und Wochen ab Sonntag. Japanisch ist die Voreinstellung.
 
 > [!TIP]
 > Hilf mit, Flowplan in deine Sprache zu bringen: Auf [translate.flowplan.org](https://translate.flowplan.org) übersetzt du direkt im Browser, angemeldet mit GitHub – [so geht’s](#beim-uebersetzen-helfen).
 
 ## Sprache wählen
 
-Flowplan folgt der Sprache deines Browsers; Sprachen, die Flowplan nicht kennt, zeigen Englisch. Unter **Einstellungen → Darstellung & Sprache → Sprache** wählst du aus der Liste eine Sprache (mit Flagge) – sie gilt dann auf allen Geräten, auch für E-Mails und Push-Hinweise; **Automatisch (folgt dem Browser)** nimmt die Festlegung zurück und wählt für Browser auf amerikanischem Englisch (`en-US`) English (US), für andere englische Browser Englisch. Auf der Anmeldeseite öffnet der kleine Knopf in der Fußzeile (z. B. **🇩🇪 DE**) ein Menü mit allen Sprachen.
+Flowplan folgt der Sprache deines Browsers; Browser in jeder anderen Sprache bekommen Japanisch. Unter **Einstellungen → Darstellung & Sprache → Sprache** wählst du aus der Liste 日本語 🇯🇵, English 🇬🇧 oder English (US) 🇺🇸 – sie gilt dann auf allen Geräten, auch für E-Mails und Push-Hinweise; **Automatisch (folgt dem Browser)** nimmt die Festlegung zurück und wählt für Browser auf amerikanischem Englisch (`en-US`) English (US), für andere englische Browser Englisch und für alle übrigen Japanisch. Auf der Anmeldeseite öffnet der kleine Knopf in der Fußzeile (z. B. **🇯🇵 JA**) ein Menü mit diesen Sprachen. {since=0.15.0}
 
-Chinesische Browser für Taiwan, Hongkong oder Macau (`zh-TW`, `zh-HK`, `zh-MO`) oder mit Langzeichen (`zh-Hant`) bekommen vereinfachtes Chinesisch, solange die [Übersetzung ins traditionelle Chinesisch](#traditionelles-chinesisch) in Arbeit ist – traditionelles Chinesisch (mit Datum und Zahlen in `zh-Hant-TW`) wählst du bis dahin selbst in der Sprachauswahl. Sobald sie fertig ist, bekommen diese Browser es automatisch. Andere chinesische Browser (`zh`, `zh-CN`, `zh-SG`, `zh-Hans`) bekommen vereinfachtes Chinesisch. {since=0.14.2}
-
-Spanisch (Español) ist ein neutrales Spanisch für Spanien und Lateinamerika, mit „tú“. Jeder spanische Browser bekommt es, gleich für welche Region (`es`, `es-ES`, `es-MX`, `es-419` …). {since=0.15.0}
-
-Hindi (हिन्दी) ist Standard-Hindi in Devanagari, mit der höflichen Anrede „आप“. Jeder Browser auf Hindi bekommt es (`hi`, `hi-IN`); Browser auf indischem Englisch (`en-IN`) bleiben bei Englisch. {since=0.15.0}
-
-Datum, Uhrzeit und Zahlen folgen der Sprache (Französisch: `fr-FR`, z. B. „15 oct. 2026“ und „2 400,5“; Chinesisch: `zh-CN`, z. B. „2026年10月15日“; Russisch: `ru-RU`, z. B. „15 окт. 2026 г.“ und „2 400,5“; Polnisch: `pl-PL`; Portugiesisch: `pt-PT`; Spanisch: `es-ES`, z. B. „15 oct 2026“ und „2400,5“ {since=0.15.0}; Hindi: `hi-IN`, z. B. „15 अक्टू॰ 2026“ und „12,34,567.5“ mit indischer Zifferngruppierung {since=0.15.0}). Beim Rechnen in Notizen gilt das Dezimalkomma auch für Französisch, Polnisch, Portugiesisch, Russisch und Spanisch. Kalender beginnen die Woche in English (US) am Sonntag, in allen anderen Sprachen am Montag – sofern die Ansicht keinen eigenen Wochenbeginn hat.
+Datum, Uhrzeit und Zahlen folgen der Sprache (Japanisch: `ja-JP`, z. B. „2026年10月15日“; Englisch: `en-GB`, z. B. „15 Oct 2026“; English (US): `en-US`, z. B. „Oct 15, 2026“). {since=0.15.0} Kalender beginnen die Woche in English (US) am Sonntag, in Japanisch und Englisch am Montag – sofern die Ansicht keinen eigenen Wochenbeginn hat.
 
 ### Uhrzeit: 24 oder 12 Stunden {since=0.14.0}
 
@@ -28,11 +22,7 @@ Unter **Einstellungen → Darstellung & Sprache → Uhrzeit** legst du fest, wie
 
 Das gilt für Uhrzeiten überall in der Oberfläche, etwa „An diesem Tag erledigt“ im [Journal](/journal), Meine Aufgaben, Chat, Besprechungen, Erinnerungen und Daten im Text. Datumseigenschaften in Datenbanken behalten das Uhrzeitformat, das in der jeweiligen Eigenschaft eingestellt ist. E-Mails und Push-Hinweise folgen weiter der Sprache. Nur das Datum einer Erinnerung an eine Datumseigenschaft steht in Push-Hinweisen, E-Mails, Chat-Apps und der Desktop-App in deiner Sprache und deinem Uhrzeitformat. {since=0.15.0}
 
-Was du selbst anlegst – Seiten, Datenbanken, Eigenschaften –, bleibt in der Sprache, in der es entstanden ist. Vorlagen und Beispielinhalte gibt es auf Deutsch und Englisch; Konten in den übrigen Sprachen bekommen die englischen.
-
-### Traditionelles Chinesisch {since=0.14.2}
-
-Traditionelles Chinesisch (繁體中文) ist eine eigene Sprache mit eigenem Katalog, keine Variante des vereinfachten Chinesisch. Die Übersetzung ist **in Arbeit**: Noch nicht übersetzte Texte erscheinen auf Englisch, nie in Kurzzeichen – in der Web-App ebenso wie in E-Mails, Push-Hinweisen und Meldungen des Servers. Vorerst gilt das für die Web-App; die App für iPhone, iPad und Android und die Desktop-App folgen. Die KI-Funktionen, die Versionshinweise und diese Dokumentation nutzen dafür Englisch. Beim Übersetzen kannst du auf [translate.flowplan.org](#beim-uebersetzen-helfen) helfen.
+Was du selbst anlegst – Seiten, Datenbanken, Eigenschaften –, bleibt in der Sprache, in der es entstanden ist. Vorlagen und Beispielinhalte gibt es auf Deutsch und Englisch; Konten auf Japanisch bekommen die englischen. {since=0.15.0}
 
 ## Beim Übersetzen helfen
 
@@ -81,7 +71,7 @@ Deutsch und Englisch stehen direkt im Code nebeneinander. Jede weitere Sprache i
 
    Das erzeugt `locales/it.json` mit allen Texten und leeren Übersetzungen.
 2. Übersetzen – von Hand oder mit einem Werkzeug wie Weblate, Crowdin, POEditor oder Lokalise (Format „JSON key-value“ bzw. „i18next JSON“, Quelldatei `locales/en.json`). Maschinelle Übersetzung (z. B. DeepL) eignet sich als Entwurf; Platzhalter und HTML-Tags bitte unverändert lassen.
-3. Sprache anmelden: in `modules/i18n/i18n.ts` unter `LANGUAGES` mit Namen und Datumsformat (`it: { name: "Italiano", tag: "it-IT" }`) und in `modules/i18n/i18n-catalogs.ts` den Katalog importieren.
+3. Sprache anmelden: in `modules/i18n/i18n.ts` unter `LANGUAGES` mit Namen und Datumsformat (`it: { name: "Italiano", tag: "it-IT" }`) und in `modules/i18n/i18n-catalogs.ts` den Katalog importieren. Damit sie in der Sprachauswahl steht, trägst du sie außerdem in `modules/i18n/i18n.ts` unter `LOCALES` ein. {since=0.15.0}
 4. Prüfen:
 
    ```sh

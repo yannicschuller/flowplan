@@ -90523,6 +90523,44 @@
         "docs/content/docs/languages.md"
       ],
       "note": "The fork offers only Japanese (default), English and English (US) (modules/i18n/i18n.ts LOCALES): the page lists those, the browser fallback is Japanese, the Chinese, Spanish and Hindi paragraphs and the Traditional Chinese section are gone, dates name ja-JP/en-GB/en-US, and adding a language names LOCALES. Port upstream edits to the other sections; keep language lists to the fork's."
+    },
+    {
+      "from": "docs/content/docs/en/languages.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "docs/content/docs/en/languages.md"
+      ],
+      "note": "The fork offers only Japanese (default), English and English (US) (modules/i18n/i18n.ts LOCALES): the page lists those, the browser fallback is Japanese, the Chinese, Spanish and Hindi paragraphs and the Traditional Chinese section are gone, dates name ja-JP/en-GB/en-US, and adding a language names LOCALES. Port upstream edits to the other sections; keep language lists to the fork's."
+    },
+    {
+      "from": "docs/content/docs/first-steps.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "docs/content/docs/first-steps.md"
+      ],
+      "note": "The language paragraph lists the fork's languages only: 日本語, English and English (US) (modules/i18n/i18n.ts LOCALES). Port upstream edits elsewhere on the page as they are."
+    },
+    {
+      "from": "docs/content/docs/en/first-steps.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "docs/content/docs/en/first-steps.md"
+      ],
+      "note": "The language paragraph lists the fork's languages only: 日本語, English and English (US) (modules/i18n/i18n.ts LOCALES). Port upstream edits elsewhere on the page as they are."
+    },
+    {
+      "from": "tests/browser/settings-sharing.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-sharing.spec.ts"
+      ],
+      "note": "Owner decision: the spec makes its own administrator in the test server's database (tests/browser/setup-wizards.ts adminContext, desktop or phone by project) instead of skipping without TEST_ADMIN_* secrets, so CI runs it; it visits / first to make the personal workspace, parses the bootstrap with zod, takes the page id through createdResult and uses absolute URLs (the context has no baseURL)."
     }
   ]
 }
