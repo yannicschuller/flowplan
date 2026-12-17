@@ -88,11 +88,13 @@ function ChatBlock({ shell, section }: SectionProps) {
     />
   );
 }
-// All spaces, but those shown as sections of their own.
+// All spaces, but those shown as sections of their own; the focused branch
+// when it shows here (useBranchHost).
 function SpacesBlock({ shell, section }: SectionProps) {
   "use no memo";
+  const host = useBranchHost(shell);
   const own = new Set(shell.sidebarTabState.visibleTabs.flatMap((tab) => tab.sections.flatMap((s) => (s.kind === "space" && s.spaceId ? [s.spaceId] : []))));
-  return <SidebarSpaces shell={shell} exclude={own} limit={section.limit} />;
+  return <SidebarSpaces shell={shell} exclude={own} limit={section.limit} branch={!!host?.inSpaces} />;
 }
 // One space as a section of its own; it shows the focused branch inside it
 // while no All spaces section does.
@@ -112,11 +114,14 @@ function useBranchHost(shell: ShellModel): { tab: string | null; spaceId?: strin
   const { branchPage } = treeBranchState;
   const { sidebarTab, tabsActive, visibleTabs } = sidebarTabState;
   if (!branchPage) return null;
+  // With the row of tabs only the tab that shows is asked: the branch and
+  // its way back never sit in a hidden tab.
   const spacesTab = spacesTabOf(visibleTabs);
-  if (spacesTab) return { tab: spacesTab, inSpaces: true };
+  if (spacesTab && (!tabsActive || spacesTab === sidebarTab)) return { tab: spacesTab, inSpaces: true };
+  const asked = tabsActive ? visibleTabs.filter((tab) => tab.id === sidebarTab) : visibleTabs;
   const space = boot.spaces.find((s) => s.id === branchPage.space_id);
   const root = space ? (spaceAncestors(boot.spaces, space).at(-1) ?? space) : undefined;
-  const owner = root && rootSpaces(boot.spaces).some((s) => s.id === root.id) ? visibleTabs.find((tab) => tab.sections.some((s) => s.kind === "space" && s.spaceId === root.id)) : undefined;
+  const owner = root && rootSpaces(boot.spaces).some((s) => s.id === root.id) ? asked.find((tab) => tab.sections.some((s) => s.kind === "space" && s.spaceId === root.id)) : undefined;
   if (owner && root) return { tab: owner.id, spaceId: root.id };
   const shown = tabsActive ? visibleTabs.find((tab) => tab.id === sidebarTab) : stackedSidebarTabs(visibleTabs)[0];
   return { tab: (shown ?? visibleTabs[0])?.id ?? null };

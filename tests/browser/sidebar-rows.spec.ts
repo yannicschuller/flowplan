@@ -256,6 +256,10 @@ test("a new Show N applies after \"N more\"", async ({ page }, info) => {
   await show("5");
   await expect(names).toHaveCount(5);
   await expect(spaces.getByRole("button", { name: "1 weitere" })).toBeVisible();
+  // Back to 3: the earlier "3 more" is forgotten.
+  await show("3");
+  await expect(names).toHaveCount(3);
+  await expect(spaces.getByRole("button", { name: "3 weitere" })).toBeVisible();
 });
 
 test("a branch focused in a space's own section shows there, with its way back, also after a reload", async ({ page }, info) => {
@@ -285,4 +289,41 @@ test("a branch focused in a space's own section shows there, with its way back, 
   await end.click();
   await expect(tree).toHaveCount(0);
   await expect(own.locator(`.page-nav[data-page-id="${made.id}"]`)).toBeVisible();
+});
+
+test("focusing a branch from the page menu shows it in the tab that is chosen, with its way back", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop sidebar.");
+  const boot = await setUp(page);
+  const space = boot.spaces[0];
+  const title = `Ast ${Date.now().toString(36)}`;
+  const made = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: space.id, title, kind: "document" });
+  await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: space.id, title: `${title} Kind`, kind: "document", parentId: made.id });
+  // No All spaces; the page's space as a section of the Meetings tab.
+  const layout = await layoutNow(page);
+  await saveLayout(page, {
+    ...layout,
+    tabs: layout.tabs.map((tab) =>
+      tab.kind === "home"
+        ? { ...tab, sections: tab.sections.filter((row) => row.kind !== "spaces") }
+        : tab.kind === "meetings"
+          ? { ...tab, sections: [{ id: "own-space", kind: "space", spaceId: space.id }] }
+          : tab,
+    ),
+  });
+  await page.goto(`/#page=${made.id}`);
+  const sidebar = page.locator("aside.sidebar");
+  await expect(sidebar.locator('[role="tab"][data-sidebar-tab="home"]')).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await page.getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
+  const tree = sidebar.getByRole("tree", { name: `Seiten unter ${title}` });
+  await expect(tree).toBeVisible();
+  await expect(sidebar.locator('[role="tabpanel"]:not([hidden])').getByRole("tree", { name: `Seiten unter ${title}` })).toBeVisible();
+  const end = sidebar.getByRole("button", { name: "Fokus beenden – ganzen Seitenbaum zeigen" });
+  await expect(end).toBeVisible();
+  // In the Meetings tab it shows in the space's own section.
+  await sidebar.locator('[role="tab"][data-sidebar-tab="meetings"]').click();
+  await expect(sidebar.locator('[data-section-kind="space"]').getByRole("tree", { name: `Seiten unter ${title}` })).toBeVisible();
+  await end.click();
+  await expect(tree).toHaveCount(0);
+  await expect(sidebar.locator(`[data-section-kind="space"] .page-nav[data-page-id="${made.id}"]`)).toBeVisible();
 });

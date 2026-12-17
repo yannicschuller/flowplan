@@ -55,15 +55,19 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
 
 // `only`: one space as a section of its own (the layout's "space"), without
 // the selection bar and "Bereich hinzufügen"; it shows the focused branch
-// only with `branch` (sidebar-home.tsx `useBranchHost`).
+// `branch`: this list shows the focused branch (sidebar-home.tsx `useBranchHost`).
 // `exclude`: spaces shown as sections of their own, left out here.
 // `limit` (Show N): how many spaces are listed until "N more" – the order
 // and the moves of spaces still work on all of them.
 export function SidebarSpaces({ shell, only, exclude, limit, branch }: { shell: ShellModel; only?: string; exclude?: ReadonlySet<string>; limit?: number; branch?: boolean }) {
   "use no memo";
-  // "N more" lists all until the limit changes (a new Show N applies at once).
-  const [expandedAt, setExpandedAt] = useState<number | undefined>(undefined);
-  const unlimited = expandedAt !== undefined && expandedAt === limit;
+  // "N more" lists all until the limit changes: every new Show N applies at once.
+  const [unlimited, setUnlimited] = useState(false);
+  const [limitSeen, setLimitSeen] = useState(limit);
+  if (limitSeen !== limit) {
+    setLimitSeen(limit);
+    setUnlimited(false);
+  }
   const { addPageFlow, core, dialogs, docListPlace, env, frames, offlineSetup, pageSelection, places, selection, spaceOrder: spaceOrderState, spaceTree, treeBranchState, treeFolds, treeUi, view } = shell;
   const { addPage, fileDrop, pickFilePages, setFileDrop, uploadFilePages } = addPageFlow;
   const { boot, screen } = core;
@@ -101,7 +105,7 @@ export function SidebarSpaces({ shell, only, exclude, limit, branch }: { shell: 
       selectionMenuItems={selectionMenuItems}
     />
     )}
-    {(!only || branch) && branchPage && treeBranchView(branchPage)}
+    {branch && branchPage && treeBranchView(branchPage)}
     {listed.slice(0, cut).map((space) => {
         // While filtering every space with a match stays open.
         // A library (#329) starts folded, with "Bibliothek öffnen" below its name.
@@ -372,7 +376,7 @@ export function SidebarSpaces({ shell, only, exclude, limit, branch }: { shell: 
         );
       })}
     {listed.length > cut && (
-      <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" onClick={() => setExpandedAt(limit)}>
+      <button type="button" className="favorite-nav flex justify-start sidebar-more-rows" onClick={() => setUnlimited(true)}>
         <span>{t(`${listed.length - cut} weitere`, `${listed.length - cut} more`)}</span>
       </button>
     )}
