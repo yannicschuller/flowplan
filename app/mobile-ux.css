@@ -338,6 +338,7 @@ label.hit-check {
       .sidebar-account,
       .main-nav,
       .sidebar-tabs,
+      .sidebar-tab-list,
       .nav-section-title,
       .sidebar-tools,
       .history-nav,
@@ -358,6 +359,7 @@ label.hit-check {
       .sidebar-account,
       .main-nav,
       .sidebar-tabs,
+      .sidebar-tab-list,
       .nav-section-title,
       .nav-section-tools,
       .sidebar-tools,
@@ -378,6 +380,7 @@ label.hit-check {
       .sidebar-account,
       .main-nav,
       .sidebar-tabs,
+      .sidebar-tab-list,
       .nav-section-title,
       .nav-section-tools,
       .sidebar-tools,
@@ -408,6 +411,12 @@ label.hit-check {
   }
   .toolbar-right > * {
     pointer-events: auto;
+  }
+  /* "+ Add section" ends the sidebar's sections: 44 px high, drawn over
+     the area of "+ Add space" above it. */
+  .sidebar-add-row {
+    position: relative;
+    min-height: 44px;
   }
   /* Room for the areas inside the boxes that clip them: the views' tabs
      (they scroll sideways, the last one keeps 9 px to the edge), the
@@ -1402,7 +1411,7 @@ label.hit-check {
     gap: 0;
   }
   .sidebar[data-drawer-compact] .sidebar-tab-add {
-    width: 40px;
+    width: 44px;
     height: 44px;
     border-radius: 0;
   }

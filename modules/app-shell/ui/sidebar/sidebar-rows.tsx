@@ -64,6 +64,11 @@ function spotOf(list: HTMLElement | null, row: HTMLElement): Spot {
   const box = target.getBoundingClientRect();
   return { id: row.dataset.rowId ?? "", top: box.top - (list?.getBoundingClientRect().top ?? 0) + (list?.scrollTop ?? 0), height: box.height };
 }
+// A heading's own tools (a space's "+", "Neue Sammlung" …) move aside for
+// the row's. Reached straight by the pointer, or focused by the press that
+// clicks them, they bring no row tools: else they would jump from under the
+// pointer between press and release and leave the row's × in their place.
+const onOwnTools = (target: EventTarget | null) => !!elementOf(target)?.closest(".nav-section-tools");
 // Where a section takes keys and the right click: its heading (its entries
 // have menus and keys of their own).
 const inHeading = (list: SidebarRowList, target: EventTarget | null) => list === "shortcuts" || !!elementOf(target)?.closest(".nav-section-title");
@@ -117,6 +122,7 @@ export function useRowEditing({
     "data-row-list": list,
     onPointerOver: (e: React.PointerEvent) => {
       if (e.pointerType === "touch" || menu || dragging.current) return;
+      if (onOwnTools(e.target)) return;
       const row = rowElementOf(listRef.current, e.target);
       if (row && row.dataset.rowId !== spot?.id) setSpot(spotOf(listRef.current, row));
     },
@@ -124,6 +130,7 @@ export function useRowEditing({
       if (e.pointerType !== "touch" && !menu && !dragging.current) setSpot(null);
     },
     onFocus: (e: React.FocusEvent) => {
+      if (onOwnTools(e.target)) return;
       const row = rowElementOf(listRef.current, e.target);
       if (row && inHeading(list, e.target) && row.dataset.rowId !== spot?.id) setSpot(spotOf(listRef.current, row));
     },
