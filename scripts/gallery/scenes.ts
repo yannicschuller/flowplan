@@ -83,6 +83,20 @@ async function slaExample(ctx: SceneContext) {
       },
     },
   });
+  // The table shows the helpdesk's properties next to each other (the
+  // task list's priority, due date, assignee and tags hidden), and the
+  // phone's cards show status, priority and the SLA.
+  const configured = (await read()).database;
+  const slaId = configured.fields.find((f: { type: string }) => f.type === "sla").id;
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: configured.version,
+    fields: configured.fields,
+    views: configured.views.map((v: { id: string }) =>
+      v.id === "table" ? { ...v, hiddenFields: ["priority", "date", "assignee", "tags"], phoneFields: ["status", "prio", slaId] } : v,
+    ),
+  });
   const rows: Record<string, string> = {};
   for (const [title, prio] of [["Checkout page down", "Urgent"], ["Invoice address wrong", "Normal"], ["Export to Excel", "Normal"], ["Password reset mail", "Normal"]])
     rows[title] = (await ctx.command({ action: "row.create", pageId: db, cells: { title, status: "New", prio } })).id;
@@ -2480,7 +2494,7 @@ const databaseScenes: Scene[] = [
       const { db } = await slaExample(ctx);
       await ctx.open(`#page=${db}`);
       await button(page, "More tools").first().click();
-      await menu(page).getByRole("menuitem", { name: "SLA (deadlines)", exact: true }).click();
+      await menu(page).getByRole("menuitem", { name: /^SLA \(deadlines\)/ }).click();
       await waitDialog(page, /^SLA ·/);
     },
   },
