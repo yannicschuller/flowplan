@@ -42614,7 +42614,7 @@
       "to": [
         "tests/undo.test.ts"
       ],
-      "note": "Use variable annotations to check Database[\"fields\"] values without casts. Remove the redundant cast through unknown for the Bootstrap, matchMedia and element stubs while retaining the target type. Set the React act flag and the window and global media query handlers explicitly. Run showUndo, press and showToast in block callbacks and return undefined explicitly to preserve the inferred return type. Use the installed Happy DOM window for KeyboardEvent without double assertions. Page, Row and Bootstrap fixtures are complete objects, matchMedia is happy-dom's own instead of a stand-in (no-test-doubles), and the happy-dom window is closed after the test."
+      "note": "Use variable annotations to check Database[\"fields\"] values without casts. Remove the redundant cast through unknown for the Bootstrap, matchMedia and element stubs while retaining the target type. Set the React act flag and the window and global media query handlers explicitly. Run showUndo, press and showToast in block callbacks and return undefined explicitly to preserve the inferred return type. Use the installed Happy DOM window for KeyboardEvent without double assertions. Page, Row and Bootstrap fixtures are complete objects, matchMedia is happy-dom's own instead of a stand-in (no-test-doubles), and the happy-dom window is closed after the test. The window is closed by an after hook registered after the last top-level await: Node 26 runs the file's after hooks once the tests registered so far end, even while the file still awaits its imports, which closed the window before the toast test and left focus on <body>."
     },
     {
       "from": "tests/upload-progress.test.ts",
@@ -44701,7 +44701,7 @@
       "to": [
         "tests/mark-shortcuts.test.ts"
       ],
-      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Use the installed Happy DOM window for Event without double assertions. The editor element comes from the installed global document, so it needs no HTMLElement cast. ProseMirror's view.input is narrowed with `in` checks, and compositionEnd waits for the editor's update with a 20 ms deadline instead of a fixed 20 ms sleep (no-fixed-sleep)."
+      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Use the installed Happy DOM window for Event without double assertions. The editor element comes from the installed global document, so it needs no HTMLElement cast. ProseMirror's view.input is narrowed with `in` checks, and compositionEnd waits for the editor's update with a 20 ms deadline instead of a fixed 20 ms sleep (no-fixed-sleep). The deadline is 2 s: ProseMirror applies the composition 20 ms after compositionend (scheduleComposeEnd), and a 20 ms deadline started first fired before it on loaded CI runners."
     },
     {
       "from": "tests/pointer-drag-frames.test.ts",

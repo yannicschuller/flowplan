@@ -6638,7 +6638,7 @@
     },
     "tests/mark-shortcuts.test.ts": {
       "upstream": "63b3c36ab737d8c5e957595479a444e1015e7c73",
-      "fork": "25fd66a55ca5f34f1b2e96263e49e9987b13436f"
+      "fork": "dc9bba28404b504c251746b96e91ee523508662e"
     },
     "tests/markdown-export.test.ts": {
       "upstream": "4b82357bc71a48d3d8b5b6a975af7be73b4ce41b",
@@ -8402,7 +8402,7 @@
     },
     "tests/undo.test.ts": {
       "upstream": "15b2d8bd3788886fc1d81ab8cb0c912e501f67bd",
-      "fork": "495d6f020342af7bb99d4c31c2052341de896c2a"
+      "fork": "2bd1fd8f324037c364842c786b3f4dd984e62d22"
     },
     "tests/unlock-watch.test.ts": {
       "upstream": "f0e6ce72c0802a4b099ec35cccf614fd7ecbd681",
