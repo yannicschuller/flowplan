@@ -199,7 +199,7 @@ const calendar = async (ctx: Context, scope: Scope, config: WidgetConfig<"calend
   const last = Temporal.PlainDate.from(ctx.today).add({ days: length - 1 }).toString();
   // No calendar here: an empty source list would mean "all workspaces".
   const data = sources.length
-    ? (await widgetData(ctx, "calendar", { sources, range: config.range, tasks: false, max: 10 }, HOME_WIDGET_BYTES))
+    ? (await widgetData(ctx, "calendar", { sources, range: config.range, tasks: false, max: 10, ...(config.after !== undefined && { after: config.after }) }, HOME_WIDGET_BYTES))
     : { from: ctx.today, to: last, items: [], total: 0 };
   type CalendarItem = (typeof data.items)[number];
   type TaskItem = Omit<CalendarItem, "url"> & { type: "task"; pageId: string; rowId: string | null; url?: never };
@@ -220,7 +220,7 @@ const calendar = async (ctx: Context, scope: Scope, config: WidgetConfig<"calend
         items.push({ type: "task", title: clip(r.title || untitled(), 120), day: r.due, start: r.due, end: r.due, timed: false, calendar: clip(r.database || untitled(), 40), pageId: r.pageId, rowId: r.rowId });
   }
   items.sort((a, b) => String(a.day).localeCompare(String(b.day)) || Number(b.type === "event") - Number(a.type === "event") || String(a.start).localeCompare(String(b.start)));
-  return { from: ctx.today, to: last, calendars: sources.length, total: items.length, items: items.slice(0, config.max) };
+  return { from: ctx.today, to: last, calendars: sources.length, sourcePages: sources.map((s) => s.pageId), total: items.length, items: items.slice(0, config.max) };
 };
 
 // The person's journal in this workspace: their own first.

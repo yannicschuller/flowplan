@@ -87,7 +87,7 @@ export function DatabaseViewSection({ shell, section, label }: { shell: ShellMod
         (cut < items.length ? (
           <SectionMore count={items.length - cut} label={t(`${items.length - cut} weitere`, `${items.length - cut} more`)} onClick={() => setUnlimited(true)} />
         ) : (
-          <a href={pageLocationHash({ pageId })} className="favorite-nav flex justify-start sidebar-more-rows no-underline" onClick={() => setMobile(false)}>
+          <a href={pageLocationHash({ pageId, ...(!!viewId && { viewId }) })} className="favorite-nav flex justify-start sidebar-more-rows no-underline" onClick={() => setMobile(false)}>
             <span>{t(`${more} weitere`, `${more} more`)}</span>
           </a>
         ))}

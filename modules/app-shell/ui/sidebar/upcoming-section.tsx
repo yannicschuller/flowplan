@@ -22,14 +22,11 @@ import { SectionEmpty, SectionFrame, SectionMore } from "./section-parts";
 import { useSectionReload } from "./use-section-reload";
 import { upcomingEntries, type DayEvent, type UpcomingEntry } from "./upcoming-entries";
 
-type WidgetAnswer = { widgets: { ok: boolean; data?: { items?: DayEvent[] } }[] };
+type WidgetAnswer = { widgets: { ok: boolean; data?: { items?: DayEvent[]; sourcePages?: string[] } }[] };
 
-const DAY_MS = 86_400_000;
 const MEETING_DAYS = 7;
 const LIVE_EVENTS = ["flowplan:calls-changed", "flowplan:workspace-changed"];
-// A signal that names only other calls or pages (each edit of a page)
-// changes nothing here; one naming a meeting does.
-const meetingsNamed = (keys: readonly string[]) => keys.some((k) => k.startsWith("meeting:"));
+type Found = { meetings: MeetingListItem[]; events: DayEvent[]; sourcePages: readonly string[]; calendarFailed: boolean; at: number };
 
 export function UpcomingSection({ shell, section, label }: { shell: ShellModel; section: SidebarSection; label: string }) {
   "use no memo";
@@ -62,25 +59,35 @@ export function UpcomingSection({ shell, section, label }: { shell: ShellModel; 
     setDaySeen(day);
     setDays((n) => n + 1);
   }
-  const [found, setFound] = useState<{ meetings: MeetingListItem[]; events: DayEvent[]; at: number } | null>(null);
-  const reload = useSectionReload(LIVE_EVENTS, meetingsNamed);
+  const [found, setFound] = useState<Found | null>(null);
+  // A signal naming a meeting, or a page this section's calendars read
+  // (an event added, moved, renamed or made unreadable), asks again; one
+  // naming only other calls or pages (each edit of a page) does not.
+  const sourcePages = found?.sourcePages;
+  const reload = useSectionReload(LIVE_EVENTS, (keys) => keys.some((k) => k.startsWith("meeting:") || !!sourcePages?.includes(k)));
   const load = useCallback(
     async (signal: AbortSignal) => {
-      const from = new Date().setHours(0, 0, 0, 0);
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      const from = start.getTime();
+      // Seven local days on (a daylight-saving change makes one 23 or 25 hours).
+      const to = new Date(start).setDate(start.getDate() + MEETING_DAYS);
       const [meetings, events] = await Promise.all([
         meetingsShown
-          ? api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${new URLSearchParams({ workspace: workspaceId, from: String(from), to: String(from + MEETING_DAYS * DAY_MS) })}`, undefined, {}, signal).then((a) => a.meetings)
+          ? api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${new URLSearchParams({ workspace: workspaceId, from: String(from), to: String(to) })}`, undefined, {}, signal).then((a) => a.meetings)
           : Promise.resolve([]),
         calendar
           ? api<WidgetAnswer>(
               "/api/home/data",
-              { workspaceId, today: localDay(), zone: localZone(), widgets: [{ id: "sidebar-upcoming", kind: "calendar", config: { range: "week", tasks: false, max: 10 } }] },
+              { workspaceId, today: localDay(), zone: localZone(), widgets: [{ id: "sidebar-upcoming", kind: "calendar", config: { range: "week", tasks: false, max: 10, after: Date.now() } }] },
               {},
               signal,
-            ).then((answer) => (answer.widgets[0]?.ok ? (answer.widgets[0].data?.items ?? []) : []))
-          : Promise.resolve([]),
+            ).then((answer) => answer.widgets[0])
+          : Promise.resolve(null),
       ]);
-      return { meetings, events, at: Date.now() };
+      // A calendar that failed to load is said so, not shown as empty.
+      const calendarFailed = calendar && !events?.ok;
+      return { meetings, events: events?.data?.items ?? [], sourcePages: events?.data?.sourcePages ?? [], calendarFailed, at: Date.now() };
     },
     [workspaceId, meetingsShown, calendar],
   );
@@ -97,7 +104,8 @@ export function UpcomingSection({ shell, section, label }: { shell: ShellModel; 
   };
   return (
     <SectionFrame label={label} kind="upcoming">
-      {found && !entries.length && <SectionEmpty>{t("Nichts geplant", "Nothing coming up")}</SectionEmpty>}
+      {found?.calendarFailed && <SectionEmpty>{t("Konnte nicht geladen werden. Bitte noch einmal versuchen.", "Could not load. Please try again.")}</SectionEmpty>}
+      {found && !found.calendarFailed && !entries.length && <SectionEmpty>{t("Nichts geplant", "Nothing coming up")}</SectionEmpty>}
       {entries.slice(0, cut).map((entry) => (
         <a
           key={entry.key}

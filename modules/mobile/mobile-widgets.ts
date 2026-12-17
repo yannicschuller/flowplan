@@ -384,6 +384,7 @@ async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
   };
   const items = events
     .filter((e) => {
+      if (config.after !== undefined && e.timed && e.endMs !== null && e.endMs <= config.after) return false;
       const key = `${e.rowId}:${e.day}:${e.start}`;
       if (seen.has(key)) return false;
       seen.add(key);
