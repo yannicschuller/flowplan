@@ -43703,7 +43703,7 @@
       "to": [
         "tests/browser/formula.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork: added a check that accepting a completion which leaves the text unchanged still moves the caret past the property name (Codex review of PR #5)."
     },
     {
       "from": "tests/browser/group-levels-filters.spec.ts",
@@ -77122,7 +77122,7 @@
       "to": [
         "tests/browser/my-tasks-clock-1117.spec.ts"
       ],
-      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). K-Note shows every absolute time as HH:mm in every language and on every device (4de62be92): the chips keep 13:00 and 12:40 in an en-DK browser after the device switches to 12 hours, and in an en-US browser with the 12-hour setting."
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). K-Note shows every absolute time as HH:mm in every language and on every device (4de62be92): the chips keep 13:00 and 12:40 in an en-DK browser after the device switches to 12 hours, and in an en-US browser with the 12-hour setting. Fork: the 12-hour test also asserts that profile.clock is saved and /api/bootstrap reports clock 12, so it cannot pass with an unsaved setting."
     },
     {
       "from": "tests/helpers/anki.fixture.ts",

@@ -3126,7 +3126,7 @@
     },
     "tests/browser/formula.spec.ts": {
       "upstream": "b3f44de183fcdd3f8c63831f90779b464b6ade84",
-      "fork": "b4f63311c601fcfb589fa7f591fc65d636639c8e"
+      "fork": "d042b327f6c26f7211eaa2c00b2001ce47554ee5"
     },
     "tests/browser/forward-swipe.spec.ts": {
       "upstream": "ce4da1e942e7950c5136e23a6d49af82452bafac",
@@ -3642,7 +3642,7 @@
     },
     "tests/browser/my-tasks-clock-1117.spec.ts": {
       "upstream": "20da179d714882ad16a756506643aae07ffb5fda",
-      "fork": "56442b97f0282bb311172f880bcd8edc425fc245"
+      "fork": "b5f2a6ee067615e1a9c1adb3304a617ad9ae499b"
     },
     "tests/browser/my-tasks-done-sound.spec.ts": {
       "upstream": "3ac8cf6d576e934ec1a605bebb36c58ec7399659",
