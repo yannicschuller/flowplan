@@ -1,5 +1,6 @@
 import { onShutdownTask, SHUTDOWN_PHASE } from "@/modules/platform/cluster/runtime"
 import { createHttpScope } from "@/modules/platform/http-context"
+import { compressResponse } from "@/modules/platform/http-compression"
 import { httpRedirect } from "@/modules/platform/http-redirect"
 import { serverError } from "@/modules/platform/request-context"
 import { BUILD_HEADER } from "@/modules/platform/stale-copy"
@@ -110,9 +111,9 @@ async function dispatch(request: Request, render: Render) {
 const STREAM = /^\/api\/(live|documents\/live|whiteboards\/[^/]+\/cursors|share\/[^/]+\/(live|board)|calls\/stream)\/?$/
 const HTML_FILE = /^\/api\/(share\/[^/]+\/)?files\/[^/]+\/html\/?$/
 
-function withDefaults(request: Request, response: Response) {
+async function withDefaults(request: Request, original: Response) {
   const path = new URL(request.url).pathname
-  const headers = response.headers
+  const headers = original.headers
   const type = headers.get("content-type") ?? ""
   headers.set("X-Content-Type-Options", "nosniff")
   headers.set("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self)")
@@ -130,6 +131,7 @@ function withDefaults(request: Request, response: Response) {
   ) {
     headers.set("Cache-Control", "private, no-store")
   }
+  const response = await compressResponse(request, original)
   if (request.method === "HEAD" && response.body) {
     response.body.cancel().catch(() => console.debug("HEAD response body cancel failed"))
     return new Response(null, response)

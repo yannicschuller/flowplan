@@ -149,6 +149,7 @@ Solange er wartet, zeigt **Einstellungen → Instanz → Überwachung** auf beid
 - Apps hinter Cloudflare Access oder Pangolin: [eigene Header](/app-network#hinter-cloudflare-access-oder-pangolin).
 - Zeitlimits: Export und Import großer Archive können Minuten dauern; Proxy-Timeouts ggf. erhöhen.
 - Server-Sent Events (Live-Bearbeitung in Dokumenten, Live-Cursor auf Whiteboards, Aktualisierung von Seitenleiste und Posteingang über `/api/live`) dürfen nicht gepuffert werden; nginx: `proxy_buffering off` (siehe Beispiel unten). Flowplan sendet dafür zusätzlich `X-Accel-Buffering: no`.
+- Komprimierung {since=0.15.1}: Flowplan komprimiert Seiten und JSON selbst; soll das der Proxy tun, `FLOWPLAN_COMPRESS=off` ([Konfiguration](/configuration)).
 - Client-Adresse: Der Proxy muss `X-Forwarded-For` setzen (Traefik und Caddy tun das von selbst, nginx braucht die Zeile aus dem Beispiel). Nur dann begrenzt Flowplan Anmeldeversuche, Demo-Starts und anonyme Formularantworten je Adresse. Fehlt der Header, gelten nur die Limits je Konto und je Link, und das Protokoll zeigt beim ersten Aufruf einen Hinweis. `FLOWPLAN_TRUSTED_PROXIES` nennt die Zahl der Proxys ([Konfiguration](/configuration)).
 
 ### Große Dateien hochladen {since=0.11.3}

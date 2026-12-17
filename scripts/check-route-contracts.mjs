@@ -109,6 +109,14 @@ try {
     assert.equal(res.headers.get("location"), location, url)
   }
   assert.ok(Object.values(results).every((r) => r.status < 500))
+  // The server compresses its own HTML and JSON (modules/platform/http-compression.ts);
+  // fetch decodes the body and keeps the header.
+  for (const [encoding, expected] of [["br", "br"], ["gzip", "gzip"], ["identity", null]]) {
+    const res = await fetch(server.origin + "/login", { headers: { "accept-encoding": encoding } })
+    assert.equal(res.headers.get("content-encoding"), expected, "/login " + encoding)
+    assert.match(res.headers.get("vary") ?? "", /accept-encoding/i, "/login Vary")
+    assert.match(await res.text(), /<html[^>]+lang=/, "/login " + encoding + " body")
+  }
   console.log(paths.length, "baseline HTTP contracts and", deepLinks.length, "workspace links checked")
 } finally {
   await server.stop()

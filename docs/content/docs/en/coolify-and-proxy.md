@@ -149,6 +149,7 @@ While it waits, **Settings → Instance → Monitoring** shows the warning “A 
 - Apps behind Cloudflare Access or Pangolin: [custom headers](/app-network#behind-cloudflare-access-or-pangolin).
 - Timeouts: exporting and importing large archives can take minutes; raise proxy timeouts if needed.
 - Server-sent events (live editing in documents, live cursors on whiteboards, updates of the sidebar and the inbox through `/api/live`) must not be buffered; nginx: `proxy_buffering off` (see the example below). Flowplan also sends `X-Accel-Buffering: no` for this.
+- Compression {since=0.15.1}: Flowplan compresses its pages and JSON itself; to leave it to the proxy, `FLOWPLAN_COMPRESS=off` ([Configuration](/en/configuration)).
 - Client address: the proxy must set `X-Forwarded-For` (Traefik and Caddy do so by default, nginx needs the line from the example). Only then does Flowplan limit sign-in attempts, demo starts and anonymous form answers per address. Without the header only the limits per account and per link apply, and the log shows a note on the first request. `FLOWPLAN_TRUSTED_PROXIES` names the number of proxies ([Configuration](/en/configuration)).
 
 ### Uploading large files {since=0.11.3}
