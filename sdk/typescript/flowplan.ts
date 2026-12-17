@@ -28,6 +28,8 @@ export type WidgetConfigCalendar = {
   range?: "today" | "3days" | "week";
   tasks?: boolean;
   max?: number;
+  /** Epoch milliseconds: timed events that ended by then are left out before `max` is applied */
+  after?: number;
 };
 
 /** Configuration of a `pinned` widget. */
@@ -5679,6 +5681,7 @@ export type CommandHomeSave = {
         }[];
         tasks?: boolean;
         max?: number;
+        after?: number;
       };
     } | {
       id: string;
