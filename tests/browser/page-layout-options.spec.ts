@@ -35,6 +35,17 @@ async function open(page: Page, pageId: string) {
   await page.goto(`/#page=${pageId}`);
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible({ timeout: 30_000 });
 }
+// The demo account is shared by every spec on the same server: put both
+// choices back, also after a failure, or the specs after this one find the
+// sub-page list hidden (tests/browser/record-sub-pages.spec.ts) or the
+// comments above the text.
+test.afterEach(async ({ page }) => {
+  for (const data of [
+    { action: "profile.subpageList", subpageList: "unlinked" },
+    { action: "profile.pageComments", pageComments: "side" },
+  ])
+    await page.request.post("/api/command", { headers: { origin }, data });
+});
 // Whether `first` ends above where `second` starts.
 async function above(first: Locator, second: Locator) {
   const [a, b] = [await first.boundingBox(), await second.boundingBox()];
@@ -95,9 +106,14 @@ test("page comments above the text: below the properties, the speech bubble brin
   await expect(section).toContainText("Können wir eine Woche früher starten?");
   expect(await above(section, page.getByLabel("Dokumentinhalt", { exact: true }))).toBe(true);
   await expect(page.locator(".comments-panel")).toHaveCount(0);
-  // Writing a comment right there.
-  await section.getByRole("textbox", { name: "Kommentar", exact: true }).click();
-  await page.keyboard.type("Ja, die Beta läuft schon.");
+  // Writing a comment right there. Typing into the plain field loads the
+  // formatted composer with the text (#450, components/page-comment-field.tsx);
+  // keys typed right after a click went nowhere while the composer was
+  // still loading (phones).
+  await section.getByRole("textbox", { name: "Kommentar", exact: true }).fill("Ja, die Beta läuft schon.");
+  const composer = section.locator(".comment-input");
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveText("Ja, die Beta läuft schon.");
   await section.getByRole("button", { name: "Kommentieren", exact: true }).click();
   await expect(section).toContainText("Ja, die Beta läuft schon.");
   await page.screenshot({ path: `test-results/page-layout-options/comments-above-${info.project.name}.png` });
