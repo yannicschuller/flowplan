@@ -442,6 +442,34 @@ async function boardTable(page: Page, ctx: SceneContext) {
   return table;
 }
 
+// A whiteboard of its own with a small mind map (components/whiteboard/
+// mindmap.tsx), made with the board's own operations: "Design" folded,
+// "Marketing" selected.
+async function boardMindMap(page: Page, ctx: SceneContext) {
+  const id = await ctx.fixture({ kind: "whiteboard", title: "Mind map" });
+  const Y = await import("yjs");
+  const { buildMindMap, LAUNCH_PLAN } = await import("../../tests/helpers/mind-map-board");
+  const { items, ids } = buildMindMap(LAUNCH_PLAN);
+  const data = await (await ctx.api.get(`/api/pages/${id}`)).json();
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+  const before = Y.encodeStateVector(doc);
+  for (const { id: key, ...props } of items) {
+    const map = new Y.Map<unknown>();
+    for (const [k, v] of Object.entries(props)) if (v !== undefined) map.set(k, v);
+    doc.getMap("items").set(key, map);
+  }
+  const update = Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64");
+  await ctx.command({ action: "whiteboard.sync", pageId: id, generation: data.whiteboard.generation, update });
+  await ctx.open(`#page=${id}`);
+  await loaded(page);
+  const topic = page.locator(`[data-item="${ids.get("Marketing")}"]`);
+  await topic.waitFor();
+  await topic.click();
+  await page.locator(".wb-mind-controls, .wb-mind-dock").first().waitFor();
+  return topic;
+}
+
 const RICH_HTML =
   "<h2>Goals</h2><p>We ship the new version in the autumn.</p><p>Alpha</p><p>Bravo</p><ul><li><p>Onboarding</p></li><li><p>Offline mode</p></li></ul>";
 
@@ -3327,6 +3355,42 @@ const whiteboardScenes: Scene[] = [
       await page.keyboard.press("Escape");
       await button(page, "Play YouTube").click();
       await waitDialog(page, "YouTube");
+    },
+  },
+  // Mind maps (docs/specs/mind-maps.md): a map with a folded branch and a
+  // selected topic – on phones with the topic's bar at the bottom – its
+  // context menu and the shortcut column.
+  {
+    id: "whiteboard-mindmap",
+    group: "Whiteboard",
+    title: "Mind map",
+    covers: ["components/whiteboard/mindmap.tsx"],
+    steps: async (page, ctx) => {
+      await boardMindMap(page, ctx);
+    },
+  },
+  {
+    id: "whiteboard-mindmap-menu",
+    group: "Whiteboard",
+    title: "Mind map: topic menu",
+    devices: ["desktop"],
+    covers: ["components/whiteboard/mindmap.tsx"],
+    steps: async (page, ctx) => {
+      const topic = await boardMindMap(page, ctx);
+      await topic.click({ button: "right" });
+      await page.getByRole("menu").first().waitFor();
+    },
+  },
+  {
+    id: "whiteboard-mindmap-help",
+    group: "Whiteboard",
+    title: "Mind map: shortcuts",
+    devices: ["desktop"],
+    covers: ["components/whiteboard/mindmap.tsx"],
+    steps: async (page, ctx) => {
+      await boardMindMap(page, ctx);
+      await button(page, "Shortcuts").click();
+      await page.getByLabel("Mind map shortcuts").waitFor();
     },
   },
   {
