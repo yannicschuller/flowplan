@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Kalender in der Tages- und Wochenansicht: Kurze Termine (unter 45 Minuten) zeigen Titel und Uhrzeit in einer Zeile, sodass der Titel lesbar bleibt; die Griffe zum Ändern der Dauer liegen auf dem Rand statt auf dem Text.",
+  "en": "Calendar day and week view: short entries (under 45 minutes) show their title and time on one line, so the title stays readable; the handles that change the duration sit on the border instead of on the text.",
+  "issues": [1293]
+}
