@@ -14,7 +14,7 @@ import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-gue
 import { restrictedRows } from "./workspaces-indexes";
 import { cacheVersion, VersionedCache } from "@/modules/platform/cache-versions";
 import { HttpError } from "@/modules/platform/http-error";
-import { inReadMemo, memoized, peekMemo } from "@/modules/platform/read-memo";
+import { inReadMemo, keepUntil, memoized, peekMemo } from "@/modules/platform/read-memo";
 import type { Identity, Page, Role, Space } from "@/modules/shared/types";
 export const rank = { viewer: 1, editor: 2, owner: 3 } satisfies Record<Role, number>;
 // The groups a person is in (`group_id IN (SELECT group_id FROM group_members WHERE user_id=?)`).
@@ -177,23 +177,38 @@ export async function pageRole(user: Identity, page: Page | PageLink): Promise<R
 // the call ends. "commenter" and "viewer" both read; only "commenter"
 // comments (modules/api/api.ts comment.create asks callShareOnly()).
 const CALL_STALE_MS = 70_000;
-export async function callShareRole(user: Pick<Identity, "id">, pageId: string): Promise<"viewer" | "commenter" | "editor" | null> {
-  const roles = await memoized(`callshare:${user.id}`, async () =>
+type CallShare = "viewer" | "commenter" | "editor";
+export async function callShareRole(user: Pick<Identity, "id">, pageId: string): Promise<CallShare | null> {
+  return (await callSharedPages(user)).get(pageId) ?? null;
+}
+// Every page a running call shares with this person now, with the highest
+// right per page. A kept answer built from it lasts until the first of
+// these presences would go stale (modules/platform/kept-answers.ts).
+export async function callSharedPages(user: Pick<Identity, "id">): Promise<ReadonlyMap<string, CallShare>> {
+  const rows = await memoized(`callshare:${user.id}`, async () =>
     await orm
-      .select({ page_id: callPageSharesTable.page_id, role: sql<"viewer" | "commenter" | "editor">`${callPageSharesTable.role}` })
+      .select({ page_id: callPageSharesTable.page_id, role: sql<CallShare>`${callPageSharesTable.role}`, seen_at: callMembersTable.seen_at })
       .from(callPageSharesTable)
       .innerJoin(callMembersTable, eq(callMembersTable.call_id, callPageSharesTable.call_id))
       .where(and(eq(callMembersTable.user_id, user.id), gte(callMembersTable.seen_at, Date.now() - CALL_STALE_MS))),
   );
   const order = { viewer: 1, commenter: 2, editor: 3 } as const;
-  return roles.filter((r) => r.page_id === pageId).map((r) => r.role).sort((a, b) => order[b] - order[a])[0] ?? null;
+  const best = new Map<string, CallShare>();
+  for (const r of rows) {
+    keepUntil(r.seen_at + CALL_STALE_MS);
+    const had = best.get(r.page_id);
+    if (!had || order[r.role] > order[had]) best.set(r.page_id, r.role);
+  }
+  return best;
 }
 // The call's share alone gives this person the page (no stored role): its right.
 export async function callShareOnly(user: Identity, page: Page) {
   if (user.apiScope || (await storedPageRole(user, page))) return null;
   return await callShareRole(user, page.id);
 }
-async function storedPageRole(user: Identity, page: Page | PageLink): Promise<Role | null> {
+// The role as stored, without a call's share: what may be kept across
+// requests (a share ends with the clock, without a write).
+export async function storedPageRole(user: Identity, page: Page | PageLink): Promise<Role | null> {
   // Known from the roles of all pages of the workspace (workspaceRoles()),
   // when they were computed in this request for the page as it is stored.
   const known = knownRole(user, page) ?? knownRole(user, page, await keptRoles(user, page.workspace_id));

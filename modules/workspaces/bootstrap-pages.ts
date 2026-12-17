@@ -5,7 +5,8 @@
 // Kept under versions that triggers move (modules/platform/cache-versions.ts):
 // - the stored pages of a workspace under "pages:<workspace>" (any change
 //   of one of its pages), and what a person sees of them under that and
-//   "roles" (everything pageRole() reads);
+//   "roles" (everything storedPageRole() reads; a call's share is added
+//   per request, withCallShares());
 // - which of them a person may read under "roles" alone: a page saved,
 //   renamed, restyled or put into the trash changes the list's content but
 //   not who reads it – a page created, moved (workspace, space, parent,
@@ -32,7 +33,7 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-guests";
 import { cacheVersion, VersionedCache } from "@/modules/platform/cache-versions";
 import { contentTag, jsonWithTag, tagMatches } from "@/modules/platform/etag";
-import { pageRole, workspaceRoles } from "./permissions";
+import { callSharedPages, storedPageRole, workspaceRoles } from "./permissions";
 import type { Identity, Page, Role } from "@/modules/shared/types";
 
 export type Member = { id: string; name: string; email: string; disabled: number; avatar: string | null; role: Role; guest: number };
@@ -72,12 +73,13 @@ async function storedPages(workspaceId: string) {
 }
 // Workflow pages are not for guests (#168).
 const forGuest = (p: Page, guest: boolean) => !(guest && p.kind === "workflow");
-// The pages with a role for the person (a guest's workflow pages too: the
-// kept bits say who reads, not what a guest is shown).
+// The pages with a stored role for the person (a guest's workflow pages
+// too: the kept bits say who reads, not what a guest is shown). A call's
+// share is not kept: it ends with the clock (withCallShares()).
 async function readable(user: Identity, pages: readonly Page[], workspaceId: string) {
   await workspaceRoles(user, workspaceId);
   const out: Page[] = [];
-  for (const p of pages) if (await pageRole(user, p)) out.push(p);
+  for (const p of pages) if (await storedPageRole(user, p)) out.push(p);
   return out;
 }
 function readableBits(pages: readonly Page[], index: ReadonlyMap<string, number>): Readable {
@@ -96,9 +98,27 @@ async function fromBits(user: Identity, stored: readonly Page[], kept: Readable,
   for (const p of stored) {
     if (!forGuest(p, guest)) continue;
     const i = kept.index.get(p.id);
-    if (i === undefined ? await pageRole(user, p) : kept.bits[i >> 3] & (1 << (i & 7))) out.push(p);
+    if (i === undefined ? await storedPageRole(user, p) : kept.bits[i >> 3] & (1 << (i & 7))) out.push(p);
   }
   return out;
+}
+
+// The kept list with the pages a running call shares with a signed-in
+// person (pageRole(); never for an API token), in the workspace's order,
+// for this request only. The tag then names them, so the ETag changes when
+// the share ends.
+async function withCallShares(user: Identity, stored: readonly Page[], pages: Page[], guest: boolean, tag: PartTag | null) {
+  if (user.apiScope) return { pages, tag };
+  const shared = await callSharedPages(user);
+  if (!shared.size) return { pages, tag };
+  const have = new Set(pages.map((p) => p.id));
+  const extra = stored.filter((p) => shared.has(p.id) && !have.has(p.id) && forGuest(p, guest));
+  if (!extra.length) return { pages, tag };
+  for (const p of extra) have.add(p.id);
+  return {
+    pages: stored.filter((p) => have.has(p.id)),
+    tag: tag && { key: tag.key, version: `${tag.version}|call:${extra.map((p) => p.id).join(",")}` },
+  };
 }
 
 // The pages of the workspace this person may read, in their order, and
@@ -107,7 +127,7 @@ async function fromBits(user: Identity, stored: readonly Page[], kept: Readable,
 export async function sidebarPages(user: Identity, workspaceId: string, guest: boolean): Promise<{ pages: Page[]; stored: readonly Page[]; tag: PartTag | null }> {
   if (inTransaction()) {
     const stored = await storedPages(workspaceId);
-    return { pages: (await readable(user, stored, workspaceId)).filter((p) => forGuest(p, guest)), stored, tag: null };
+    return { ...(await withCallShares(user, stored, (await readable(user, stored, workspaceId)).filter((p) => forGuest(p, guest)), guest, null)), stored };
   }
   // The versions before anything is read (modules/platform/cache-versions.ts).
   const pagesVersion = await cacheVersion(`pages:${workspaceId}`);
@@ -117,7 +137,7 @@ export async function sidebarPages(user: Identity, workspaceId: string, guest: b
   let stored = workspacePages.get(workspaceId, pagesVersion);
   if (!stored) workspacePages.set(workspaceId, pagesVersion, (stored = await storedPages(workspaceId)));
   const kept = pageLists.get(key, version);
-  if (kept) return { pages: kept.list, stored, tag: { key, version } };
+  if (kept) return { ...(await withCallShares(user, stored, kept.list, guest, { key, version })), stored };
   const bits = readablePages.get(key, rolesVersion);
   let pages: Page[];
   if (bits) pages = await fromBits(user, stored, bits, guest);
@@ -129,7 +149,7 @@ export async function sidebarPages(user: Identity, workspaceId: string, guest: b
     readablePages.set(key, rolesVersion, readableBits(read, index));
   }
   pageLists.set(key, version, { list: pages });
-  return { pages, stored, tag: { key, version } };
+  return { ...(await withCallShares(user, stored, pages, guest, { key, version })), stored };
 }
 
 // The members of the workspace with their role and whether they are a
