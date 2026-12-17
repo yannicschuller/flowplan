@@ -188,7 +188,7 @@ export function Root({ children, open: openProp, defaultOpen = false, onOpenChan
       // The end of a press that began before the menu opened (the finger
       // lifted after a long press opened it): no press outside for Radix;
       // Base UI closes on its touchend (useOutsidePressArmed).
-      if (details.reason === "outside-press" && !outsidePressCounts()) return details.cancel();
+      if (details.reason === "outside-press" && !outsidePressCounts(details.event)) return details.cancel();
       if (details.reason === "outside-press" || details.reason === "focus-out") {
         const handlers = content.current;
         if (details.reason === "outside-press") {

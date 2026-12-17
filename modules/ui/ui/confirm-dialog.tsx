@@ -193,7 +193,7 @@ export function ConfirmHost() {
     // same event as its own.
     <Dialog.Root open={!!question} actionsRef={unmount} onOpenChange={(open, details) => {
         if (open) return;
-        if (details.reason === "escape-key" || details.reason === "focus-out" || (details.reason === "outside-press" && !outsidePressCounts())) {
+        if (details.reason === "escape-key" || details.reason === "focus-out" || (details.reason === "outside-press" && !outsidePressCounts(details.event))) {
           details.cancel();
           details.allowPropagation();
           return;
