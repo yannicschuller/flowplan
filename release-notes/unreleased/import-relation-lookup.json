@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "CSV- und Excel-Import: Eine Relationsspalte findet ihre Einträge auf Wunsch über eine andere Eigenschaft der verknüpften Datenbank, etwa Kontakte über E-Mail-Adresse oder Benutzername. Die Vorschau nennt Werte ohne oder mit mehreren Treffern; sie bleiben leer.",
+  "en": "CSV and Excel import: a relation column can find its records by another property of the related database, such as contacts by e-mail address or user name. The preview names values that match no record or several; they stay empty.",
+  "issues": [1268]
+}

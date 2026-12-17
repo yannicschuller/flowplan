@@ -10,6 +10,8 @@ import { FormFlow, FormThanks, useFormDraft } from "./form-flow";
 import { FormHoneypot, useFormProof } from "./form-proof";
 import { formRedirect, formSuggestionsAllowed, localizedFormTexts, type FormConfig } from "@/lib/form-settings";
 import type { Field } from "@/lib/types";
+import { takePictures } from "./form-rich-images";
+import { plainRichAnswers } from "@/lib/form-rich-text";
 export default function FormClient({
   token,
   title,
@@ -57,11 +59,13 @@ export default function FormClient({
   const spam = useFormProof(token, guarded && !closed);
   const honeypot = useRef<HTMLInputElement>(null);
   // Sends the answers (with files as multipart) and returns the reply.
-  const send = async (answers: Record<string, unknown>) => {
+  const send = async (given: Record<string, unknown>) => {
     const proof = guarded ? await spam.proof() : null;
     const extra = guarded ? { proof: proof ?? undefined, honeypot: honeypot.current?.value || "" } : {};
+    // Pictures in formatted answers (#1269) go as `image:<question>` parts.
+    const { answers, files: pictures } = takePictures(given);
     const files = Object.entries(answers).filter(([, v]) => Array.isArray(v) && v.some((x) => x instanceof File));
-    if (!files.length) {
+    if (!files.length && !pictures.length) {
       const result = await api<{ ticket?: string; mailed?: boolean }>(`/api/forms/${token}`, { cells: answers, ...extra });
       if (result) spam.done(proof);
       return result;
@@ -69,6 +73,7 @@ export default function FormClient({
     const body = new FormData();
     body.set("payload", JSON.stringify({ cells: Object.fromEntries(Object.entries(answers).filter(([key]) => !files.some(([id]) => id === key))), ...extra }));
     for (const [key, list] of files) for (const file of list as File[]) body.append(`file:${key}`, file);
+    for (const [key, list] of pictures) for (const file of list) body.append(`image:${key}`, file);
     const response = await fetch(`/api/forms/${token}`, { method: "POST", body });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(serverMessage(data.error) || t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
@@ -79,7 +84,8 @@ export default function FormClient({
     const result = await send(answers);
     if (!result) throw new Error(t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
     if (result.ticket) setTicket({ url: `/ticket/${result.ticket}`, mailed: !!result.mailed });
-    setDone(answers);
+    // The thank-you page's placeholders read formatted answers as text.
+    setDone(plainRichAnswers(fields, config, answers));
   };
   const ticketLink = ticket && (
     <div className="ticket-link">
