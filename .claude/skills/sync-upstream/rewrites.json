@@ -90348,7 +90348,7 @@
       "note": "The fork serves every handler from app/api/[...path]/route.ts without framework segment options, so `export const dynamic` is dropped. The Retry-After header is added with ...(!!retryAfter && …) (anti-slop no-conditional-empty-object-spread)."
     },
     {
-      "from": "components/settings/user/sharing.tsx",
+      "from": "modules/settings/ui/user/sharing.tsx",
       "names": [
         "SharingSection",
         "ShareItem",
@@ -90493,6 +90493,74 @@
         "modules/i18n/i18n-catalogs.ts"
       ],
       "note": "The fork sorts catalogue patterns by fixed text only (4164cb476) and keeps the catalogue's order on a tie; upstream's tie-breaker (af0864a30, the longer regex first) put \"{0} until {1}\" before \" until {0}\", whose empty first placeholder garbled the text (tests/i18n-catalog-patterns.test.ts). Upstream's own pattern-order test passes with it."
+    },
+    {
+      "from": "modules/settings/ui/user/sharing.tsx",
+      "names": [
+        "SharingSection"
+      ],
+      "to": [
+        "modules/settings/ui/user/sharing.tsx"
+      ],
+      "note": "Settings → Sharing follow-up: a scope load starts from an empty list (useAbortableTask onStart), so a failed load never shows the earlier list of that scope; an action reloads the scope on screen, not the one it started in; and a list answer older than the one shown is dropped (tests/settings-sharing-scope.test.ts). Upstream reloads the scope the action started in and shows it under the other scope's heading."
+    },
+    {
+      "from": "modules/chat/ui/channel-settings.tsx",
+      "names": [
+        "WebhooksSection"
+      ],
+      "to": [
+        "modules/chat/ui/channel-settings.tsx"
+      ],
+      "note": "A webhook command's answer (the only copy of a new or regenerated address) is shown as soon as the command succeeds; the list reloads on its own afterwards and a failed reload is reported without hiding the address; an older list answer never replaces a newer one (tests/browser/chat-webhook-address.spec.ts). Upstream awaits the reload inside the command, so a failed reload drops the address after the old one already stopped working."
+    },
+    {
+      "from": "docs/content/docs/languages.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "docs/content/docs/languages.md"
+      ],
+      "note": "The fork offers only Japanese (default), English and English (US) (modules/i18n/i18n.ts LOCALES): the page lists those, the browser fallback is Japanese, the Chinese, Spanish and Hindi paragraphs and the Traditional Chinese section are gone, dates name ja-JP/en-GB/en-US, and adding a language names LOCALES. Port upstream edits to the other sections; keep language lists to the fork's."
+    },
+    {
+      "from": "docs/content/docs/en/languages.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "docs/content/docs/en/languages.md"
+      ],
+      "note": "The fork offers only Japanese (default), English and English (US) (modules/i18n/i18n.ts LOCALES): the page lists those, the browser fallback is Japanese, the Chinese, Spanish and Hindi paragraphs and the Traditional Chinese section are gone, dates name ja-JP/en-GB/en-US, and adding a language names LOCALES. Port upstream edits to the other sections; keep language lists to the fork's."
+    },
+    {
+      "from": "docs/content/docs/first-steps.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "docs/content/docs/first-steps.md"
+      ],
+      "note": "The language paragraph lists the fork's languages only: 日本語, English and English (US) (modules/i18n/i18n.ts LOCALES). Port upstream edits elsewhere on the page as they are."
+    },
+    {
+      "from": "docs/content/docs/en/first-steps.md",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "docs/content/docs/en/first-steps.md"
+      ],
+      "note": "The language paragraph lists the fork's languages only: 日本語, English and English (US) (modules/i18n/i18n.ts LOCALES). Port upstream edits elsewhere on the page as they are."
+    },
+    {
+      "from": "tests/browser/settings-sharing.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-sharing.spec.ts"
+      ],
+      "note": "Owner decision: the spec makes its own administrator in the test server's database (tests/browser/setup-wizards.ts adminContext, desktop or phone by project) instead of skipping without TEST_ADMIN_* secrets, so CI runs it; it visits / first to make the personal workspace, parses the bootstrap with zod, takes the page id through createdResult and uses absolute URLs (the context has no baseURL)."
     }
   ]
 }

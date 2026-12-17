@@ -23,6 +23,7 @@
 //                      rejects (tests/image-providers-mock.ts): add it to renames.json first
 //   gone               the fork deleted the file or declaration (or style sheet, or rule) and nothing says where it went
 //   other              a file that is neither code nor CSS: one line, its fork path
+//                      (rewritten, with its whole diff, when rewrites.json lists it)
 //   auto               the three-way merge carries it
 //
 // A rewritten or moved code item with several destinations, or of a long declaration,
@@ -502,7 +503,9 @@ export function portList({ from, to = "upstream/main", repo = process.cwd(), imp
   const code = changed.filter((c) => CODE.test(c.file) && c.where.path && c.status !== "A");
   // Style sheets: new ones too, a rule of them may use a converted class.
   const sheets = changed.filter((c) => CSS.test(c.file) && c.where.path);
-  const diffed = [...code, ...sheets];
+  // Other files the fork rewrote (docs pages, workflows, manifests): their whole diff is the item.
+  const recordedOther = changed.filter((c) => !CODE.test(c.file) && !CSS.test(c.file) && c.where.path && rewrites.some((r) => r.from === c.where.path));
+  const diffed = [...code, ...sheets, ...recordedOther];
   const hunks = diffed.length ? parseHunks(git(["--literal-pathspecs", "-c", "core.quotePath=false", "diff", "-U0", "--no-renames", from, to, "--", ...diffed.map((c) => c.file)], top)) : new Map();
   const content = blobs(diffed.flatMap((c) => [`${from}:${c.file}`, `${to}:${c.file}`]), top);
   // Only changed origins and their destinations can be consulted by whereIs().
@@ -561,6 +564,12 @@ export function portList({ from, to = "upstream/main", repo = process.cwd(), imp
     }
     // Static metadata (icons, manifests, etc.) also creates URLs in Next.
     if (!CODE.test(file) && !(status === "A" && startEntry(forkFile))) {
+      const recorded = rewriteOf(rewrites.filter((r) => r.from === forkFile));
+      if (recorded) {
+        const diff = (hunks.get(file) ?? []).map((h) => h.text).join("\n");
+        report.items.push({ ...recorded, file, forkFile, status, declaration: MODULE_SCOPE, kind: status === "A" ? "added" : status === "D" ? "removed" : "changed", ...(!!diff && { diff }) });
+        continue;
+      }
       const note = NOTES[file] ?? (status === "M" && !existsSync(path.join(top, forkFile)) ? "the fork deleted it" : undefined);
       report.items.push({ category: "other", file, forkFile, status, ...(!!note && { note }) });
       continue;

@@ -7,7 +7,7 @@
 // between "Nur meine" and "Alle" (every share of the instance;
 // #settings/sharing/all opens it there, the link of Offene Zugänge).
 // Anchor: #settings/sharing/shares.
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ArrowSquareOut, ClipboardText, EnvelopeSimple, Globe, Link as LinkIcon, MagnifyingGlass, ShareNetwork, User, UsersThree } from "@phosphor-icons/react";
 import type { ShareRole, SharingItem, SharingOverview, SharingRow, SharingScope } from "@/modules/workspaces/sharing-overview";
 import { pageLocationHash } from "@/modules/ui/page-location";
@@ -53,13 +53,21 @@ export default function SharingSection() {
   const [place, setPlace] = useState("all");
   const [right, setRight] = useState<RightFilter>("all");
   const [sort, setSort] = useState<Sort>("date");
-  // A reload that ends after a switch of "Nur meine"/"Alle" keeps the new list.
+  // Only a list of the scope on screen, and never an older one over a newer:
+  // a reload that ends after a switch of "Nur meine"/"Alle", or after a later
+  // request's answer, is dropped.
   const scopeRef = useLiveRef(scope);
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const answer = await api<SharingOverview>(`/api/sharing?scope=${scope}`, undefined, {}, signal);
-    if (!signal?.aborted && scopeRef.current === scope) setData(answer);
-  }, [scope, scopeRef]);
-  useAbortableTask(load, { onError: (cause) => onError(settingsError(cause)) });
+  const requests = useRef({ sent: 0, shown: 0 });
+  const fetchList = useCallback(async (which: SharingScope, signal?: AbortSignal) => {
+    const request = ++requests.current.sent;
+    const answer = await api<SharingOverview>(`/api/sharing?scope=${which}`, undefined, {}, signal);
+    if (signal?.aborted || request < requests.current.shown || scopeRef.current !== which) return;
+    requests.current.shown = request;
+    setData(answer);
+  }, [scopeRef]);
+  const load = useCallback((signal: AbortSignal) => fetchList(scope, signal), [fetchList, scope]);
+  // A new scope starts from loading: an earlier list of it is never shown in its place.
+  useAbortableTask(load, { onStart: () => setData(null), onError: (cause) => onError(settingsError(cause)) });
   // Only the list of the scope on screen: after a switch, loading until it arrives.
   const current = data?.scope === scope ? data : null;
   // The address of Offene Zugänge (#settings/sharing/all) while open.
@@ -76,7 +84,8 @@ export default function SharingSection() {
     try {
       if (asAdmin) await api("/api/admin/security", body);
       else await mutate(body);
-      await load();
+      // The list on screen now, which may be the other scope than where the action started.
+      await fetchList(scopeRef.current ?? scope);
     } finally {
       setBusy(false);
     }

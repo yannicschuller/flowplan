@@ -993,6 +993,49 @@ test("upstream's edit of a renamed file goes to its fork path; a new misnamed he
   }
 });
 
+test("a docs page listed in rewrites.json is rewritten with its whole diff; an unlisted one stays other", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const dir = mkdtempSync(path.join(tmpdir(), "port-list-docs-"));
+  const write = (files: Record<string, string>) => {
+    for (const [f, text] of Object.entries(files)) {
+      mkdirSync(path.join(dir, path.dirname(f)), { recursive: true });
+      writeFileSync(path.join(dir, f), text);
+    }
+  };
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" }).trim();
+  try {
+    const conf = ".claude/skills/sync-upstream";
+    const page = "docs/content/docs/languages.md";
+    write({
+      [`${conf}/modules.json`]: "{}",
+      [`${conf}/redirects.json`]: '{ "redirects": [] }',
+      [`${conf}/rewrites.json`]: JSON.stringify({ rewrites: [{ from: page, names: ["(module scope)"], to: [page], note: "The fork offers Japanese and English." }] }),
+      [`${conf}/css-partials.json`]: "[]",
+      [page]: lines("# Languages", "", "German and English."),
+      "docs/content/docs/journal.md": lines("# Journal"),
+    });
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "base");
+    const base = git("rev-parse", "HEAD");
+    write({ [page]: lines("# Languages", "", "German, English and Hindi."), "docs/content/docs/journal.md": lines("# Journal", "", "Days.") });
+    git("add", "-A");
+    git("commit", "-qm", "tip");
+    const tip = git("rev-parse", "HEAD");
+    const report = portList({ from: base, to: tip, repo: dir });
+    const of = (file: string) => report.items.filter((i: { file: string }) => i.file === file);
+    assert.deepEqual(of(page).map((i: Item) => [i.category, i.declaration, i.kind, i.to, i.note]), [["rewritten", "(module scope)", "changed", page, "The fork offers Japanese and English."]]);
+    assert.match(of(page)[0]?.diff ?? "", /\+German, English and Hindi\./);
+    assert.deepEqual(of("docs/content/docs/journal.md").map((i: Item) => i.category), ["other"]);
+    assert.match(render(report), /## rewritten[\s\S]*`\(module scope\)` \(changed\) in `docs\/content\/docs\/languages\.md`/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const APP_BASE = lines(
   "export default function App() {",
   '  const [title, setTitle] = useState("");',

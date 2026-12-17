@@ -4298,7 +4298,7 @@
     },
     "tests/browser/settings-sharing.spec.ts": {
       "upstream": "67e51abbbb913493d5b16d3ac254d5415a710385",
-      "fork": "8e511a9b90cb66f319159d3b9fe9018ecd13ae1c"
+      "fork": "e00690a5fd1d83ea2230e9466c1b87d2acc4f89d"
     },
     "tests/browser/settings-start.spec.ts": {
       "upstream": "5b8cd4dea7bb461b9c6c782ecb1e9b813565fcdf",
