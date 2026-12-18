@@ -63,13 +63,19 @@ test("quick search finds compound words and records, filters by kind and opens e
   await expect(hit.locator("mark")).toHaveCount(1);
   // The path to the record and when it was edited (#243).
   await expect(hit.locator(".palette-path")).toContainText(`Suchziel ${tag}`);
-  await expect(hit.locator(".palette-path")).toContainText("Bearbeitet");
+  await expect(hit.locator(".palette-date")).toContainText("Bearbeitet");
   await page.screenshot({
     path: `test-results/search-verification/${testInfo.project.name}-results.png`,
   });
-  await dialog.getByRole("radio", { name: "Dokumente", exact: true }).click();
+  // The type is a menu of "+ Filter" (Typ).
+  const chooseType = async (name: string) => {
+    await dialog.getByRole("button", { name: "Filter hinzufügen" }).click();
+    await page.getByRole("menuitem", { name: "Typ", exact: true }).click();
+    await page.getByRole("menuitemradio", { name, exact: true }).click();
+  };
+  await chooseType("Dokumente");
   await expect(dialog.getByText("Nichts gefunden.")).toBeVisible();
-  await dialog.getByRole("radio", { name: "Einträge", exact: true }).click();
+  await chooseType("Einträge");
   await expect(hit).toBeVisible();
   await hit.click();
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
@@ -105,7 +111,7 @@ test("quick search finds compound words and records, filters by kind and opens e
   await page.keyboard.press("Escape");
   await page.keyboard.press("ControlOrMeta+k");
   await input.fill(`hausmeister ${tag}`);
-  await dialog.getByRole("radio", { name: "Kommentare", exact: true }).click();
+  await chooseType("Kommentare");
   const commentHit = dialog.getByRole("option", { name: /Kommentar von/ });
   await expect(commentHit).toBeVisible();
   await expect(commentHit).toContainText(`Kommentar in Suchziel ${tag}`);

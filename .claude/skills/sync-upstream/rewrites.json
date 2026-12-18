@@ -41869,7 +41869,7 @@
       "to": [
         "tests/browser/search.spec.ts"
       ],
-      "note": "Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork quick search (Notion-style): the edit time is .palette-date inside the grey line under the title, and the type is chosen in the \"Filter hinzufügen\" menu (Typ) instead of radio chips."
     },
     {
       "from": "tests/browser/tasks-to-database.spec.ts",
@@ -43577,7 +43577,7 @@
       "to": [
         "tests/browser/command-palette.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork quick search (Notion-style): the group of today's pages is #palette-recent-today (headed \"Heute\")."
     },
     {
       "from": "tests/browser/comment-attachments.spec.ts",
@@ -49690,7 +49690,7 @@
       "to": [
         "tests/browser/search-palette.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Fork quick search (Notion-style, kuro/notion-search): the empty list's groups are Heute, Gestern, Letzte 7 Tage, Früher (#palette-recent-today, no \"Zuletzt angesehen\" prefix), the grey line under a hit holds path, creator and .palette-date in every layout, and the count reads \"Suchergebnisse (N)\"."
     },
     {
       "from": "tests/browser/ai-effort-workflow-tokens.spec.ts",
@@ -75013,7 +75013,7 @@
       "to": [
         "tests/browser/journal-days.spec.ts"
       ],
-      "note": "Append to the full wrapped title consistently on macOS and other platforms. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The graph label for today includes the year, as the app's long day title does (anti-slop/no-month-day-format)."
+      "note": "Append to the full wrapped title consistently on macOS and other platforms. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The graph label for today includes the year, as the app's long day title does (anti-slop/no-month-day-format). Fork quick search (Notion-style): \"Ohne Journaltage\" is switched on under the sliders icon at the bottom right (on a phone in \"Filter hinzufügen\") and shows as a chip while on."
     },
     {
       "from": "tests/browser/database-drop.spec.ts",

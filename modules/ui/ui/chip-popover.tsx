@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { CaretDown } from "@phosphor-icons/react";
+import { escapeForLayer } from "./layer-host";
 import { safeInsets } from "./safe-area";
 import { visibleArea } from "./select";
 
@@ -156,10 +157,13 @@ export function ChipPopover({
           aria-label={panelLabel}
           tabIndex={-1}
           className={`chip-popover ${panelClassName}`}
+          // data-layer: inside a dialog (the quick search), Escape closes the panel, not the dialog.
+          data-layer=""
           style={shift ? { left: shift } : undefined}
           onKeyDown={(e) => {
-            // A select that only closed its own list keeps the panel open.
-            if (e.key !== "Escape" || e.defaultPrevented) return;
+            // A select that only closed its own list keeps the panel open;
+            // a dialog around it left the key to this panel.
+            if (e.key !== "Escape" || (e.defaultPrevented && !escapeForLayer(e.nativeEvent))) return;
             e.preventDefault();
             e.stopPropagation();
             setOpen(false);

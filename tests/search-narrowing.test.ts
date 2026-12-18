@@ -1,0 +1,78 @@
+// The quick search's filters (modules/search/search-index.ts SearchNarrowing):
+// created by, in a page, last edited and title only, with the author of each hit.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-search-narrowing-"));
+const { run, id } = await import("../modules/platform/db");
+const { createWorkspace } = await import("../modules/workspaces/seed");
+const { command, bootstrap } = await import("../modules/api/api");
+const { searchWorkspace, recentlyVisited, drainSearchIndex } = await import("../modules/search/search-index");
+
+async function person(name: string): Promise<Identity> {
+  const uid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
+}
+const lena = await person("Lena");
+const tom = await person("Tom");
+const wid = await createWorkspace(lena.id, "Suche");
+const space = (await bootstrap(lena, wid)).spaces[0].id;
+await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, tom.id, "editor");
+const create = async (who: Identity, title: string, extra: { parentId?: string; kind?: string } = {}) =>
+  createdResult(await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document", ...extra })).id;
+const root = await create(lena, "Okapi Projekt");
+const child = await create(lena, "Okapi Plan", { parentId: root });
+const outside = await create(lena, "Okapi Notizen");
+const byTom = await create(tom, "Okapi von Tom");
+const body = await create(lena, "Allgemeines");
+await run("UPDATE documents SET html=? WHERE page_id=?", "<p>Okapi steht nur im Text</p>", body);
+await run("UPDATE pages SET updated_at=? WHERE id=?", "2020-01-01 10:00:00", outside);
+await drainSearchIndex();
+const titles = async (query: string, options: NonNullable<Parameters<typeof searchWorkspace>[3]> = {}) =>
+  (await searchWorkspace(lena, wid, query, { ...options })).map((r) => r.title).sort();
+
+test("every hit names who created it", async () => {
+  const hits = await searchWorkspace(lena, wid, "Okapi");
+  assert.equal(hits.find((h) => h.id === child)?.author, "Lena");
+  assert.equal(hits.find((h) => h.id === byTom)?.author, "Tom");
+});
+
+test("created by: only what that person created", async () => {
+  assert.deepEqual(await titles("Okapi", { createdBy: tom.id }), ["Okapi von Tom"]);
+  assert.deepEqual(await titles("Okapi", { createdBy: lena.id }), ["Allgemeines", "Okapi Notizen", "Okapi Plan", "Okapi Projekt"]);
+});
+
+test("in a page: the page and what is below it", async () => {
+  assert.deepEqual(await titles("Okapi", { inPage: root }), ["Okapi Plan", "Okapi Projekt"]);
+  // Without words: the pages inside.
+  assert.deepEqual(await titles("", { inPage: root }), ["Okapi Plan", "Okapi Projekt"]);
+});
+
+test("last edited: a date expression narrows by the last change", async () => {
+  assert.ok(!(await titles("Okapi", { edited: "-7d" })).includes("Okapi Notizen"));
+  assert.deepEqual(await titles("Okapi", { edited: "2020" }), ["Okapi Notizen"]);
+  assert.deepEqual(await titles("", { createdBy: lena.id, edited: "2020" }), ["Okapi Notizen"]);
+});
+
+test("title only: no hit that stands in the text only", async () => {
+  assert.ok((await titles("Okapi")).includes("Allgemeines"));
+  assert.ok(!(await titles("Okapi", { titleOnly: true })).includes("Allgemeines"));
+  assert.ok((await titles("Okapi", { titleOnly: true })).includes("Okapi Plan"));
+});
+
+test("filters apply to queries with operators too", async () => {
+  assert.deepEqual(await titles("Okapi OR Allgemeines", { createdBy: tom.id }), ["Okapi von Tom"]);
+  assert.deepEqual(await titles("Okapi OR Allgemeines", { inPage: root }), ["Okapi Plan", "Okapi Projekt"]);
+  assert.ok(!(await titles("Okapi OR Allgemeines", { titleOnly: true })).includes("Allgemeines"));
+});
+
+test("recently visited pages carry their author", async () => {
+  await run("INSERT INTO search_visits(user_id,page_id,row_id,last_at,visits) VALUES(?,?,?,?,?)", lena.id, byTom, "", Date.now(), 1);
+  const recent = await recentlyVisited(lena, wid);
+  assert.equal(recent.find((r) => r.id === byTom)?.author, "Tom");
+});

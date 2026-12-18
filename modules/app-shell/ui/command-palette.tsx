@@ -8,17 +8,18 @@
 // as a function of the query, and what choosing a hit or command means.
 import { z } from "zod";
 import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
-import { displayDateTime, displayWeekdayDate } from "@/modules/shared/display-date";
-import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { displayDateTime } from "@/modules/shared/display-date";
 import { useEffectEvent, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   BookmarkSimple,
-  CalendarX,
+  CaretDown,
   ChatCircleText,
+  Check,
   FunnelSimple,
   MagnifyingGlass,
   Plus,
   SidebarSimple,
+  SlidersHorizontal,
   Sparkle,
   SquareSplitHorizontal,
   X,
@@ -26,11 +27,11 @@ import {
 import type { FeatureModule } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import type { WorkspacePlace } from "@/modules/workspaces/workspace-navigation";
-import type { Page, Space } from "@/modules/shared/types";
+import type { MemberProfile, Page, Space } from "@/modules/shared/types";
 import type { RecentVisit, SearchKind, SearchResult, SearchSort } from "@/modules/search/search-index";
 import type { WorkspaceTaxonomy } from "@/modules/document-model/page-properties";
 import { contextOf, parseSearchTokens, tagToken } from "@/modules/document-model/page-properties";
-import { groupByDay, hitPath } from "@/modules/search/search-palette";
+import { groupByAge, hitPath } from "@/modules/search/search-palette";
 import { indexById, type PathRecordParent } from "@/modules/document-model/page-path";
 import { openModeOf, type OpenMode } from "@/modules/settings-kit/open-place";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
@@ -38,7 +39,9 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { usePanelQuery, waitForInput } from "@/modules/ui/ui/query-boundary";
 import { Modal, PageIcon, api, deviceOffline, friendlyError } from "@/modules/ui/ui/ui";
 import { ago } from "@/modules/ui/ui/format";
-import { Select } from "@/modules/ui/ui/select";
+import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
+import { NO_NARROW, PaletteFilterRow, narrowed, type PaletteNarrow } from "./palette-filters";
 import { SearchTagFilter, useTagSuggest } from "@/modules/documents/ui/tag-suggestions";
 import { isPdfName } from "@/modules/shared/file-url";
 import { openPdfPanel } from "@/modules/ui/ui/pdf-loader";
@@ -82,7 +85,9 @@ type PaletteItem =
   | { kind: "recent"; id: string; result: RecentVisit }
   | { kind: "command"; id: string; action: CommandAction }
   // A chat message (#951, GET /api/chat/search): its own group below the hits.
-  | { kind: "chat"; id: string; hit: ChatHit };
+  | { kind: "chat"; id: string; hit: ChatHit }
+  // "Ask AI": the typed question, pinned above the hits.
+  | { kind: "ask"; id: string; question: string };
 export type ChatHit = {
   messageId: string;
   channelId: string;
@@ -103,6 +108,9 @@ export type CommandPaletteProps = {
   // (decrypted), without deleted ones and template drafts.
   pages: readonly Page[];
   spaces: readonly Space[];
+  // The people of the workspace ("Created by") and the person using it.
+  members?: readonly MemberProfile[];
+  userId?: string;
   recordParents: readonly PathRecordParent[];
   taxonomy?: WorkspaceTaxonomy;
   recentVisits?: readonly { pageId: string; seenAt: number }[];
@@ -148,6 +156,8 @@ export function CommandPalette(props: CommandPaletteProps) {
     [sort, setSort] = useState<SearchSort>("relevance"),
     [kind, setKind] = useState<SearchKind>("all"),
     [space, setSpace] = useState(""),
+    // Title only, created by, in page, last edit: forgotten when the search closes.
+    [narrow, setNarrowState] = useState<PaletteNarrow>(NO_NARROW),
     // "Ohne Journaltage": hits on journal days left out (remembered here).
     [noDays, setNoDays] = useState(false);
   // The element that opened the quick search gets the focus back when it
@@ -178,6 +188,7 @@ export function CommandPalette(props: CommandPaletteProps) {
         setSplit(false);
         setTab(null);
         setQuery("");
+        setNarrowState(NO_NARROW);
       },
       hide: () => {
         openRef.current = false;
@@ -198,6 +209,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     setSplit(false);
     setTab(null);
     setQuery("");
+    setNarrowState(NO_NARROW);
   };
   const t = useT();
   return (
@@ -225,6 +237,8 @@ export function CommandPalette(props: CommandPaletteProps) {
           setKind={setKind}
           space={space}
           setSpace={setSpace}
+          narrow={narrow}
+          setNarrow={(next) => setNarrowState((n) => ({ ...n, ...next }))}
           sort={sort}
           setSort={setSort}
           noDays={noDays}
@@ -250,6 +264,8 @@ export function CommandPalette(props: CommandPaletteProps) {
 function PaletteBody({
   pages,
   spaces,
+  members = [],
+  userId = "",
   recordParents,
   taxonomy,
   recentVisits,
@@ -274,6 +290,8 @@ function PaletteBody({
   setKind,
   space,
   setSpace,
+  narrow,
+  setNarrow,
   sort,
   setSort,
   noDays,
@@ -289,6 +307,8 @@ function PaletteBody({
   setKind: (kind: SearchKind) => void;
   space: string;
   setSpace: (space: string) => void;
+  narrow: PaletteNarrow;
+  setNarrow: (next: Partial<PaletteNarrow>) => void;
   sort: SearchSort;
   setSort: (sort: SearchSort) => void;
   noDays: boolean;
@@ -301,6 +321,9 @@ function PaletteBody({
   const commandsOnly = query.startsWith(">");
   const typed = !!query.trim();
   const searchingText = typed && !commandsOnly;
+  // A person, a page or a date narrows the search even with no words typed.
+  const narrowedNow = narrowed(narrow);
+  const searchActive = (typed || narrowedNow) && !commandsOnly;
   const [zone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const commentsHidden = useHiddenModules().includes("comments");
   const { data: decks = [] } = usePanelQuery(
@@ -322,7 +345,7 @@ function PaletteBody({
       const response = await fetch(`/api/search/recent?${params}`, { signal });
       return response.ok ? response.json() : null;
     },
-    !typed,
+    !typed && !narrowedNow,
   );
   const { data: chatHits = [] } = usePanelQuery<ChatHit[]>(
     ["palette-chat", workspaceId, query, kind, chatSearch],
@@ -334,23 +357,28 @@ function PaletteBody({
       const data: { results: ChatHit[] } = await response.json();
       return (data.results ?? []).slice(0, 8);
     },
-    !!chatSearch && searchingText && kind === "all",
+    !!chatSearch && searchingText && kind === "all" && !narrowedNow && !narrow.titleOnly,
   );
   const { data: searchResults, isFetching: searching, error: searchError, refetch: retrySearch } = usePanelQuery<SearchResult[]>(
-    ["palette-search", workspaceId, query, kind, space, noDays, sort, commentsHidden, zone],
+    ["palette-search", workspaceId, query, kind, space, noDays, sort, commentsHidden, zone, narrow],
     async (signal) => {
       await waitForInput(signal, 200);
       const params = new URLSearchParams({ workspace: workspaceId, q: query, kind, tz: zone });
       if (space) params.set("space", space);
+      if (narrow.titleOnly) params.set("title", "1");
+      if (narrow.creator) params.set("by", narrow.creator.id);
+      if (narrow.inPage) params.set("inpage", narrow.inPage.id);
+      if (narrow.edited) params.set("edited", narrow.edited);
       if (noDays) params.set("days", "0");
       if (sort !== "relevance") params.set("sort", sort);
       const results = await api<SearchResult[]>(`/api/search?${params}`, undefined, {}, signal);
       return commentsHidden ? results.filter((r) => r.kind !== "comment") : results;
     },
-    searchingText,
+    searchActive,
   );
-  // The highlighted row (aria-activedescendant).
-  const [active, setActive] = useState(0);
+  // The highlighted row (aria-activedescendant); null: the first one the
+  // rows allow (below the "Ask AI" row).
+  const [active, setActive] = useState<number | null>(null);
   const roomForPreview = useMedia("(min-width: 900px) and (min-height: 480px)");
   const [preview, setPreview] = useState(true);
   const [filters, setFilters] = useState(true);
@@ -378,7 +406,7 @@ function PaletteBody({
   // workspace knows (decrypted, readable); records as the server names them.
   const pageById = indexById(pages);
   const recentPages: RecentVisit[] =
-    commandsOnly || query.trim()
+    commandsOnly || query.trim() || narrowedNow
       ? []
       : (recentHits ??
           (kind !== "all" || space ? [] : recentVisits || []).flatMap((visit): RecentVisit[] => {
@@ -391,8 +419,8 @@ function PaletteBody({
             return page ? [{ ...hit, title: page.title, icon: page.icon }] : [];
           })
           .slice(0, 20);
-  const recentGroups = groupByDay(recentPages);
-  const paletteResults = searchingText ? (searchResults ?? []) : [];
+  const recentGroups = groupByAge(recentPages, Date.now(), zone);
+  const paletteResults = searchActive ? (searchResults ?? []) : [];
   const shownChat = searchingText ? chatHits : [];
   const resultPath = (hit: { id: string; rowId?: string; space_id: string }) => hitPath(hit, pages, spaces, recordParents, phone ? 3 : 4);
   const edited = (value?: string) => {
@@ -400,21 +428,29 @@ function PaletteBody({
     const ms = Date.parse(value.includes("T") ? value : `${value.replace(" ", "T")}Z`);
     return Number.isFinite(ms) ? t(`Bearbeitet ${ago(ms, clock ?? Date.now(), locale)}`, `Edited ${ago(ms, clock ?? Date.now(), locale)}`) : "";
   };
+  // "Ask AI" stands above the hits of a typed question.
+  const askItems: PaletteItem[] = canAsk && searchingText ? [{ kind: "ask", id: "ask", question: query.trim() }] : [];
   const items: PaletteItem[] = [
+    ...askItems,
     ...recentGroups.flatMap((group) => group.items).map((result): PaletteItem => ({ kind: "recent", id: `recent-${result.id}-${result.rowId || ""}`, result })),
     ...paletteResults.map((result, i): PaletteItem => ({ kind: "result", id: `result-${result.kind}-${result.id}-${result.rowId || ""}-${i}`, result })),
     ...shownChat.map((hit): PaletteItem => ({ kind: "chat", id: `chat-${hit.messageId}`, hit })),
     ...shownActions.map((action, i): PaletteItem => ({ kind: "command", id: `command-${i}`, action })),
   ];
-  const activeIndex = Math.min(active, Math.max(0, items.length - 1)),
-    activeItem = items[activeIndex];
+  // The hits come first for Enter; the "Ask AI" row alone is not chosen by itself.
+  const defaultIndex = askItems.length && items.length === askItems.length ? -1 : askItems.length;
+  const activeIndex = active === null ? defaultIndex : Math.min(active, Math.max(0, items.length - 1)),
+    activeItem: PaletteItem | undefined = items[activeIndex];
+  const resultStart = askItems.length + recentPages.length,
+    chatStart = resultStart + paletteResults.length,
+    actionStart = chatStart + shownChat.length;
   const previewItem = activeItem?.kind === "recent" || activeItem?.kind === "result" ? activeItem : null;
   const showPreview = roomForPreview && preview && previewItem;
   // The highlight starts at the top whenever the rows change.
   const [activeFor, setActiveFor] = useState({ query, searchResults, kind, space, noDays });
   if (activeFor.query !== query || activeFor.searchResults !== searchResults || activeFor.kind !== kind || activeFor.space !== space || activeFor.noDays !== noDays) {
     setActiveFor({ query, searchResults, kind, space, noDays });
-    setActive(0);
+    setActive(null);
   }
   // The highlighted row stays in view. Only the list scrolls, and only once
   // the highlight has moved: scrollIntoView() on every render laid out the
@@ -425,7 +461,7 @@ function PaletteBody({
   const activeId = activeItem?.id;
   useLayoutSync(() => {
     const box = list.current;
-    if (!box || !activeId || (activeIndex === 0 && !scrolled.current)) return;
+    if (!box || !activeId || (activeIndex === defaultIndex && !scrolled.current)) return;
     const row = document.getElementById(`palette-${activeId}`);
     if (!row) return;
     scrolled.current = true;
@@ -435,9 +471,15 @@ function PaletteBody({
       at = row.getBoundingClientRect();
     if (at.top < view.top + pad) box.scrollTop -= view.top + pad - at.top;
     else if (at.bottom > view.bottom - pad) box.scrollTop += at.bottom - (view.bottom - pad);
-  }, [activeId, activeIndex]);
+  }, [activeId, activeIndex, defaultIndex]);
   const runItem = (item: PaletteItem, mode: OpenMode = "here") => {
     const target = { split, tab };
+    if (item.kind === "ask") {
+      onAsk(item.question);
+      hide();
+      setQuery("");
+      return;
+    }
     close();
     if (item.kind === "command") onCommand(item.action, target.tab);
     else if (item.kind === "chat") onOpenChat?.(`chat/${item.hit.channelId}/${item.hit.messageId}`, mode);
@@ -445,11 +487,11 @@ function PaletteBody({
   };
   // Hovering or highlighting a hit loads its page ahead (modules/app-shell/ui/prefetch.ts).
   const prefetchOf = (item: PaletteItem) =>
-    item.kind === "command" || item.kind === "chat"
+    item.kind === "command" || item.kind === "chat" || item.kind === "ask"
       ? {}
       : { "data-prefetch-page": item.result.id, ...(!!item.result.rowId && { "data-prefetch-row": item.result.rowId }) };
   const prefetchActive = useEffectEvent((itemId: string | undefined) => {
-    if (!itemId || !activeItem || activeItem.kind === "command" || activeItem.kind === "chat") return () => {};
+    if (!itemId || !activeItem || activeItem.kind === "command" || activeItem.kind === "chat" || activeItem.kind === "ask") return () => {};
     const timer = setTimeout(() => {
       const target = { id: activeItem.result.id, row: activeItem.result.rowId };
       if (target.row) prefetchRecord(target.id, target.row);
@@ -469,11 +511,32 @@ function PaletteBody({
       aria-selected={index === activeIndex}
       className={`palette-option items-center text-left cursor-pointer${index === activeIndex ? " active" : ""}`}
       onClick={(e) => runItem(item, openModeOf(e))}
-      onMouseMove={() => index !== active && setActive(index)}
+      onMouseMove={() => index !== activeIndex && setActive(index)}
     >
       {content}
     </div>
   );
+  // What the query looks for, to show the match in a title (the hits' snippets are marked by the server).
+  // Operators (OR, NOT, ( ) |) and key:value conditions of the search language are no words to mark.
+  const terms = searchTokens.text
+    .split(/\s+/)
+    .map((w) => w.replace(/^[-("'„“]+|[)"'“”]+$/g, ""))
+    .filter((w) => w && !/^(OR|AND|NOT|\|)$/.test(w) && !w.includes(":"));
+  const meta = (p: SearchResult, path: string[]) =>
+    (path.length > 0 || p.author || p.updatedAt) && (
+      <small className="palette-meta">
+        {path.length > 0 && <span className="palette-path">{path.join(" / ")}</span>}
+        {p.author && <span className="palette-owner">{p.author}</span>}
+        {p.updatedAt && <span className="palette-date">{edited(p.updatedAt)}</span>}
+      </small>
+    );
+  const sortChoices: [SearchSort, string][] = [
+    ["relevance", t("Beste Treffer", "Best matches")],
+    ["edited", t("Zuletzt bearbeitet", "Last edited")],
+    ["created", t("Zuletzt erstellt", "Recently created")],
+  ];
+  const ageLabel = (bucket: "today" | "yesterday" | "week" | "earlier") =>
+    bucket === "today" ? t("Heute", "Today") : bucket === "yesterday" ? t("Gestern", "Yesterday") : bucket === "week" ? t("Letzte 7 Tage", "Past 7 days") : t("Früher", "Earlier");
   return (
     <>
       <div className="command-search flex items-center">
@@ -510,7 +573,7 @@ function PaletteBody({
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
               const count = items.length;
-              if (count) setActive((activeIndex + (e.key === "ArrowDown" ? 1 : count - 1)) % count);
+              if (count) setActive(activeIndex < 0 ? (e.key === "ArrowDown" ? 0 : count - 1) : (activeIndex + (e.key === "ArrowDown" ? 1 : count - 1)) % count);
             } else if (e.key === "Enter") {
               e.preventDefault();
               if (activeItem) runItem(activeItem, openModeOf(e));
@@ -541,7 +604,7 @@ function PaletteBody({
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => setFilters(!filters)}
           >
-            <FunnelSimple size={19} weight={!filters && (kind !== "all" || space || noDays) ? "fill" : "regular"} />
+            <FunnelSimple size={19} weight={!filters && (kind !== "all" || space || noDays || narrowedNow || narrow.titleOnly) ? "fill" : "regular"} />
           </button>
         )}
         {hashTags.list}
@@ -575,92 +638,56 @@ function PaletteBody({
           {t("Die gewählte Seite öffnet sich in der geteilten Ansicht rechts.", "The chosen page opens in the split view on the right.")}
         </p>
       )}
-      <div id="palette-filters" className="search-filters" hidden={!filters || commandsOnly}>
-        <div
-          role="radiogroup"
-          aria-label={t("Suchergebnisse filtern", "Filter search results")}
-          onKeyDown={(event) => {
-            const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
-              : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-            if (!step) return;
-            event.preventDefault();
-            const choices = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-            const next = choices[(choices.findIndex((choice) => choice === event.target) + step + choices.length) % choices.length];
-            next.focus();
-            next.click();
-          }}
+      <div id="palette-filters" className="search-filters" role="group" aria-label={t("Suchergebnisse filtern", "Filter search results")} hidden={!filters || commandsOnly}>
+        <PaletteFilterRow
+          kind={kind}
+          setKind={setKind}
+          space={space}
+          setSpace={setSpace}
+          spaces={spaces}
+          pages={pages}
+          recordParents={recordParents}
+          narrow={narrow}
+          setNarrow={setNarrow}
+          members={members}
+          userId={userId}
+          commentsHidden={commentsHidden}
+          noDays={noDays}
+          toggleNoDays={toggleNoDays}
+          journalInMenu={phone && hasJournal}
         >
-          {(
-            [
-              ["all", t("Alles", "Everything")],
-              ["document", t("Dokumente", "Documents")],
-              ["database", t("Datenbanken", "Databases")],
-              ["whiteboard", t("Whiteboards", "Whiteboards")],
-              ["row", t("Einträge", "Records")],
-              ["comment", t("Kommentare", "Comments")],
-              ["file", t("Dateien", "Files")],
-            ] as const
-          ).filter(([value]) => !commentsHidden || value !== "comment").map(([value, label]) => (
+          {/* Tags (#70): adds #tag to the search; recognised tokens show
+              below. Found by typing (#328); with a space chosen its tags and
+              the workspace's, for all spaces every tag, a space's with its
+              name as a hint (#136). */}
+          {tagChoices.length > 0 && (
+            <SearchTagFilter tags={tagChoices} hint={tagHint} onPick={(tag) => setQuery((q) => `${q.trim()} ${tagToken(tag.name)} `.trimStart())} />
+          )}
+          {query.trim() && !query.startsWith(">") && !narrow.inPage && (
             <button
-              key={value}
-              role="radio"
-              aria-checked={kind === value}
-              tabIndex={kind === value ? 0 : -1}
-              className={`chip${kind === value ? " active" : ""}`}
-              onClick={() => setKind(value)}
+              className="button compact palette-save"
+              onClick={() => {
+                // The filters chosen above become part of the query.
+                const chosen = spaceById.get(space);
+                const kinds = new Map<SearchKind, string>([["document", "document"], ["database", "database"], ["whiteboard", "whiteboard"], ["row", "record"]]);
+                const typeWord = kinds.get(kind);
+                const extra = [
+                  typeWord ? `type:${typeWord}` : "",
+                  chosen ? `in:"${chosen.name.replace(/"/g, "")}"` : "",
+                  narrow.creator ? `created_by:"${narrow.creator.name.replace(/"/g, "")}"` : "",
+                  narrow.edited ? `updated:${narrow.edited}` : "",
+                ].filter(Boolean).join(" ");
+                // Title only: one phrase of plain words becomes `title:"…"`.
+                const plain = query.trim();
+                const words = narrow.titleOnly && !/[():"|#]|\w:|\b(OR|AND|NOT)\b/.test(plain) ? `title:"${plain}"` : /\bOR\b|\|/.test(query) ? `(${plain})` : plain;
+                onSaveCollection(extra ? `${words} ${extra}` : words, plain.slice(0, 120));
+                close();
+              }}
             >
-              {label}
+              <BookmarkSimple size={15} /> {t("Als Sammlung speichern", "Save as collection")}
             </button>
-          ))}
-        </div>
-        {hasJournal && (
-          <button type="button" className={`chip${noDays ? " active" : ""}`} aria-pressed={noDays} onClick={toggleNoDays}>
-            <CalendarX size={13} /> {t("Ohne Journaltage", "Without journal days")}
-          </button>
-        )}
-        <Select aria-label={t("Bereich", "Space")} value={space} onChange={(e) => setSpace(e.target.value)}>
-          <option value="">{t("Alle Bereiche", "All spaces")}</option>
-          {spaces.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
-        {/* Tags (#70): adds #tag to the search; recognised tokens show
-            below. Found by typing (#328); with a space chosen its tags and
-            the workspace's, for all spaces every tag, a space's with its
-            name as a hint (#136). */}
-        {tagChoices.length > 0 && (
-          <SearchTagFilter tags={tagChoices} hint={tagHint} onPick={(tag) => setQuery((q) => `${q.trim()} ${tagToken(tag.name)} `.trimStart())} />
-        )}
-        {canAsk && query.trim() && !query.startsWith(">") && (
-          <button
-            className="button compact"
-            onClick={() => {
-              onAsk(query.trim());
-              hide();
-              setQuery("");
-            }}
-          >
-            <Sparkle size={15} /> {t("KI fragen", "Ask AI")}
-          </button>
-        )}
-        {query.trim() && !query.startsWith(">") && (
-          <button
-            className="button compact"
-            onClick={() => {
-              // The kind and space chosen above become part of the query.
-              const chosen = spaceById.get(space);
-              const kinds = new Map<SearchKind, string>([["document", "document"], ["database", "database"], ["whiteboard", "whiteboard"], ["row", "record"]]);
-              const typeWord = kinds.get(kind);
-              const extra = [typeWord ? `type:${typeWord}` : "", chosen ? `in:"${chosen.name.replace(/"/g, "")}"` : ""].filter(Boolean).join(" ");
-              onSaveCollection(extra ? `${/\bOR\b|\|/.test(query) ? `(${query.trim()})` : query.trim()} ${extra}` : query.trim(), query.trim().slice(0, 120));
-              close();
-            }}
-          >
-            <BookmarkSimple size={15} /> {t("Als Sammlung speichern", "Save as collection")}
-          </button>
-        )}
+          )}
+        </PaletteFilterRow>
       </div>
       {searchError && (
         <div role="alert" className="flex items-center gap-fixed-8 p-fixed-12 text-danger">
@@ -677,17 +704,28 @@ function PaletteBody({
         {/* One list for hits, recent pages and commands: the input keeps the
             focus and names the highlighted row (aria-activedescendant). */}
         <div ref={list} className="palette-list" id="palette-list" role="listbox" aria-label={t("Ergebnisse und Befehle", "Results and commands")}>
+          {askItems.map((item, i) =>
+            item.kind === "ask" &&
+            option(
+              item,
+              i,
+              <>
+                <Sparkle size={18} aria-hidden="true" />
+                <span className="palette-text">
+                  <span className="palette-title">
+                    {t("KI fragen", "Ask AI")}
+                    <span className="palette-ask-query"> — „{item.question}“</span>
+                  </span>
+                </span>
+              </>,
+            ),
+          )}
           {recentGroups.map((group, g) => {
-            const offset = recentGroups.slice(0, g).reduce((n, x) => n + x.items.length, 0);
+            const offset = askItems.length + recentGroups.slice(0, g).reduce((n, x) => n + x.items.length, 0);
             return (
-              <div key={group.day} className="search-results palette-group palette-recent" role="group" aria-labelledby={g === 0 ? "palette-recent-title" : `palette-recent-${group.day}`}>
-                <small className="palette-group-title" id={g === 0 ? "palette-recent-title" : `palette-recent-${group.day}`}>
-                  {g === 0 && <>{t("Zuletzt angesehen", "Recently viewed")} · </>}
-                  {group.label === "today"
-                    ? t("Heute", "Today")
-                    : group.label === "yesterday"
-                      ? t("Gestern", "Yesterday")
-                      : displayWeekdayDate(new Date(group.day), LOCALE_TAG, "long", "UTC")}
+              <div key={group.bucket} className="search-results palette-group palette-recent" role="group" aria-labelledby={`palette-recent-${group.bucket}`}>
+                <small className="palette-group-title" id={`palette-recent-${group.bucket}`}>
+                  {ageLabel(group.bucket)}
                 </small>
                 {group.items.map((p, i) => {
                   const path = resultPath(p);
@@ -696,21 +734,13 @@ function PaletteBody({
                     offset + i,
                     <>
                       <PageIcon name={shownPageIcon(p.icon, p.kind === "row" ? "row" : p.kind)} />
-                      <span>
-                        <span className="palette-title">{p.title || t("Ohne Titel", "Untitled")}</span>
-                        {(path.length > 0 || p.updatedAt) && (
-                          <small className="palette-path" data-no-path={!path.length || undefined}>
-                            {path.join(" / ")}
-                            {p.updatedAt && (
-                              <span className="palette-date-inline">
-                                {path.length ? " · " : ""}
-                                {edited(p.updatedAt)}
-                              </span>
-                            )}
-                          </small>
-                        )}
+                      <span className="palette-text">
+                        <span className="palette-title">
+                          {p.title || t("Ohne Titel", "Untitled")}
+                          {p.kind === "database" && <span className="palette-pill">{t("Datenbank", "Database")}</span>}
+                        </span>
+                        {meta(p, path)}
                       </span>
-                      <small className="palette-date">{edited(p.updatedAt)}</small>
                     </>,
                   );
                 })}
@@ -721,16 +751,28 @@ function PaletteBody({
             <div className="palette-results-head flex items-center justify-between gap-fixed-8 pr-fixed-10">
               <small className="palette-group-title" role="status">
                 {paletteResults.length >= 50
-                  ? t("Mehr als 50 Treffer", "More than 50 hits")
-                  : paletteResults.length === 1
-                    ? t("1 Treffer", "1 hit")
-                    : t(`${paletteResults.length} Treffer`, `${paletteResults.length} hits`)}
+                  ? t("Suchergebnisse (50+)", "Search results (50+)")
+                  : t(`Suchergebnisse (${paletteResults.length})`, `Search results (${paletteResults.length})`)}
               </small>
-              <Select aria-label={t("Sortierung", "Sort order")} className="palette-sort" value={sort} onChange={(e) => setSort(z.enum(["relevance", "edited", "created"]).parse(e.target.value))}>
-                <option value="relevance">{t("Beste Treffer", "Best match")}</option>
-                <option value="edited">{t("Zuletzt bearbeitet", "Last edited")}</option>
-                <option value="created">{t("Zuletzt erstellt", "Recently created")}</option>
-              </Select>
+              <Dropdown.Root modal={false}>
+                <Dropdown.Trigger asChild>
+                  <button type="button" className="palette-sort" aria-label={t("Sortierung", "Sort order")}>
+                    <span>{sortChoices.find(([value]) => value === sort)?.[1]}</span>
+                    <CaretDown size={11} aria-hidden="true" />
+                  </button>
+                </Dropdown.Trigger>
+                <Dropdown.Portal>
+                  <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown palette-menu" align="end" sideOffset={4} aria-label={t("Sortierung", "Sort order")}>
+                    <Dropdown.RadioGroup value={sort} onValueChange={(value) => setSort(z.enum(["relevance", "edited", "created"]).parse(value))}>
+                      {sortChoices.map(([value, label]) => (
+                        <Dropdown.RadioItem key={value} value={value} className="dropdown-item">
+                          <span>{label}</span>
+                        </Dropdown.RadioItem>
+                      ))}
+                    </Dropdown.RadioGroup>
+                  </Dropdown.Content>
+                </Dropdown.Portal>
+              </Dropdown.Root>
             </div>
           )}
           {paletteResults.length > 0 && (
@@ -739,38 +781,28 @@ function PaletteBody({
                 const path = resultPath(p);
                 const pdf = pdfHit(p);
                 return option(
-                  items[recentPages.length + i],
-                  recentPages.length + i,
+                  items[resultStart + i],
+                  resultStart + i,
                   <>
                     <PageIcon name={shownPageIcon(p.icon, p.kind === "comment" || p.kind === "file" ? "document" : p.kind)} />
-                    <span {...(pdf ? { "data-pdf-src": pdf, "data-pdf": p.title } : {})}>
+                    <span className="palette-text" {...(pdf ? { "data-pdf-src": pdf, "data-pdf": p.title } : {})}>
                       <span className="palette-title">
-                        {p.kind === "comment" ? commentHitTitle(p.title, t) : p.title}
+                        <Highlighted text={p.kind === "comment" ? commentHitTitle(p.title, t) : p.title} terms={terms} />
                         {p.alias && <span className="alias-hit text-secondary-text [font-weight:400]"> · {p.alias}</span>}
+                        {p.kind === "database" && <span className="palette-pill">{t("Datenbank", "Database")}</span>}
                       </span>
                       {p.pageTitle && (p.kind === "comment" || p.kind === "file") && (
                         <small className="search-context">
                           {p.kind === "comment" ? t(`Kommentar in ${p.pageTitle}`, `Comment in ${p.pageTitle}`) : t(`Datei in ${p.pageTitle}`, `File in ${p.pageTitle}`)}
                         </small>
                       )}
-                      {(path.length > 0 || p.updatedAt) && (
-                        <small className="palette-path" data-no-path={!path.length || undefined}>
-                          {path.join(" / ")}
-                          {p.updatedAt && (
-                            <span className="palette-date-inline">
-                              {path.length ? " · " : ""}
-                              {edited(p.updatedAt)}
-                            </span>
-                          )}
-                        </small>
-                      )}
+                      {meta(p, path)}
                       {p.snippet && (
                         <small className="search-snippet">
                           <SearchSnippet text={p.snippet} />
                         </small>
                       )}
                     </span>
-                    <small className="palette-date">{edited(p.updatedAt)}</small>
                     {pdf && (
                       <button
                         type="button"
@@ -798,14 +830,14 @@ function PaletteBody({
               </small>
               {shownChat.map((hit, i) =>
                 option(
-                  items[recentPages.length + paletteResults.length + i],
-                  recentPages.length + paletteResults.length + i,
+                  items[chatStart + i],
+                  chatStart + i,
                   <>
                     <ChatCircleText size={18} aria-hidden="true" />
-                    <span>
-                      {hit.kind === "direct" ? t("Direktnachricht", "Direct message") : `#${hit.general ? t("Allgemein", "General") : hit.channelName}`}
-                      <small className="palette-path">
-                        {[hit.author, displayDateTime(new Date(hit.createdAt))].filter(Boolean).join(" · ")}
+                    <span className="palette-text">
+                      <span className="palette-title">{hit.kind === "direct" ? t("Direktnachricht", "Direct message") : `#${hit.general ? t("Allgemein", "General") : hit.channelName}`}</span>
+                      <small className="palette-meta">
+                        {[hit.author, displayDateTime(new Date(hit.createdAt))].filter(Boolean).map((part) => <span key={part}>{part}</span>)}
                       </small>
                       {hit.snippet && <small className="search-snippet">{hit.snippet}</small>}
                     </span>
@@ -821,8 +853,8 @@ function PaletteBody({
               </small>
               {shownActions.map((action, i) =>
                 option(
-                  items[recentPages.length + paletteResults.length + shownChat.length + i],
-                  recentPages.length + paletteResults.length + shownChat.length + i,
+                  items[actionStart + i],
+                  actionStart + i,
                   <>
                     <action.icon size={17} />
                     <span>{action.label}</span>
@@ -834,7 +866,7 @@ function PaletteBody({
           {searching && !paletteResults.length && !commandsOnly && <ListSkeleton rows={4} label={t("Suche läuft …", "Searching …")} />}
           {!items.length && !searching && !searchError && (
             <div className="empty-state text-center items-center small">
-              {query.trim()
+              {query.trim() || narrowedNow
                 ? t("Nichts gefunden.", "Nothing found.")
                 : t("Suche nach Seiten, Einträgen, Kommentaren und Dateien – oder tippe > für Befehle.", "Search for pages, records, comments and files – or type > for commands.")}
             </div>
@@ -851,14 +883,50 @@ function PaletteBody({
       </div>
       {!phone && (
         <div className="palette-shortcuts flex-none items-center gap-fixed-20 [border-top:theme(--spacing-fixed-1)_solid_var(--border)] p-[theme(--spacing-fixed-10)_calc(var(--palette-inset)+theme(--spacing-fixed-6))] [font-size:var(--text-sm)] text-muted-foreground">
-          <span><kbd>↑ ↓</kbd> {t("Auswählen", "Select")}</span>
-          <span><kbd>↵</kbd> {t("Öffnen", "Open")}</span>
-          {tabsEnabled && !split && tab === null && previewItem && (
-            <span><kbd>{isMacPlatform() ? "⌘" : "Ctrl"} ↵</kbd> {t("In neuem Tab öffnen", "Open in new tab")}</span>
+          {commandsOnly ? (
+            <>
+              <span className="palette-hint"><kbd>↑ ↓</kbd> {t("Auswählen", "Select")}</span>
+              <span className="palette-hint"><kbd>↵</kbd> {t("Öffnen", "Open")}</span>
+              <span className="palette-hint"><kbd>&gt;</kbd> {t("Aktionen", "Actions")}</span>
+            </>
+          ) : (
+            tabsEnabled && !split && tab === null && previewItem && (
+              <span className="palette-hint"><kbd>{isMacPlatform() ? "⌘" : "Ctrl"} ↵</kbd> {t("In neuem Tab öffnen", "Open in new tab")}</span>
+            )
           )}
-          <span><kbd>&gt;</kbd> {t("Aktionen", "Actions")}</span>
+          {hasJournal && !commandsOnly && (
+            <Dropdown.Root modal={false}>
+              <Dropdown.Trigger asChild>
+                <button type="button" className="icon-button palette-settings" title={t("Sucheinstellungen", "Search options")} aria-label={t("Sucheinstellungen", "Search options")}>
+                  <SlidersHorizontal size={17} />
+                </button>
+              </Dropdown.Trigger>
+              <Dropdown.Portal>
+                <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown palette-menu" side="top" align="end" sideOffset={6} aria-label={t("Sucheinstellungen", "Search options")}>
+                  <Dropdown.CheckboxItem className="dropdown-item" checked={noDays} onCheckedChange={toggleNoDays}>
+                    <span>{t("Ohne Journaltage", "Without journal days")}</span>
+                    <Dropdown.ItemIndicator className="palette-menu-check">
+                      <Check size={14} aria-hidden />
+                    </Dropdown.ItemIndicator>
+                  </Dropdown.CheckboxItem>
+                </Dropdown.Content>
+              </Dropdown.Portal>
+            </Dropdown.Root>
+          )}
         </div>
       )}
+    </>
+  );
+}
+
+// A text with the words of the search marked (blue, see command-palette.css).
+function Highlighted({ text, terms }: { text: string; terms: readonly string[] }) {
+  const words = terms.filter((w) => w.length > 0);
+  if (!words.length || !text) return <>{text}</>;
+  const pattern = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "giu");
+  return (
+    <>
+      {text.split(pattern).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}
     </>
   );
 }

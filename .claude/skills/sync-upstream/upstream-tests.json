@@ -2735,7 +2735,7 @@
     },
     "tests/browser/command-palette.spec.ts": {
       "upstream": "13a7b0cfd0dbf263a8bf6289af2defeb335a60a0",
-      "fork": "1a65c80020e45a74b5c7a05b18cdac8ceea3f489"
+      "fork": "cfa14f6bc01c5bb274b8073713d014f91bca86f3"
     },
     "tests/browser/comment-attachments.spec.ts": {
       "upstream": "4b1eace653b953bab819b2c7da6beca700cd5d35",
@@ -3407,7 +3407,7 @@
     },
     "tests/browser/journal-days.spec.ts": {
       "upstream": "6f0c15d907458dfd7c8a6be80e9cbc5a63c60cba",
-      "fork": "600d762388103a5660a9a9a6f19a2407318fb500"
+      "fork": "cd8553729020487a25f4b986e18e8916683e56ea"
     },
     "tests/browser/journal-extras.spec.ts": {
       "upstream": "b529d1f5f42904cabf9086eef25335a8a5a05307",
@@ -4303,7 +4303,7 @@
     },
     "tests/browser/search-palette.spec.ts": {
       "upstream": "28b59bc231cd4ffb257307929ed37687f502656c",
-      "fork": "540cf5b2c29ddfce580de06bd105dbe57bc2e303"
+      "fork": "4c972a6e298f216573034b74cc0cffe7775e1fce"
     },
     "tests/browser/search-tag-suggest.spec.ts": {
       "upstream": "f1f1d43789b5d7ac6fae0cde1ace4fdbe54fb0ab",
@@ -4311,7 +4311,7 @@
     },
     "tests/browser/search.spec.ts": {
       "upstream": "e028cad01d500137441efc0bc7c92b7d19414aa0",
-      "fork": "db94819e2f74f34ae5606dd57d18f3dd40aba5ef"
+      "fork": "289359597a097d843bb53e83e75c0377f42edb2d"
     },
     "tests/browser/select-option-rename.spec.ts": {
       "upstream": "95ae197f8ab399ed05693de63f8834baeb49b4c4",
