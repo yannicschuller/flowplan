@@ -99,6 +99,12 @@ export function DiscussionsButton({
         onClick={() => {
           if (active) onClosePanel();
         }}
+        onKeyDown={(e) => {
+          // Radix takes Enter and Space for its own toggle (and stops the click).
+          if (!active || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          onClosePanel();
+        }}
       >
         <ChatCircle size={20} />
         {openCount > 0 && <span className="absolute top-1 right-1 size-2 rounded-full bg-destructive" aria-hidden />}

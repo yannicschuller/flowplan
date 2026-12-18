@@ -228,10 +228,10 @@ export function PageComment({
             )}
           </div>
         )}
-        {hub && !editing && !system && (
+        {hub && !editing && (
           <CommentPill
             onReply={hub.onReply}
-            reactions={comment.author_id || external ? { list: comment.reactions || [], onToggle: (emoji, active) => act({ action: "comment.react", pageId, commentId: comment.id, emoji, active }) } : undefined}
+            reactions={!system && (comment.author_id || external) ? { list: comment.reactions || [], onToggle: (emoji, active) => act({ action: "comment.react", pageId, commentId: comment.id, emoji, active }) } : undefined}
             resolve={hub.onResolve ? { resolved: !!comment.resolved, run: hub.onResolve } : undefined}
             more={
               (comment.removable || (mine && !comment.locked)) ? (

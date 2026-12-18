@@ -244,7 +244,7 @@ export function Inbox(props: InboxProps) {
   });
   // "Gelesene entfernen": the loaded ones that are read, in batches the server takes (500).
   const removeRead = async () => {
-    const read = items.filter((i) => !i.unread);
+    const read = shown.filter((i) => !i.unread);
     for (let at = 0; at < read.length; at += 500) await change(read.slice(at, at + 500), "delete");
   };
   const loadMore = async () => {

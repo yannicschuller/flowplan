@@ -99,8 +99,7 @@ export function CommentHub({
   // "Reply" on a page comment: the panel's field for a new comment.
   const focusNewComment = () => {
     const host = hub.current?.closest(".comments-panel, .page-comments-inline");
-    for (const child of host?.children || [])
-      if (child !== hub.current) child.querySelector<HTMLElement>("textarea, .comment-input")?.focus();
+    host?.querySelector<HTMLElement>("[data-new-comment] textarea, [data-new-comment] .comment-input")?.focus();
   };
   const copyLink = async (hash: string) => {
     const link = `${location.origin}${location.pathname}${hash}`;

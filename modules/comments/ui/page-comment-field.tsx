@@ -47,7 +47,7 @@ export function PageCommentField({
     setStart({ text: "", files: takeDropped(event.dataTransfer) });
   };
   return (
-    <div className={`mt-3 [.comments-panel_&]:mt-4 [.page-comments-inline_&]:mt-5${extra ? "" : " flex items-start gap-2"}`}>
+    <div data-new-comment="" className={`mt-3 [.comments-panel_&]:mt-4 [.page-comments-inline_&]:mt-5${extra ? "" : " flex items-start gap-2"}`}>
       {!extra && author && (
         <span className="mt-1 flex-none [&_.avatar]:size-6 [&_.avatar]:text-[0.625rem]">
           <Avatar name={author.name} userId={author.id} small />

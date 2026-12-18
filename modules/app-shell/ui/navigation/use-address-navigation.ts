@@ -276,7 +276,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
         // The inbox is a panel over the place the person was at: the address
         // goes back to that place (as the quick actions below do).
         setInboxPanel(true);
-        window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}#${lastPlace.current || "home"}`);
+        location.replace(`#${lastPlace.current || "home"}`);
         if (!keepNav) setMobile(false);
       } else if (
         ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "tags", "study"].includes(

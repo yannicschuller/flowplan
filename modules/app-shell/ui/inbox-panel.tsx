@@ -19,9 +19,19 @@ export function InboxPanel({ shell }: { shell: ShellModel }) {
   const { openAddedWorkspace, openNotification, unreadNotifications } = sidebarModel;
   const panel = useRef<HTMLElement>(null);
   const shownHere = inboxPanel && !phone;
-  // The focus moves in, so Escape closes it at once.
+  // The focus moves in, so Escape closes it at once; closing gives it back to
+  // where it came from (the sidebar's bell when it came from nowhere).
   useLayoutSync(() => {
-    if (shownHere) panel.current?.focus({ preventScroll: true });
+    if (!shownHere) return;
+    const from = document.activeElement;
+    const own = panel.current;
+    own?.focus({ preventScroll: true });
+    return () => {
+      const now = document.activeElement;
+      if (now && now !== document.body && !own?.contains(now)) return;
+      const back = from instanceof HTMLElement && from !== document.body && from.isConnected ? from : document.querySelector<HTMLElement>('[data-shortcut="inbox-toolbar"]');
+      back?.focus({ preventScroll: true });
+    };
   }, [shownHere]);
   if (!shownHere) return null;
   return (
