@@ -69,6 +69,17 @@ docker compose --profile calls --profile recording up -d
 - **Aufbewahrung:** unter **Einstellungen → Instanz → Name & Version → Anrufe → Aufzeichnungen aufbewahren** (Standard 30 Tage, 0 = bis jemand sie löscht). Danach löscht Flowplan die Datei; ein Transkript bleibt.
 - **Speicher:** Die Aufnahme zählt zum Speicher der Person, die sie angefragt hat, und zum Kontingent des Arbeitsbereichs.
 
+### Aufzeichnen ist ausgegraut oder startet nicht {since=0.15.1}
+
+> [!ADMIN]
+> - `LIVEKIT_EGRESS=on` oder `LIVEKIT_EGRESS_DIR` (absoluter Pfad) fehlt.
+> - Egress läuft nicht: Compose ohne `--profile recording`, oder der Container ist abgestürzt (`docker compose logs egress`). Er braucht `SYS_ADMIN` und 2–4 Kerne je Aufzeichnung.
+> - Der Anruf läuft ohne Medienserver: Wer ihn startete, hat keinen [Medienserver für Anrufe](/account-limits#medienserver-fuer-anrufe) (`CALLS_DEFAULT_MEDIA_SERVER=off`).
+> - Verschlüsselter Bereich, oder du moderierst nicht.
+> - Keine Datei: LiveKit erreicht `/api/webhooks/livekit` nicht, oder Egress sieht den Ordner nicht unter `/out` (Kubernetes: `LIVEKIT_EGRESS_PATH`).
+>
+> Prüfen: Die Kachel **Medienserver** der [Überwachung](/monitoring) zeigt, ob Aufzeichnungen an sind; dann kurz **Nur Ton** aufzeichnen.
+
 ## Transkript und Zusammenfassung {since=0.14.0}
 
 > [!ADMIN]
@@ -77,12 +88,6 @@ docker compose --profile calls --profile recording up -d
 > - **Lokal (Whisper):** faster-whisper auf dem eigenen Server – nichts verlässt ihn. Das Profil `calls` bringt den Dienst `whisper` mit (speaches, Modell `small`): `CALLS_WHISPER_URL=http://whisper:8000` setzen. Ohne eigene Variable nimmt Flowplan `WHISPER_URL`, wenn sie keinen API-Schlüssel braucht.
 > - **Externer Dienst:** ein OpenAI-kompatibler Dienst (`POST /v1/audio/transcriptions`) mit `CALLS_TRANSCRIBE_URL` (nur `https://`), `CALLS_TRANSCRIBE_API_KEY` und `CALLS_TRANSCRIBE_MODEL`. Dorthin geht nur der Ton – mit Modell, Sprache und Format, ohne Namen, Titel oder Wortliste.
 > - **Aus.**
-
-Neuere speaches-Versionen laden Modelle nicht selbst; einmalig herunterladen, etwa aus dem Flowplan-Container:
-
-```sh
-node -e "fetch('http://whisper:8000/v1/models/Systran/faster-whisper-small',{method:'POST'}).then(r=>console.log(r.status))"
-```
 
 Ein Transkript entsteht nur, wo der Arbeitsbereich die KI eingeschaltet hat. Die Zusammenfassung schreibt die KI der Instanz mit den KI-Rechten der Person, die aufzeichnen ließ – ihre Schalter, Zugriffsregeln und Kontingente gelten. Gibt es keine KI, bleibt das Transkript ohne Zusammenfassung.
 
@@ -181,7 +186,6 @@ Flowplan gibt das Geheimnis nie heraus: Jede Person bekommt beim Beitreten Zugan
 | `TURN_REALM` | `flowplan` | Nur für das Compose-Profil `calls`: der `realm` von coturn. |
 
 ## Im Anruf {since=0.14.0}
-
 
 Hat die Instanz einen [Medienserver](/media-server) (LiveKit), schickt jeder Browser sein Bild nur einmal dorthin, und der Medienserver verteilt es. Am Anruf selbst ändert sich nichts – dieselben Schaltflächen, dieselben Rechte –, aber:
 
