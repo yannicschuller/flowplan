@@ -168,7 +168,7 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
   if (shots) await entry.screenshot({ path: `${shots}/record-dialog.png` });
   // Leaving the field saves (a click beside it: in the panel's sheet on phones).
   if (info.project.name === "mobile") await panel.getByRole("heading").click();
-  else await entry.getByRole("heading").first().click();
+  else await entry.getByRole("heading", { name: "Kommentare" }).click();
   await expect.poll(() => notes("Alpha")).toBe("[Hello](https://example.com/docs) **world**\nsecond line\n_third_");
   expect(errors).toEqual([]);
 });

@@ -34846,7 +34846,9 @@ td > span > .required-missing:only-child {
 }
 /* The properties as rows of a list, not a form: no heading, no handle
    column (the handle floats in the left margin while the pointer is over
-   the row), a 160 px label column, rows 38 px apart. */
+   the row), a 160 px label column, rows 38 px apart. Not for the bottom
+   sheet of a phone (up to 600 px). */
+@media (min-width: 601px) {
 :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) {
   & .row-detail > h2 {
     font-size: 40px;
@@ -34861,35 +34863,12 @@ td > span > .required-missing:only-child {
   & .row-property-name {
     min-height: 38px;
   }
-  & .record-properties-toggle {
-    position: absolute;
-    left: -24px;
-    top: 6px;
-    width: 22px;
-    min-height: 22px;
-    margin: 0;
-    padding: 0;
-    justify-content: center;
-    opacity: 0;
-  }
-  & .record-properties-toggle .record-properties-label {
-    display: none;
-  }
-  & .record-properties:hover .record-properties-toggle,
-  & .record-properties-toggle:focus-visible {
-    opacity: 1;
-  }
   & .record-properties:not(.collapsed) {
     position: relative;
   }
   & .row-document-heading {
     justify-content: flex-end;
     margin-bottom: 4px;
-    opacity: 0;
-    transition: opacity 0.15s ease;
-  }
-  & .row-document:is(:hover, :focus-within) .row-document-heading {
-    opacity: 1;
   }
   & .row-document-heading h3 {
     position: absolute;
@@ -34904,7 +34883,40 @@ td > span > .required-missing:only-child {
 .modal.modal-side .row-detail > h2 {
   font-size: 32px;
 }
-@media (hover: hover) and (pointer: fine) {
+}
+/* With a mouse: the fold toggle and the text's buttons show on hover. The
+   save status (role="status") stays visible, so a failed save is never
+   hidden. */
+@media (min-width: 601px) and (hover: hover) and (pointer: fine) {
+  :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) {
+    & .record-properties-toggle {
+      position: absolute;
+      left: -24px;
+      top: 6px;
+      width: 22px;
+      min-height: 22px;
+      margin: 0;
+      padding: 0;
+      justify-content: center;
+      opacity: 0;
+    }
+    & .record-properties-toggle .record-properties-label {
+      display: none;
+    }
+    & .record-properties:hover .record-properties-toggle,
+    & .record-properties-toggle:focus-visible {
+      opacity: 1;
+    }
+    & .row-document-heading > :not([role="status"]) {
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    & .row-document:is(:hover, :focus-within) .row-document-heading > :not([role="status"]) {
+      opacity: 1;
+    }
+  }
+}
+@media (min-width: 601px) and (hover: hover) and (pointer: fine) {
   :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) .row-property-sortable {
     position: relative;
     grid-template-columns: minmax(0, 1fr);
@@ -34976,6 +34988,10 @@ tr:hover .row-title-link.row-open-pill,
   .row-open-pill-text {
     display: none;
   }
+}
+/* The label is drawn, not text, so a title cell reads as its title. */
+.row-open-pill-text::before {
+  content: attr(data-label);
 }
 .data-table.wrap-cells .row-title-main :is(.row-icon, .row-content-mark) {
   margin-top: 2px;

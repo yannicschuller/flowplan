@@ -1841,7 +1841,7 @@ function DatabaseViewBody({
             }
             footer={t(`Bearbeitet ${new Date(row.updated_at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}`, `Edited ${new Date(row.updated_at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}`)}
             panel={
-              editable && allowFieldChanges && !phoneRecord
+              editable && allowFieldChanges && !phoneRecord && recordDevice !== "phone"
                 ? {
                     open: layoutOpen,
                     onClose: () => setLayoutOpen(false),
@@ -4898,7 +4898,7 @@ function DatabaseViewBody({
                     }}
                   >
                     <ArrowSquareOut size={12} aria-hidden="true" />
-                    <span className="row-open-pill-text">{t("Öffnen", "Open")}</span>
+                    <span className="row-open-pill-text" data-label={t("Öffnen", "Open")} aria-hidden="true" />
                   </button>
                   {timerButton(r, title)}
                   </>
@@ -8909,7 +8909,7 @@ function DatabaseViewBody({
                 )}
               </CoverFrame>
             )}
-            {layoutOpen && editable && allowFieldChanges && phoneRecord && (
+            {layoutOpen && editable && allowFieldChanges && (phoneRecord || recordDevice === "phone") && (
               <RecordLayoutEditor
                 layout={recordLayout}
                 fields={fields}
@@ -9112,7 +9112,7 @@ function DatabaseViewBody({
                     </Fragment>
                     )}
                   />
-                  {selectedEditable && editable && allowFieldChanges && !phoneRecord && (
+                  {selectedEditable && editable && allowFieldChanges && !phoneRecord && recordDevice !== "phone" && (
                     <RecordAddProperty types={recordPropertyTypes} onPick={(type, name) => addRecordProperty(type, name).catch(reportError)} />
                   )}
                   {emptyHidden > 0 && (

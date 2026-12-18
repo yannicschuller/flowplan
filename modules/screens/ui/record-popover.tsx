@@ -4,7 +4,7 @@
 // record stays visible. Escape closes only this panel; a click elsewhere
 // closes it too.
 import { Popover } from "@base-ui/react/popover";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useEscapeLayer } from "@/modules/ui/ui/escape-layers";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 
@@ -29,8 +29,12 @@ export function RecordPopover({
   stayOpen?: boolean;
   children: ReactNode;
 }) {
+  // After Escape the focus returns to the control that opened the panel (a
+  // pick keeps the focus where the caller put it, e.g. a new value).
+  const escaped = useRef(false);
   useEscapeLayer(open, (event) => {
     event.preventDefault();
+    escaped.current = true;
     onClose();
   });
   return (
@@ -53,7 +57,12 @@ export function RecordPopover({
           <Popover.Popup
             className={`dropdown record-popover ${className}`.trim()}
             aria-label={label}
-            finalFocus={false}
+            finalFocus={() => {
+              if (!escaped.current) return false;
+              escaped.current = false;
+              const element = anchor();
+              return element instanceof HTMLElement ? element : false;
+            }}
             style={{ maxHeight: "var(--available-height)", transformOrigin: "var(--transform-origin)" }}
           >
             {children}

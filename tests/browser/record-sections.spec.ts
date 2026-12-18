@@ -62,16 +62,14 @@ test("record properties are grouped in sections that fold and go away again", as
     await expect(entry.locator(".row-properties")).toContainText("E-Mail", { timeout: 30_000 });
     return entry;
   };
-  // The layout editor: a popover of the ⋯ menu ("Darstellung und Layout") on
-  // desktop, a block of the record on phones ("Layout anpassen").
+  // The layout editor, from the ⋯ menu ("Darstellung und Layout"): a popover
+  // on desktop, a block of the record on phones. The section controls sit in
+  // the record while it is open.
   const openLayout = async (record: ReturnType<Page["getByRole"]>) => {
-    if (mobile) {
-      await record.getByRole("button", { name: "Layout anpassen" }).first().click();
-      return record;
-    }
     await record.getByRole("button", { name: "Weitere Aktionen" }).click();
     await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
-    return page.getByRole("dialog", { name: "Layout der Einträge" });
+    if (!mobile) await expect(page.getByRole("dialog", { name: "Layout der Einträge" })).toBeVisible();
+    return record;
   };
   let entry = await open();
   await expect.poll(() => arrangement(page)).toEqual({ top: names, sections: [] });
@@ -139,7 +137,9 @@ test("record properties are grouped in sections that fold and go away again", as
 
   // Rename, then delete: its properties come back to the top.
   const layout2 = await openLayout(entry);
-  await layout2.getByRole("button", { name: "Abschnitt „Kontakt“ umbenennen" }).click();
+  // The popover covers the rename button of a centred record: by keyboard.
+  await layout2.getByRole("button", { name: "Abschnitt „Kontakt“ umbenennen" }).focus();
+  await page.keyboard.press("Enter");
   await layout2.getByRole("textbox", { name: "Name des Abschnitts" }).fill("Erreichbarkeit");
   await page.keyboard.press("Enter");
   await expect(entry.locator(".record-section-name")).toHaveText("Erreichbarkeit");

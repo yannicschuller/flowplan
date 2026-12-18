@@ -67,7 +67,7 @@ test("offline: a new record opens with an empty document; its text and title rea
   // Closed and opened again: the text comes from the device.
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(entry).toHaveCount(0);
-  await page.getByText("Offline-Eintrag", { exact: true }).click();
+  await openRecord(page, "Offline-Eintrag");
   await expect(content).toContainText("Unterwegs geschrieben.", { timeout: 15_000 });
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(page.locator(".offline-pending")).toBeVisible();
@@ -80,7 +80,7 @@ test("offline: a new record opens with an empty document; its text and title rea
   await expect.poll(async () => (await document()).html, { timeout: 15_000 }).toMatch(/^<p[^>]*>Unterwegs geschrieben\.<\/p>$/);
   // The document the device began: the editor goes on with it.
   expect((await document()).generation).toBe(row.id);
-  await page.getByText("Offline-Eintrag", { exact: true }).click();
+  await openRecord(page, "Offline-Eintrag");
   await expect(content).toContainText("Unterwegs geschrieben.");
   await expect(entry.getByRole("button", { name: "Datensatz-Versionen" })).toBeEnabled();
   // The reopened editor merges the device's copy and the server's first

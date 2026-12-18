@@ -63,11 +63,8 @@ test("records open as full pages, can be favourited and restored from the trash"
   ).toBeVisible();
 
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  if (mobile) await entry.getByRole("button", { name: "Eintrag löschen" }).click();
-  else {
-    await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
-    await page.getByRole("menuitem", { name: "Eintrag löschen" }).click();
-  }
+  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "Eintrag löschen" }).click();
   await expect
     .poll(
       async () =>

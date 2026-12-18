@@ -21834,7 +21834,7 @@
       "to": [
         "tests/browser/record-access-layout.spec.ts"
       ],
-      "note": "Verify that phones stack properties after saving the side preference while desktop records use a grid (#1070). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "Verify that phones stack properties after saving the side preference while desktop records use a grid (#1070). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The layout popover covers the property column of a centred record, so the spec shows the collapsed property by keyboard (gotcha line in AGENTS.md). A phone has no room for a docked side peek, so the record is a page of its own there."
     },
     {
       "from": "tests/browser/page-icon-inline.spec.ts",
@@ -22098,7 +22098,7 @@
       "to": [
         "tests/browser/ux-feel.spec.ts"
       ],
-      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar. Use createdResult in Playwright setup to check that page.import returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations, a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses; the revisit from the cache must still show its text within 1500 ms. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar. Use createdResult in Playwright setup to check that page.import returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations, a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses; the revisit from the cache must still show its text within 1500 ms. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The red delete button at the end of the record is gone: every device deletes through \"Weitere Aktionen\""
     },
     {
       "from": "tests/word-import.test.ts",
@@ -44043,7 +44043,7 @@
       "to": [
         "tests/browser/record-pages.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The red delete button at the end of the record is gone: every device deletes through \"Weitere Aktionen\""
     },
     {
       "from": "tests/browser/record-to-page.spec.ts",
@@ -78233,7 +78233,7 @@
       "to": [
         "tests/browser/page-mode.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create, row.create, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create, row.create, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Reading mode is the \"Lesemodus\" checkbox item of the record's \"Weitere Aktionen\" menu, the header button is gone."
     },
     {
       "from": "tests/browser/page-switch.spec.ts",
@@ -79005,7 +79005,7 @@
       "to": [
         "tests/browser/record-sections.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the field ids in a Map. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the field ids in a Map. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The layout popover covers the rename button of a centred record, so the spec renames by keyboard (gotcha line in AGENTS.md); phones open the layout from the same menu."
     },
     {
       "from": "tests/browser/record-share.spec.ts",
@@ -79021,7 +79021,7 @@
       "to": [
         "tests/browser/record-sticky-heading.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the sticky heading fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the sticky heading fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The header no longer shows the title text (only an sr-only heading), so the spec no longer expects the heading in the viewport."
     },
     {
       "from": "tests/browser/required-field.spec.ts",
@@ -79539,7 +79539,7 @@
       "to": [
         "tests/browser/record-toolbar-dock.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The end of the sheet is the record text (the red bottom delete button moved into \"Weitere Aktionen\")."
     },
     {
       "from": "tests/browser/upload-limit.spec.ts",

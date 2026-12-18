@@ -196,7 +196,7 @@ test("rich record documents and reusable templates persist", async ({
     cells: { title: "Rich details", status: "In Arbeit" },
   });
   await page.goto(`/#page=${database.id}`);
-  await page.getByText("Rich details", { exact: true }).click();
+  await openRecord(page, "Rich details");
   const editor = page.locator(".row-document .tiptap");
   await expect(editor).toBeVisible();
   await editor.fill("Projektbriefing mit gemeinsamem Dokument.");
@@ -212,7 +212,7 @@ test("rich record documents and reusable templates persist", async ({
       return (await r.json()).html;
     })
     .toContain("Projektbriefing");
-  await page.getByText("Rich details", { exact: true }).click();
+  await openRecord(page, "Rich details");
   await expect(page.locator(".row-document .tiptap")).toContainText(
     "Projektbriefing",
   );
@@ -853,7 +853,7 @@ test("saved page templates create complete independent databases from the galler
     cells: { title: "Launch milestone", status: "Nicht begonnen" },
   });
   await page.goto(`/#page=${source.id}`);
-  await page.getByText("Start milestone", { exact: true }).click();
+  await openRecord(page, "Start milestone");
   await page
     .locator(".row-document .tiptap")
     .fill("Reusable project instructions.");
@@ -912,10 +912,7 @@ test("saved page templates create complete independent databases from the galler
   ).toBeVisible();
   const copiedId = new URL(page.url()).hash.replace("#page=", "");
   expect(copiedId).not.toBe(source.id);
-  await page
-    .locator(".row-title-text")
-    .getByText("Start milestone", { exact: true })
-    .click();
+  await openRecord(page.getByRole("grid", { name: /Tabelle/ }), "Start milestone");
   await expect(page.locator(".row-document .tiptap")).toContainText(
     "Reusable project instructions",
   );

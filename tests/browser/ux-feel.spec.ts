@@ -120,11 +120,8 @@ test("a deleted record comes back with Mod+Z", async ({ page }, info) => {
   await page.goto(`/#page=${p.id}`);
   await openRecord(page, "Bleibt erhalten");
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
-  if (info.project.name === "mobile") await entry.getByRole("button", { name: "Eintrag löschen" }).click();
-  else {
-    await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
-    await page.getByRole("menuitem", { name: "Eintrag löschen" }).click();
-  }
+  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "Eintrag löschen" }).click();
   await expect(page.locator(".database").getByText("Bleibt erhalten")).toHaveCount(0, { timeout: 400 });
   await expect(page.locator(".toast-undo")).toContainText("„Bleibt erhalten“ in den Papierkorb gelegt");
   await page.locator("main").focus();

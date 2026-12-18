@@ -101,14 +101,19 @@ test("record pages get their own permissions and layout options", async ({
     .getByRole("checkbox", { name: "Leere Eigenschaften einklappen" })
     .check();
   await expect(entry.locator(".row-properties")).not.toContainText("Notiz");
+  // The popover covers the property column: by keyboard.
   await entry
     .getByRole("button", { name: "1 leere Eigenschaft anzeigen" })
-    .click();
+    .focus();
+  await page.keyboard.press("Enter");
   await expect(entry.locator(".row-properties")).toContainText("Notiz");
   await layout.getByLabel("Einträge öffnen als").selectOption("side");
-  // A side peek docks beside the table: no dialog, nothing dimmed.
+  // A side peek docks beside the table: no dialog, nothing dimmed. A phone
+  // has no room beside the view: the record is a page of its own.
+  const phone = testInfo.project.name === "mobile";
   const dock = page.locator(".side-panel.record-dock");
-  await expect(dock).toBeVisible();
+  if (phone) await expect(page.locator(".record-page")).toBeVisible();
+  else await expect(dock).toBeVisible();
   await expect
     .poll(async () => (await read()).database.recordLayout)
     .toEqual({
@@ -118,16 +123,19 @@ test("record pages get their own permissions and layout options", async ({
       hidden: ["intern"],
       subpages: "bottom",
     });
-  // "Als Seite öffnen" shows this record as a page of its own (#231);
-  // back to the side panel it came from.
-  await dock.getByRole("link", { name: "Als Seite öffnen", exact: true }).click();
-  await expect(page.locator(".record-page")).toBeVisible();
-  await expect(dock).toHaveCount(0);
-  await page.locator(".record-page").getByRole("button", { name: "Ansichtsmodus wechseln", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "Seitenvorschau", exact: true }).click();
-  await expect(dock).toBeVisible();
-  // A view may open its records differently from the database default.
-  await dock.getByRole("button", { name: "Seitenfenster schließen", exact: true }).click();
+  if (phone) await page.goto(`/#page=${p.id}`);
+  else {
+    // "Als Seite öffnen" shows this record as a page of its own (#231);
+    // back to the side panel it came from.
+    await dock.getByRole("link", { name: "Als Seite öffnen", exact: true }).click();
+    await expect(page.locator(".record-page")).toBeVisible();
+    await expect(dock).toHaveCount(0);
+    await page.locator(".record-page").getByRole("button", { name: "Ansichtsmodus wechseln", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Seitenvorschau", exact: true }).click();
+    await expect(dock).toBeVisible();
+    // A view may open its records differently from the database default.
+    await dock.getByRole("button", { name: "Seitenfenster schließen", exact: true }).click();
+  }
   await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
   const viewSettings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
   await viewSettings.getByLabel("Einträge öffnen als", { exact: true }).selectOption("center");
