@@ -148,7 +148,8 @@ test.describe("drawer swipe", () => {
       expect(scrim.settling).toBe(true);
       expect(scrim.inline).toBe("");
       if (reduce) expect(scrim.duration).toBeLessThan(0.02);
-      else expect(scrim.duration).toBeCloseTo(0.18, 2);
+      // The phone drawer's duration (--drawer-duration, 280 ms since #1314).
+      else expect(scrim.duration).toBeCloseTo(0.28, 2);
       await expect(shell(page)).toHaveClass(/\bnav-open\b/);
       // Settled: class and inline opacity are gone, the scrim stays shown.
       await expect.poll(() => page.locator(".mobile-scrim").getAttribute("class")).not.toContain("drawer-settling");
