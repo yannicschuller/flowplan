@@ -87,7 +87,8 @@ test("P4 sections: Recents, Upcoming, a database view, Private and Shared", asyn
   await customizeSidebar(page);
   await sidebar.getByRole("button", { name: "Abschnitt hinzufügen" }).first().click();
   await dialog.locator('[data-add-choice="databaseView"]').click();
-  const views = page.getByRole("dialog", { name: "Datenbankansicht" });
+  // (The databases and their views replace the popover's list.)
+  const views = dialog;
   await views.locator(`[data-add-database="${db}"]`).click();
   await views.locator("[data-add-view]").first().click();
   await doneCustomizing(page);
@@ -104,7 +105,7 @@ test("P4 sections: Recents, Upcoming, a database view, Private and Shared", asyn
   await dialog.locator('[data-add-choice="databaseView"]').click();
   await views.locator(`[data-add-database="${db}"]`).click();
   await expect(views.locator("[data-add-view]").first()).toBeDisabled();
-  await views.getByRole("button", { name: "Zurück" }).click();
+  await views.locator(".sidebar-add-back").click();
   await page.keyboard.press("Escape");
   await doneCustomizing(page);
 

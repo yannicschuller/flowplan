@@ -32,6 +32,8 @@ import {
   Lock,
   LockKey,
   Archive,
+  CaretRight,
+  DotsThree,
 } from "@phosphor-icons/react";
 import { openInWindow } from "@/modules/ui/native-app";
 import { openAsLabel } from "@/modules/databases/ui/open-as-menu";
@@ -131,7 +133,7 @@ export function PageContextMenu({
         </Dropdown.Trigger>
         <Dropdown.Portal>
           <Dropdown.Content
-            className="dropdown"
+            className="dropdown page-context-menu"
             onCloseAutoFocus={(event) => {
               const from = pageMenu.focusBack;
               if (!from) return;
@@ -213,6 +215,75 @@ export function PageContextMenu({
               const starred = boot.favorites.includes(target.id);
               return (
                 <>
+                  {/* Favourites first, then what happens to the page, then
+                      where it opens; the rarely used actions are under "More". */}
+                  <Dropdown.Item
+                    className="dropdown-item"
+                    onSelect={() =>
+                      act({ action: "favorite", pageId: target.id, value: !starred })
+                    }
+                  >
+                    <Star />
+                    {starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
+                  </Dropdown.Item>
+                  {target.kind === "journal" && (
+                    <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(toggleTodayFavorite(target.id))}>
+                      <CalendarDot />
+                      {boot.todayFavorites?.includes(target.id)
+                        ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
+                        : t("Heute zu Favoriten", "Add today to favourites")}
+                    </Dropdown.Item>
+                  )}
+                  <Dropdown.Separator className="dropdown-separator" />
+                  <Dropdown.Item
+                    className="dropdown-item"
+                    onSelect={async () => {
+                      try {
+                        await navigator.clipboard.writeText(url());
+                        notify(t("Link kopiert", "Link copied"));
+                      } catch {
+                        notifyError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+                      }
+                    }}
+                  >
+                    <LinkIcon />
+                    {t("Link kopieren", "Copy link")}
+                  </Dropdown.Item>
+                  {canCreate && (
+                    <>
+                      <Dropdown.Item
+                        className="dropdown-item"
+                        onSelect={async () => {
+                          const r = await act({ action: "page.duplicate", pageId: target.id });
+                          if (r?.id) runWorkspaceAction(openPage(String(r.id)));
+                        }}
+                      >
+                        <Copy />
+                        {t("Duplizieren", "Duplicate")}
+                      </Dropdown.Item>
+                      <Dropdown.Item className="dropdown-item" onSelect={() => addPage("document", target.id, target.space_id)}>
+                        <Plus />
+                        {t("Unterseite hinzufügen", "Add sub-page")}
+                      </Dropdown.Item>
+                      <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setMove(true))}>
+                        <ArrowRight />
+                        {t("Verschieben", "Move")}
+                      </Dropdown.Item>
+                      <Dropdown.Item
+                        className="dropdown-item danger"
+                        onSelect={async () => {
+                          const open = screen === "page" && pageId === target.id;
+                          const pending = act({ action: "page.delete", pageId: target.id });
+                          if (open) leaveDeleted(target.id);
+                          if (!(await pending) && open) runWorkspaceAction(openPage(target.id));
+                        }}
+                      >
+                        <Trash />
+                        {t("In den Papierkorb", "Move to trash")}
+                      </Dropdown.Item>
+                    </>
+                  )}
+                  <Dropdown.Separator className="dropdown-separator" />
                   {/* The iPad app and the desktop app open the page in a window of its own. */}
                   {openInWindow() ? (
                     <Dropdown.Item className="dropdown-item" onSelect={() => openInWindow()?.(url())}>
@@ -246,139 +317,85 @@ export function PageContextMenu({
                     <AppWindow />
                     {openAsLabel(t, "center")}
                   </Dropdown.Item>
-                  {/* Only pages with sub-pages: a branch of one row helps nobody (#318). */}
-                  {branchId === target.id ? (
-                    <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(null, { moveFocus: true })}>
-                      <X />
-                      {t("Ganzen Seitenbaum zeigen", "Show whole page tree")}
-                    </Dropdown.Item>
-                  ) : (
-                    hasSubPages(target.id) && (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(target.id, { moveFocus: true })}>
-                        <Crosshair />
-                        {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
-                      </Dropdown.Item>
-                    )
-                  )}
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={async () => {
-                      try {
-                        await navigator.clipboard.writeText(url());
-                        notify(t("Link kopiert", "Link copied"));
-                      } catch {
-                        notifyError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
-                      }
-                    }}
-                  >
-                    <LinkIcon />
-                    {t("Link kopieren", "Copy link")}
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={() =>
-                      act({ action: "favorite", pageId: target.id, value: !starred })
-                    }
-                  >
-                    <Star />
-                    {starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
-                  </Dropdown.Item>
-                  {target.kind === "journal" && (
-                    <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(toggleTodayFavorite(target.id))}>
-                      <CalendarDot />
-                      {boot.todayFavorites?.includes(target.id)
-                        ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
-                        : t("Heute zu Favoriten", "Add today to favourites")}
-                    </Dropdown.Item>
-                  )}
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={() => openThen(() => setShare(true))}
-                  >
-                    <ShareNetwork />
-                    {t("Teilen", "Share")}
-                  </Dropdown.Item>
-                  {canCreate && (
+                  {
+                    <Dropdown.Sub>
+                      <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                        <DotsThree />
+                        {t("Mehr", "More")}
+                        <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+                      </Dropdown.SubTrigger>
+                      <Dropdown.Portal>
+                        <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safePadding}>
+                          <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setShare(true))}>
+                            <ShareNetwork />
+                            {t("Teilen", "Share")}
+                          </Dropdown.Item>
+                          {/* Only pages with sub-pages: a branch of one row helps nobody (#318). */}
+                          {branchId === target.id ? (
+                            <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(null, { moveFocus: true })}>
+                              <X />
+                              {t("Ganzen Seitenbaum zeigen", "Show whole page tree")}
+                            </Dropdown.Item>
+                          ) : (
+                            hasSubPages(target.id) && (
+                              <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(target.id, { moveFocus: true })}>
+                                <Crosshair />
+                                {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
+                              </Dropdown.Item>
+                            )
+                          )}
+                          {canCreate && (
+                            <>
+                              <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setIconPicker(true))}>
+                                <Flag />
+                                {t("Icon ändern", "Change icon")}
+                              </Dropdown.Item>
+                              <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setPageExport(true))}>
+                                <DownloadSimple />
+                                {t("Exportieren", "Export")}
+                              </Dropdown.Item>
+                              <Dropdown.Item
+                                className="dropdown-item"
+                                onSelect={() =>
+                                  act({
+                                    action: "page.update",
+                                    pageId: target.id,
+                                    patch: { locked: !target.locked },
+                                  })
+                                }
+                              >
+                                <Lock />
+                                {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
+                              </Dropdown.Item>
+                              {/* Protected pages (#950); unmarking needs the space unlocked. */}
+                              {PROTECTABLE_KINDS.includes(target.kind) && (
+                                <Dropdown.Item
+                                  className="dropdown-item"
+                                  onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: target.id, protected: !target.protected_at }))}
+                                >
+                                  <LockKey />
+                                  {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
+                                </Dropdown.Item>
+                              )}
+                              <Dropdown.Separator className="dropdown-separator" />
+                              <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(act({ action: "page.archive", pageId: target.id }))}>
+                                <Archive />
+                                {t("Archivieren", "Archive")}
+                              </Dropdown.Item>
+                            </>
+                          )}
+                        </Dropdown.SubContent>
+                      </Dropdown.Portal>
+                    </Dropdown.Sub>
+                  }
+                  {/* When the page was last changed (read only). */}
+                  {target.updated_at && (
                     <>
                       <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item
-                        className="dropdown-item"
-                        onSelect={() => addPage("document", target.id, target.space_id)}
-                      >
-                        <Plus />
-                        {t("Unterseite hinzufügen", "Add sub-page")}
-                      </Dropdown.Item>
-                      <Dropdown.Item
-                        className="dropdown-item"
-                        onSelect={() => openThen(() => setIconPicker(true))}
-                      >
-                        <Flag />
-                        {t("Icon ändern", "Change icon")}
-                      </Dropdown.Item>
-                      <Dropdown.Item
-                        className="dropdown-item"
-                        onSelect={async () => {
-                          const r = await act({ action: "page.duplicate", pageId: target.id });
-                          if (r?.id) runWorkspaceAction(openPage(String(r.id)));
-                        }}
-                      >
-                        <Copy />
-                        {t("Duplizieren", "Duplicate")}
-                      </Dropdown.Item>
-                      <Dropdown.Item
-                        className="dropdown-item"
-                        onSelect={() => openThen(() => setMove(true))}
-                      >
-                        <ArrowRight />
-                        {t("Verschieben", "Move")}
-                      </Dropdown.Item>
-                      <Dropdown.Item
-                        className="dropdown-item"
-                        onSelect={() => openThen(() => setPageExport(true))}
-                      >
-                        <DownloadSimple />
-                        {t("Exportieren", "Export")}
-                      </Dropdown.Item>
-                      <Dropdown.Item
-                        className="dropdown-item"
-                        onSelect={() =>
-                          act({
-                            action: "page.update",
-                            pageId: target.id,
-                            patch: { locked: !target.locked },
-                          })
-                        }
-                      >
-                        <Lock />
-                        {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
-                      </Dropdown.Item>
-                      {/* Protected pages (#950); unmarking needs the space unlocked. */}
-                      {PROTECTABLE_KINDS.includes(target.kind) && (
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: target.id, protected: !target.protected_at }))}
-                        >
-                          <LockKey />
-                          {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
-                        </Dropdown.Item>
-                      )}
-                      <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(act({ action: "page.archive", pageId: target.id }))}>
-                        <Archive />
-                        {t("Archivieren", "Archive")}
-                      </Dropdown.Item>
-                      <Dropdown.Item
-                        className="dropdown-item danger"
-                        onSelect={async () => {
-                          const open = screen === "page" && pageId === target.id;
-                          const pending = act({ action: "page.delete", pageId: target.id });
-                          if (open) leaveDeleted(target.id);
-                          if (!(await pending) && open) runWorkspaceAction(openPage(target.id));
-                        }}
-                      >
-                        <Trash />
-                        {t("In den Papierkorb", "Move to trash")}
-                      </Dropdown.Item>
+                      <div className="dropdown-item page-menu-footer" role="presentation">
+                        {t("Zuletzt bearbeitet ", "Last edited ")}
+                        <time dateTime={target.updated_at}>{new Date(target.updated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
+                      </div>
                     </>
                   )}
                 </>

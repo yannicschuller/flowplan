@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
+import { showPagesFilter } from "./sidebar-filter";
 
 // The UI chrome shows the arrow, not the text cursor (#543); its fields and
 // the editor keep the I-beam, page rows show the pointer (#544).
@@ -28,7 +29,7 @@ test("chrome, fields, page rows and the editor show the right cursor", async ({ 
   const sidebar = page.locator(".sidebar");
   expect(await cursor(sidebar)).toBe("default");
   expect(await cursor(page.locator(".topbar").first())).toBe("default");
-  expect(await cursor(sidebar.locator(".tree-filter input"))).toBe("text");
+  expect(await cursor(await showPagesFilter(page))).toBe("text");
   expect(await cursor(sidebar.locator(".page-nav").first())).toBe("pointer");
   expect(await cursor(sidebar.locator(".page-nav-title").first())).toBe("pointer");
   expect(await cursor(editor)).toBe("auto");

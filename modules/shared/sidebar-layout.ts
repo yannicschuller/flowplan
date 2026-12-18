@@ -5,7 +5,7 @@
 // written with profile.sidebarLayout. Browser and server read it alike.
 //
 // Every tab and row has a stable id of its own, independent of its kind:
-// the built-in ones fixed (`home`, `sc-inbox`, `sec-spaces` …), the ones a
+// the built-in ones fixed (`home`, `sc-tasks`, `sec-spaces` …), the ones a
 // person adds random. Kinds and fields this version does not know (written
 // by a newer one) are kept as they are and only left out of the display, so
 // an older client never deletes what a newer one wrote.
@@ -201,7 +201,6 @@ export function defaultSidebarLayout(): SidebarLayout {
         id: HOME_TAB_ID,
         kind: "home",
         shortcuts: [
-          action("sc-inbox", "inbox"),
           action("sc-tasks", "tasks"),
           action("sc-library", "library"),
           action("sc-new-page", "newPage"),

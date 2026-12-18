@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { showPagesFilter } from "./sidebar-filter";
 
 // A level of the sidebar's tree with 200 or more pages renders only the rows
 // near the window (modules/app-shell/ui/sidebar/virtual-tree-level.tsx).
@@ -105,7 +106,7 @@ test("End reaches the last row of a large last branch", async ({ page }, info) =
   const tree = await openTree(page, info.project.name === "mobile", f.spaceId);
   // While filtering every branch with a match is unfolded and "Add
   // sub-space" is hidden: the last row of the tree is the last leaf.
-  await page.locator(".sidebar").getByRole("searchbox", { name: "Seiten filtern" }).fill(tag);
+  await (await showPagesFilter(page)).fill(tag);
   const scroller = page.locator(".sidebar-scroll");
   await expect(async () => {
     await scroller.evaluate((el) => {
