@@ -37033,7 +37033,10 @@ tr:hover .row-open-mark,
 .data-table:not(.configurable-table) .file-thumbs {
   max-width: var(--file-thumbs-width, 100%);
 }
-.file-thumb {
+/* Scoped to the cell's thumbnails: .file-thumb alone is also the 32 px
+   image of a file in the Files editor (.files-input, components/
+   cell-input.tsx), which these rules made 72 px with a frame. */
+.file-thumbs .file-thumb {
   flex: none;
   display: block;
   width: var(--file-thumb, 72px);
@@ -37043,16 +37046,16 @@ tr:hover .row-open-mark,
   overflow: hidden;
   background: var(--surface);
 }
-.file-thumb img {
+.file-thumbs .file-thumb img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.file-thumb:hover {
+.file-thumbs .file-thumb:hover {
   border-color: var(--focus-border);
 }
-.file-thumb:focus-visible {
+.file-thumbs .file-thumb:focus-visible {
   outline: 2px solid var(--focus-border);
   outline-offset: 1px;
 }
