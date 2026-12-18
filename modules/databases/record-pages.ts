@@ -18,14 +18,15 @@
 // Duplicating a record copies the record alone (as before): its sub-pages
 // can be big trees of their own and are duplicated as pages when wanted.
 import { all, one, run } from "@/modules/platform/db";
-import { rowRole } from "@/modules/record-access/row-access";
+import { combine, restrictedGrantsOf, rowRole } from "@/modules/record-access/row-access";
+import { pageRole } from "@/modules/workspaces/permissions";
 import { cellText } from "@/modules/shared/cell-text";
 import { applyMovePlan, moveForeignMeta, trashPageTree } from "./record-hooks";
 import { purgePages } from "@/modules/workspaces/page-purge";
 import { requireProtectedMovable } from "@/modules/page-locks/protected-move";
 import { claimTicketPrefix } from "@/modules/database-model/ticket-refs";
 import { filterAsync } from "@/modules/shared/each-async";
-import type { Field, Identity, Page, Row } from "@/modules/shared/types";
+import type { Field, Identity, Page, Role, Row } from "@/modules/shared/types";
 
 export { requireRecordParent } from "@/modules/record-access/record-parent";
 
@@ -125,23 +126,42 @@ export async function recordParents(user: Identity, pages: Page[]): Promise<Reco
   for (const p of pages) if (p.parent_row_id && p.parent_id && !p.deleted_at) wanted.set(p.parent_row_id, p.parent_id);
   if (!wanted.size) return [];
   const byId = new Map(pages.map((p) => [p.id, p]));
-  const out: RecordParent[] = [];
+  // A few statements for all records, not two per record: the records, the
+  // record grants of their databases, the databases' first property.
+  const rowIds = [...wanted].filter(([, pageId]) => byId.get(pageId)?.kind === "database").map(([rowId]) => rowId);
+  const rows = new Map<string, { id: string; page_id: string; cells: string; icon: string | null; access: string; created_by: string | null }>();
+  for (const part of chunks(rowIds))
+    for (const row of await all<{ id: string; page_id: string; cells: string; icon: string | null; access: string; created_by: string | null }>(
+      `SELECT id,page_id,cells,icon,access,created_by FROM rows WHERE id IN (${part.map(() => "?").join(",")})`,
+      ...part,
+    ))
+      if (row.page_id === wanted.get(row.id)) rows.set(row.id, row);
+  const databases = new Set([...rows.values()].map((row) => row.page_id));
+  const grants = await restrictedGrantsOf(user, databases);
+  // As rowRole() decides, from the database's role and the record's grants.
+  const roles = new Map<string, Role | null>();
+  for (const pageId of databases) roles.set(pageId, await pageRole(user, byId.get(pageId)!));
+  const visible = [...rows.values()].filter((row) => combine(user, roles.get(row.page_id)!, row, grants.get(row.page_id)!.get(row.id) || []));
   const fieldsOf = new Map<string, Field[]>();
+  for (const part of chunks([...new Set(visible.map((row) => row.page_id))]))
+    for (const d of await all<{ page_id: string; fields: string }>(`SELECT page_id,fields FROM databases WHERE page_id IN (${part.map(() => "?").join(",")})`, ...part))
+      fieldsOf.set(d.page_id, JSON.parse(d.fields || "[]"));
+  const shown = new Set(visible.map((row) => row.id));
+  const out: RecordParent[] = [];
   for (const [rowId, pageId] of wanted) {
-    const database = byId.get(pageId);
-    if (!database || database.kind !== "database") continue;
-    const row = await one<{ id: string; cells: string; icon: string | null; access: string; created_by: string | null }>(
-      "SELECT id,cells,icon,access,created_by FROM rows WHERE id=? AND page_id=?",
-      rowId,
-      pageId,
-    );
-    if (!row || !(await rowRole(user, database, row))) continue;
-    if (!fieldsOf.has(pageId))
-      fieldsOf.set(pageId, JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]"));
+    if (!shown.has(rowId)) continue;
+    const row = rows.get(rowId)!;
     const cells: Row["cells"] = JSON.parse(row.cells);
-    const title = cellText(cells[fieldsOf.get(pageId)![0]?.id || "title"]);
+    const title = cellText(cells[fieldsOf.get(pageId)?.[0]?.id || "title"]);
     out.push({ pageId, rowId, title: title || "", icon: row.icon || "" });
   }
+  return out;
+}
+// Ids for `IN (…)`, at most 500 at a time (SQLite and PostgreSQL limit the
+// parameters of a statement).
+function chunks(ids: string[], size = 500) {
+  const out: string[][] = [];
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size));
   return out;
 }
 // Pages below records hidden from the person: left out of exports and

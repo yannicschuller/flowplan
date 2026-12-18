@@ -12,7 +12,7 @@ import { ACCESS_ROW, GRANT, pageRole, rank, requirePage, rowRole, rowRoleResolve
 import { rowAccessModes } from "@/modules/shared/row-access-modes";
 // The record's role (modules/workspaces/permissions.ts: pageRole() needs it
 // for pages below a record) – re-exported for the importers that named it here.
-export { combine, restrictedGrants, roleWithGrants, subPageRecordRole } from "@/modules/workspaces/permissions";
+export { combine, restrictedGrants, restrictedGrantsOf, roleWithGrants, subPageRecordRole } from "@/modules/workspaces/permissions";
 export { rowRole, rowRoleResolver, type RowGrant };
 import { hiddenFieldsFor, stripCells } from "./field-access";
 import type { Identity, Page } from "@/modules/shared/types";

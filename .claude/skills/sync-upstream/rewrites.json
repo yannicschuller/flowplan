@@ -60106,7 +60106,7 @@
       "to": [
         "modules/databases/record-pages.ts"
       ],
-      "note": "Read stored cells through the row contract before resolving the authorized parent title."
+      "note": "Read stored cells through the row contract before resolving the authorized parent title. Reads all records, their databases' record grants (restrictedGrantsOf) and first properties in a few batched statements and decides each record as rowRole() does, instead of two statements per record."
     },
     {
       "from": "modules/databases/record-template-apply.ts",

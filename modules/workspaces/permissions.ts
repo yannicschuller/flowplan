@@ -14,7 +14,7 @@ import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-gue
 import { restrictedRows } from "./workspaces-indexes";
 import { cacheVersion, VersionedCache } from "@/modules/platform/cache-versions";
 import { HttpError } from "@/modules/platform/http-error";
-import { inReadMemo, keepUntil, memoized, peekMemo } from "@/modules/platform/read-memo";
+import { inReadMemo, keepUntil, memoized, peekMemo, primeMemo } from "@/modules/platform/read-memo";
 import type { Identity, Page, Role, Space } from "@/modules/shared/types";
 export const rank = { viewer: 1, editor: 2, owner: 3 } satisfies Record<Role, number>;
 // The groups a person is in (`group_id IN (SELECT group_id FROM group_members WHERE user_id=?)`).
@@ -316,6 +316,42 @@ export async function restrictedGrants(user: Identity, pageId: string) {
       restricted.set(g.row_id, [...(restricted.get(g.row_id) || []), g]);
     return restricted;
   });
+}
+// restrictedGrants() for several databases at once: one statement per 500
+// databases not yet remembered, remembered under restrictedGrants()' keys
+// (the sidebar's records, modules/databases/record-pages.ts recordParents).
+const GRANTS_CHUNK = 500;
+export async function restrictedGrantsOf(user: Identity, pageIds: Iterable<string>): Promise<Map<string, Map<string, RowGrant[]>>> {
+  const out = new Map<string, Map<string, RowGrant[]>>();
+  const missing: string[] = [];
+  for (const pageId of new Set(pageIds)) {
+    const known = peekMemo<Map<string, RowGrant[]>>(`row-grants:${pageId}:${user.id}`);
+    if (known) out.set(pageId, known);
+    else {
+      missing.push(pageId);
+      out.set(pageId, new Map());
+    }
+  }
+  for (let i = 0; i < missing.length; i += GRANTS_CHUNK) {
+    const grants = await orm
+      .select({ page_id: rowsTable.page_id, row_id: rowGrantsTable.row_id, ...GRANT, role: sql<RowGrant["role"]>`${GRANT.role}` })
+      .from(rowGrantsTable)
+      .innerJoin(rowsTable, eq(rowsTable.id, rowGrantsTable.row_id))
+      .where(
+        and(
+          inArray(rowsTable.page_id, missing.slice(i, i + GRANTS_CHUNK)),
+          restrictedRows(),
+          or(eq(rowGrantsTable.user_id, user.id), inArray(rowGrantsTable.group_id, groupsOf(user.id))),
+        ),
+      );
+    for (const { page_id, row_id, ...g } of grants) {
+      const restricted = page_id && out.get(page_id);
+      if (!restricted) continue;
+      restricted.set(row_id, [...(restricted.get(row_id) || []), g]);
+    }
+  }
+  primeMemo(missing.map((pageId) => [`row-grants:${pageId}:${user.id}`, out.get(pageId)!]));
+  return out;
 }
 // `grants` are the ones matching this person. Also for the roles of all
 // pages at once (modules/workspaces/permissions.ts workspaceRoles()).
