@@ -2098,6 +2098,27 @@ function DatabaseViewBody({
   // a tab opens it too (touch screens send no right-click).
   const openViewMenu = (id: string, at: { x: number; y: number }) => viewEditable && setViewMenu({ ...at, id, sheet: phoneLayout });
   const pressTab = useLongPress(openViewMenu);
+  // A new view of a type, shown at once (the "+" beside the tabs, the phone's sheet).
+  const addView = async (type: View["type"], name: string) => {
+    const vid = crypto.randomUUID();
+    const r = await updateSchema(fields, [
+      ...data.database.views,
+      {
+        id: vid,
+        name,
+        type,
+        filters: [],
+        sorts: [],
+        // New timelines draw calm arrows (#395).
+        ...(type === "timeline" && { timeline: NEW_TIMELINE }),
+        // New galleries show the cover, else the first image (#982).
+        ...(type === "gallery" && { gallery: newGallery }),
+      },
+    ]);
+    if (r) setViewId(vid);
+    return !!r;
+  };
+  const offeredViewTypes = () => Object.keys(viewIcons).filter(isViewType).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow));
   const [phoneSheet, setPhoneSheet] = useState<PhoneSheet>(null);
   // ⌘F / Ctrl+F in a database opened as a page (#1171): its search field
   // (on a phone's table its search sheet) instead of the find on the page –
@@ -5416,8 +5437,14 @@ function DatabaseViewBody({
               ref={v.id === view.id ? revealCurrentTab : undefined}
               aria-current={v.id === view.id ? "true" : undefined}
               className={`${v.id === view.id ? "selected" : ""}${viewDrop?.id === v.id ? (viewDrop.after ? " view-drop-after" : " view-drop-before") : ""}${draggedView === v.id ? " dragging" : ""}`}
-              onClick={() => {
-                if (pressTab.swallowed() || v.id === view.id) return;
+              onClick={(e) => {
+                if (pressTab.swallowed()) return;
+                // The view already shown: a click opens its menu, like a right-click.
+                if (v.id === view.id) {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  openViewMenu(v.id, { x: r.left, y: r.bottom + 4 });
+                  return;
+                }
                 // A transition lets <ViewTransition> cross-fade the views.
                 if (prefersReducedMotion()) setViewId(v.id);
                 else startTransition(() => setViewId(v.id));
@@ -5478,19 +5505,33 @@ function DatabaseViewBody({
           </Dropdown.Root>
         )}
         {viewEditable && (
-          <button
-            className="icon-button"
-            title={t("Ansicht hinzufügen", "Add view")}
-            onClick={() => {
-              // A type switched off meanwhile (#378): back to the table.
-              const type = moduleShownIn(hiddenModules, VIEW_MODULE[viewType]) ? viewType : "table";
-              setViewType(type);
-              setViewName(t(...viewTypeNames[type]));
-              setNewView(true);
-            }}
-          >
-            <Plus />
-          </button>
+          // A popover at the "+": one click adds a view of that type, named
+          // after it (a double-click on its tab renames it).
+          <Dropdown.Root>
+            <Dropdown.Trigger asChild>
+              <button className="icon-button" title={t("Ansicht hinzufügen", "Add view")} aria-label={t("Ansicht hinzufügen", "Add view")}>
+                <Plus />
+              </button>
+            </Dropdown.Trigger>
+            <Dropdown.Portal>
+              <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown view-add-menu" align="start" sideOffset={4} aria-label={t("Neue Ansicht", "New view")}>
+                <Dropdown.Label className="view-add-menu-title">{t("Neue Ansicht", "Add a new view")}</Dropdown.Label>
+                <div className="view-add-grid">
+                  {offeredViewTypes().map((type) => {
+                    const Icon = viewIcons[type];
+                    return (
+                      <Dropdown.Item key={type} className="view-add-item" title={t(...viewTypeHints[type])} onSelect={() => {
+                        addView(type, t(...viewTypeNames[type])).catch(reportError);
+                      }}>
+                        <Icon size={20} aria-hidden />
+                        <span>{t(...viewTypeNames[type])}</span>
+                      </Dropdown.Item>
+                    );
+                  })}
+                </div>
+              </Dropdown.Content>
+            </Dropdown.Portal>
+          </Dropdown.Root>
         )}
       </ScrollFade>
       <div className="database-toolbar">
@@ -8549,31 +8590,13 @@ function DatabaseViewBody({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            const vid = crypto.randomUUID();
-            const r = await updateSchema(fields, [
-              ...data.database.views,
-              {
-                id: vid,
-                name: viewName,
-                type: viewType,
-                filters: [],
-                sorts: [],
-                // New timelines draw calm arrows (#395).
-                ...(viewType === "timeline" && { timeline: NEW_TIMELINE }),
-                // New galleries show the cover, else the first image (#982).
-                ...(viewType === "gallery" && { gallery: newGallery }),
-              },
-            ]);
-            if (r) {
-              setViewId(vid);
-              setNewView(false);
-            }
+            if (await addView(viewType, viewName)) setNewView(false);
           }}
         >
           <fieldset className="view-type-picker m-[0_0_theme(--spacing-fixed-14)] p-[0] [border:0]">
             <legend>{t("Darstellung", "Display")}</legend>
             <div role="radiogroup" aria-label={t("Darstellung", "Display")} className="view-type-grid display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-150),_1fr))] gap-fixed-8">
-              {Object.keys(viewIcons).filter(isViewType).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow)).map((type) => {
+              {offeredViewTypes().map((type) => {
                 const Icon = viewIcons[type];
                 return (
                   <label key={type} className="view-type-card relative display-grid grid-cols-[auto_minmax(0,_1fr)] items-center gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-10)] m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)]" data-active={viewType === type}>

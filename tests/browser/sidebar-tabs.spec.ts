@@ -43,7 +43,7 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   expect(Math.abs(first!.width - second!.width)).toBeLessThanOrEqual(1);
   await expect(tab(/^Meetings/).locator(".sidebar-tab-label")).toBeVisible();
   // Above the tabs, always: Search. The places are rows of the Start tab,
-  // a thin line below them.
+  // a gap (no line) below them.
   await expect(sidebar.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: /^Suchen/ })).toBeVisible();
   const pagesPanel = sidebar.locator("#sidebar-panel-home");
   await expect(pagesPanel).toBeVisible();
@@ -51,7 +51,7 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   // No Startseite row: the Start tab names it (chosen again, it opens it).
   await expect(rows.getByRole("button", { name: "Startseite" })).toHaveCount(0);
   await expect(rows.getByRole("button", { name: /^Posteingang/ })).toBeVisible();
-  await expect(pagesPanel.locator(".sidebar-divider")).toBeVisible();
+  await expect(pagesPanel.locator(".sidebar-divider")).toHaveCount(1);
   await expect(pagesPanel.locator("[data-chat-nav]")).toBeVisible({ timeout: 60_000 });
 
   // The page filter is always shown and keeps its text while another tab shows.

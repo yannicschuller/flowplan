@@ -5,7 +5,7 @@
 // calendar. Without the row of tabs (stacked, or one tab only) the tabs'
 // contents follow one another in one list.
 import { useState, type ReactNode } from "react";
-import { Plus } from "@phosphor-icons/react";
+import { CalendarCheck, ChatsCircle, ClockCounterClockwise, Database, FolderSimple, FunnelSimple, LockSimple, Plus, Stack, Star, Users } from "@phosphor-icons/react";
 import { rootSpaces, spaceAncestors } from "@/modules/workspaces/subspace-tree";
 import { CollectionsNav } from "@/modules/search/ui/collections-nav";
 import { sectionKindAvailable, shownLimit, stackedSidebarTabs, type SidebarLayoutTab, type SidebarRow, type SidebarSection } from "@/modules/shared/sidebar-layout";
@@ -18,6 +18,7 @@ import { SidebarShortcuts } from "./sidebar-shortcuts";
 import { SidebarPagesFilter, SidebarSpaces } from "./sidebar-spaces";
 import { AddRowButton, useRowEditing, type EditableRow } from "./sidebar-rows";
 import { SidebarAddDialog } from "./sidebar-add-dialog";
+import { useSidebarCustomizing } from "./sidebar-customize";
 import { RecentsSection } from "./recents-section";
 import { UpcomingSection } from "./upcoming-section";
 import { DatabaseViewSection } from "./database-view-section";
@@ -200,6 +201,33 @@ function sectionOf(kind: string) {
   }
 }
 
+// A section's icon in the compact rows of "Customize sidebar" (the same as
+// "+ Add section" offers it with, sidebar-add-dialog.tsx).
+function sectionIcon(kind: string) {
+  switch (kind) {
+    case "favorites":
+      return Star;
+    case "recents":
+      return ClockCounterClockwise;
+    case "collections":
+      return FunnelSimple;
+    case "spaces":
+      return Stack;
+    case "private":
+      return LockSimple;
+    case "shared":
+      return Users;
+    case "databaseView":
+      return Database;
+    case "upcoming":
+      return CalendarCheck;
+    case "chat":
+      return ChatsCircle;
+    default:
+      return FolderSimple;
+  }
+}
+
 // The spaces (and with them the filter) show once: in the first tab that
 // has them.
 export function spacesTabOf(tabs: readonly SidebarLayoutTab[]) {
@@ -267,22 +295,36 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
     }
   };
   const editable: EditableRow[] = listed.map((section) => ({ id: section.id, kind: section.kind, label: labelOf(section), limit: section.limit }));
-  const { editable: editableTab, listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "sections", rows: editable, shown: shownRow });
+  const { editable: editableTab, customizing, listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "sections", rows: editable, shown: shownRow });
   return (
     <>
-      <div {...listProps} className="sidebar-sections" aria-label={t("Abschnitte", "Sections")} role="group">
+      <div {...listProps} className={customizing ? "sidebar-sections sidebar-sections-customizing" : "sidebar-sections"} aria-label={t("Abschnitte", "Sections")} role="group">
         {listed.map((section) => {
           const Section = sectionOf(section.kind);
-          return Section ? (
+          if (!Section) return null;
+          // Customizing: every section is one compact row (its tools come
+          // from sidebar-rows.tsx), like a shortcut.
+          if (customizing) {
+            const Icon = sectionIcon(section.kind);
+            return (
+              <div key={section.id} {...rowProps(section.id)} className="sidebar-section-row" data-section-kind={section.kind}>
+                <button type="button" className="nav-section-title sidebar-section-compact" aria-label={t(`${labelOf(section)}: Menü mit Umschalt+F10`, `${labelOf(section)}: menu with Shift+F10`)}>
+                  <Icon size={20} aria-hidden />
+                  <span className="overflow-hidden text-ellipsis whitespace-nowrap">{labelOf(section)}</span>
+                </button>
+              </div>
+            );
+          }
+          return (
             <div key={section.id} {...rowProps(section.id)} className="sidebar-section-row" data-section-kind={section.kind}>
               <Section shell={shell} section={section} label={labelOf(section)} />
             </div>
-          ) : null;
+          );
         })}
         {tools}
       </div>
       {rowMenu}
-      {editableTab && (
+      {editableTab && customizing && (
       <AddRowButton label={t("Abschnitt hinzufügen", "Add section")} onClick={() => setAdding(true)}>
         <Plus size={15} aria-hidden />
       </AddRowButton>
@@ -302,10 +344,11 @@ function TabContent({ shell, tab, spaces, calendar }: { shell: ShellModel; tab: 
   const { featureShown } = prefs;
   const { meetingsShown, sidebarTab } = sidebarTabState;
   const host = useBranchHost(shell);
-  const branchHere = !!host && host.tab === tab.id && !host.inSpaces && !host.spaceId && !!shell.treeBranchState.branchPage;
+  const customizing = useSidebarCustomizing();
+  const branchHere = !customizing && !!host && host.tab === tab.id && !host.inSpaces && !host.spaceId && !!shell.treeBranchState.branchPage;
   return (
     <>
-      {tab.kind === "meetings" && calendar && (
+      {tab.kind === "meetings" && calendar && !customizing && (
       <SidebarCalendar
         workspaceId={boot.workspace.id}
         me={{ id: boot.user.id, name: boot.user.name }}
@@ -319,7 +362,7 @@ function TabContent({ shell, tab, spaces, calendar }: { shell: ShellModel; tab: 
       />
       )}
       <SidebarShortcuts shell={shell} tab={tab} divider={tab.sections.length > 0} />
-      {spaces && <SidebarPagesFilter shell={shell} />}
+      {spaces && !customizing && <SidebarPagesFilter shell={shell} />}
       {branchHere && shell.treeBranchState.branchPage && shell.spaceTree.treeBranchView(shell.treeBranchState.branchPage)}
       <SidebarSections shell={shell} tab={tab} spaces={spaces} />
     </>
