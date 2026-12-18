@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "KI-Assistenten können über MCP duplizieren: eine Seite samt Unterseiten und Datensätzen oder einen ganzen Bereich mit seinen Unterbereichen – etwa um neue Bereiche aus einer Vorlage anzulegen. Es gelten dieselben Rechte wie beim Duplizieren in Flowplan.",
+  "en": "AI assistants can duplicate over MCP: a page with its sub-pages and records, or a whole space with its sub-spaces, for example to make new spaces from a template. The same rights apply as when duplicating in Flowplan.",
+  "issues": [1304]
+}
