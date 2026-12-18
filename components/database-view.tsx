@@ -131,7 +131,8 @@ import {
 import { defaultGallery, galleryColor, galleryImage, galleryShowsCovers, newGallery } from "@/lib/database-gallery";
 import { cardFields, cardRows } from "@/lib/card-fields";
 import { GalleryCover } from "./gallery-cover";
-import { fileImageProps } from "./file-image-viewer";
+import { fileImageProps, isViewableImage } from "./file-image-viewer";
+import { FileThumbnails } from "./file-thumbnails";
 import { DOCKABLE_VIEWS as dockableViews, neighbourRecord, recordDocks } from "@/lib/side-panel";
 import { useRecordDock } from "./record-dock";
 // The docked side panel (#392) loads with its first record.
@@ -297,7 +298,7 @@ import { Modal, viewIcons, download, Avatar, api, ApiError, PageIcon, reportErro
 import { CoverPicker } from "./cover-picker";
 import { CoverCreditLine } from "./cover-credit";
 import { coverCredit } from "@/lib/cover-credit";
-import { fileLabel, fileUrls } from "@/lib/file-cells";
+import { fileIdOf, fileLabel, fileUrls } from "@/lib/file-cells";
 import { cellLabel } from "@/lib/cell-label";
 import type { Backlink } from "@/lib/relation-backlinks";
 import {
@@ -3525,6 +3526,23 @@ function DatabaseViewBody({
     if (f.type === "files") {
       const names = new Map((data.files || []).map((x) => [x.url, x.name]));
       const urls = fileUrls(v);
+      // "Zellen umbrechen" (#1311): the images as thumbnails that follow
+      // the column's width, the other files as chips.
+      if (place === "cell" && wrapCells && urls.length > 0) {
+        const mimes = new Map((data.files || []).map((x) => [x.url, x.mime]));
+        return (
+          <FileThumbnails
+            files={urls.map((url) => ({ url, name: fileLabel(url, names), image: !!fileIdOf(url) && isViewableImage(mimes.get(url)) }))}
+            columnWidth={columnWidth(f)}
+            t={t}
+            chip={(file) => (
+              <span key={file.url} className="file-chip">
+                <span className="file-chip-name">{file.name}</span>
+              </span>
+            )}
+          />
+        );
+      }
       return (
         urls.length > 0 && (
           <span className="file-cell">
@@ -4766,7 +4784,9 @@ function DatabaseViewBody({
             className={`${stickyCell(f, i).className}${aiStatus.fresh.has(`${r.id}:${f.id}`) ? " ai-filled" : ""}`.trim() || undefined}
             style={stickyCell(f, i).style}
             title={lockedTitle(f, r)}
-            onClick={() => {
+            onClick={(e) => {
+              // A thumbnail opens its image (#1311), not the cell.
+              if ((e.target as Element).closest?.(".file-thumb")) return;
               if (
                 !rowEditable(r) ||
                 f.id === fields[0].id ||
@@ -4836,7 +4856,7 @@ function DatabaseViewBody({
               </InlineCellEditor>
             ) : (
               <span
-                className={f.id === fields[0].id ? "title-cell" : wrapCells ? "cell-wrap" : ""}
+                className={f.id === fields[0].id ? "title-cell" : wrapCells ? (f.type === "files" ? "cell-wrap cell-files" : "cell-wrap") : ""}
                 style={tree && f.id === fields[0].id ? { paddingLeft: tree.depth * 18 } : undefined}
               >
                 {tree && f.id === fields[0].id && (
