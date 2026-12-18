@@ -110,7 +110,7 @@ test("the maintenance notice is a bar in the page, not over the top bar or a dia
   }
 });
 
-test("the filter panel is 640 px wide and scrolls within the window (#694)", async ({ page }, info) => {
+test("the filter chips wrap and their panel stays within the window (#694)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Phones get the window's width.");
   await page.setViewportSize({ width: 1280, height: 640 });
   const boot = await signIn(page);
@@ -126,32 +126,14 @@ test("the filter panel is 640 px wide and scrolls within the window (#694)", asy
   });
   await command(page, { action: "row.create", pageId: p.id, cells: { title: "Alpha" } });
   await page.goto(`/#page=${p.id}`);
-  await page.getByRole("button", { name: /^Filtern/ }).first().click();
-  const panel = page.getByRole("dialog", { name: "Filter", exact: true });
-  await expect(panel.getByRole("group", { name: "Bedingung 16", exact: true })).toBeAttached();
+  // The filters show as a row of chips under the tabs, one chip per condition.
+  const row = page.getByRole("group", { name: "Aktive Filter", exact: true });
+  await expect(row.locator(".toolbar-chip.active")).toHaveCount(16);
+  // A chip opens its condition in a panel that stays inside the window, also in a narrow one.
+  await row.locator(".toolbar-chip.active").last().click();
+  const panel = page.getByRole("dialog", { name: /^Filter: / });
+  await expect(panel).toBeVisible();
   await panel.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-  const size = await panel.evaluate((el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    const body = el.querySelector(".chip-popover-body")!;
-    return { width: el.offsetWidth, bottom: r.bottom, scrolls: body.scrollHeight > body.clientHeight + 1 };
-  });
-  expect(Math.round(size.width)).toBe(640);
-  expect(size.bottom).toBeLessThanOrEqual(640);
-  expect(size.scrolls).toBe(true);
-  // Tab to the last condition: it scrolls into view, focus ring and all.
-  const last = panel.getByRole("button", { name: "Bedingung 16 entfernen" });
-  await last.focus();
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Tab");
-  await expect(last).toBeFocused();
-  const visible = await last.evaluate((el) => {
-    const body = el.closest(".chip-popover-body")!.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    return r.top >= body.top && r.bottom <= body.bottom;
-  });
-  expect(visible).toBe(true);
-  // A narrow window, the narrowest with the toolbar (below 768 px the
-  // phone's tools take its place, #1013): within it.
   await page.setViewportSize({ width: 780, height: 640 });
   await expect.poll(() => panel.evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(780);
   expect(await panel.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(0);
