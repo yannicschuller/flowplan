@@ -4031,21 +4031,6 @@ tr:hover .row-open,
   font-weight: 500;
   color: var(--secondary);
 }
-.calculation-preview {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.calculation-preview small {
-  color: var(--muted);
-}
-.modal:has(.calculation-preview) .modal-heading h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.calculation-preview output {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
 .tag {
   display: inline-flex;
   align-items: center;
@@ -9759,7 +9744,7 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .configurable-table.zebra-rows :where(tbody tr[data-row-id]:nth-child(even of [data-row-id])) > td {
   background: var(--row-stripe);
 }
-.configurable-table .row-selected td {
+.configurable-table :is(.row-selected, .row-menu-target) td {
   background: var(--blue-light);
 }
 .column-resizer {
@@ -10032,6 +10017,41 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .row-order-handle-spacer {
   flex-shrink: 0;
   width: 30px;
+}
+/* A table's rows: "+" (a row below) and the drag handle side by side in the
+   selection column, as wide as the column was with the handle alone. */
+.configurable-table .selection-cell {
+  padding-inline: 3px;
+}
+.configurable-table .row-order-handle,
+.configurable-table .row-order-handle-spacer,
+.configurable-table .row-insert-below,
+.configurable-table .row-insert-spacer {
+  flex-shrink: 0;
+  width: 22px;
+}
+.row-insert-below {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  color: var(--muted);
+  border-radius: var(--radius-control);
+}
+.row-insert-below:hover,
+.row-insert-below:focus-visible {
+  color: var(--blue);
+  background: var(--blue-light);
+}
+.configurable-table tbody tr:not(:hover, :focus-within, .row-selected) .row-insert-below {
+  opacity: 0;
+}
+@media (pointer: coarse) {
+  .row-insert-below,
+  .row-insert-spacer {
+    display: none;
+  }
 }
 .row-order-handle {
   color: var(--muted);
@@ -23135,6 +23155,99 @@ h3 .block-reactions {
   background: var(--hover);
 }
 
+/* "+" at the end of a table's header: name and a searchable grid of the
+   property types (modules/databases/ui/property-type-picker.tsx). */
+.property-picker {
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  overflow: hidden;
+}
+.property-picker-name,
+.property-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.property-picker-name:focus,
+.property-picker-search:focus-within {
+  border-color: var(--accent);
+}
+.property-picker-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: inherit;
+  font: inherit;
+}
+.property-picker-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+.property-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+}
+.property-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  text-align: left;
+}
+.property-picker-item > svg {
+  flex: none;
+  color: var(--muted);
+}
+.property-picker-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.property-picker-item:hover:not(:disabled),
+.property-picker-item:focus-visible {
+  background: var(--hover);
+}
+.property-picker-item:disabled {
+  opacity: 0.45;
+}
+.property-picker-empty {
+  margin: 0;
+  padding: 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.context-submenu {
+  z-index: 81;
+}
+.record-menu .dropdown-item.open {
+  background: var(--hover);
+}
+
 /* ---------- Copy / move records (modules/databases/ui/record-transfer.tsx) ---------- */
 .record-menu {
   z-index: 80;
@@ -26624,6 +26737,39 @@ td.ai-filled {
   flex: none;
   opacity: 0;
   color: var(--muted);
+}
+/* The "Open" pill at the right end of a row's title: a small outlined label
+   over the title's end, so it takes no room from a narrow title (phones:
+   none, a tap on the title opens the record). */
+.row-title-link:has(.row-open-pill) {
+  position: relative;
+}
+.row-open-pill {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.row-open-pill::before {
+  content: attr(data-label);
+}
+@media (pointer: coarse) {
+  .row-open-pill {
+    display: none;
+  }
+}
+.row-title-link:hover .row-open-pill {
+  color: var(--text);
+  background: var(--hover);
 }
 tr:hover .row-open-mark,
 .row-title-link:focus-visible .row-open-mark {

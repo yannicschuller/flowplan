@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { endInlineTitle } from "./database-controls";
 import { holdToShowHandles } from "./tree-handles";
 
 // Issue #333: offline, "Heute" and the "+" next to a journal in the sidebar
@@ -68,6 +69,8 @@ test("offline: today's journal entry opens and is created later, records wait, n
   await newRow.click();
   const entryDialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
   if (await entryDialog.isVisible()) await entryDialog.getByRole("button", { name: "Schließen", exact: true }).click();
+  // In a table the new row's title is typed in place: Escape keeps it.
+  else await endInlineTitle(page);
   await expect(page.locator(".title-cell")).toHaveCount(1);
   await expect(page.locator(".offline-pending")).toContainText("1 Offline-Änderung");
 

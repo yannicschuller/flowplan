@@ -128,23 +128,21 @@ async function fixture(page: Page, kind: string) {
     await footer
       .getByRole("button", { name: new RegExp(`^${name}: `) })
       .click();
-    return page.getByRole("dialog", {
+    return page.getByRole("menu", {
       name: `Berechnung: ${name}`,
       exact: true,
     });
   };
+  // The calculation menu lists the choices directly: one click applies it.
   const configure = async (
     name: string,
     choice: string,
     expected: string | RegExp,
   ) => {
-    const dialog = await open(name);
-    await dialog.getByLabel("Spaltenberechnung").selectOption(choice);
-    await expect(dialog.getByLabel("Berechnungsergebnis")).toHaveText(expected);
-    await dialog
-      .getByRole("button", { name: "Speichern", exact: true })
-      .click();
-    await expect(dialog).toBeHidden();
+    const menu = await open(name);
+    await menu.getByRole("menuitemradio", { name: choice, exact: true }).click();
+    await expect(menu).toBeHidden();
+    await expect(footer).toContainText(expected);
   };
   const updateView = async (patch: Record<string, JsonValue | undefined>) => {
     const db = (await read()).database;
@@ -167,7 +165,7 @@ test("column calculations persist per view, follow filters and groups and align 
   page,
 }, info) => {
   const f = await fixture(page, "views");
-  await f.configure("Aufwand", "average", "Ø 2");
+  await f.configure("Aufwand", "Durchschnitt", "Aufwand: Ø 2");
   await expect(f.footer).toContainText("Aufwand: Ø 2");
   await searchView(page, "Alpha");
   await expect(f.footer).toContainText("Aufwand: Ø 2");
@@ -208,40 +206,41 @@ test("column calculations persist per view, follow filters and groups and align 
   await expect(
     f.footer.getByRole("button", { name: /^Termin: / }),
   ).toHaveCount(0);
-  const dialog = await f.open("Aufwand");
-  await expect(dialog.getByLabel("Spaltenberechnung")).toHaveValue("average");
+  const menu = await f.open("Aufwand");
+  await expect(
+    // The chosen one's name ends in the check mark drawn by CSS.
+    menu.getByRole("menuitemradio", { name: "Durchschnitt ✓", exact: true }),
+  ).toBeChecked();
   await page.screenshot({
-    path: `test-results/calculations-verification/dialog-${info.project.name}.png`,
+    path: `test-results/calculations-verification/menu-${info.project.name}.png`,
     animations: "disabled",
   });
-  expect(
-    await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
-  ).toBe(true);
-  await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
   expect((await f.read()).database.views[0].calculations.n).toBe("average");
   expect(f.errors).toEqual([]);
 });
 
-test("column counts, percentages, dates and formula failures show accurate previews and locked results", async ({
+test("column counts, percentages, dates and formula failures show accurate results and locked views stay read-only", async ({
   page,
 }) => {
   const f = await fixture(page, "types");
-  await f.configure("Name", "count", "Einträge zählen 4");
-  await f.configure("Importierte Zahl", "sum", "Σ 5");
+  await f.configure("Name", "Einträge zählen", "Name: Einträge zählen 4");
+  await f.configure("Importierte Zahl", "Summe", "Importierte Zahl: Σ 5");
   await f.configure(
     "Importierte leere Spalte",
-    "count_empty",
+    "Leere Werte zählen",
     "Leere Werte zählen 4",
   );
   expect((await f.read()).database.views[0].calculations["__proto__"]).toBe(
     "count_empty",
   );
-  await f.configure("Aufwand", "count_empty", "Leere Werte zählen 1");
-  await f.configure("Erledigt", "percent_checked", /Anteil abgehakt 25\s?%/);
-  await f.configure("Tags", "count_unique", "Eindeutige Werte zählen 2");
-  await f.configure("Termin", "date_range", "Zeitraum in Tagen 2");
-  await f.configure("Kehrwert", "average", "Ø 3,75 (2 fehlerhaft)");
-  await f.configure("Kehrwert", "none", "Keine Berechnung");
+  await f.configure("Aufwand", "Leere Werte zählen", "Aufwand: Leere Werte zählen 1");
+  await f.configure("Erledigt", "Anteil abgehakt", /Anteil abgehakt 25\s?%/);
+  await f.configure("Tags", "Eindeutige Werte zählen", "Eindeutige Werte zählen 2");
+  await f.configure("Termin", "Zeitraum in Tagen", "Zeitraum in Tagen 2");
+  await f.configure("Kehrwert", "Durchschnitt", "Ø 3,75 (2 fehlerhaft)");
+  await f.configure("Kehrwert", "Keine Berechnung", "Kehrwert: Berechnen");
   await expect(
     f.footer.getByRole("button", { name: "Kehrwert: Berechnen", exact: true }),
   ).toHaveText("Kehrwert: Berechnen");
@@ -255,23 +254,18 @@ test("column counts, percentages, dates and formula failures show accurate previ
     patch: { locked: true },
   });
   await page.reload();
-  const dialog = await f.open("Erledigt");
-  await expect(dialog.getByLabel("Spaltenberechnung")).toBeDisabled();
-  await expect(dialog.getByLabel("Berechnungsergebnis")).toHaveText(
-    /Anteil abgehakt 25\s?%/,
-  );
+  const menu = await f.open("Erledigt");
   await expect(
-    dialog.getByRole("button", { name: "Speichern", exact: true }),
-  ).toHaveCount(0);
+    menu.getByRole("menuitemradio", { name: "Anteil abgehakt ✓", exact: true }),
+  ).toBeDisabled();
+  await expect(f.footer).toContainText(/Anteil abgehakt 25\s?%/);
   expect(f.errors).toEqual([]);
 });
 
-test("concurrent calculation changes retain local choices and preserve remote configuration", async ({
+test("a calculation is replaced by the current view, so a remote change is kept", async ({
   page,
 }) => {
   const f = await fixture(page, "conflicts");
-  let dialog = await f.open("Aufwand");
-  await dialog.getByLabel("Spaltenberechnung").selectOption("median");
   const db = (await f.read()).database;
   await f.command({
     action: "database.update",
@@ -284,34 +278,19 @@ test("concurrent calculation changes retain local choices and preserve remote co
         : v,
     ),
   });
-  const response = page.waitForResponse(
-    (r) =>
-      r.url().endsWith("/api/command") &&
-      r.request().postDataJSON()?.action === "database.update",
-  );
-  await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
-  expect((await response).status()).toBe(409);
-  // The dialog's own message (the app's conflict notice shows as well).
-  await expect(
-    dialog.getByRole("alert").filter({ hasText: "Auswahl bleibt erhalten" }),
-  ).toBeVisible();
-  await expect(dialog.getByLabel("Spaltenberechnung")).toHaveValue("median");
-  expect((await f.read()).database.views[0].calculations).toEqual({
-    title: "count",
-    n: "max",
-  });
-  await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
   await page.reload();
-  dialog = await f.open("Aufwand");
-  await expect(dialog.getByLabel("Spaltenberechnung")).toHaveValue("max");
-  await dialog.getByLabel("Spaltenberechnung").selectOption("median");
-  await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(dialog).toBeHidden();
+  const menu = await f.open("Aufwand");
+  await expect(
+    // The chosen one's name ends in the check mark drawn by CSS.
+    menu.getByRole("menuitemradio", { name: "Maximum ✓", exact: true }),
+  ).toBeChecked();
+  await menu.getByRole("menuitemradio", { name: "Median", exact: true }).click();
+  await expect(f.footer).toContainText("Aufwand: Median");
   expect((await f.read()).database.views[0].calculations).toEqual({
     title: "count",
     n: "median",
   });
-  await f.configure("Aufwand", "auto", "Σ 6");
+  await f.configure("Aufwand", "Automatisch", "Σ 6");
   expect((await f.read()).database.views[0].calculations).toEqual({
     title: "count",
   });
@@ -327,10 +306,9 @@ test("concurrent calculation changes retain local choices and preserve remote co
     views: current.views,
   });
   await page.reload();
-  const longDialog = await f.open(longName);
-  await expect(longDialog.getByLabel("Berechnungsergebnis")).toHaveText("Σ 6");
+  const longMenu = await f.open(longName);
   expect(
-    await longDialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    await longMenu.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   ).toBe(true);
   await page.screenshot({
     path: `test-results/calculations-verification/long-name-${test.info().project.name}.png`,

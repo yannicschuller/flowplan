@@ -36,6 +36,7 @@ test("option colours: settings, table, board, new options, automatic colours, ch
 
   // Settings: the first option purple.
   await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   await dialog.getByRole("button", { name: `Farbe von ${first}: Orange` }).click();
   await page.getByRole("menuitemradio", { name: "Lila" }).click();
@@ -60,6 +61,7 @@ test("option colours: settings, table, board, new options, automatic colours, ch
   // Every option at once; "Undo" brings the draft back, saving stores it.
   await viewTabs(page).getByText(/^(Alle|Tabelle|Alle Aufgaben)/).first().click();
   await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   await dialog.getByRole("button", { name: "Farben automatisch vergeben" }).click();
   await expect(dialog.getByRole("button", { name: `Farbe von ${first}: Blau` })).toBeVisible();
   await dialog.getByRole("button", { name: "Rückgängig" }).click();

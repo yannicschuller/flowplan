@@ -149,6 +149,7 @@ test("full page: the header row sticks to the top, stays aligned sideways and op
 
   // The header's menu (property settings) opens while it is stuck.
   await page.locator('thead th[data-field-id="c"] > button').click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Eigenschaftsname", { exact: true })).toHaveValue("Spalte C");

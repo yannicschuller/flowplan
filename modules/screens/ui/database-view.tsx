@@ -2,7 +2,7 @@
 import { z } from "zod";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { CommandRunner } from "@/modules/platform/command-runner";
-import { columnCalculations } from "@/modules/shared/column-calculations";
+import { columnCalculations, type CalculationChoice } from "@/modules/shared/column-calculations";
 import { rollupAggregates } from "@/modules/shared/rollup-aggregates";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
@@ -128,11 +128,11 @@ import {
 import {
   columnSummary,
   calculationFor,
+  calculationName,
+  calculationOptions,
   summaryText,
-  type CalculationChoice,
   type ColumnSummary,
 } from "@/modules/databases/database-summary";
-import CalculationEditor from "@/modules/databases/ui/calculation-editor";
 import {
   browserZone,
   isTimed,
@@ -151,6 +151,9 @@ const SidePanel = slot("SidePanel");
 // A column header's menu (#796) loads when first opened.
 const ColumnHeaderMenu = lazy(() => import("@/modules/databases/ui/column-header-menu"));
 const loadColumnHeaderMenu = () => import("@/modules/databases/ui/column-header-menu");
+// The "+" at the end of the header and "Insert left / right": a popover with
+// the property types, loaded when first opened.
+const PropertyTypePicker = lazy(() => import("@/modules/databases/ui/property-type-picker"));
 // The Excel import (#779) loads with the first workbook chosen.
 const SheetRecordsImport = lazy(() => import("@/modules/import-export/ui/sheet-records-import"));
 // Which column goes where (#779): loads with the first CSV or sheet.
@@ -1003,12 +1006,11 @@ function DatabaseViewBody({
     Record<string, boolean>
   >({});
   const [schemaBusy, setSchemaBusy] = useState(false);
-  const [calculationEdit, setCalculationEdit] = useState<{
-    field: Field;
-    viewId: string;
-    version: number;
-    choice?: CalculationChoice;
-  } | null>(null);
+  // The calculation menu under a footer cell (anchored, no dialog).
+  const [calculationMenu, setCalculationMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  // The property types popover: under the header's "+", or beside a column
+  // ("Insert left / right").
+  const [propertyPicker, setPropertyPicker] = useState<{ x: number; y: number; at?: { id: string; side: "left" | "right" } } | null>(null);
   // Renamed or merged options waiting for "take the records along?".
   const [optionConfirm, setOptionConfirm] = useState<OptionRename[] | null>(null);
   const fieldForm = useRef<HTMLFormElement>(null),
@@ -1195,6 +1197,8 @@ function DatabaseViewBody({
   // A board with nothing to group by (#933, modules/databases/board-group-source.ts):
   // its hint opens the Group chip.
   const [groupChipOpen, setGroupChipOpen] = useState(false);
+  // The Filter chip opened by a column's menu, with that property's condition.
+  const [filterChip, setFilterChip] = useState<{ open: boolean; seed?: string }>({ open: false });
   // "Seitenleiste" beside the view (#392): the view narrows, the panel
   // takes the right column. Too narrow for that: a page of its own (a
   // dialog across the window where the database is not the page itself).
@@ -1296,6 +1300,126 @@ function DatabaseViewBody({
   // table then shows.
   function freezeColumn(id: string) {
     updateView(toggleFrozen(view, id, shownFields.map((f) => f.id), orderedFields.map((f) => f.id))).catch(reportError);
+  }
+  // The property types a menu or popover offers, in the order of the type
+  // picker; `current` is the property whose type is being changed (the
+  // title keeps a type it can type or derive from, #463).
+  function propertyTypes(current?: Field) {
+    const order = ["text", "number", "select", "multiselect", "date", "person", "files", "checkbox", "url", "phone", "email", "relation", "rollup", "formula", "id", "created_at", "updated_at", "created_by", "updated_by", "checklist", "progress", "time", "sprint", "aliases"];
+    const automatic = ["created_at", "updated_at", "created_by", "updated_by"];
+    return Object.keys(fieldNames)
+      .filter(isFieldType)
+      .filter((k) => k === current?.type || (k !== "sla" && moduleShownIn(hiddenModules, FIELD_MODULE[k])))
+      .sort((a, b) => (order.includes(a) ? order.indexOf(a) : 99) - (order.includes(b) ? order.indexOf(b) : 99))
+      .map((k) => ({
+        type: k,
+        label: t(...fieldNames[k]),
+        group: automatic.includes(k) ? ("automatic" as const) : ["checklist", "progress", "time", "sprint", "aliases"].includes(k) ? ("other" as const) : ("common" as const),
+        // One aliases property per database; the title stays a property one can type or derive, not an ID (#463).
+        disabled:
+          (k === "aliases" && fields.some((f) => f.type === "aliases" && f.id !== current?.id)) ||
+          (computedTypes.includes(k) && k !== "formula" && k !== "rollup" && k !== fields[0]?.type && (!current ? !fields.length : fields[0]?.id === current.id)),
+      }));
+  }
+  // Types that need settings before they work (what they point at, a
+  // formula, a prefix): the dialog opens with them chosen.
+  const needsSetup = (type: string) => ["relation", "rollup", "formula", "id"].includes(type);
+  const typeReset = (f: Field, type: FieldType): Field => ({
+    ...f,
+    type,
+    parent: undefined,
+    ai: undefined,
+    // Another type starts without a default (#411).
+    defaultValue: type === f.type ? f.defaultValue : undefined,
+    // "Link" is a format of formulas only (#1047).
+    ...(f.format === LINK_FORMAT && type !== "formula" && { format: undefined }),
+    // "Als Symbol" belongs to the type it was chosen for (#1079).
+    linkDisplay: undefined,
+    ...(type === "id" && !f.prefix && { prefix: suggestedPrefix(page.title) }),
+  });
+  // "Change type" of a column's menu: applied at once; asked first when
+  // records hold values in it; a type with settings opens the dialog.
+  async function changeFieldType(f: Field, type: string) {
+    if (!isFieldType(type) || type === f.type || !editable || !allowFieldChanges || schemaBusy) return;
+    const next = typeReset(f, type);
+    if (needsSetup(type)) {
+      setFieldDraft({ ...next, ...(!!next.formula && { formula: rewriteFormulaReferences(next.formula, fields, "display") }) });
+      setFieldVersion(data.database.version);
+      setFieldError("");
+      setNewField(true);
+      return;
+    }
+    const filled = data.rows.some((r) => !isEmptyValue(r.cells[f.id]));
+    const to = t(...fieldNames[type]);
+    if (filled && !(await confirmDanger(t(`Typ von „${f.name}“ in „${to}“ ändern? Werte, die nicht passen, können verloren gehen.`, `Change the type of “${f.name}” to “${to}”? Values that do not fit may be lost.`), t("Typ ändern", "Change type")))) return;
+    await updateSchema(fields.map((x) => (x.id === f.id ? next : x)));
+  }
+  // A column's names must differ, however they are typed: "Status 2".
+  function freeFieldName(base: string) {
+    const taken = new Set(fields.map((f) => f.name.trim().toLowerCase()));
+    let name = base.slice(0, 100);
+    for (let n = 2; taken.has(name.trim().toLowerCase()); n++) name = `${base.slice(0, 94)} ${n}`;
+    return name;
+  }
+  // The view's column order with `id` placed beside `beside`.
+  function orderBeside(id: string, beside: string, side: "left" | "right") {
+    const order = orderedFields.map((f) => f.id).filter((x) => x !== id);
+    order.splice(order.indexOf(beside) + (side === "right" ? 1 : 0), 0, id);
+    return data.database.views.map((v) => (v.id === view.id ? { ...v, fieldOrder: order } : v));
+  }
+  // A property added from the type popover: named as typed or after the
+  // type, beside a column where "Insert left / right" asked for it.
+  async function addProperty(type: string, name: string, at?: { id: string; side: "left" | "right" }) {
+    if (!isFieldType(type) || !editable || !allowFieldChanges || schemaBusy) return;
+    const draft: Field = { id: crypto.randomUUID(), name: freeFieldName(name || t(...fieldNames[type])), type, ...(type === "id" && { prefix: suggestedPrefix(page.title) }) };
+    if (needsSetup(type)) {
+      setFieldDraft(draft);
+      setFieldVersion(data.database.version);
+      setFieldError("");
+      setNewField(true);
+      return;
+    }
+    await updateSchema([...fields, draft], at ? orderBeside(draft.id, at.id, at.side) : undefined);
+  }
+  const canDuplicateField = (f: Field) => !f.parent && !["relation", "id", "aliases", "sla", "progress", "time", "sprint"].includes(f.type);
+  // "Duplicate property": the same settings and options under a new name,
+  // beside the original – without its values.
+  async function duplicateField(f: Field) {
+    if (!editable || !allowFieldChanges || schemaBusy || !canDuplicateField(f)) return;
+    const copy: Field = { ...structuredClone(f), id: crypto.randomUUID(), name: freeFieldName(t(`${f.name} (Kopie)`, `${f.name} (copy)`)) };
+    const saved = await updateSchema([...fields, copy], orderBeside(copy.id, f.id, "right"));
+    if (saved) showToast({ text: t(`„${copy.name}“ angelegt – ohne die Werte von „${f.name}“.`, `“${copy.name}” added without the values of “${f.name}”.`) });
+  }
+  async function deleteField(f: Field) {
+    if (!editable || !allowFieldChanges || schemaBusy || f.id === fields[0]?.id) return;
+    if (!(await confirmDanger(t(`Eigenschaft „${f.name}“ löschen? Ihre Werte werden in allen Einträgen entfernt.`, `Delete the property “${f.name}”? Its values are removed from all records.`), t("Löschen", "Delete")))) return;
+    await updateSchema(fields.filter((x) => x.id !== f.id));
+  }
+  // "Group" of a column's menu: groups by it, or ungroups when it already does.
+  function groupByColumn(f: Field) {
+    const off = view.groupBy === f.id;
+    return updateView({
+      groupBy: off ? undefined : f.id,
+      ...((view.subGroupBy === f.id || off) && { subGroupBy: undefined, groupLevels: undefined }),
+      // A grouped table is no tree any more.
+      ...(!off && view.tree && { tree: undefined }),
+      groupSettings: { ...groupSettings, collapsed: [], order: [] },
+    });
+  }
+  // The choices of a column's calculation: automatic, none, the field's own.
+  const calculationChoices = (f: Field) => [
+    { id: "auto", label: t(calculationName("auto")) },
+    { id: "none", label: t(calculationName("none")) },
+    ...calculationOptions(f).map((choice) => ({ id: choice, label: t(calculationName(choice)) })),
+  ];
+  function calculateColumn(f: Field, choice: string) {
+    if (!viewEditable || schemaBusy) return;
+    const picked: CalculationChoice | undefined = choice === "none" ? "none" : calculationOptions(f).find((x) => x === choice);
+    // A spread key, not an assignment: a property named "__proto__" stays
+    // an own key instead of setting the object's prototype.
+    const calculations = { ...view.calculations, ...(picked && { [f.id]: picked }) };
+    if (!picked) delete calculations[f.id];
+    return updateView({ calculations }).catch(reportError);
   }
   // "Fit width to content" (#796): measured in the rows on screen, saved
   // like a drag.
@@ -3407,6 +3531,8 @@ function DatabaseViewBody({
     templateId?: string | null,
     // Editing a template: its placeholders stay (as the current names).
     rawTemplate = false,
+    // The record's own ID, where the caller needs it before the answer.
+    rowIdOverride?: string,
   ) {
     const withTemplate = templateId || (templateId !== null && data.rowTemplates?.some((t) => t.is_default));
     // The id is chosen here (#608): the record is shown (modules/app-shell/optimistic-
@@ -3425,7 +3551,7 @@ function DatabaseViewBody({
     const filterCells = rawTemplate
       ? {}
       : Object.fromEntries(Object.entries(cellsFromFilters(fields, resolveMe(view, fields, userId), data.readOnlyFields)).filter(([key]) => !(key in cells)));
-    const id = crypto.randomUUID();
+    const id = rowIdOverride ?? crypto.randomUUID();
     let reportRefusal: (() => void) | undefined;
     const created = rowChange({
       action: "row.create",
@@ -3463,6 +3589,47 @@ function DatabaseViewBody({
       reportRefusal?.();
     }
     return r;
+  }
+  // "+ New row" below the table: the row appears in place and its title is
+  // typed at once, no dialog (the row's "Open" opens the record). A title
+  // that is no plain text (a date, a derived one) still opens the record.
+  const [inlineNewRow, setInlineNewRow] = useState<string | null>(null);
+  // The appended record is drawn only when it lands in view: not in a grouped,
+  // sorted or paged table, nor past the rows drawn so far – there the record
+  // opens as a dialog, as before.
+  const inlineRowShows = !groupField && !view.sorts.length && !pageSize && !paging.window && shown.length < rowLimit;
+  async function createInlineRow(cells: Row["cells"] = {}) {
+    if (titleMode(fields[0]) !== "text" || phoneLayout || !inlineRowShows) return createRow(cells);
+    const id = crypto.randomUUID();
+    setInlineNewRow(id);
+    setEditingCell({ rowId: id, fieldId: fields[0].id });
+    const created = await createRow(cells, false, undefined, false, id);
+    if (!created) setEditingCell((open) => (open?.rowId === id ? null : open));
+    return created;
+  }
+  // The "+" at a row's left: a row right below it, its title typed at once.
+  // Moved there once the server has it – not in a sorted view (the sort
+  // decides where it lands), a group's row stays in its group.
+  async function insertRowBelow(after: Row, groupKey?: string) {
+    const group = groupKey !== undefined && canGroupEdit && groupField ? allGroups.find((g) => g.key === groupKey) : undefined;
+    const cells = group && groupField ? { [groupField.id]: groupCellValue(groupField, group.value) } : {};
+    // A nested (sub-group) key, a group that cannot be set or one whose
+    // drawn rows end before the new one: the record opens as a dialog.
+    const groupShows = groupKey === undefined ? inlineRowShows : !!group && group.rows.length < (groupLimits[group.key] ?? ROW_STEP);
+    if (titleMode(fields[0]) !== "text" || phoneLayout || !groupShows) return createRow(cells);
+    const id = crypto.randomUUID();
+    setInlineNewRow(id);
+    setEditingCell({ rowId: id, fieldId: fields[0].id, groupKey });
+    const created = await createRow(cells, false, undefined, false, id);
+    if (!created) {
+      setEditingCell((open) => (open?.rowId === id ? null : open));
+      return created;
+    }
+    if (view.sorts.length || groupKey !== undefined) return created;
+    for (let i = 0; i < 20 && !currentRow(id); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    const row = currentRow(id);
+    if (row) await moveTo(row, after.id, "after");
+    return created;
   }
   // A record template on an existing record; the previous text becomes a
   // version that "Undo" restores (modules/app-shell/undo.ts).
@@ -4851,7 +5018,7 @@ function DatabaseViewBody({
       <tr
         key={r.id}
         tabIndex={-1}
-        className={`${selection.has(r.id) ? "row-selected" : ""} ${dropClass(r, groupKey)}`}
+        className={`${selection.has(r.id) ? "row-selected" : ""}${recordMenu?.rowIds.includes(r.id) ? " row-menu-target" : ""} ${dropClass(r, groupKey)}`}
         data-row-id={r.id}
         data-row-group={groupKey}
         onKeyDown={(e) => rowKeyDown(e, r)}
@@ -4859,6 +5026,21 @@ function DatabaseViewBody({
         {editable && (
           <td className="selection-cell sticky-col" style={{ left: 0 }}>
             <div className="row-selection-controls flex items-center justify-center">
+              {viewEditable && (
+                <button
+                  type="button"
+                  className="row-insert-below"
+                  aria-label={t(`Zeile unter ${title} einfügen`, `Insert a row below ${title}`)}
+                  title={t("Zeile darunter einfügen", "Insert a row below")}
+                  disabled={orderBusy}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    insertRowBelow(r, groupKey).catch(reportError);
+                  }}
+                >
+                  <Plus size={15} aria-hidden="true" />
+                </button>
+              )}
               {orderHandle(r, groupKey)}
               {/* The label is the checkbox's larger touch area (app/mobile-ux.css). */}
               <label className="hit-check">
@@ -4912,6 +5094,7 @@ function DatabaseViewBody({
                     members={members}
                     related={related}
                     onChange={(v) => (active() ? updateCell(r, f, v) : undefined)}
+                    dateGrid
                     keepRequired
                   />
                 )}
@@ -4922,6 +5105,7 @@ function DatabaseViewBody({
               <InlineCellEditor
                 // Only this cell's edit ends (another may be open by now).
                 onClose={() => closeCell(r.id, f.id, groupKey)}
+                selectText={inlineNewRow === r.id && f.id === fields[0].id}
                 // The first click of a double-click opens the cell; the
                 // second one lands on the editor that is now under the
                 // pointer (an option of a multi-select) and must not pick it.
@@ -4936,6 +5120,7 @@ function DatabaseViewBody({
                   field={f}
                   value={r.cells[f.id]}
                   members={members}
+                  me={userId}
                   related={related}
                   // A multi-select's search stays open for more (#423), several people too (#535).
                   onChange={(v) => updateCell(r, f, v, (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f))}
@@ -5009,7 +5194,9 @@ function DatabaseViewBody({
                         <TextAlignLeft size={13} aria-hidden="true" />
                       </span>
                     )}
-                    <ArrowSquareOut size={14} className="row-open-mark" aria-hidden="true" />
+                    {/* The word is drawn by CSS (data-label): the cell's
+                        text stays the title, also when copied or read. */}
+                    <span className="row-open-mark row-open-pill" aria-hidden="true" data-label={t("Öffnen", "Open")} />
                   </button>
                   {timerButton(r, title)}
                   </>
@@ -5753,6 +5940,9 @@ function DatabaseViewBody({
             groupOpen={groupChipOpen}
             onGroupOpenChange={setGroupChipOpen}
             groupExtras={boardGroupPanel}
+            filterOpen={filterChip.open}
+            onFilterOpenChange={(open) => setFilterChip((current) => ({ open, seed: open ? current.seed : undefined }))}
+            filterSeed={filterChip.seed}
           />
         </div>
         <div className="toolbar-right">
@@ -5959,6 +6149,7 @@ function DatabaseViewBody({
                     {/* The rows' structure (handle, checkbox): "select all"
                         stands right above their checkboxes (#676). */}
                     <div className="row-selection-controls flex items-center justify-center">
+                      {viewEditable && <span className="row-insert-spacer" aria-hidden="true" />}
                       {viewEditable && <span className="row-order-handle-spacer" aria-hidden="true" />}
                       <label className="hit-check">
                         <input
@@ -6009,7 +6200,12 @@ function DatabaseViewBody({
                           ? t("Eigenschaften in der Quelldatenbank bearbeiten", "Edit properties in the source database")
                           : undefined
                       }
-                      onClick={() => allowFieldChanges && openFieldSettings(f)}
+                      // The column's menu opens under it (Edit property,
+                      // Change type, Filter, Sort …), as on a right click.
+                      onClick={(e) => {
+                        const box = e.currentTarget.getBoundingClientRect();
+                        setHeaderMenu({ x: box.left, y: box.bottom + 4, id: f.id });
+                      }}
                       onKeyDown={(e) => {
                         if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
                         e.preventDefault();
@@ -6096,15 +6292,10 @@ function DatabaseViewBody({
                     <button
                       aria-label={t("Eigenschaft hinzufügen", "Add property")}
                       disabled={!allowFieldChanges}
-                      onClick={() => {
-                        setFieldVersion(data.database.version);
-                        setFieldError("");
-                        setFieldDraft({
-                          id: crypto.randomUUID(),
-                          name: "",
-                          type: "text",
-                        });
-                        setNewField(true);
+                      aria-haspopup="dialog"
+                      onClick={(e) => {
+                        const box = e.currentTarget.getBoundingClientRect();
+                        setPropertyPicker({ x: box.left, y: box.bottom + 4 });
                       }}
                     >
                       <Plus size={16} />
@@ -6167,7 +6358,7 @@ function DatabaseViewBody({
                   <td colSpan={visibleFields.length + (editable ? 2 : 0)}>
                     <div className="table-footer-bar flex items-center gap-fixed-8 min-h-fixed-30">
                       {editable && (
-                        <button className="new-record" onClick={() => createRow()}>
+                        <button className="new-record" onClick={() => createInlineRow().catch(reportError)}>
                           <Plus size={15} />
                           {t("Neue Zeile", "New row")}
                         </button>
@@ -6202,14 +6393,11 @@ function DatabaseViewBody({
                           className={`column-calculation${summary ? "" : " column-calculation-empty"}`}
                           title={summary ? `${f.name}: ${summaryText(summary, f, t)}` : undefined}
                           disabled={schemaBusy}
-                          onClick={() =>
-                            setCalculationEdit({
-                              field: f,
-                              viewId: view.id,
-                              version: data.database.version,
-                              choice: calculationFor(view.calculations, f.id),
-                            })
-                          }
+                          aria-haspopup="menu"
+                          onClick={(e) => {
+                            const box = e.currentTarget.getBoundingClientRect();
+                            setCalculationMenu({ x: box.left, y: box.bottom + 4, id: f.id });
+                          }}
                         >
                           {summary ? (
                             // Below its column the name is only read out.
@@ -8698,38 +8886,35 @@ function DatabaseViewBody({
           )}
         </form>
       </Modal>
-      {calculationEdit && (
-        <CalculationEditor
-          field={calculationEdit.field}
-          initial={calculationEdit.choice}
-          rows={shown}
-          version={calculationEdit.version}
-          currentVersion={data.database.version}
-          editable={viewEditable}
-          onClose={() => setCalculationEdit(null)}
-          onSave={async (choice) => {
-            if (!viewEditable || schemaBusy) return null;
-            const target = data.database.views.find(
-              (v) => v.id === calculationEdit.viewId,
-            );
-            if (!target)
-              throw new Error(t("Diese Ansicht ist nicht mehr verfügbar.", "This view is no longer available."));
-            const calculations = {
-              ...target.calculations,
-              ...(choice !== undefined && { [calculationEdit.field.id]: choice }),
-            };
-            if (choice === undefined)
-              delete calculations[calculationEdit.field.id];
-            return updateSchema(
-              fields,
-              data.database.views.map((v) =>
-                v.id === target.id ? { ...v, calculations } : v,
-              ),
-              undefined,
-              calculationEdit.version,
-            );
-          }}
-        />
+      {calculationMenu &&
+        (() => {
+          const f = fields.find((x) => x.id === calculationMenu.id);
+          if (!f) return null;
+          const current = calculationFor(view.calculations, f.id) ?? "auto";
+          return (
+            <ContextMenu
+              x={calculationMenu.x}
+              y={calculationMenu.y}
+              label={t(`Berechnung: ${f.name}`, `Calculation: ${f.name}`)}
+              onClose={() => setCalculationMenu(null)}
+              items={calculationChoices(f).map((choice) => ({ icon: <span />, label: choice.label, checked: choice.id === current, disabled: !viewEditable || schemaBusy, run: () => calculateColumn(f, choice.id) }))}
+            />
+          );
+        })()}
+      {propertyPicker && (
+        <Suspense fallback={null}>
+          <PropertyTypePicker
+            x={propertyPicker.x}
+            y={propertyPicker.y}
+            types={propertyTypes()}
+            onPick={(type, name) => {
+              const at = propertyPicker.at;
+              setPropertyPicker(null);
+              addProperty(type, name, at).catch(reportError);
+            }}
+            onClose={() => setPropertyPicker(null)}
+          />
+        </Suspense>
       )}
       <Modal
         open={newView}
@@ -9521,8 +9706,28 @@ function DatabaseViewBody({
                 fieldChanges={allowFieldChanges}
                 viewEditable={viewEditable}
                 canHide={canHideField(fields, f.id)}
+                type={f.type}
+                types={editable && allowFieldChanges ? propertyTypes(f).map((x) => ({ id: x.type, label: x.label, disabled: x.disabled })) : []}
+                sorted={view.sorts.find((x) => x.field === f.id)?.direction}
+                grouped={view.groupBy === f.id}
+                groupable={["table", "list", "board"].includes(view.type) && canGroupField(f)}
+                calculation={calculationFor(view.calculations, f.id) ?? "auto"}
+                calculations={view.type === "table" ? calculationChoices(f) : []}
+                canDelete={f.id !== fields[0]?.id}
+                canDuplicate={canDuplicateField(f)}
+                canInsertLeft={f.id !== fields[0]?.id}
                 onEdit={() => openFieldSettings(f)}
-                onSort={(direction) => updateView({ sorts: sortByColumn(view.sorts, f.id, direction) }).catch(reportError)}
+                onChangeType={(type) => changeFieldType(f, type).catch(reportError)}
+                onFilter={() => setFilterChip({ open: true, seed: f.id })}
+                onGroup={() => groupByColumn(f).catch(reportError)}
+                onCalculate={(choice) => calculateColumn(f, choice)}
+                onInsert={(side) => {
+                  const box = document.querySelector<HTMLElement>(`th[data-field-id="${CSS.escape(f.id)}"]`)?.getBoundingClientRect();
+                  setPropertyPicker({ x: box ? box.left : headerMenu.x, y: box ? box.bottom + 4 : headerMenu.y, at: { id: f.id, side } });
+                }}
+                onDuplicate={() => duplicateField(f).catch(reportError)}
+                onDelete={() => deleteField(f).catch(reportError)}
+                onSort={(direction) => updateView({ sorts: direction ? sortByColumn(view.sorts, f.id, direction) : view.sorts.filter((x) => x.field !== f.id) }).catch(reportError)}
                 onHide={() => updateView({ hiddenFields: [...hiddenFields, f.id] }).catch(reportError)}
                 onFit={(all) => fitColumns(all ? visibleFields.map((x) => x.id) : [f.id]).catch(reportError)}
                 frozen={frozenColumns.includes(f.id)}
@@ -9562,6 +9767,23 @@ function DatabaseViewBody({
             const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
             if (row) openPageReminder({ pageId: page.id, rowId: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) });
           }}
+          starred={favoriteRows.some((f) => f.rowId === recordMenu.rowIds[0])}
+          onFavorite={() => {
+            const id = recordMenu.rowIds[0];
+            act({ action: "favorite.row", rowId: id, value: !favoriteRows.some((f) => f.rowId === id) }).catch(reportError);
+          }}
+          onCopyLink={() => {
+            const id = recordMenu.rowIds[0];
+            navigator.clipboard
+              .writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: id })}`)
+              .then(() => showToast({ text: t("Link kopiert", "Link copied") }))
+              .catch(() => reportError(new Error(t("Link konnte nicht kopiert werden.", "The link could not be copied."))));
+          }}
+          lastEdited={(() => {
+            const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
+            const at = row ? new Date(row.updated_at) : null;
+            return at && !Number.isNaN(at.getTime()) ? at.toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" }) : undefined;
+          })()}
           onClose={() => setRecordMenu(null)}
         />
       )}

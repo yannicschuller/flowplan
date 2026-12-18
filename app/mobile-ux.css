@@ -837,12 +837,15 @@ label.hit-check {
   .row-selection-controls {
     gap: var(--action-gap);
   }
-  .row-order-handle {
+  /* Also in a table, whose handle is 22 px wide beside "+" (globals.css). */
+  .row-order-handle,
+  .configurable-table .row-order-handle {
     width: 44px;
     min-height: 44px;
   }
   /* "Select all" keeps the handle's room too (#676). */
-  .row-order-handle-spacer {
+  .row-order-handle-spacer,
+  .configurable-table .row-order-handle-spacer {
     width: 44px;
   }
   .row-selection-controls .hit-check {

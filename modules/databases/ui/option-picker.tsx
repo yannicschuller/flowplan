@@ -37,7 +37,8 @@ import { Avatar } from "@/modules/ui/ui/ui";
 export type CreateOption = (name: string) => Promise<boolean>;
 
 type Entry = { kind: "option" | "create"; value: string };
-export type PickerPerson = { id: string; name: string };
+// `you`: the reader ("(You)", listed first); `email` tells equal names apart.
+export type PickerPerson = { id: string; name: string; email?: string; you?: boolean };
 
 // How the options look: a choice's chip, or a person's avatar and name.
 type Look = {
@@ -52,9 +53,11 @@ function useLook(field: Field, people: readonly PickerPerson[] | undefined): Loo
   if (!people)
     return { options: field.options || [], person: false, nameOf: (o) => o, chip: (o) => choiceChipClass(field, o), content: (o) => o };
   const names = new Map(people.map((p) => [p.id, p.name]));
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const sameName = (p: PickerPerson) => people.filter((q) => q.name.trim().toLowerCase() === p.name.trim().toLowerCase()).length > 1;
   const nameOf = (o: string) => names.get(o) ?? t("Unbekannte Person", "Unknown person");
   return {
-    options: people.map((p) => p.id),
+    options: [...people].sort((a, b) => Number(!!b.you) - Number(!!a.you)).map((p) => p.id),
     person: true,
     nameOf,
     chip: () => "tag tag-choice person-chip",
@@ -64,7 +67,14 @@ function useLook(field: Field, people: readonly PickerPerson[] | undefined): Loo
         <span className="person-chip-avatar inline-flex flex-none" aria-hidden="true">
           <Avatar name={nameOf(o)} userId={o} small />
         </span>
-        <span className="person-chip-name min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">{nameOf(o)}</span>
+        <span className="person-chip-name min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">
+          {nameOf(o)}
+          {byId.get(o)?.you && <span className="muted"> {t("(Du)", "(You)")}</span>}
+          {(() => {
+            const person = byId.get(o);
+            return person?.email && sameName(person) ? <span className="muted"> · {person.email}</span> : null;
+          })()}
+        </span>
       </>
     ),
   };
