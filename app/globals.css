@@ -1114,6 +1114,8 @@ a.icon-button {
   background: var(--hover);
   color: var(--text);
   font-weight: 600;
+  /* The open tab keeps its whole name; the others give way. */
+  flex-shrink: 0;
 }
 .sidebar-tab-label {
   overflow: hidden;
