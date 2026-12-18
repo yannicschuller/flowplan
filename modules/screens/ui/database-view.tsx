@@ -97,7 +97,7 @@ import { canHideField, filterChipLabel, groupChipLabel, sortChipLabel, visibleVi
 import { recordOpenFor } from "@/modules/database-model/page-open-pref";
 import { usePageOpen } from "@/modules/database-model/page-open-pref-client";
 import { isMacPlatform, shortcutLetter } from "@/modules/ui/keymap";
-import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, PropertyVisibilityBody, SearchChip, SearchScope, SortChipBody } from "@/modules/databases/ui/database-toolbar";
+import { DatabaseToolbarChips, FilterChipBody, FilterChipRow, GroupChipBody, PropertyVisibilityBody, SearchChip, SearchScope, SortChipBody } from "@/modules/databases/ui/database-toolbar";
 import { requestSidebarViewShortcut } from "@/modules/ui/sidebar-view-shortcut";
 import { PanelRow, PanelSection, ViewSettingsPanel } from "@/modules/screens/ui/view-settings-panel";
 import type { ToolPanel } from "@/modules/screens/ui/tool-panel";
@@ -782,6 +782,9 @@ function DatabaseViewBody({
     // The view settings panel (larger screens) and the page it shows.
     [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null),
     [filterOpen, setFilterOpen] = useState(false),
+    // The view whose filter row the toolbar's icon showed, and its "+ Filter" panel.
+    [filterRowView, setFilterRowView] = useState<string | null>(null),
+    [filterPicker, setFilterPicker] = useState(false),
     [newField, setNewField] = useState(false),
     [newView, setNewView] = useState(false),
     [rowId, setLocalRowId] = useState<string | null>(record?.id ?? null),
@@ -1435,6 +1438,8 @@ function DatabaseViewBody({
   // of the database opened as the page shows its records as cards, unless
   // "Tabelle" was chosen for it on this device. Desktop: never.
   const phoneLayout = useMedia(PHONE_MEDIA);
+  // The filters as a row under the tabs (not on phones, where the filter icon opens a sheet).
+  const filterRowShown = !phoneLayout && (filterRowView === view.id || filterChipLabel(view, t).active);
   const [phoneTables, setPhoneTable] = usePhoneTables();
   const phoneTableView = phoneLayout && view.type === "table" && routeNavigation && !compact && !record;
   const phoneCards = phoneTableView && !showsPhoneTable(phoneTables, view.id);
@@ -6502,6 +6507,18 @@ function DatabaseViewBody({
             onConfigure={() => (settingsPage ? setSettingsPage(null) : openViewSettings())}
             configureOpen={!!settingsPage}
             onAutomations={editable ? () => setToolsPanel("automations") : undefined}
+            filterRow={filterRowShown}
+            onFilterRow={() => {
+              // Shows the row with its "+ Filter" panel open; another click
+              // opens the panel again, or hides an empty row.
+              if (filterRowShown && !filterChipLabel(view, t).active) {
+                setFilterRowView(null);
+                setFilterPicker(false);
+              } else {
+                setFilterRowView(view.id);
+                setFilterPicker(true);
+              }
+            }}
             phone={phoneLayout}
             groupSettings={groupSettings}
             groupOpen={groupChipOpen}
@@ -6517,6 +6534,22 @@ function DatabaseViewBody({
           {toolbarRightItems()}
         </div>
       </div>
+      {filterRowShown && (
+        <FilterChipRow
+          key={view.id}
+          view={view}
+          fields={fields}
+          related={related}
+          relatedSchemas={data.relatedSchemas}
+          members={members}
+          me={userId}
+          editable={viewEditable}
+          save={(filterGroup) => updateView({ filters: [], filterGroup })}
+          onAdvanced={() => setFilterOpen(true)}
+          pickerOpen={filterPicker}
+          onPickerOpenChange={setFilterPicker}
+        />
+      )}
       </div>)}
       {editable && view.type === "table" && !phoneCards && selectionRows.length > 0 && (
         <div

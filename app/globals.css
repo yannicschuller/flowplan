@@ -35043,3 +35043,40 @@ td > span > .required-missing:only-child {
 .record-menu.view-menu {
   min-width: 220px;
 }
+
+/* The filters of a database view as chips under its tabs
+   (modules/databases/ui/database-toolbar.tsx FilterChipRow). */
+.filter-row {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 8px;
+}
+.filter-row .toolbar-chip.active {
+  color: var(--blue);
+  background: var(--blue-light);
+  border-color: transparent;
+}
+.filter-row .toolbar-chip:not(.active) {
+  color: var(--muted);
+  border-style: dashed;
+  background: transparent;
+}
+.filter-row .toolbar-chip:not(.active):is(:hover, .open) {
+  color: var(--text);
+}
+.filter-row .toolbar-chip.active:is(:hover, .open) {
+  background: var(--blue-light);
+  filter: brightness(1.08);
+}
+.filter-row .toolbar-chip-text {
+  max-width: 220px;
+}
+.filter-row-clear {
+  margin-left: 4px;
+}
+.filter-row-panel .chip-panel-actions {
+  justify-content: space-between;
+}

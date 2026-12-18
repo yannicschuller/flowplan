@@ -74,6 +74,8 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   onConfigure,
   configureOpen = false,
   onAutomations,
+  filterRow = false,
+  onFilterRow,
   phone = false,
   groupSettings,
   groupOpen,
@@ -100,6 +102,10 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   configureOpen?: boolean;
   // The automations dialog (a database's editors only).
   onAutomations?: () => void;
+  // The filter row under the tabs (FilterChipRow): shown, and the icon that
+  // shows it. Without it (phones) the icon opens the filter panel.
+  filterRow?: boolean;
+  onFilterRow?: () => void;
   // Phones have no panel (the settings are a dialog): grouping and the
   // visible properties keep their chips there.
   phone?: boolean;
@@ -131,6 +137,18 @@ export function DatabaseToolbarChips<Result, FilterResult>({
     chip.active ? `${base} · ${chip.label}` : base;
   return (
     <>
+      {onFilterRow && !phone ? (
+        <button
+          type="button"
+          className={`toolbar-chip toolbar-chip-icon tip${filter.active ? " active" : ""}${filterRow ? " open" : ""}`}
+          data-tip={name(t("Filtern", "Filter"), filter)}
+          aria-label={name(t("Filtern", "Filter"), filter)}
+          aria-pressed={filterRow}
+          onClick={onFilterRow}
+        >
+          <Funnel size={15} />
+        </button>
+      ) : (
       <ChipPopover
         tooltip
         icon={<Funnel size={15} />}
@@ -158,6 +176,7 @@ export function DatabaseToolbarChips<Result, FilterResult>({
           />
         )}
       </ChipPopover>
+      )}
       {!study && (
         <ChipPopover
           tooltip
@@ -229,36 +248,11 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   );
 }
 
-// Filters: one flat list of conditions, saved shortly after each change.
-// Nested groups (AND inside OR) belong to the full editor.
-export function FilterChipBody<Result>({
-  view,
-  fields,
-  rows,
-  related,
-  relatedSchemas,
-  members,
-  editable,
-  save,
-  onAdvanced,
-  phone,
-  me,
-}: {
-  view: View;
-  fields: Field[];
-  rows: Row[];
-  related: Record<string, Row[]>;
-  relatedSchemas?: Record<string, Field[]>;
-  members: Pick<User, "id" | "name">[];
-  editable: boolean;
-  save: (group: FilterGroup) => Promise<Result>;
-  onAdvanced: () => void;
-  // The bottom sheet on phones (#992): each condition as a card headed by
-  // its sentence, "Zurücksetzen" and "Fertig" at the sheet's foot.
-  phone?: { onDone: () => void };
-  me?: string;
-}) {
-  const t = useT();
+// The filter conditions of a view as the person edits them: changes show at
+// once and are saved 400 ms after the last one (and when the panel or row goes
+// away). A change that arrives from elsewhere replaces the draft unless
+// something is waiting to be saved.
+function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promise<Result>) {
   const remote = JSON.stringify(effectiveFilterGroup(view));
   const [draft, setDraft] = useState<FilterGroup>(() => JSON.parse(remote));
   const dirty = useRef(false),
@@ -295,6 +289,40 @@ export function FilterChipBody<Result>({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, 400);
   };
+  return { draft, change };
+}
+
+// Filters: one flat list of conditions, saved shortly after each change.
+// Nested groups (AND inside OR) belong to the full editor.
+export function FilterChipBody<Result>({
+  view,
+  fields,
+  rows,
+  related,
+  relatedSchemas,
+  members,
+  editable,
+  save,
+  onAdvanced,
+  phone,
+  me,
+}: {
+  view: View;
+  fields: Field[];
+  rows: Row[];
+  related: Record<string, Row[]>;
+  relatedSchemas?: Record<string, Field[]>;
+  members: Pick<User, "id" | "name">[];
+  editable: boolean;
+  save: (group: FilterGroup) => Promise<Result>;
+  onAdvanced: () => void;
+  // The bottom sheet on phones (#992): each condition as a card headed by
+  // its sentence, "Zurücksetzen" and "Fertig" at the sheet's foot.
+  phone?: { onDone: () => void };
+  me?: string;
+}) {
+  const t = useT();
+  const { draft, change } = useFilterDraft(view, save);
   const zones = useTimeZones();
   const filterNow = useFilterClock(
     hasRelativeFilters(draft) || hasClockFormulas(fields, relatedSchemas),
@@ -510,6 +538,247 @@ export function FilterChipBody<Result>({
   );
 }
 
+// The filters of a view as a row under the tabs (the toolbar's filter icon
+// shows it): one chip per condition, which opens that condition in a small
+// panel, and a "+ Filter" chip that picks the property of the next one.
+// Conditions in nested groups (only the advanced editor makes them) show as
+// one chip with the whole filter panel.
+export function FilterChipRow<Result>({
+  view,
+  fields,
+  related,
+  relatedSchemas,
+  members,
+  editable,
+  save,
+  onAdvanced,
+  pickerOpen,
+  onPickerOpenChange,
+  me,
+}: {
+  view: View;
+  fields: Field[];
+  related: Record<string, Row[]>;
+  relatedSchemas?: Record<string, Field[]>;
+  members: Pick<User, "id" | "name">[];
+  editable: boolean;
+  save: (group: FilterGroup) => Promise<Result>;
+  onAdvanced: () => void;
+  // The "+ Filter" panel, opened from the toolbar's icon.
+  pickerOpen: boolean;
+  onPickerOpenChange: (open: boolean) => void;
+  me?: string;
+}) {
+  const t = useT();
+  const { draft, change } = useFilterDraft(view, save);
+  // The condition whose panel is open (its place in the list).
+  const [openRule, setOpenRule] = useState<number | null>(null);
+  const zones = useTimeZones();
+  const filterNow = useFilterClock(hasRelativeFilters(draft) || hasClockFormulas(fields, relatedSchemas));
+  const nested = hasNestedFilterGroups(draft);
+  const conditions = draft.rules.filter((rule): rule is Filter & { kind: "condition" } => rule.kind === "condition");
+  const clear = () => change({ kind: "group", join: "and", rules: [] });
+  return (
+    <div className="filter-row" role="group" aria-label={t("Aktive Filter", "Active filters")}>
+      {nested ? (
+        <ChipPopover
+          icon={<Funnel size={14} />}
+          label={t(`${filterCount(draft)} Bedingungen`, `${filterCount(draft)} conditions`)}
+          active
+          panelLabel={t("Filter", "Filters")}
+          panelClassName="chip-popover-filter"
+        >
+          {(close) => (
+            <FilterChipBody
+              view={view}
+              fields={fields}
+              rows={[]}
+              related={related}
+              relatedSchemas={relatedSchemas}
+              members={members}
+              me={me}
+              editable={editable}
+              save={save}
+              onAdvanced={() => {
+                close();
+                onAdvanced();
+              }}
+            />
+          )}
+        </ChipPopover>
+      ) : (
+        draft.rules.map((node, index) => {
+          if (node.kind !== "condition") return null;
+          const field = fields.find((f) => f.id === node.field);
+          const sentence = filterSentence({ index, field: node.field, condition: node }, fields, t, members);
+          return (
+            <ChipPopover
+              key={index}
+              icon={field ? <FieldTypeIcon field={field} /> : <Funnel size={14} />}
+              label={sentence}
+              active
+              panelLabel={t(`Filter: ${sentence}`, `Filter: ${sentence}`)}
+              panelClassName="chip-popover-filter filter-row-panel"
+              open={openRule === index}
+              onOpenChange={(open) => setOpenRule((current) => (open ? index : current === index ? null : current))}
+            >
+              {(close) => (
+                <fieldset className="chip-panel" disabled={!editable}>
+                  {conditions.length > 1 && (
+                    <Select
+                      className="chip-join"
+                      aria-label={t("Verknüpfung", "Link")}
+                      value={draft.join}
+                      onChange={(e) => {
+                        const join = e.target.value;
+                        if (join === "and" || join === "or") change({ ...draft, join });
+                      }}
+                    >
+                      <option value="and">{t("Alle Bedingungen treffen zu (UND)", "All conditions apply (AND)")}</option>
+                      <option value="or">{t("Mindestens eine trifft zu (ODER)", "At least one applies (OR)")}</option>
+                    </Select>
+                  )}
+                  <div className="chip-condition">
+                    <FilterConditionFields
+                      compact
+                      node={node}
+                      fields={fields}
+                      related={related}
+                      members={members}
+                      zones={zones}
+                      filterNow={filterNow}
+                      patch={(values) =>
+                        change({ ...draft, rules: draft.rules.map((rule, i) => (i === index ? { ...rule, ...values } : rule)) })
+                      }
+                      remove={null}
+                    />
+                  </div>
+                  {!filterGroupSchema.safeParse(draft).success && (
+                    <p role="alert" className="chip-panel-alert m-[0] [font-size:var(--text-sm)] text-danger">
+                      {t("Bitte einen gültigen Zeitraum, eine Zeitzone und 1 bis 36.600 ganze Tage angeben.", "Please enter a valid period, a time zone and 1 to 36,600 whole days.")}
+                    </p>
+                  )}
+                  <div className="chip-panel-actions items-center">
+                    <button
+                      type="button"
+                      className="text-button danger"
+                      onClick={() => {
+                        close();
+                        change({ ...draft, rules: draft.rules.filter((_, i) => i !== index) });
+                      }}
+                    >
+                      <Trash size={14} /> {t("Filter löschen", "Delete filter")}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => {
+                        close();
+                        onAdvanced();
+                      }}
+                    >
+                      {t("Erweitert …", "Advanced …")}
+                    </button>
+                  </div>
+                </fieldset>
+              )}
+            </ChipPopover>
+          );
+        })
+      )}
+      {editable && !nested && draft.rules.length + 1 < MAX_FILTER_NODES && fields.length > 0 && (
+        <ChipPopover
+          icon={<Plus size={14} />}
+          label={t("Filter", "Filter")}
+          name={t("Filter hinzufügen", "Add filter")}
+          panelLabel={t("Filter hinzufügen", "Add filter")}
+          panelClassName="chip-popover-sort"
+          open={pickerOpen}
+          onOpenChange={onPickerOpenChange}
+        >
+          {(close) => (
+            <>
+              <PropertyPicker
+                fields={fields}
+                label={t("Filtern nach …", "Filter by …")}
+                onPick={(id) => {
+                  const field = fields.find((f) => f.id === id);
+                  if (!field) return;
+                  close();
+                  change({ ...draft, rules: [...draft.rules, newFilterCondition([field])] });
+                  setOpenRule(draft.rules.length);
+                }}
+              />
+              <div className="chip-panel-actions items-center">
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    close();
+                    onAdvanced();
+                  }}
+                >
+                  {t("Erweitert …", "Advanced …")}
+                </button>
+              </div>
+            </>
+          )}
+        </ChipPopover>
+      )}
+      {editable && draft.rules.length > 0 && (
+        <button type="button" className="text-button danger filter-row-clear" onClick={clear}>
+          {t("Alle entfernen", "Remove all")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// A search field above a list of properties (type icon and name): the one
+// picked is handed to `onPick` (the sort and the filter row).
+function PropertyPicker({
+  fields,
+  label,
+  onPick,
+}: {
+  fields: Field[];
+  label: string;
+  onPick: (fieldId: string) => void;
+}) {
+  const t = useT();
+  const [text, setText] = useState("");
+  const needle = text.trim().toLocaleLowerCase();
+  const list = needle ? fields.filter((f) => f.name.toLocaleLowerCase().includes(needle)) : fields;
+  return (
+    <div className="property-picker">
+      <input
+        autoFocus
+        type="search"
+        className="property-picker-search"
+        aria-label={label}
+        placeholder={label}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && list[0]) {
+            e.preventDefault();
+            onPick(list[0].id);
+          }
+        }}
+      />
+      <div className="property-picker-list" role="group" aria-label={t("Eigenschaften", "Properties")}>
+        {list.map((f) => (
+          <button type="button" className="property-picker-item" key={f.id} onClick={() => onPick(f.id)}>
+            <FieldTypeIcon field={f} />
+            <span>{f.name}</span>
+          </button>
+        ))}
+        {list.length === 0 && <p className="muted">{t("Keine passende Eigenschaft.", "No matching property.")}</p>}
+      </div>
+    </div>
+  );
+}
+
 // A "Sort by …" field above the list of properties: the one picked is
 // added as a rule (ascending; the direction is set on its row).
 function SortPicker<Result>({
@@ -524,41 +793,16 @@ function SortPicker<Result>({
   onPicked: () => void;
 }) {
   const t = useT();
-  const [text, setText] = useState("");
   const free = fields.filter((f) => !view.sorts.some((s) => s.field === f.id));
-  const needle = text.trim().toLocaleLowerCase();
-  const list = needle ? free.filter((f) => f.name.toLocaleLowerCase().includes(needle)) : free;
-  const add = (field: string) => {
-    onPicked();
-    updateView({ sorts: [...view.sorts, { field, direction: "asc" }] }).catch(reportDatabaseError);
-  };
   return (
-    <div className="property-picker">
-      <input
-        autoFocus
-        type="search"
-        className="property-picker-search"
-        aria-label={t("Sortieren nach …", "Sort by …")}
-        placeholder={t("Sortieren nach …", "Sort by …")}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && list[0]) {
-            e.preventDefault();
-            add(list[0].id);
-          }
-        }}
-      />
-      <div className="property-picker-list" role="group" aria-label={t("Eigenschaften", "Properties")}>
-        {list.map((f) => (
-          <button type="button" className="property-picker-item" key={f.id} onClick={() => add(f.id)}>
-            <FieldTypeIcon field={f} />
-            <span>{f.name}</span>
-          </button>
-        ))}
-        {list.length === 0 && <p className="muted">{t("Keine passende Eigenschaft.", "No matching property.")}</p>}
-      </div>
-    </div>
+    <PropertyPicker
+      fields={free}
+      label={t("Sortieren nach …", "Sort by …")}
+      onPick={(field) => {
+        onPicked();
+        updateView({ sorts: [...view.sorts, { field, direction: "asc" }] }).catch(reportDatabaseError);
+      }}
+    />
   );
 }
 
