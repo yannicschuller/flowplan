@@ -61,7 +61,8 @@ test("#608: the new row shows before the server answered, typing is kept", async
   // The row stands in the table with its title typed at once, no dialog.
   const row = page.locator(".data-table tbody tr[data-row-id]");
   await expect(row).toHaveCount(1, { timeout: 2000 });
-  const title = row.locator("input").first();
+  // The title's field, not the row's selection checkbox before it.
+  const title = row.locator('input:not([type="checkbox"])').first();
   await expect(title).toBeFocused({ timeout: 2000 });
   expect(create.sent()).toBe(1);
   expect(await titles()).toEqual([]);

@@ -26750,6 +26750,9 @@ td.ai-filled {
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
+.row-open-pill::before {
+  content: attr(data-label);
+}
 .row-title-link:hover .row-open-pill {
   color: var(--text);
   background: var(--hover);

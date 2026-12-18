@@ -339,7 +339,7 @@ export default function DateInput({
           className="date-input-calendar"
           value={day || null}
           today={dateInZone(zone)}
-          showToday={calendar === "open" && !offerNow}
+          showToday={calendar === "open" && !(offerNow && allowTime)}
           onPick={pickDay}
           onEscape={
             calendar === "open"

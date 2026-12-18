@@ -37,8 +37,18 @@ async function setup(page: Page, name: string) {
   return { db, read, errors };
 }
 
-async function addProperty(page: Page, name: string, type: string, prefix?: string) {
-  await chooseNewPropertyType(page, type === "id" ? "ID (Ticketnummer)" : type);
+// An ID needs its prefix and opens the dialog; a checkbox is added at once,
+// named as typed in the type popover.
+async function addProperty(page: Page, name: string, type: "id" | "checkbox", prefix?: string) {
+  if (type === "checkbox") {
+    await page.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).first().click();
+    const picker = page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true });
+    await picker.getByLabel("Eigenschaftsname").fill(name);
+    await picker.getByRole("button", { name: "Checkbox", exact: true }).click();
+    await expect(page.locator("th", { hasText: name })).toBeVisible();
+    return;
+  }
+  await chooseNewPropertyType(page, "ID (Ticketnummer)");
   const dialog = page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true });
   await dialog.getByLabel("Eigenschaftsname").fill(name);
   await dialog.getByLabel("Eigenschaftstyp").selectOption(type);
@@ -100,6 +110,7 @@ test("#463: the title property cannot become an ID", async ({ page }) => {
   const { read, errors } = await setup(page, "Titel 463 ID");
   const titleId = (await read()).database.fields[0].id;
   await page.locator(`th[data-field-id="${titleId}"] > button`).first().click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
   const type = edit.getByLabel("Eigenschaftstyp");
   // An ID or a value Flowplan fills in itself is refused; a formula or

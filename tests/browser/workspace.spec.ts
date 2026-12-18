@@ -1606,6 +1606,7 @@ test("bidirectional relations create an inverse property and synchronize both ed
   await page.keyboard.press("Escape");
   await record.getByRole("button", { name: "Schließen", exact: true }).click();
   await page.getByRole("button", { name: "Projekte", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const edit = page.getByRole("dialog", {
     name: "Eigenschaft bearbeiten",
     exact: true,

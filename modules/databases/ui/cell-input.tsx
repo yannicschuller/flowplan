@@ -181,8 +181,8 @@ function CellInputBody({
   members: (Pick<MemberProfile, "id" | "name"> & Partial<Pick<MemberProfile, "email">>)[];
   // The reader: "(You)" in the person list, and first.
   me?: string;
-  // A date in a table cell's popover: the month grid shown at once, "Today" in
-  // its foot instead of "Now".
+  // A date in a table cell's popover: the month grid shown at once; "Today"
+  // in its foot when there is no "Now" (a date without time, #904).
   dateGrid?: boolean;
   related: Record<string, RelationRow[]>;
   disabled?: boolean;
@@ -252,7 +252,6 @@ function CellInputBody({
         commit={commit}
         allowTime={!f.noTime}
         calendar={dateGrid ? "open" : "closed"}
-        now={!dateGrid}
       />
     );
   if (f.type === "number" && f.rollupDisplay === "rating") {

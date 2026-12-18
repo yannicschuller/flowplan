@@ -208,7 +208,8 @@ test("column calculations persist per view, follow filters and groups and align 
   ).toHaveCount(0);
   const menu = await f.open("Aufwand");
   await expect(
-    menu.getByRole("menuitemradio", { name: "Durchschnitt", exact: true }),
+    // The chosen one's name ends in the check mark drawn by CSS.
+    menu.getByRole("menuitemradio", { name: "Durchschnitt ✓", exact: true }),
   ).toBeChecked();
   await page.screenshot({
     path: `test-results/calculations-verification/menu-${info.project.name}.png`,
@@ -280,7 +281,8 @@ test("a calculation is replaced by the current view, so a remote change is kept"
   await page.reload();
   const menu = await f.open("Aufwand");
   await expect(
-    menu.getByRole("menuitemradio", { name: "Maximum", exact: true }),
+    // The chosen one's name ends in the check mark drawn by CSS.
+    menu.getByRole("menuitemradio", { name: "Maximum ✓", exact: true }),
   ).toBeChecked();
   await menu.getByRole("menuitemradio", { name: "Median", exact: true }).click();
   await expect(f.footer).toContainText("Aufwand: Median");

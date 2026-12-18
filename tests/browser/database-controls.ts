@@ -20,6 +20,15 @@ export async function chooseNewPropertyType(page: Page, type: string) {
   await page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true }).getByRole("button", { name: type, exact: true }).click();
 }
 
+// "Neue Zeile" in a table: the new row's title is typed in place. Escape
+// ends the edit and keeps the title, so the row shows as a plain row.
+export async function endInlineTitle(page: Page) {
+  const title = page.locator(".data-table tbody tr[data-row-id] td input:not([type=\"checkbox\"])").first();
+  await expect(title).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(title).toHaveCount(0);
+}
+
 // The phone tools' row (only on a table view on a phone).
 export const phoneToolRow = (page: Page) => page.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
 

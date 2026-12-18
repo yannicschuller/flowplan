@@ -2,7 +2,7 @@
 import { z } from "zod";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { CommandRunner } from "@/modules/platform/command-runner";
-import { columnCalculations } from "@/modules/shared/column-calculations";
+import { columnCalculations, type CalculationChoice } from "@/modules/shared/column-calculations";
 import { rollupAggregates } from "@/modules/shared/rollup-aggregates";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
@@ -1408,11 +1408,11 @@ function DatabaseViewBody({
   ];
   function calculateColumn(f: Field, choice: string) {
     if (!viewEditable || schemaBusy) return;
-    const calculations = { ...view.calculations };
-    const picked = calculationOptions(f).find((x) => x === choice);
-    if (choice === "none") calculations[f.id] = "none";
-    else if (picked) calculations[f.id] = picked;
-    else delete calculations[f.id];
+    const picked: CalculationChoice | undefined = choice === "none" ? "none" : calculationOptions(f).find((x) => x === choice);
+    // A spread key, not an assignment: a property named "__proto__" stays
+    // an own key instead of setting the object's prototype.
+    const calculations = { ...view.calculations, ...(picked && { [f.id]: picked }) };
+    if (!picked) delete calculations[f.id];
     return updateView({ calculations }).catch(reportError);
   }
   // "Fit width to content" (#796): measured in the rows on screen, saved
@@ -5001,9 +5001,9 @@ function DatabaseViewBody({
                         <TextAlignLeft size={13} aria-hidden="true" />
                       </span>
                     )}
-                    <span className="row-open-mark row-open-pill" aria-hidden="true">
-                      {t("Öffnen", "Open")}
-                    </span>
+                    {/* The word is drawn by CSS (data-label): the cell's
+                        text stays the title, also when copied or read. */}
+                    <span className="row-open-mark row-open-pill" aria-hidden="true" data-label={t("Öffnen", "Open")} />
                   </button>
                   {timerButton(r, title)}
                   </>
