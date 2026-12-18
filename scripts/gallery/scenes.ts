@@ -267,17 +267,35 @@ async function occlusionDeck(ctx: SceneContext, title: string) {
 }
 // A product database whose table wraps its cells (#1311): a Files column
 // with four photos per record (and a PDF in the first), opened.
-async function productPhotos(ctx: SceneContext) {
+// The Photos column comes right after the title, the task fixture's other
+// columns but Status are hidden: otherwise they fill a desktop's width and
+// the thumbnails sit off screen to the right. 360 px fit three thumbnails
+// in a row (107 px, lib/file-thumbnails.ts), so the four photos wrap; a
+// 340 px column took two per row at 154 px, rows about 360 px tall. Phones
+// show a table view's records as cards (#992), without thumbnails; the
+// scene picks "Show as a table" there (the table that has them), with a
+// narrower column: two thumbnails in a row at 104 px.
+async function productPhotos(page: Page, ctx: SceneContext) {
   const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
   const db = await ctx.fixture({ kind: "database", title: "Product photos" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  const fields: { id: string }[] = [...database.fields, { id: "photos", name: "Photos", type: "files" }];
+  const title = fields[0].id;
   await ctx.command({
     action: "database.update",
     pageId: db,
     version: database.version,
-    fields: [...database.fields, { id: "photos", name: "Photos", type: "files" }],
+    fields,
     views: database.views.map((v: { type: string; columnWidths?: Record<string, number> }) =>
-      v.type === "table" ? { ...v, wrapCells: true, columnWidths: { ...v.columnWidths, photos: 340 } } : v,
+      v.type === "table"
+        ? {
+            ...v,
+            wrapCells: true,
+            columnWidths: { ...v.columnWidths, photos: ctx.phone ? 240 : 360 },
+            fieldOrder: [title, "photos", "status", ...fields.map((f) => f.id).filter((id) => ![title, "photos", "status"].includes(id))],
+            hiddenFields: fields.map((f) => f.id).filter((id) => ![title, "photos", "status"].includes(id)),
+          }
+        : v,
     ),
   });
   const upload = async (name: string, mimeType: string, buffer: Buffer) => {
@@ -303,6 +321,8 @@ async function productPhotos(ctx: SceneContext) {
     }
     await ctx.command({ action: "row.create", pageId: db, cells: { ...cells, photos: urls } });
   }
+  // Before the app loads (on about:blank localStorage throws).
+  if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
   await ctx.open(`#page=${db}`);
   return db;
 }
@@ -3394,9 +3414,9 @@ const databaseScenes: Scene[] = [
     id: "database-table-wrapped-files",
     group: "Databases",
     title: "Table with wrapped cells – image thumbnails",
-    covers: ["components/file-thumbnails.tsx"],
+    covers: ["components/file-thumbnails.tsx", "lib/file-thumbnails.ts"],
     steps: async (page, ctx) => {
-      await productPhotos(ctx);
+      await productPhotos(page, ctx);
       await page.locator(".data-table.wrap-cells .file-thumb img").nth(5).waitFor();
     },
   },
@@ -3407,7 +3427,7 @@ const databaseScenes: Scene[] = [
     title: "Table with wrapped cells – photos in the viewer",
     covers: ["components/file-image-viewer.tsx"],
     steps: async (page, ctx) => {
-      await productPhotos(ctx);
+      await productPhotos(page, ctx);
       await page.locator(".data-table.wrap-cells .file-thumb").nth(1).click();
       await page.locator(".image-viewer .expand-viewer-count").waitFor();
     },
