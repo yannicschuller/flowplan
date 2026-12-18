@@ -97,6 +97,28 @@ export function createStartServer(entry, client, publicFiles, gzipFiles = []) {
   })
 }
 
+// The first request after a start waited 4–17 s while Node read and
+// compiled the server's chunks: the route tree, and the API's (5.6 MB).
+// Once the server listens, the start page and the API are requested once
+// through the app, in the background and without a session (the sign-in
+// page, the health check: both only read). Nothing waits for it; when it
+// fails, the first real request loads the chunks as before, so it says
+// nothing. Only the standalone server calls it (scripts/start-entry.mjs).
+const WARM_UP_PATHS = ["/", "/api/health"]
+export function warmUpAfterListen(server, handler, delay = 1000) {
+  server.once("listening", () => {
+    const timer = setTimeout(async () => {
+      const origin = process.env.APP_URL || "http://localhost:" + (server.address()?.port ?? 80)
+      for (const path of WARM_UP_PATHS) {
+        try {
+          await (await handler.fetch(new Request(new URL(path, origin)))).arrayBuffer()
+        } catch {}
+      }
+    }, delay)
+    timer.unref()
+  })
+}
+
 export function drainServer(server, deadline) {
   return new Promise((resolve) => {
     // Reserve time for pending writes and shutdown tasks after HTTP drain.

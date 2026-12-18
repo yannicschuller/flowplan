@@ -3,7 +3,7 @@
 import { AsyncLocalStorage } from "node:async_hooks"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { createStartServer, drainServer } from "./start-server.mjs"
+import { createStartServer, drainServer, warmUpAfterListen } from "./start-server.mjs"
 
 // pnpm start runs in the project root. A standalone archive owns its data
 // regardless of the directory from which server.js or processes.mjs runs.
@@ -29,4 +29,5 @@ server.requestTimeout = /^\d{1,7}$/.test(timeout) ? Number(timeout) * 1000 : 216
 if (server.requestTimeout) server.headersTimeout = Math.min(server.headersTimeout, server.requestTimeout)
 const host = process.env.HOSTNAME || "0.0.0.0"
 const port = Number(process.env.PORT || 3000)
+warmUpAfterListen(server, handler)
 server.listen(port, host, () => console.log("Flowplan listening on", server.address()))
