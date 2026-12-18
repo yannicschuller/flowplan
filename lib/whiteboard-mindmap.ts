@@ -975,16 +975,26 @@ export function mindRemapCopies(copies: WhiteboardItem[], newId: ReadonlyMap<str
     if (p !== undefined && p !== c.id && topics.has(p)) parent.set(c.id, p);
   }
   breakCycles([...parent.keys()], parent, (id) => parent.delete(id));
-  const rootOf = (id: string) => {
+  // Root and depth of every copied topic, each chain walked once (deep
+  // copies stay linear).
+  const known = new Map<string, { root: string; depth: number }>();
+  const place = (id: string) => {
+    const path: string[] = [];
     let at = id;
-    while (parent.has(at)) at = parent.get(at)!;
-    return at;
+    while (!known.has(at) && parent.has(at)) {
+      path.push(at);
+      at = parent.get(at)!;
+    }
+    let base = known.get(at) ?? { root: at, depth: 0 };
+    known.set(at, base);
+    for (let i = path.length - 1; i >= 0; i--) {
+      base = { root: base.root, depth: base.depth + 1 };
+      known.set(path[i], base);
+    }
+    return known.get(id)!;
   };
-  const depthOf = (id: string) => {
-    let n = 0;
-    for (let at = id; parent.has(at); at = parent.get(at)!) n++;
-    return n;
-  };
+  const rootOf = (id: string) => place(id).root;
+  const depthOf = (id: string) => place(id).depth;
   // A copied branch that starts a map of its own takes the look of its new
   // levels: the central topic's colours, the size and weight of each level.
   const leveled = (c: WhiteboardItem): WhiteboardItem => {
@@ -1092,11 +1102,13 @@ export function mindOutwardKey(items: readonly WhiteboardItem[], id: string): Mi
   if (tree?.layout === "down") return "ArrowDown";
   return tree?.side.get(id) === "left" ? "ArrowLeft" : "ArrowRight";
 }
-// Text outlines indent at most this many levels; deeper topics stay at
-// this indent (a pathological chain must not make the text quadratic).
-export const MIND_TEXT_MAX_INDENT = 10;
+// Maps as text (the AI's board text, copies) indent at most this deep, so a
+// very deep map gives lines of bounded length (a pathological chain must not
+// make the text quadratic).
+export const MIND_TEXT_DEPTH = 10;
+export const mindIndent = (depth: number) => "  ".repeat(Math.min(Math.max(depth, 0), MIND_TEXT_DEPTH - 1));
 // The map as Markdown lines ("- topic", two spaces per level up to
-// MIND_TEXT_MAX_INDENT, the given topic as the first line without a dash),
+// MIND_TEXT_DEPTH, the given topic as the first line without a dash),
 // folded topics included; notes left out. Multi-line texts are joined with
 // spaces. Walks the tree without recursion and stops after `maxLines`.
 export function mindOutline(
@@ -1114,7 +1126,7 @@ export function mindOutline(
   const stack: [string, number][] = [[fromId, 0]];
   while (stack.length && out.length < maxLines) {
     const [id, d] = stack.pop()!;
-    out.push(d === 0 ? text(id) : "  ".repeat(Math.min(d, MIND_TEXT_MAX_INDENT) - 1) + "- " + text(id));
+    out.push(d === 0 ? text(id) : mindIndent(d - 1) + "- " + text(id));
     const kids = tree.children.get(id)!;
     for (let i = kids.length - 1; i >= 0; i--) stack.push([kids[i], d + 1]);
   }

@@ -53,7 +53,7 @@ order or whether a branch is folded, and deleting a line breaks the tree.
 | Alt+arrow towards the centre | One level up |
 | Alt+arrow outwards | One level down |
 | Alt+↑ / Alt+↓ | Changes the order among siblings on the same side |
-| Space | Folds or unfolds |
+| Space | Folds or unfolds a topic with subtopics when let go; held while dragging, it pans the board |
 | Arrow keys | Go to the neighbouring topic as shown on screen |
 | A letter or symbol | Edits and replaces the text |
 | F2 or double-click | Edits and keeps the text |

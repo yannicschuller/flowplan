@@ -7,6 +7,7 @@ import {
   applyMindLayout,
   createMindMap,
   isMindLine,
+  isMindTopic,
   mindAddChild,
   mindAddSibling,
   mindBranchColor,
@@ -545,6 +546,15 @@ test("an edit of a repaired topic stores its repaired parent", () => {
   assert.equal(c.set.get("a")!.mindParent, "r");
 });
 
+test("only shapes are topics: other items with mind fields stay as they are", () => {
+  const strays = (["connector", "frame", "sticky"] as const).map((type, i) => topic(`s${i}`, "r", { type, x: 900, y: 900 }));
+  const items = [...sample(), ...strays];
+  for (const stray of strays) assert.equal(isMindTopic(stray), false, stray.type);
+  assert.equal(mindTrees(items).get("r")!.order.length, 7);
+  const shown = applyMindLayout(items);
+  for (const stray of strays) assert.deepEqual(shown.find((i) => i.id === stray.id), stray);
+});
+
 // ---- Copies ----
 
 test("mindRemapCopies: relations kept inside the copy, other topics lead new maps", () => {
@@ -574,6 +584,21 @@ test("mindRemapCopies: relations kept inside the copy, other topics lead new map
   assert.equal(copied[0].mindLayout, "down");
   assert.ok(copied.every((i) => i.mindMap === "r'"));
   assert.equal(mindTrees(copied).get("r'")!.order.length, 7);
+});
+
+test("mindRemapCopies on a very deep copy stays linear", () => {
+  const n = 30_000;
+  const ids = new Map<string, string>();
+  const copies = Array.from({ length: n }, (_, i) => {
+    ids.set(`t${i}`, `c${i}`);
+    return topic(`c${i}`, i ? `t${i - 1}` : undefined, { mindMap: "t0" });
+  });
+  ids.set("t0", "c0");
+  const start = Date.now();
+  const out = mindRemapCopies(copies, ids);
+  assert.ok(Date.now() - start < 2_000, `took ${Date.now() - start} ms`);
+  assert.equal(out[n - 1].mindMap, "c0");
+  assert.equal(out[n - 1].mindParent, `c${n - 2}`);
 });
 
 // ---- Navigation and text ----
@@ -613,6 +638,15 @@ test("mindMarkdown: the whole map, folded topics included, one line per topic", 
   assert.equal(mindMarkdown(items, "r"), ["r", "- Line one line two", "  - a1", "  - a2", "- b", "  - b1", "- c"].join("\n"));
   assert.equal(mindMarkdown(items, "b"), "b\n- b1");
   assert.equal(mindMarkdown(items, "nope"), "");
+});
+
+test("mindMarkdown on a very deep map: stops at the line limit, the indent stops at depth 10", () => {
+  const chain = [topic("r", undefined, { mindLayout: "right" }), ...Array.from({ length: 26_000 }, (_, i) => topic(`t${i}`, i ? `t${i - 1}` : "r"))];
+  const lines = mindMarkdown(chain, "r", 30).split("\n");
+  assert.equal(lines.length, 30);
+  assert.equal(lines[10], "                  - t9", "depth 10: nine steps of indent");
+  assert.equal(lines[29], "                  - t28", "deeper topics stay at that indent");
+  assert.ok(mindMarkdown(chain, "r").length < 26_001 * 30, "the whole map without a limit stays linear");
 });
 
 test("changing level changes the look: main branches bold with a colour of their own, deeper topics take their branch's", () => {

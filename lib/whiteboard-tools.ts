@@ -4,7 +4,7 @@
 // the outline of a pressure-sensitive pen stroke.
 import type { Point, ShapeKind, WhiteboardItem } from "./whiteboard-model";
 import { plainText } from "./whiteboard-richtext";
-import { MIND_TEXT_MAX_INDENT } from "./whiteboard-mindmap";
+import { isMindTopic, mindIndent } from "./whiteboard-mindmap";
 import { poolInner } from "./whiteboard-shapes-library";
 import { penPath, penPieces } from "./pen-outline";
 
@@ -440,12 +440,12 @@ export const BOARD_CLIPBOARD_TYPE = "application/x-flowplan-whiteboard";
 export type BoardCopy = { token: string; text: string };
 type CopiedItem = Pick<WhiteboardItem, "text"> & Partial<Pick<WhiteboardItem, "id" | "type" | "mindMap" | "mindParent" | "mindOrder">>;
 // Topics of mind maps go as an indented list (two spaces per level among
-// the copied topics, at most MIND_TEXT_MAX_INDENT levels), each branch at its
+// the copied topics, up to MIND_TEXT_DEPTH), each branch at its
 // first topic's place. Walked without recursion: a chain thousands of levels
 // deep copies like a flat list.
 export function boardCopyText(items: CopiedItem[]) {
   const line = (item: CopiedItem) => (typeof item.text === "string" ? plainText(item.text).replace(/\s+/g, " ").trim() : "");
-  const topics = new Map(items.filter((i) => i.id && i.type === "shape" && i.mindMap).map((i) => [i.id!, i]));
+  const topics = new Map(items.filter((i) => i.id && isMindTopic(i as Pick<WhiteboardItem, "type" | "mindMap">)).map((i) => [i.id!, i]));
   const children = new Map<string, CopiedItem[]>();
   for (const topic of topics.values())
     if (topic.mindParent && topics.has(topic.mindParent) && topic.mindParent !== topic.id) {
@@ -463,7 +463,7 @@ export function boardCopyText(items: CopiedItem[]) {
       if (done.has(topic.id!)) continue;
       done.add(topic.id!);
       const text = line(topic);
-      if (text) lines.push(`${"  ".repeat(Math.min(depth, MIND_TEXT_MAX_INDENT))}- ${text}`);
+      if (text) lines.push(`${mindIndent(depth)}- ${text}`);
       const kids = children.get(topic.id!) || [];
       for (let i = kids.length - 1; i >= 0; i--) stack.push([kids[i], depth + 1]);
     }
