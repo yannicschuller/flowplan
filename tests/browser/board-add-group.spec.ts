@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openNewBoardGroup, viewTabs } from "./database-controls";
+import { closeChipPanel, openNewBoardGroup, viewTabs } from "./database-controls";
 import type { JsonValue } from "../../modules/shared/json-value";
 
 test("a new status becomes its own board column; a due date can be removed", async ({ page }, info) => {
@@ -32,9 +32,9 @@ test("a new status becomes its own board column; a due date can be removed", asy
   await expect(page.locator(".board-add-group [role=alert]")).toContainText("gibt es schon");
   await page.getByLabel("Name der neuen Gruppe").fill("Warten auf Kunde");
   await page.getByLabel("Name der neuen Gruppe").press("Enter");
-  await page.keyboard.press("Escape");
   const column = page.getByRole("region", { name: "Gruppe Warten auf Kunde" });
   await expect(column).toBeVisible();
+  await closeChipPanel(page);
   await expect(page.locator(".board-column")).toHaveCount(before + 1);
   // A card created there gets the new status.
   await column.getByRole("button", { name: "Neue Aufgabe" }).click();

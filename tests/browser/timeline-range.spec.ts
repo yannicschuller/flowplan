@@ -7,6 +7,12 @@ async function settings(scope: Page | Locator) {
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
   return scope.getByRole("group", { name: "Timeline-Einstellungen", exact: true });
 }
+// The settings are a panel over the grid: closed before the bars are used.
+async function closeSettings(scope: Page | Locator) {
+  const button = scope.getByRole("button", { name: "Timeline-Einstellungen", exact: true }).first();
+  if ((await button.getAttribute("aria-expanded")) === "true") await button.click();
+  await expect(scope.getByRole("group", { name: "Timeline-Einstellungen", exact: true })).toHaveCount(0);
+}
 
 // #390: the timeline shows a range (or all records) as one continuous grid,
 // zooms continuously and scrolls across month and year ends; the
@@ -118,6 +124,7 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
     const zoomed = await dayWidth(grid);
     expect(zoomed).toBeGreaterThan(before * 1.5);
     await expect.poll(async () => (await view(f)).dayWidth).toBeCloseTo(zoomed, 1);
+    await closeSettings(timeline);
     await expect(timeline.getByLabel("Timeline: Maßstab")).toHaveValue("");
 
     if (!mobile) {
@@ -261,7 +268,8 @@ test("the published timeline shows the app's layout read-only with the view's wi
     await expect(timeline.locator(`[data-row-id="${f.rows.plan.id}"] .timeline-range`)).toContainText("Planung · A-1");
     await expect(timeline.locator(".timeline-resize, .timeline-link-handle")).toHaveCount(0);
     // Readers zoom; nothing is saved.
-    await (await settings(timeline)).getByRole("button", { name: "Timeline: vergrößern", exact: true }).click();
+    // The published timeline has no settings: its zoom is in the header.
+    await timeline.getByRole("button", { name: "Timeline: vergrößern", exact: true }).click();
     await expect.poll(() => dayWidth(grid)).toBe(7.5);
     await visitor.waitForTimeout(900);
     expect((await view(f)).dayWidth).toBe(6);

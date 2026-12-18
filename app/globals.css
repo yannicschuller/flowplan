@@ -34895,6 +34895,11 @@ td > span > .required-missing:only-child {
     top: auto;
     bottom: 5px;
   }
+  /* The time tracking button (#963) has the bottom right: the handle sits
+     above it instead of covering it. */
+  .record-card-wrap:has(> .row-timer) > .row-order-handle {
+    bottom: 38px;
+  }
   .record-card .card-properties > .card-row:last-child {
     padding-right: 24px;
   }

@@ -20579,7 +20579,7 @@
       "to": [
         "tests/browser/database-controls.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. Notion parity: helpers add a board group through the Group chip popover. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog)."
+      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. Notion parity: helpers add a board group through the Group chip popover. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). The fork's addBoardGroup waits for the new column and closes the Group chip's panel through closeChipPanel, which presses Escape once the focus is back in the panel."
     },
     {
       "from": "tests/browser/database-phone.spec.ts",
@@ -22138,7 +22138,7 @@
       "to": [
         "tests/browser/timeline-range.spec.ts"
       ],
-      "note": "Check the expected day after a timeline arrow step, wait for the debounced scroll position and verify the visible center on reload. HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require a grid with inline CSS before reading the timeline day width. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: period, range, zoom and help moved into the timeline settings popover."
+      "note": "Check the expected day after a timeline arrow step, wait for the debounced scroll position and verify the visible center on reload. HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require a grid with inline CSS before reading the timeline day width. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: period, range, zoom and help moved into the timeline settings popover. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars. The published timeline has no settings panel, so its zoom button is used from the header."
     },
     {
       "from": "tests/stale-copy.test.ts",
@@ -44149,7 +44149,7 @@
       "to": [
         "tests/browser/timeline-dependencies.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars."
     },
     {
       "from": "tests/browser/timeline-handles-clipped.spec.ts",
@@ -44181,7 +44181,7 @@
       "to": [
         "tests/browser/timeline-setup.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize the native click log before listening and keep the empty-array assertion intact. Narrow click targets to Elements before matching uncancelled native select clicks."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize the native click log before listening and keep the empty-array assertion intact. Narrow click targets to Elements before matching uncancelled native select clicks. The fork moved the period select into the timeline settings, so they hold four enabled selects."
     },
     {
       "from": "tests/browser/timeline-unschedule.spec.ts",
@@ -73824,7 +73824,7 @@
       "to": [
         "tests/browser/board-add-group.spec.ts"
       ],
-      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone."
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost."
     },
     {
       "from": "tests/browser/setup-wizards.ts",
@@ -77178,7 +77178,7 @@
       "to": [
         "tests/browser/timeline.spec.ts"
       ],
-      "note": "Locate prefilled timeline dates despite the ISO overlay inside the label, and check their exact accessible names. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Locate prefilled timeline dates despite the ISO overlay inside the label, and check their exact accessible names. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars."
     },
     {
       "from": "tests/browser/notebook.spec.ts",
@@ -78649,7 +78649,7 @@
       "to": [
         "tests/browser/calendar-time.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: time zone and week start sit in the calendar options popover."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: time zone and week start sit in the calendar options popover. The fork closes the calendar options panel before setting the zone back, because a zone other than the device's moves to its own row below the header, which the open panel covers on a phone."
     },
     {
       "from": "tests/browser/chat-dm-avatar.spec.ts",

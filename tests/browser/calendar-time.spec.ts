@@ -293,7 +293,13 @@ test("timed calendars move and resize with mouse, touch and keyboard and persist
       .getByRole("button", { name: "Übernehmen", exact: true })
       .click();
     await expect(body).toContainText("03:00–04:45");
-    await (await calendarOption(f.calendar, "Kalender: Zeitzone"))
+    // A zone other than the device's keeps its own row below the header:
+    // with the options panel closed, that row sets it back.
+    const options = f.calendar.getByRole("button", { name: "Kalenderoptionen", exact: true });
+    if ((await options.getAttribute("aria-expanded")) === "true") await options.click();
+    await expect(f.calendar.getByRole("dialog", { name: "Kalenderoptionen" })).toHaveCount(0);
+    await f.calendar
+      .getByLabel("Kalender: Zeitzone", { exact: true })
       .fill("Europe/Berlin");
     await f.calendar
       .getByRole("button", { name: "Übernehmen", exact: true })
