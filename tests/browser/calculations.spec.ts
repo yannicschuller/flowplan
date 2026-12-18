@@ -190,6 +190,24 @@ test("column calculations persist per view, follow filters and groups and align 
     exact: true,
   });
   await expect(group.locator(".group-summary")).toContainText("Aufwand: Ø 3");
+  // A single calculation (#1347): the column's name only read out and in
+  // the tooltip; the counts once, in the footer, not above the table.
+  await expect(group.locator(".group-summary > span")).toHaveCount(1);
+  await expect(group.locator(".group-summary > span > .sr-only")).toHaveText("Aufwand:");
+  await expect(group.locator(".group-summary > span")).toHaveAttribute("title", "Aufwand: Ø 3");
+  await expect(f.footer.locator(".record-count")).toHaveText(/^\d+ Gruppen · \d+ Einträge$/);
+  await expect(page.locator(".group-view-toolbar")).not.toContainText("Gruppen");
+  // The group's checkbox stands in the selection column, right below
+  // "select all" (#1347).
+  const all = page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen", exact: true });
+  const mine = group.getByRole("checkbox", { name: "Gruppe Offen auswählen", exact: true });
+  if (await all.isVisible()) {
+    const a = (await all.boundingBox())!,
+      g = (await mine.boundingBox())!;
+    expect(Math.abs(a.x + a.width / 2 - (g.x + g.width / 2))).toBeLessThan(2);
+    const row = (await group.locator("tr[data-row-id] input[type=checkbox]").first().boundingBox())!;
+    expect(Math.abs(row.x + row.width / 2 - (g.x + g.width / 2))).toBeLessThan(2);
+  }
   await group
     .getByRole("button", { name: "Gruppe Offen einklappen", exact: true })
     .click();

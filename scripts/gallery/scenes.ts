@@ -119,6 +119,50 @@ async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolea
   if (bind) await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: page });
   return page;
 }
+// A packing list grouped by category (#1347): one calculation (packed
+// items), so the groups show it without the column's name and the footer
+// says "3 Groups · 7 records". Returns the database and its views.
+async function packingList(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Packing list" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  const views = [
+    { id: "packing", name: "By category", type: "table", filters: [], sorts: [], default: true, groupBy: "category", calculations: { packed: "count_checked" } },
+  ];
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Item", type: "text" },
+      { id: "packed", name: "Packed", type: "checkbox" },
+      { id: "category", name: "Category", type: "select", options: ["Clothes", "Documents", "Gear"], optionColors: { Clothes: "blue", Documents: "yellow", Gear: "green" } },
+    ],
+    views,
+  });
+  for (const [title, packed, category] of [
+    ["Rain jacket", true, "Clothes"],
+    ["Hiking socks", false, "Clothes"],
+    ["Sun hat", true, "Clothes"],
+    ["Passport", true, "Documents"],
+    ["Train tickets", false, "Documents"],
+    ["Headlamp", false, "Gear"],
+    ["Water bottle", true, "Gear"],
+  ] as const)
+    await ctx.command({ action: "row.create", pageId: db, cells: { title, packed, category } });
+  return { db, views };
+}
+// A document with the packing list as a linked view; `extra` adds block
+// options (data-linked-border="none" for "No border").
+async function packingDocument(ctx: SceneContext, extra = "") {
+  const { db, views } = await packingList(ctx);
+  const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const block = `<div data-linked-database="${crypto.randomUUID()}" data-linked-source="${db}" data-linked-version="1" data-linked-views="${attr(JSON.stringify(views))}"${extra}>Linked database</div>`;
+  return ctx.fixture({ title: "Weekend hike", html: `<p>Everything for Saturday, packed the evening before.</p>${block}<p>Leave at seven.</p>` });
+}
+async function linkedReady(page: Page) {
+  await page.locator(".linked-database tbody tr").first().waitFor({ timeout: 20_000 });
+  await loaded(page);
+}
 async function slaExample(ctx: SceneContext) {
   const db = await ctx.fixture({ kind: "database", title: "Helpdesk" });
   const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -2417,6 +2461,70 @@ const editorScenes: Scene[] = [
 ];
 
 const databaseScenes: Scene[] = [
+  // Quieter database views (#1347): a linked view while one works in it –
+  // the page's formatting toolbar rests, no "Remove" in its header.
+  {
+    id: "linked-database-editing",
+    group: "Databases",
+    title: "Linked database while working in it",
+    covers: ["components/linked-database.tsx", "components/editor.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await packingDocument(ctx)}`);
+      await linkedReady(page);
+      await page.locator(".linked-database-header > span").first().click();
+      await ctx.settle();
+    },
+  },
+  // The same view in reading mode: filter, sort and search only – Group,
+  // Properties and the view's settings are left out, not disabled.
+  {
+    id: "linked-database-reading",
+    group: "Databases",
+    title: "Linked database in reading mode",
+    covers: ["components/database-toolbar.tsx", "components/database-phone.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await packingDocument(ctx)}`);
+      await linkedReady(page);
+      if (ctx.phone) await pageAction(page, "Reading mode");
+      else {
+        await button(page, "Reading mode").click();
+        await button(page, "Edit").first().waitFor();
+      }
+      await page.locator(".linked-database[data-reading]").waitFor();
+      await ctx.settle();
+    },
+  },
+  // "No border": the header, tabs and toolbar stay, only the frame goes.
+  {
+    id: "linked-database-borderless",
+    group: "Databases",
+    title: "Linked database without a border",
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await packingDocument(ctx, ' data-linked-border="none"')}`);
+      await linkedReady(page);
+      await page.locator(".linked-database.borderless").waitFor();
+    },
+  },
+  // A grouped table with one group selected: the group's checkbox in the
+  // selection column below "select all", the packed count without the
+  // column's name, and the counts once, in the footer.
+  {
+    id: "database-group-totals",
+    group: "Databases",
+    title: "Grouped table: totals and selection",
+    covers: ["components/database-view.tsx"],
+    // Phones open a database as cards.
+    devices: ["desktop"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx);
+      await ctx.open(`#page=${db}`);
+      await page.locator(".data-table tbody tr[data-row-id]").first().waitFor({ timeout: 20_000 });
+      await loaded(page);
+      const group = page.getByRole("checkbox", { name: "Select group Clothes", exact: true });
+      if (await group.isVisible()) await group.check();
+      await ctx.settle();
+    },
+  },
   ...(
     [
       ["board", "Board"],

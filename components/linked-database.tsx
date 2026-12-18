@@ -59,8 +59,9 @@ function LinkedDatabaseView({
     block = String(node.attrs.id);
   const [data, setData] = useState<LinkedData | null>(null),
     [error, setError] = useState("");
-  // Block options (#852): compact (no header, no toolbar) and full width.
-  const { compact, fullWidth } = linkedBlockOptions(node.attrs);
+  // Block options (#852): compact (no header, no toolbar) and full width;
+  // without a frame (#1347): the header and toolbar stay.
+  const { compact, fullWidth, borderless } = linkedBlockOptions(node.attrs);
   // "Suchen" from the block menu or the handle of a compact block: each
   // request opens (and focuses) the view's search field.
   const [searchRequest, setSearchRequest] = useState(0);
@@ -165,7 +166,7 @@ function LinkedDatabaseView({
   return (
     <NodeViewWrapper
       ref={wrapper}
-      className={`linked-database${access?.reading ? " reading" : ""}${compact ? " compact" : ""}${fullWidth ? " full-width" : ""}`}
+      className={`linked-database${access?.reading ? " reading" : ""}${compact ? " compact" : borderless ? " borderless" : ""}${fullWidth ? " full-width" : ""}`}
       data-linked-view={block}
       data-reading={access?.reading ? "" : undefined}
       contentEditable={false}
@@ -245,16 +246,8 @@ function LinkedDatabaseView({
             {data.page.title} ↗
           </a>
         )}
-        {editorEditable && (
-          <button
-            type="button"
-            className="text-button"
-            onClick={deleteNode}
-            title={t("Einbettung entfernen", "Remove embed")}
-          >
-            {t("Entfernen", "Remove")}
-          </button>
-        )}
+        {/* No "Entfernen" here (#1347): the block goes like any other,
+            by keyboard or from its block menu (the six dots). */}
       </header>
       )}
       {error && (

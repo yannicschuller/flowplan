@@ -102,11 +102,14 @@ export function DatabaseToolbarChips({
     sort = sortChipLabel(view, fields, t),
     group = groupChipLabel(view, fields, t),
     properties = propertiesChipLabel(view, fields, t);
-  const groupable = ["table", "list", "board"].includes(view.type);
+  // Reading (and anyone who may not change the view): Group, Properties
+  // and the view's settings would only open disabled panels – they are left
+  // out instead (#1347); filter, sort and search stay to look at.
+  const groupable = editable && ["table", "list", "board"].includes(view.type);
   // A study view orders its cards by the schedule and studies its filtered
   // rows whatever is searched: sorting and searching do nothing there.
   const study = view.type === "study";
-  const propertiesShown = ["table", "board", "gallery", "list", "calendar", "timeline"].includes(view.type);
+  const propertiesShown = editable && ["table", "board", "gallery", "list", "calendar", "timeline"].includes(view.type);
   const name = (base: string, chip: { label: string; active: boolean }) =>
     chip.active ? `${base} · ${chip.label}` : base;
   return (
@@ -197,15 +200,17 @@ export function DatabaseToolbarChips({
         </ChipPopover>
       )}
       {!study && <SearchChip query={query} onQuery={onQuery} fields={fields} searchIn={searchIn} onSearchIn={onSearchIn} focusRequest={searchFocus} />}
-      <button
-        type="button"
-        className="toolbar-chip toolbar-chip-icon"
-        title={t("Ansicht und Eigenschaften", "View and properties")}
-        aria-label={t("Ansicht und Eigenschaften", "View and properties")}
-        onClick={onConfigure}
-      >
-        <SlidersHorizontal size={16} />
-      </button>
+      {editable && (
+        <button
+          type="button"
+          className="toolbar-chip toolbar-chip-icon"
+          title={t("Ansicht und Eigenschaften", "View and properties")}
+          aria-label={t("Ansicht und Eigenschaften", "View and properties")}
+          onClick={onConfigure}
+        >
+          <SlidersHorizontal size={16} />
+        </button>
+      )}
     </>
   );
 }

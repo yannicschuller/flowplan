@@ -33,17 +33,18 @@ A click on the handle selects the block and opens the **block menu** (from the b
 - **Add block below** and **Add block above** – an empty block with the block menu with /, also on touch devices {since=0.9.6}
 - **Copy** (++⌘ C++), **Cut** (++⌘ X++) {since=0.9.6}, **Duplicate** (++⌘ D++), **Move** (up, down, or with **Move to …** to the top, below any block of the page or to the end {since=0.15.1}), **Comment**, **Ask AI**, **Copy link to block** and **Delete**
 - **Callout type**, **Symbol** and **Colour** (callouts), **Width** (videos and embeds) and **Text direction** where they fit
-- **Compact** and **Full width** for linked databases (see below)
+- **Compact**, **No border** {since=0.15.1} and **Full width** for linked databases (see below)
 - **Select several** – the selection mode on touch devices
 
 ### Linked databases: compact and full width {since=0.13.0}
 
-The block menu of a [linked database](/views#linked-databases) has two switches:
+The block menu of a [linked database](/views#linked-databases) has these switches:
 
-- **Compact** hides the header (*Linked database · source ↗ · Remove*) and the view's toolbar – views, filter, sort, group, properties, search, AI, export, **New** and **⋯**. Everyone reading the page sees only the records, for example as a clean list to record from; records open as before. People who edit the page reach the options through a small handle at the block's top right – it shows on hover and with <kbd>Tab</kbd>, and always on touch devices. There and in the block menu you find **Search**, and there you turn **Compact** off again. On published pages the table has no title line and no search field.
+- **Compact** hides the header (*Linked database · source ↗*) and the view's toolbar – views, filter, sort, group, properties, search, AI, export, **New** and **⋯**. Everyone reading the page sees only the records, for example as a clean list to record from; records open as before. People who edit the page reach the options through a small handle at the block's top right – it shows on hover and with <kbd>Tab</kbd>, and always on touch devices. There and in the block menu you find **Search**, and there you turn **Compact** off again. On published pages the table has no title line and no search field.
+- **No border** {since=0.15.1} hides only the frame around the block: header, views and toolbar stay, and the view lines up with the text around it. Compact blocks have no frame anyway, so the switch is not offered there.
 - **Full width** spans the block across the whole window, even when the page itself has normal width; comments and an open table of contents keep their place. On phones the block stays in the text column.
 
-Both belong to the block: copying, duplicating, page copies, templates and the archive keep them.
+The switches belong to the block: copying, duplicating, page copies, templates and the archive keep them. You delete the block itself like any other, with <kbd>Delete</kbd> or **Delete** in the block menu; the source stays. {since=0.15.1}
 
 ## Selecting several blocks
 

@@ -3,13 +3,17 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
+import { toggleReadingMode } from "./page-top-bar";
 
 // Block options of a linked database (#852): "Kompakt" hides the header
 // and the view's toolbar for the editor (a handle stays) and for a reader;
 // "Volle Breite" makes the block wider than the text column on desktop and
 // leaves it in the column on phones. And a page's "+ Eigenschaft" (#853):
 // searching the type list for "formula" shows the note about databases, and
-// its button opens the linked database's properties.
+// its button opens the linked database's properties. Quieter views
+// (#1347): no "Entfernen" in the header, "Ohne Rahmen" keeps header and
+// toolbar, the page's formatting toolbar rests while one works in the
+// view, and reading mode leaves out Group, Properties and the settings.
 const LOAD = 30_000;
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TEST_SHOTS || "test-results/linked-database-options";
@@ -296,5 +300,98 @@ test("+ Eigenschaft: searching the types for a formula shows the note, its butto
   await page.getByRole("button", { name: "Weitere Werkzeuge", exact: true }).click();
   await page.getByRole("menuitem", { name: "Eigenschaft hinzufügen …", exact: true }).click();
   await expect(add).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("quieter linked views (#1347): no Entfernen, Ohne Rahmen, the toolbar rests, reading mode without disabled tools", async ({ page }, info) => {
+  mkdirSync(shots, { recursive: true });
+  const mobile = info.project.name === "mobile";
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const f = await fixture(page, `${Date.now()}`);
+  await f.seed(`<p>Lines for the recording.</p>${f.linked()}<p>End of the script.</p>`);
+  await page.goto(`/#page=${f.host.id}`);
+  if (mobile) {
+    const shade = page.locator(".nav-shade");
+    if (await shade.isVisible()) await shade.click({ position: { x: 300, y: 600 } });
+  }
+  const block = page.locator(".linked-database");
+  await expect(block.locator("tbody tr")).toHaveCount(3, { timeout: LOAD });
+  const header = block.locator(".linked-database-header");
+  await expect(header).toBeVisible();
+  // The header names the source; removing goes by the block menu or the keyboard.
+  await expect(header.getByRole("link")).toContainText("VA Lines");
+  await expect(header.getByRole("button")).toHaveCount(0);
+  if (!mobile) {
+    await expect(block.locator(".database-toolbar").getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toBeVisible();
+    // The formatting toolbar: there for the text, resting (its place kept)
+    // while one works in the linked view, back with a click in the text.
+    const toolbar = page.getByRole("toolbar", { name: "Textformatierung" });
+    const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+    await editor.getByText("Lines for the recording.", { exact: true }).click();
+    await expect(toolbar).toBeVisible();
+    const before = (await page.locator(".page-layout .editor-toolbar").boundingBox())!;
+    await header.locator("span").first().click();
+    await expect(page.locator(".page-layout .editor-toolbar")).toBeHidden();
+    await expect(page.locator(".page-layout .editor-toolbar")).toHaveCount(1);
+    await page.screenshot({ path: `${shots}/toolbar-resting.png` });
+    await block.getByRole("button", { name: /^Filtern/ }).focus();
+    await expect(page.locator(".page-layout .editor-toolbar")).toBeHidden();
+    await editor.getByText("End of the script.", { exact: true }).click();
+    await expect(toolbar).toBeVisible();
+    // Nothing moved meanwhile.
+    expect(Math.abs((await page.locator(".page-layout .editor-toolbar").boundingBox())!.x - before.x)).toBeLessThan(1);
+
+    // "Ohne Rahmen" from the block menu: the frame goes, header and toolbar stay.
+    await page.getByRole("button", { name: "Blockaktionen: Verknüpfte Datenbank", exact: true }).click();
+    const borderless = page.getByRole("menuitemcheckbox", { name: "Ohne Rahmen", exact: true });
+    await expect(borderless).toHaveAttribute("aria-checked", "false");
+    await borderless.click();
+    await expect(borderless).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await expect(block).toHaveClass(/borderless/);
+    await expect(header).toBeVisible();
+    await expect(block.locator(".database-tabs")).toBeVisible();
+    await expect(block.locator(".database-toolbar")).toBeVisible();
+    expect(await block.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgba(0, 0, 0, 0)");
+    await block.screenshot({ path: `${shots}/borderless.png` });
+    await expect.poll(async () => (await f.read(f.host.id)).html as string, { timeout: 15_000 }).toContain('data-linked-border="none"');
+    // Kompakt has no frame anyway: the option is not offered there.
+    await page.getByRole("button", { name: "Blockaktionen: Verknüpfte Datenbank", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Kompakt", exact: true }).click();
+    await expect(page.getByRole("menuitemcheckbox", { name: "Ohne Rahmen", exact: true })).toHaveCount(0);
+    await page.getByRole("menuitemcheckbox", { name: "Kompakt", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(header).toBeVisible();
+  }
+
+  // Reading mode: filter, sort and search stay; Group, Properties and the
+  // view's settings are left out instead of shown disabled.
+  await toggleReadingMode(page, "Lesemodus");
+  await expect(page.locator(".linked-database[data-reading]")).toHaveCount(1);
+  if (!mobile) {
+    const bar = block.locator(".database-toolbar");
+    await expect(bar.getByRole("button", { name: /^Filtern/ })).toBeVisible();
+    await expect(bar.getByRole("button", { name: /^Sortieren/ })).toBeVisible();
+    await expect(bar.getByRole("button", { name: /^Gruppieren/ })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: /^Eigenschaften/ })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toHaveCount(0);
+  } else {
+    const tools = block.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
+    if (await tools.count()) {
+      await expect(tools.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
+      await expect(tools.getByRole("button", { name: "Gruppieren", exact: true })).toHaveCount(0);
+      await expect(tools.getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toHaveCount(0);
+    }
+  }
+  await block.screenshot({ path: `${shots}/reading-${info.project.name}.png` });
+  await toggleReadingMode(page, "Bearbeiten");
+  if (!mobile) {
+    await expect(block.locator(".database-toolbar").getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toBeVisible();
+    // Removing the block: from its block menu.
+    await page.getByRole("button", { name: "Blockaktionen: Verknüpfte Datenbank", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Löschen", exact: true }).click();
+    await expect(block).toHaveCount(0);
+  }
   expect(errors).toEqual([]);
 });

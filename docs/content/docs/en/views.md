@@ -172,7 +172,7 @@ In a document, `/db` shows a view of an existing database. The embed has its own
 
 **Compact** and **Full width**: see [Blocks](/blocks#linked-databases-compact-and-full-width). {since=0.13.0}
 
-Reading it requires access to both the document and the source. The embed grants no additional permissions; **Remove** only deletes the block.
+Reading it requires access to both the document and the source. The embed grants no additional permissions; **Delete** only removes the block.
 
 ### Only the records of this record {since=0.12.3}
 

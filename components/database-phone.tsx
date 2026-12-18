@@ -595,7 +595,9 @@ export function PhoneTools({
   onRemoveFilter?: (index: number) => void;
   query: string;
   onQuery: (query: string) => void;
-  onConfigure: () => void;
+  // Left out (with the Group tool) for those who may not change the view
+  // (#1347): its panels would only be disabled.
+  onConfigure?: () => void;
   // Cards or the real table (#1013): the same tools in both, and one
   // button in their row that switches to the other.
   table: boolean;
@@ -668,7 +670,7 @@ export function PhoneTools({
         {tool("search", <MagnifyingGlass size={17} />, query ? t(`„${query}“`, `“${query}”`) : t("Suchen", "Search"), !!query)}
         {tool("filter", <Funnel size={17} />, t("Filter", "Filter"), active.filter)}
         {tool("sort", <SortAscending size={17} />, t("Sortieren", "Sort"), active.sort)}
-        {tool("group", <Rows size={17} />, t("Gruppieren", "Group||action"), active.group)}
+        {onConfigure && tool("group", <Rows size={17} />, t("Gruppieren", "Group||action"), active.group)}
         <span className="phone-tool-gap" />
         <button
           type="button"
@@ -679,9 +681,11 @@ export function PhoneTools({
         >
           {table ? <Cards size={18} /> : <Table size={18} />}
         </button>
-        <button type="button" className="icon-button phone-tool-icon" aria-label={t("Ansicht und Eigenschaften", "View and properties")} title={t("Ansicht und Eigenschaften", "View and properties")} onClick={onConfigure}>
-          <SlidersHorizontal size={18} />
-        </button>
+        {onConfigure && (
+          <button type="button" className="icon-button phone-tool-icon" aria-label={t("Ansicht und Eigenschaften", "View and properties")} title={t("Ansicht und Eigenschaften", "View and properties")} onClick={onConfigure}>
+            <SlidersHorizontal size={18} />
+          </button>
+        )}
         {extra}
       </div>
       {filterChips.length > 0 && (

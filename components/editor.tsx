@@ -183,7 +183,7 @@ import { useTagOptions } from "./tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "./format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
 import type { SaveStatus } from "@/lib/save-status";
-import { Fragment, memo, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, type ReactNode, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import {
@@ -440,6 +440,23 @@ function DocumentEditor({
   // "Formatierungsleiste" (#235, lib/toolbar-pref.ts): hidden, the text
   // menu offers the whole set; the row docked on a phone's keyboard stays.
   const toolbarShown = showsFormattingToolbar(useFormattingToolbar(), touchPhone);
+  // While one works in a linked database of the page (a click or the focus
+  // inside it), the toolbar has nothing to format and rests – out of sight
+  // but keeping its place, so nothing moves (#1347). Back with the next
+  // click or focus in the text. Not on a touch phone: there it is the
+  // keyboard's row (with "hide keyboard").
+  const [toolbarResting, setToolbarResting] = useState(false);
+  const lastPointer = useRef(0);
+  const noteInteraction = (event: SyntheticEvent) => {
+    const target = event.target;
+    // Menus and dialogs in portals are not inside the wrapper: no change.
+    if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
+    if (event.type === "pointerdown") lastPointer.current = performance.now();
+    // A click on a part of the view that takes no focus focuses the text
+    // around it: the click decides, not that focus.
+    else if ((event.type === "focus" || event.type === "focusin") && performance.now() - lastPointer.current < 600) return;
+    setToolbarResting(!!target.closest(".linked-database"));
+  };
   // Its buttons as the person chose them (#292, lib/toolbar-layout.ts).
   const layout = useToolbarLayout();
   // With the keyboard open a record's toolbar docks above it (and offers the
@@ -3589,6 +3606,9 @@ function DocumentEditor({
     <div
       ref={embedded ? undefined : outline.anchorRef}
       className={`editor-wrapper${embedded ? " embedded" : ""}${!embedded && outline.docked ? " with-outline" : ""}${!embedded && commentMargin ? " with-comment-margin" : ""}${rowId && focusInside ? " focus-inside" : ""}`}
+      onPointerDownCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
+      onFocusCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
+      onKeyDownCapture={editable && !embedded && !touchPhone && toolbarResting ? noteInteraction : undefined}
       onFocus={rowId ? () => setFocusInside(true) : undefined}
       onBlur={
         rowId
@@ -3603,7 +3623,7 @@ function DocumentEditor({
           <div
             // An opened record's toolbar docks at the bottom edge on a
             // phone like a document's (app/globals.css, #648).
-            className={`editor-toolbar${rowId && !toolbarInPlace ? " record-toolbar" : ""}`}
+            className={`editor-toolbar${rowId && !toolbarInPlace ? " record-toolbar" : ""}${toolbarResting && !touchPhone ? " editor-toolbar-resting" : ""}`}
             role="toolbar"
             aria-label={t("Textformatierung", "Text formatting")}
             // Buttons keep the caret and selection in the text; fields and

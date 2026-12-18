@@ -3641,7 +3641,8 @@ function DatabaseViewBody({
     if (f.type === "checkbox")
       return (
         <span className={`check-display ${v ? "checked" : ""}`}>
-          {!!v && <Check size={12} />}
+          {/* Bold: a thin tick on the coloured box read poorly (#1347). */}
+          {!!v && <Check size={12} weight="bold" />}
         </span>
       );
     if (f.type === "relation") {
@@ -4424,21 +4425,25 @@ function DatabaseViewBody({
       onCancel: () => setGroupDrop(null),
     });
   }
+  // A group's calculations. With a single one the column is clear – the
+  // footer shows the same calculation below it – so its name is only read
+  // out (and in the tooltip); with several each says its column (#1347).
   function summaries(rows: Row[]) {
-    return visibleFields.map((f) => {
+    const list = visibleFields.flatMap((f) => {
       const summary = columnSummary(
         f,
         rows,
         calculationFor(view.calculations, f.id),
       );
-      return (
-        summary && (
-          <span key={f.id}>
-            {f.name}: {summaryText(summary, f, t)}
-          </span>
-        )
-      );
+      return summary ? [{ f, text: summaryText(summary, f, t) }] : [];
     });
+    const named = list.length > 1;
+    return list.map(({ f, text }) => (
+      <span key={f.id} title={named ? undefined : `${f.name}: ${text}`}>
+        {named ? `${f.name}: ` : <span className="sr-only">{f.name}: </span>}
+        {text}
+      </span>
+    ));
   }
   function nestedRows(
     group: DatabaseGroup,
@@ -4673,6 +4678,36 @@ function DatabaseViewBody({
         className="database-group-header"
         {...rowZone(group)}
       >
+        {/* A table's group checkbox stands in the selection column, right
+            above the rows' checkboxes and below "select all" (#1347): the
+            same structure (handle's room, checkbox) as theirs. */}
+        {editable && view.type === "table" && (
+          <div className="row-selection-controls group-selection-controls">
+            {viewEditable && <span className="row-order-handle-spacer" aria-hidden="true" />}
+            <label className="hit-check">
+              <input
+                type="checkbox"
+                aria-label={t(`Gruppe ${group.label} auswählen`, `Select group ${group.label}`)}
+                disabled={bulkBusy || !group.rows.length}
+                checked={
+                  group.rows.length > 0 &&
+                  group.rows.every((r) => selection.has(r.id))
+                }
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setSelection((previous) => {
+                    const next = new Map(previous);
+                    for (const r of group.rows) {
+                      if (checked) next.set(r.id, r.version);
+                      else next.delete(r.id);
+                    }
+                    return next;
+                  });
+                }}
+              />
+            </label>
+          </div>
+        )}
         <button
           className="group-toggle"
           aria-expanded={!collapsed(group.key)}
@@ -4691,28 +4726,6 @@ function DatabaseViewBody({
           <span className={group.missing ? "group-missing" : undefined}>{group.label}</span>
           <span className="muted">{group.rows.length}</span>
         </button>
-        {editable && view.type === "table" && (
-          <input
-            type="checkbox"
-            aria-label={t(`Gruppe ${group.label} auswählen`, `Select group ${group.label}`)}
-            disabled={bulkBusy || !group.rows.length}
-            checked={
-              group.rows.length > 0 &&
-              group.rows.every((r) => selection.has(r.id))
-            }
-            onChange={(e) => {
-              const checked = e.target.checked;
-              setSelection((previous) => {
-                const next = new Map(previous);
-                for (const r of group.rows) {
-                  if (checked) next.set(r.id, r.version);
-                  else next.delete(r.id);
-                }
-                return next;
-              });
-            }}
-          />
-        )}
         <span className="group-summary">{summaries(group.rows)}</span>
         {groupMoveButtons(group)}
         {editable && canGroupEdit && (
@@ -5349,7 +5362,7 @@ function DatabaseViewBody({
         onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
         query={query}
         onQuery={setQuery}
-        onConfigure={() => setConfig(true)}
+        onConfigure={viewEditable ? () => setConfig(true) : undefined}
         table={!phoneCards}
         onTable={(table) => setPhoneTable(view.id, table)}
         onReset={
@@ -5731,9 +5744,12 @@ function DatabaseViewBody({
       />
       {grouped && !compact && !phoneCards && (
         <div className="group-view-toolbar">
-          <span>
-            {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length} {t("Einträge", "records")}
-          </span>
+          {/* A table says the counts once, in its footer (#1347). */}
+          {view.type !== "table" && (
+            <span>
+              {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length} {t("Einträge", "records")}
+            </span>
+          )}
           <button
             className="button compact"
             disabled={schemaBusy}
@@ -5791,7 +5807,7 @@ function DatabaseViewBody({
             ref={tableRef}
             role="grid"
             aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
-            className={`data-table configurable-table${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}`}
+            className={`data-table configurable-table${editable ? " with-selection" : ""}${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}`}
             style={{
               // The selection column is wider on touch screens
               // (--selection-column, app/mobile-ux.css); the pinned first
@@ -6082,7 +6098,11 @@ function DatabaseViewBody({
                             pager says it. With no records the empty state
                             below says so (#606). */}
                         {index === 0 && !pageSize && shown.length > 0 && (
-                          <span className="record-count">{shownCount.toLocaleString(LOCALE_TAG)} {t("Einträge", "records")}</span>
+                          <span className="record-count">
+                            {/* Grouped: the groups too – said once, here (#1347). */}
+                            {grouped && `${groups.length.toLocaleString(LOCALE_TAG)} ${t("Gruppen ·", "Groups ·")} `}
+                            {shownCount.toLocaleString(LOCALE_TAG)} {t("Einträge", "records")}
+                          </span>
                         )}
                         <button
                           className={`column-calculation${summary ? "" : " column-calculation-empty"}`}
