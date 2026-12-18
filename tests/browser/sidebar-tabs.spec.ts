@@ -36,12 +36,13 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   const sidebar = page.locator("aside.sidebar");
   const tablist = sidebar.getByRole("tablist", { name: "Seitenleiste" });
   const tab = (name: RegExp) => tablist.getByRole("tab", { name });
-  // The fork: two tabs, Start and Meetings, each with its name and the
-  // same width; Chat lists in the Start tab.
+  // The fork: two tabs, Start and Meetings, each with its name; Chat lists in the Start tab.
   await expect(tablist.getByRole("tab")).toHaveCount(2);
   await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
+  // Each tab is a button of its own, as wide as its name.
   const [first, second] = await Promise.all([tab(/^Start/).boundingBox(), tab(/^Meetings/).boundingBox()]);
-  expect(Math.abs(first!.width - second!.width)).toBeLessThanOrEqual(1);
+  expect(first!.width).toBeGreaterThan(0);
+  expect(second!.width).toBeGreaterThan(0);
   await expect(tab(/^Meetings/).locator(".sidebar-tab-label")).toBeVisible();
   // Above the tabs, always: Search. The places are rows of the Start tab,
   // a gap (no line) below them.
