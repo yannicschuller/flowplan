@@ -181,9 +181,12 @@ test("column calculations persist per view, follow filters and groups and align 
     .getByRole("button", { name: "Tabelle", exact: true })
     .click();
   await expect(f.footer).toContainText("Aufwand: Ø 2");
+  // Only "Aufwand" calculates: the other number columns (and the formula)
+  // would sum by default, and #1347's single-calculation label needs one.
   await f.updateView({
     groupBy: "status",
     filters: [{ field: "n", op: "gt", value: "0" }],
+    calculations: { n: "average", constructor: "none", ["__proto__"]: "none", formula: "none" },
   });
   const group = page.getByRole("rowgroup", {
     name: "Gruppe Offen",
