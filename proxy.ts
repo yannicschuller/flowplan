@@ -90,6 +90,17 @@ async function embedPolicy(): Promise<EmbedPolicy> {
   embedPolicyCache = { at: Date.now(), policy };
   return policy;
 }
+// The host of FLOWPLAN_EXTENSION_ORIGIN when it is not the app's own.
+function extensionHost() {
+  const raw = (process.env.FLOWPLAN_EXTENSION_ORIGIN || "").trim();
+  if (!raw) return null;
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    return host === new URL(process.env.APP_URL || "http://localhost:3000").hostname.toLowerCase() ? null : host;
+  } catch {
+    return null;
+  }
+}
 // Host names that may be custom domains: not the instance's own, not an IP
 // address or a name without a dot.
 function candidateHost(host: string) {
@@ -119,7 +130,7 @@ async function customHostState(host: string): Promise<HostState> {
 // prefetches keep the nonce of the page that loads them. The shipped
 // draw.io (/drawio/, #454) brings its own (lib/drawio-bundle.ts).
 const POLICY_EXCLUDED =
-  /^\/(api\/|drawio\/|_next\/static|_next\/image|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$)/;
+  /^\/(api\/|drawio\/|ext\/|_next\/static|_next\/image|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$)/;
 const servedOverHttps = (request: NextRequest) =>
   upgradeInsecureRequests({ forwardedProto: request.headers.get("x-forwarded-proto"), requestProtocol: request.nextUrl.protocol });
 // Only the router's prefetches (RSC payloads, never a document): a browser
@@ -162,6 +173,18 @@ export async function proxy(request: NextRequest) {
     return new NextResponse("Forbidden", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const path = request.nextUrl.pathname;
   const host = (request.headers.get("host") || "").toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
+  // The extension origin of Flowlets (FLOWPLAN_EXTENSION_ORIGIN, #1318)
+  // serves their files (/ext/, with their own policy) and nothing else,
+  // never with the app's cookies.
+  const extension = extensionHost();
+  if (extension && host === extension) {
+    if (!path.startsWith("/ext/"))
+      return new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" } });
+    const headers = new Headers(request.headers);
+    headers.delete("cookie");
+    headers.delete("authorization");
+    return NextResponse.next({ request: { headers } });
+  }
   // A custom domain (lib/custom-domains.ts) shows one publication and
   // nothing else; its requests never carry the app's cookies or tokens.
   const custom = await customHostState(host);

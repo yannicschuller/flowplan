@@ -11,6 +11,7 @@ import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, InstanceSwitch, useDocs } from "./parts";
 import { ImageLibrarySettings, usedProvider } from "./image-library";
+import { FlowletAdminSettings } from "./flowlets";
 
 export default function ExtensionsSection() {
   const t = useT();
@@ -72,6 +73,7 @@ export default function ExtensionsSection() {
           <FixLink href="#settings/extensions">{t("Block-Erweiterungen öffnen", "Open block extensions")}</FixLink>
         </SettingRow>
       </SettingGroup>
+      <FlowletAdminSettings />
       <SettingGroup
         id="domains"
         title={t("Eigene Domains", "Custom domains")}

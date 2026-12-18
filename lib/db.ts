@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 212;
+export const SCHEMA_VERSION = 213;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2027,6 +2027,15 @@ function migrate(d: DatabaseSync) {
   // An older version ignores the columns and shows the list and the panel
   // as before, so no new number.
   migratePageLayoutPrefs(d);
+  // Schema 213 – Flowlets (#1318, lib/flowlets.ts): bundles Flowplan hosts
+  // as block extensions. plugins.kind ('url' as before, 'bundle'),
+  // plugins.active_version (the SHA-256 of the version that loads),
+  // plugins.blocked (switched off by an administrator), plugin_versions (one
+  // immutable row per uploaded bundle) and plugin_consents (the grants
+  // approved per version), and groups.rights (the group permission
+  // "flowlets.create"). An older version would show a bundle as a broken
+  // block extension, hence the number.
+  migrateFlowlets(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2339,6 +2348,17 @@ export function migrateCommentImport(d: DatabaseSync) {
 export function migrateSla(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS row_sla(row_id TEXT PRIMARY KEY REFERENCES rows(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,started_at INTEGER NOT NULL,first_status TEXT NOT NULL DEFAULT '',responded_at INTEGER,response_elapsed INTEGER,resolved_at INTEGER,resolution_elapsed INTEGER,paused_since INTEGER,paused_ms INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS row_sla_page ON row_sla(page_id);`);
+}
+export function migrateFlowlets(d: DatabaseSync) {
+  const plugins = (d.prepare("PRAGMA table_info(plugins)").all() as { name: string }[]).map((c) => c.name);
+  if (!plugins.includes("kind")) d.exec("ALTER TABLE plugins ADD COLUMN kind TEXT NOT NULL DEFAULT 'url'");
+  if (!plugins.includes("active_version")) d.exec("ALTER TABLE plugins ADD COLUMN active_version TEXT");
+  if (!plugins.includes("blocked")) d.exec("ALTER TABLE plugins ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0");
+  if (!(d.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "rights"))
+    d.exec("ALTER TABLE groups ADD COLUMN rights TEXT NOT NULL DEFAULT '[]'");
+  d.exec(`CREATE TABLE IF NOT EXISTS plugin_versions(plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,hash TEXT NOT NULL,manifest TEXT NOT NULL,files TEXT NOT NULL DEFAULT '[]',size INTEGER NOT NULL DEFAULT 0,created_by TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(plugin_id,hash));
+    CREATE TABLE IF NOT EXISTS plugin_consents(plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,hash TEXT NOT NULL,grants TEXT NOT NULL DEFAULT '[]',approved_by TEXT,approved_at INTEGER NOT NULL,PRIMARY KEY(plugin_id,hash));
+    CREATE INDEX IF NOT EXISTS plugin_versions_hash ON plugin_versions(hash);`);
 }
 export function migrateCommentNotes(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).map((c) => c.name);

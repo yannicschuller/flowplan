@@ -76,6 +76,7 @@ import "./record-activity.css";
 import "./desktop-chrome.css";
 import "./branding.css";
 import "./sla.css";
+import "./flowlets.css";
 import "./form-rich-text.css";
 import { requestLocale } from "@/lib/i18n-server";
 import { localeTag, translate } from "@/lib/i18n";

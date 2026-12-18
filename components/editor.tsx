@@ -970,6 +970,25 @@ export default function DocumentEditor({
       ),
     [plugins],
   );
+  // Flowlets (#1318): below one "Flowlet" entry of the block menu.
+  const flowletCommands = pluginCommands.filter(({ plugin }) => plugin.kind === "bundle");
+  const pluginSlashItem = (plugin: PluginInfo, block: PluginInfo["blocks"][number], icon: SlashItem["icon"]): SlashItem => ({
+    id: `plugin-${plugin.id}-${block.type}`,
+    group: "extensions",
+    name: block.label,
+    keywords: [plugin.name, block.type, "plugin", "erweiterung", "extension", ...(plugin.kind === "bundle" ? ["flowlet"] : [])],
+    description: block.description || `${plugin.name} ${plugin.version}`,
+    icon,
+    run: () =>
+      editor
+        ?.chain()
+        .focus()
+        .insertContent({
+          type: "pluginBlock",
+          attrs: { pluginId: plugin.id, blockType: block.type, label: block.label, data: "null", text: "", bindings: "" },
+        })
+        .run(),
+  });
   const uploadFile = useRef(async (_file: File, _caption?: { text: string; href: string }) => {});
   // Dropped or pasted files, a package zipped and a folder refused (#799).
   const uploadDropped = useRef((_dropped: Dropped) => {});
@@ -3025,23 +3044,25 @@ export default function DocumentEditor({
           } satisfies SlashItem,
         ]
       : []),
-    ...pluginCommands.map(({ plugin, block, icon }): SlashItem => ({
-      id: `plugin-${plugin.id}-${block.type}`,
-      group: "extensions",
-      name: block.label,
-      keywords: [plugin.name, block.type, "plugin", "erweiterung", "extension"],
-      description: block.description || `${plugin.name} ${plugin.version}`,
-      icon,
-      run: () =>
-        editor
-          ?.chain()
-          .focus()
-          .insertContent({
-            type: "pluginBlock",
-            attrs: { pluginId: plugin.id, blockType: block.type, label: block.label, data: "null", text: "" },
-          })
-          .run(),
-    })),
+    ...pluginCommands
+      .filter(({ plugin }) => plugin.kind !== "bundle")
+      .map(({ plugin, block, icon }): SlashItem => pluginSlashItem(plugin, block, icon)),
+    // Flowlets (#1318): one entry "Flowlet" with the blocks of every Flowlet
+    // of the workspace below it.
+    ...(flowletCommands.length
+      ? [
+          {
+            id: "flowlet",
+            group: "extensions" as const,
+            name: "Flowlet",
+            keywords: ["flowlet", "flowlets", "custom block", "eigener block", "erweiterung", "extension", ...flowletCommands.map(({ block }) => block.label)],
+            description: t("Eigene Blöcke des Arbeitsbereichs", "The workspace's own blocks"),
+            icon: PuzzlePiece,
+            run: () => {},
+            children: flowletCommands.map(({ plugin, block, icon }) => pluginSlashItem(plugin, block, icon)),
+          } satisfies SlashItem,
+        ]
+      : []),
   ];
   const commands = allCommands.filter((command) => moduleShownIn(hiddenModules, SLASH_MODULE[command.id]));
   // The sections shown: a second level alone, or recents and groups
