@@ -279,6 +279,68 @@ test("linked pages the AI may not read stay out of the board text", async () => 
   assert.match(text.text, /\[linked page\] Roadmap/);
 });
 
+test("mind maps reach the board text as an indented list, folded branches included", async () => {
+  const topic = (id: string, props: Partial<WhiteboardItem>) => ({ id, type: "shape", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", ...props }) as WhiteboardItem;
+  const text = await boardText(ben, [
+    topic("r", { text: "Fest", mindLayout: "both" }),
+    topic("a", { text: "Essen", mindParent: "r", mindOrder: 1, mindSide: "right", mindFolded: true }),
+    topic("c", { text: "Kuchen", mindParent: "a", mindOrder: 1 }),
+    topic("b", { text: "Musik", mindParent: "r", mindOrder: 2, mindSide: "left" }),
+    { id: "s", type: "sticky", text: "Termin klären", x: 500, y: 0, w: 200, h: 200, z: 2 },
+  ] as WhiteboardItem[]);
+  assert.match(text.text, /- \[mind map\] Fest\n  - Essen\n    - Kuchen\n  - Musik/);
+  assert.equal((text.text.match(/Kuchen/g) || []).length, 1, "each topic once");
+  assert.match(text.text, /Termin klären/);
+});
+
+test("a very deep mind map: the board text stays bounded and counts every topic", async () => {
+  // A chain of 30,000 levels: the text must neither grow with the square of
+  // the depth nor recurse (it once built a string of hundreds of MB).
+  const depth = 30_000;
+  const chain: WhiteboardItem[] = [{ id: "r", type: "shape", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", text: "Root" } as WhiteboardItem];
+  for (let i = 1; i < depth; i++)
+    chain.push({ id: `t${i}`, type: "shape", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", mindParent: i === 1 ? "r" : `t${i - 1}`, mindOrder: 1, mindSide: "right", text: `T${i}` } as WhiteboardItem);
+  chain.push({ id: "s", type: "sticky", text: "Termin", x: 500, y: 0, w: 200, h: 200, z: 2 } as WhiteboardItem);
+  const started = performance.now();
+  const text = await boardText(ben, chain, 100);
+  assert.ok(performance.now() - started < 5000, "fast");
+  assert.equal(text.total, depth + 1, "every topic and the note count");
+  assert.equal(text.included, 100);
+  assert.ok(text.text.length < 100 * 60, `bounded: ${text.text.length} characters`);
+  // The indent stops growing at ten levels.
+  const lines = text.text.split("\n").filter((l) => l.includes("- T"));
+  const indent = (l: string) => l.length - l.trimStart().length;
+  assert.equal(Math.max(...lines.map(indent)), indent(lines[20]));
+  assert.ok(indent(lines[20]) <= 2 + 2 * 10);
+  // With the default limit the whole summary input stays small too.
+  const full = await boardText(ben, chain);
+  assert.equal(full.included, wbAi.WB_AI_LIMITS.summaryItems);
+  assert.equal(full.total, depth + 1);
+  assert.ok(full.text.length < wbAi.WB_AI_LIMITS.summaryItems * 60);
+});
+
+test("a mind map's topics count against the board text limit", async () => {
+  const topic = (id: string, props: Partial<WhiteboardItem>) => ({ id, type: "shape", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", ...props }) as WhiteboardItem;
+  const items = [topic("r", { text: "Fest", y: 0 })];
+  for (let i = 0; i < 6; i++) items.push(topic(`a${i}`, { text: `Punkt ${i}`, mindParent: "r", mindOrder: i, mindSide: "right" }));
+  items.push({ id: "s", type: "sticky", text: "Später", x: 0, y: 900, w: 200, h: 200, z: 2 } as WhiteboardItem);
+  const text = await boardText(ben, items, 4);
+  assert.equal(text.total, 8);
+  assert.equal(text.included, 4);
+  assert.doesNotMatch(text.text, /Punkt 3|Später/);
+});
+
+test("a very deep mind map: the board text stops at the limit and counts every topic", async () => {
+  const topic = (id: string, props: Partial<WhiteboardItem>) => ({ id, type: "shape", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", ...props }) as WhiteboardItem;
+  const chain = [topic("r", { text: "Tief", mindLayout: "right" }), ...Array.from({ length: 26_000 }, (_, i) => topic(`t${i}`, { text: `Ebene ${i + 1}`, mindParent: i ? `t${i - 1}` : "r" }))];
+  const text = await boardText(ben, [...chain, { id: "s", type: "sticky", text: "Danach", x: 0, y: 900, w: 200, h: 200, z: 2 } as WhiteboardItem], 50);
+  assert.equal(text.total, 26_002, "every topic and the note");
+  assert.equal(text.included, 50);
+  assert.equal(text.text.split("\n").length, 51, "the heading and 50 lines");
+  assert.ok(text.text.length < 5_000);
+  assert.match(text.text, /\n {20}- Ebene 49$/, "the indent stops at depth 10");
+});
+
 test("generate: the answer is validated and limited, invalid answers fail", async () => {
   mock.answer = () => JSON.stringify({ nodes: [{ id: "a", text: "Start", type: "start" }, { id: "b", text: "Ende", type: "end" }], edges: [{ from: "a", to: "b" }, { from: "a", to: "zz" }] });
   const chart = await generateStructure(ben, { pageId: retro, prompt: "Ein kurzer Ablauf", kind: "flowchart", locale: "de" });

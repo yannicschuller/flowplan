@@ -65,6 +65,15 @@ export function connectorGeometry(
     d = `M ${a.x} ${a.y} H ${mx} V ${b.y} H ${b.x}`;
     endDir = { x: Math.sign(b.x - mx) || 1, y: 0 };
     startDir = { x: Math.sign(a.x - mx) || -1, y: 0 };
+  } else if (item.mindLine) {
+    // Lines of mind maps stay in the gap between two levels, however far
+    // apart the topics are: the tangents reach to the middle of the gap only.
+    const down = endAnchor(item.from)?.side === "bottom";
+    const mx = (a.x + b.x) / 2,
+      my = (a.y + b.y) / 2;
+    d = down ? `M ${a.x} ${a.y} C ${a.x} ${my} ${b.x} ${my} ${b.x} ${b.y}` : `M ${a.x} ${a.y} C ${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`;
+    endDir = down ? { x: 0, y: 1 } : { x: Math.sign(b.x - a.x) || 1, y: 0 };
+    startDir = { x: -endDir.x || 0, y: -endDir.y || 0 };
   } else if (item.route === "curved" && (fixedSide(item.from, items) || fixedSide(item.to, items))) {
     // A fixed end leaves its side at a right angle (#942); a floating one
     // keeps the horizontal tangent of before.

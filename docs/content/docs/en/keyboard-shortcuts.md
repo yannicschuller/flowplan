@@ -198,6 +198,7 @@ In a browser, ++⌘ W++, ++⌃ Tab++ and ++⌘ 1++ … ++⌘ 9++ belong to the b
 | <kbd>⌘</kbd> <kbd>F</kbd> | Search the board |
 | <kbd>⌘</kbd> <kbd>D</kbd> | Duplicate |
 | <kbd>Del</kbd> | Delete |
+| <kbd>Tab</kbd> / <kbd>Enter</kbd> | In a mind map: subtopic / topic below; every key under [Mind maps with the keyboard](/whiteboard-diagrams#mind-maps-with-levels) {since=0.15.1} |
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Undo / redo |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move the selected device in its rack by one unit (with <kbd>⇧</kbd> by five) |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Change the selected device's height by one unit |
