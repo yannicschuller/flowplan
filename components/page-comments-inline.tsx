@@ -9,7 +9,8 @@
 // Only the page's own open comments show (#1332, commentsAboveText): a text
 // comment stays beside its passage in the margin. All threads, the filters
 // and resolved discussions come on request, from the toggle in the
-// section's head (the panel's list, components/comment-hub.tsx). Writing is
+// section's head or the page's speech bubble (the panel's list,
+// components/comment-hub.tsx). Writing is
 // the compact composer: one line beside the avatar, Enter sends. Without
 // open comments the section shows nothing; "Kommentar hinzufügen" in the
 // page's header (components/page-chrome.tsx, `compose`) opens the composer
@@ -78,6 +79,10 @@ export function PageCommentsInline({
   const seen = useRef(revealed ? -1 : reveal);
   useEffect(() => {
     if (reveal === seen.current) return;
+    // The speech bubble (also the menu, the palette, the shortcut) opens
+    // the overview of every discussion (#1332); a comment's notification
+    // only the page's comments.
+    if (seen.current !== -1) setAll(true);
     seen.current = reveal;
     setExpanded(true);
     // After the list has rendered.

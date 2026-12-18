@@ -6,9 +6,10 @@ import { join } from "node:path";
 // Text comments in the margin (#387): on wide screens open text comments
 // stand as cards beside their passage; a click on the highlight or the card
 // opens the thread in place; a new comment's form opens there too; resolved
-// threads leave the margin; the table of contents gives way. Narrow
-// screens and the setting "below the document" keep the panel, where a
-// click on a highlight brings the thread into view.
+// threads leave the margin; the table of contents gives way; no
+// "Textkommentare (n)" below the document then (#1332). Narrow screens and
+// the setting "below the document" keep the panel, where a click on a
+// highlight brings the thread into view.
 const LOAD = 30_000;
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = "/tmp/claude-0/-home-user/f16eb679-8174-54bb-ad77-fd87de0398b3/scratchpad";
@@ -169,12 +170,19 @@ test.describe("text comments in the margin (#387)", () => {
     await expect(page.locator(".comment-margin-card")).toHaveCount(2);
     await expect(card(page, "First note")).toHaveCount(0);
     await expect(mark(page, "Bravo")).toHaveCount(0);
-    // The panel below the document stays the overview, with its filter.
-    await page.getByRole("button", { name: /^Textkommentare \(/ }).click();
-    await page.locator(".inline-comment-panel select").selectOption("resolved");
-    await expect(page.locator(".inline-thread-link")).toHaveCount(1);
-    await page.locator(".inline-comment-panel select").selectOption("open");
-    await expect(page.locator(".inline-thread-link")).toHaveCount(2);
+    // With the margin no "Textkommentare (n)" below the document (#1332):
+    // the page's comments (the speech bubble) are the overview, with the
+    // resolved thread under their filter.
+    await expect(page.getByRole("button", { name: /^Textkommentare \(/ })).toHaveCount(0);
+    await expect(page.locator(".inline-comment-panel")).toHaveCount(0);
+    await page.locator(".comments-button").click();
+    const hub = page.locator(".comments-panel");
+    await hub.getByLabel("Status der Kommentare").selectOption("resolved");
+    await expect(hub.locator(".comment-text")).toHaveCount(1, { timeout: LOAD });
+    await expect(hub.locator(".comment-text")).toContainText("First note on Bravo");
+    await hub.getByLabel("Status der Kommentare").selectOption("open");
+    await expect(hub.locator(".comment-text")).toHaveCount(2);
+    await hub.getByRole("button", { name: "Kommentare schließen", exact: true }).click();
     expect(f.errors).toEqual([]);
   });
 

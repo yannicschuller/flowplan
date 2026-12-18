@@ -10,7 +10,9 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 //   Only the page's own comments (#1332): a text comment stays beside its
 //   passage; all threads and filters on request; the compact composer
 //   (one line, Enter sends, Shift+Enter a new line, formatting on request);
-//   on a page without comments "Kommentar hinzufügen" in the header.
+//   on a page without comments "Kommentar hinzufügen" in the header. With
+//   the margin no "Textkommentare (n)" below the document; the speech
+//   bubble opens every discussion with the filters.
 // - "Textkommentare (n)" (#1284) only with open text comments
 //   (tests/browser/inline-comments.spec.ts covers the button itself).
 
@@ -47,6 +49,7 @@ test.afterEach(async ({ page }) => {
   for (const data of [
     { action: "profile.subpageList", subpageList: "unlinked" },
     { action: "profile.pageComments", pageComments: "side" },
+    { action: "profile.commentMargin", commentMargin: true },
   ])
     await page.request.post("/api/command", { headers: { origin }, data });
 });
@@ -189,6 +192,7 @@ test("above the text: the header's „Kommentar hinzufügen“, a text comment s
   const doc = await create(`Leer ${tag}`);
   await write(doc, "<p>Die Lieferung kommt am Dienstag.</p><p>Danach geht es los.</p>");
   await command({ action: "profile.pageComments", pageComments: "above" });
+  await command({ action: "profile.commentMargin", commentMargin: true });
   await open(page, doc);
 
   // No comments: nothing above the text, the action is in the header – on
@@ -245,6 +249,23 @@ test("above the text: the header's „Kommentar hinzufügen“, a text comment s
   await expect(section.locator(".comment").filter({ hasText: "Wer holt die Lieferung ab?" })).toHaveCount(1);
   await expect(section).not.toContainText("Welcher Dienstag genau?");
   await expect(section.getByRole("group", { name: /^Textkommentar zu/ })).toHaveCount(0);
+  // Only in the margin (wide windows): not again below the document, no
+  // "Textkommentare (1)" there. Phones have no margin: the button stays.
+  const below = page.getByRole("button", { name: /^Textkommentare \(/ });
+  if (info.project.name === "mobile") await expect(below).toHaveText(/Textkommentare \(1\)/, { timeout: 15_000 });
+  else {
+    await expect(page.locator(".comment-margin-card").filter({ hasText: "Welcher Dienstag genau?" })).toHaveCount(1, { timeout: 15_000 });
+    await expect(below).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Textkommentare", exact: true })).toHaveCount(0);
+    // The margin setting off: the panel below the document again.
+    await command({ action: "profile.commentMargin", commentMargin: false });
+    await open(page, doc);
+    await expect(below).toHaveText(/Textkommentare \(1\)/, { timeout: 15_000 });
+    await expect(page.locator(".comment-margin-card")).toHaveCount(0);
+    await command({ action: "profile.commentMargin", commentMargin: true });
+    await open(page, doc);
+    await expect(page.locator(".comment-margin-card")).toHaveCount(1, { timeout: 15_000 });
+  }
 
   // All threads, the filters and resolved ones on request; a thread's reply
   // field only after "Antworten".
@@ -263,5 +284,10 @@ test("above the text: the header's „Kommentar hinzufügen“, a text comment s
   await page.screenshot({ path: `test-results/page-layout-options/all-${info.project.name}.png` });
   await section.getByRole("button", { name: "Alle Kommentare und Filter", exact: true }).click();
   await expect(section.getByRole("group", { name: "Art der Kommentare" })).toHaveCount(0);
+  // The speech bubble in the header opens the same overview (#1332).
+  await page.locator(".comments-button").click();
+  await expect(section.getByRole("group", { name: "Art der Kommentare" })).toBeVisible();
+  await expect(section.getByRole("group", { name: "Textkommentar zu „Dienstag“" })).toBeVisible({ timeout: 15_000 });
+  await expect(section.getByRole("button", { name: "Alle Kommentare und Filter", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });

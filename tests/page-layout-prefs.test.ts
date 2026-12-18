@@ -142,6 +142,16 @@ test("Text comments (n) shows only while there is something to open", () => {
   assert.equal(textCommentsButtonShown({ open: false, threads: [done], overview: false }), true);
   // While its panel is open (a link to a thread, "New" without a selection).
   assert.equal(textCommentsButtonShown({ open: true, threads: [], overview: true }), true);
+  // Text comments in the margin (#1332): on a page no button and no panel
+  // below the document, even with open threads – they stand in the margin,
+  // every thread is in the page's comments. Opened from there, it shows.
+  assert.equal(textCommentsButtonShown({ open: false, threads: [open, done], overview: true, margin: true }), false);
+  assert.equal(textCommentsButtonShown({ open: false, threads: [done], overview: true, margin: true }), false);
+  assert.equal(textCommentsButtonShown({ open: true, threads: [open], overview: true, margin: true }), true);
+  // Without the margin (the setting off, no room, phones) as before.
+  assert.equal(textCommentsButtonShown({ open: false, threads: [open], overview: true, margin: false }), true);
+  // A record has no overview: the panel stays its way to every thread.
+  assert.equal(textCommentsButtonShown({ open: false, threads: [open], overview: false, margin: true }), true);
 });
 
 async function account(name: string) {
