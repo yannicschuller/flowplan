@@ -10708,6 +10708,99 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .configurable-table .row-selected td {
   background: var(--blue-light);
 }
+/* "Tabellenstil: Minimal" (view.tableStyle, #1347): no frame, no lines
+   between the columns, no shaded header or group rows – only a light line
+   below the header and between the rows. Classic (unset) keeps the rules
+   above. The header stays opaque: stuck (#287) it lies over the rows. */
+.configurable-table.table-minimal {
+  --table-row-line: color-mix(in srgb, var(--border) 70%, transparent);
+}
+.configurable-table.table-minimal thead th {
+  border-top: 0;
+  background: var(--bg);
+}
+.configurable-table.table-minimal tbody td {
+  border-right: 0;
+  border-bottom-color: var(--table-row-line);
+}
+.configurable-table.table-minimal tbody td:is(.sticky-col-lead, .sticky-col-more):not(.sticky-col-end) {
+  box-shadow: none;
+}
+.configurable-table.table-minimal .database-group-row > th {
+  border-top: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+/* A little air above every group but the first instead of a line. */
+.configurable-table.table-minimal tbody + tbody > .database-group-row > th > .database-group-header {
+  padding-top: 12px;
+}
+.configurable-table.table-minimal thead[data-stuck] th {
+  box-shadow:
+    inset 0 -1px 0 var(--border),
+    0 6px 8px -6px #00000030;
+}
+/* The style's cards in "Ansicht konfigurieren": a sketch of each (a header,
+   a group, two rows), CSS only. */
+.sd-choice-preview {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+}
+.table-style-sketch {
+  display: grid;
+  grid-template-rows: 10px 10px 9px 9px;
+  box-sizing: border-box;
+  width: 68px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.table-style-sketch > span {
+  position: relative;
+  border-bottom: 1px solid var(--border);
+}
+.table-style-sketch > span:last-child {
+  border-bottom: 0;
+}
+/* The text of each line; the group's name darker. */
+.table-style-sketch > span::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 36%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--muted);
+}
+.table-style-sketch > .tss-group::before {
+  width: 30%;
+  height: 3px;
+  background: var(--text);
+}
+.table-style-sketch.classic {
+  border: 1px solid var(--border);
+}
+.table-style-sketch.classic > :is(.tss-head, .tss-group) {
+  background: var(--surface);
+}
+.table-style-sketch.classic > :is(.tss-head, .tss-row)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 55%;
+  width: 1px;
+  background: var(--border);
+}
+.table-style-sketch.minimal > :is(.tss-group, .tss-row) {
+  border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
+.table-style-sketch.minimal > .tss-group {
+  border-bottom: 0;
+}
 .column-resizer {
   position: absolute;
   top: 0;
@@ -36620,6 +36713,23 @@ td.ai-filled {
 .toolbar-chip-icon {
   width: 28px;
   padding: 0;
+}
+/* "Alle Gruppen ein-/ausklappen" of a grouped table on the tab row
+   (#1347): shown while the pointer is over the database or a button has
+   the keyboard's focus; always on touch screens. */
+.group-fold-tools {
+  display: inline-flex;
+  gap: 2px;
+}
+@media (hover: hover) {
+  .group-fold-tools {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .database:hover .group-fold-tools,
+  .group-fold-tools:focus-within {
+    opacity: 1;
+  }
 }
 /* The view tabs with the search at the row's end (#1347); where the view
    may not be changed (reading mode, read-only rights) filter and sort sit

@@ -853,6 +853,7 @@ export type View = {
   sidePanel?: "beside" | "over";
   wrapCells?: boolean;
   zebra?: boolean;
+  tableStyle?: "classic" | "minimal";
   frozenFields?: string[];
   pageSize?: 20 | 50 | 100 | 200;
   contentMark?: boolean;
@@ -4751,6 +4752,7 @@ export type CommandDatabaseUpdate = {
     sidePanel?: "beside" | "over";
     wrapCells?: boolean;
     zebra?: boolean;
+    tableStyle?: "classic" | "minimal";
     frozenFields?: string[];
     pageSize?: 20 | 50 | 100 | 200;
     contentMark?: boolean;

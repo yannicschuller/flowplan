@@ -267,6 +267,8 @@ import {
   Rows,
   ArrowsIn,
   ArrowsOut,
+  ArrowsInLineVertical,
+  ArrowsOutLineVertical,
   LockSimple,
   LockSimpleOpen,
   UsersThree,
@@ -296,7 +298,7 @@ import { RecordSubPages } from "./record-sub-pages";
 import { isFormattedText } from "@/lib/inline-markdown";
 import { studyViewSchema } from "@/lib/study-schema";
 import { InlineText } from "./inline-text";
-import { SettingsBlock, SettingsDialog, SettingsGroup, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "./settings-dialog";
+import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsGroup, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "./settings-dialog";
 import { Modal, viewIcons, download, Avatar, api, ApiError, PageIcon, reportError, requireConnection } from "./ui";
 import { CoverPicker } from "./cover-picker";
 import { CoverCreditLine } from "./cover-credit";
@@ -599,6 +601,19 @@ const computedTypes = [
 function CompactHead({ title, children }: { title?: ReactNode; children: ReactNode }) {
   if (!title) return <>{children}</>;
   return <div className="database-compact-head">{title}{children}</div>;
+}
+
+// A small sketch of a table style for its card in "Tabellenstil" (#1347):
+// a header, a group and two rows, drawn by CSS only (app/globals.css).
+function TableStyleSketch({ style }: { style: "classic" | "minimal" }) {
+  return (
+    <span className={`table-style-sketch ${style}`}>
+      <span className="tss-head" />
+      <span className="tss-group" />
+      <span className="tss-row" />
+      <span className="tss-row" />
+    </span>
+  );
 }
 // Every view sets the record it sits in for its filter controls (#649); a
 // view nested in another starts without one.
@@ -5693,6 +5708,33 @@ function DatabaseViewBody({
           )}
         </ScrollFade>
         <div className="database-tab-tools">
+          {/* A grouped table folds all its groups from here (#1347): small
+              icons, shown on hover or keyboard focus (always on touch
+              screens). Lists keep their buttons above the groups. */}
+          {grouped && view.type === "table" && (
+            <span className="group-fold-tools">
+              <button
+                type="button"
+                className="icon-button quiet-tool"
+                disabled={schemaBusy}
+                aria-label={t("Alle Gruppen einklappen", "Collapse all groups")}
+                title={t("Alle Gruppen einklappen", "Collapse all groups")}
+                onClick={() => void setGroupsCollapsed(groups.map((g) => g.key), true)}
+              >
+                <ArrowsInLineVertical size={16} />
+              </button>
+              <button
+                type="button"
+                className="icon-button quiet-tool"
+                disabled={schemaBusy}
+                aria-label={t("Alle Gruppen ausklappen", "Expand all groups")}
+                title={t("Alle Gruppen ausklappen", "Expand all groups")}
+                onClick={() => void setGroupsCollapsed(groups.map((g) => g.key), false)}
+              >
+                <ArrowsOutLineVertical size={16} />
+              </button>
+            </span>
+          )}
           {quiet && (
             <>
               <button
@@ -5874,7 +5916,9 @@ function DatabaseViewBody({
         }}
         onError={onError}
       />
-      {grouped && !compact && !phoneCards && (
+      {/* A table's are on the tab row (#1347); on phones, which show no tab
+          row, still here. */}
+      {grouped && !compact && !phoneCards && (view.type !== "table" || phoneTableView) && (
         <div className="group-view-toolbar">
           {/* A table says the counts once, in its footer (#1347). */}
           {view.type !== "table" && (
@@ -5939,7 +5983,7 @@ function DatabaseViewBody({
             ref={tableRef}
             role="grid"
             aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
-            className={`data-table configurable-table${editable ? " with-selection" : ""}${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}`}
+            className={`data-table configurable-table${editable ? " with-selection" : ""}${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}${view.tableStyle === "minimal" ? " table-minimal" : ""}`}
             style={{
               // The selection column is wider on touch screens
               // (--selection-column, app/mobile-ux.css); the pinned first
@@ -7334,6 +7378,33 @@ function DatabaseViewBody({
                         checked={view.tintColumns !== false}
                         onChange={(checked) => updateView({ tintColumns: checked ? undefined : false })}
                       />
+                    )}
+                    {view.type === "table" && (
+                      // "Tabellenstil" (#1347): classic unless minimal is chosen.
+                      <SettingsRow wide label={t("Tabellenstil", "Table style")}>
+                        <ChoiceCards<"classic" | "minimal">
+                          compact
+                          name={`table-style-${view.id}`}
+                          label={t("Tabellenstil", "Table style")}
+                          value={view.tableStyle === "minimal" ? "minimal" : "classic"}
+                          disabled={!viewEditable}
+                          onPick={(style) => updateView({ tableStyle: style === "minimal" ? "minimal" : undefined })}
+                          options={[
+                            {
+                              value: "classic",
+                              title: t("Klassisch", "Classic"),
+                              hint: t("Mit Rahmen, Spaltenlinien und hinterlegten Kopfzeilen", "With a frame, column lines and shaded header rows"),
+                              preview: <TableStyleSketch style="classic" />,
+                            },
+                            {
+                              value: "minimal",
+                              title: t("Minimal", "Minimal"),
+                              hint: t("Nur feine Linien zwischen den Zeilen", "Only light lines between the rows"),
+                              preview: <TableStyleSketch style="minimal" />,
+                            },
+                          ]}
+                        />
+                      </SettingsRow>
                     )}
                     {view.type === "table" && (
                       <SettingsToggle

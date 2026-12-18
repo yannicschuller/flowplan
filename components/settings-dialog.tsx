@@ -29,6 +29,7 @@
 //   <SettingsBlock>  free content inside a group, padded like a row.
 //   <ChoiceCards name label value options onPick disabled?>  a single
 //     choice as bordered cards (title + one line); the chosen one tinted.
+//     An option's `preview`: a small sketch beside its text (decorative).
 //     `onPick` may return a promise (saved at once): the card shows the
 //     choice until it settles.
 //   <Segmented …>  the same for two or three short options.
@@ -308,7 +309,7 @@ export function ChoiceCards<V extends string>({
   // The radio group's name; or `labelledBy`.
   label: string;
   value: V;
-  options: { value: V; title: ReactNode; hint?: ReactNode; disabled?: boolean }[];
+  options: { value: V; title: ReactNode; hint?: ReactNode; disabled?: boolean; preview?: ReactNode }[];
   onPick: (value: V) => unknown;
   disabled?: boolean;
   // Two columns on wide screens (short hints).
@@ -325,6 +326,11 @@ export function ChoiceCards<V extends string>({
             <strong>{o.title}</strong>
             {o.hint && <small>{o.hint}</small>}
           </span>
+          {o.preview && (
+            <span className="sd-choice-preview" aria-hidden="true">
+              {o.preview}
+            </span>
+          )}
         </label>
       ))}
     </div>
