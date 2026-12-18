@@ -99,7 +99,8 @@ export function ChipPopover({
       if (wrap.current?.contains(target)) return;
       // A dialog opened from the panel (a calendar's "Subscribe") is no
       // click away from it.
-      if (target instanceof Element && target.closest(".modal")) return;
+      const modal = target instanceof Element ? target.closest(".modal") : null;
+      if (modal && !modal.contains(wrap.current)) return;
       setOwnOpen(false);
       onOpenChange?.(false);
     };

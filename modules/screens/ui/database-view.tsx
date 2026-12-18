@@ -4329,10 +4329,12 @@ function DatabaseViewBody({
                   <CaretRight aria-hidden />
                   <span>{t("Nach rechts verschieben", "Move to the right")}</span>
                 </Dropdown.Item>
-                <Dropdown.Item className="dropdown-item" disabled={schemaBusy} onSelect={() => hideGroup(group.key, true).catch(reportError)}>
-                  <EyeSlash aria-hidden />
-                  <span>{t("Gruppe ausblenden", "Hide group")}</span>
-                </Dropdown.Item>
+                {!compact && (
+                  <Dropdown.Item className="dropdown-item" disabled={schemaBusy} onSelect={() => hideGroup(group.key, true).catch(reportError)}>
+                    <EyeSlash aria-hidden />
+                    <span>{t("Gruppe ausblenden", "Hide group")}</span>
+                  </Dropdown.Item>
+                )}
               </>
             )}
           </Dropdown.Content>
@@ -5458,7 +5460,7 @@ function DatabaseViewBody({
           viewEditable
             ? {
                 sort: () => updateView({ sorts: [] }).catch(reportError),
-                group: () => updateView({ groupBy: undefined, subGroupBy: undefined, groupLevels: undefined, groupSettings: { ...groupSettings, collapsed: [], order: [] } }).catch(reportError),
+                group: () => updateView({ groupBy: undefined, subGroupBy: undefined, groupLevels: undefined, groupSettings: { ...groupSettings, collapsed: [], order: [], hidden: [] } }).catch(reportError),
               }
             : undefined
         }
@@ -7053,7 +7055,7 @@ function DatabaseViewBody({
                               groupBy: e.target.value || undefined,
                               subGroupBy: undefined,
                               groupLevels: undefined,
-                              groupSettings: { ...baseGroups, collapsed: [], order: [] },
+                              groupSettings: { ...baseGroups, collapsed: [], order: [], hidden: [] },
                             })
                           }
                         >
