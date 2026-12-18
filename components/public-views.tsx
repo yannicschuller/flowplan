@@ -263,7 +263,7 @@ export async function PublicChecklist({
   const item = (row: Row, ticked: boolean) => (
     <li key={row.id} className={`checklist-item${ticked ? " checklist-item-done" : ""}`}>
       <span className="checklist-check">
-        <input type="checkbox" checked={ticked} disabled readOnly aria-label={ticked ? t("Erledigt", "Completed") : t("Offen", "Open")} />
+        <input type="checkbox" checked={ticked} disabled readOnly aria-label={ticked ? t("Erledigt", "Completed") : t("Offen", "Open||task status")} />
       </span>
       <a className="checklist-title" href={recordLink(row)}>
         <span className="checklist-title-text">{title(row, fields, untitled)}</span>

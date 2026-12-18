@@ -491,7 +491,7 @@ function CustomValues({ trigger, form, setForm, json, setJson, jsonId, t }: { tr
           <Select id={`${id}-auth`} value={form.authenticated || "pass"} onChange={(e) => setForm({ ...form, authenticated: e.target.value })}>
             <option value="pass">{t("Bestanden", "Passed")}</option>
             <option value="unknown">{t("Unbekannt", "Unknown")}</option>
-            <option value="fail">{t("Durchgefallen", "Failed")}</option>
+            <option value="fail">{t("Durchgefallen", "Failed||check")}</option>
           </Select>
         </div>
       </>

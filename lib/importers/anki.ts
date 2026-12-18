@@ -410,7 +410,7 @@ export function planAnki(pkg: AnkiPackage, options: AnkiOptions, title: string, 
     const subdecks = [...group.subdecks].sort().slice(0, 1000);
     const fields: Field[] = [
       { id: "title", name: ct("Vorderseite", "Front"), type: "text" },
-      ...(!richBack ? [{ id: "back", name: ct("Rückseite", "Back"), type: "text" } as Field] : []),
+      ...(!richBack ? [{ id: "back", name: ct("Rückseite", "Back||card"), type: "text" } as Field] : []),
       ...(hints ? [{ id: "hint", name: ct("Hinweis", "Hint"), type: "text" } as Field] : []),
       ...(extras ? [{ id: "extra", name: ct("Zusatz", "Extra"), type: "text" } as Field] : []),
       { id: "tags", name: "Tags", type: "multiselect", options: tagOptions },

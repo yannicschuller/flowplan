@@ -873,7 +873,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
           <NumberField label={t("Belastbar bis", "Capacity")} suffix="W" value={device.maxPowerW} onChange={(maxPowerW) => setDevice({ maxPowerW: maxPowerW || undefined })} />
           {load && (
             <p className={`wb-rack-load${load.over ? " over" : ""}`}>
-              {t("Last", "Load")}: {formatPower(load.loadW)}
+              {t("Last", "Load||power")}: {formatPower(load.loadW)}
               {load.maxPowerW ? ` / ${formatPower(load.maxPowerW)} (${Math.round((load.loadW / load.maxPowerW) * 100)} %)` : ""}
             </p>
           )}
@@ -903,7 +903,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
             <label className="wb-rack-field">
               <span>{t("Seite", "Side")}</span>
               <Select value={adding.face} onChange={(e) => setAdding({ ...adding, face: e.target.value as "front" | "rear" })}>
-                <option value="front">{t("Vorne", "Front")}</option>
+                <option value="front">{t("Vorne", "Front||rack")}</option>
                 <option value="rear">{t("Hinten", "Rear")}</option>
               </Select>
             </label>
@@ -997,7 +997,7 @@ function PortList({ board, item, device, setDevice, focus, t }: { board: BoardAp
                   ))}
                 </Select>
                 <Select aria-label={t("Seite", "Side")} value={port.face} onChange={(e) => setPort(port.id, { face: e.target.value as "front" | "rear" })}>
-                  <option value="front">{t("Vorne", "Front")}</option>
+                  <option value="front">{t("Vorne", "Front||rack")}</option>
                   <option value="rear">{t("Hinten", "Rear")}</option>
                 </Select>
                 {board.editable && (
@@ -1179,7 +1179,7 @@ function CableForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem; 
         <Select value={cable.type} onChange={(e) => setCable({ type: e.target.value as CableData["type"] })}>
           {cableTypes.map((c) => (
             <option key={c} value={c}>
-              {c === "power" ? t("Strom", "Power") : c === "other" ? t("Sonstiges", "Other") : cableTypeNames[c]}
+              {c === "power" ? t("Strom", "Power||supply") : c === "other" ? t("Sonstiges", "Other") : cableTypeNames[c]}
             </option>
           ))}
         </Select>
@@ -1214,7 +1214,7 @@ export function RackStyleControls({ board, selected }: { board: BoardApi; select
           <Select aria-label={t("Kabeltyp", "Cable type")} title={t("Kabeltyp", "Cable type")} value={cables[0].cable?.type || "other"} onChange={(e) => setAll(cables, (c) => ({ cable: { ...(c.cable || {}), type: e.target.value as CableData["type"] } }))}>
             {cableTypes.map((c) => (
               <option key={c} value={c}>
-                {c === "power" ? t("Strom", "Power") : c === "other" ? t("Sonstiges", "Other") : cableTypeNames[c]}
+                {c === "power" ? t("Strom", "Power||supply") : c === "other" ? t("Sonstiges", "Other") : cableTypeNames[c]}
               </option>
             ))}
           </Select>
@@ -1230,7 +1230,7 @@ export function RackStyleControls({ board, selected }: { board: BoardApi; select
           title={face === "front" ? t("Rückseite zeigen", "Show the rear") : t("Vorderseite zeigen", "Show the front")}
           onClick={() => setAll(racks, (r) => ({ rack: { ...rackOf(r)!, face: face === "front" ? "rear" : "front" } }))}
         >
-          <ArrowsDownUp size={16} style={{ transform: "rotate(90deg)" }} /> {face === "front" ? t("Vorne", "Front") : t("Hinten", "Rear")}
+          <ArrowsDownUp size={16} style={{ transform: "rotate(90deg)" }} /> {face === "front" ? t("Vorne", "Front||rack") : t("Hinten", "Rear")}
         </button>
       )}
       {rackish && board.dock && (
@@ -1303,7 +1303,7 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
           <option value="">{t("Alle Kategorien", "All categories")}</option>
           <option value="network">{t("Netzwerk", "Network")}</option>
           <option value="fibre">{t("Glasfaser", "Fibre")}</option>
-          <option value="power">{t("Strom", "Power")}</option>
+          <option value="power">{t("Strom", "Power||supply")}</option>
         </Select>
         {tab === "ports" && (
           <Select aria-label={t("Belegung", "Assignment")} value={state} onChange={(e) => setState(e.target.value as "" | "connected" | "free")}>
@@ -1362,8 +1362,8 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
               <tr>
                 <th>{t("Beschriftung", "Label")}</th>
                 <th>{t("Typ", "Type")}</th>
-                <th>{t("Von", "From")}</th>
-                <th>{t("Nach", "To")}</th>
+                <th>{t("Von", "From||source")}</th>
+                <th>{t("Nach", "To||target")}</th>
                 <th>{t("Länge", "Length")}</th>
                 <th>VLAN</th>
               </tr>
@@ -1374,7 +1374,7 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
                   <td>
                     <span className="wb-rack-cable-chip" style={{ background: c.color }} aria-hidden="true" /> {c.label || <span className="muted">–</span>}
                   </td>
-                  <td>{c.type === "power" ? t("Strom", "Power") : c.type === "other" ? t("Sonstiges", "Other") : cableTypeNames[c.type]}</td>
+                  <td>{c.type === "power" ? t("Strom", "Power||supply") : c.type === "other" ? t("Sonstiges", "Other") : cableTypeNames[c.type]}</td>
                   <td>{c.from}</td>
                   <td>{c.to}</td>
                   <td>{c.length !== null ? `${c.length} m` : ""}</td>

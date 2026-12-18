@@ -213,10 +213,10 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
     case "content_report":
       return t("Zur Meldung", "View report");
     case "approval":
-      return t("Prüfen", "Review");
+      return t("Prüfen", "Review||action");
     case "assignment":
     case "task_due":
-      return t("Zur Aufgabe", "Open task");
+      return t("Zur Aufgabe", "Open task||action");
     case "date_reminder":
     case "sla_risk":
     case "sla_missed":

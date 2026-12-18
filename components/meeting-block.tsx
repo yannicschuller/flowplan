@@ -454,7 +454,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     if (!recorder) return;
     // Ending means: transcribe, summarise, done – asked once (not when the
     // longest recording is reached, #817).
-    if (!atLimit && !(await confirmDanger(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End")))) return;
+    if (!atLimit && !(await confirmDanger(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End||meeting")))) return;
     try {
       await recorder.stop(spoken);
     } catch (error) {

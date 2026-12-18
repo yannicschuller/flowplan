@@ -6825,7 +6825,7 @@ export default function WorkspaceApp({
                           {/* The space's archive for everyone, its upkeep for who manages it (#806). */}
                           <Dropdown.Item className="dropdown-item" onSelect={() => setContentManager({ spaceId: space.id, filter: "archived", archiveOnly: true })}>
                             <Archive />
-                            {t("Archiv", "Archive")}
+                            {t("Archiv", "Archive||pages")}
                           </Dropdown.Item>
                           {(boot.workspace.role === "owner" || (canCreate && space.owner_id === boot.user.id)) && (
                             <Dropdown.Item className="dropdown-item" onSelect={() => setContentManager({ spaceId: space.id })}>
@@ -7766,7 +7766,7 @@ export default function WorkspaceApp({
                         </PageMenu.Item>
                       )}
                     </PageMenu.Section>
-                    <PageMenu.Section label={t("Verwaltung", "Manage")}>
+                    <PageMenu.Section label={t("Verwaltung", "Manage||section")}>
                       <PageMenu.Item className="dropdown-item" onSelect={() => openPageReview(data.page.id)}>
                         <UserCheck />
                         {t("Besitzer und Prüfung …", "Owner and review …")}

@@ -104,7 +104,7 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
 
   // ---- Projects: every view, relation, rollup, formula --------------------
   const projects = await createPage(workspace, space, user, ct("Projekte", "Projects"), "database");
-  const [idea, doing, review, done] = [ct("Idee", "Idea"), ct("In Arbeit", "In progress"), "Review", ct("Erledigt", "Done")];
+  const [idea, doing, review, done] = [ct("Idee", "Idea"), ct("In Arbeit", "In progress"), "Review", ct("Erledigt", "Done||state")];
   const [high, medium, low] = [ct("Hoch", "High"), ct("Mittel", "Medium"), ct("Niedrig", "Low")];
   const tech = ct("Technik", "Engineering");
   const fields: Field[] = [

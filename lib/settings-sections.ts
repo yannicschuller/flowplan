@@ -1014,7 +1014,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Sicherheitsereignisse", en: "Security events" }, keywords: { de: "export csv json", en: "export csv json" }, anchor: "events" },
       { title: { de: "Angemeldete Personen", en: "Signed-in people" }, keywords: { de: "sitzungen beenden", en: "end sessions" }, anchor: "sessions" },
       { title: { de: "Offene Zugänge", en: "Open ways in" }, keywords: { de: "api-tokens freigabelinks öffentliche seiten", en: "api tokens share links public pages" }, anchor: "access" },
-      { title: { de: "Sperren", en: "Blocks" }, keywords: { de: "ip netz sperren", en: "ip network block" }, anchor: "blocks" },
+      { title: { de: "Sperren", en: "Blocks||ip" }, keywords: { de: "ip netz sperren", en: "ip network block" }, anchor: "blocks" },
       { title: { de: "Erkennung & Anbindung", en: "Detection & connection" }, keywords: { de: "regeln opentelemetry prometheus log", en: "rules opentelemetry prometheus log" }, anchor: "setup" },
     ],
   },

@@ -172,7 +172,7 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
                   )}
                   {!open && (data.available || s) && (
                     <button className="button compact" disabled={busy} onClick={() => startEdit(w)}>
-                      {s ? t("Bearbeiten", "Edit") : t("Einrichten", "Set up")}
+                      {s ? t("Bearbeiten", "Edit") : t("Einrichten", "Set up||action")}
                     </button>
                   )}
                 </span>

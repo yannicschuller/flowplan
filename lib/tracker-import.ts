@@ -167,7 +167,7 @@ export function parseTrello(json: string): Draft {
     labels: { id: fieldId(), name: "Labels", type: "multiselect", options: unique(cards.flatMap((c: any) => (c.labels || []).map(labelName))) } as Field,
     assignee: { id: fieldId(), name: ct("Mitglieder", "Members"), type: "text" } as Field,
     due: { id: fieldId(), name: ct("Fällig", "Due"), type: "date" } as Field,
-    done: { id: fieldId(), name: ct("Erledigt", "Done"), type: "checkbox" } as Field,
+    done: { id: fieldId(), name: ct("Erledigt", "Done||state"), type: "checkbox" } as Field,
     checklist: { id: fieldId(), name: ct("Checkliste", "Checklist"), type: "checklist" } as Field,
   };
   const comments = new Map<string, Record_["comments"]>();
