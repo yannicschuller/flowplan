@@ -6,7 +6,8 @@
 // scrolling page by channel – in the app, push, e-mail, connected chat apps –
 // with the kinds as an expandable block "Nach Art anpassen" after them.
 // Every switch saves at once; the state shows next to it.
-import { useState } from "react";
+import { useRef } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useSettingsResource } from "../panel-resource";
 import type { MessengerOverview } from "@/modules/notifications/messenger-services";
 import { NotificationSettings } from "@/modules/notifications/ui/notification-settings";
@@ -41,11 +42,18 @@ export default function NotificationsSection() {
   const messengers = !boot.user.demo && !query.isError ? query.data : undefined;
   const chatApps = !!messengers && messengers.services.length > 0;
   const dialog = useSettingsDialog();
-  // An address of a kind's row (#1040: the inbox's "Turn off …") opens the block.
-  const [opened] = useState(() => {
-    const anchor = globalThis.location === undefined ? null : parseSettingsHash(location.hash)?.anchor;
-    return anchor === "kinds" || !!anchor?.startsWith("kind-");
-  });
+  // An address of a kind's row (#1040: the inbox's "Turn off …") opens the
+  // block, on opening and when it changes while the page is open (a search result).
+  const block = useRef<HTMLDetailsElement>(null);
+  useSubscription(() => {
+    const open = () => {
+      const anchor = parseSettingsHash(location.hash)?.anchor;
+      if (block.current && (anchor === "kinds" || !!anchor?.startsWith("kind-"))) block.current.open = true;
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
   const kinds = boot.notificationPrefs && (
     <NotificationSettings
       prefs={boot.notificationPrefs}
@@ -68,7 +76,7 @@ export default function NotificationsSection() {
         {query.isError && <p role="alert">{query.error.message}</p>}
         {chatApps && <MessengerSettings overview={messengers} onChange={setMessengers} />}
         {kinds && (
-          <details className="settings-disclosure" open={opened || undefined}>
+          <details ref={block} className="settings-disclosure">
             <summary>
               <CaretRight size={14} aria-hidden />
               {t("Nach Art anpassen", "Customize by type")}

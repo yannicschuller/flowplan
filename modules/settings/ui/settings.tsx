@@ -187,7 +187,7 @@ function SettingsScreen(props: UserSettingsProps) {
   if (dialog)
     return (
       <div ref={root} className={`settings-dialog-body sv flex h-full min-h-0 w-full${found?.area === "admin" ? " admin-page" : ""}`} data-area={found?.area ?? "settings"} data-home={onHome ? "true" : "false"}>
-        <SettingsDialogNav sections={listed} searchable={searchable} current={found} home={overview ? "overview" : atInstance ? "admin" : null} tx={tx} user={{ id: boot.user.id, name: boot.user.name }} />
+        <SettingsDialogNav sections={listed} searchable={searchable} current={found} home={overview ? "overview" : atInstance ? "admin" : null} summaryOf={summaryOf} tx={tx} user={{ id: boot.user.id, name: boot.user.name }} />
         <div ref={pane} className="settings-dialog-pane min-w-0 flex-1 overflow-y-auto">
           <div className={`sv-main mx-auto w-full px-8 pt-10 pb-20 ${found?.area === "admin" || atInstance ? "max-w-[80rem]" : "max-w-[54rem]"}`}>{content}</div>
         </div>

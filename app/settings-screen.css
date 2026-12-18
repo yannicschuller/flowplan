@@ -189,6 +189,8 @@
   position: relative;
 }
 .settings-dialog-pane {
+  /* The dialog sits outside .main: its narrow variants follow its own pane. */
+  container: main / inline-size;
   scrollbar-gutter: stable;
 }
 /* Flat sections instead of cards. */

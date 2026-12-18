@@ -15,6 +15,7 @@ import { openDesktopSettings, useDesktopSettings } from "@/modules/ui/desktop-se
 import { OVERVIEW_HASH, searchSettings, settingsHash, type Text } from "@/modules/settings-kit/settings-sections";
 import { dialogNavGroups, type DialogNavGroupId } from "@/modules/settings/settings-nav-groups";
 import type { SectionDef } from "./registry";
+import type { TileSummary } from "./shell";
 
 const ROW =
   "flex h-7 items-center gap-2 rounded-md px-1.5 text-[0.875rem] font-normal text-foreground no-underline hover-any:bg-hover aria-[current=page]:bg-hover [&>svg:first-child]:size-4 [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-secondary-text";
@@ -27,6 +28,7 @@ export function SettingsDialogNav({
   searchable,
   current,
   home,
+  summaryOf,
   tx,
   user,
 }: {
@@ -37,6 +39,8 @@ export function SettingsDialogNav({
   current: SectionDef | null;
   // The overview that is open, if one is.
   home: DialogHome;
+  // A section's warning, as the folding list shows it: a coloured dot.
+  summaryOf: (s: SectionDef) => TileSummary | undefined;
   tx: (text: Text) => string;
   user: { id: string; name: string };
 }) {
@@ -62,16 +66,26 @@ export function SettingsDialogNav({
     instance: t("Instanz", "Instance"),
   } satisfies Record<DialogNavGroupId, string>;
   const groups = dialogNavGroups(sections);
-  const row = (s: SectionDef) => (
+  const row = (s: SectionDef) => {
+    const summary = summaryOf(s);
+    return (
     <li key={`${s.area}-${s.id}`}>
       <a href={settingsHash({ area: s.area, section: s.id })} data-section={s.id} data-area={s.area} className={ROW} aria-current={current && current.id === s.id && current.area === s.area ? "page" : undefined}>
         {s.area === "settings" && s.id === "account" ? <Avatar name={user.name} userId={user.id} small /> : <s.Icon size={16} aria-hidden />}
         <span className="min-w-0 truncate" title={tx(s.title)}>
           {tx(s.title)}
         </span>
+        {summary?.badge && summary.tone && summary.tone !== "off" && summary.tone !== "info" && (
+          <span
+            className={cn("ml-auto size-2 shrink-0 rounded-[50%] bg-muted-foreground", summary.tone === "warn" && "bg-dot-warn", summary.tone === "error" && "bg-dot-alarm")}
+            role="img"
+            aria-label={summary.badge}
+          />
+        )}
       </a>
     </li>
-  );
+    );
+  };
   return (
     <nav className="sv-side settings-dialog-nav flex h-full w-60 min-w-60 shrink-0 flex-col bg-sidebar" aria-label={t("Bereiche der Einstellungen", "Settings sections")} data-search="true">
       <div className="p-2">
