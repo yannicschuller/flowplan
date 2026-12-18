@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Kommentare über dem Text: nur noch die der Seite, Textkommentare bleiben am Rand. Geschrieben wird in einer kompakten Zeile (Enter sendet, Umschalt+Enter für eine neue Zeile); ohne Kommentare steht „Kommentar hinzufügen“ neben „Cover hinzufügen“. Filter und alle Threads auf Wunsch.",
+  "en": "Comments above the text: only the page's own, text comments stay in the margin. You write in one compact line (Enter sends, Shift+Enter for a new line); without comments, “Add a comment” sits beside “Add cover”. Filters and all threads on request.",
+  "issues": [1332]
+}

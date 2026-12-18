@@ -423,6 +423,7 @@ import { setMotionPrefLocal, useMotionPref } from "@/lib/motion-pref-client";
 import { motionAttribute, motionPrefOf } from "@/lib/motion-pref";
 import { setFullWidthPagesLocal, useFullWidthPages } from "@/lib/page-width-pref-client";
 import { setCommentMarginLocal } from "@/lib/comment-margin-pref-client";
+import { addCommentInHeader, commentsAboveText } from "@/lib/page-layout-prefs";
 import { documentKey, forgetDocumentLinks, publishDocumentLinks, setPageCommentsLocal, setSubpageListLocal, usePageCommentsPlace } from "@/lib/page-layout-prefs-client";
 import { setStrikeDoneTasksLocal, useStrikeDoneTasks } from "@/lib/done-strike-pref-client";
 import { DONE_TASKS_PLAIN_CLASS } from "@/lib/done-strike-pref";
@@ -1039,6 +1040,9 @@ export default function WorkspaceApp({
   const commentsAbove = usePageCommentsPlace() === "above";
   const [commentsReveal, setCommentsReveal] = useState(0);
   const [commentsNoted, setCommentsNoted] = useState<string | null>(null);
+  // "Kommentar hinzufügen" in the page's header (#1332): opens the composer
+  // above the text with the cursor in it.
+  const [commentsCompose, setCommentsCompose] = useState(0);
   // The symbols this person hid from the sidebar's bottom row (#589,
   // lib/sidebar-tools-pref.ts): from the first bootstrap before anything
   // renders, later ones in the effect.
@@ -8124,6 +8128,11 @@ export default function WorkspaceApp({
                     kindOff={kindOff}
                     onIcon={editable && !data.draft ? () => setIconPicker(true) : undefined}
                     onAddCover={editable && !data.encrypted && !data.draft && !data.offlineNew ? () => setCoverPicker(true) : undefined}
+                    onAddComment={
+                      commentsAbove && commentsShown && !data.encrypted && !data.draft && !data.offlineNew && addCommentInHeader(commentsAboveText(data.comments || []).length, true)
+                        ? () => setCommentsCompose((n) => n + 1)
+                        : undefined
+                    }
                     onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
                     aiTitle={
                       data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"
@@ -8184,10 +8193,13 @@ export default function WorkspaceApp({
                           textComments={data.page.kind === "document"}
                           canResolve={data.role !== "viewer"}
                           userId={boot.user.id}
+                          userName={boot.user.name}
                           act={act}
                           time={(value) => relativeTime(value, clock, locale)}
                           reveal={commentsReveal}
                           revealed={commentsNoted === data.page.id}
+                          compose={commentsCompose}
+                          headerAction={!compactHead}
                         />
                       )}
                     </>

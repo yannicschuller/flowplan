@@ -294,7 +294,12 @@ test.describe("comments beside their passage (#450)", () => {
     const panel = page.locator(".comments-panel");
     const text = panel.getByRole("group", { name: "Textkommentar zu „Juliett“" });
     await expect(text).toContainText("Note on Juliett");
+    // The reply field opens with "Antworten" (#1332): no empty editor under
+    // every thread.
     const field = text.getByRole("textbox", { name: "Antwort", exact: true });
+    await expect(field).toHaveCount(0);
+    await text.getByRole("button", { name: "Antworten", exact: true }).click();
+    await expect(field).toBeFocused();
     await field.click();
     await page.keyboard.type("Replied from the side panel");
     await text.getByRole("button", { name: "Antwort senden", exact: true }).click();

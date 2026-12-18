@@ -2,7 +2,8 @@
 // lib/linked-pages.ts, "Unterseiten-Liste"), the page's comments above the
 // text (#1282, "Seitenkommentare") – both in lib/page-layout-prefs.ts, saved
 // with lib/user-page-layout.ts – and when "Textkommentare (n)" shows (#1284,
-// lib/text-comments-button.ts).
+// lib/text-comments-button.ts). Above the text only the page's own comments,
+// and "Kommentar hinzufügen" in the header without any (#1332).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -85,6 +86,26 @@ test("defaults and lenient reading of stored values", () => {
   assert.equal(prefs.pageCommentsStartOpen(prefs.PAGE_COMMENTS_OPEN_MAX + 1), false);
   assert.equal(prefs.pageCommentsStartOpen(0, true), true, "from a comment's notification");
   assert.equal(prefs.pageCommentsStartOpen(40, true), true);
+});
+
+test("above the text only the page's own open comments, oldest first; the header's action while there are none (#1332)", () => {
+  const c = (id: string, created_at: string, more: { row_id?: string | null; resolved?: number } = {}) => ({ id, created_at, row_id: null, resolved: 0, ...more });
+  const comments = [
+    c("late", "2026-12-18 10:00:00"),
+    c("early", "2026-12-17 09:00:00"),
+    c("done", "2026-12-16 09:00:00", { resolved: 1 }),
+    c("record", "2026-12-15 09:00:00", { row_id: R }),
+  ];
+  // A text comment is no page comment at all (it lives in its thread, beside
+  // the passage): the list never asks for threads.
+  assert.deepEqual(prefs.commentsAboveText(comments).map((x) => x.id), ["early", "late"]);
+  assert.deepEqual(prefs.commentsAboveText([]), []);
+  assert.equal(comments[0].id, "late", "the list given stays as it was");
+  // "Kommentar hinzufügen" beside "Cover hinzufügen": only without open page
+  // comments, and only where the header is shown.
+  assert.equal(prefs.addCommentInHeader(0, true), true);
+  assert.equal(prefs.addCommentInHeader(1, true), false);
+  assert.equal(prefs.addCommentInHeader(0, false), false, "the compact header keeps the section's own line");
 });
 
 test("the browser keeps the choices and what each document links", () => {

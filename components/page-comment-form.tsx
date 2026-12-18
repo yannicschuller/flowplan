@@ -7,7 +7,11 @@
 //
 // The comment shows at once and the field empties; a refusal brings the
 // draft back. A double submit of the same draft posts it once.
+//
+// `compact` (#1332, the page's comments above the text): the one-line
+// composer with the send button at its end; Enter sends.
 import { useState } from "react";
+import { PaperPlaneRight } from "@phosphor-icons/react";
 import { CommentComposer } from "./comment-composer";
 import { useT } from "./i18n";
 import type { Dropped } from "@/lib/dropped-files";
@@ -23,6 +27,8 @@ export default function PageCommentForm({
   initialText = "",
   initialFiles,
   extra,
+  compact = false,
+  placeholder,
 }: {
   pageId: string;
   rowId?: string;
@@ -35,13 +41,16 @@ export default function PageCommentForm({
   // More fields of the command: "Antwort an Anfragende" (#1093) sends
   // `kind: "external_reply"`.
   extra?: Record<string, unknown>;
+  compact?: boolean;
+  placeholder?: string;
 }) {
   const t = useT();
   const [draft, setDraft] = useState<{ body: string; content: CommentNode | null }>({ body: initialText, content: null });
   const ready = commentReady(draft.body, draft.content);
+  const sendLabel = submitLabel || t("Kommentieren", "Comment");
   return (
     <form
-      className="page-comment-form"
+      className={`page-comment-form${compact ? " compact" : ""}`}
       onSubmit={async (e) => {
         e.preventDefault();
         if (!ready) return;
@@ -68,10 +77,26 @@ export default function PageCommentForm({
         onChange={(body, content) => setDraft({ body, content })}
         autoFocus
         initialFiles={initialFiles}
+        compact={compact}
+        placeholder={placeholder}
+        send={
+          compact ? (
+            <button
+              className="comment-send"
+              aria-label={sendLabel}
+              title={t("Senden (Enter) · neue Zeile mit Umschalt+Enter", "Send (Enter) · new line with Shift+Enter")}
+              disabled={!ready}
+            >
+              <PaperPlaneRight weight="fill" />
+            </button>
+          ) : undefined
+        }
       />
-      <button className="button primary compact" disabled={!ready}>
-        {submitLabel || t("Kommentieren", "Comment")}
-      </button>
+      {!compact && (
+        <button className="button primary compact" disabled={!ready}>
+          {sendLabel}
+        </button>
+      )}
     </form>
   );
 }

@@ -265,7 +265,7 @@ label.hit-check {
   }
   /* Text buttons and the title links of table rows: 44 px high to hit,
      the layout stays as it is. */
-  :where(.text-button:not(.add-cover), .row-title-link) {
+  :where(.text-button, .row-title-link) {
     position: relative;
   }
   :where(.text-button, .row-title-link)::after {
