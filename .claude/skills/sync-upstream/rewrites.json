@@ -1860,7 +1860,7 @@
       "to": [
         "tests/settings-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679."
+      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288)."
     },
     {
       "from": "tests/settings-level.test.ts",
