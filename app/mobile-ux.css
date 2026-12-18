@@ -353,6 +353,16 @@ label.hit-check {
     ) {
     isolation: isolate;
   }
+  /* The "+" after the sidebar's tabs and "Customize sidebar" at the list's
+     end: 44 px, the link drawn over the area of "+ Add space" above it. */
+  .sidebar-tab-add {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .sidebar-customize-link {
+    position: relative;
+    min-height: 44px;
+  }
   /* (Without specificity: a control placed absolutely, like the caret that
      folds the navigation, stays where it is.) */
   :where(
@@ -944,7 +954,7 @@ label.hit-check {
     padding: 0 8px;
     container-type: inline-size;
   }
-  .sidebar-toolbar > button {
+  .sidebar-toolbar button {
     width: 44px;
     height: 44px;
   }

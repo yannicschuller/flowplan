@@ -3,7 +3,7 @@
 // order: drag them, or "Nach oben"/"Nach unten" in the menu) and, below
 // "Geteilt", those others shared with the workspace. Folding is remembered
 // in the account (#97, modules/ui/sidebar-folds.ts: g:collections).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowDown, ArrowUp, CaretRight, Copy, DotsThree, FunnelSimple, PencilSimple, Plus, ShareNetwork, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -25,10 +25,13 @@ export function CollectionsNav({
   folded,
   onFold,
   limit,
+  headingTools,
 }: {
   // Show N (the sidebar's layout): collections listed until "N more"; the
   // order and the moves still work on all of them.
   limit?: number;
+  // Further buttons at the heading's end (the sidebar's section menu).
+  headingTools?: ReactNode;
   folded: boolean;
   onFold: (folded: boolean) => void;
   collections: CollectionInfo[];
@@ -156,6 +159,7 @@ export function CollectionsNav({
           <button type="button" className="icon-button" aria-label={t("Neue Sammlung", "New collection")} title={t("Neue Sammlung", "New collection")} onClick={onNew}>
             <Plus size={14} />
           </button>
+          {headingTools}
         </span>
       </div>
       <Collapse open={!folded} className="space-tree">

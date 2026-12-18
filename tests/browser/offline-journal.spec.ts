@@ -74,7 +74,7 @@ test("offline: today's journal entry opens and is created later, records wait, n
   // A new journal needs the server: a calm note in the dialog, no error
   // (documents, databases, boards and notebooks are made offline, #370).
   await openNavigation(page, info);
-  await page.getByTitle(`Seite in ${boot.spaces[0].name} hinzufügen`).first().click();
+  await page.getByTitle(`Seite in ${boot.spaces[0].name} hinzufügen`).first().click({ modifiers: ["Alt"] });
   const newPage = page.getByRole("dialog", { name: "Neue Seite" });
   await newPage.getByRole("radio", { name: "Journal" }).click();
   await newPage.getByRole("button", { name: "Seite erstellen" }).click();

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // A database's controls on both screens. On phones a table view shows the
 // phone tools (#1013, modules/databases/ui/database-phone.tsx): view chips instead of
@@ -87,6 +87,23 @@ export async function openView(page: Page, name: string) {
 // "Ansicht hinzufügen": the "+" after the tabs (a title) or after the
 // phone's view chips (a label).
 export const addViewButton = (page: Page) => viewTabs(page).getByRole("button", { name: /^(Ansicht hinzufügen|Add view)$/ });
+
+// Adds a view of a type: a popover at the "+" (a click adds it at once, named
+// after its type), on a phone the dialog "Ansicht hinzufügen" (type and name,
+// here the type's name too). `add` is the "+" button.
+export async function addViewOfType(page: Page, add: Locator, label: string) {
+  await add.click();
+  const dialog = page.getByRole("dialog", { name: "Ansicht hinzufügen", exact: true });
+  const item = page.getByRole("menuitem", { name: new RegExp(`^${label}`) });
+  await expect(dialog.or(item)).toBeVisible();
+  if (await item.isVisible()) {
+    await item.click();
+    return;
+  }
+  await dialog.getByLabel("Name", { exact: true }).fill(label);
+  await dialog.getByRole("radio", { name: new RegExp(`^${label}`) }).check();
+  await dialog.getByRole("button", { name: "Ansicht erstellen", exact: true }).click();
+}
 
 // The menu of the view `name` (Umbenennen, Duplizieren, Ansicht löschen …):
 // the tab's right-click menu, or on a phone's table view the sheet that a

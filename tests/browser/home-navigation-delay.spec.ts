@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { showPagesFilter } from "./sidebar-filter";
 
 test.use({ screenshot: "off" });
 
@@ -69,7 +70,8 @@ test("changing the hash before hydration cancels the earlier Home click", async 
 test("a page link still opens when its response arrives after sidebar hydration", async ({ page, isMobile }) => {
   const doc = await createDocument(page, "Delayed document");
   const sidebar = page.locator("aside.sidebar");
-  const filter = sidebar.locator("#sidebar-filter input");
+  // (Before hydration the sidebar is inert, out of the accessibility tree.)
+  const search = sidebar.locator(".sidebar-search-nav > button").first();
   const release = Promise.withResolvers<void>();
   let responseHeld = false;
   const matchesPage = (url: URL) => url.pathname === `/api/pages/${doc.id}`;
@@ -83,8 +85,8 @@ test("a page link still opens when its response arrives after sidebar hydration"
     await beforeHydration(page, doc.url, async () => {
       await expect(page.locator(".route-pending-page")).toBeVisible();
       await expect(page.locator(".home-screen")).toBeHidden();
-      await filter.focus();
-      await expect(filter).not.toBeFocused();
+      await search.focus();
+      await expect(search).not.toBeFocused();
     });
     await expect.poll(() => responseHeld).toBe(true);
     await expect(sidebar).toHaveJSProperty("inert", false);
@@ -95,6 +97,7 @@ test("a page link still opens when its response arrives after sidebar hydration"
   await expectDocument(page, doc);
   await expect(page.locator(".route-pending")).toHaveCount(0);
   if (isMobile) await page.locator(".mobile-tab-bar").getByRole("button", { name: /^Navigation öffnen/ }).tap();
+  const filter = await showPagesFilter(page);
   await filter.fill("x");
   await expect(filter).toHaveValue("x");
 });

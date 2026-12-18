@@ -641,6 +641,63 @@ test("Notion's export: a nameless record takes the last row of a repeated title 
   assert.deepEqual(pages.filter((p) => ["Work", "Fix"].includes(p.title)).map((p) => p.title).sort(), ["Fix", "Work"]);
 });
 
+test("Notion's export: a record page without its database's CSV keeps its properties as page properties", async () => {
+  const { pages, page, html } = await notionImport("Notion-Orphan-Record", {
+    [`Handbook/Goals/jyoti_2025 ${notionId(1)}.md`]:
+      "# jyoti_2025\n\nステータス: 7.振返り面談済\n記入者: jyoti (https://app.notion.com/p/jyoti-d05246a6fd77427891a76bdb2d71e393?pvs=21)\n最終更新日時: June 5, 2026 11:24 AM\n\nBody text",
+    [`Handbook/Goals/Note ${notionId(2)}.md`]: "# Note\n\nHinweis: one line\n\nMore",
+  });
+  const values = await all<{ name: string; value: string }>(
+    "SELECT d.name,v.value FROM page_property_values v JOIN page_property_defs d ON d.id=v.property_id WHERE v.page_id=? ORDER BY d.name",
+    page("jyoti_2025").id,
+  );
+  assert.deepEqual(
+    values.map((v) => [v.name, JSON.parse(v.value)]),
+    [
+      ["ステータス", "7.振返り面談済"],
+      ["最終更新日時", "2026-06-05T11:24"],
+      ["記入者", "jyoti (https://app.notion.com/p/jyoti-d05246a6fd77427891a76bdb2d71e393?pvs=21)"],
+    ],
+  );
+  const body = await html("jyoti_2025");
+  assert.match(body, /Body text/);
+  assert.doesNotMatch(body, /ステータス/);
+  // One "Name: value" line is a page's first paragraph, not properties.
+  assert.match(await html("Note"), /Hinweis: one line/);
+  assert.equal(pages.filter((p) => p.title === "jyoti_2025").length, 1);
+});
+
+test("Notion's export: property lines of a page without its database that no property keeps stay text", async () => {
+  const { page, html } = await notionImport("Notion-Orphan-Kept", {
+    [`Goals/Plan ${notionId(1)}.md`]:
+      "# Plan\r\n\r\nStatus: Draft\r\nStatus: Approved\r\nstatus: Later\r\nOwner: \r\nStart: June 5, 2026 11:99 AM\r\nNote: June 5, 2026 was the deadline\r\nDue: June 5, 2026 → June 9, 2026\r\n\r\nBody",
+    [`Goals/Talk ${notionId(2)}.md`]: "# Talk\n\nQuestion: Why?\nThe team discussed this.\nAnswer: Later\n\nMore",
+  });
+  const values = await all<{ name: string; value: string }>(
+    "SELECT d.name,v.value FROM page_property_values v JOIN page_property_defs d ON d.id=v.property_id WHERE v.page_id=? ORDER BY d.name",
+    page("Plan").id,
+  );
+  assert.deepEqual(
+    values.map((v) => [v.name, JSON.parse(v.value)]),
+    [
+      ["Due", "June 5, 2026 → June 9, 2026"],
+      ["Note", "June 5, 2026 was the deadline"],
+      ["Start", "June 5, 2026 11:99 AM"],
+      ["Status", "Draft"],
+    ],
+  );
+  const plan = await html("Plan");
+  assert.match(plan, /Status: Approved/);
+  assert.match(plan, /Owner:/);
+  assert.match(plan, /status: Later/);
+  assert.doesNotMatch(plan, /Status: Draft/);
+  // Prose between "Name: value" lines is no property block.
+  const talk = await html("Talk");
+  assert.match(talk, /Question: Why\?/);
+  assert.match(talk, /Answer: Later/);
+  assert.equal((await all("SELECT 1 FROM page_property_values WHERE page_id=?", page("Talk").id)).length, 0);
+});
+
 test("Notion's export: a record beside several databases goes to the one whose row it matches", async () => {
   const { rows } = await import("../modules/api/api");
   const { pages, page } = await notionImport("Notion-Beside", {

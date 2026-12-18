@@ -47,7 +47,7 @@ import { useMemo, useRef } from "react";
 import { levelItemOf, VIRTUAL_LEVEL_MIN, VirtualTreeLevel, virtualStep } from "./virtual-tree-level";
 export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, frames, journalOpeners, offlineSetup, pageOpening, pageSelection, places, selection, sidebarTabState, spaceOrder, treeBranchState, treeDrag, treeFolds, treeHandle, treeUi, view }: { addPageFlow: AddPage; core: PageDataState; dialogs: ShellDialogs; docListPlace: DocListPlace; env: ShellEnvironment; frames: ShellFrames; journalOpeners: JournalOpeners; offlineSetup: OfflineSetup; pageOpening: PageOpening; pageSelection: PageSelection; places: Places; selection: SelectionState; sidebarTabState: SidebarTabsState; spaceOrder: SpaceOrder; treeBranchState: TreeBranch; treeDrag: TreeDrag; treeFolds: TreeFolds; treeHandle: TreeHandle; treeUi: TreeUi; view: WorkspaceView }) {
   "use no memo";
-  const { addPage, fileDrop, setFileDrop, uploadFilePages } = addPageFlow;
+  const { addPage, fileDrop, setFileDrop, subPageCreator, uploadFilePages } = addPageFlow;
   const { act, boot, notify, notifyError, pageId, screen } = core;
   const { setSpaceExport, setSpaceManager } = dialogs;
   const { docIndex, placeFromTree } = docListPlace;
@@ -200,7 +200,17 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
     handleDown: (e, id) => startTreeHandleDrag(e, id),
     // A journal's "+" offline opens today's entry (#333); other pages get a
     // sub-page made on the device (#370).
-    add: (p) => (p.kind === "journal" && deviceOffline() ? runWorkspaceAction(openJournalToday(p.id)) : addPage("document", p.id, p.space_id)),
+    // A click makes an untitled sub-page at once and opens it with its title
+    // focused; Alt+click asks for the kind first.
+    add: (p, choose) => {
+      if (p.kind === "journal" && deviceOffline()) return runWorkspaceAction(openJournalToday(p.id));
+      if (choose || p.kind === "journal") return addPage("document", p.id, p.space_id);
+      runWorkspaceAction(
+        subPageCreator.create(p.id, null).then((made) => {
+          if (made) subPageCreator.open(made.id, null);
+        }),
+      );
+    },
   });
   // Pages whose title matches the filter, plus all their parent pages.
   // Once per filter text and page list, not per render.

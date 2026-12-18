@@ -121,7 +121,8 @@ export type PageTreeRowActions = {
   open: (e: MouseEvent<HTMLButtonElement>, page: Page) => void;
   auxOpen: (e: MouseEvent<HTMLButtonElement>, page: Page) => void;
   handleDown: (e: PointerEvent<HTMLButtonElement>, id: string) => void;
-  add: (page: Page) => void;
+  // `choose`: Alt held, the dialog with the page's kind; else a new page at once.
+  add: (page: Page, choose?: boolean) => void;
 };
 
 function treeIndent(level: number): React.CSSProperties & { "--sidebar-tree-level": number } {
@@ -320,7 +321,7 @@ export const PageTreeRow = memo(function PageTreeRow({
           tabIndex={-1}
           title={t("Unterseite hinzufügen", "Add sub-page")}
           aria-label={t(`Unterseite in ${p.title} hinzufügen`, `Add sub-page in ${p.title}`)}
-          onClick={() => actions.add(p)}
+          onClick={(e) => actions.add(p, e.altKey)}
         >
           <Plus size={14} />
         </button>
