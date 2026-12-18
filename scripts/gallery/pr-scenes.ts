@@ -3,20 +3,28 @@
 // posts them). Reads the changed files, one per line, on stdin and prints
 // JSON: { scenes: [ids], files: { file: [ids] }, dropped: [ids] }.
 //
-//   git diff --name-only origin/main... | node --import tsx scripts/gallery/pr-scenes.ts
+//   git diff --name-only origin/main... | node --import tsx scripts/gallery/pr-scenes.ts \
+//     [--scenes-before <scenes.ts of the merge base> --scenes-after <scenes.ts of the head>]
 //
 // Only interface files count: components/**, app/**/*.css and the pages
 // under app/ (not app/api). A file maps to the scenes that name it in
 // `covers` (scripts/gallery/scenes.ts); otherwise to scenes by its name –
 // components/chat-panel.tsx or app/chat.css to the scenes "chat-…" – at most
 // PER_FILE of them; a file that matches nothing (app/globals.css, a shared
-// component) to a few central screens. At most MAX scenes in all, each
-// rendered desktop and phone, light and dark.
+// component) to a few central screens.
+//
+// A change to scripts/gallery/scenes.ts itself (with both versions given)
+// picks the scenes whose own definition changed or is new – all of them,
+// first – and, for a changed helper function of that file, PER_FILE of the
+// scenes that use it. At most MAX scenes in all, each rendered desktop and
+// phone, light and dark; the rest are listed as "dropped".
+import { readFileSync } from "node:fs";
 import { SCENES } from "./scenes";
 
-export const MAX = 8;
+export const MAX = 16;
 const PER_FILE = 3;
 export const FALLBACK = ["home", "document", "database-table"];
+export const SCENES_FILE = "scripts/gallery/scenes.ts";
 
 export function isUiFile(file: string) {
   if (/^components\/.+\.(tsx|ts|css)$/.test(file)) return true;
@@ -41,22 +49,123 @@ function byName(file: string): string[] {
   return sceneIds.filter((id) => id === word || id.startsWith(`${word}-`) || id.endsWith(`-${word}`));
 }
 
-export function scenesFor(changed: string[]) {
+// Comment lines don't change what a scene shows.
+const normalize = (lines: string[]) =>
+  lines
+    .filter((l) => !/^\s*\/\//.test(l))
+    .map((l) => l.trimEnd())
+    .join("\n");
+
+// The scene ids an element of a scene array defines: its own `id: "…"`, or
+// – for a spread that makes several (`id: inset ? "a" : "b"`,
+// `id: \`admin-monitoring-${tab}\``) – every known id named in it as a
+// string or starting with a template's fixed part.
+function idsIn(block: string[], known: Iterable<string>) {
+  const first = /^  \{\s*id: "([a-z0-9-]+)"/.exec(block[0]) ?? block.map((l) => /^    id: "([a-z0-9-]+)"/.exec(l)).find(Boolean);
+  if (first && !block[0].startsWith("  ...")) return [first[1]];
+  const text = block.join("\n");
+  const prefixes = [...text.matchAll(/`([a-z0-9-]+-)\$\{/g)].map((m) => m[1]);
+  return [...known].filter((id) => text.includes(`"${id}"`) || prefixes.some((p) => id.startsWith(p)));
+}
+
+// The parts of scenes.ts as written there: each scene of the `Scene[]`
+// arrays (an element starting at two spaces' indent, `  {` … `  },`) by its
+// id, and each top-level helper (function or const outside those arrays) by
+// its name.
+export function parseScenesSource(source: string, known: Iterable<string> = sceneIds) {
+  const lines = source.split("\n");
+  const scenes = new Map<string, string>();
+  const helpers = new Map<string, string>();
+  const declaration = /^(?:export )?(?:(?:async )?function\*? (\w+)|(?:const|let) (\w+))/;
+  let i = 0;
+  let helper: { name: string; lines: string[] } | null = null;
+  const closeHelper = () => {
+    if (helper) helpers.set(helper.name, normalize(helper.lines));
+    helper = null;
+  };
+  while (i < lines.length) {
+    const line = lines[i];
+    // A scene array: `const pages: Scene[] = [` … `];`
+    if (/^(?:export )?const \w+: Scene\[\] = \[\s*$/.test(line)) {
+      closeHelper();
+      i++;
+      // An element starts at two spaces' indent with `{` or a spread
+      // (`...[…].map(…)`) and runs up to the next one.
+      const starts: number[] = [];
+      while (i < lines.length && !/^\];?\s*$/.test(lines[i])) {
+        if (/^  (\{|\.\.\.)/.test(lines[i])) starts.push(i);
+        i++;
+      }
+      starts.forEach((from, k) => {
+        const block = lines.slice(from, k + 1 < starts.length ? starts[k + 1] : i);
+        const text = normalize(block);
+        for (const id of idsIn(block, known)) scenes.set(id, (scenes.has(id) ? `${scenes.get(id)}\n` : "") + text);
+      });
+      i++;
+      continue;
+    }
+    const m = declaration.exec(line);
+    if (m) {
+      closeHelper();
+      helper = { name: m[1] ?? m[2], lines: [line] };
+    } else if (helper) helper.lines.push(line);
+    i++;
+  }
+  closeHelper();
+  return { scenes, helpers };
+}
+
+// The scenes whose definition differs between two versions of scenes.ts:
+// `direct` (changed or new), and `viaHelpers` (unchanged themselves, but
+// using a helper – directly or through another helper – that changed).
+export function changedScenes(before: string, after: string, known: Iterable<string> = sceneIds) {
+  const a = parseScenesSource(before, known);
+  const b = parseScenesSource(after, known);
+  const direct = [...b.scenes].filter(([id, text]) => a.scenes.get(id) !== text).map(([id]) => id);
+  const changed = new Set([...b.helpers].filter(([name, text]) => a.helpers.get(name) !== text).map(([name]) => name));
+  const uses = (text: string, names: Set<string>) => [...names].some((n) => new RegExp(`\\b${n}\\b`).test(text));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [name, text] of b.helpers)
+      if (!changed.has(name) && uses(text, changed)) {
+        changed.add(name);
+        grew = true;
+      }
+  }
+  const viaHelpers = changed.size ? [...b.scenes].filter(([id, text]) => !direct.includes(id) && uses(text, changed)).map(([id]) => id) : [];
+  return { direct, viaHelpers };
+}
+
+export function scenesFor(changed: string[], sources: { before?: string; after?: string } = {}) {
   const files: Record<string, string[]> = {};
-  for (const file of changed.map((f) => f.trim()).filter(isUiFile)) {
+  const list = changed.map((f) => f.trim());
+  for (const file of list.filter(isUiFile)) {
     const covering = SCENES.filter((s) => s.covers?.includes(file)).map((s) => s.id);
     const ids = [...new Set(covering.length ? covering : byName(file))].slice(0, PER_FILE);
     files[file] = ids.length ? ids : FALLBACK;
   }
+  // Scenes whose own definition changed come first, all of them.
+  const first: string[] = [];
+  if (list.includes(SCENES_FILE) && sources.before !== undefined && sources.after !== undefined) {
+    const known = new Set(sceneIds);
+    const { direct, viaHelpers } = changedScenes(sources.before, sources.after);
+    first.push(...direct.filter((id) => known.has(id)));
+    const ids = [...first, ...viaHelpers.filter((id) => known.has(id)).slice(0, PER_FILE)];
+    if (ids.length) files[SCENES_FILE] = ids;
+  }
   // Round-robin over the files, so each one gets its first scene first.
-  const all: string[] = [];
+  const all: string[] = [...new Set(first)];
   const lists = Object.values(files);
   for (let i = 0; lists.some((l) => i < l.length); i++) for (const list of lists) if (list[i] && !all.includes(list[i])) all.push(list[i]);
   return { scenes: all.slice(0, MAX), files, dropped: all.slice(MAX) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const arg = (name: string) => {
+    const at = process.argv.indexOf(name);
+    return at > 0 && process.argv[at + 1] ? readFileSync(process.argv[at + 1], "utf8") : undefined;
+  };
   let input = "";
   for await (const chunk of process.stdin) input += chunk;
-  console.log(JSON.stringify(scenesFor(input.split("\n").filter(Boolean)), null, 2));
+  console.log(JSON.stringify(scenesFor(input.split("\n").filter(Boolean), { before: arg("--scenes-before"), after: arg("--scenes-after") }), null, 2));
 }
