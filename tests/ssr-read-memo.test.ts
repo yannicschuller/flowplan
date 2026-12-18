@@ -90,3 +90,67 @@ test("a write in the SSR render clears its memo; two renders never share one", a
   assert.equal(new Set(seen).size, 4);
   assert.equal(inReadMemo(), false);
 });
+
+// Another process (an instance of a cluster) ends someone's access to a
+// database and renames a favourite record in it while the bootstrap runs:
+// after the bootstrap checked the rights (and remembered them) and before
+// it reads the favourite records. This process's memo does not learn of a
+// write elsewhere; the version "roles" does (modules/platform/cache-versions.ts).
+const { beforeStatements } = await import("./helpers/statement-hook");
+const { trackedAnswer } = await import("../modules/platform/kept-answers");
+const { withReadMemo } = await import("../modules/platform/read-memo");
+const writes: typeof globalThis & { flowplanWrites?: number } = globalThis;
+let beforeStatement: ((sql: string) => Promise<void>) | null = null;
+beforeStatements(async (sql) => await beforeStatement?.(sql));
+const reader = await (async () => {
+  const rid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", rid, rid, "Reader", `${rid}@example.test`);
+  await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, rid, "viewer");
+  const who: Identity = { id: rid, name: "Reader", email: `${rid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  return who;
+})();
+async function favourite() {
+  const project = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: `Projekt ${id()}` })).id;
+  const db = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: project, title: "Aufgaben", kind: "database" })).id;
+  const row = id();
+  await run("INSERT INTO rows(id,page_id,cells,created_by) VALUES(?,?,?,?)", row, db, JSON.stringify({ title: "Offen" }), owner.id);
+  await run("INSERT INTO row_favorites(user_id,row_id,page_id) VALUES(?,?,?)", reader.id, row, db);
+  return { project, row };
+}
+// Before the statement that follows the rights check (the person's
+// introduction state), once: the space turns private and the record gets
+// a title the reader never may read – written as by another process.
+function revokeElsewhere(project: string, row: string) {
+  beforeStatement = async (sql) => {
+    if (!sql.includes("onboarded_at")) return;
+    beforeStatement = null;
+    const generation = writes.flowplanWrites;
+    await run("UPDATE spaces SET visibility='private',owner_id=? WHERE id=?", owner.id, project);
+    await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "Geheim" }), row);
+    writes.flowplanWrites = generation;
+  };
+}
+const titles = (answer: { favoriteRows: { title: string }[] }) => answer.favoriteRows.map((r) => r.title);
+
+test("SSR: rights that end while the bootstrap runs never show what was written after", async () => {
+  const { project, row } = await favourite();
+  assert.deepEqual(titles(await bootstrap(reader, wid)), ["Offen"]);
+  revokeElsewhere(project, row);
+  let shown: string[] = [];
+  await ssr(async () => {
+    shown = titles(await bootstrap(reader, wid));
+    return new Response("ok", { headers: { "content-type": "text/html" } });
+  });
+  assert.equal(beforeStatement, null, "the change was made during the bootstrap");
+  assert.ok(!shown.includes("Geheim"), `shown: ${shown.join(", ")}`);
+});
+
+// As GET /api/bootstrap answers (withRequestLocale's memo, the kept answer).
+test("API: rights that end while the bootstrap runs never show what was written after", async () => {
+  const { project, row } = await favourite();
+  assert.ok(titles(await bootstrap(reader, wid)).includes("Offen"));
+  revokeElsewhere(project, row);
+  const { value } = await withReadMemo(() => trackedAnswer(() => bootstrap(reader, wid)));
+  assert.equal(beforeStatement, null, "the change was made during the bootstrap");
+  assert.ok(!titles(value).includes("Geheim"), `shown: ${titles(value).join(", ")}`);
+});

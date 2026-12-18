@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, isNotNull, or, sql, type Placeholder } from "drizzle-orm";
-import { all, inTransaction, one } from "@/modules/platform/db";
+import { all, inTransaction, one, writeGeneration } from "@/modules/platform/db";
 import { orm, prepared } from "@/modules/platform/orm";
 import { callMembersTable } from "@/modules/platform/db-schema/call-members";
 import { callPageSharesTable } from "@/modules/platform/db-schema/call-page-shares";
@@ -12,9 +12,9 @@ import { rowTrashTable } from "@/modules/platform/db-schema/row-trash";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-guests";
 import { restrictedRows } from "./workspaces-indexes";
-import { cacheVersion, VersionedCache } from "@/modules/platform/cache-versions";
+import { cacheVersion, readCacheVersion, VersionedCache } from "@/modules/platform/cache-versions";
 import { HttpError } from "@/modules/platform/http-error";
-import { inReadMemo, keepUntil, memoized, peekMemo, primeMemo } from "@/modules/platform/read-memo";
+import { inReadMemo, keepUntil, memoized, peekMemo, primeMemo, withOwnReadMemo } from "@/modules/platform/read-memo";
 import type { Identity, Page, Role, Space } from "@/modules/shared/types";
 export const rank = { viewer: 1, editor: 2, owner: 3 } satisfies Record<Role, number>;
 // The groups a person is in (`group_id IN (SELECT group_id FROM group_members WHERE user_id=?)`).
@@ -320,11 +320,27 @@ export async function restrictedGrants(user: Identity, pageId: string) {
 // restrictedGrants() for several databases at once: one statement per 500
 // databases not yet remembered, remembered under restrictedGrants()' keys
 // (the sidebar's records, modules/databases/record-pages.ts recordParents).
+// A write while the chunks are read (another request revoking a grant) may
+// have changed what an earlier chunk read: then everything is read again,
+// and only a lookup with no write in between is remembered.
 const GRANTS_CHUNK = 500;
 export async function restrictedGrantsOf(user: Identity, pageIds: Iterable<string>): Promise<Map<string, Map<string, RowGrant[]>>> {
+  const ids = new Set(pageIds);
+  for (let attempt = 1; ; attempt++) {
+    const since = writeGeneration();
+    const { out, missing } = await grantsOfOnce(user, ids);
+    if (since === writeGeneration() || attempt === 3) {
+      primeMemo(missing.map((pageId) => [`row-grants:${pageId}:${user.id}`, out.get(pageId)!]), since);
+      // After three attempts with writes in between: as restrictedGrants()
+      // answers then, what was read last, not remembered.
+      return out;
+    }
+  }
+}
+async function grantsOfOnce(user: Identity, pageIds: ReadonlySet<string>) {
   const out = new Map<string, Map<string, RowGrant[]>>();
   const missing: string[] = [];
-  for (const pageId of new Set(pageIds)) {
+  for (const pageId of pageIds) {
     const known = peekMemo<Map<string, RowGrant[]>>(`row-grants:${pageId}:${user.id}`);
     if (known) out.set(pageId, known);
     else {
@@ -350,8 +366,7 @@ export async function restrictedGrantsOf(user: Identity, pageIds: Iterable<strin
       restricted.set(row_id, [...(restricted.get(row_id) || []), g]);
     }
   }
-  primeMemo(missing.map((pageId) => [`row-grants:${pageId}:${user.id}`, out.get(pageId)!]));
-  return out;
+  return { out, missing };
 }
 // `grants` are the ones matching this person. Also for the roles of all
 // pages at once (modules/workspaces/permissions.ts workspaceRoles()).
@@ -492,6 +507,22 @@ export async function workspaceRoles(user: Identity, workspace: string): Promise
     keptAcross.set(key, version, roles);
     return roles;
   });
+}
+// Runs fn – reads that check rights and show what they allow, e.g. the
+// bootstrap – so that nothing read in it is shown under rights that ended
+// before it was read. Within a request the rights are remembered (read
+// memo, up to a second), and a change by another process (an instance of a
+// cluster, a script) does not empty that memo: a check could answer from
+// rights read before a title written after they ended. The version "roles"
+// (modules/platform/cache-versions.ts) moves with every change of rights,
+// by any process: when it moved while fn ran, fn runs once more remembering
+// nothing, each check reading the rights of its moment.
+export async function withSteadyRights<T>(fn: () => Promise<T>): Promise<T> {
+  if (!inReadMemo()) return await fn();
+  const before = await readCacheVersion("roles");
+  const value = await withOwnReadMemo(fn);
+  if ((await readCacheVersion("roles")) === before) return value;
+  return await withOwnReadMemo(fn, false);
 }
 // The roles kept from an earlier request, when still current; never
 // computed here (one page is cheaper to check on its own).

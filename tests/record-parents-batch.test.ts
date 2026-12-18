@@ -161,3 +161,30 @@ test("a constant number of statements, whatever the number of records", { skip: 
     assert.ok(used <= 6, `${used} statements for ${records.length} records`);
   });
 });
+
+// A grant revoked by another request of this process while the batched
+// lookup (modules/workspaces/permissions.ts, restrictedGrantsOf) waits for
+// its second chunk of 500 databases: the first chunk's grant must neither
+// be answered nor remembered for the rest of the request.
+test("a grant revoked between two chunks is not answered or remembered", async () => {
+  const { beforeStatements } = await import("./helpers/statement-hook");
+  const { restrictedGrants, restrictedGrantsOf } = await import("../modules/workspaces/permissions");
+  const revoked = await record(tasks, "Revoked", "private");
+  await run("INSERT INTO row_grants(row_id,user_id,group_id,role) VALUES(?,?,?,?)", revoked, viewer.id, "", "viewer");
+  let chunk = 0;
+  const restore = beforeStatements(async (sql) => {
+    if (/row_grants/.test(sql) && /\binner join\b/i.test(sql) && ++chunk === 2) await run("DELETE FROM row_grants WHERE row_id=?", revoked);
+  });
+  try {
+    // The database first, then 500 more (unknown ids: no records).
+    const ids = [tasks, ...Array.from({ length: 500 }, () => id())];
+    await withReadMemo(async () => {
+      const answered = await restrictedGrantsOf(viewer, ids);
+      assert.ok(chunk >= 2, "read in two chunks");
+      assert.equal(answered.get(tasks)?.get(revoked), undefined, "answered");
+      assert.equal((await restrictedGrants(viewer, tasks)).get(revoked), undefined, "remembered");
+    });
+  } finally {
+    restore();
+  }
+});

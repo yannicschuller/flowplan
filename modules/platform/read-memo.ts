@@ -17,7 +17,8 @@ import { writeGeneration } from "./db-write-notes";
 // `tables`: while set, the tables the SQLite helpers read are collected
 // there (withTrackedReads, modules/platform/kept-answers.ts).
 // `until`: the time (ms) the answer being tracked stays valid (keepUntil()).
-type Memo = { generation: number; since: number; values: Map<string, unknown>; tables?: Set<string>; until?: { at: number } };
+// `forget`: nothing is remembered (withOwnReadMemo()).
+type Memo = { generation: number; since: number; values: Map<string, unknown>; tables?: Set<string>; until?: { at: number }; forget?: boolean };
 const MAX_AGE = 1000;
 // On globalThis: bundles may hold this module more than once.
 const holder: typeof globalThis & { flowplanReadMemo?: AsyncLocalStorage<Memo> } = globalThis;
@@ -41,6 +42,15 @@ export async function withTrackedReads<T>(fn: () => Promise<T>): Promise<{ value
     return { value, tables, until: until.at };
   });
 }
+// Runs fn in a memo of its own that starts empty – or, with `remember`
+// false, remembers nothing: every check reads at the moment it is made. The
+// tables read and the time limit still go to the scope around it
+// (withTrackedReads). For reads that must not use values remembered before
+// them (modules/workspaces/permissions.ts, withSteadyRights).
+export async function withOwnReadMemo<T>(fn: () => Promise<T>, remember = true): Promise<T> {
+  const outer = store.getStore();
+  return await store.run({ generation: -1, since: 0, values: new Map(), tables: outer?.tables, until: outer?.until, forget: !remember }, fn);
+}
 // Inside withTrackedReads: what is being built is valid only until `at`
 // (ms) – e.g. when someone shown as present drops out of the window.
 export function keepUntil(at: number) {
@@ -53,7 +63,7 @@ export function keepUntil(at: number) {
 // The memo in place, current (emptied after a write or MAX_AGE), or null.
 function current(): Memo | null {
   const memo = store.getStore();
-  if (!memo) return null;
+  if (!memo || memo.forget) return null;
   const generation = writeGeneration();
   const now = performance.now();
   if (memo.generation !== generation || now - memo.since > MAX_AGE) {
@@ -87,9 +97,11 @@ export function peekMemo(key: string) {
 // keys memoized() would use for them one by one – the same lifetime, so a
 // write drops them as well. Keys already remembered keep their value.
 // Without a memo in place nothing happens: the checks then ask themselves.
-export function primeMemo(entries: Iterable<[string, unknown]>) {
+// `since`: writeGeneration() before the lookup began; after a write since
+// then nothing is remembered (it may have changed what was read).
+export function primeMemo(entries: Iterable<[string, unknown]>, since: number) {
   const memo = current();
-  if (!memo) return false;
+  if (!memo || since !== writeGeneration()) return false;
   for (const [key, value] of entries) if (!memo.values.has(key)) memo.values.set(key, value);
   return true;
 }

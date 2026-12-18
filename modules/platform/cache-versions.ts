@@ -21,11 +21,13 @@ import { memoized } from "./read-memo";
 // (modules/platform/read-memo.ts). A name without a row counts as 0; a database opened
 // anew (a restore) starts other versions.
 export async function cacheVersion(name: string): Promise<string> {
-  return await memoized(`cache-version:${name}`, async () => {
-    const epoch = databaseEpoch();
-    const [row] = await orm.select({ version: cacheVersionsTable.version }).from(cacheVersionsTable).where(eq(cacheVersionsTable.name, name)).limit(1);
-    return `${epoch}:${row?.version ?? 0}`;
-  });
+  return await memoized(`cache-version:${name}`, async () => await readCacheVersion(name));
+}
+// The version as stored now, never remembered.
+export async function readCacheVersion(name: string): Promise<string> {
+  const epoch = databaseEpoch();
+  const [row] = await orm.select({ version: cacheVersionsTable.version }).from(cacheVersionsTable).where(eq(cacheVersionsTable.name, name)).limit(1);
+  return `${epoch}:${row?.version ?? 0}`;
 }
 
 // A bounded map of values with the version they were computed for; the

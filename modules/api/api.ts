@@ -400,6 +400,7 @@ import {
   canJoinGroup,
   writableSpaceIds,
   callShareOnly,
+  withSteadyRights,
 } from "@/modules/workspaces/permissions";
 import {
   createPage,
@@ -486,7 +487,12 @@ async function bootstrapUpdate() {
 
 // `zone`: the browser's time zone (modules/shared/person-day.ts, the cookie
 // `flowplan-zone`), for the person's "today" of the task count.
+// Checked against changes of rights by other processes while it is read
+// (modules/workspaces/permissions.ts, withSteadyRights).
 export async function bootstrap(user: Identity, wid?: string, zone?: string | null) {
+  return await withSteadyRights(async () => await bootstrapOnce(user, wid, zone));
+}
+async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null) {
   if (!user.demo && !user.apiScope) await acceptPendingInvites(user.id);
   // In the person's own order (#991, modules/workspaces/user-workspace-order.ts): the
   // workspace menu, its shortcuts and the apps list them so.

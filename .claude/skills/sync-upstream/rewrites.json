@@ -10648,6 +10648,16 @@
       "note": "Drizzle: the SQL of this declaration is the query builder (modules/platform/orm.ts). Port an upstream SQL change into the query; the column names are the SQL's."
     },
     {
+      "from": "modules/platform/cache-versions.ts",
+      "names": [
+        "cacheVersion"
+      ],
+      "to": [
+        "modules/platform/cache-versions.ts"
+      ],
+      "note": "The read itself is readCacheVersion() (never remembered), for withSteadyRights (modules/workspaces/permissions.ts); cacheVersion remembers it in the read memo as before."
+    },
+    {
       "from": "modules/platform/replay-guard.ts",
       "names": [
         "claimOnce"
@@ -48281,7 +48291,7 @@
       "to": [
         "modules/files/file-text.ts"
       ],
-      "note": "Log the string message returned by errorMessage or a nonempty fallback while keeping the existing recovery path. Store the text without NUL characters (PostgreSQL text rejects them) and mark a file failed when its text cannot be stored, so one file never blocks the queue."
+      "note": "Log the string message returned by errorMessage or a nonempty fallback while keeping the existing recovery path. Store the text without NUL characters (PostgreSQL text rejects them). A failure of the moment while storing (transientFailure: lock or busy timeout, lost connection, serialization failure) is rethrown and nothing is stored, so the next round retries the file; any other refusal marks the file failed, so one file never blocks the queue."
     },
     {
       "from": "modules/files/image-placeholders.ts",
@@ -68889,6 +68899,18 @@
       "note": "Type the shared async context and isolate generic cache reads at the existing public signatures. Preserve hits on cached undefined and write invalidation."
     },
     {
+      "from": "modules/platform/read-memo.ts",
+      "names": [
+        "Memo",
+        "current",
+        "primeMemo"
+      ],
+      "to": [
+        "modules/platform/read-memo.ts"
+      ],
+      "note": "Memo.forget (withOwnReadMemo(fn, false)): current() answers null, nothing is remembered. primeMemo takes `since`, writeGeneration() before the bulk lookup, and remembers nothing after a write since then (a revoke while the lookup waited)."
+    },
+    {
       "from": "modules/platform/search-store.ts",
       "names": [
         "snippet"
@@ -88521,6 +88543,16 @@
         "modules/api/api.ts"
       ],
       "note": "pdfTemplate.get checks its ids with isText instead of typeof (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/api/api.ts",
+      "names": [
+        "bootstrap"
+      ],
+      "to": [
+        "modules/api/api.ts"
+      ],
+      "note": "bootstrap runs its former body (bootstrapOnce) through withSteadyRights (modules/workspaces/permissions.ts): when the version \"roles\" moved while it ran (a change of rights by another process, which the read memo does not see), it runs once more with nothing remembered, so no title written after access ended is shown under remembered rights."
     },
     {
       "from": "modules/import-export/pdf-templates.ts",

@@ -119,6 +119,20 @@ export function isConnectionError(cause: unknown): boolean {
 }
 // The server is (now) a read-only standby: after a failover, the old primary.
 export const isReadOnlyError = (cause: unknown) => driverError(cause)?.code === "25006";
+// A statement that failed for the moment, not for what it reads or writes:
+// trying again later may succeed. A busy or locked database (SQLite:
+// SQLITE_BUSY, SQLITE_LOCKED and their extended codes), a lost connection,
+// a read-only server after a failover, a lock or statement timeout, a
+// serialization failure or deadlock, too few resources (PostgreSQL: SQLSTATE
+// classes 08, 40, 53, 57 and 55P03, 25006).
+export function transientFailure(cause: unknown): boolean {
+  if (cause == null) return false;
+  const error = driverError(cause);
+  const sqlite = Number(error?.errcode);
+  if (Number.isInteger(sqlite)) return [5, 6].includes(sqlite & 0xff);
+  const code = String(error?.code ?? "");
+  return isConnectionError(cause) || isReadOnlyError(cause) || code === "55P03" || /^(40|53|57)/.test(code);
+}
 
 // Whether running `sql` a second time cannot change anything: a plain
 // SELECT (or WITH … SELECT) with no data-modifying part, no locking clause

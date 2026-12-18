@@ -15,6 +15,7 @@ import type { Db, Param, Row } from "./types";
 export type { Db, Param, Row, RunResult, TxOptions, Backend } from "./types";
 export type { Dialect } from "./dialect";
 export { foreignKeyViolation, uniqueViolation } from "./dialect";
+export { transientFailure } from "./postgres";
 
 // Starts the opening steps if nothing did yet (the readiness probe of a new
 // instance) and returns their promise.

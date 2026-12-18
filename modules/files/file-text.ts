@@ -4,6 +4,7 @@ import { isPagesName } from "./office-files";
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { all, run } from "@/modules/platform/db";
+import { transientFailure } from "@/modules/platform/db-driver";
 import { MAX_PDF_TEXT, pdfScanImages, pdfText } from "./pdf-text";
 import { OFFICE_TYPES, officeKind, officeText } from "./office-text";
 import { ocrImage, ocrSetup } from "./ocr";
@@ -149,8 +150,11 @@ export async function extractPendingFileTexts(limit = 5) {
     try {
       await store(storableText(text).slice(0, MAX_PDF_TEXT), status);
     } catch (error) {
-      // Stored as failed, or the file would come first again every round
-      // and no file after it would be read.
+      // A failure of the moment (a lock, a lost connection): nothing is
+      // stored and the round ends; the next one reads the file again.
+      if (transientFailure(error)) throw error;
+      // Text the database refuses: stored as failed, or the file would come
+      // first again every round and no file after it would be read.
       console.error(`Storing the text of file ${file.id} failed:`, errorMessage(error) || "Unknown error");
       await store("", "error");
     }
