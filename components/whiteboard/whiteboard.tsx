@@ -90,6 +90,7 @@ import {
   Plugs,
   ChalkboardTeacher,
   Moon,
+  Graph,
 } from "@phosphor-icons/react";
 import { Modal, PageIcon, api, requireConnection, sessionEnded } from "../ui";
 import { boardRecordHits, boardRecordSearchUrl, type BoardRecordHit, type RecordSearchHit } from "@/lib/board-record-search";
@@ -239,6 +240,9 @@ import { boardPalette } from "@/lib/whiteboard-display-colors";
 import { HIGHLIGHTER_COLORS, loadPenSettings, savePenSettings, strokeProps, type PenSettings } from "@/lib/whiteboard-pen";
 import { ownColorProps, ownColorSet, ownColorsFor, withOwnColors, type OwnColorProp } from "@/lib/whiteboard-own-colors";
 import { FoldButton, useFrameFolding } from "./frame-collapse";
+// Mind maps (docs/specs/mind-maps.md): view, keyboard, controls (mindmap.tsx).
+import { dropMindLines, storableProps, useMindMap, useMindView } from "./mindmap";
+import { isMindLine, isMindTopic, mindRemapCopies } from "@/lib/whiteboard-mindmap";
 import { BoardColorPicker } from "./board-color-picker";
 import { focusMenu, useMenuKeys } from "../menu-keys";
 import { PenLookControls, PenOptions } from "./pen-options";
@@ -463,15 +467,18 @@ export default function Whiteboard({
     return applyRackLayout(list.sort((a, b) => (a.z || 0) - (b.z || 0)));
   }, [itemsMap]);
   const [allItems, setItems] = useState<WhiteboardItem[]>(read);
+  // Mind maps lay out their topics and draw their lines (never stored);
+  // read() stays the stored items for every write (mindmap.tsx).
+  const mindView = useMindView(allItems);
   // Collapsed frames (#455): the board shows, hits and selects the folded
   // view; hidden elements stay in the document (frame-collapse.tsx).
   const folding = useFrameFolding({
-    all: allItems,
+    all: mindView.items,
     editable,
     change: (fn) => doc.transact(fn, LOCAL),
     setProps: (id, props) => {
       const map = itemsMap.get(id);
-      if (map) for (const [key, value] of Object.entries(props)) value === undefined ? map.delete(key) : map.set(key, value);
+      if (map) for (const [key, value] of Object.entries(storableProps(props, allItems))) value === undefined ? map.delete(key) : map.set(key, value);
     },
   });
   const items = folding.view.items;
@@ -558,7 +565,7 @@ export default function Whiteboard({
   const [tool, setTool] = useState<Tool>("select"),
     [shapeKind, setShapeKind] = useState<ShapeKind>("rectangle"),
     [stickyColor, setStickyColor] = useState(stickyColors[0]),
-    [selection, setSelection] = useState<Set<string>>(new Set()),
+    [selection, setSelectionState] = useState<Set<string>>(new Set()),
     [editing, setEditing] = useState<string | null>(null),
     [view, setView] = useState<View>({ x: -80, y: -60, zoom: 1 }),
     [marquee, setMarquee] = useState<{ a: Point; b: Point } | null>(null),
@@ -620,6 +627,11 @@ export default function Whiteboard({
     [lastDraw, setLastDraw] = useState<Tool>("pen"),
     // Which frame the frame buttons of the bottom bar went to last.
     [frameNav, setFrameNav] = useState(-1);
+  // Lines of mind maps are never selected (mindmap.tsx).
+  const setSelection = useCallback<React.Dispatch<React.SetStateAction<Set<string>>>>(
+    (next) => setSelectionState((before) => dropMindLines(typeof next === "function" ? next(before) : next)),
+    [],
+  );
   const penColor = penSettings[penSettings.mode].color,
     penWidth = penSettings[penSettings.mode].width;
   const plusButton = useRef<HTMLButtonElement>(null),
@@ -1704,8 +1716,8 @@ export default function Whiteboard({
     );
   }
   const addItem = useCallback(
-    (item: Omit<WhiteboardItem, "id" | "z"> & { z?: number }) => {
-      const id = crypto.randomUUID();
+    // `id`: given by mind map operations (lib/whiteboard-mindmap.ts).
+    (item: Omit<WhiteboardItem, "id" | "z"> & { z?: number }, id: string = crypto.randomUUID()) => {
       const zs = read().map((i) => i.z || 0);
       const z =
         item.z ??
@@ -1742,18 +1754,24 @@ export default function Whiteboard({
       templatesOpen ||
       (!!diagram && !["racks", "library", "rack-details"].includes(diagram.kind)),
   );
-  const removeSelected = () =>
+  const removeSelected = () => {
+    // Topics of mind maps go with their branches, with an undo offer.
+    const branches = mind.removal(selection);
+    // What goes, as stored: the undo offer can bring exactly it back.
+    const removed: WhiteboardItem[] = [];
     change(() => {
       const stored = folding.all;
       // A rack goes together with the devices in it.
-      const gone = new Set(selection);
+      const gone = new Set([...selection, ...branches]);
       for (const i of stored) if (i.type === "device" && i.rackId && selection.has(i.rackId) && !i.locked) gone.add(i.id);
       // A collapsed frame goes with what it hides (#455) – one undo step
       // brings all of it back; an open frame leaves its content.
       for (const i of folding.hiddenWith([...selection].filter((id) => !byId.get(id)?.locked))) if (!i.locked) gone.add(i.id);
       for (const id of gone) {
-        const target = byId.get(id) ?? folding.stored(id);
+        const target = byId.get(id) ?? folding.stored(id) ?? mind.stored(id);
         if (!target || target.locked) continue;
+        const was = itemsMap.get(id)?.toJSON();
+        if (was) removed.push({ ...was, id } as WhiteboardItem);
         itemsMap.delete(id);
         // Connectors attached to removed items keep their last position.
         for (const c of stored)
@@ -1773,11 +1791,16 @@ export default function Whiteboard({
           }
       }
     });
+    mind.removedToast(branches.size, removed);
+  };
   const duplicate = (original = selected, offset = 24) => {
     // Copies of groups are groups of their own.
-    // Collapsed frames are copied with what they hide (#455).
-    const list = extras.remapForCopy(folding.forCopy(original));
+    // Collapsed frames are copied with what they hide (#455); topics of
+    // mind maps with their branches.
+    const list = extras.remapForCopy(folding.forCopy(mind.forCopy(original)));
     const ids = new Map(list.map((i) => [i.id, crypto.randomUUID()]));
+    // Mind maps: copied topics keep their copied parent, the others start maps of their own.
+    const mindCopies = new Map(mindRemapCopies(list.map((i) => ({ ...i, id: ids.get(i.id)! })), ids).map((c) => [c.id, c]));
     const created: string[] = [];
     const copies: WhiteboardItem[] = [];
     change(() => {
@@ -1785,7 +1808,7 @@ export default function Whiteboard({
       list.forEach((item, n) => {
         const map = new Y.Map<unknown>();
         const copy: Partial<WhiteboardItem> = {
-          ...item,
+          ...(mindCopies.get(ids.get(item.id)!) ?? item),
           x: item.x + offset,
           y: item.y + offset,
           z: item.type === "frame" ? item.z : top + 1 + n,
@@ -2322,7 +2345,8 @@ export default function Whiteboard({
       string,
       { x: number; y: number; from?: Point; to?: Point }
     >();
-    const moving = items.filter((i) => next.has(i.id) && !i.locked);
+    // Topics of mind maps are placed by the map; the central one moves it.
+    const moving = items.filter((i) => next.has(i.id) && !i.locked && !mind.pinned(i));
     // Frames carry what lies inside them.
     for (const frame of moving.filter((i) => i.type === "frame"))
       for (const inner of items)
@@ -2910,6 +2934,12 @@ export default function Whiteboard({
       return;
     }
     if (extras.onKeyDown(e)) return;
+    // A selected topic of a mind map: its own keys (mindmap.tsx); handled
+    // keys do not reach the app's shortcuts ("?", Ctrl+/).
+    if (mind.onKeyDown(e)) {
+      e.stopPropagation();
+      return;
+    }
     const mod = e.metaKey || e.ctrlKey;
     // The card of a device: I shows it for the selected device, Escape ends it.
     if (e.key === "Escape" && deviceCard.card) {
@@ -3204,7 +3234,8 @@ export default function Whiteboard({
   }
   function onCopy(e: React.ClipboardEvent) {
     if (presenting !== null || editing || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable=true]")) return;
-    clipboard = selected.map((i) => ({ ...i }));
+    // Topics of mind maps with their branches, never their lines.
+    clipboard = mind.forCopy(selected).map((i) => ({ ...i }));
     clipboardCopy = null;
     if (!clipboard.length) return;
     clipboardCopy = { token: crypto.randomUUID(), text: boardCopyText(clipboard) };
@@ -3343,6 +3374,37 @@ export default function Whiteboard({
     framesOpen,
     setFramesOpen,
     folding,
+    revealTopic: mindView.reveal,
+  });
+  // Mind maps: keys, controls on the topics, menu, bar and help (mindmap.tsx).
+  const mind = useMindMap({
+    mv: mindView,
+    editable,
+    read,
+    stored: allItems,
+    items,
+    byId,
+    itemsMap,
+    selection,
+    setSelection,
+    editing,
+    setEditing,
+    editRef,
+    change,
+    setProps,
+    addItem,
+    undo,
+    container,
+    view,
+    setView,
+    fitToContent: (list) => fitToContent(list),
+    center,
+    removeSelection: () => {
+      removeSelected();
+      setSelection(new Set());
+    },
+    docked: framesOpen || !!diagramDock(diagram?.kind) || (facilitation.estimating && !pokerHidden),
+    phone: layout.dock,
   });
   // One right-docked panel at a time (#722): the one opened last stays,
   // the others close. Planning poker runs for everyone and cannot be closed
@@ -3385,7 +3447,7 @@ export default function Whiteboard({
   const single = selected.length === 1 ? selected[0] : null;
   const selectionBox = selected.length ? contentBounds(selected, byId) : null;
   // The arrow handles around a single selected shape or note (#942).
-  const connectHandles = editable && !!single && !editing && presenting === null && connectsFrom(single);
+  const connectHandles = editable && !!single && !editing && presenting === null && connectsFrom(single) && !isMindTopic(single);
   const editingItem = editing ? byId.get(editing) : undefined;
   const cursorStyle = panning
     ? "grabbing"
@@ -3487,6 +3549,7 @@ export default function Whiteboard({
     selected.length > 0 &&
     selected.some((i) => i.type !== "comment") &&
     !gesture.current &&
+    !mind.hidesBar() &&
     selectionBox &&
     (() => {
       // What the bar must not cover: the selection with its outline and
@@ -3494,7 +3557,8 @@ export default function Whiteboard({
       // and the text field while one is edited.
       const field = editingItem ? screenRect(editorBox(editingItem), 2) : null;
       if (field && barSize) field.bottom = Math.max(field.bottom, field.top + 4 + barSize.fieldH);
-      const avoid = screenRect(selectionBox, 6);
+      // Topics of a mind map: the bar keeps clear of the whole map.
+      const avoid = screenRect(mind.barBox(selected) ?? selectionBox, 6);
       const rotateHandle =
         single && !single.locked && !editing && !["connector", "pen", "comment", "frame", "rack", "device"].includes(single.type);
       // The arrow handles around a shape stay free too (#942).
@@ -3539,6 +3603,11 @@ export default function Whiteboard({
           {/* Phones: one row that scrolls sideways (app/globals.css); the
               menus of its buttons hang from the bar, outside the scroller. */}
           <div className="wb-style-scroll">
+          {/* Topics of mind maps: the map's actions; their format after
+              "Format" (mindmap.tsx, spec §5). */}
+          {mind.bar(selected)}
+          {!mind.hidesStyle(selected) && (
+          <>
           {types.has("sticky") &&
             stickyColors.map((c) => (
               <button
@@ -3925,6 +3994,8 @@ export default function Whiteboard({
           >
             <Trash size={16} />
           </button>
+          </>
+          )}
           </div>
         </div>
       );
@@ -3937,7 +4008,7 @@ export default function Whiteboard({
       const s = toScreen(box);
       return (
         <textarea
-          className={`wb-editor wb-editor-${it.type}${boardFontClass(it)}`}
+          className={`wb-editor wb-editor-${it.type}${boardFontClass(it)}${mind.editorClass(it)}`}
           aria-label={t("Text bearbeiten", "Edit text")}
           ref={(el) => {
             if (!el || el.dataset.ready) return;
@@ -3996,6 +4067,8 @@ export default function Whiteboard({
           onKeyDown={(e) => {
             // "@": the mention dialog (board-mention.tsx).
             if (!guest && mention.onKeyDown(e, it.id, it.type)) return e.stopPropagation();
+            // Topics: Enter confirms, Tab adds a subtopic, Escape discards.
+            if (mind.onEditorKey(e, it)) return e.stopPropagation();
             // Lists, bold/italic/underline marks (board-extras.tsx).
             if (extras.onEditorKey(e, it.id)) return e.stopPropagation();
             if (
@@ -4177,6 +4250,7 @@ export default function Whiteboard({
               ? [action("new-page", t("Neue Seite", "New page"), t("Neue Seite unter diesem Board anlegen und daneben öffnen", "Create a new page below this board and open it beside it"), <FilePlus size={18} />, () => void addNewPage())]
               : []),
             ...extras.insertActions,
+            action("mindmap", t("Mindmap", "Mind map"), t("Mindmap einfügen (Tab: Unterthema, Enter: weiteres Thema)", "Insert mind map (Tab: subtopic, Enter: another topic)"), <Graph size={18} />, () => mind.insert()),
             action("timeline", t("Zeitleiste", "Timeline"), t("Zeitleiste (Roadmap) einfügen", "Insert timeline (roadmap)"), <ChartBarHorizontal size={18} />, () => void insertLibraryShape(boardApi, "timeline", t)),
             action("import", t("Importieren …", "Import …"), t("Importieren … (Excalidraw, draw.io)", "Import … (Excalidraw, draw.io)"), <UploadSimple size={18} />, () => importInput.current?.click()),
             action("diagram", t("Mermaid/PlantUML importieren …", "Import Mermaid/PlantUML …"), t("Mermaid- oder PlantUML-Text als bearbeitbares Diagramm importieren", "Import Mermaid or PlantUML text as an editable diagram"), <Code size={18} />, () => setDiagram({ kind: "import" })),
@@ -4611,17 +4685,23 @@ export default function Whiteboard({
       className={`whiteboard${shownDark ? ` ${DARK_CANVAS_CLASS}` : ""}${fullscreen ? " wb-fullscreen" : ""}${layout.dock ? " wb-layout-dock" : ""}${layout.menu ? " wb-layout-menu" : ""}${showCables ? "" : " wb-cables-hidden"}`}
       tabIndex={0}
       aria-label={t("Whiteboard", "Whiteboard")}
+      {...mind.boardProps}
       // Each press and each command key begins an undo step of its own:
       // changes merge (captureTimeout) only within one gesture, a held key
       // or a stretch of typing. An insert, a drag, a lock or a duplicate
       // made right after another is still undone alone.
-      onPointerDownCapture={() => undo.stopCapturing()}
+      onPointerDownCapture={(e) => mind.keepsStep(e) || undo.stopCapturing()}
+      onContextMenu={(e) => mind.onContextMenu(e)}
       onKeyDownCapture={(e) => {
         const target = e.target as HTMLElement;
         if (!e.repeat && !target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) undo.stopCapturing();
       }}
       onKeyDown={onKeyDown}
-      onKeyUp={(e) => e.key === " " && setSpace(false)}
+      onKeyUp={(e) => {
+        if (e.key !== " ") return;
+        setSpace(false);
+        mind.onKeyUp(e);
+      }}
       onCopy={onCopy}
       onPaste={onPaste}
       onDragOver={(e) =>
@@ -4695,11 +4775,13 @@ export default function Whiteboard({
           {[...frames, ...others]
             .filter((item) => (showComments && commentsShown) || item.type !== "comment")
             .map((item) => (
+              // Lines of mind maps are drawn only: never hit or selected.
               <g
                 key={item.id}
-                data-item={item.id}
-                className={`wb-item wb-${item.type}${selection.has(item.id) ? " selected" : ""}${item.locked ? " locked" : ""}${extras.itemClass(item)}${rackItemClass(item)}`}
-                onPointerDown={(e) => onItemDown(e, item)}
+                data-item={isMindLine(item) ? undefined : item.id}
+                className={`wb-item wb-${item.type}${isMindLine(item) ? " wb-mind-line" : ""}${selection.has(item.id) ? " selected" : ""}${item.locked ? " locked" : ""}${extras.itemClass(item)}${rackItemClass(item)}`}
+                onPointerDown={isMindLine(item) ? undefined : (e) => onItemDown(e, item)}
+                {...mind.itemProps(item)}
               >
                 <WhiteboardShape
                   item={item}
@@ -4713,6 +4795,7 @@ export default function Whiteboard({
               </g>
             ))}
           <PrototypeBadges items={items} zoom={view.zoom} />
+          {mind.world}
           {facilitation.world}
           <RackWorld board={boardApi} />
           {selectionBox && (
@@ -4729,6 +4812,7 @@ export default function Whiteboard({
           {editable &&
             single &&
             !single.locked &&
+            !isMindTopic(single) &&
             single.type !== "connector" &&
             single.type !== "pen" &&
             single.type !== "comment" &&
@@ -4972,6 +5056,7 @@ export default function Whiteboard({
         );
       })}
       {editor}
+      {mind.chrome}
       {cellEdit &&
         (() => {
           const item = byId.get(cellEdit.id);
