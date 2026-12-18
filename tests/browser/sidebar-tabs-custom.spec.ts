@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { switchOn } from "./workspace-modules";
+import { customizeSidebar, doneCustomizing } from "./sidebar-customize";
 
 // Tabs of one's own in the sidebar (modules/app-shell/ui/sidebar-tabs.tsx,
 // modules/app-shell/ui/sidebar/sidebar-tab-add.tsx): a blank tab from the
@@ -73,10 +74,12 @@ test("a blank tab: named in place, a section added, kept after a reload, Alt + 3
   await expect.poll(async () => (await layoutNow(page)).tabs.map((tab) => tab.name ?? tab.id)).toEqual(["home", "meetings", "Projekte"]);
   const ownId = (await layoutNow(page)).tabs[2].id;
 
-  // A section added to it.
+  // A section added to it (edit mode).
+  await customizeSidebar(page);
   await sidebar.getByRole("button", { name: "Abschnitt hinzufügen" }).filter({ visible: true }).click();
   await page.getByRole("dialog", { name: "Abschnitt hinzufügen" }).locator('[data-add-choice="collections"]').click();
   await expect.poll(async () => (await layoutNow(page)).tabs[2].sections.map((row) => row.kind)).toEqual(["collections"]);
+  await doneCustomizing(page);
 
   // Kept after a reload, still chosen; Alt + 3 chooses it from Home.
   await page.reload();
@@ -97,9 +100,11 @@ test("a blank tab: named in place, a section added, kept after a reload, Alt + 3
   await expect.poll(async () => (await layoutNow(page)).tabs.map((tab) => tab.id)).toEqual(["home", "meetings"]);
   expect(ownId).not.toBe("meetings");
   await tablist.getByRole("tab", { name: /^Start/ }).click();
+  await customizeSidebar(page);
   await sidebar.getByRole("button", { name: "Abschnitt hinzufügen" }).filter({ visible: true }).click();
   await expect(page.getByRole("dialog", { name: "Abschnitt hinzufügen" }).locator('[data-add-choice="collections"]')).toBeVisible();
   await page.keyboard.press("Escape");
+  await doneCustomizing(page);
 
   // Meetings deleted: only the "+" is left beside Home, and it offers Meetings again.
   await tablist.getByRole("tab", { name: /^Meetings/ }).click({ button: "right" });

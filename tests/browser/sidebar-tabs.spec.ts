@@ -35,15 +35,16 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   const sidebar = page.locator("aside.sidebar");
   const tablist = sidebar.getByRole("tablist", { name: "Seitenleiste" });
   const tab = (name: RegExp) => tablist.getByRole("tab", { name });
-  // The fork: two tabs, Start and Meetings, each with its name and the
-  // same width; Chat lists in the Start tab.
+  // The fork: two tabs, Start and Meetings, each with its name; Chat lists in the Start tab.
   await expect(tablist.getByRole("tab")).toHaveCount(2);
   await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
+  // Each tab is a button of its own, as wide as its name.
   const [first, second] = await Promise.all([tab(/^Start/).boundingBox(), tab(/^Meetings/).boundingBox()]);
-  expect(Math.abs(first!.width - second!.width)).toBeLessThanOrEqual(1);
+  expect(first!.width).toBeGreaterThan(0);
+  expect(second!.width).toBeGreaterThan(0);
   await expect(tab(/^Meetings/).locator(".sidebar-tab-label")).toBeVisible();
   // Above the tabs, always: Search. The places are rows of the Start tab,
-  // a thin line below them.
+  // a gap (no line) below them.
   await expect(sidebar.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: /^Suchen/ })).toBeVisible();
   const pagesPanel = sidebar.locator("#sidebar-panel-home");
   await expect(pagesPanel).toBeVisible();
@@ -51,7 +52,7 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   // No Startseite row: the Start tab names it (chosen again, it opens it).
   await expect(rows.getByRole("button", { name: "Startseite" })).toHaveCount(0);
   await expect(rows.getByRole("button", { name: /^Posteingang/ })).toBeVisible();
-  await expect(pagesPanel.locator(".sidebar-divider")).toBeVisible();
+  await expect(pagesPanel.locator(".sidebar-divider")).toHaveCount(1);
   await expect(pagesPanel.locator("[data-chat-nav]")).toBeVisible({ timeout: 60_000 });
 
   // The page filter is always shown and keeps its text while another tab shows.

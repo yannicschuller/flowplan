@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { switchOn } from "./workspace-modules";
+import { customizeSidebar, doneCustomizing } from "./sidebar-customize";
 
 // The sections of P4 (modules/app-shell/ui/sidebar/): Recents lists a page
 // once it was opened, Upcoming the next meeting, a database view its
@@ -57,9 +58,13 @@ test("P4 sections: Recents, Upcoming, a database view, Private and Shared", asyn
   await page.goto("/#home");
   const sidebar = page.locator("aside.sidebar");
   const dialog = page.getByRole("dialog", { name: "Abschnitt hinzufügen" });
+  // "+ Add section" exists in the sidebar's edit mode only; the sections'
+  // content shows outside it.
   const addSection = async (key: string) => {
+    await customizeSidebar(page);
     await sidebar.getByRole("button", { name: "Abschnitt hinzufügen" }).first().click();
     await dialog.locator(`[data-add-choice="${key}"]`).click();
+    await doneCustomizing(page);
   };
   const section = (kind: string) => sidebar.locator(`[data-section-kind="${kind}"]`);
 
@@ -79,11 +84,13 @@ test("P4 sections: Recents, Upcoming, a database view, Private and Shared", asyn
   await expect(section("upcoming").locator('[data-upcoming="meeting"]', { hasText: `Abstimmung ${stamp}` })).toBeVisible({ timeout: 15_000 });
 
   // A database view: the database, then its view; its records link to them.
+  await customizeSidebar(page);
   await sidebar.getByRole("button", { name: "Abschnitt hinzufügen" }).first().click();
   await dialog.locator('[data-add-choice="databaseView"]').click();
   const views = page.getByRole("dialog", { name: "Datenbankansicht" });
   await views.locator(`[data-add-database="${db}"]`).click();
   await views.locator("[data-add-view]").first().click();
+  await doneCustomizing(page);
   const rows = section("databaseView").locator("[data-database-view-row]");
   await expect(rows).toHaveCount(2, { timeout: 15_000 });
   await expect(rows.first()).toContainText(`Erster ${stamp}`);
@@ -92,12 +99,14 @@ test("P4 sections: Recents, Upcoming, a database view, Private and Shared", asyn
   expect(stored?.pageId).toBe(db);
   expect(stored?.viewId).toBeTruthy();
   // The same view is not offered again.
+  await customizeSidebar(page);
   await sidebar.getByRole("button", { name: "Abschnitt hinzufügen" }).first().click();
   await dialog.locator('[data-add-choice="databaseView"]').click();
   await views.locator(`[data-add-database="${db}"]`).click();
   await expect(views.locator("[data-add-view]").first()).toBeDisabled();
   await views.getByRole("button", { name: "Zurück" }).click();
   await page.keyboard.press("Escape");
+  await doneCustomizing(page);
 
   // Private and Shared: the own private space in one, the team's in the other,
   // neither twice in All spaces.
@@ -109,9 +118,11 @@ test("P4 sections: Recents, Upcoming, a database view, Private and Shared", asyn
   await expect(sidebar.locator(`[data-space-id="${mine}"]`)).toHaveCount(1);
   await expect.poll(() => homeKinds(page)).toEqual(expect.arrayContaining(["recents", "upcoming", "databaseView", "private", "shared"]));
   // Each is offered once.
+  await customizeSidebar(page);
   await sidebar.getByRole("button", { name: "Abschnitt hinzufügen" }).first().click();
   for (const key of ["recents", "upcoming", "private", "shared"]) await expect(dialog.locator(`[data-add-choice="${key}"]`)).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await doneCustomizing(page);
 
   // Kept after a reload.
   await page.reload();

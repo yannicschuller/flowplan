@@ -20579,7 +20579,7 @@
       "to": [
         "tests/browser/database-controls.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ."
+      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog)."
     },
     {
       "from": "tests/browser/database-phone.spec.ts",
@@ -22229,7 +22229,7 @@
       "to": [
         "tests/browser/linked-databases.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Adds the view through the popover at the \"+\" (addViewOfType); it is named after its type."
     },
     {
       "from": "tests/browser/embeds.spec.ts",
@@ -41845,7 +41845,7 @@
       "to": [
         "tests/browser/home-masonry.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose dataset. The chart plots are role=\"region\" in the fork (de9cd17f3, strict jsx-a11y), named after their figure, so the figure regions are located with exact names."
+      "note": "HTML and SVG elements both expose dataset. The chart plots are role=\"region\" in the fork (de9cd17f3, strict jsx-a11y), named after their figure, so the figure regions are located with exact names. \"Anpassen\" is matched exactly: \"Seitenleiste anpassen\" is a button of the sidebar now."
     },
     {
       "from": "tests/browser/layout-first-paint.spec.ts",
@@ -77466,7 +77466,7 @@
       "to": [
         "tests/browser/invite-links.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Waits for the introduction or the workspace switch with a poll: both show together, which a strict-mode locator refuses."
     },
     {
       "from": "tests/browser/onboarding-migration.spec.ts",
@@ -77779,7 +77779,7 @@
       "to": [
         "tests/browser/drag-fluidity.spec.ts"
       ],
-      "note": "Check that releasing a reordered Home widget clears the dragging state even when the handle moved in the DOM. HTML and SVG elements both expose dataset. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the drag counters, reset all observed keys and preserve the pointer listener’s assignment result. Read data-row-id directly from Element while counting row rectangle measurements. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Check that releasing a reordered Home widget clears the dragging state even when the handle moved in the DOM. HTML and SVG elements both expose dataset. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the drag counters, reset all observed keys and preserve the pointer listener’s assignment result. Read data-row-id directly from Element while counting row rectangle measurements. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. \"Anpassen\" is matched exactly: \"Seitenleiste anpassen\" is a button of the sidebar now."
     },
     {
       "from": "tests/browser/formatted-text.spec.ts",
@@ -79411,7 +79411,7 @@
       "to": [
         "tests/browser/sidebar-tabs.spec.ts"
       ],
-      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The fork always shows the pages filter, so the spec types into it without opening it. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): two tabs of the person's layout, Start and Meetings (ids home and meetings, panel #sidebar-panel-home), Chat listed in Start; the places (Startseite, Posteingang …) are Start's shortcut rows (navigation \"Verknüpfungen\") with a divider, Search alone stays at the top. Upstream's Pages/Chat/Calendar steps become these. The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys."
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The fork always shows the pages filter, so the spec types into it without opening it. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): two tabs of the person's layout, Start and Meetings (ids home and meetings, panel #sidebar-panel-home), Chat listed in Start; the places (Startseite, Posteingang …) are Start's shortcut rows (navigation \"Verknüpfungen\") with a gap (no line, like Notion) before the sections, Search alone stays at the top. Upstream's Pages/Chat/Calendar steps become these. The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. The sidebar tabs are buttons as wide as their names: no equal-width check."
     },
     {
       "from": "tests/browser/sidebar-tap-no-scroll.spec.ts",
@@ -79491,7 +79491,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Check ISO relative date ranges and the persisted Berlin rule across midnight, then resume timers for the reloaded view. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Count notification permission requests in the init script and read the same counter after navigation. Check editor availability when polling the Home and End selection positions after editing a formula. Drop an unused declaration or parameter (eslint/no-unused-vars). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Check ISO relative date ranges and the persisted Berlin rule across midnight, then resume timers for the reloaded view. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Count notification permission requests in the init script and read the same counter after navigation. Check editor availability when polling the Home and End selection positions after editing a formula. Drop an unused declaration or parameter (eslint/no-unused-vars). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\"."
     },
     {
       "from": "tests/browser/ipad-keyboard-topbar.spec.ts",
@@ -87158,7 +87158,7 @@
       "to": [
         "tests/browser/invite-links.spec.ts"
       ],
-      "note": "The fork updates invite-links.spec to validate values before consuming them."
+      "note": "The fork updates invite-links.spec to validate values before consuming them. Waits for the introduction or the workspace switch with a poll: both show together, which a strict-mode locator refuses."
     },
     {
       "from": "tests/browser/issue-link-preview.spec.ts",
@@ -88046,7 +88046,7 @@
       "to": [
         "tests/browser/sidebar-tabs.spec.ts"
       ],
-      "note": "The fork updates sidebar-tabs.spec to validate values before consuming them."
+      "note": "The fork updates sidebar-tabs.spec to validate values before consuming them. The sidebar tabs are buttons as wide as their names: no equal-width check."
     },
     {
       "from": "tests/browser/sidebar-tap-steady.spec.ts",
@@ -88462,7 +88462,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "The fork updates workspace.spec to validate values before consuming them."
+      "note": "The fork updates workspace.spec to validate values before consuming them. Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\"."
     },
     {
       "from": "tests/browser/admin-push.spec.ts",
@@ -90951,7 +90951,7 @@
       "to": [
         "tests/browser/sidebar-tabs.spec.ts"
       ],
-      "note": "The fork's default Home tab has no Startseite row; the spec checks that the Home tab chosen again opens #home and chosen from the Meetings tab only switches tabs."
+      "note": "The fork's default Home tab has no Startseite row; the spec checks that the Home tab chosen again opens #home and chosen from the Meetings tab only switches tabs. The sidebar tabs are buttons as wide as their names: no equal-width check."
     },
     {
       "from": "tests/ai-dashboards.test.ts",

@@ -1,7 +1,9 @@
 "use client";
-// Editing the rows of a sidebar tab (modules/shared/sidebar-layout.ts, P2):
-// the shortcuts and the sections are each a list whose rows show their
-// tools while the pointer is over them or the focus in them – ⠿ at the
+// Editing the rows of a sidebar tab (modules/shared/sidebar-layout.ts, P2).
+// The row's menu (right click, the context menu key, Shift+F10) works at any
+// time and ends with "Customize sidebar"; the rest only in that edit mode
+// (sidebar-customize.ts): the shortcuts and the sections are each a list
+// whose rows show their tools while the pointer is over them or the focus in them – ⠿ at the
 // left to drag the row within its list, and at the right the settings
 // (the row's menu) and × (remove it from the sidebar). By touch a long
 // press on a row shows them. The row's menu – also by right click, the
@@ -33,6 +35,7 @@ import {
   type SidebarRowList,
 } from "@/modules/shared/sidebar-layout";
 import { useSidebarTabName } from "../sidebar-tabs";
+import { openSidebarCustomize, useSidebarCustomizing } from "./sidebar-customize";
 import type { ShellModel } from "../shell-model";
 
 // What the tools and the menu need to know of a row.
@@ -91,6 +94,7 @@ export function useRowEditing({
   // The Home put in when none of the layout's tabs shows is read-only: its
   // rows' ids are the default's, which a hidden tab may hold too.
   const editable = isStoredSidebarTab(layout, tab);
+  const customizing = useSidebarCustomizing();
   const listRef = useRef<HTMLElement | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null);
@@ -266,8 +270,18 @@ export function useRowEditing({
     "data-row-drop": drop?.id === id ? (drop.after ? "after" : "before") : undefined,
   });
   if (!editable)
-    return { editable, listProps: { ref: listProps.ref, "data-row-list": list }, rowProps: (id: string) => ({ "data-row-id": id }), tools: null, rowMenu: null };
-  return { editable, listProps, rowProps, tools, rowMenu };
+    return { editable, customizing: false, listProps: { ref: listProps.ref, "data-row-list": list }, rowProps: (id: string) => ({ "data-row-id": id }), tools: null, rowMenu: null };
+  // Outside "Customize sidebar": only the menu, no tools under the pointer.
+  if (!customizing)
+    return {
+      editable,
+      customizing,
+      listProps: { ref: listProps.ref, "data-row-list": list, onKeyDown: listProps.onKeyDown, onContextMenu: listProps.onContextMenu },
+      rowProps: (id: string) => ({ "data-row-id": id }),
+      tools: null,
+      rowMenu,
+    };
+  return { editable, customizing, listProps, rowProps, tools, rowMenu };
 }
 
 function RowTools({
@@ -361,6 +375,7 @@ function RowMenu({
   const { t } = shell.env;
   const { chooseStacked, editLayout, tabsActive, tabsPossible, visibleTabs } = shell.sidebarTabState;
   const tabName = useSidebarTabName();
+  const customizing = useSidebarCustomizing();
   const others = visibleTabs.filter((other) => other.id !== tab.id);
   const limited = list === "sections" && LIMITED_SECTIONS.includes(row.kind);
   const all = allOf(row.kind);
@@ -430,11 +445,19 @@ function RowMenu({
               {t("Als Tabs anzeigen", "Show as tabs")}
             </Dropdown.Item>
           )}
-          <Dropdown.Separator className="dropdown-separator" />
-          <Dropdown.Item className="dropdown-item danger" onSelect={() => editLayout(removeRowOp(tab.id, row.id))}>
+          <Dropdown.Item className="dropdown-item" onSelect={() => editLayout(removeRowOp(tab.id, row.id))}>
             <X />
-            {t("Aus der Seitenleiste entfernen", "Remove from sidebar")}
+            {list === "sections" ? t("Abschnitt entfernen", "Remove section") : t("Verknüpfung entfernen", "Remove shortcut")}
           </Dropdown.Item>
+          {!customizing && (
+            <>
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.Item className="dropdown-item" onSelect={openSidebarCustomize}>
+                <SlidersHorizontal />
+                {t("Seitenleiste anpassen", "Customize sidebar")}
+              </Dropdown.Item>
+            </>
+          )}
         </Dropdown.Content>
       </Dropdown.Portal>
     </Dropdown.Root>

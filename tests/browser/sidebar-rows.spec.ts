@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { switchOn } from "./workspace-modules";
+import { customizeSidebar, doneCustomizing } from "./sidebar-customize";
 
 // Editing the rows of a sidebar tab (modules/app-shell/ui/sidebar/sidebar-rows.tsx):
 // adding a shortcut (a place and a page), removing one, moving rows by
@@ -54,6 +55,11 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   const shortcuts = sidebar.locator("[data-sidebar-shortcuts]");
   await expect(shortcuts.locator('[data-shortcut="inbox"]')).toBeVisible({ timeout: 30_000 });
 
+  // Outside the edit mode: no add rows, no tools.
+  await expect(sidebar.getByRole("button", { name: "Verknüpfung hinzufügen" })).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "Abschnitt hinzufügen" })).toHaveCount(0);
+  await customizeSidebar(page);
+
   // A place.
   await sidebar.getByRole("button", { name: "Verknüpfung hinzufügen" }).click();
   const dialog = page.getByRole("dialog", { name: "Verknüpfung hinzufügen" });
@@ -102,6 +108,7 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
     .poll(async () => (await homeTab(page)).shortcuts.map((row) => row.action ?? row.kind).slice(0, 4))
     .toEqual(["inbox", "library", "graph", "tasks"]);
 
+  await doneCustomizing(page);
   await page.reload();
   await expect(shortcuts.locator('[data-shortcut="graph"]')).toBeVisible({ timeout: 30_000 });
   await expect(shortcuts.locator('[data-shortcut="page"]', { hasText: title })).toBeVisible();
@@ -119,15 +126,20 @@ test("sections: Show N, moved to the Meetings tab, added again; kept after a rel
   const collections = sidebar.locator('[data-section-kind="collections"]');
   await expect(collections).toBeVisible({ timeout: 30_000 });
 
+  // Outside the edit mode no section is added from the sidebar's rows.
+  await expect(sidebar.getByRole("button", { name: "Abschnitt hinzufügen" })).toHaveCount(0);
+
   // Show 3 for the spaces, from the row menu of their heading (right click).
   const spaces = sidebar.locator('[data-section-kind="spaces"]');
   await spaces.locator(".nav-section-title").first().click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Alle Bereiche: Menü" });
+  await expect(menu.getByRole("menuitem", { name: "Seitenleiste anpassen" })).toBeVisible();
   await menu.getByRole("menuitem", { name: /Anzeigen/ }).click();
   await page.getByRole("menuitemradio", { name: "3" }).click();
   await expect.poll(async () => (await homeTab(page)).sections.find((row) => row.kind === "spaces")?.limit).toBe(3);
 
-  // The collections to the Meetings tab, through the settings button.
+  // The collections to the Meetings tab, through the settings button (edit mode).
+  await customizeSidebar(page);
   await collections.locator(".nav-section-title").hover();
   await sidebar.getByRole("button", { name: "Einstellungen für Sammlungen" }).click();
   await page.getByRole("menu", { name: "Sammlungen: Menü" }).getByRole("menuitem", { name: /In Tab verschieben/ }).click();
@@ -136,11 +148,13 @@ test("sections: Show N, moved to the Meetings tab, added again; kept after a rel
   await expect
     .poll(async () => (await layoutNow(page)).tabs.find((tab) => tab.id === "meetings")?.sections.map((row) => row.kind))
     .toEqual(["collections"]);
+  await doneCustomizing(page);
   await sidebar.locator('[role="tab"][data-sidebar-tab="meetings"]').click();
   await expect(sidebar.locator(".sidebar-month-grid")).toBeVisible();
   await expect(sidebar.locator('[data-section-kind="collections"]')).toBeVisible();
 
   // Removed there, then added again on Home.
+  await customizeSidebar(page);
   await sidebar.locator('[data-section-kind="collections"] .nav-section-title').hover();
   await sidebar.getByRole("button", { name: "Sammlungen aus der Seitenleiste entfernen" }).click();
   await expect(sidebar.locator('[data-section-kind="collections"]')).toHaveCount(0);
@@ -148,6 +162,7 @@ test("sections: Show N, moved to the Meetings tab, added again; kept after a rel
   await sidebar.getByRole("button", { name: "Abschnitt hinzufügen" }).filter({ visible: true }).click();
   await page.getByRole("dialog", { name: "Abschnitt hinzufügen" }).locator('[data-add-choice="collections"]').click();
   await expect.poll(async () => (await homeTab(page)).sections.at(-1)?.kind).toBe("collections");
+  await doneCustomizing(page);
 
   await page.reload();
   await expect(sidebar.locator('[data-section-kind="collections"]')).toBeVisible({ timeout: 30_000 });
@@ -204,6 +219,7 @@ test("a section kept in the hidden Meetings tab is offered on Home and brought o
   const sidebar = page.locator("aside.sidebar");
   await expect(sidebar.locator('[data-section-kind="spaces"]')).toBeVisible({ timeout: 30_000 });
   await expect(sidebar.locator('[data-section-kind="collections"]')).toHaveCount(0);
+  await customizeSidebar(page);
   await sidebar.getByRole("button", { name: "Abschnitt hinzufügen" }).click();
   await page.getByRole("dialog", { name: "Abschnitt hinzufügen" }).locator('[data-add-choice="collections"]').click();
   await expect(sidebar.locator('[data-section-kind="collections"]')).toBeVisible();
@@ -221,6 +237,7 @@ test("a section's tools sit on its heading, with sections above it", async ({ pa
   const sidebar = page.locator("aside.sidebar");
   // Favourites and collections above the spaces.
   await expect(sidebar.locator('[data-section-kind="favorites"]')).toBeVisible({ timeout: 30_000 });
+  await customizeSidebar(page);
   const heading = sidebar.locator('[data-section-kind="spaces"] .nav-section-title').first();
   await heading.hover();
   const settings = sidebar.getByRole("button", { name: "Einstellungen für Alle Bereiche" });

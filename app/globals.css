@@ -730,9 +730,61 @@ a.icon-button {
 }
 .sidebar-divider {
   flex: none;
+  height: 12px;
+}
+/* "Customize sidebar" (modules/app-shell/ui/sidebar/sidebar-customize.ts):
+   a line between the shortcuts and the sections, every section one compact
+   row, "Done" at the bottom. */
+.sidebar-divider.sidebar-divider-line {
   height: 1px;
-  margin: 0 var(--sidebar-list-inset) 8px;
+  margin: 6px var(--sidebar-list-inset) 10px;
   background: var(--border);
+}
+.sidebar-section-compact {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+}
+.sidebar-section-compact:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -2px;
+}
+.sidebar-sections-customizing .sidebar-section-compact {
+  margin: 0 4px;
+  width: calc(100% - 8px);
+  color: var(--text);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.sidebar-section-compact > svg {
+  flex: none;
+  color: var(--muted);
+}
+.sidebar-sections-customizing .sidebar-section-row[data-row-active] > .sidebar-section-compact {
+  background: var(--hover);
+}
+.sidebar-customize-link {
+  margin-top: 16px;
+  color: var(--muted);
+}
+.sidebar-customize-done {
+  padding: 8px 10px;
+}
+.sidebar-customize-done > .button {
+  width: 100%;
+  justify-content: center;
 }
 /* Editing a tab's rows (modules/app-shell/ui/sidebar/sidebar-rows.tsx): the
    row under the pointer or the focus shows ⠿ in the left gutter and its
@@ -866,10 +918,7 @@ a.icon-button {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin: 0 10px 8px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  margin: 0 8px 8px;
   flex-shrink: 0;
   min-width: 0;
 }
@@ -907,7 +956,6 @@ a.icon-button {
 /* One tab to show: only the "+", at the row's right end. */
 .sidebar-tabs-single {
   justify-content: flex-end;
-  border-color: transparent;
 }
 .sidebar-tab-add-list {
   z-index: 1000;
@@ -957,11 +1005,11 @@ a.icon-button {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  /* Every tab the same width, each with its name (also a long Japanese one). */
-  flex: 1 1 0;
+  /* Each tab as wide as its name, a button of its own. */
+  flex: 0 1 auto;
   min-width: 0;
   height: 28px;
-  padding: 0 4px;
+  padding: 0 8px;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -977,23 +1025,14 @@ a.icon-button {
   }
 }
 .sidebar-tab.active {
-  background: var(--blue-light);
-  color: var(--blue);
+  background: var(--hover);
+  color: var(--text);
   font-weight: 600;
 }
 .sidebar-tab-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* Many tabs: below 56 px a tab not chosen shows only its icon. */
-.sidebar-tab {
-  container-type: inline-size;
-}
-@container (max-width: 56px) {
-  .sidebar-tab:not(.active) > .sidebar-tab-label {
-    display: none;
-  }
 }
 .sidebar-tab-list[data-icons-only] > .sidebar-tab:not(.sidebar-tab-renaming) > .sidebar-tab-label {
   position: absolute;
@@ -22906,6 +22945,46 @@ h3 .block-reactions {
   font-size: var(--text-sm);
   line-height: 1.3;
 }
+/* "+" beside the view tabs: a popover with a grid of the view types. */
+.view-add-menu {
+  width: 360px;
+  padding: 8px;
+}
+.view-add-menu-title {
+  padding: 4px 8px 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.view-add-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+}
+.view-add-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 64px;
+  padding: 8px 4px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: center;
+  cursor: pointer;
+  outline: none;
+}
+.view-add-item > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.view-add-item[data-highlighted] {
+  background: var(--hover);
+}
 
 /* ---------- Copy / move records (modules/databases/ui/record-transfer.tsx) ---------- */
 .record-menu {
@@ -34530,4 +34609,8 @@ td > span > .required-missing:only-child {
   .open-in-app .open-in-app-always {
     margin-left: 0;
   }
+}
+.sidebar-sections .sidebar-section-compact {
+  display: flex;
+  gap: 12px;
 }

@@ -4,7 +4,8 @@ import { OVERLAY_MAX, OVERLAY_MIN } from "@/modules/ui/edge-swipe";
 import { isMacPlatform, shortcutHint } from "@/modules/ui/keymap";
 import { SidebarTabBar, sidebarPanelId } from "../sidebar-tabs";
 import { SidebarTabAdd } from "./sidebar-tab-add";
-import { MagnifyingGlass } from "@phosphor-icons/react";
+import { MagnifyingGlass, SlidersHorizontal } from "@phosphor-icons/react";
+import { closeSidebarCustomize, openSidebarCustomize, useSidebarCustomizing } from "./sidebar-customize";
 import { MainNav } from "./main-nav";
 import { SidebarToolbar } from "./sidebar-toolbar";
 import { AccountMenu } from "./account-menu";
@@ -29,12 +30,14 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { endTreeHandleWithSidebar } = treeHandle;
   const { treeRoot } = treeUi;
   const { canCreate } = view;
+  const customizing = useSidebarCustomizing();
   const chatTabShown = visibleTabs.some((tab) => tab.id === sidebarTab && tab.kind === "chat");
   return (
     <>
       <aside
         ref={endTreeHandleWithSidebar}
         className="sidebar"
+        data-customizing={customizing ? "" : undefined}
         inert={!hydrated}
         tabIndex={mobile ? -1 : undefined}
         aria-label={mobile ? t("Navigation", "Navigation") : undefined}
@@ -42,6 +45,10 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
         // fields of the tabs stay folded until the magnifier opens them.
         data-drawer-compact={chipNav ? "" : undefined}
         data-filter-open={drawerFilter ? "" : undefined}
+        onKeyDown={(e) => {
+          // Escape leaves "Customize sidebar" unless a menu or dialog takes it.
+          if (customizing && e.key === "Escape" && !e.defaultPrevented) closeSidebarCustomize();
+        }}
         onBlur={(e) => {
           const field = e.target;
           if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value) setDrawerFilter(false);
@@ -124,9 +131,24 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           ref={treeRoot}
         >
           <SidebarTabPanels shell={shell} />
-          {touchPhone && gettingStarted}
+          {/* The sidebar's edit mode (sidebar-customize.ts), at the list's end. */}
+          {!customizing && (
+            <button type="button" className="favorite-nav flex justify-start sidebar-customize-link" onClick={openSidebarCustomize}>
+              <SlidersHorizontal size={15} aria-hidden />
+              <span>{t("Seitenleiste anpassen", "Customize sidebar")}</span>
+            </button>
+          )}
+          {touchPhone && !customizing && gettingStarted}
         </div>
-        {!touchPhone && <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">{gettingStarted}</div>}
+        {customizing ? (
+          <div className="sidebar-customize-done flex-none">
+            <button type="button" className="button primary" onClick={closeSidebarCustomize}>
+              {t("Fertig", "Done")}
+            </button>
+          </div>
+        ) : (
+          !touchPhone && <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">{gettingStarted}</div>
+        )}
         <AccountMenu
           safePadding={safeCollisionPadding()}
           boot={boot}

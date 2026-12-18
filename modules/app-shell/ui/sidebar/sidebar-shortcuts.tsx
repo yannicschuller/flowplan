@@ -128,7 +128,8 @@ export function useShortcutRows(shell: ShellModel) {
 // so is a page of another workspace or one the person cannot read (it is
 // not among the readable pages loaded here). Each row can be edited
 // (sidebar-rows.tsx); "+ Add shortcut" ends the list.
-// `divider`: sections follow – a thin line sets them apart.
+// `divider`: sections follow – a gap sets them apart, a line while the
+// sidebar is customized.
 export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; tab: SidebarLayoutTab; divider: boolean }) {
   "use no memo";
   const { core, frames, pageOpening, view } = shell;
@@ -155,7 +156,7 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
     const action = actionOf(shortcut);
     return { id: shortcut.id, kind: shortcut.kind, label: action ? rows[action].label : (pageOf(shortcut)?.title ?? "") };
   });
-  const { editable: editableTab, listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "shortcuts", rows: editable, shown: shownRow });
+  const { editable: editableTab, customizing, listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "shortcuts", rows: editable, shown: shownRow });
   return (
     <>
     {(shown.length > 0 || homeRow) && (
@@ -228,13 +229,13 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
     </nav>
     )}
     {rowMenu}
-    {editableTab && (
+    {editableTab && customizing && (
     <AddRowButton label={t("Verknüpfung hinzufügen", "Add shortcut")} onClick={() => setAdding(true)}>
       <Plus size={15} aria-hidden />
     </AddRowButton>
     )}
     {adding && <SidebarAddDialog shell={shell} tab={tab} list="shortcuts" rows={rows} onClose={() => setAdding(false)} />}
-    {divider && <div className="sidebar-divider" role="separator" />}
+    {divider && <div className={customizing ? "sidebar-divider sidebar-divider-line" : "sidebar-divider"} aria-hidden="true" />}
     </>
   );
 }
