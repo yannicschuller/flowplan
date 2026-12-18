@@ -85,13 +85,13 @@ export function applyStatePatch(state: unknown, ops: readonly PatchOp[]): unknow
     if (!isObject(root) && !Array.isArray(root)) root = typeof path[0] === "number" ? [] : {};
     let parent = root as Record<string | number, unknown>;
     for (const key of path.slice(0, -1)) {
-      if (!fits(parent, key) || (typeof key === "string" && ["__proto__", "constructor", "prototype"].includes(key))) return null;
+      if (!fits(parent, key) || key === "__proto__" || key === "constructor" || key === "prototype") return null;
       let next = parent[key];
       if (!isObject(next) && !Array.isArray(next)) next = parent[key] = {};
       parent = next as Record<string | number, unknown>;
     }
     const last = path[path.length - 1];
-    if (!fits(parent, last) || (typeof last === "string" && ["__proto__", "constructor", "prototype"].includes(last))) return null;
+    if (!fits(parent, last) || last === "__proto__" || last === "constructor" || last === "prototype") return null;
     if (op === "delete") {
       if (Array.isArray(parent) && typeof last === "number") parent.splice(last, 1);
       else delete parent[last];
