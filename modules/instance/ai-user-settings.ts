@@ -40,6 +40,7 @@ export const aiFeatureFlags = z.object({
   links: featureFlag,
   ask: featureFlag,
   database: featureFlag,
+  dashboards: featureFlag,
   actions: featureFlag,
   whiteboard: featureFlag,
   handwriting: featureFlag,

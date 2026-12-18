@@ -78,9 +78,10 @@ export function formatDateTime(at: number | Date, _tag: string | undefined, opti
 // the page's language, else the hour cycle of the browser's own language
 // (null: none known). Texts the server writes without a request (push,
 // e-mail, messengers) follow it on "automatic".
-type ReportHost = LanguageHost & { FlowplanApp?: { hours24?: z.JSONType }; FlowplanDesktop?: { hours24?: z.JSONType } };
+type ReportHost = LanguageHost & { FlowplanApp?: object; FlowplanDesktop?: object };
+const deviceClock = z.object({ hours24: z.boolean() });
 export function reportableHours24(host: ReportHost | undefined = typeof window === "undefined" ? undefined : window): boolean | null {
-  const device = z.boolean().safeParse(host?.FlowplanApp?.hours24 ?? host?.FlowplanDesktop?.hours24).data ?? null;
+  const device = deviceClock.safeParse(host?.FlowplanApp).data?.hours24 ?? deviceClock.safeParse(host?.FlowplanDesktop).data?.hours24 ?? null;
   if (device !== null) return device;
   const regional = browserHours24(LOCALE_TAG, host);
   if (regional !== null) return regional;

@@ -25,8 +25,7 @@ test("zebra rows: a boolean of the view, in the API document, set by MCP on tabl
   const base: View = { id: "v", name: "Table", type: "table", filters: [], sorts: [] };
   assert.equal(viewSchema.parse({ ...base, zebra: true }).zebra, true);
   assert.equal(viewSchema.safeParse({ ...base, zebra: "ja" }).success, false);
-  const doc = openApiDocument() as { components: { schemas: { View: { properties: Record<string, { type?: string }> } } } };
-  assert.equal(doc.components.schemas.View.properties.zebra?.type, "boolean");
+  assert.match(JSON.stringify(openApiDocument()), /"zebra":\{"type":"boolean"\}/);
 
   const owner = await user("owner");
   const wid = await createWorkspace(owner.id, "Zebra");
