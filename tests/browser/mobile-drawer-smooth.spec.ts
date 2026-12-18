@@ -149,9 +149,13 @@ test("Navigation: opening and closing the drawer does not render the open docume
   const snapshot = () =>
     page.evaluate(() => {
       type Fiber = { tag: number; return: Fiber | null; alternate: Fiber | null; stateNode: unknown; memoizedProps: Record<string, unknown> | null; memoizedState: unknown };
-      const el = document.querySelector(".page-content .ProseMirror")!;
-      const key = Object.keys(el).find((k) => k.startsWith("__reactFiber$"))!;
-      const start = (el as unknown as Record<string, Fiber>)[key];
+      // ProseMirror creates its own element; the nearest ancestor that
+      // React rendered carries the fiber.
+      const fiberKey = (n: Element) => Object.keys(n).find((k) => k.startsWith("__reactFiber$"));
+      let el: Element | null = document.querySelector(".page-content .ProseMirror");
+      while (el && !fiberKey(el)) el = el.parentElement;
+      if (!el) throw new Error("no React element around the editor");
+      const start = (el as unknown as Record<string, Fiber>)[fiberKey(el)!];
       // The fiber of the committed tree (a DOM node may point at either twin).
       let root: Fiber = start;
       while (root.return) root = root.return;
