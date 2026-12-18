@@ -2027,6 +2027,13 @@ function migrate(d: DatabaseSync) {
   // An older version ignores the columns and shows the list and the panel
   // as before, so no new number.
   migratePageLayoutPrefs(d);
+  // Results from transcripts and texts (#1317, lib/ai/results.ts):
+  // ai_results (what was added from a source, so a re-run does not add it
+  // twice), ai_result_mappings (where tasks and decisions of a meeting
+  // series, a page or a person's recordings go) and ai_result_sets
+  // (suggestions prepared after processing). An older version ignores the
+  // tables, so no new number.
+  migrateAiResults(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2336,6 +2343,13 @@ export function migrateCommentImport(d: DatabaseSync) {
 // database. Whether a threshold was announced is kept in automation_runs
 // (key "response:risk" …), as the rules do. An older version would leave
 // the clocks behind the records' changes, hence the number.
+export function migrateAiResults(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS ai_results(source TEXT NOT NULL,hash TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,item_type TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,PRIMARY KEY(source,hash));
+    CREATE INDEX IF NOT EXISTS ai_results_workspace ON ai_results(workspace_id);
+    CREATE TABLE IF NOT EXISTS ai_result_mappings(workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,scope TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(workspace_id,scope,kind));
+    CREATE TABLE IF NOT EXISTS ai_result_sets(source TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,payload TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(source,user_id));
+    CREATE INDEX IF NOT EXISTS ai_result_sets_workspace ON ai_result_sets(workspace_id);`);
+}
 export function migrateSla(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS row_sla(row_id TEXT PRIMARY KEY REFERENCES rows(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,started_at INTEGER NOT NULL,first_status TEXT NOT NULL DEFAULT '',responded_at INTEGER,response_elapsed INTEGER,resolved_at INTEGER,resolution_elapsed INTEGER,paused_since INTEGER,paused_ms INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS row_sla_page ON row_sla(page_id);`);

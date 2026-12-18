@@ -47,6 +47,9 @@ import { DATABASE_CONTEXT_LIMITS, databaseContext, databaseNotes } from "./datab
 import type { DatabaseNote } from "./database-note";
 import { filterAsync, mapAsync } from "../each-async";
 import { fence } from "./prompts";
+import { normalizeProposal } from "./database-fields";
+import { isEncryptedPage } from "../e2ee-server";
+import { moduleOffIn } from "../workspace-modules";
 
 export const ACTION_LIMITS = {
   actions: 12,
@@ -62,7 +65,7 @@ export const ACTION_LIMITS = {
   records: 30,
 } as const;
 
-export const ACTION_TOOLS = ["create_page", "create_tasks", "append_text", "create_record", "update_record"] as const;
+export const ACTION_TOOLS = ["create_page", "create_tasks", "append_text", "create_record", "update_record", "create_database", "schedule_meeting"] as const;
 
 const ref = z.string().trim().min(1).max(100);
 const cellsSchema = z.record(z.string().max(200), z.unknown());
@@ -91,6 +94,25 @@ export const actionSchema = z.discriminatedUnion("tool", [
   z.object({ tool: z.literal("append_text"), pageId: ref, markdown: z.string().trim().min(1).max(ACTION_LIMITS.markdown) }),
   z.object({ tool: z.literal("create_record"), databaseId: ref, cells: cellsSchema }),
   z.object({ tool: z.literal("update_record"), databaseId: ref, recordId: ref, cells: cellsSchema }),
+  // Results (#1317, lib/ai/results.ts): a new database from a reviewed
+  // proposal (lib/ai/database.ts proposeDatabase) …
+  z.object({
+    tool: z.literal("create_database"),
+    spaceId: ref,
+    parentId: ref.nullish(),
+    title: z.string().trim().min(1).max(ACTION_LIMITS.title),
+    proposal: z.object({ fields: z.array(z.unknown()).min(1).max(40), rows: z.array(z.unknown()).max(10).default([]) }),
+  }),
+  // … and a follow-up meeting (lib/scheduling/meetings.ts createMeeting).
+  z.object({
+    tool: z.literal("schedule_meeting"),
+    title: z.string().trim().min(1).max(ACTION_LIMITS.title),
+    agenda: z.string().max(5000).default(""),
+    start: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+    timeZone: z.string().min(1).max(100),
+    duration: z.number().int().min(5).max(24 * 60).default(30),
+    members: z.array(ref).max(100).default([]),
+  }),
 ]);
 export type AiAction = z.infer<typeof actionSchema>;
 
@@ -120,8 +142,10 @@ export type ActionResult = {
   pageId?: string;
   rowId?: string;
   title?: string;
+  // A follow-up meeting that was scheduled (schedule_meeting).
+  meetingId?: string;
   // How to take it back: created pages and records go to the trash.
-  undo?: { action: "page.delete"; pageId: string } | { action: "row.delete"; pageId: string; rowId: string };
+  undo?: { action: "page.delete"; pageId: string } | { action: "row.delete"; pageId: string; rowId: string } | { action: "scheduling.cancel"; meetingId: string };
 };
 
 // ---- Context for the model ----
@@ -432,6 +456,35 @@ async function checkAction(user: Identity, workspaceId: string, action: AiAction
         view: { target: `${page.title} / ${recordTitle(fields, storedCells(row.cells))}`, cells: await display(fields, cells) },
       };
     }
+    case "create_database": {
+      const space = await one<Space>("SELECT * FROM spaces WHERE id=? AND workspace_id=? AND deleted_at IS NULL", action.spaceId, workspaceId);
+      if (!space || !editable(await spaceRole(user, space))) throw new HttpError(403, "Kein Zugriff auf Bereich.");
+      if (await isEncryptedPage({ space_id: space.id })) throw new HttpError(409, "In verschlüsselten Bereichen ändert die KI nichts.");
+      if (action.parentId) {
+        const parent = await requirePage(user, action.parentId, true);
+        if (parent.space_id !== space.id) throw new HttpError(400, "Übergeordnete Seite liegt in anderem Bereich.");
+      }
+      // The same checks the page dialog's AI proposal gets.
+      const proposal = normalizeProposal({ fields: action.proposal.fields, rows: action.proposal.rows });
+      return {
+        action: { ...action, parentId: action.parentId || null, proposal },
+        view: { target: space.name, title: action.title, cells: proposal.fields.map((f) => ({ name: f.name, value: f.type })) },
+      };
+    }
+    case "schedule_meeting": {
+      if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
+      if (await moduleOffIn("scheduling", workspaceId)) throw new HttpError(403, "Meetings sind in diesem Arbeitsbereich ausgeschaltet.");
+      const people = await members(workspaceId);
+      const invited = [...new Set(action.members.map((m) => memberBy(people, m)?.id).filter((id): id is string => !!id && id !== user.id))];
+      return {
+        action: { ...action, members: invited },
+        view: {
+          target: action.start.replace("T", " "),
+          title: action.title,
+          ...(invited.length ? { cells: [{ name: "members", value: invited.map((id) => people.find((p) => p.id === id)!.name).join(", ") }] } : {}),
+        },
+      };
+    }
   }
 }
 const reason = (error: unknown) =>
@@ -496,6 +549,76 @@ export async function appendHtml(user: Identity, pageId: string, html: string, o
   });
 }
 
+// Checks one action again from scratch and runs it as the person (also
+// for results, lib/ai/results.ts). Throws why it cannot run.
+export async function executeAction(user: Identity, workspaceId: string, raw: AiAction, names = nameLookup()): Promise<Omit<ActionResult, "index">> {
+  const { action } = await checkAction(user, workspaceId, raw);
+  const tool = action.tool;
+  switch (action.tool) {
+    case "create_page": {
+      const { id } = (await command(user, {
+        action: "page.create",
+        workspaceId: workspaceId,
+        spaceId: action.spaceId,
+        ...(action.parentId ? { parentId: action.parentId } : {}),
+        title: action.title,
+        kind: "document",
+      })) as { id: string };
+      if (action.markdown.trim()) await appendHtml(user, id, markdownToHtml(action.markdown, aiAnswerHref));
+      await audit(user.id, "ai.action", id, "create_page");
+      return { tool, ok: true, pageId: id, title: action.title, undo: { action: "page.delete", pageId: id } };
+    }
+    case "create_tasks": {
+      await appendHtml(user, action.pageId, await tasksHtml(action.tasks, names));
+      await audit(user.id, "ai.action", action.pageId, `create_tasks:${action.tasks.length}`);
+      return { tool, ok: true, pageId: action.pageId };
+    }
+    case "append_text": {
+      await appendHtml(user, action.pageId, markdownToHtml(action.markdown, aiAnswerHref));
+      await audit(user.id, "ai.action", action.pageId, "append_text");
+      return { tool, ok: true, pageId: action.pageId };
+    }
+    case "create_record": {
+      const { id } = (await command(user, { action: "row.create", pageId: action.databaseId, cells: action.cells })) as { id: string };
+      await audit(user.id, "ai.action", id, "create_record");
+      return { tool, ok: true, pageId: action.databaseId, rowId: id, undo: { action: "row.delete", pageId: action.databaseId, rowId: id } };
+    }
+    case "update_record": {
+      const { row } = await requireRow(user, action.databaseId, action.recordId, true);
+      await command(user, { action: "row.update", pageId: action.databaseId, rowId: row.id, version: row.version, cells: action.cells });
+      await audit(user.id, "ai.action", row.id, "update_record");
+      return { tool, ok: true, pageId: action.databaseId, rowId: row.id };
+    }
+    case "create_database": {
+      const { id } = (await command(user, {
+        action: "page.create",
+        workspaceId,
+        spaceId: action.spaceId,
+        ...(action.parentId ? { parentId: action.parentId } : {}),
+        title: action.title,
+        kind: "database",
+        aiDatabase: action.proposal,
+      })) as { id: string };
+      await audit(user.id, "ai.action", id, "create_database");
+      return { tool, ok: true, pageId: id, title: action.title, undo: { action: "page.delete", pageId: id } };
+    }
+    case "schedule_meeting": {
+      const view = (await command(user, {
+        action: "scheduling.create",
+        workspaceId,
+        title: action.title,
+        agenda: action.agenda,
+        start: action.start,
+        timeZone: action.timeZone,
+        duration: action.duration,
+        members: action.members,
+      })) as { id: string };
+      await audit(user.id, "ai.action", view.id, "schedule_meeting");
+      return { tool, ok: true, title: action.title, meetingId: view.id, undo: { action: "scheduling.cancel", meetingId: view.id } };
+    }
+  }
+}
+
 export const runInput = z.object({
   workspaceId: z.uuid(),
   actions: z.array(z.unknown()).min(1).max(ACTION_LIMITS.actions),
@@ -513,43 +636,7 @@ export async function runActions(user: Identity, raw: unknown): Promise<{ result
     const tool = parsed.success ? parsed.data.tool : "";
     if (!parsed.success) return { index, tool, ok: false, error: "Ungültige Eingabe." };
     try {
-      const { action } = await checkAction(user, input.workspaceId, parsed.data);
-      switch (action.tool) {
-        case "create_page": {
-          const { id } = (await command(user, {
-            action: "page.create",
-            workspaceId: input.workspaceId,
-            spaceId: action.spaceId,
-            ...(action.parentId ? { parentId: action.parentId } : {}),
-            title: action.title,
-            kind: "document",
-          })) as { id: string };
-          if (action.markdown.trim()) await appendHtml(user, id, markdownToHtml(action.markdown, aiAnswerHref));
-          await audit(user.id, "ai.action", id, "create_page");
-          return { index, tool, ok: true, pageId: id, title: action.title, undo: { action: "page.delete", pageId: id } };
-        }
-        case "create_tasks": {
-          await appendHtml(user, action.pageId, await tasksHtml(action.tasks, names));
-          await audit(user.id, "ai.action", action.pageId, `create_tasks:${action.tasks.length}`);
-          return { index, tool, ok: true, pageId: action.pageId };
-        }
-        case "append_text": {
-          await appendHtml(user, action.pageId, markdownToHtml(action.markdown, aiAnswerHref));
-          await audit(user.id, "ai.action", action.pageId, "append_text");
-          return { index, tool, ok: true, pageId: action.pageId };
-        }
-        case "create_record": {
-          const { id } = (await command(user, { action: "row.create", pageId: action.databaseId, cells: action.cells })) as { id: string };
-          await audit(user.id, "ai.action", id, "create_record");
-          return { index, tool, ok: true, pageId: action.databaseId, rowId: id, undo: { action: "row.delete", pageId: action.databaseId, rowId: id } };
-        }
-        case "update_record": {
-          const { row } = await requireRow(user, action.databaseId, action.recordId, true);
-          await command(user, { action: "row.update", pageId: action.databaseId, rowId: row.id, version: row.version, cells: action.cells });
-          await audit(user.id, "ai.action", row.id, "update_record");
-          return { index, tool, ok: true, pageId: action.databaseId, rowId: row.id };
-        }
-      }
+      return { index, ...(await executeAction(user, input.workspaceId, parsed.data, names)) };
     } catch (error) {
       if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("KI-Aktion fehlgeschlagen:", (error as Error)?.message);
       return { index, tool, ok: false, error: reason(error) };

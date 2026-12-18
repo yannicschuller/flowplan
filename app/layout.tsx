@@ -19,6 +19,7 @@ import "./library.css";
 import "./subspaces.css";
 import "./document-list.css";
 import "./instance-move.css";
+import "./ai-results.css";
 import "./backup-restore.css";
 import "./admin-monitoring.css";
 import "./admin-users.css";

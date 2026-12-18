@@ -1964,6 +1964,14 @@ const exact: Record<string, string> = {
   // AI actions, long recordings (lib/ai/actions.ts, lib/transcribe.ts)
   "Die KI hat eine ungültige Aktion vorgeschlagen.": "The AI proposed an invalid action.",
   "Die Aktion ist nicht möglich.": "The action is not possible.",
+  // Results from transcripts and texts (lib/ai/results.ts, #1317)
+  "Ergebnisse aus Transkripten sind in diesem Arbeitsbereich ausgeschaltet.": "Results from transcripts are switched off in this workspace.",
+  "Hier steht noch nichts, woraus sich Ergebnisse ableiten lassen.": "There is nothing here yet to derive results from.",
+  "Kein Termin genannt.": "No date was named.",
+  "Diese Art von Ergebnis ist ausgeschaltet.": "This kind of result is switched off.",
+  "Schon aus dieser Quelle hinzugefügt.": "Already added from this source.",
+  "Kein Ziel gewählt.": "No target chosen.",
+  "Kein Bereich gewählt.": "No space chosen.",
   // Plans in "KI fragen" (lib/ai/plan.ts, #462)
   "Die KI hat einen ungültigen Schritt vorgeschlagen.": "The AI proposed an invalid step.",
   "Der Schritt ist nicht möglich.": "The step is not possible.",

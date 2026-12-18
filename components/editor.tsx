@@ -57,7 +57,7 @@ import { ImageTools } from "./image-tools";
 import { TableShortcuts } from "@/lib/table-commands";
 import { AiWriter, blocksFromHtml, type AiWriterRequest } from "./ai-writer";
 import { useAi, useAiAvailability, useAiBlockedHint } from "./ai-context";
-import { AiActionsPanel, type AiActionsRequest } from "./ai-actions";
+import { AiResultsPanel, type AiResultsRequest } from "./ai-results";
 import { transcribeRecording } from "@/lib/transcribe-client";
 import { transcriptHtml, transcriptText } from "@/lib/transcript";
 import { canRecordInApp, recordInApp } from "@/lib/native-voice";
@@ -269,7 +269,7 @@ import { WorkflowButtonView } from "./workflow-button";
 import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/lib/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/lib/callout-types";
-import { pageLocationHash } from "@/lib/page-location";
+import { pageLocationHash, parsePageLocation } from "@/lib/page-location";
 import { withPdfView } from "./pdf-node";
 import { LiveFileNames } from "./file-live-names";
 import type { Page, User } from "@/lib/types";
@@ -624,14 +624,30 @@ function DocumentEditor({
   // "Lernkarten erstellen" from a selection (components/study/ai-cards.tsx).
   const aiCards = useAiAvailability("flashcards", pageId);
   const aiSummarize = useAiAvailability("summarize", pageId, { device: true });
-  // Tasks and summary from a meeting transcript (components/ai-actions.tsx).
+  // Results of a voice note's transcript, the page or a selection
+  // (components/ai-results.tsx, #1317).
   const aiActions = useAiAvailability("actions", pageId);
   const aiWorkspace = useAi().workspaceId;
   const hiddenModules = useHiddenModules();
   // Comments hidden (#794, by the person or for the instance): no comment
   // bar, margin or highlights and no way to comment.
   const commentsShown = !hiddenModules.includes("comments");
-  const [transcriptActions, setTranscriptActions] = useState<AiActionsRequest | null>(null);
+  const [transcriptActions, setTranscriptActions] = useState<AiResultsRequest | null>(null);
+  // "Ergebnisse ableiten" from the page menu (components/workspace-app.tsx)
+  // and the inbox notice of results prepared after a recording
+  // ("&results=1", lib/page-location.ts).
+  useEffect(() => {
+    if (embedded || rowId || !aiWorkspace) return;
+    const ask = (event: Event) => {
+      if ((event as CustomEvent<{ pageId?: string }>).detail?.pageId === pageId) setTranscriptActions({ source: { kind: "page", pageId } });
+    };
+    window.addEventListener("flowplan:extract-results", ask);
+    if (parsePageLocation(location.hash)?.results && parsePageLocation(location.hash)?.pageId === pageId) {
+      setTranscriptActions({ source: { kind: "page", pageId } });
+      history.replaceState(history.state, "", pageLocationHash({ pageId }));
+    }
+    return () => window.removeEventListener("flowplan:extract-results", ask);
+  }, [embedded, rowId, pageId, aiWorkspace]);
   const aiBlockedHint = useAiBlockedHint();
   const aiWriteRef = useRef(aiWrite);
   aiWriteRef.current = aiWrite;
@@ -2277,7 +2293,7 @@ function DocumentEditor({
         const at = editor.state.selection.from;
         if (summarize) setAiRequest({ kind: "transcript", from: at, to: at, text: transcriptText(data, speaker) });
         if (actions && aiWorkspace)
-          setTranscriptActions({ instruction: t("Aufgaben und Zusammenfassung erzeugen", "Generate tasks and summary"), context: transcriptText(data, speaker), pageId, mode: "transcript" });
+          setTranscriptActions({ source: { kind: "page", pageId, text: transcriptText(data, speaker).slice(0, 120_000), date: todayLocal() } });
         return;
       }
       const paragraphs = String(data.text || "")
@@ -2296,7 +2312,7 @@ function DocumentEditor({
           setAiRequest({ kind: "transcript", from: at, to: at, text: paragraphs.join("\n\n") });
         }
         if (actions && aiWorkspace)
-          setTranscriptActions({ instruction: t("Aufgaben und Zusammenfassung erzeugen", "Generate tasks and summary"), context: paragraphs.join("\n\n"), pageId, mode: "transcript" });
+          setTranscriptActions({ source: { kind: "page", pageId, text: paragraphs.join("\n\n").slice(0, 120_000), date: todayLocal() } });
       } else onError(t("In der Aufnahme wurde keine Sprache erkannt.", "No speech was recognised in the recording."));
     } catch (error) {
       onError((error as Error).message);
@@ -4383,6 +4399,8 @@ function DocumentEditor({
           cards={aiCards}
           comments={commentsShown}
           onCards={(text) => window.dispatchEvent(new CustomEvent("flowplan:flashcards-ai", { detail: { pageId, rowId: rowId || null, text } }))}
+          results={embedded || rowId || !aiWorkspace ? "hidden" : aiActions}
+          onResults={(text) => setTranscriptActions({ source: { kind: "page", pageId, text: text.slice(0, 120_000) } })}
           tools={{
             inlineMath: openInlineMath,
             suggesting,
@@ -4432,7 +4450,7 @@ function DocumentEditor({
           void insertVoice(file, toText, summarize, actions, null, seconds);
         }}
       />
-      {aiWorkspace && <AiActionsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}
+      {aiWorkspace && <AiResultsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}
       <Modal sheet
         open={!!syncedPicker}
         title={t("Synchronisierten Block einfügen", "Insert synced block")}
