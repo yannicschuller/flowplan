@@ -48281,7 +48281,7 @@
       "to": [
         "modules/files/file-text.ts"
       ],
-      "note": "Log the string message returned by errorMessage or a nonempty fallback while keeping the existing recovery path."
+      "note": "Log the string message returned by errorMessage or a nonempty fallback while keeping the existing recovery path. Store the text without NUL characters (PostgreSQL text rejects them) and mark a file failed when its text cannot be stored, so one file never blocks the queue."
     },
     {
       "from": "modules/files/image-placeholders.ts",

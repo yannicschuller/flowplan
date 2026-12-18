@@ -112,6 +112,10 @@ async function extract(file: { id: string; name: string; mime: string }) {
     status: pages.length ? "ocr" : "ok",
   };
 }
+// PostgreSQL's text takes no NUL character ("invalid byte sequence for
+// encoding UTF8: 0x00"); PDFs and Office files may contain them (e.g. UTF-16
+// text read as single bytes), and they carry nothing to search for.
+const storableText = (text: string) => text.replaceAll("\0", "");
 // Extracts text of PDFs, Office, Numbers and Pages files and images without a stored result;
 // failures are stored too, so a broken file is not retried on every run.
 export async function extractPendingFileTexts(limit = 5) {
@@ -140,12 +144,16 @@ export async function extractPendingFileTexts(limit = 5) {
       );
     }
     // The file may have been deleted meanwhile; then nothing is stored.
-    await run(
-      "INSERT INTO file_texts(file_id,text,status) SELECT id,?,? FROM files WHERE id=? ON CONFLICT DO NOTHING",
-      text.slice(0, MAX_PDF_TEXT),
-      status,
-      file.id,
-    );
+    const store = (value: string, outcome: string) =>
+      run("INSERT INTO file_texts(file_id,text,status) SELECT id,?,? FROM files WHERE id=? ON CONFLICT DO NOTHING", value, outcome, file.id);
+    try {
+      await store(storableText(text).slice(0, MAX_PDF_TEXT), status);
+    } catch (error) {
+      // Stored as failed, or the file would come first again every round
+      // and no file after it would be read.
+      console.error(`Storing the text of file ${file.id} failed:`, errorMessage(error) || "Unknown error");
+      await store("", "error");
+    }
   }
   return pending.length;
 }
