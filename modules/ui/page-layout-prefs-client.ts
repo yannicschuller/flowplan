@@ -50,7 +50,7 @@ export function usePageCommentsPlace(): PageCommentsPlace {
   return useSyncExternalStore(pageComments.subscribe, pageComments.get, () => DEFAULT_PAGE_COMMENTS);
 }
 
-// What the open document's text points to (modules/documents/linked-pages.ts), per
+// What the open document's text points to (modules/ui/linked-pages.ts), per
 // document: the page's ("<page>") or a record's ("<database>:<record>").
 // The editor's owner hands on the HTML as it loads and while it is typed
 // (workspace-app for pages, modules/databases/ui/row-document.tsx for records).

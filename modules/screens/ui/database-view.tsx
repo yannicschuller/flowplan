@@ -330,7 +330,7 @@ import { DraftInput } from "@/modules/databases/ui/draft-input";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { RecordActivity } from "@/modules/databases/ui/record-activity";
 import { RecordCommentBox } from "@/modules/comments/ui/record-comment-box";
-import { usePageCommentsPlace } from "@/modules/documents/page-layout-prefs-client";
+import { usePageCommentsPlace } from "@/modules/ui/page-layout-prefs-client";
 import { PageComment } from "@/modules/comments/ui/page-comment";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { RecordSkeleton, rememberViewType, ViewSkeleton } from "@/modules/ui/ui/skeleton";

@@ -63,7 +63,7 @@ import { setTextSizeLocal, textSizePref, useTextSize } from "@/modules/appearanc
 import { fullWidthPages, setFullWidthPagesLocal, useFullWidthPages } from "@/modules/document-model/page-width-pref-client";
 import { commentMargin, setCommentMarginLocal, useCommentMargin } from "@/modules/comments/comment-margin-pref-client";
 import type { PageCommentsPlace, SubpageListPref } from "@/modules/shared/page-layout-prefs";
-import { pageCommentsPlace, setPageCommentsLocal, setSubpageListLocal, subpageListPref, usePageCommentsPlace, useSubpageList } from "@/modules/documents/page-layout-prefs-client";
+import { pageCommentsPlace, setPageCommentsLocal, setSubpageListLocal, subpageListPref, usePageCommentsPlace, useSubpageList } from "@/modules/ui/page-layout-prefs-client";
 import { setStrikeDoneTasksLocal, strikeDoneTasks, useStrikeDoneTasks } from "@/modules/documents/done-strike-pref-client";
 import type { WhiteboardCanvasPref } from "@/modules/shared/whiteboard-canvas-pref";
 import { setWhiteboardCanvasLocal, useWhiteboardCanvas, whiteboardCanvas } from "@/modules/whiteboards/whiteboard-canvas-pref-client";

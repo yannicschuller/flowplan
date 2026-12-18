@@ -11,8 +11,8 @@ import { pageLocationHash } from "@/modules/ui/page-location";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import type { RecordSubPagesPlace } from "@/modules/database-model/record-layout";
 import type { Page } from "@/modules/shared/types";
-import { listedSubPages } from "@/modules/documents/linked-pages";
-import { documentKey, useDocumentLinks, useSubpageList } from "@/modules/documents/page-layout-prefs-client";
+import { listedSubPages } from "@/modules/ui/linked-pages";
+import { documentKey, useDocumentLinks, useSubpageList } from "@/modules/ui/page-layout-prefs-client";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon } from "@/modules/ui/ui/ui";
 

@@ -1,5 +1,5 @@
 import type { Bootstrap, Page } from "@/modules/shared/types";
-import { documentKey, publishDocumentLinks } from "@/modules/documents/page-layout-prefs-client";
+import { documentKey, publishDocumentLinks } from "@/modules/ui/page-layout-prefs-client";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import type { PageData } from "./page-data";
 import type { Screen } from "./screen";

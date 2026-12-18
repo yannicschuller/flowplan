@@ -39,7 +39,7 @@ import { setPageOpenLocal } from "@/modules/database-model/page-open-pref-client
 import { setNotificationSoundLocal } from "@/modules/notifications/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/modules/notifications/task-done-sound-client";
 import { primeClockPref, reportDeviceClock, setClockPrefLocal } from "@/modules/ui/clock";
-import { setPageCommentsLocal, setSubpageListLocal, usePageCommentsPlace } from "@/modules/documents/page-layout-prefs-client";
+import { setPageCommentsLocal, setSubpageListLocal, usePageCommentsPlace } from "@/modules/ui/page-layout-prefs-client";
 import { useClockVersion } from "@/modules/ui/use-clock";
 import { setFoldedGroupsLocal } from "@/modules/tasks/my-tasks-folded-client";
 import { setPostponeOptionsLocal } from "@/modules/tasks/postpone-options-client";

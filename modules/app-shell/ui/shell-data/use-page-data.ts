@@ -5,7 +5,7 @@ import { localPageChange, withLocalPages } from "@/modules/offline/offline-creat
 import { needsServer } from "@/modules/offline/offline-actions";
 import { useState, useCallback, useMemo, useRef } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { documentKey, forgetDocumentLinks, publishDocumentLinks } from "@/modules/documents/page-layout-prefs-client";
+import { documentKey, forgetDocumentLinks, publishDocumentLinks } from "@/modules/ui/page-layout-prefs-client";
 import { z } from "zod";
 import { showToast, showUndo } from "@/modules/ui/ui/toast";
 import { commandOverlay, type Command } from "@/modules/app-shell/optimistic-commands";
@@ -122,7 +122,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
   const setHtml = useCallback((s: string) => {
     html.current = s;
   }, []);
-  // What the open page's text links (#1283, modules/documents/linked-pages.ts): from the
+  // What the open page's text links (#1283, modules/ui/linked-pages.ts): from the
   // page as it loads; the editor hands on its changes (onHtml, page-screen.tsx).
   const linkedKey = data ? documentKey(data.page.id) : null;
   const loadedHtml = data?.html;

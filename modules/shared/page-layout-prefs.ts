@@ -7,14 +7,14 @@ import { z } from "zod";
 // - "Unterseiten-Liste" (#1283, users.subpage_list): the automatic list of
 //   sub-pages below a page and a record's content – "all" (as before),
 //   "unlinked" (the default: only the sub-pages the text does not already
-//   link, mention or embed, modules/documents/linked-pages.ts) or "hide". The sub-pages
+//   link, mention or embed, modules/ui/linked-pages.ts) or "hide". The sub-pages
 //   stay in the page tree either way.
 // - "Seitenkommentare" (#1282, users.page_comments): the page's comments in
 //   the panel on the right ("side", the default) or below the properties,
 //   above the text ("above", modules/comments/ui/page-comments-inline.tsx).
 //
 // NULL in the column: never chosen, the default applies. Plain data and pure
-// functions: the browser (modules/documents/page-layout-prefs-client.ts) and the server
+// functions: the browser (modules/ui/page-layout-prefs-client.ts) and the server
 // (modules/document-model/user-page-layout.ts) read it alike.
 export const SUBPAGE_LIST_PREFS = ["all", "unlinked", "hide"] as const;
 export type SubpageListPref = (typeof SUBPAGE_LIST_PREFS)[number];

@@ -19,7 +19,7 @@ import { PlaceholderMenu, editorIn } from "@/modules/database-model/ui/placehold
 import type { SaveStatus } from "@/modules/document-model/save-status";
 import { isPendingRow, onPendingChange as subscribePending, sendPendingNow } from "@/modules/ui/offline-pending";
 import { offlineRowGeneration } from "@/modules/offline/ui/offline-uploads";
-import { documentKey, forgetDocumentLinks, publishDocumentLinks } from "@/modules/documents/page-layout-prefs-client";
+import { documentKey, forgetDocumentLinks, publishDocumentLinks } from "@/modules/ui/page-layout-prefs-client";
 const DocumentEditor = dynamic(() => loadView(() => loadHost("editor")), { ssr: false });
 type RowDocumentData = {
   html: string;
