@@ -15,29 +15,21 @@
 import { anchorPoint, type AnchorSide, type ConnectorAnchor, type MindLayout, type WhiteboardItem } from "./whiteboard-model";
 import { plainText } from "./whiteboard-richtext";
 import { NEW_TEXT_FIT } from "./whiteboard-text-fit";
+import { isMindLine, isMindTopic, MIND_LAYOUTS, MIND_LINE_PREFIX, mindIndent } from "./whiteboard-mind-kind";
+
+// What an item is and how deep text indents: lib/whiteboard-mind-kind.ts.
+export { isMindLine, isMindRoot, isMindTopic, MIND_LAYOUTS, MIND_LINE_PREFIX, MIND_TEXT_DEPTH, mindIndent } from "./whiteboard-mind-kind";
 
 export type Side = "left" | "right";
 // Folding as one viewer sees it: topic id → folded. People who may not edit
 // fold on their own screen only (spec §4.4); absent: the stored mindFolded.
 export type FoldOverride = ReadonlyMap<string, boolean>;
 
-// The id of the virtual line to a topic: MIND_LINE_PREFIX + the topic's id.
-export const MIND_LINE_PREFIX = "mind-line:";
-export const MIND_LAYOUTS: readonly MindLayout[] = ["both", "right", "down"];
 // Gaps of the layout, in board units.
 export const MIND_GAP = { level: 64, rootLevel: 90, sibling: 14, branch: 26 } as const;
 // Widths of new topics by depth (0 = central topic); heights grow with the
 // text (textFit "grow").
 export const MIND_TOPIC_WIDTH = [220, 170, 150] as const;
-
-// Only shapes are topics: a connector, frame or note carrying mind fields
-// (an import, an old client) is an ordinary item.
-export const isMindTopic = (item: Pick<WhiteboardItem, "type" | "mindMap"> | undefined): boolean =>
-  !!item && item.type === "shape" && typeof item.mindMap === "string" && item.mindMap.length > 0;
-export const isMindRoot = (item: Pick<WhiteboardItem, "id" | "type" | "mindMap"> | undefined): boolean =>
-  !!item && isMindTopic(item) && item.mindMap === item.id;
-export const isMindLine = (item: Pick<WhiteboardItem, "mindLine" | "id"> | undefined): boolean =>
-  !!item && (item.mindLine === true || item.id.startsWith(MIND_LINE_PREFIX));
 
 export type MindTree = {
   rootId: string;
@@ -1102,11 +1094,6 @@ export function mindOutwardKey(items: readonly WhiteboardItem[], id: string): Mi
   if (tree?.layout === "down") return "ArrowDown";
   return tree?.side.get(id) === "left" ? "ArrowLeft" : "ArrowRight";
 }
-// Maps as text (the AI's board text, copies) indent at most this deep, so a
-// very deep map gives lines of bounded length (a pathological chain must not
-// make the text quadratic).
-export const MIND_TEXT_DEPTH = 10;
-export const mindIndent = (depth: number) => "  ".repeat(Math.min(Math.max(depth, 0), MIND_TEXT_DEPTH - 1));
 // The map as Markdown lines ("- topic", two spaces per level up to
 // MIND_TEXT_DEPTH, the given topic as the first line without a dash),
 // folded topics included; notes left out. Multi-line texts are joined with

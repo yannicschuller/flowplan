@@ -12,7 +12,7 @@
 //   5. positions: layers one after another, inside a layer the nodes move
 //      towards their neighbours without overlapping.
 import { connectorPoint, type WhiteboardItem } from "./whiteboard-model";
-import { isMindTopic } from "./whiteboard-mindmap";
+import { isMindTopic } from "./whiteboard-mind-kind";
 
 export type LayoutDirection = "TB" | "LR" | "BT" | "RL";
 // layer: a fixed layer (0 first). When every node has one, steps 1 and 2

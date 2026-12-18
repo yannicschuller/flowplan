@@ -6,7 +6,7 @@
 import { connectorPoint, type WhiteboardItem } from "./whiteboard-model";
 import { contentBounds } from "./whiteboard-geometry";
 import type { Draft } from "./whiteboard-template-gallery";
-import { isMindLine } from "./whiteboard-mindmap";
+import { isMindLine } from "./whiteboard-mind-kind";
 
 const personal = ["votes", "stamps", "messages", "author", "locked", "covered", "resolved", "z"] as const;
 export function templateDrafts(list: WhiteboardItem[], all: WhiteboardItem[] = list): Draft[] {

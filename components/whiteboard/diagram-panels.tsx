@@ -16,7 +16,7 @@ import { Modal } from "../ui";
 import { Select } from "../select";
 import { showToast } from "../toast";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
-import { isMindTopic } from "@/lib/whiteboard-mindmap";
+import { isMindTopic } from "@/lib/whiteboard-mind-kind";
 import { markerKinds, type MarkerKind } from "@/lib/whiteboard-diagram-model";
 import { connectorEnds, markerProps } from "@/lib/whiteboard-connector-markers";
 import { autoLayoutItems, type LayoutDirection } from "@/lib/whiteboard-autolayout";

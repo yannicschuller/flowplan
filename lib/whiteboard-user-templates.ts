@@ -14,7 +14,7 @@ import { boardEmbed, cropSchema, withValidExtras } from "./whiteboard-embeds";
 import { BOARD_FONTS } from "./whiteboard-text-style";
 import { cleanRackFields, type CableData, type DeviceData, type RackData } from "./whiteboard-rack";
 import { textFitModes } from "./whiteboard-text-fit";
-import { MIND_LAYOUTS } from "./whiteboard-mindmap";
+import { MIND_LAYOUTS } from "./whiteboard-mind-kind";
 import type { Identity } from "./types";
 
 export const MAX_TEMPLATE_ITEMS = 1000;

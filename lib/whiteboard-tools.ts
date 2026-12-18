@@ -4,7 +4,7 @@
 // the outline of a pressure-sensitive pen stroke.
 import type { Point, ShapeKind, WhiteboardItem } from "./whiteboard-model";
 import { plainText } from "./whiteboard-richtext";
-import { isMindTopic, mindIndent } from "./whiteboard-mindmap";
+import { isMindTopic, mindIndent } from "./whiteboard-mind-kind";
 import { poolInner } from "./whiteboard-shapes-library";
 import { penPath, penPieces } from "./pen-outline";
 
