@@ -173,7 +173,7 @@ function rewriteViews(views: View[], fields: Field[], map: (name: string) => str
       }),
       ...(!!v.filterGroup && { filterGroup: group(v.filterGroup) }),
       ...(grouped && !!v.groupSettings &&
-          { groupSettings: { ...v.groupSettings, collapsed: keys(v.groupSettings.collapsed)!, ...(!!v.groupSettings.order && { order: keys(v.groupSettings.order) }) } }),
+          { groupSettings: { ...v.groupSettings, collapsed: keys(v.groupSettings.collapsed)!, ...(!!v.groupSettings.order && { order: keys(v.groupSettings.order) }), ...(!!v.groupSettings.hidden && { hidden: keys(v.groupSettings.hidden) }) } }),
       ...(grouped && !!v.wip && { wip: record(v.wip) }),
       ...(grouped && !!v.groupRowOrder && { groupRowOrder: record(v.groupRowOrder) }),
     };

@@ -83,6 +83,8 @@ for (const dates of [false, true]) {
     await expect(field).toHaveValue(key(today + 90));
     // "Heute" comes back too (today a little right of the left edge).
     await timeline.getByRole("button", { name: "Heute", exact: true }).click();
+    // The settings panel closed with the click outside it.
+    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
     await expect
       .poll(async () => today - Date.parse(await field.inputValue()) / DAY)
       .toBeGreaterThanOrEqual(0);

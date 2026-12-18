@@ -20579,7 +20579,7 @@
       "to": [
         "tests/browser/database-controls.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. New helper chooseNewPropertyType: the header's + opens the property type popover and one click on a type adds the property. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). endInlineTitle ends the in-place title edit of a new table row with Escape."
+      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. Notion parity: helpers add a board group through the Group chip popover. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). The fork's addBoardGroup waits for the new column and closes the Group chip's panel through closeChipPanel, which presses Escape once the focus is back in the panel. New helper chooseNewPropertyType: the header's + opens the property type popover and one click on a type adds the property. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). endInlineTitle ends the in-place title edit of a new table row with Escape."
     },
     {
       "from": "tests/browser/database-phone.spec.ts",
@@ -22138,7 +22138,7 @@
       "to": [
         "tests/browser/timeline-range.spec.ts"
       ],
-      "note": "Check the expected day after a timeline arrow step, wait for the debounced scroll position and verify the visible center on reload. HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require a grid with inline CSS before reading the timeline day width. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Check the expected day after a timeline arrow step, wait for the debounced scroll position and verify the visible center on reload. HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require a grid with inline CSS before reading the timeline day width. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: period, range, zoom and help moved into the timeline settings popover. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars. The published timeline has no settings panel, so its zoom button is used from the header."
     },
     {
       "from": "tests/stale-copy.test.ts",
@@ -42877,7 +42877,7 @@
       "to": [
         "tests/browser/copy-refused.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. no-test-doubles: Chromium refuses the clipboard for real – the app page's own answer gets clipboard-write=() added to its Permissions-Policy – instead of a replaced navigator.clipboard."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. no-test-doubles: Chromium refuses the clipboard for real – the app page's own answer gets clipboard-write=() added to its Permissions-Policy – instead of a replaced navigator.clipboard. Notion parity: Kalenderoptionen is opened before Abonnieren."
     },
     {
       "from": "tests/browser/database-windows.spec.ts",
@@ -42933,7 +42933,7 @@
       "to": [
         "tests/browser/integrations.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Notion parity: Kalenderoptionen is opened before Abonnieren."
     },
     {
       "from": "tests/browser/journal-today-online.spec.ts",
@@ -43039,7 +43039,7 @@
       "to": [
         "tests/browser/option-colors.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType)."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Notion parity: the board group is added through the Group chip popover. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType)."
     },
     {
       "from": "tests/browser/page-archive.spec.ts",
@@ -43161,7 +43161,7 @@
       "to": [
         "tests/browser/table-mobile-scroll.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Wait for all phone toolbar animations to finish or cancel before measuring the table. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Infer the views from their literal. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Wait for all phone toolbar animations to finish or cancel before measuring the table. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Infer the views from their literal. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: the date field is reached through the view settings group."
     },
     {
       "from": "tests/browser/tag-mention.spec.ts",
@@ -43449,7 +43449,7 @@
       "to": [
         "tests/browser/timeline-go-to.spec.ts"
       ],
-      "note": "Use guarded object spreads for the timeline start and end date fields in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use guarded object spreads for the timeline start and end date fields in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Notion parity: the timeline settings popover is reopened after Heute."
     },
     {
       "from": "tests/browser/block-columns.spec.ts",
@@ -43545,7 +43545,7 @@
       "to": [
         "tests/browser/calendar-options.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Notion parity: the calendar options live in a header popover."
     },
     {
       "from": "tests/browser/calendar-touch.spec.ts",
@@ -43729,7 +43729,7 @@
       "to": [
         "tests/browser/group-order.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Notion parity: columns move through the column header menu."
     },
     {
       "from": "tests/browser/guest-live-editing.spec.ts",
@@ -44149,7 +44149,7 @@
       "to": [
         "tests/browser/timeline-dependencies.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars."
     },
     {
       "from": "tests/browser/timeline-handles-clipped.spec.ts",
@@ -44181,7 +44181,7 @@
       "to": [
         "tests/browser/timeline-setup.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize the native click log before listening and keep the empty-array assertion intact. Narrow click targets to Elements before matching uncancelled native select clicks."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize the native click log before listening and keep the empty-array assertion intact. Narrow click targets to Elements before matching uncancelled native select clicks. The fork moved the period select into the timeline settings, so they hold four enabled selects."
     },
     {
       "from": "tests/browser/timeline-unschedule.spec.ts",
@@ -73824,7 +73824,7 @@
       "to": [
         "tests/browser/board-add-group.spec.ts"
       ],
-      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost."
     },
     {
       "from": "tests/browser/setup-wizards.ts",
@@ -77178,7 +77178,7 @@
       "to": [
         "tests/browser/timeline.spec.ts"
       ],
-      "note": "Locate prefilled timeline dates despite the ISO overlay inside the label, and check their exact accessible names. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Locate prefilled timeline dates despite the ISO overlay inside the label, and check their exact accessible names. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars."
     },
     {
       "from": "tests/browser/notebook.spec.ts",
@@ -78577,7 +78577,7 @@
       "to": [
         "tests/browser/board-calm-cards.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: cards show a hover action group (pencil, menu) instead of the open arrow."
     },
     {
       "from": "tests/browser/board-card-properties.spec.ts",
@@ -78593,7 +78593,7 @@
       "to": [
         "tests/browser/board-group-source.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: a group is added through the Group chip popover."
     },
     {
       "from": "tests/browser/board-timer-drag.spec.ts",
@@ -78633,7 +78633,7 @@
       "to": [
         "tests/browser/caldav.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: Kalenderoptionen is opened before Abonnieren."
     },
     {
       "from": "tests/browser/calendar-event-text.spec.ts",
@@ -78649,7 +78649,7 @@
       "to": [
         "tests/browser/calendar-time.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: time zone and week start sit in the calendar options popover. The fork closes the calendar options panel before setting the zone back, because a zone other than the device's moves to its own row below the header, which the open panel covers on a phone."
     },
     {
       "from": "tests/browser/chat-dm-avatar.spec.ts",
@@ -78949,7 +78949,7 @@
       "to": [
         "tests/browser/person-multi.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap user ID before use. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap user ID before use. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: the board column is found by its region name. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType)."
     },
     {
       "from": "tests/browser/personal-look.spec.ts",
