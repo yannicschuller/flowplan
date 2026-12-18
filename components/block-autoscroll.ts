@@ -53,14 +53,36 @@ export function autoScroll(options: {
   let frame = 0,
     last = 0,
     carry = 0;
+  // The scroller and its visible band, measured once and kept while the
+  // layout stays (a drag reads boxes once per frame for its drop place
+  // already, tests/browser/drag-fluidity.spec.ts): measured again when the
+  // window or the visual viewport (the keyboard) changes, and every half
+  // second (a tab bar that slid in).
+  let measured: { element: HTMLElement | null; band: Band; at: number } | null = null;
+  const stale = () => {
+    measured = null;
+  };
+  const vv = window.visualViewport;
+  window.addEventListener("resize", stale);
+  vv?.addEventListener("resize", stale);
+  vv?.addEventListener("scroll", stale);
+  const measure = (now: number) => {
+    if (!measured || now - measured.at > 500) {
+      const element = options.scroller();
+      measured = { element, band: bandOf(element, options.covered !== false), at: now };
+    }
+    return measured;
+  };
   const tick = (now: number) => {
     const y = options.pointer();
     const elapsed = last ? now - last : 16;
     last = now;
-    const element = y === null ? null : options.scroller();
-    if (y === null || (!element && options.window === false)) carry = 0;
+    const current = y === null ? null : measure(now);
+    const element = current?.element ?? null;
+    if (y === null) measured = null;
+    if (y === null || !current || (!element && options.window === false)) carry = 0;
     else {
-      const velocity = autoScrollVelocity(y, bandOf(element, options.covered !== false));
+      const velocity = autoScrollVelocity(y, current.band);
       const next = autoScrollStep(velocity, elapsed, carry);
       carry = next.carry;
       if (next.step) {
@@ -76,5 +98,10 @@ export function autoScroll(options: {
     frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(frame);
+  return () => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener("resize", stale);
+    vv?.removeEventListener("resize", stale);
+    vv?.removeEventListener("scroll", stale);
+  };
 }

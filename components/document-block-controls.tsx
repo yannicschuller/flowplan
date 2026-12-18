@@ -61,12 +61,14 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { flushSync } from "react-dom";
 import { frameBatch, touchHold } from "./pointer-drag";
 import { autoScroll, bandOf, scrollParent } from "./block-autoscroll";
+import { handleReaches } from "@/lib/block-handle-reach";
 import { BlockArrange } from "./block-arrange";
 import { ARRANGE_BLOCKS_EVENT, blockPreview, isBlankParagraph } from "@/lib/block-arrange";
 import { dragMemo, dropCommitted, dropTicker, sameHint } from "@/lib/drag-feedback";
@@ -2542,6 +2544,13 @@ export function DocumentBlockControls({
     : visible.filter((block) => !isEmptyParagraph(block) || block.pos === caret || block.pos === hovered || selected.current.includes(block.pos));
   const visibleKeys = blockKeys(visible),
     handleKeys = blockKeys(handles);
+  // On touch screens every block has a handle (#1315): close ones (list
+  // items, a nested item below its parent) share the room between them
+  // instead of lying over each other (lib/block-handle-reach.ts; read by
+  // app/globals.css only for coarse pointers).
+  const reaches = handleReaches(
+    handles.map((block) => ({ x: block.rtl ? block.right - block.indent + 1 : block.left + block.indent - 25, center: block.handleTop + 14 })),
+  );
   // The block under the mouse (#236): anywhere on its row, the page margin
   // left of it included. The innermost block at the pointer's height wins;
   // inside a callout or quote only right of its handle, so the box's own
@@ -2723,13 +2732,19 @@ export function DocumentBlockControls({
                 // liftFeedback) – once held: every block has a faint handle
                 // on touch screens, a quick swipe from one still opens it.
                 data-no-edge-swipe="held"
-                className={`document-block-handle${block.rtl ? " rtl" : ""}${block.boxed ? " boxed" : ""}${selected.current.includes(block.pos) ? " selected" : ""}${block.pos === caret ? " active" : ""}${block.pos === hovered ? " hovered" : ""}`}
+                className={`document-block-handle${block.rtl ? " rtl" : ""}${block.boxed ? " boxed" : ""}${block.node.type.name === "taskItem" ? " task" : ""}${selected.current.includes(block.pos) ? " selected" : ""}${block.pos === caret ? " active" : ""}${block.pos === hovered ? " hovered" : ""}`}
                 // Placed at the edge of the text; the gap to it is the
                 // stylesheet's (wider with a mouse than on touch screens).
-                style={{
-                  left: block.rtl ? block.right - block.indent : block.left + block.indent,
-                  top: block.handleTop,
-                }}
+                style={
+                  {
+                    left: block.rtl ? block.right - block.indent : block.left + block.indent,
+                    top: block.handleTop,
+                    "--handle-box-up": `${reaches[index].boxUp}px`,
+                    "--handle-box-down": `${reaches[index].boxDown}px`,
+                    "--handle-area-up": `${reaches[index].areaUp}px`,
+                    "--handle-area-down": `${reaches[index].areaDown}px`,
+                  } as CSSProperties
+                }
                 aria-label={t(`Blockaktionen: ${block.label}`, `Block actions: ${block.label}`)}
                 aria-haspopup="menu"
                 aria-expanded={!!menu && selected.current.includes(block.pos)}
