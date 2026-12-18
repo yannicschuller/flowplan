@@ -157,20 +157,33 @@ test.describe("comments beside their passage (#450)", () => {
     expect(await afterContent(page, "Bravo")).toBe('"1"');
     expect(await page.locator(".tiptap").evaluate((el) => (el as HTMLElement).innerText.includes("Bravo1"))).toBe(false);
 
-    // A reply in the popover; the count follows.
+    // A reply in the popover, as in the margin (#1332): the compact field
+    // after "Antworten", the send button at its end; the count follows.
     const reply = popover(page).getByRole("textbox", { name: "Antwort", exact: true });
-    await reply.click();
+    const replyButton = popover(page).getByRole("button", { name: "Antworten", exact: true });
+    await expect(reply).toHaveCount(0);
+    await replyButton.click();
+    await expect(reply).toBeFocused();
+    await expect(popover(page).getByRole("toolbar")).toHaveCount(0);
     await page.keyboard.type("A reply in the popover");
     await popover(page).getByRole("button", { name: "Antwort senden", exact: true }).click();
     await expect(popover(page).locator(".inline-comment-message")).toHaveCount(2);
+    await expect(reply).toHaveCount(0);
+    await expect(replyButton).toBeFocused();
     await expect(page.locator(".tiptap .inline-comment-count")).toHaveAttribute("data-comment-count", "2");
     await page.screenshot({ path: `${shots}/popover-narrow-light.png` });
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.screenshot({ path: `${shots}/popover-narrow-dark.png` });
     await page.emulateMedia({ colorScheme: "light" });
-    // Escape closes it; a click on the highlight opens it again.
-    await reply.click();
+    // Escape closes the open reply field first, then the popover; a click
+    // on the highlight opens it again.
+    await replyButton.click();
+    await expect(reply).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(reply).toHaveCount(0);
+    await expect(popover(page)).toHaveCount(1);
+    await expect(replyButton).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(popover(page)).toHaveCount(0);
     await mark(page, "Bravo").click();
@@ -247,9 +260,10 @@ test.describe("comments beside their passage (#450)", () => {
     const form = await comment(page, "Foxtrot", "A rather long first comment about Foxtrot that the preview shows at its beginning only, because a preview is meant to be small and quick to read.", ".comment-margin");
     await form.getByRole("button", { name: "Kommentar senden", exact: true }).click();
     const active = page.locator(".comment-margin-card.active");
-    await active.getByRole("textbox", { name: "Antwort", exact: true }).click();
+    await active.getByRole("button", { name: "Antworten", exact: true }).click();
+    await expect(active.getByRole("textbox", { name: "Antwort", exact: true })).toBeFocused();
     await page.keyboard.type("First reply");
-    await active.getByRole("button", { name: "Antwort senden", exact: true }).click();
+    await page.keyboard.press("Enter");
     await expect(active.locator(".inline-comment-message")).toHaveCount(2);
     await page.locator(".tiptap p", { hasText: "Filler paragraph 1" }).first().click();
     await expect(active).toHaveCount(0);
@@ -294,7 +308,12 @@ test.describe("comments beside their passage (#450)", () => {
     const panel = page.locator(".comments-panel");
     const text = panel.getByRole("group", { name: "Textkommentar zu „Juliett“" });
     await expect(text).toContainText("Note on Juliett");
+    // The reply field opens with "Antworten" (#1332): no empty editor under
+    // every thread.
     const field = text.getByRole("textbox", { name: "Antwort", exact: true });
+    await expect(field).toHaveCount(0);
+    await text.getByRole("button", { name: "Antworten", exact: true }).click();
+    await expect(field).toBeFocused();
     await field.click();
     await page.keyboard.type("Replied from the side panel");
     await text.getByRole("button", { name: "Antwort senden", exact: true }).click();

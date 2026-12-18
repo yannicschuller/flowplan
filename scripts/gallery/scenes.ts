@@ -537,6 +537,36 @@ async function selectText(page: Page, text: string) {
   await target.click({ clickCount: 3 });
 }
 
+// A person's layout choice for this browser only: the choices are the
+// person's (shared by every scene of the seeded account), so they go into
+// this browser's bootstrap; then the page is opened.
+async function commentsAbove(page: Page, ctx: SceneContext, id: string) {
+  // "Seitenkommentare: über dem Text" (#1282).
+  await withBootstrap(page, ctx, id, { pageComments: "above" });
+}
+async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: Record<string, unknown>) {
+  // The first bootstrap comes with the page (rendered on the server); the
+  // start page loads it again, through this route.
+  await page.route("**/api/bootstrap?*", async (route) => {
+    const headers = { ...route.request().headers() };
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
+    if (!response.ok()) return route.fulfill({ response });
+    await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
+  });
+  await ctx.open(`#page=${id}`);
+  await documentReady(page);
+  const reloaded = page.waitForResponse((r) => r.url().includes("/api/bootstrap?"));
+  await page.evaluate(() => {
+    location.hash = "home";
+  });
+  await reloaded;
+  await page.evaluate((hash) => {
+    location.hash = hash;
+  }, `page=${id}`);
+  await documentReady(page);
+}
+
 // "/query" + Enter in an empty line of a page of its own: the dialog of a
 // block that asks before it is inserted.
 async function slashInsert(page: Page, ctx: SceneContext, query: string) {
@@ -1991,39 +2021,117 @@ const editorScenes: Scene[] = [
     },
   },
   // "Seitenkommentare: über dem Text" (#1282): the page's comments below its
-  // properties instead of the panel on the right. The choice is the
-  // person's (shared by every scene of the seeded account), so only this
-  // browser gets it, in its bootstrap.
+  // properties instead of the panel on the right. Only the page's own
+  // comments show there; a text comment stays beside its passage in the
+  // margin, and with the margin no "Text comments" below the document
+  // (#1332).
   {
     id: "page-comments-above",
     group: "Documents & editor",
-    title: "Page comments above the text",
-    covers: ["components/page-comments-inline.tsx"],
+    title: "Page comments above the text, a text comment in the margin",
+    covers: ["components/page-comments-inline.tsx", "components/comment-hub.tsx", "components/comment-hub-reply.tsx", "app/comment-content.css", "components/inline-comments.tsx", "lib/text-comments-button.ts", "components/inline-comment-thread.tsx", "components/comment-margin.tsx"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p><p>Open questions are collected below.</p>" });
       await ctx.command({ action: "comment.create", pageId: id, body: "Can we move the beta forward by a week?" });
       await ctx.command({ action: "comment.create", pageId: id, body: "The release notes still need a screenshot of the new settings." });
-      // The first bootstrap comes with the page (rendered on the server); the
-      // start page loads it again, through this route.
-      await page.route("**/api/bootstrap?*", async (route) => {
-        const headers = { ...route.request().headers() };
-        delete headers["if-none-match"];
-        const response = await route.fetch({ headers });
-        if (!response.ok()) return route.fulfill({ response });
-        await route.fulfill({ response, json: { ...(await response.json()), pageComments: "above" } });
-      });
+      await commentsAbove(page, ctx, id);
+      // A text comment on the first sentence: in the margin (wide windows),
+      // not above the text.
+      await selectText(page, "We ship the new version in the autumn, after the beta has run for four weeks.");
+      await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
+      const form = page.locator(".inline-comment-new").filter({ visible: true });
+      await form.getByLabel("Comment on the passage", { exact: true }).fill("Four weeks or three?");
+      await button(form, "Send comment").click();
+      await page.locator(".inline-comment-mark").first().waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator(".page-comments-inline .page-comment-field").waitFor();
+      // Wide windows: the margin, nothing below the document. Phones have
+      // no margin: "Text comments (1)" stays there.
+      if (ctx.phone) await button(page, /^Text comments \(/).waitFor();
+      else {
+        // The open card replies in the compact line, as above the text:
+        // "Reply" opens it (#1332).
+        const card = page.locator(".comment-margin-card").first();
+        await card.waitFor();
+        if (!(await card.evaluate((el) => el.classList.contains("active")))) await card.locator(".comment-margin-summary").click();
+        const open = page.locator(".comment-margin-card.active");
+        await button(open, "Reply").click();
+        await open.getByRole("textbox", { name: "Reply", exact: true }).fill("Three should be enough.");
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await ctx.settle();
+    },
+  },
+  // A text comment on a phone (#1332): its sheet replies in the compact
+  // line after "Reply", as the margin card does on wide windows.
+  {
+    id: "text-comment-reply-phone",
+    group: "Documents & editor",
+    title: "Text comment on a phone: the compact reply",
+    devices: ["phone"],
+    covers: ["components/inline-comment-thread.tsx", "components/comment-popover.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
       await ctx.open(`#page=${id}`);
       await documentReady(page);
-      const reloaded = page.waitForResponse((r) => r.url().includes("/api/bootstrap?"));
-      await page.evaluate(() => {
-        location.hash = "home";
-      });
-      await reloaded;
-      await page.evaluate((hash) => {
-        location.hash = hash;
-      }, `page=${id}`);
-      await documentReady(page);
-      await page.locator(".page-comments-inline .page-comment-field").waitFor();
+      await selectText(page, "after the beta has run for four weeks");
+      await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
+      const form = page.locator(".inline-comment-new").filter({ visible: true });
+      await form.getByLabel("Comment on the passage", { exact: true }).fill("Four weeks or three?");
+      await button(form, "Send comment").click();
+      const sheet = page.locator(".comment-popover");
+      await sheet.locator(".inline-comment-message").waitFor();
+      await button(sheet, "Reply").click();
+      await sheet.getByRole("textbox", { name: "Reply", exact: true }).fill("Three should be enough.");
+      await ctx.settle();
+    },
+  },
+  // The speech bubble above the text (#1332): the overview of every
+  // discussion, with the filters and the text comments.
+  {
+    id: "page-comments-above-overview",
+    group: "Documents & editor",
+    title: "Page comments above the text: the speech bubble opens every discussion",
+    covers: ["components/page-comments-inline.tsx", "components/comment-hub.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
+      await ctx.command({ action: "comment.create", pageId: id, body: "Can we move the beta forward by a week?" });
+      await commentsAbove(page, ctx, id);
+      await page.locator(".comments-button").click();
+      await page.locator(".page-comments-inline .comment-hub-filters").waitFor();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await ctx.settle();
+    },
+  },
+  // The compact composer above the text (#1332): one line beside the avatar,
+  // "@", attachments and send at its end, the formatting on request.
+  {
+    id: "page-comments-compose",
+    group: "Documents & editor",
+    title: "Page comments above the text: writing a comment",
+    covers: ["components/comment-composer.tsx", "components/page-comment-form.tsx", "components/page-comment-field.tsx", "components/page-comments-inline.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
+      await ctx.command({ action: "comment.create", pageId: id, body: "Can we move the beta forward by a week?" });
+      await commentsAbove(page, ctx, id);
+      const section = page.locator(".page-comments-inline");
+      await section.getByRole("textbox", { name: "Comment", exact: true }).fill("Yes, if the translations are done by Friday.");
+      await section.locator(".comment-input").waitFor();
+      await ctx.settle();
+    },
+  },
+  // A page without comments (#1332): "Add a comment" beside "Add cover",
+  // shown on hovering the header (always on phones).
+  {
+    id: "page-comments-add",
+    group: "Documents & editor",
+    title: "Page comments above the text: “Add a comment” in the header",
+    covers: ["components/page-chrome.tsx", "app/page-icon-inline.css", "components/page-comments-inline.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Delivery", html: "<p>The delivery arrives on Tuesday.</p>" });
+      await commentsAbove(page, ctx, id);
+      if (!ctx.phone) await page.locator(".document-header").hover();
+      await page.locator(".document-header .add-comment").waitFor();
       await ctx.settle();
     },
   },
@@ -2061,11 +2169,11 @@ const editorScenes: Scene[] = [
     title: "Text comments: threads and a new comment",
     covers: ["components/inline-comments.tsx"],
     steps: async (page, ctx) => {
-      await editorWith(
-        page,
-        ctx,
-        "<p>We ship the new version in the autumn.</p><p>Text 3<br>Text 4</p><p>Alpha</p>",
-      );
+      // The panel below the document: with the margin (wide windows) it
+      // is not shown (#1332).
+      const id = await ctx.fixture({ title: "Draft", html: "<p>We ship the new version in the autumn.</p><p>Text 3<br>Text 4</p><p>Alpha</p>" });
+      await withBootstrap(page, ctx, id, { commentMargin: false });
+      await editor(page).locator("p").first().waitFor();
       await selectText(page, "We ship the new version in the autumn.");
       await page.keyboard.press("ControlOrMeta+Alt+m");
       await page.getByLabel("Comment on the passage", { exact: true }).fill("Does the date still work?");

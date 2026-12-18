@@ -188,11 +188,12 @@ export default function CommentMargin({
             className={`comment-margin-card${open ? " active" : ""}`}
             aria-label={t(`Textkommentar von ${first?.name || "?"}`, `Text comment by ${first?.name || "?"}`)}
             // Before the comment fields see it (their editor takes Escape);
-            // an open list of people to mention closes first.
+            // an open list of people to mention closes first, and an open
+            // reply field (data-own-escape, #1332) before the card.
             onKeyDownCapture={
               open
                 ? (e) => {
-                    if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest?.('[aria-expanded="true"]')) return;
+                    if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest?.('[aria-expanded="true"], [data-own-escape]')) return;
                     e.preventDefault();
                     e.stopPropagation();
                     onActivate(null);

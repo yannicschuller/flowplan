@@ -1933,14 +1933,33 @@ a.icon-button {
 .page-title:focus {
   outline: none;
 }
-.add-cover {
+/* "Cover hinzufügen" and "Kommentar hinzufügen" (#1332,
+   components/page-chrome.tsx): above the title, shown on hovering the
+   header or focusing one of them, always on touch screens. */
+.page-header-actions {
   position: absolute;
   top: 18px;
   left: 75px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.page-header-actions > .text-button {
   opacity: 0;
 }
-.document-header:hover .add-cover {
+.document-header:hover .page-header-actions > .text-button,
+.page-header-actions:focus-within > .text-button {
   opacity: 1;
+}
+@media (hover: none) {
+  .page-header-actions > .text-button {
+    opacity: 1;
+  }
+}
+.add-comment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .page-cover {
   height: 180px;
@@ -9299,7 +9318,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .toolbar-separator {
     margin: 0 2px;
   }
-  .add-cover {
+  .page-header-actions > .text-button {
     opacity: 1;
     font-size: var(--text-sm);
   }
@@ -9604,7 +9623,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .toolbar-separator {
     margin: 0 2px;
   }
-  .add-cover {
+  .page-header-actions > .text-button {
     opacity: 1;
     font-size: var(--text-sm);
   }
@@ -24547,7 +24566,7 @@ h3 .block-reactions {
   .code-block-note,
   .inline-comment-tools,
   .inline-comment-panel,
-  .add-cover,
+  .page-header-actions,
   .page-top-actions,
   .since-visit,
   .focus-bar,
