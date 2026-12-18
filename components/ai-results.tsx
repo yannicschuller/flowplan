@@ -9,7 +9,7 @@
 // person (lib/ai/results.ts). Created pages, records and meetings can be
 // taken back here.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowCounterClockwise, ArrowSquareOut, CalendarPlus, Database, FileText, Gavel, ListChecks, Sparkle, Table, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowSquareOut, CalendarPlus, CaretDown, Database, FileText, Gavel, ListChecks, Sparkle, Table, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, api } from "./ui";
 import { Select } from "./select";
@@ -44,6 +44,9 @@ export function AiResultsPanel({
   const [targets, setTargets] = useState<ResultsProposal["targets"]>({ tasks: null, decisions: null });
   const [remember, setRemember] = useState<{ tasks: boolean; decisions: boolean }>({ tasks: false, decisions: false });
   const [spaceId, setSpaceId] = useState<string | null>(null);
+  // Phones: a database target's property mapping folds away under "Felder"
+  // (the sheet stays short); it opens when a database is picked here.
+  const [fieldsOpen, setFieldsOpen] = useState<{ tasks: boolean; decisions: boolean }>({ tasks: false, decisions: false });
   const [results, setResults] = useState<ResultRunItem[]>([]);
   const [told, setTold] = useState(0);
   const [undone, setUndone] = useState<Set<string>>(new Set());
@@ -147,6 +150,7 @@ export function AiResultsPanel({
           ? { kind: "summary" }
           : null;
     setTargets((current) => ({ ...current, [group]: next }));
+    if (db) setFieldsOpen((o) => ({ ...o, [group]: true }));
   };
   const setField = (group: "tasks" | "decisions", key: keyof ResultFieldMap, fieldId: string) =>
     setTargets((current) => {
@@ -173,43 +177,61 @@ export function AiResultsPanel({
   const targetPicker = (group: "tasks" | "decisions") => {
     const target = targets[group];
     const db: Db | undefined = target?.kind === "database" ? catalog?.databases.find((d) => d.id === target.databaseId) : undefined;
+    const keys = fieldKeys(group);
+    const mapped = db && target?.kind === "database" ? keys.map(([key]) => db.fields.find((f) => f.id === target.fields[key])?.name || "–").join(" · ") : "";
     return (
       <div className="ai-results-target">
-        <label>
-          <span>{t("Ziel", "Target")}</span>
-          <Select value={targetValue(target)} onChange={(e) => setTarget(group, e.target.value)} disabled={phase === "running"}>
-            <option value="">{t("Bitte wählen", "Please choose")}</option>
-            {proposal?.source.summarized && <option value="summary">{t("In der Zusammenfassung lassen", "Keep in the summary")}</option>}
-            {catalog?.currentPage && <option value="page">{t("Als Liste auf dieser Seite", "As a list on this page")}</option>}
-            {catalog?.databases.map((d) => (
-              <option key={d.id} value={`db:${d.id}`}>
-                {t(`Datenbank: ${d.title}`, `Database: ${d.title}`)}
-              </option>
-            ))}
-          </Select>
-        </label>
-        {db &&
-          target?.kind === "database" &&
-          fieldKeys(group).map(([key, type, label]) => (
-            <label key={key}>
-              <span>{label}</span>
-              <Select value={target.fields[key] || ""} onChange={(e) => setField(group, key, e.target.value)} disabled={phase === "running"}>
-                <option value="">–</option>
-                {db.fields
-                  .filter((f) => f.type === type)
-                  .map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-              </Select>
-            </label>
-          ))}
-        {target && target.kind !== "summary" && (
-          <label className="ai-results-remember">
-            <input type="checkbox" checked={remember[group]} onChange={(e) => setRemember((r) => ({ ...r, [group]: e.target.checked }))} />
-            {t("Für diese Quelle merken", "Remember for this source")}
+        <div className="ai-results-target-row">
+          <label className="ai-results-target-pick">
+            <span>{t("Ziel", "Target")}</span>
+            <Select value={targetValue(target)} onChange={(e) => setTarget(group, e.target.value)} disabled={phase === "running"}>
+              <option value="">{t("Bitte wählen", "Please choose")}</option>
+              {proposal?.source.summarized && <option value="summary">{t("In der Zusammenfassung lassen", "Keep in the summary")}</option>}
+              {catalog?.currentPage && <option value="page">{t("Als Liste auf dieser Seite", "As a list on this page")}</option>}
+              {catalog?.databases.map((d) => (
+                <option key={d.id} value={`db:${d.id}`}>
+                  {t(`Datenbank: ${d.title}`, `Database: ${d.title}`)}
+                </option>
+              ))}
+            </Select>
           </label>
+          {target && target.kind !== "summary" && (
+            <label className="ai-results-remember">
+              <input type="checkbox" checked={remember[group]} onChange={(e) => setRemember((r) => ({ ...r, [group]: e.target.checked }))} />
+              <span>{t("Für diese Quelle merken", "Remember for this source")}</span>
+            </label>
+          )}
+        </div>
+        {db && target?.kind === "database" && (
+          <>
+            <button
+              type="button"
+              className="ai-results-fields-toggle"
+              aria-expanded={fieldsOpen[group]}
+              onClick={() => setFieldsOpen((o) => ({ ...o, [group]: !o[group] }))}
+            >
+              <span>{t("Felder", "Fields")}</span>
+              <span className="muted">{mapped}</span>
+              <CaretDown size={13} aria-hidden />
+            </button>
+            <div className={`ai-results-map${fieldsOpen[group] ? " open" : ""}`}>
+              {keys.map(([key, type, label]) => (
+                <label key={key}>
+                  <span>{label}</span>
+                  <Select value={target.fields[key] || ""} onChange={(e) => setField(group, key, e.target.value)} disabled={phase === "running"}>
+                    <option value="">–</option>
+                    {db.fields
+                      .filter((f) => f.type === type)
+                      .map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                  </Select>
+                </label>
+              ))}
+            </div>
+          </>
         )}
         {group === "tasks" && target?.kind === "summary" && proposal?.source.pendingAssignees && (
           <p className="muted small">{t("Beim Annehmen werden die Zuständigen benachrichtigt.", "Accepting notifies the assignees.")}</p>
@@ -233,53 +255,63 @@ export function AiResultsPanel({
     const off = !usable(item) || phase === "running";
     const textLabel = item.type === "task" || item.type === "decision" ? t("Text", "Text") : t("Titel", "Title");
     return (
-      <div className="ai-results-fields">
-        <input
-          className="ai-results-text"
-          aria-label={textLabel}
-          value={item.text}
-          maxLength={item.type === "database" ? 100 : 500}
-          disabled={off || item.type === "record"}
-          onChange={(e) => edit(item.id, { text: e.target.value })}
-        />
-        {item.type === "task" && (
-          <>
-            <Select aria-label={t("Zuständig", "Assignee")} value={item.assignee || ""} disabled={off} onChange={(e) => edit(item.id, { assignee: e.target.value || null })}>
-              <option value="">{t("Niemand", "Nobody")}</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </Select>
-            <input type="date" aria-label={t("Fällig", "Due")} value={item.due || ""} disabled={off} onChange={(e) => edit(item.id, { due: e.target.value || null })} />
-          </>
-        )}
-        {item.type === "decision" && (
-          <input aria-label={t("Begründung", "Reason")} placeholder={t("Begründung", "Reason")} value={item.reason || ""} maxLength={1000} disabled={off} onChange={(e) => edit(item.id, { reason: e.target.value || null })} />
-        )}
-        {item.type === "followup" && (
-          <>
-            <input
-              type="datetime-local"
-              aria-label={t("Beginn", "Start")}
-              value={item.start || ""}
-              disabled={off && !item.problem}
-              onChange={(e) => edit(item.id, { start: e.target.value || null, problem: undefined })}
-            />
-            <input
-              type="number"
-              min={5}
-              max={1440}
-              step={5}
-              aria-label={t("Dauer in Minuten", "Duration in minutes")}
-              value={item.duration || 30}
-              disabled={off}
-              onChange={(e) => edit(item.id, { duration: Math.max(5, Math.min(1440, Math.round(Number(e.target.value) || 30))) })}
-            />
-          </>
-        )}
-      </div>
+      <>
+        <span className="ai-results-textbox">
+          <input
+            className="ai-results-text"
+            aria-label={textLabel}
+            value={item.text}
+            maxLength={item.type === "database" ? 100 : 500}
+            disabled={off || item.type === "record"}
+            onChange={(e) => edit(item.id, { text: e.target.value })}
+          />
+          {item.done && <span className="ai-results-note">{t("Schon hinzugefügt", "Already added")}</span>}
+        </span>
+        <div className="ai-results-meta">
+          {item.type === "task" && (
+            <>
+              <Select className="ai-results-person" aria-label={t("Zuständig", "Assignee")} value={item.assignee || ""} disabled={off} onChange={(e) => edit(item.id, { assignee: e.target.value || null })}>
+                <option value="">{t("Niemand", "Nobody")}</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </Select>
+              <input className="ai-results-due" type="date" aria-label={t("Fällig", "Due")} value={item.due || ""} disabled={off} onChange={(e) => edit(item.id, { due: e.target.value || null })} />
+            </>
+          )}
+          {item.type === "decision" && (
+            <input className="ai-results-reason" aria-label={t("Begründung", "Reason")} placeholder={t("Begründung", "Reason")} value={item.reason || ""} maxLength={1000} disabled={off} onChange={(e) => edit(item.id, { reason: e.target.value || null })} />
+          )}
+          {item.type === "followup" && (
+            <>
+              <input
+                className="ai-results-start"
+                type="datetime-local"
+                aria-label={t("Beginn", "Start")}
+                value={item.start || ""}
+                disabled={off && !item.problem}
+                onChange={(e) => edit(item.id, { start: e.target.value || null, problem: undefined })}
+              />
+              <input
+                className="ai-results-minutes"
+                type="number"
+                min={5}
+                max={1440}
+                step={5}
+                aria-label={t("Dauer in Minuten", "Duration in minutes")}
+                value={item.duration || 30}
+                disabled={off}
+                onChange={(e) => edit(item.id, { duration: Math.max(5, Math.min(1440, Math.round(Number(e.target.value) || 30))) })}
+              />
+              <span className="ai-results-unit" aria-hidden>
+                {t("Min.", "min")}
+              </span>
+            </>
+          )}
+        </div>
+      </>
     );
   };
 
@@ -356,18 +388,19 @@ export function AiResultsPanel({
             const all = open.length > 0 && open.every((id) => accepted.has(id));
             return (
               <section key={group} className="ai-results-card" aria-label={groupLabel(group)}>
-                <header>
-                  <label>
-                    <input type="checkbox" checked={all} disabled={!open.length || phase === "running"} onChange={(e) => toggle(open, e.target.checked)} aria-label={t("Alle annehmen", "Accept all")} />
-                    <Icon size={16} aria-hidden />
-                    <strong>{groupLabel(group)}</strong>
-                    <span className="muted">{list.length}</span>
+                <header className="ai-results-head">
+                  <Icon size={16} aria-hidden />
+                  <h3>{groupLabel(group)}</h3>
+                  <span className="ai-results-count">{list.length}</span>
+                  <label className="ai-results-all">
+                    <input type="checkbox" checked={all} disabled={!open.length || phase === "running"} onChange={(e) => toggle(open, e.target.checked)} />
+                    <span>{t("Alle annehmen", "Accept all")}</span>
                   </label>
                 </header>
                 {(group === "tasks" || group === "decisions") && targetPicker(group)}
                 {group === "pages" && catalog && catalog.spaces.length > 1 && (
                   <div className="ai-results-target">
-                    <label>
+                    <label className="ai-results-target-pick">
                       <span>{t("Bereich", "Space")}</span>
                       <Select value={spaceId || ""} onChange={(e) => setSpaceId(e.target.value || null)} disabled={phase === "running"}>
                         {catalog.spaces.map((s) => (
@@ -381,7 +414,7 @@ export function AiResultsPanel({
                 )}
                 <ul className="ai-results-items">
                   {list.map((item) => (
-                    <li key={item.id} className={usable(item) ? "" : "blocked"}>
+                    <li key={item.id} className={`${usable(item) ? "" : "blocked"} ai-results-${item.type}`}>
                       <div className="ai-results-row">
                         <input
                           type="checkbox"
@@ -396,7 +429,6 @@ export function AiResultsPanel({
                           <X size={14} />
                         </button>
                       </div>
-                      {item.done && <p className="muted small">{t("Schon hinzugefügt", "Already added")}</p>}
                       {item.problem && <p className="error small">{serverMessage(item.problem)}</p>}
                       {itemDetails(item)}
                     </li>
