@@ -167,3 +167,38 @@ test("a streamed page reaches the browser chunk by chunk, and a cancel reaches t
   await body.cancel("gone")
   assert.equal(await cancel, "gone")
 })
+
+test("a page that pauses below the threshold sends its shell at once, and an abort meanwhile reaches the source", { timeout: 5_000 }, async () => {
+  let release!: () => void
+  const later = new Promise<void>((resolve) => (release = resolve))
+  let cancelled!: (reason: string) => void
+  const cancel = new Promise<string>((resolve) => (cancelled = resolve))
+  const source = () =>
+    new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(new TextEncoder().encode("<!doctype x"))
+        await later
+        controller.enqueue(new TextEncoder().encode("<p>late</p>"))
+        controller.close()
+      },
+      cancel(reason) {
+        cancelled(String(reason))
+      },
+    })
+  const res = await serve(() => new Response(source(), { headers: { "Content-Type": "text/html" } }), { "accept-encoding": "gzip" })
+  const reader = res.body!.pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream()).getReader()
+  // Before the source goes on: the shell is already there.
+  const first = await reader.read()
+  assert.equal(first.value, "<!doctype x")
+  await reader.cancel("gone")
+  assert.equal(await cancel, "gone")
+  release()
+})
+
+test("an HTML answer keeps its own no-transform and goes out as it is", async () => {
+  const html = "<!doctype html><p>" + "x".repeat(2048) + "</p>"
+  const res = await serve(() => new Response(html, { headers: { "Content-Type": "text/html", "Cache-Control": "private, no-store, no-transform" } }))
+  assert.equal(res.headers.get("content-encoding"), null)
+  assert.equal(res.headers.get("cache-control"), "private, no-store, no-transform")
+  assert.equal(await res.text(), html)
+})

@@ -89,7 +89,13 @@ const idle = () => new Promise<typeof IDLE>((resolve) => setImmediate(resolve, I
 // The source through zlib. Chunks that arrive together are compressed
 // together; when the source waits (a streamed page's later part), what came
 // so far is flushed, so the browser can show the shell meanwhile.
-function compressed(head: Uint8Array[], reader: ReadableStreamDefaultReader<Uint8Array>, encoding: Encoding, length: number | undefined) {
+function compressed(
+  head: Uint8Array[],
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  pending: Promise<ReadableStreamReadResult<Uint8Array>> | undefined,
+  encoding: Encoding,
+  length: number | undefined,
+) {
   const zip = encoder(encoding, length)
   const stop = new AbortController()
   async function pump() {
@@ -105,7 +111,7 @@ function compressed(head: Uint8Array[], reader: ReadableStreamDefaultReader<Uint
       if (!zip.write(chunk)) await once(zip, "drain", { signal: stop.signal })
     }
     for (const chunk of head) await write(chunk)
-    let next = reader.read()
+    let next = pending ?? reader.read()
     for (;;) {
       if ((await Promise.race([next, idle()])) === IDLE && !stop.signal.aborted) flush(zip, encoding)
       const { done, value } = await next
@@ -152,8 +158,10 @@ function compressed(head: Uint8Array[], reader: ReadableStreamDefaultReader<Uint
   )
 }
 
-// The answer compressed when it is worth it. Reads up to THRESHOLD bytes
-// first: a smaller answer goes out as it is (those bytes in one piece).
+// The answer compressed when it is worth it. Without a declared length it
+// reads up to THRESHOLD bytes first: a smaller answer goes out as it is (those
+// bytes in one piece). A source that waits before that is a streamed page: it
+// is compressed at once, so its shell is flushed and a cancel reaches it.
 export async function compressResponse(request: Request, response: Response): Promise<Response> {
   if (!compressionEnabled()) return response
   // A "not modified" stands for the answer that would have been compressed.
@@ -166,9 +174,16 @@ export async function compressResponse(request: Request, response: Response): Pr
   if (declared < THRESHOLD) return response
   const reader = response.body!.getReader()
   const head: Uint8Array[] = []
+  let pending: Promise<ReadableStreamReadResult<Uint8Array>> | undefined
   let size = 0
-  while (size < THRESHOLD) {
-    const { done, value } = await reader.read()
+  while (!Number.isFinite(declared) && size < THRESHOLD) {
+    const next = reader.read()
+    const result = await Promise.race([next, idle()])
+    if (result === IDLE) {
+      pending = next
+      break
+    }
+    const { done, value } = result
     if (done) {
       const bytes = new Uint8Array(size)
       let at = 0
@@ -185,5 +200,5 @@ export async function compressResponse(request: Request, response: Response): Pr
   // The tag named the uncompressed bytes; the compressed ones are only equivalent.
   if (etag && !etag.startsWith("W/")) headers.set("ETag", "W/" + etag)
   const length = Number.isFinite(declared) ? declared : undefined
-  return new Response(compressed(head, reader, encoding, length), { status: response.status, statusText: response.statusText, headers })
+  return new Response(compressed(head, reader, pending, encoding, length), { status: response.status, statusText: response.statusText, headers })
 }

@@ -129,7 +129,9 @@ async function withDefaults(request: Request, original: Response) {
     !headers.has("Cache-Control") ||
     (path.startsWith("/api/") && headers.get("Cache-Control") === "no-store")
   ) {
-    headers.set("Cache-Control", "private, no-store")
+    // An explicit no-transform stays: it also keeps the answer uncompressed.
+    const keep = /(?:^|,)\s*no-transform\s*(?:,|$)/i.test(headers.get("cache-control") ?? "")
+    headers.set("Cache-Control", keep ? "private, no-store, no-transform" : "private, no-store")
   }
   const response = await compressResponse(request, original)
   if (request.method === "HEAD" && response.body) {
