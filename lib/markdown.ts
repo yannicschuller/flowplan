@@ -901,7 +901,8 @@ export function htmlToMarkdown(
         const plugin = context.plugin?.(String(node.attrs.pluginId || ""));
         const label = `${ct("Erweiterung", "Extension")}: ${String(node.attrs.label || plugin?.name || node.attrs.blockType || "")}`.trim();
         const text = String(node.attrs.text || "").trim();
-        const head = plugin ? markdownLink(label, plugin.url) : `*${markdownText(label)}*`;
+        // Flowlets (#1318) have no address of their own: the label alone.
+        const head = plugin?.url ? markdownLink(label, plugin.url) : `*${markdownText(label)}*`;
         return text ? `${head}\n\n${markdownText(text)}` : head;
       }
       // Knowledge-base blocks (#807) not turned into lists before

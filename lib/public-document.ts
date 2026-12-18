@@ -17,7 +17,7 @@ export function withPublicPlugins(value: string, shown: Set<string>) {
   return cleanHtml(value, (tagName, attribs) => {
     if (!attribs["data-plugin"] || shown.has(attribs["data-plugin"])) return { tagName, attribs };
     const attrs = { ...attribs };
-    for (const key of ["data-plugin", "data-plugin-type", "data-plugin-data"]) delete attrs[key];
+    for (const key of ["data-plugin", "data-plugin-type", "data-plugin-data", "data-plugin-bindings"]) delete attrs[key];
     return { tagName, attribs: attrs };
   });
 }

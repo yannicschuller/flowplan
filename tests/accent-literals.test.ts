@@ -84,6 +84,7 @@ const CODE_ALLOWED: Record<string, string> = {
   "app/manifest.ts": "installed app: Flowplan's colours",
   "lib/web-manifest.ts": "installed app: Flowplan's colours without a branding accent (#1127)",
   "components/settings/admin/branding.tsx": "Flowplan's own accent as the colour picker's start (#1127)",
+  "lib/flowlet-sdk.ts": "fallback tokens of the Flowlet SDK stylesheet, replaced by the app's own :root values at runtime (#1318)",
 };
 const CODE_ALLOWED_DIRS = ["components/whiteboard/", "lib/whiteboard", "lib/marketplace-official-extra/"];
 

@@ -45,8 +45,9 @@ export function PluginSettings({
   const databases = pages.filter((p) => p.kind === "database");
   const load = useCallback(async () => {
     try {
-      const r = await api<{ plugins: Plugin[] }>(`/api/plugins?workspace=${workspaceId}`);
-      setPlugins(r.plugins);
+      const r = await api<{ plugins: (Plugin & { kind?: string })[] }>(`/api/plugins?workspace=${workspaceId}`);
+      // Flowlets have their own section (components/flowlet-settings.tsx).
+      setPlugins(r.plugins.filter((p) => p.kind !== "bundle"));
     } catch (e) {
       onError((e as Error).message);
     }

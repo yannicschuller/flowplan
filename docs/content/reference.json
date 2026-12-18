@@ -1232,6 +1232,30 @@
           "In den Apps für iPhone, iPad und Android",
           "In the apps for iPhone, iPad and Android"
         ]
+      },
+      {
+        "id": "flowlet",
+        "group": "extensions",
+        "name": [
+          "Flowlet",
+          "Flowlet"
+        ],
+        "keywords": [
+          "flowlet",
+          "flowlets",
+          "custom block",
+          "eigener block",
+          "erweiterung",
+          "extension"
+        ],
+        "description": [
+          "Eigene Blöcke des Arbeitsbereichs",
+          "The workspace's own blocks"
+        ],
+        "note": [
+          "Wenn der Arbeitsbereich Flowlets hat",
+          "When the workspace has Flowlets"
+        ]
       }
     ]
   },
@@ -2346,6 +2370,7 @@
     "EXPORT_GIT_TOKEN",
     "EXPORT_GIT_URL",
     "EXPORT_GIT_USERNAME",
+    "FLOWLETS_NETWORK",
     "FLOWPLAN_AI",
     "FLOWPLAN_AI_ACCESS",
     "FLOWPLAN_AI_API_KEY",
@@ -2385,6 +2410,7 @@
     "FLOWPLAN_ENCRYPTION_KEY",
     "FLOWPLAN_ENCRYPTION_KEY_FILE",
     "FLOWPLAN_ENCRYPTION_KEY_PREVIOUS",
+    "FLOWPLAN_EXTENSION_ORIGIN",
     "FLOWPLAN_FILE_TEXT_IDLE_MS",
     "FLOWPLAN_GIT_ALLOW_HTTP",
     "FLOWPLAN_HIDE_SPONSOR",

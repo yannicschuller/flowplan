@@ -1,0 +1,454 @@
+// A Flowlet's block (#1318, lib/flowlets.ts): its active version in a
+// sandboxed frame – scripts only, never the same origin – loaded from
+// /ext/… with the policy the server sends along. Before it loads, the
+// grants the version asks for need an approval (stored per version); a
+// version asking for more waits for a new one. The frame talks protocol
+// "flowplan-plugin/2" (lib/flowlet-protocol.ts): every message is checked
+// for its source (this frame's window, opaque origin "null"), its shape,
+// the nonce and the grants; records go to the server with the block's
+// bindings, which checks the grants and the reader's rights again.
+import { tr, PAGE_LOCALE } from "@/lib/locale-tag";
+import { serverMessage } from "@/lib/server-message";
+import { blockText, clampFrameHeight, createNonce, decodeBlockData, encodeBlockData, trustedSource } from "@/lib/plugin-protocol";
+import { applyStatePatch, flowletPermissionError, openableUrl, parseFlowletMessage } from "@/lib/flowlet-protocol";
+import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, isNetworkGrant, networkOrigin, type Bindings, type DataSource, type RecordQuery } from "@/lib/flowlet-manifest";
+import { FLOWLET_TOKENS } from "@/lib/flowlet-sdk";
+import { showToast } from "./toast";
+import { confirmAsk } from "./confirm-dialog";
+import type { PluginInfo } from "./plugin-block";
+
+export type FlowletMount = {
+  plugin: PluginInfo;
+  blockType: string;
+  label: string;
+  data: string;
+  bindings: string;
+  editable: boolean;
+  pageId?: string;
+  onData?: (data: string, text: string) => void;
+  onBindings?: (bindings: string) => void;
+  // The page asks for a fresh list of plugins (after an approval).
+  reload?: () => void;
+};
+
+const RATE = 60;
+// Labels of the grants, for the approval and the settings.
+export function grantLabel(grant: string, t: (de: string, en: string) => string = tr) {
+  if (isNetworkGrant(grant)) return t(`Anfragen an ${networkOrigin(grant)}`, `Requests to ${networkOrigin(grant)}`);
+  switch (grant) {
+    case "records.read":
+      return t("Datensätze der verknüpften Datenbanken lesen", "Read records of the bound databases");
+    case "records.subscribe":
+      return t("Änderungen dieser Datensätze verfolgen", "Follow changes of these records");
+    case "records.update":
+      return t("Datensätze ändern", "Change records");
+    case "records.create":
+      return t("Datensätze anlegen", "Create records");
+    case "page.read":
+      return t("Den Titel der Seite lesen", "Read the page's title");
+    case "user.self":
+      return t("Deinen Namen sehen (freiwillig)", "See your name (optional)");
+    default:
+      return grant;
+  }
+}
+
+function tokens() {
+  const style = getComputedStyle(document.documentElement);
+  const out: Record<string, string> = {};
+  for (const [name, variable] of Object.entries(FLOWLET_TOKENS)) {
+    const value = style.getPropertyValue(variable).trim();
+    if (value && value.length <= 100) out[name] = value;
+  }
+  return out;
+}
+const context = () => ({
+  theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+  contrast: matchMedia("(prefers-contrast: more)").matches ? "more" : "normal",
+  locale: PAGE_LOCALE,
+  tokens: tokens(),
+});
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
+  const { plugin } = options;
+  const block = plugin.blocks.find((b) => b.type === options.blockType)!;
+  let data = options.data || "null";
+  let bindings: Bindings = decodeBindings(options.bindings);
+  let frame: HTMLIFrameElement | null = null;
+  let listener: ((event: MessageEvent) => void) | null = null;
+  let observer: MutationObserver | null = null;
+  const cleanups: (() => void)[] = [];
+  let nonce = createNonce();
+  const readOnly = !options.editable;
+  const consent = plugin.consent!;
+  const sources = block.dataSources || [];
+  const dataSources = plugin.dataSources || {};
+  element.classList.add("plugin-block", "flowlet-block");
+
+  const caption = () => {
+    const row = el("div", "plugin-block-caption flowlet-caption");
+    row.append(el("span", undefined, `${block.icon ? block.icon + " " : ""}${block.label} · ${plugin.name}`));
+    if (options.editable && sources.length && consent.approved) {
+      const gear = el("button", "flowlet-bind-button", tr("Datenquellen", "Data sources"));
+      gear.type = "button";
+      gear.addEventListener("click", () => showBindings());
+      row.append(gear);
+    }
+    return row;
+  };
+
+  // ---- Approval ----
+  const showConsent = () => {
+    const box = el("div", "flowlet-consent");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", tr("Berechtigungen freigeben", "Approve permissions"));
+    box.append(el("strong", "flowlet-consent-title", `${block.icon ? block.icon + " " : ""}${plugin.name} ${plugin.version}`));
+    if (!options.editable) {
+      box.append(el("p", "flowlet-consent-text", tr("Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen durch jemanden, der die Seite bearbeiten darf.", "This Flowlet waits for someone who may edit the page to approve its permissions.")));
+      element.replaceChildren(box);
+      return;
+    }
+    const asksMore = consent.wider.length < consent.requested.length;
+    box.append(
+      el(
+        "p",
+        "flowlet-consent-text",
+        asksMore
+          ? tr("Die neue Version fragt nach weiteren Berechtigungen. Sie lädt erst, wenn du sie freigibst:", "The new version asks for more permissions. It loads once you approve them:")
+          : tr("Dieses Flowlet läuft abgeschottet und fragt nach diesen Berechtigungen – immer nur mit den Rechten der Person, die die Seite liest:", "This Flowlet runs isolated and asks for these permissions – always only with the rights of the person reading the page:"),
+      ),
+    );
+    const list = el("ul", "flowlet-consent-list");
+    const optional: HTMLInputElement[] = [];
+    for (const grant of consent.requested) {
+      const item = el("li", consent.wider.includes(grant) && asksMore ? "is-new" : undefined);
+      if (OPTIONAL_GRANTS.includes(grant)) {
+        const label = el("label");
+        const check = el("input");
+        check.type = "checkbox";
+        check.value = grant;
+        optional.push(check);
+        label.append(check, document.createTextNode(" " + grantLabel(grant)));
+        item.append(label);
+      } else item.textContent = grantLabel(grant);
+      if (isNetworkGrant(grant) && !consent.network.includes(networkOrigin(grant)))
+        item.append(el("small", "flowlet-consent-note", " " + tr("(von der Administration nicht freigegeben – bleibt gesperrt)", "(not allowed by the administrators – stays blocked)")));
+      list.append(item);
+    }
+    box.append(list);
+    const actions = el("div", "flowlet-consent-actions");
+    const approve = el("button", "button primary", tr("Erlauben", "Allow"));
+    approve.type = "button";
+    approve.addEventListener("click", () => {
+      approve.disabled = true;
+      void fetch("/api/command", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "flowlet.approve", pluginId: plugin.id, hash: plugin.hash, pageId: options.pageId, optional: optional.filter((c) => c.checked).map((c) => c.value) }),
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || tr("Freigeben fehlgeschlagen.", "Approving failed."));
+          options.reload?.();
+        })
+        .catch((e: Error) => {
+          approve.disabled = false;
+          showToast({ text: e.message, tone: "error" });
+        });
+    });
+    actions.append(approve);
+    box.append(actions);
+    element.replaceChildren(box);
+  };
+
+  // ---- Bindings (the block's settings) ----
+  const showBindings = () => {
+    const panel = el("div", "flowlet-bindings");
+    panel.setAttribute("role", "group");
+    panel.setAttribute("aria-label", tr("Datenquellen verknüpfen", "Bind data sources"));
+    const draft: Bindings = structuredClone(bindings);
+    const fieldCache = new Map<string, Promise<{ fields: { id: string; name: string; type: string }[]; views: { id: string; name: string }[] }>>();
+    const fieldsOf = (database: string) => {
+      if (!fieldCache.has(database))
+        fieldCache.set(
+          database,
+          fetch(`/api/flowlets/bindings?page=${encodeURIComponent(options.pageId || "")}&database=${encodeURIComponent(database)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : { fields: [], views: [] })),
+        );
+      return fieldCache.get(database)!;
+    };
+    void fetch(`/api/flowlets/bindings?page=${encodeURIComponent(options.pageId || "")}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { databases: [] }))
+      .then(({ databases }: { databases: { id: string; title: string }[] }) => {
+        for (const key of sources) {
+          const source: DataSource | undefined = dataSources[key];
+          if (!source) continue;
+          const section = el("fieldset", "flowlet-binding");
+          section.append(el("legend", undefined, source.name));
+          const dbLabel = el("label", "flowlet-binding-row");
+          dbLabel.append(el("span", undefined, tr("Datenbank", "Database")));
+          const dbSelect = el("select");
+          dbSelect.append(new Option(tr("– nicht verknüpft –", "– not bound –"), ""));
+          for (const d of databases) dbSelect.append(new Option(d.title || tr("Ohne Titel", "Untitled"), d.id));
+          dbSelect.value = draft[key]?.database || "";
+          dbLabel.append(dbSelect);
+          const rest = el("div");
+          section.append(dbLabel, rest);
+          const renderRest = async () => {
+            rest.replaceChildren();
+            const database = dbSelect.value;
+            if (!database) {
+              delete draft[key];
+              return;
+            }
+            if (draft[key]?.database !== database) draft[key] = { database, properties: {} };
+            const { fields, views } = await fieldsOf(database);
+            const viewLabel = el("label", "flowlet-binding-row");
+            viewLabel.append(el("span", undefined, tr("Ansicht (Filter)", "View (filter)")));
+            const viewSelect = el("select");
+            viewSelect.append(new Option(tr("Alle Datensätze", "All records"), ""));
+            for (const v of views) viewSelect.append(new Option(v.name, v.id));
+            viewSelect.value = draft[key]?.view || "";
+            viewSelect.addEventListener("change", () => {
+              if (viewSelect.value) draft[key].view = viewSelect.value;
+              else delete draft[key].view;
+            });
+            viewLabel.append(viewSelect);
+            rest.append(viewLabel);
+            for (const [prop, spec] of Object.entries(source.properties)) {
+              const row = el("label", "flowlet-binding-row");
+              row.append(el("span", undefined, `${spec.name}${spec.required ? " *" : ""}`));
+              const select = el("select");
+              select.append(new Option("–", ""));
+              const fitting = fields.filter((f) => COMPATIBLE_FIELDS[spec.type].includes(f.type));
+              for (const f of fitting) select.append(new Option(f.name, f.id));
+              // A property of the same name is the first guess.
+              const guess = fitting.find((f) => f.name.toLowerCase() === spec.name.toLowerCase());
+              select.value = draft[key].properties[prop] || (guess ? guess.id : "");
+              if (select.value) draft[key].properties[prop] = select.value;
+              select.addEventListener("change", () => {
+                if (select.value) draft[key].properties[prop] = select.value;
+                else delete draft[key].properties[prop];
+              });
+              row.append(select);
+              rest.append(row);
+            }
+          };
+          dbSelect.addEventListener("change", () => void renderRest());
+          void renderRest();
+          panel.insertBefore(section, actions);
+        }
+      });
+    const actions = el("div", "flowlet-consent-actions");
+    const save = el("button", "button primary", tr("Übernehmen", "Apply"));
+    save.type = "button";
+    save.addEventListener("click", () => {
+      bindings = draft;
+      options.onBindings?.(Object.keys(draft).length ? JSON.stringify(draft) : "");
+      start();
+    });
+    const cancel = el("button", "button", tr("Abbrechen", "Cancel"));
+    cancel.type = "button";
+    cancel.addEventListener("click", () => start());
+    actions.append(cancel, save);
+    panel.append(actions);
+    element.replaceChildren(panel);
+  };
+
+  // ---- The frame ----
+  const records = async (op: "query" | "update" | "create", source: string, extra: { query?: RecordQuery; recordId?: string; values?: unknown }) => {
+    const response = await fetch("/api/flowlets/records", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pluginId: plugin.id, pageId: options.pageId, source, binding: bindings[source], op, ...extra }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(serverMessage(body.error) || `http-${response.status}`);
+    return body;
+  };
+  const start = () => {
+    stop();
+    nonce = createNonce();
+    if (!consent.approved) return showConsent();
+    const grants = consent.approved;
+    const post = (message: Record<string, unknown>) => frame?.contentWindow?.postMessage({ protocol: FLOWLET_PROTOCOL, nonce, ...message }, "*");
+    const reply = (id: string, result: { ok: true; result: unknown } | { ok: false; error: string }) => post({ type: "response", id, ...result });
+    const bound = sources.filter((s) => !!bindings[s]);
+    frame = document.createElement("iframe");
+    // Scripts only: no same origin, no forms, no pop-ups, no top navigation.
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.setAttribute("referrerpolicy", "no-referrer");
+    frame.setAttribute("allow", "");
+    frame.setAttribute("loading", "lazy");
+    frame.title = `${plugin.name}: ${block.label}`;
+    frame.className = "plugin-block-frame";
+    frame.style.height = `${clampFrameHeight(plugin.size.height, plugin.size.maxHeight)}px`;
+    frame.src = block.entry;
+    frame.addEventListener("load", () =>
+      post({
+        type: "init",
+        blockType: block.type,
+        readOnly,
+        grants,
+        settings: plugin.settings,
+        context: context(),
+        bindings: Object.fromEntries(sources.map((s) => [s, { bound: !!bindings[s], properties: bindings[s] ? Object.keys(bindings[s].properties) : [] }])),
+        data: decodeBlockData(data),
+      }),
+    );
+    // Theme, contrast and accent follow the app.
+    let pending = false;
+    observer = new MutationObserver(() => {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => {
+        pending = false;
+        post({ type: "context", context: context() });
+      });
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
+    // Subscriptions: the query again when the bound database changed
+    // (the workspace's live signal, components/use-workspace-signals.ts).
+    const subscriptions = new Map<string, { source: string; query: RecordQuery }>();
+    let serial = 0;
+    const refresh = (event: Event) => {
+      const pages = (event as CustomEvent<string[]>).detail || [];
+      for (const [key, sub] of subscriptions)
+        if (!pages.length || pages.includes(bindings[sub.source]?.database))
+          void records("query", sub.source, { query: sub.query }).then(
+            (result) => post({ type: "records", subscription: key, result }),
+            () => {},
+          );
+    };
+    window.addEventListener("flowplan:workspace-changed", refresh);
+    cleanups.push(() => window.removeEventListener("flowplan:workspace-changed", refresh));
+    let windowStart = Date.now(),
+      count = 0;
+    listener = (event: MessageEvent) => {
+      if (!frame || !trustedSource(event, frame.contentWindow)) return;
+      const now = Date.now();
+      if (now - windowStart > 1000) {
+        windowStart = now;
+        count = 0;
+      }
+      if (++count > RATE) return;
+      const message = parseFlowletMessage(event.data, nonce);
+      if (!message) return;
+      const denied = flowletPermissionError(message, { readOnly, grants, bound });
+      if (denied && "id" in message) return reply(message.id, { ok: false, error: denied });
+      const answer = (id: string, work: Promise<unknown>) =>
+        void work.then(
+          (result) => reply(id, { ok: true, result }),
+          (e: Error) => reply(id, { ok: false, error: e.message || "error" }),
+        );
+      switch (message.type) {
+        case "ready":
+          post({ type: "data", data: decodeBlockData(data) });
+          return;
+        case "resize":
+          frame.style.height = `${clampFrameHeight(message.height, plugin.size.maxHeight)}px`;
+          return;
+        case "state.get":
+          return reply(message.id, { ok: true, result: decodeBlockData(data) });
+        case "state.set":
+        case "state.patch": {
+          let text: string;
+          try {
+            const next = message.type === "state.set" ? message.data : applyStatePatch(decodeBlockData(data), message.ops);
+            if (next === null && message.type === "state.patch") throw new Error("patch");
+            text = encodeBlockData(next);
+          } catch {
+            return reply(message.id, { ok: false, error: message.type === "state.patch" ? "bad-patch" : "too-large" });
+          }
+          data = text;
+          options.onData?.(text, blockText(message.text));
+          return reply(message.id, { ok: true, result: decodeBlockData(text) });
+        }
+        case "context.get":
+          return answer(
+            message.id,
+            fetch(`/api/flowlets/context?plugin=${encodeURIComponent(plugin.id)}&page=${encodeURIComponent(options.pageId || "")}`, { cache: "no-store" })
+              .then((r) => (r.ok ? r.json() : {}))
+              .then((server) => ({ ...context(), readOnly, blockType: block.type, ...server })),
+          );
+        case "records.query":
+          return answer(message.id, records("query", message.source, { query: message.query }));
+        case "records.subscribe": {
+          const key = `s${++serial}`;
+          if (subscriptions.size >= 10) return reply(message.id, { ok: false, error: "too-many-subscriptions" });
+          subscriptions.set(key, { source: message.source, query: message.query });
+          return answer(
+            message.id,
+            records("query", message.source, { query: message.query }).then((result) => ({ subscription: key, result })),
+          );
+        }
+        case "records.unsubscribe":
+          subscriptions.delete(message.subscription);
+          return reply(message.id, { ok: true, result: null });
+        case "records.update":
+          return answer(message.id, records("update", message.source, { recordId: message.recordId, values: message.values }));
+        case "records.create":
+          return answer(message.id, records("create", message.source, { values: message.values }));
+        case "page.open": {
+          const target = message.pageId ? `page=${message.pageId}` : `page=${bindings[message.source!].database}&row=${message.recordId}`;
+          window.location.hash = target;
+          return reply(message.id, { ok: true, result: null });
+        }
+        case "url.open": {
+          const url = openableUrl(message.url);
+          if (!url) return reply(message.id, { ok: false, error: "bad-url" });
+          // Never without the reader's word: the address is shown in full.
+          return answer(
+            message.id,
+            confirmAsk(tr(`${plugin.name} möchte diese Adresse öffnen:\n${url}`, `${plugin.name} wants to open this address:\n${url}`), tr("Öffnen", "Open")).then((yes) => {
+              if (yes) window.open(url, "_blank", "noopener,noreferrer");
+              return yes;
+            }),
+          );
+        }
+        case "toast":
+          showToast({ text: `${plugin.name}: ${message.text}`, tone: message.tone });
+          return reply(message.id, { ok: true, result: null });
+      }
+    };
+    window.addEventListener("message", listener);
+    const wrapper = el("div", "plugin-block-body");
+    wrapper.append(frame);
+    if (options.editable && sources.some((s) => !bindings[s])) {
+      const hint = el("div", "flowlet-unbound");
+      hint.append(el("span", undefined, tr("Noch nicht mit einer Datenbank verknüpft.", "Not bound to a database yet.")));
+      const bind = el("button", "button", tr("Verknüpfen", "Bind"));
+      bind.type = "button";
+      bind.addEventListener("click", () => showBindings());
+      hint.append(bind);
+      wrapper.prepend(hint);
+    }
+    wrapper.append(caption());
+    element.replaceChildren(wrapper);
+  };
+  const stop = () => {
+    if (listener) window.removeEventListener("message", listener);
+    listener = null;
+    observer?.disconnect();
+    observer = null;
+    cleanups.splice(0).forEach((fn) => fn());
+    frame = null;
+  };
+  start();
+  return {
+    update(next: string) {
+      if (next === data) return;
+      data = next;
+      frame?.contentWindow?.postMessage({ protocol: FLOWLET_PROTOCOL, nonce, type: "data", data: decodeBlockData(next) }, "*");
+    },
+    destroy() {
+      stop();
+      element.replaceChildren();
+    },
+  };
+}

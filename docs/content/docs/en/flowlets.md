@@ -1,0 +1,140 @@
+---
+keywords: flowlet, custom block, extension, sdk, developer, bindings
+---
+
+# Flowlets
+
+Flowlets are your own blocks whose code Flowplan hosts itself: a task list bound to a database, a voting board, a small dashboard. You upload a Flowlet as a ZIP, insert it with `/Flowlet`, bind it to a database – and it reads and changes records, always only with the rights of the person reading.
+
+{since=0.15.1} Flowlets are the next version of [block extensions](/plugins): those keep working unchanged on their own address, Flowlets need no server of their own.
+
+## Upload a Flowlet {since=0.15.1}
+
+::: steps
+
+1. Under **Settings → Block extensions → Flowlets** choose **Upload ZIP**. Allowed are the workspace's owners and members of a group with the permission **Create Flowlets** (**Settings → Groups & permissions →** a group → **Group permissions**).
+2. Flowplan checks the ZIP and shows the Flowlet as a card: its blocks, what it asks for, its network access and its versions.
+3. **Upload a new version** adds a version. Versions never change and are named by the SHA-256 of their files; **Activate** switches which one loads, **Delete** removes an inactive one.
+
+:::
+
+**Active** switches a Flowlet off: its blocks then only show their text and its files are no longer served. The trash icon removes it with all its versions.
+
+## Insert, approve and bind {since=0.15.1}
+
+::: steps
+
+1. In a page type `/Flowlet` and pick a block.
+2. The block lists what the Flowlet asks for. **Allow** approves it for this version – once for the workspace. Optional permissions (such as seeing your name) only count when ticked. Viewers see a note until someone who may edit the page approves.
+3. **Data sources** in the block's caption: per data source choose a database, optionally a view (its filter applies) and for each property the Flowlet declares a property of the database. Properties of the same name are suggested.
+
+:::
+
+A later version that asks for nothing more loads without asking. One that asks for more waits for a new approval and does not load until then.
+
+## What a Flowlet may do – and what not {since=0.15.1}
+
+| Permission | Meaning |
+| --- | --- |
+| `records.read` | Read records of the bound databases – only the mapped properties. |
+| `records.subscribe` | Hear when these records change. |
+| `records.update` | Change mapped properties of records. |
+| `records.create` | Create records. |
+| `page.read` | The title of the page the block is on. |
+| `user.self` | The reader's id and name – optional, only when ticked. |
+| `network:https://…` | Requests to this origin (see below). |
+
+Deleting records is not possible – there is no such permission.
+
+Everything runs with the reader's rights: private records and properties with a read rule are never sent, properties a person may not change stay unchanged, viewers only read. The block's own state (at most 64 KB) is stored in the page and changed only by people with edit rights. Flowlets do not appear on [published pages](/publishing) yet.
+
+### Security model
+
+- The files come from `/ext/<flowlet>/<version>/…` with a policy of their own: `sandbox allow-scripts` (an anonymous origin – no cookies, no storage, no access to the page around it), served only into a frame, never as a page of its own in a tab; scripts, styles, pictures and fonts only from the version's path and the SDK's, no forms, framed only by Flowplan.
+- The frame has `sandbox="allow-scripts"` and never `allow-same-origin`. Every message is checked for its sender, its shape and the nonce of the handshake; more than 60 per second are dropped.
+- The server checks every record request again: the approved permissions of the active version, the bound database in the same workspace, the mapped properties and the reader's rights.
+- Opening an address always asks the reader first and shows it in full.
+
+### Network access
+
+Off by default. A Flowlet reaches an origin only when its manifest asks for it, the approval covers it and the administrators list it under **Settings → Instance → Extensions & domains → Flowlets → Allowed network origins**. `FLOWLETS_NETWORK=off` keeps every Flowlet off the network, `FLOWLETS=off` switches Flowlets off entirely. There, administrators also **Block** a single Flowlet for the whole instance.
+
+`FLOWPLAN_EXTENSION_ORIGIN` (e.g. `https://ext.example.org`) serves the files from an origin of their own as well; that host then answers nothing but `/ext/`. See [configuration](/configuration-integrations#integrations).
+
+## Limits {since=0.15.1}
+
+| What | Limit |
+| --- | --- |
+| ZIP | 5 MB |
+| Files | 200, each at most 2 MB, 10 MB unpacked |
+| File types | `html`, `js`, `mjs`, `css`, `json`, `map`, `txt`, `md`, `svg`, `png`, `jpg`, `gif`, `webp`, `avif`, `ico`, `woff`, `woff2`, `wasm` |
+| Versions | 50 per Flowlet; 50 extensions and Flowlets per workspace |
+| Records | 100 per page (50 by default), paged up to 10,000 |
+| Block state | 64 KB |
+
+## For developers: build a Flowlet {since=0.15.1}
+
+A complete example – a task list that reads, ticks off and creates – is in the repository under `examples/flowlet-tasks/`. Zip the folder's files and upload them.
+
+### The manifest
+
+`flowplan-plugin.json` at the top of the ZIP (a single folder around everything is fine):
+
+```json
+{
+  "manifestVersion": 2,
+  "name": "Task list",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "blocks": [{ "type": "tasks", "label": "Task list", "icon": "✅", "dataSources": ["tasks"] }],
+  "dataSources": {
+    "tasks": {
+      "name": "Tasks",
+      "properties": {
+        "title": { "name": "Title", "type": "text", "required": true },
+        "done": { "name": "Done", "type": "checkbox", "required": true }
+      }
+    }
+  },
+  "grants": ["records.read", "records.subscribe", "records.update", "records.create"],
+  "size": { "height": 220, "maxHeight": 800 }
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `manifestVersion` | Always `2`. |
+| `name`, `version`, `description`, `size`, `settings` | As for [block extensions](/plugins#the-manifest). |
+| `entry` | Path of the page in the bundle; a block may have an `entry` of its own. |
+| `blocks[].dataSources` | The data sources the block uses (default: all). |
+| `dataSources` | Up to 5, each with `name` and 1–30 `properties` of the types `text`, `number`, `checkbox`, `select`, `multiSelect`, `date`, `url`, `person`. |
+| `grants` | The permissions above; record permissions need a data source. |
+
+### The SDK
+
+Include the SDK and its stylesheet, which Flowplan serves next to every Flowlet:
+
+```html
+<link rel="stylesheet" href="/ext/sdk/1/flowlet.css" />
+<script src="/ext/sdk/1/flowlet.js"></script>
+<script src="app.js"></script>
+```
+
+No inline scripts or styles: the policy only allows files. The stylesheet brings classes (`fp-button`, `fp-input`, `fp-card`, `fp-muted`) and Flowplan's design tokens as CSS variables (`--fp-bg`, `--fp-text`, `--fp-accent`, `--fp-border` …) that follow light and dark mode, contrast and the workspace's accent.
+
+| Call | What it does |
+| --- | --- |
+| `flowlet.ready` | Promise of the handshake: `blockType`, `readOnly`, `grants`, `settings`, `context`, `bindings` (per data source `bound` and the mapped `properties`), `data`. |
+| `flowlet.on("data" \| "context", fn)` | Block state changed elsewhere; theme, contrast or locale changed. Returns a function to stop. |
+| `flowlet.state.get()`, `.set(data, text)`, `.patch(ops, text)` | The block's state. `ops`: `{ op: "set" \| "delete" \| "merge", path: [...], value }`. `text` goes into search. |
+| `flowlet.records.query(source, query)` | `{ records: [{ id, values }], total, cursor }`. `query`: `filter` (`{ join, rules: [{ property, op, value }] }`), `sort` (`[{ property, direction }]`), `limit`, `cursor`. |
+| `flowlet.records.subscribe(source, query, fn)` | Like `query`, then again on every change. Returns a function to stop. |
+| `flowlet.records.update(source, id, values)`, `.create(source, values)` | The changed or new record. |
+| `flowlet.context()` | Theme, locale, and with permission `page` and `user`. |
+| `flowlet.openPage(id)`, `.openRecord(source, id)` | Opens a page or a record. |
+| `flowlet.openUrl(url)` | Opens an `http(s)` address after the reader confirms. |
+| `flowlet.toast(text, "info" \| "error")` | A short message in Flowplan. |
+
+Filter operators: `eq`, `neq`, `contains`, `not_contains`, `gt`, `gte`, `lt`, `lte`, `empty`, `notempty`, `checked`, `unchecked`, `any_of`, `none_of`, `before`, `after`. Only mapped properties can be filtered and sorted. Resizing happens by itself.
+
+Without the SDK the frame speaks `flowplan-plugin/2` directly: after `init` (with the nonce) it answers `ready`; requests are `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `page.open`, `url.open` and `toast`, each with an `id`; answers are `response` messages as in protocol 1.

@@ -333,6 +333,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "inbound_addresses.created_by": "move",
   "custom_domains.created_by": "move",
   "plugins.created_by": "move",
+  // Flowlets (#1318): who uploaded a version, who approved its grants.
+  "plugin_versions.created_by": "move",
+  "plugin_consents.approved_by": "move",
   "e2ee_snapshots.created_by": "move",
   "e2ee_updates.created_by": "move",
   "e2ee_space_keys.sealed_by": "move",

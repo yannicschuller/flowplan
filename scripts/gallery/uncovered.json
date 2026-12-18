@@ -61,7 +61,6 @@
     "components/related-record.tsx",
     "components/row-document.tsx",
     "components/saved-templates.tsx",
-    "components/settings/user/group-edit.tsx",
     "components/settings/user/groups.tsx",
     "components/settings/user/tags.tsx",
     "components/settings/user/workspace-library.tsx",

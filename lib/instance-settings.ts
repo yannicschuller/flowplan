@@ -64,6 +64,22 @@ export const instanceSettingsSchema = z.object({
   // Block extensions from any HTTPS address, not only the origins listed in
   // PLUGIN_ALLOWED_ORIGINS (lib/plugins.ts).
   pluginsAnyOrigin: z.boolean().default(false),
+  // Flowlets (#1318, lib/flowlets.ts): block extensions Flowplan hosts
+  // itself. FLOWLETS=off in the environment switches them off regardless.
+  flowlets: z.boolean().default(true),
+  // The HTTPS origins Flowlets may reach when their approved grants ask for
+  // them (the served policy's connect-src); empty: none.
+  // FLOWLETS_NETWORK=off keeps every Flowlet off the network regardless.
+  flowletNetworkOrigins: z
+    .array(
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d{1,5})?$/, "Bitte Ursprünge wie https://api.example.org angeben."),
+    )
+    .max(50)
+    .default([]),
   // Owners may serve publications under their own domain (lib/custom-domains.ts).
   customDomains: z.boolean().default(false),
   // Publishing to and importing from the Flowplan Marketplace (lib/marketplace-config.ts);
@@ -197,6 +213,8 @@ const defaults: InstanceSettings = {
   moreLimitsUrl: "",
   twoFactor: "off",
   pluginsAnyOrigin: false,
+  flowlets: true,
+  flowletNetworkOrigins: [],
   customDomains: false,
   marketplace: true,
   imageLibrary: true,
