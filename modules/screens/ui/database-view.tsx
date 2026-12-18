@@ -5205,7 +5205,7 @@ function DatabaseViewBody({
           </Dropdown.Trigger>
           <Dropdown.Portal>
             <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown new-templates-menu" align="end" sideOffset={4}>
-              <Dropdown.Label className="view-add-menu-title">{t(`Vorlagen für ${page.title || "diese Datenbank"}`, `Templates for ${page.title || "this database"}`)}</Dropdown.Label>
+              <Dropdown.Label className="view-add-menu-title">{t(`Vorlagen für ${page.title || t("Ohne Titel", "Untitled")}`, `Templates for ${page.title || t("Ohne Titel", "Untitled")}`)}</Dropdown.Label>
               {templates.length === 0 && (
                 <p className="new-templates-hint">{t("Lege eine wiederverwendbare Vorlage für Einträge dieser Datenbank an.", "Create a reusable template for this database's records.")}</p>
               )}
@@ -6151,7 +6151,7 @@ function DatabaseViewBody({
                 <PanelRow icon={<Funnel size={16} aria-hidden="true" />} label={titles.filter} value={filter.active ? filter.label : ""} onClick={() => setSettingsPage("filter")} />
                 {!study && <PanelRow icon={<SortAscending size={16} aria-hidden="true" />} label={titles.sort} value={sort.active ? sort.label : ""} onClick={() => setSettingsPage("sort")} />}
                 {groupable && <PanelRow icon={<Rows size={16} aria-hidden="true" />} label={titles.group} value={group.active ? group.label : ""} onClick={() => setSettingsPage("group")} />}
-                {(view.type === "calendar" || view.type === "timeline") && <PanelRow icon={<CalendarBlank size={16} aria-hidden="true" />} label={titles.date} onClick={() => setSettingsPage("date")} />}
+                <PanelRow icon={<CalendarBlank size={16} aria-hidden="true" />} label={titles.date} onClick={() => setSettingsPage("date")} />
                 <PanelRow icon={<LinkIcon size={16} aria-hidden="true" />} label={t("Link zur Ansicht kopieren", "Copy link to view")} chevron={false} onClick={() => copyViewLink()} />
               </PanelSection>
               <PanelSection title={t("Einstellungen der Datenquelle", "Data source settings")}>
@@ -6541,6 +6541,7 @@ function DatabaseViewBody({
           fields={fields}
           related={related}
           relatedSchemas={data.relatedSchemas}
+          rows={data.rows}
           members={members}
           me={userId}
           editable={viewEditable}

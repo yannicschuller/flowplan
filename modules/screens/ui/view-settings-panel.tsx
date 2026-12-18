@@ -4,7 +4,7 @@
 // it. Its front page lists the settings as rows (a value and a chevron each);
 // a row opens a page of its own whose header has a way back. Escape goes
 // back one page, then closes the panel.
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, CaretRight, X } from "@phosphor-icons/react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -29,6 +29,15 @@ export function ViewSettingsPanel({
 }) {
   const t = useT();
   const root = useRef<HTMLElement>(null);
+  // What had the focus when the panel opened (the toolbar's icon); closing
+  // gives the focus back, so a keyboard user does not start from the top.
+  const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
+  const close = () => {
+    onClose();
+    setTimeout(() => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    }, 0);
+  };
   // Docked below the database's toolbar: its top follows the toolbar while the
   // page scrolls, and stays under the top bar once the toolbar is out of sight.
   useLayoutSync(() => {
@@ -59,7 +68,7 @@ export function ViewSettingsPanel({
         e.preventDefault();
         e.stopPropagation();
         if (onBack) onBack();
-        else onClose();
+        else close();
       }}
     >
       <header className="view-settings-panel-head" key={pageKey}>
@@ -71,7 +80,7 @@ export function ViewSettingsPanel({
         <h3 tabIndex={-1} ref={onBack ? undefined : focusOnMount}>
           {title}
         </h3>
-        <button type="button" className="icon-button" aria-label={t("Schließen", "Close")} onClick={onClose}>
+        <button type="button" className="icon-button" aria-label={t("Schließen", "Close")} onClick={close}>
           <X size={16} aria-hidden="true" />
         </button>
       </header>

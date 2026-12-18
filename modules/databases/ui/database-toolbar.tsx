@@ -548,6 +548,7 @@ export function FilterChipRow<Result>({
   fields,
   related,
   relatedSchemas,
+  rows,
   members,
   editable,
   save,
@@ -560,6 +561,7 @@ export function FilterChipRow<Result>({
   fields: Field[];
   related: Record<string, Row[]>;
   relatedSchemas?: Record<string, Field[]>;
+  rows: Row[];
   members: Pick<User, "id" | "name">[];
   editable: boolean;
   save: (group: FilterGroup) => Promise<Result>;
@@ -592,7 +594,7 @@ export function FilterChipRow<Result>({
             <FilterChipBody
               view={view}
               fields={fields}
-              rows={[]}
+              rows={rows}
               related={related}
               relatedSchemas={relatedSchemas}
               members={members}
