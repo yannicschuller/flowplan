@@ -14297,24 +14297,29 @@ details[data-heading] > summary {
    with the caret had one, so moving a block meant tapping into its text and
    opening the keyboard first); the caret's and a chosen block's stand out.
    Large enough to tap – 44 × 44 px, reaching out into the margin. A tap
-   opens the block's menu without the keyboard, a hold drags. */
+   opens the block's menu without the keyboard, a hold drags.
+   Handles of blocks close together share the room between them, none lies
+   over another's line (#1315, lib/block-handle-reach.ts sets how far each
+   grows beyond its 28 px line: --handle-box-* for the box, --handle-area-*
+   for the invisible area around it in app/mobile-ux.css). */
 @media (pointer: coarse) {
   .document-block-handle {
-    height: 44px;
-    margin-top: -8px;
+    height: calc(28px + var(--handle-box-up, 8px) + var(--handle-box-down, 8px));
+    margin-top: calc(-1 * var(--handle-box-up, 8px));
+    /* The dots stay on the line's middle, however far the box grows. */
+    padding: var(--handle-box-up, 8px) 0 var(--handle-box-down, 8px);
     /* Right next to the text: phones have no margin to spare. */
     margin-left: -25px;
   }
   .document-block-handle.rtl {
     margin-left: 1px;
   }
+  /* The one with the caret or chosen wins where two still touch. */
+  .document-block-handle:is(.active, .selected) {
+    z-index: 3;
+  }
   .document-block-add {
     display: none;
-  }
-  .document-block-handle::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 0 -20px;
   }
   .block-handle-layer:not(.always-handles) .document-block-handle:not(.active, .selected, :focus-visible) {
     opacity: 0.3;
