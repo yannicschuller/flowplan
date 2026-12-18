@@ -91,7 +91,7 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
 
     // The start page (#532): both rings with their figures, and the
     // section first in "Persönlich" with where the storage comes from.
-    await go("#settings");
+    await go("#settings/overview");
     const card = page.locator(".sv-start-usage");
     await expect(card).toContainText("Speicher & KI", { timeout: 30_000 });
     await expect(card).toContainText("8,5 von 10 MB");
@@ -155,12 +155,12 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     await expect(page.getByRole("heading", { name: "Speicher & KI", level: 1 })).toBeVisible();
 
     // The search finds it by "Kontingent" and "upload".
-    await go("#settings");
+    await go("#settings/overview");
     const search = page.getByRole("searchbox", { name: "Einstellung suchen" });
     await search.fill("Kontingent");
-    await expect(page.locator(".settings-results .settings-tile[data-section='usage']").first()).toBeVisible();
+    await expect(page.locator(".settings-results .settings-tile[data-section='usage'], .settings-dialog-nav a[data-section='usage']").first()).toBeVisible();
     await search.fill("upload");
-    await expect(page.locator(".settings-results .settings-tile[data-section='usage']").first()).toBeVisible();
+    await expect(page.locator(".settings-results .settings-tile[data-section='usage'], .settings-dialog-nav a[data-section='usage']").first()).toBeVisible();
     await search.fill("");
 
     // Below 80 % and up again: the notice comes back.

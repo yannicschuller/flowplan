@@ -79,8 +79,9 @@ export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
       <AppPromo paused={onboarding} />
       {/* Offline use on a device the introduction did not run on (#295):
           for people who went through the introduction (it asks there), once
-          per device, not while it is open. */}
-      {!onboarding && boot.gettingStarted && !desktopOfflineAsk && (
+          per device, not while it is open and not over the settings (they
+          have the same switch under "Offline & Geräte"). */}
+      {!onboarding && boot.gettingStarted && !desktopOfflineAsk && screen !== "settings" && (
         <OfflineOfferPrompt userId={boot.user.id} workspaceId={boot.workspace.id} guest={!!boot.workspace.guest} demo={!!boot.user.demo} />
       )}
       {desktopOfflineAsk && (

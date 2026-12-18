@@ -41,15 +41,17 @@ async function open(page: Page, hash: string) {
   await page.goto(`${origin}/${hash}`);
 }
 const nav = (page: Page) => page.getByRole("navigation", { name: "Bereiche der Einstellungen" });
+// The start page: on wide screens the dialog's "Übersicht" item, on phones #settings.
+const startHash = (info: { project: { name: string } }) => (info.project.name === "mobile" ? "#settings" : "#settings/overview");
 
 test.beforeEach(() => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
 });
 
-test("a member: the start page's tiles, no instance anywhere", async ({ page }) => {
+test("a member: the start page's tiles, no instance anywhere", async ({ page }, info) => {
   await signIn(page, false);
-  await open(page, "#settings");
-  await expect(page.getByRole("heading", { name: "Einstellungen", level: 1 })).toBeVisible({ timeout: 30_000 });
+  await open(page, startHash(info));
+  await expect(page.locator(".sv-start")).toBeVisible({ timeout: 30_000 });
   // Storage as a ring with its words; the setup card leads into its sections.
   const usage = page.locator(".sv-start-usage");
   await expect(usage.getByRole("img", { name: /^Speicher: / })).toBeVisible();
@@ -89,13 +91,13 @@ test("a member: the start page's tiles, no instance anywhere", async ({ page }) 
     await open(page, hash);
     await expect(page.locator(".sv-start")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Benutzer", level: 1 })).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => location.hash)).toBe("#settings");
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe(startHash(info));
   }
 });
 
 test("an admin: instance at a glance, its tiles lead into the sections, #admin redirects", async ({ page }, info) => {
   await signIn(page, true);
-  await open(page, "#settings");
+  await open(page, startHash(info));
   // The start page: only a compact card of the instance (#832).
   const card = page.getByRole("region", { name: "Instanz", exact: true });
   await expect(card.getByRole("status")).toHaveText(/Alles in Ordnung|Störung|Hinweis/, { timeout: 30_000 });
@@ -115,7 +117,6 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
   await expect(page.locator(".sv-start-you")).toHaveCount(0);
   if (info.project.name === "desktop") {
     await expect(overview).toHaveAttribute("aria-current", "page");
-    await expect(nav(page).locator(".sv-side-home a")).not.toHaveAttribute("aria-current", "page");
   }
   // The state and the live panels on top (live-panels.tsx).
   await expect(instance.getByRole("region", { name: "Zustand der Instanz" })).toBeVisible();
@@ -136,7 +137,8 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
   await expect(instance.locator('[data-tile="version"]')).toContainText(/v\d+\.\d+\.\d+/);
   // The sidebar: "Instanz" with its groups, only here.
   await expect(nav(page).getByRole("heading", { name: /^Instanz/ })).toBeVisible();
-  for (const group of ["Personen", "Daten", "Dienste", "Sicherheit", "Betrieb"]) await expect(nav(page).getByRole("heading", { name: group, exact: true })).toBeAttached();
+  // (The dialog's list is flat: no subgroups of the instance.)
+  if (info.project.name === "mobile") for (const group of ["Personen", "Daten", "Dienste", "Sicherheit", "Betrieb"]) await expect(nav(page).getByRole("heading", { name: group, exact: true })).toBeAttached();
   // A tile opens its section; the sidebar marks it (desktop).
   await instance.locator('[data-tile="monitoring"]').click();
   await expect(page.getByRole("heading", { name: "Überwachung", level: 1 })).toBeVisible({ timeout: 30_000 });
@@ -146,7 +148,8 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
   // The same id in both areas stays apart (KI).
   await open(page, "#settings/instance/ai");
   await expect(page.getByRole("heading", { name: "KI", level: 1 })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".settings-breadcrumb")).toContainText("Instanz › Dienste");
+  // (The dialog has no breadcrumb; its list marks the section.)
+  if (info.project.name === "mobile") await expect(page.locator(".settings-breadcrumb")).toContainText("Instanz › Dienste");
 
   // Old addresses: replaced in place, no step of their own.
   // On desktop a fresh #home load restores the last active tab.
@@ -290,6 +293,7 @@ const ids = (page: Page) => page.locator(".sv-glance-panel").evaluateAll((els) =
 // without the line. Each heading folds its group (#744,
 // settings-nav-folds.spec.ts).
 test("the sidebar's groups: a divider above each, a heading in the text colour", async ({ page }, info) => {
+  test.skip(info.project.name === "desktop", "The dialog's list is flat and has no dividers (nav-dialog.tsx).");
   const phone = info.project.name === "mobile";
   await signIn(page, true);
   await open(page, phone ? "#settings" : "#settings/account");

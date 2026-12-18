@@ -772,7 +772,7 @@
       "to": [
         "tests/browser/layers-labels.spec.ts"
       ],
-      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
+      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
     },
     {
       "from": "tests/browser/subspaces.spec.ts",
@@ -37199,7 +37199,7 @@
       "to": [
         "tests/browser/edge-swipe-overlay.spec.ts"
       ],
-      "note": "Start the sidebar swipe on the visible page title and measure the gesture from there. The adjacent reorder handle opts out of edge swipes. When the sidebar overflows, wait for scrollend so inertial scrolling finishes. Verify the touch point hits the title before the real swipe and keep the -150px position assertion. Read or set the optional FlowplanNavigation property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Install the edge log and optional app bridge while preserving the optional navigation readiness check. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Start the sidebar swipe on the visible page title and measure the gesture from there. The adjacent reorder handle opts out of edge swipes. When the sidebar overflows, wait for scrollend so inertial scrolling finishes. Verify the touch point hits the title before the real swipe and keep the -150px position assertion. Read or set the optional FlowplanNavigation property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Install the edge log and optional app bridge while preserving the optional navigation readiness check. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
     },
     {
       "from": "tests/browser/editor-extras.spec.ts",
@@ -77318,7 +77318,7 @@
       "to": [
         "tests/browser/text-size.spec.ts"
       ],
-      "note": "Documents use a 16px base size on both desktop and mobile. Keep the saved scale and menu checks. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Documents use a 16px base size on both desktop and mobile. Keep the saved scale and menu checks. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
     },
     {
       "from": "tests/browser/mobile-text-size.spec.ts",
@@ -78281,7 +78281,7 @@
       "to": [
         "tests/browser/settings-back-from-elsewhere.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the simulated app bridge and require the navigation API when sending a back action. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the simulated app bridge and require the navigation API when sending a back action. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance."
     },
     {
       "from": "tests/browser/share-request.spec.ts",
@@ -86990,7 +86990,7 @@
       "to": [
         "tests/browser/hit-areas.spec.ts"
       ],
-      "note": "The fork updates hit-areas.spec to narrow DOM elements and event targets and validate values before consuming them."
+      "note": "The fork updates hit-areas.spec to narrow DOM elements and event targets and validate values before consuming them. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance."
     },
     {
       "from": "tests/browser/home-optimistic.spec.ts",
@@ -87350,7 +87350,7 @@
       "to": [
         "tests/browser/motion.spec.ts"
       ],
-      "note": "The fork updates motion.spec to narrow DOM elements and event targets."
+      "note": "The fork updates motion.spec to narrow DOM elements and event targets. Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
     },
     {
       "from": "tests/browser/move-list-items.spec.ts",
@@ -87926,7 +87926,7 @@
       "to": [
         "tests/browser/settings-level.spec.ts"
       ],
-      "note": "The fork updates settings-level.spec to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates settings-level.spec to validate values before consuming them and check declared types at their source. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance."
     },
     {
       "from": "tests/browser/settings-start.spec.ts",
@@ -87942,7 +87942,7 @@
       "to": [
         "tests/browser/settings-usage.spec.ts"
       ],
-      "note": "The fork updates settings-usage.spec to validate values before consuming them."
+      "note": "The fork updates settings-usage.spec to validate values before consuming them. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. Search results are links in the dialog's list."
     },
     {
       "from": "tests/browser/setup-link.spec.ts",
@@ -90935,7 +90935,7 @@
       "to": [
         "tests/browser/settings-start.spec.ts"
       ],
-      "note": "The fork's default sidebar has no Startseite row (the Home tab names it): the start page is opened by choosing the already chosen Home tab again."
+      "note": "The fork's default sidebar has no Startseite row (the Home tab names it): the start page is opened by choosing the already chosen Home tab again. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. The dialog's list is flat: no instance subgroups, no breadcrumb, no dividers."
     },
     {
       "from": "tests/browser/sidebar-tabs-arrange.spec.ts",
@@ -91533,6 +91533,38 @@
         ".form-rich-design > label :is(select, .fp-select)",
         ".form-rich-design > small"
       ]
+    },
+    {
+      "from": "tests/browser/theme.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/theme.spec.ts"
+      ],
+      "note": "Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
+    },
+    {
+      "from": "tests/browser/settings-nav-folds.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-nav-folds.spec.ts"
+      ],
+      "note": "Wide screens show Settings as a dialog with a flat list, so only the phone's list folds."
+    },
+    {
+      "from": "tests/browser/settings-tabs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-tabs.spec.ts"
+      ],
+      "note": "Wide screens show Notifications and Appearance as one page without tabs; only phones keep the tabs."
+    },
+    {
+      "from": "tests/browser/notification-settings.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/notification-settings.spec.ts"
+      ],
+      "note": "The switches sit in the closed block 'Customize by type' on wide screens: open it through the anchor #settings/notifications/kinds."
     }
   ]
 }

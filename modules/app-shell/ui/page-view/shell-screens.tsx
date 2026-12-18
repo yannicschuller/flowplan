@@ -11,6 +11,7 @@ import { PageGraph } from "@/modules/documents/ui/page-graph";
 import { BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MeetingScreen, MyTasks } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { openQuickCapture } from "../open-quick-capture";
+import { SettingsFrame } from "@/modules/settings-kit/ui/settings-frame";
 import { PageScreen } from "./page-screen";
 import type { ShellModel } from "../shell-model";
 export function ShellScreens({ shell }: { shell: ShellModel }) {
@@ -227,20 +228,22 @@ export function ShellScreens({ shell }: { shell: ShellModel }) {
         </div>
       )}
       {screen === "settings" && (
-        <Settings
-          key={boot.workspace.id}
-          onWorkspaceExit={(id) => {
-            if (id) return switchWorkspace(id);
-            window.location.assign("/");
-          }}
-          onRefresh={refresh}
-          boot={boot}
-          mutate={mutate}
-          onError={notifyError}
-          theme={theme}
-          setTheme={chooseTheme}
-          describePlace={describeStep}
-        />
+        <SettingsFrame>
+          <Settings
+            key={boot.workspace.id}
+            onWorkspaceExit={(id) => {
+              if (id) return switchWorkspace(id);
+              window.location.assign("/");
+            }}
+            onRefresh={refresh}
+            boot={boot}
+            mutate={mutate}
+            onError={notifyError}
+            theme={theme}
+            setTheme={chooseTheme}
+            describePlace={describeStep}
+          />
+        </SettingsFrame>
       )}
     </>
   );

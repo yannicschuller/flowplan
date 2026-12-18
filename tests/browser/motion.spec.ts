@@ -254,12 +254,12 @@ test("the setting is under Darstellung and applies at once", async ({ page }) =>
   await reset(page);
   await page.goto("/#settings/appearance");
   await dismissWelcome(page);
-  const group = page.getByRole("radiogroup", { name: "Animationen" });
+  const group = page.getByRole("combobox", { name: "Animationen" });
   await expect(group).toBeVisible({ timeout: 30_000 });
-  await group.getByText("Aus", { exact: true }).click();
+  await group.selectOption("off");
   await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).motion).toBe("off");
-  await group.getByText("Normal", { exact: true }).click();
+  await group.selectOption("normal");
   await expect(page.locator("html")).not.toHaveAttribute("data-motion", /./);
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).motion).toBe("normal");
 });

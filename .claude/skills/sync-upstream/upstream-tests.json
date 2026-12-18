@@ -2983,7 +2983,7 @@
     },
     "tests/browser/edge-swipe-overlay.spec.ts": {
       "upstream": "cee1c18800f9561ace8b5a96a2a501b7edc320fd",
-      "fork": "2beca568a6c9f9ab00eaa6b88d4f208aa796de37"
+      "fork": "be9b627a680be397197ef3762eb3de2193908cb4"
     },
     "tests/browser/editor-extras.spec.ts": {
       "upstream": "3a8f8defc8e8fcf892db63b4d67df48a19a1306b",
@@ -3243,7 +3243,7 @@
     },
     "tests/browser/hit-areas.spec.ts": {
       "upstream": "29783f1976f09f53cf2818d7327790b5a1ab843c",
-      "fork": "7021077a091844705fbd654142b4dec26c0de728"
+      "fork": "5d0c64f9da2af0c055a3a052c9792523a5ec799d"
     },
     "tests/browser/home-activity.spec.ts": {
       "upstream": "e938473d5d2c37ba9385766f67c09e3c53064808",
@@ -3459,7 +3459,7 @@
     },
     "tests/browser/layers-labels.spec.ts": {
       "upstream": "5f6d3ca6163e89af29045ce9a698ef6d4bd289e0",
-      "fork": "f8c8dc0feb3383cc6d8fa670b0e3e1d2dcd065a3"
+      "fork": "6e72c8597bbec6fccecb78e2831f48539d20defa"
     },
     "tests/browser/layout-first-paint.spec.ts": {
       "upstream": "40b8d2fa2f80c555fd5d6ddeb1d5d32f1d6df1c9",
@@ -3655,7 +3655,7 @@
     },
     "tests/browser/motion.spec.ts": {
       "upstream": "2f605d80cbc5ede5a07abf9c7c79361cc5dca31e",
-      "fork": "ff7ef4765a8b60dc6b5ce7c9a930164e54c8707c"
+      "fork": "9ce9ad86a303a1266254c2ab1f0ff796e1c0bba9"
     },
     "tests/browser/move-list-items.spec.ts": {
       "upstream": "129f0e41259d9366e2ab812ccccf204eece0a643",
@@ -3808,6 +3808,10 @@
     "tests/browser/notification-format.spec.ts": {
       "upstream": "63f600204fa8d82adaf5d2623a9513b3b1cb3333",
       "fork": "e4d2460cb7cac4e5569dcfecc3d453f423ee4f5b"
+    },
+    "tests/browser/notification-settings.spec.ts": {
+      "upstream": "2b3471e887349b43fd0158b637cf975d86eb8ede",
+      "fork": "7361b40d35e930438a8192bcd71232fdd52a2b78"
     },
     "tests/browser/notification-sound.spec.ts": {
       "upstream": "329a73d4f9a6b01eedf28054dd46426f19326eaf",
@@ -4335,7 +4339,7 @@
     },
     "tests/browser/settings-back-from-elsewhere.spec.ts": {
       "upstream": "7cfaed76ad6496128d932fa7fd67536f5986eab5",
-      "fork": "c8e82499f20ab20b714560ec6fb1934bf0ae9e47"
+      "fork": "5f57c04568c4bc815598c7c32e44fbc086f1b276"
     },
     "tests/browser/settings-confirmations.spec.ts": {
       "upstream": "48ba4b888185d36536b38332c60e910a8be18388",
@@ -4347,7 +4351,11 @@
     },
     "tests/browser/settings-level.spec.ts": {
       "upstream": "6ad605e0133d7eb0b78dd43b6881b1157c0f9d4a",
-      "fork": "1c43a772ac779ba0cbb578acade15992555e6d13"
+      "fork": "0c9ca2923f678937af5a095051b239263c0a7978"
+    },
+    "tests/browser/settings-nav-folds.spec.ts": {
+      "upstream": "b74bff2f2cf9ee459345e27294f86a62f0e7116f",
+      "fork": "dacb92d8882a30cb87face0cb6cb8142cf15475c"
     },
     "tests/browser/settings-sharing.spec.ts": {
       "upstream": "67e51abbbb913493d5b16d3ac254d5415a710385",
@@ -4355,11 +4363,15 @@
     },
     "tests/browser/settings-start.spec.ts": {
       "upstream": "5b8cd4dea7bb461b9c6c782ecb1e9b813565fcdf",
-      "fork": "e94c0eea368ab76846be3695e43efecde6916432"
+      "fork": "53858f5ca27b8199c60560cf3020692614f5f780"
+    },
+    "tests/browser/settings-tabs.spec.ts": {
+      "upstream": "80a61a5cbf5f19f1dd91fff173ad2e2f6696faf0",
+      "fork": "70f80b43b76d4bd9354ba79c52663116b44ff1c7"
     },
     "tests/browser/settings-usage.spec.ts": {
       "upstream": "9eddf468dc183ba1b4bc071c0cfd38b4e0d48a98",
-      "fork": "25a26afea1aec1368fd2a48ca73ea22d0c1d28eb"
+      "fork": "9e231dc6a44c05212984a10779305d094e7fcc3b"
     },
     "tests/browser/setup-link.spec.ts": {
       "upstream": "bf7bfad970c4a6c402d43800358439f15cee1f6a",
@@ -4783,7 +4795,11 @@
     },
     "tests/browser/text-size.spec.ts": {
       "upstream": "cd966e5ce3f6a6ab337d95c1e14f8698ee88ca4c",
-      "fork": "f03df7434e37194afd4ef58f76db6f22c103bb97"
+      "fork": "88fb7de6e698e8630cfef7e5355611eec378ac5c"
+    },
+    "tests/browser/theme.spec.ts": {
+      "upstream": "1fbc0e370360e9748dda8ed38bd264064024e453",
+      "fork": "6be62cc6da055d295756689c8502b510c14a4326"
     },
     "tests/browser/this-record-filter.spec.ts": {
       "upstream": "b1bbb169c295dc0cfb2d8db1aaef22f96416da5f",

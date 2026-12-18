@@ -22,7 +22,7 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   if (!start.own) expect(start.level).toBe("normal");
   else await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.settingsLevel", level: "normal" } });
 
-  await page.goto("/#settings");
+  await page.goto("/#settings/overview");
   const levels = page.getByRole("radiogroup", { name: "Einstellungsstufe" });
   await expect(levels).toBeVisible({ timeout: 30_000 });
   await expect(levels.getByRole("radio", { name: "Normal" })).toBeChecked();
@@ -41,7 +41,7 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   await expect(page.getByText(/weitere Einstellungen? gehör/)).toBeVisible();
 
   // Expert: it appears, the API section too.
-  await page.goto("/#settings");
+  await page.goto("/#settings/overview");
   await levels.getByRole("radio", { name: "Experte" }).check();
   await expect.poll(() => levelOf(page)).toEqual({ level: "expert", own: true });
   await expect(page.getByRole("link", { name: /^API & KI-Assistenten/ })).toBeVisible();
@@ -50,7 +50,7 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   await expect(page.locator("#toolbar-layout").getByRole("img", { name: "Stufe: Experte" })).toBeVisible();
 
   // Beginner: the normal ones go as well, a card with nothing left goes.
-  await page.goto("/#settings");
+  await page.goto("/#settings/overview");
   await levels.getByRole("radio", { name: "Einsteiger" }).check();
   await expect.poll(() => levelOf(page)).toEqual({ level: "beginner", own: true });
   await page.goto("/#settings/appearance");
@@ -60,7 +60,7 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   await expect(page.getByRole("heading", { name: "Editor", level: 2 })).toBeHidden();
 
   // The search finds the expert setting from Beginner and marks it.
-  await page.goto("/#settings");
+  await page.goto("/#settings/overview");
   await page.getByRole("searchbox", { name: "Einstellung suchen" }).fill("Formatierungsleiste anpassen");
   const result = page.getByRole("link", { name: /Formatierungsleiste anpassen.*Stufe Experte/ });
   await expect(result).toBeVisible();
@@ -79,7 +79,7 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   await expect(page.getByText(/gehört zur Stufe Experte|Vorübergehend/)).toHaveCount(0);
 
   // A whole section above the level, opened from the search.
-  await page.goto("/#settings");
+  await page.goto("/#settings/overview");
   await levels.getByRole("radio", { name: "Normal" }).check();
   await expect.poll(() => levelOf(page)).toEqual({ level: "normal", own: true });
   await page.getByRole("searchbox", { name: "Einstellung suchen" }).fill("Persönliche API-Tokens");

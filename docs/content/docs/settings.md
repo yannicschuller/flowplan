@@ -37,39 +37,41 @@ Nach der Einführung wartet in der Seitenleiste die Liste **Erste Schritte** mit
 
 ## Einstellungen: Übersicht und Suche
 
-**Einstellungen** öffnest du in der Seitenleiste. Deine persönlichen Einstellungen und – wenn du Admin bist – die der Instanz liegen auf einem Bildschirm: links die Seitenleiste mit allen Abschnitten, rechts die Startseite oder der Abschnitt, den du geöffnet hast. {since=0.11.6} Jeder Abschnitt hat einen eigenen Link, z. B. `/#settings/notifications`; die Abschnitte der Instanz beginnen mit `/#settings/instance/` ([Die Instanz verwalten](/administration)).
+Auf einem breiten Bildschirm öffnen sich die **Einstellungen** als Dialog in der Mitte der Seite: **Esc** oder das ✕ oben rechts schließt ihn und führt dich dorthin zurück, wo du warst. {since=0.15.1} Deine persönlichen Einstellungen und – wenn du Admin bist – die der Instanz teilen ihn sich: links die Liste der Abschnitte, rechts der Abschnitt, den du geöffnet hast. Er öffnet sich bei **Darstellung & Sprache**. Jeder Abschnitt hat einen eigenen Link, z. B. `/#settings/notifications`; die Abschnitte der Instanz beginnen mit `/#settings/instance/` ([Die Instanz verwalten](/administration)).
 
 {{screenshot:settings-home-desktop}}
 
-### Die Seitenleiste {since=0.11.6}
+### Die Liste der Abschnitte {since=0.15.1}
 
-Ganz oben steht **Übersicht**, die Startseite. Darunter folgen die Abschnitte in den Gruppen **Persönlich**, **Verbindungen**, **Arbeitsbereich** und **Hilfe & Info** – jeweils bis zu deiner [Stufe](#einstellungsstufen). Admins sehen danach die Überschrift **Instanz – nur für Admins** mit **Übersicht** ([Instanz auf einen Blick](/administration#instanz-auf-einen-blick), {since=0.13.0}) und den Gruppen **Personen**, **Daten**, **Dienste**, **Sicherheit** und **Betrieb**. Ein Punkt neben einem Abschnitt heißt: Dort wartet eine Warnung. Ein Klick auf die Überschrift einer Gruppe klappt sie zu und wieder auf, **Alle aufklappen** und **Alle zuklappen** alle auf einmal; das merkt sich dein Gerät, die Gruppen der Instanz sind anfangs zugeklappt, und die Gruppe des geöffneten Abschnitts bleibt immer offen. {since=0.12.3} Solange ein Abschnitt offen ist, hat die Seitenleiste ein eigenes Suchfeld. Eine eigene Administration gibt es nicht mehr; in der Befehlspalette (++⌘/Strg K++) führt **Einstellungen: Instanz** zu den Einstellungen der Instanz.
+Beim Öffnen hat das Suchfeld („Einstellung suchen“) den Fokus; es findet einzelne Einstellungen in allen Abschnitten, auch solche über deiner [Stufe](#einstellungsstufen), und kennzeichnet Treffer aus der Instanz. Darunter stehen die Abschnitte in einer flachen Liste mit den Gruppen **Konto** (mit deinem Namen und **Übersicht**), **Arbeitsbereich**, **Funktionen** und – für Admins – **Instanz** mit eigener **Übersicht** ([Instanz auf einen Blick](/administration#instanz-auf-einen-blick)), jeweils bis zu deiner Stufe. Nichts klappt zu. Ein Punkt neben einem Abschnitt heißt: Dort wartet eine Warnung. In der Befehlspalette (++⌘/Strg K++) führt **Einstellungen: Instanz** zu den Einstellungen der Instanz.
 
-### Die Startseite {since=0.11.6}
+Auf den Seiten selbst sind die früheren Reiter ein Blatt mit Abschnitten, und Auswahlen wie Design, Animationen, Whiteboard-Leinwand und Textgröße sind Aufklappmenüs. **Benachrichtigungen** ist eine Seite nach Kanal: Ton, Push, E-Mail-Zusammenfassung und Chat-Apps, dann **Nach Art anpassen** mit der Tabelle der Arten.
 
-- **Suche** („Einstellung suchen …“): findet einzelne Einstellungen in allen Abschnitten, auch solche über deiner Stufe (siehe unten); Treffer aus der Instanz sind mit „Instanz“ gekennzeichnet.
-- **Für dich**: **Konto & Sicherheit** mit der Adresse, mit der du angemeldet bist, der Kontoart (E-Mail, LDAP oder SSO) und dem Weg zu Anmeldung & Geräten und – ab Stufe Normal – zum **Sicherheitscheck** {since=0.13.0}; **Dein Setup** mit **Erscheinungsbild** (samt kleiner Vorschau, die deine Wahl sofort zeigt), **Benachrichtigungen** und **Dieses Gerät** (Offline-Nutzung hier); dein Speicher und dein KI-Kontingent als Ringe ([Speicher & KI](/account-limits#speicher-ki-in-den-einstellungen)).
+### Übersicht {since=0.11.6}
+
+**Übersicht** in der Liste (`/#settings/overview`) ist die Startseite:
+
+- **Suche**: dieselbe Suche wie in der Liste.
+- **Für dich**: **Konto & Sicherheit** mit der Adresse, mit der du angemeldet bist, der Kontoart (E-Mail, LDAP oder SSO) und dem Weg zu Anmeldung & Geräten und – ab Stufe Normal – zum **Sicherheitscheck** {since=0.13.0}; **Dein Setup** mit **Erscheinungsbild**, **Benachrichtigungen** und **Dieses Gerät** (Offline-Nutzung hier); dein Speicher und dein KI-Kontingent als Ringe ([Speicher & KI](/account-limits#speicher-ki-in-den-einstellungen)).
 - **Arbeitsbereich auf einen Blick**: deine Rolle, Mitglieder und Gäste, Bereiche und Seiten, je eine Kachel, die zu **Allgemein**, **Mitglieder**, **Bereiche** und **Import & Export** führt – bis zu deiner Stufe. {since=0.13.0}
-- **Instanz** (nur für Admins): eine Karte mit dem Zustand der Instanz – Störungen und Hinweise, Version, Laufzeit – und **Zur Instanz-Übersicht**, die [Instanz auf einen Blick](/administration#instanz-auf-einen-blick) öffnet. {since=0.13.0}
+- **Instanz** (nur für Admins): eine Karte mit dem Zustand der Instanz – Störungen und Hinweise, Version, Laufzeit – und **Zur Instanz-Übersicht**. {since=0.13.0}
 - **Einstellungsstufe**: der Schalter für deine [Stufe](#einstellungsstufen).
-
-Jede Kachel führt in ihren Abschnitt.
 
 ### Vorschauen {since=0.11.6}
 
-Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt eine Beispielseite, die Design, Akzentfarbe, Platz des Seitensymbols, Breite und durchgestrichene Aufgaben sofort übernimmt. **Benachrichtigungen** zeigt je Kanal eine Beispielnachricht, gekennzeichnet mit „Beispiel“. Auch Abschnitte der Instanz haben Vorschauen, etwa die [Funktionen dieser Instanz](/administration#instanz) und die Belegung unter [Speicher & Sicherung](/administration#speicher-sicherung).
+Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt unter den Einstellungen eine Beispielseite, die Design, Akzentfarbe, Platz des Seitensymbols, Breite und durchgestrichene Aufgaben sofort übernimmt. **Benachrichtigungen** zeigt je Kanal eine Beispielnachricht, gekennzeichnet mit „Beispiel“. Auch Abschnitte der Instanz haben Vorschauen, etwa die [Funktionen dieser Instanz](/administration#instanz) und die Belegung unter [Speicher & Sicherung](/administration#speicher-sicherung).
 
 ### Auf dem Telefon {since=0.11.6}
 
-Auf dem Telefon steht die Startseite untereinander: Suche, **Konto & Sicherheit**, **Dein Setup**, die Ringe, die Kacheln des Arbeitsbereichs – zwei nebeneinander – und für Admins die Karte der Instanz, dann der Schalter für die Stufe und **Alle Bereiche**. Darunter folgt die Liste aller Abschnitte nach Gruppen, mit einer Zeile Fakten je Abschnitt und einem Punkt bei Warnungen. Ein Abschnitt öffnet sich bildschirmfüllend; oben bleibt **← Einstellungen** stehen und führt zurück.
+Auf dem Telefon bleiben die Einstellungen eine ganze Seite, kein Dialog. Die Startseite steht untereinander: Suche, **Konto & Sicherheit**, **Dein Setup**, die Ringe, die Kacheln des Arbeitsbereichs – zwei nebeneinander – und für Admins die Karte der Instanz, dann der Schalter für die Stufe und **Alle Bereiche**. Darunter folgt die Liste aller Abschnitte nach Gruppen, mit einer Zeile Fakten je Abschnitt und einem Punkt bei Warnungen. Ein Abschnitt öffnet sich bildschirmfüllend; oben bleibt **← Einstellungen** stehen und führt zurück.
 
 ## Einstellungsstufen {since=0.9.7}
 
 Damit am Anfang nicht alles auf einmal da ist, gehört jede persönliche Einstellung zu einer von drei **Stufen**: **Einsteiger** (das Wichtigste für den Anfang – etwa Sprache, Erscheinungsbild, Name, Passwort, Passkeys, die Grundlagen von Benachrichtigungen und Erfassen), **Normal** (die meisten Einstellungen) und **Experte** (alle, auch für Entwickler und Fortgeschrittene – etwa API-Tokens, Webhooks, Block-Erweiterungen oder das Anpassen der Formatierungsleiste). Du siehst die Einstellungen bis zu deiner Stufe; höhere sind ausgeblendet.
 
-- **Stufe wechseln:** auf der Startseite der Einstellungen unter **Einstellungsstufe**. {since=0.11.6} Die Wahl gilt für dein Konto auf allen Geräten.
+- **Stufe wechseln:** auf der **Übersicht** der Einstellungen unter **Einstellungsstufe**. {since=0.11.6} Die Wahl gilt für dein Konto auf allen Geräten.
 - **Markierungen:** Einstellungen mit eigener Stufe tragen ein Zeichen – ein grüner Kreis für Einsteiger, eine gelbe Raute für Normal, ein rotes Dreieck für Experte (der Tooltip sagt „Stufe: …“).
-- **Was fehlt:** Unter einem Abschnitt steht, wie viele Einstellungen zu höheren Stufen gehören („3 weitere Einstellungen gehören zu höheren Stufen.“); **Trotzdem zeigen** blendet sie vorübergehend ein. Abschnitte, die ganz über deiner Stufe liegen, fehlen auf der Startseite und in der Seitenleiste.
+- **Was fehlt:** Unter einem Abschnitt steht, wie viele Einstellungen zu höheren Stufen gehören („3 weitere Einstellungen gehören zu höheren Stufen.“); **Trotzdem zeigen** blendet sie vorübergehend ein. Abschnitte, die ganz über deiner Stufe liegen, fehlen in der Übersicht und in der Liste.
 - **Die Suche findet alles:** Auch Einstellungen über deiner Stufe erscheinen in der Suche, mit ihrem Zeichen und etwa „Stufe Experte“. Öffnest du eine, sagt Flowplan „Diese Einstellung gehört zur Stufe Experte.“ und bietet **Stufe wechseln: Experte** und **Trotzdem zeigen** an.
 
 Neue Konten beginnen mit dem Standard der Instanz – **Normal**, solange Admins nichts anderes einstellen ([Einstellungsstufe für neue Konten](/administration#instanz)); die Antwort in der [Einführung](#die-einfuehrung) kann ihn anpassen. Konten, die es schon vor den Stufen gab, stehen auf **Experte** und sehen damit alles wie bisher. Admins können die Stufe einer Person unter [Benutzer](/user-management#benutzer) setzen. Die Abschnitte der **Instanz** haben keine Stufen: Admins sehen dort immer alles.
@@ -78,7 +80,7 @@ Neue Konten beginnen mit dem Standard der Instanz – **Normal**, solange Admins
 
 Welche Symbole unten stehen, wählst du selbst: unter **Einstellungen → Darstellung & Sprache → Seitenleiste & Öffnen → Seitenleiste** {since=0.14.1} mit einem Häkchen je Symbol, oder per Rechtsklick auf ein Symbol – auf Touchscreens langes Drücken – mit **Aus Leiste ausblenden**. **Leiste anpassen …** im selben Menü führt zur Einstellung, **Alle anzeigen** holt alles zurück. Die Wahl gilt für dich auf allen Geräten.
 
-Ausgeblendetes bleibt über die [Schnellsuche](/search-and-notifications) erreichbar. Auf dem Telefon fehlt es auch unter **Mehr**, nur **Einstellungen** bleibt dort immer. Blendest du **Einstellungen** aus, steht der Eintrag im Menü des Arbeitsbereichs oben links. Was der Arbeitsbereich für alle ausblendet (Lernen, Graph), bleibt ausgeblendet.
+Ausgeblendetes bleibt über die [Schnellsuche](/search-and-notifications) erreichbar. Auf dem Telefon fehlt es auch unter **Mehr**, nur **Einstellungen** bleibt dort immer. **Einstellungen** steht auch immer im Menü des Arbeitsbereichs oben links, darunter für Eigentümer **Mitglieder einladen**. {since=0.15.1} Was der Arbeitsbereich für alle ausblendet (Lernen, Graph), bleibt ausgeblendet.
 
 ## Hilfe und Feedback {since=0.13.0}
 

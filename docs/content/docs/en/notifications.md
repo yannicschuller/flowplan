@@ -91,7 +91,7 @@ Under **Settings → Notifications**:
 ::: steps
 
 1. **Enable push** – the browser asks for permission. This applies per device.
-2. In the card **Notification kinds**, set the switches **Inbox**, **Push** and **E-mail** per kind – every change is saved at once. On a phone every kind is a card of its own with three labelled switches.
+2. In **Notification kinds** (wide screens: **Customize by type** {since=0.15.1}), set the switches **Inbox**, **Push** and **E-mail** per kind – every change is saved at once. On a phone every kind is a card of its own with three labelled switches.
 3. Use **Send test notification** to check that everything arrives (see [below](#test-notification)).
 
 :::
@@ -107,7 +107,7 @@ In the [apps for iPhone, iPad and Android](/mobile-apps), notifications come thr
 
 ### Test notification
 
-**Settings → Notifications → Channels → Send test notification** {since=0.14.1} immediately sends a notification "Test notification – everything works." to all your push targets: every browser with push enabled and every [app](/mobile-apps) with notifications allowed. It takes the same way as every notification – Web Push, the [push relay](/configuration-ai-push#push-relay-and-end-to-end-encryption) or Expo – but leaves nothing in the inbox. Tapping it opens these settings.
+**Settings → Notifications → Send test notification** (phone: **Channels**) {since=0.14.1} immediately sends a notification "Test notification – everything works." to all your push targets: every browser with push enabled and every [app](/mobile-apps) with notifications allowed. It takes the same way as every notification – Web Push, the [push relay](/configuration-ai-push#push-relay-and-end-to-end-encryption) or Expo – but leaves nothing in the inbox. Tapping it opens these settings.
 
 After at most ten seconds, each device is listed with the channel it went through (**Relay · end-to-end encrypted**, **Expo** or **Web Push**) and what happened:
 
@@ -127,7 +127,7 @@ The test only goes to your own devices, regardless of **Notification kinds** and
 
 ## Chat apps
 
-Instead of (or besides) push and e-mail, notifications arrive right away in a chat app: **Telegram**, **Gotify**, **ntfy** or **Matrix**. Under **Settings → Notifications → Channels → Chat apps** you connect one target per service; which kinds arrive there you choose in the **Notification kinds** card, column **Chat apps**. By default these are mentions, shared pages, comments, reminders and security notices – not guest comments, changes on pages you follow or automations. What is switched off for the inbox does not reach the chat app either.
+Instead of (or besides) push and e-mail, notifications arrive right away in a chat app: **Telegram**, **Gotify**, **ntfy** or **Matrix**. Under **Settings → Notifications → Chat apps** (phone: **Channels**) you connect one target per service; which kinds arrive there you choose in **Notification kinds**, column **Chat apps**. By default these are mentions, shared pages, comments, reminders and security notices – not guest comments, changes on pages you follow or automations. What is switched off for the inbox does not reach the chat app either.
 
 | Service | What you enter |
 | --- | --- |

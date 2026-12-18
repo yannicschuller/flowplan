@@ -4209,6 +4209,18 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   },
 }));
 
+// The settings as a dialog over the app (wide screens): opens on Appearance & language.
+const settingsDialogScene: Scene = {
+  id: "settings-dialog",
+  group: "Settings",
+  title: "Settings dialog",
+  covers: ["modules/settings-kit/ui/settings-frame.tsx"],
+  path: "#settings",
+  steps: async (page: Page) => {
+    await page.getByRole("heading", { name: "Appearance & language", level: 1 }).first().waitFor();
+  },
+};
+
 const authScenes: Scene[] = [
   { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true },
   {
@@ -4645,6 +4657,7 @@ export const SCENES: Scene[] = [
   ...journalScenes,
   ...dialogScenes,
   ...sectionScenes,
+  settingsDialogScene,
   ...authScenes,
   ...publicScenes,
   ...errorScenes,

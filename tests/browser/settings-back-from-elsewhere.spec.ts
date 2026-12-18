@@ -150,7 +150,9 @@ test("a settings link from a page goes back to the page; within the settings bac
   expect(await hash(page)).toBe(`#page=${pageId}`);
 
   // From the settings' start page: back names and goes to the start page.
-  await page.goto("/#settings");
+  // (Wide screens: the start page is the dialog's "Übersicht"; #settings opens Darstellung.)
+  const start = mobile ? "#settings" : "#settings/overview";
+  await page.goto(`/${start}`);
   await expect(page.locator(".sv-start")).toBeVisible({ timeout: 20_000 });
   await page.evaluate(() => (location.hash = "#settings/account"));
   await expect(page.locator(".settings-detail[data-detail=account]")).toBeVisible();
@@ -158,7 +160,7 @@ test("a settings link from a page goes back to the page; within the settings bac
     await expect(sectionBack(page)).toHaveText("Einstellungen");
     await sectionBack(page).click();
   } else await page.goBack();
-  await expect.poll(() => hash(page)).toBe("#settings");
+  await expect.poll(() => hash(page)).toBe(start);
 
   // Section to section inside the settings: the section's back button and
   // the app's swipe go to the start page, as before.
