@@ -7,6 +7,7 @@
 import { all, id, one, run, nowText } from "../../db";
 import { withRowActivity } from "../../row-activity-context";
 import { requirePage } from "../../permissions";
+import { flushRelationChanges } from "../../relation-sync";
 import { assertRowAccess, visibleRows } from "../../row-access";
 import { assertFieldsWritable, unwritableFieldIds } from "../../field-access";
 import { isEncryptedPage } from "../../e2ee-server";
@@ -60,10 +61,22 @@ function cellValue(raw: unknown, field: Field, ctx: NodeRun, createdBy: string |
     }
   }
   try {
+    // A list (relations, people, options): its text elements are rendered
+    // too (#1342), a list rendered from one element joins the others, an
+    // element that renders empty is left out.
+    if (Array.isArray(raw)) raw = renderList(raw, ctx);
     return raw === null || typeof raw === "boolean" || typeof raw === "number" || Array.isArray(raw) ? coerceToField(raw, field, ctx.scope.locale, ctx.scope.timeZone) : raw;
   } catch (e) {
     throw new StepError((e as Error).message, "validation");
   }
+}
+function renderList(raw: unknown[], ctx: NodeRun): unknown[] {
+  return raw.flatMap((item) => {
+    if (typeof item !== "string" || !hasPlaceholders(item)) return [item];
+    const value = renderValue(item, ctx.scope);
+    if (value === null || value === undefined || value === "") return [];
+    return Array.isArray(value) ? value : [value];
+  });
 }
 async function cellsFor(values: Record<string, unknown>, fields: Field[], ctx: NodeRun, createdBy: string | null) {
   const out: Cells = {};
@@ -180,7 +193,13 @@ const api = import("../../api");
 export async function asCommand(ctx: NodeRun, body: Record<string, unknown>) {
   if (!ctx.runner) throw new StepError("Keine ausführende Person.", "permission");
   try {
-    return await (await api).command(ctx.runner, body, true);
+    const result = await (await api).command(ctx.runner, body, true);
+    // The command runs inside the step's transaction, which mirrors two-way
+    // relations only at its commit. Mirrored here, with the runner's rights
+    // (#1342): the other database's record is changed as by the runner, and
+    // a runner who may not write there is refused.
+    await flushRelationChanges(ctx.runner);
+    return result;
   } catch (e) {
     const status = (e as { status?: number }).status;
     if (status === 403 || status === 423) throw new StepError((e as Error).message, "permission");
