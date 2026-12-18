@@ -37,9 +37,9 @@ In tables, lists, feeds, boards and galleries, records can be dragged by their *
 - **Grouping:** the **Group** chip → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
 - **Freeze columns** {since=0.15.0}: the title column stays in place while the table scrolls sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).
 - **Pages** {since=0.15.0} under **Configure view**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
-- While you scroll, the header row stays at the top – also in a database inside a document, in an open record and in the split view – and scrolls sideways with the rows until the end of the table has passed. {since=0.9.7}
-- **Wrap cells** under **Configure view** shows the whole content of every cell: text wraps, multi-selects, relations and people run onto several lines; each row grows to its tallest cell (at most ten lines, then "…"). Per view, for everyone, also in linked databases and published tables. {since=0.12.3} Images of a Files property then sit side by side as thumbnails, as large as the column allows; a click opens them to page through. {since=0.15.1}
-- **Alternate row shading** {since=0.15.1} under **Configure view** gives every other row a subtle background (per view, off at first).
+- While you scroll, the header row stays at the top, also in documents, open records and the split view. {since=0.9.7}
+- **Wrap cells** under **Configure view** shows the whole content of every cell on several lines (at most ten, then "…"). Per view, also in linked databases and published tables. {since=0.12.3} Images of a Files property then sit side by side as thumbnails; a click opens them to page through. {since=0.15.1}
+- Per view under **Configure view**: **Alternate row shading** {since=0.15.1} gives every other row a subtle background. **Table style** {since=0.15.1}: **Classic** (the default) with a frame, column lines and shaded header rows, or **Minimal** with only light lines between the rows. **Collapse all groups** and **Expand all groups** are icons at the end of the tab row (on a computer when you point at the view).
 
 ## Board
 

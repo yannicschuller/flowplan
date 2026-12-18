@@ -121,12 +121,13 @@ async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolea
 }
 // A packing list grouped by category (#1347): one calculation (packed
 // items), so the groups show it without the column's name and the footer
-// says "3 Groups · 7 records". Returns the database and its views.
-async function packingList(ctx: SceneContext) {
+// says "3 Groups · 7 records". `view` adds to the view's settings
+// ({ tableStyle: "minimal" }). Returns the database and its views.
+async function packingList(ctx: SceneContext, view: Record<string, unknown> = {}) {
   const db = await ctx.fixture({ kind: "database", title: "Packing list" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   const views = [
-    { id: "packing", name: "By category", type: "table", filters: [], sorts: [], default: true, groupBy: "category", calculations: { packed: "count_checked" } },
+    { id: "packing", name: "By category", type: "table", filters: [], sorts: [], default: true, groupBy: "category", calculations: { packed: "count_checked" }, ...view },
   ];
   await ctx.command({
     action: "database.update",
@@ -152,9 +153,9 @@ async function packingList(ctx: SceneContext) {
   return { db, views };
 }
 // A document with the packing list as a linked view; `extra` adds block
-// options (data-linked-border="none" for "No border").
-async function packingDocument(ctx: SceneContext, extra = "") {
-  const { db, views } = await packingList(ctx);
+// options (data-linked-border="none" for "No border"), `view` to the view.
+async function packingDocument(ctx: SceneContext, extra = "", view: Record<string, unknown> = {}) {
+  const { db, views } = await packingList(ctx, view);
   const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const block = `<div data-linked-database="${crypto.randomUUID()}" data-linked-source="${db}" data-linked-version="1" data-linked-views="${attr(JSON.stringify(views))}"${extra}>Linked database</div>`;
   return ctx.fixture({ title: "Weekend hike", html: `<p>Everything for Saturday, packed the evening before.</p>${block}<p>Leave at seven.</p>` });
@@ -2574,6 +2575,49 @@ const databaseScenes: Scene[] = [
       await loaded(page);
       const group = page.getByRole("checkbox", { name: "Select group Clothes", exact: true });
       if (await group.isVisible()) await group.check();
+      await ctx.settle();
+    },
+  },
+  // "Table style: Minimal" (#1347): no frame, no column lines, no shaded
+  // header or group rows, a light line between the rows. On desktop the
+  // pointer rests on the view's tabs, so "Collapse all groups" and "Expand all
+  // groups" show on the tab row; phones (a linked view, as a database opens
+  // as cards there) always show them.
+  {
+    id: "database-table-minimal",
+    group: "Databases",
+    title: "Grouped table in the minimal style",
+    covers: ["components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      if (ctx.phone) {
+        await ctx.open(`#page=${await packingDocument(ctx, "", { tableStyle: "minimal" })}`);
+        await linkedReady(page);
+      } else {
+        const { db } = await packingList(ctx, { tableStyle: "minimal" });
+        await ctx.open(`#page=${db}`);
+        await page.locator(".data-table tbody tr[data-row-id]").first().waitFor({ timeout: 20_000 });
+        await loaded(page);
+        await page.locator(".database-tab-row").first().hover({ position: { x: 4, y: 4 } });
+      }
+      await page.locator(".data-table.table-minimal").first().waitFor();
+      await ctx.settle();
+    },
+  },
+  // The choice in "Configure view": Classic and Minimal as cards, each with
+  // a small sketch of the table.
+  {
+    id: "database-table-style-picker",
+    group: "Databases",
+    title: "Table style in the view settings",
+    covers: ["components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx, { tableStyle: "minimal" });
+      await ctx.open(`#page=${db}`);
+      await loaded(page);
+      await page.getByTitle("View and properties", { exact: true }).first().click();
+      await waitDialog(page, "Configure view");
+      const styles = dialog(page, "Configure view").getByRole("radiogroup", { name: "Table style", exact: true });
+      await styles.scrollIntoViewIfNeeded();
       await ctx.settle();
     },
   },
