@@ -313,29 +313,29 @@ export default function SharedEditor({
   // The blocks a guest can add: those of the toolbar and the plain blocks
   // of the app's "/" menu (no pages, databases or AI here).
   const commands: SlashItem[] = [
-    { id: "text", group: "text", name: t("Text", "Text"), keywords: ["text", "p", "absatz", "paragraph"], description: t("Einfach losschreiben", "Just start writing"), icon: TextAlignLeft, run: () => chain()?.command(turnIntoText).run() },
+    { id: "text", group: "basic", name: t("Text", "Text"), keywords: ["text", "p", "absatz", "paragraph"], description: t("Einfach losschreiben", "Just start writing"), icon: TextAlignLeft, run: () => chain()?.command(turnIntoText).run() },
     ...([1, 2, 3, 4] as const).map((level) => ({
       id: `h${level}`,
-      group: "text" as const,
+      group: "basic" as const,
       name: t(`Überschrift ${level}`, `Heading ${level}`),
       keywords: [`h${level}`, "#".repeat(level), `heading${level}`, "überschrift"],
       description: [t("Große Überschrift", "Large heading"), t("Mittlere Überschrift", "Medium heading"), t("Kleine Überschrift", "Small heading"), t("Kleinste Überschrift", "Smallest heading")][level - 1],
       icon: [TextHOne, TextHTwo, TextHThree, TextHFour][level - 1],
       run: () => chain()?.setHeading({ level }).run(),
     })),
-    { id: "quote", group: "text", name: t("Zitat", "Quote"), keywords: ["quote", ">", "zitat"], description: t("Einen Gedanken hervorheben", "Highlight a thought"), icon: Quotes, run: () => chain()?.toggleBlockquote().run() },
-    { id: "todo", group: "lists", name: t("Aufgabenliste", "Task list"), keywords: ["todo", "aufgabe", "task", "checkbox", "[]"], description: t("Schritt für Schritt abhaken", "Tick off step by step"), icon: CheckSquare, run: () => chain()?.toggleTaskList().run() },
-    { id: "bullets", group: "lists", name: t("Aufzählung", "Bulleted list"), keywords: ["ul", "liste", "bullet", "punkte", "-"], description: t("Eine Liste mit Punkten", "A list with bullets"), icon: ListBullets, run: () => chain()?.toggleBulletList().run() },
-    { id: "numbered", group: "lists", name: t("Nummerierte Liste", "Numbered list"), keywords: ["ol", "1.", "nummer", "numbered"], description: t("Eine geordnete Liste", "An ordered list"), icon: ListNumbers, run: () => chain()?.toggleOrderedList().run() },
-    { id: "callout-note", group: "blocks", name: t("Hinweis", "Callout"), keywords: ["callout", "hinweis", "note", "info", "box"], description: t("Hervorgehobener Kasten", "Highlighted box"), icon: Info, run: () => chain()?.wrapIn("callout", { type: "note" }).run() },
-    { id: "code", group: "blocks", name: t("Code", "Code"), keywords: ["code", "```", "snippet"], description: t("Code mit Syntaxhervorhebung", "Code with syntax highlighting"), icon: Code, run: () => chain()?.toggleCodeBlock().run() },
-    { id: "divider", group: "blocks", name: t("Trennlinie", "Divider"), keywords: ["divider", "hr", "---", "trennlinie", "linie"], description: t("Abschnitte trennen", "Separate sections"), icon: Minus, run: () => chain()?.setHorizontalRule().run() },
+    { id: "quote", group: "basic", name: t("Zitat", "Quote"), keywords: ["quote", ">", "zitat"], description: t("Einen Gedanken hervorheben", "Highlight a thought"), icon: Quotes, run: () => chain()?.toggleBlockquote().run() },
+    { id: "todo", group: "basic", name: t("Aufgabenliste", "Task list"), keywords: ["todo", "aufgabe", "task", "checkbox", "[]"], description: t("Schritt für Schritt abhaken", "Tick off step by step"), icon: CheckSquare, run: () => chain()?.toggleTaskList().run() },
+    { id: "bullets", group: "basic", name: t("Aufzählung", "Bulleted list"), keywords: ["ul", "liste", "bullet", "punkte", "-"], description: t("Eine Liste mit Punkten", "A list with bullets"), icon: ListBullets, run: () => chain()?.toggleBulletList().run() },
+    { id: "numbered", group: "basic", name: t("Nummerierte Liste", "Numbered list"), keywords: ["ol", "1.", "nummer", "numbered"], description: t("Eine geordnete Liste", "An ordered list"), icon: ListNumbers, run: () => chain()?.toggleOrderedList().run() },
+    { id: "callout-note", group: "basic", name: t("Hinweis", "Callout"), keywords: ["callout", "hinweis", "note", "info", "box"], description: t("Hervorgehobener Kasten", "Highlighted box"), icon: Info, run: () => chain()?.wrapIn("callout", { type: "note" }).run() },
+    { id: "code", group: "media", name: t("Code", "Code"), keywords: ["code", "```", "snippet"], description: t("Code mit Syntaxhervorhebung", "Code with syntax highlighting"), icon: Code, run: () => chain()?.toggleCodeBlock().run() },
+    { id: "divider", group: "basic", name: t("Trennlinie", "Divider"), keywords: ["divider", "hr", "---", "trennlinie", "linie"], description: t("Abschnitte trennen", "Separate sections"), icon: Minus, run: () => chain()?.setHorizontalRule().run() },
     ...(upload
       ? [{ id: "file", group: "media" as const, name: t("Datei einfügen", "Insert file"), keywords: ["file", "datei", "bild", "image", "upload", "pdf"], description: t("Bild, PDF oder Textdatei hochladen", "Upload an image, PDF or text file"), icon: FileArrowUp, run: chooseFile }]
       : []),
-    { id: "math", group: "math", name: t("Formel", "Block equation"), keywords: ["math", "formel", "latex", "equation", "$$"], description: t("Eine abgesetzte Formel in LaTeX", "A displayed equation in LaTeX"), icon: FunctionIcon, run: () => setMath({ type: "mathBlock", expression: "" }) },
-    { id: "inline-math", group: "math", name: t("Inline-Formel", "Inline formula"), keywords: ["inline", "formel", "math", "$"], description: t("Eine Formel im Text", "A formula within the text"), icon: FunctionIcon, run: () => setMath({ type: "mathInline", expression: "" }) },
-    { id: "mermaid", group: "math", name: t("Mermaid-Diagramm", "Mermaid diagram"), keywords: ["mermaid", "diagramm", "diagram", "flowchart"], description: t("Diagramm aus Text", "A diagram from text"), icon: Graph, run: () => setDiagram({ source: DEFAULT_DIAGRAM }) },
+    { id: "math", group: "advanced", name: t("Formel", "Block equation"), keywords: ["math", "formel", "latex", "equation", "$$"], description: t("Eine abgesetzte Formel in LaTeX", "A displayed equation in LaTeX"), icon: FunctionIcon, run: () => setMath({ type: "mathBlock", expression: "" }) },
+    { id: "inline-math", group: "inline", name: t("Inline-Formel", "Inline formula"), keywords: ["inline", "formel", "math", "$"], description: t("Eine Formel im Text", "A formula within the text"), icon: FunctionIcon, run: () => setMath({ type: "mathInline", expression: "" }) },
+    { id: "mermaid", group: "advanced", name: t("Mermaid-Diagramm", "Mermaid diagram"), keywords: ["mermaid", "diagramm", "diagram", "flowchart"], description: t("Diagramm aus Text", "A diagram from text"), icon: Graph, run: () => setDiagram({ source: DEFAULT_DIAGRAM }) },
   ];
   const sections = slash ? slashSections(commands, slash.query) : [];
   const matches = sections.flatMap((section) => section.items);

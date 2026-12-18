@@ -58,16 +58,23 @@ test("right click on a column header: edit, sort, hide, fit; Shift+F10; double-c
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem")).toHaveText([
     "Eigenschaft bearbeiten",
-    "Aufsteigend sortieren",
-    "Absteigend sortieren",
+    "Typ ändern",
+    "Filtern",
+    "Sortieren",
+    "Gruppieren",
+    "Berechnen",
     "Spalte fixieren",
     "Spalte ausblenden",
     "Breite an Inhalt anpassen",
     "Alle Spalten anpassen",
+    "Links einfügen",
+    "Rechts einfügen",
+    "Eigenschaft duplizieren",
+    "Eigenschaft löschen",
   ]);
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(menu.getByRole("menuitem", { name: "Aufsteigend sortieren" })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Typ ändern" })).toBeFocused();
   await page.screenshot({ path: `test-results/796-header-menu-${info.project.name}.png` });
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
@@ -75,15 +82,18 @@ test("right click on a column header: edit, sort, hide, fit; Shift+F10; double-c
   // The title: no "hide".
   await header(page, "title").click({ button: "right" });
   const titleMenu = page.getByRole("menu", { name: "Spalte „Name“" });
-  await expect(titleMenu.getByRole("menuitem", { name: "Aufsteigend sortieren" })).toBeVisible();
+  await expect(titleMenu.getByRole("menuitem", { name: "Sortieren" })).toBeVisible();
   await expect(titleMenu.getByRole("menuitem", { name: "Spalte ausblenden" })).toHaveCount(0);
-  await titleMenu.getByRole("menuitem", { name: "Aufsteigend sortieren" }).click();
+  await expect(titleMenu.getByRole("menuitem", { name: "Eigenschaft löschen" })).toHaveCount(0);
+  await titleMenu.getByRole("menuitem", { name: "Sortieren" }).click();
+  await page.getByRole("menuitemradio", { name: "Aufsteigend", exact: true }).click();
   await expect.poll(async () => (await view()).sorts).toEqual([{ field: "title", direction: "asc" }]);
   await expect.poll(() => titles(page)).toEqual(["Alpha", "Beta"]);
   // Descending from the keyboard: Shift+F10 on the focused header.
   await header(page, "title").locator("button").first().focus();
   await page.keyboard.press("Shift+F10");
-  await page.getByRole("menu", { name: "Spalte „Name“" }).getByRole("menuitem", { name: "Absteigend sortieren" }).click();
+  await page.getByRole("menu", { name: "Spalte „Name“" }).getByRole("menuitem", { name: "Sortieren" }).click();
+  await page.getByRole("menuitemradio", { name: "Absteigend", exact: true }).click();
   await expect.poll(async () => (await view()).sorts).toEqual([{ field: "title", direction: "desc" }]);
   await expect.poll(() => titles(page)).toEqual(["Beta", "Alpha"]);
 
@@ -122,8 +132,9 @@ test("right click on a column header: edit, sort, hide, fit; Shift+F10; double-c
   await expect(header(page, "short")).toHaveCount(0);
   await expect.poll(async () => (await view()).hiddenFields).toEqual(["short"]);
 
-  // A plain click still edits the property.
+  // A plain click opens the same menu; "Eigenschaft bearbeiten" opens the property.
   await header(page, "long").locator("button").first().click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Eigenschaft bearbeiten" })).toBeVisible();
   await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
@@ -154,10 +165,12 @@ test("a long press on a column header opens its menu on touch screens", async ({
   // The tap that ended the press did not open the property.
   await expect(page.getByRole("dialog", { name: "Eigenschaft bearbeiten" })).toHaveCount(0);
   await page.screenshot({ path: `test-results/796-header-menu-${info.project.name}.png` });
-  await menu.getByRole("menuitem", { name: "Absteigend sortieren" }).tap();
+  await menu.getByRole("menuitem", { name: "Sortieren" }).tap();
+  await page.getByRole("menuitemradio", { name: "Absteigend", exact: true }).tap();
   await expect.poll(async () => (await view()).sorts).toEqual([{ field: "short", direction: "desc" }]);
-  // A short tap still edits the property.
+  // A short tap opens the menu too; "Eigenschaft bearbeiten" opens the property.
   await header(page, "short").locator("button").first().tap();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).tap();
   await expect(page.getByRole("dialog", { name: "Eigenschaft bearbeiten" })).toBeVisible();
   expect(errors).toEqual([]);
   await page.goto("/#home");

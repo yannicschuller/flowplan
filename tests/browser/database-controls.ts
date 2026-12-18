@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // A database's controls on both screens. On phones a table view shows the
 // phone tools (#1013, modules/databases/ui/database-phone.tsx): view chips instead of
@@ -11,6 +11,23 @@ import { expect, type Page } from "@playwright/test";
 // The views' tabs, or on a phone's table view its view chips: find a view
 // in it by name, as before in `.database-tabs`.
 export const viewTabs = (page: Page) => page.locator(".database-tabs, .phone-view-chips");
+
+// The "+" at the end of a table's header opens the type popover; a type with
+// settings of its own (Relation, Rollup, Formel, ID) goes on in the property
+// dialog with that type chosen, any other type adds the property at once.
+export async function chooseNewPropertyType(page: Page, type: string) {
+  await page.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).first().click();
+  await page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true }).getByRole("button", { name: type, exact: true }).click();
+}
+
+// "Neue Zeile" in a table: the new row's title is typed in place. Escape
+// ends the edit and keeps the title, so the row shows as a plain row.
+export async function endInlineTitle(page: Page) {
+  const title = page.locator(".data-table tbody tr[data-row-id] td input:not([type=\"checkbox\"])").first();
+  await expect(title).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(title).toHaveCount(0);
+}
 
 // The phone tools' row (only on a table view on a phone).
 export const phoneToolRow = (page: Page) => page.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
@@ -79,6 +96,23 @@ export async function openView(page: Page, name: string) {
 // "Ansicht hinzufügen": the "+" after the tabs (a title) or after the
 // phone's view chips (a label).
 export const addViewButton = (page: Page) => viewTabs(page).getByRole("button", { name: /^(Ansicht hinzufügen|Add view)$/ });
+
+// Adds a view of a type: a popover at the "+" (a click adds it at once, named
+// after its type), on a phone the dialog "Ansicht hinzufügen" (type and name,
+// here the type's name too). `add` is the "+" button.
+export async function addViewOfType(page: Page, add: Locator, label: string) {
+  await add.click();
+  const dialog = page.getByRole("dialog", { name: "Ansicht hinzufügen", exact: true });
+  const item = page.getByRole("menuitem", { name: new RegExp(`^${label}`) });
+  await expect(dialog.or(item)).toBeVisible();
+  if (await item.isVisible()) {
+    await item.click();
+    return;
+  }
+  await dialog.getByLabel("Name", { exact: true }).fill(label);
+  await dialog.getByRole("radio", { name: new RegExp(`^${label}`) }).check();
+  await dialog.getByRole("button", { name: "Ansicht erstellen", exact: true }).click();
+}
 
 // The menu of the view `name` (Umbenennen, Duplizieren, Ansicht löschen …):
 // the tab's right-click menu, or on a phone's table view the sheet that a

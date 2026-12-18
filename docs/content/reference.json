@@ -10,37 +10,37 @@
         "KI",
         "AI"
       ],
-      "text": [
-        "Text",
-        "Text"
-      ],
-      "lists": [
-        "Listen",
-        "Lists"
-      ],
-      "blocks": [
-        "Blöcke",
-        "Blocks"
+      "basic": [
+        "Basisblöcke",
+        "Basic blocks"
       ],
       "media": [
         "Medien",
         "Media"
       ],
-      "math": [
-        "Mathematik",
-        "Math"
-      ],
       "database": [
-        "Datenbank & Einbettungen",
-        "Database & embeds"
+        "Datenbank",
+        "Database"
+      ],
+      "advanced": [
+        "Erweiterte Blöcke",
+        "Advanced blocks"
+      ],
+      "layout": [
+        "Layout",
+        "Layout"
+      ],
+      "inline": [
+        "Im Text",
+        "Inline"
       ],
       "extensions": [
         "Erweiterungen",
         "Extensions"
       ],
-      "advanced": [
-        "Weitere",
-        "More"
+      "filtered": [
+        "Gefilterte Ergebnisse",
+        "Filtered results"
       ]
     },
     "commands": [
@@ -71,7 +71,7 @@
       },
       {
         "id": "text",
-        "group": "text",
+        "group": "basic",
         "name": [
           "Text",
           "Text"
@@ -89,7 +89,7 @@
       },
       {
         "id": "h1",
-        "group": "text",
+        "group": "basic",
         "name": [
           "Überschrift 1",
           "Heading 1"
@@ -107,7 +107,7 @@
       },
       {
         "id": "h2",
-        "group": "text",
+        "group": "basic",
         "name": [
           "Überschrift 2",
           "Heading 2"
@@ -124,7 +124,7 @@
       },
       {
         "id": "h3",
-        "group": "text",
+        "group": "basic",
         "name": [
           "Überschrift 3",
           "Heading 3"
@@ -141,7 +141,7 @@
       },
       {
         "id": "h4",
-        "group": "text",
+        "group": "basic",
         "name": [
           "Überschrift 4",
           "Heading 4"
@@ -158,7 +158,7 @@
       },
       {
         "id": "todo",
-        "group": "lists",
+        "group": "basic",
         "name": [
           "Aufgabenliste",
           "Task list"
@@ -177,7 +177,7 @@
       },
       {
         "id": "bullets",
-        "group": "lists",
+        "group": "basic",
         "name": [
           "Aufzählung",
           "Bulleted list"
@@ -196,7 +196,7 @@
       },
       {
         "id": "numbered",
-        "group": "lists",
+        "group": "basic",
         "name": [
           "Nummerierte Liste",
           "Numbered list"
@@ -214,7 +214,7 @@
       },
       {
         "id": "citation",
-        "group": "blocks",
+        "group": "advanced",
         "name": [
           "Literaturzitat",
           "Citation"
@@ -238,7 +238,7 @@
       },
       {
         "id": "bibliography",
-        "group": "blocks",
+        "group": "advanced",
         "name": [
           "Literaturverzeichnis",
           "Bibliography"
@@ -258,7 +258,7 @@
       },
       {
         "id": "quote",
-        "group": "text",
+        "group": "basic",
         "name": [
           "Zitat",
           "Quote"
@@ -274,7 +274,7 @@
       },
       {
         "id": "callout",
-        "group": "blocks",
+        "group": "basic",
         "name": [
           "Callout",
           "Callout"
@@ -376,7 +376,7 @@
       },
       {
         "id": "toggle",
-        "group": "blocks",
+        "group": "basic",
         "name": [
           "Aufklappbarer Block",
           "Toggle"
@@ -393,7 +393,7 @@
       },
       {
         "id": "toc",
-        "group": "blocks",
+        "group": "advanced",
         "name": [
           "Inhaltsverzeichnis",
           "Table of contents"
@@ -413,7 +413,7 @@
       },
       {
         "id": "sub-pages",
-        "group": "blocks",
+        "group": "advanced",
         "name": [
           "Unterseiten",
           "Sub-pages"
@@ -432,7 +432,7 @@
       },
       {
         "id": "recent-pages",
-        "group": "blocks",
+        "group": "advanced",
         "name": [
           "Zuletzt geändert",
           "Recently updated"
@@ -451,7 +451,7 @@
       },
       {
         "id": "status",
-        "group": "blocks",
+        "group": "inline",
         "name": [
           "Status-Badge",
           "Status badge"
@@ -470,7 +470,7 @@
       },
       {
         "id": "code",
-        "group": "blocks",
+        "group": "media",
         "name": [
           "Code",
           "Code"
@@ -486,7 +486,7 @@
       },
       {
         "id": "table",
-        "group": "blocks",
+        "group": "basic",
         "name": [
           "Tabelle",
           "Table"
@@ -546,7 +546,7 @@
       },
       {
         "id": "mermaid",
-        "group": "media",
+        "group": "advanced",
         "name": [
           "Mermaid-Diagramm",
           "Mermaid diagram"
@@ -564,7 +564,7 @@
       },
       {
         "id": "flow",
-        "group": "media",
+        "group": "advanced",
         "name": [
           "Sankey-Diagramm (Flüsse)",
           "Sankey diagram (flows)"
@@ -587,7 +587,7 @@
       },
       {
         "id": "drawio",
-        "group": "media",
+        "group": "advanced",
         "name": [
           "draw.io-Diagramm",
           "draw.io diagram"
@@ -614,7 +614,7 @@
       },
       {
         "id": "math",
-        "group": "math",
+        "group": "advanced",
         "name": [
           "Formel",
           "Formula"
@@ -632,7 +632,7 @@
       },
       {
         "id": "inline-math",
-        "group": "math",
+        "group": "inline",
         "name": [
           "Inline-Formel",
           "Inline formula"
@@ -647,7 +647,7 @@
       },
       {
         "id": "plot",
-        "group": "math",
+        "group": "advanced",
         "name": [
           "Funktionsgraph",
           "Function graph"
@@ -752,7 +752,7 @@
       },
       {
         "id": "fraction",
-        "group": "math",
+        "group": "inline",
         "name": [
           "Bruch",
           "Fraction"
@@ -770,7 +770,7 @@
       },
       {
         "id": "footnote",
-        "group": "blocks",
+        "group": "advanced",
         "name": [
           "Fußnote",
           "Footnote"
@@ -790,7 +790,7 @@
       },
       {
         "id": "subpage",
-        "group": "blocks",
+        "group": "basic",
         "name": [
           "Seite",
           "Page"
@@ -823,7 +823,7 @@
       },
       {
         "id": "mention",
-        "group": "database",
+        "group": "inline",
         "name": [
           "Seite, Eintrag oder Person erwähnen",
           "Mention a page, record or person"
@@ -844,7 +844,7 @@
       },
       {
         "id": "page-link-card",
-        "group": "database",
+        "group": "basic",
         "name": [
           "Seitenlink als Karte",
           "Page link as card"
@@ -1075,7 +1075,7 @@
       },
       {
         "id": "columns",
-        "group": "blocks",
+        "group": "layout",
         "name": [
           "Spalten",
           "Columns"
@@ -1094,7 +1094,7 @@
       },
       {
         "id": "tabs",
-        "group": "blocks",
+        "group": "layout",
         "name": [
           "Tabs",
           "Tabs"
@@ -1130,7 +1130,7 @@
       },
       {
         "id": "cloze",
-        "group": "text",
+        "group": "advanced",
         "name": [
           "Lücke (Lernkarte)",
           "Cloze (flashcard)"
@@ -1150,7 +1150,7 @@
       },
       {
         "id": "spoiler",
-        "group": "text",
+        "group": "advanced",
         "name": [
           "Spoiler",
           "Spoiler"
@@ -1168,7 +1168,7 @@
       },
       {
         "id": "divider",
-        "group": "text",
+        "group": "basic",
         "name": [
           "Trennlinie",
           "Divider"
@@ -1186,7 +1186,7 @@
       },
       {
         "id": "page-break",
-        "group": "text",
+        "group": "advanced",
         "name": [
           "Seitenumbruch",
           "Page break"

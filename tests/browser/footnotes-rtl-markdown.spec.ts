@@ -91,6 +91,7 @@ test("right-to-left paragraphs turn by themselves and on request; handles go rig
   expect(handleBox.x).toBeGreaterThan(box.x + box.width - 5);
   // Manual override in the block menu.
   await page.locator(".document-block-handle").first().click();
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
   await page.getByRole("menuitem", { name: "Textrichtung" }).click();
   await page.getByRole("menuitemradio", { name: "Rechts nach links" }).click();
   await expect(paragraphs.nth(0)).toHaveAttribute("dir", "rtl");

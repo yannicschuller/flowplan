@@ -131,6 +131,7 @@ test("several people: chips with a search, both columns on the board, off keeps 
   // Off: asked first with the count, then each record keeps its first person.
   await page.getByRole("group", { name: "Ansichten" }).getByRole("button", { name: "Tabelle" }).click();
   await page.locator(".data-table thead").getByRole("button", { name: /^\W*Team$/ }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   const toggle = settings.getByRole("checkbox", { name: "Mehrere Personen" });
   await expect(toggle).toBeChecked();

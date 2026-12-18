@@ -57,6 +57,7 @@ test("renaming a select option keeps its records and filters", async ({ page }, 
       .locator("thead")
       .getByRole("button", { name: new RegExp(`^\\W*${name}$`) })
       .click();
+    await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
     return page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   };
   const confirm = page.getByRole("group", { name: "Vorhandene Einträge anpassen?" });
@@ -149,6 +150,7 @@ test("a new select option can be typed with spaces", async ({ page }, info) => {
   await page.goto(`/#page=${db.id}`);
   const table = page.locator(".data-table");
   await table.locator("thead").getByRole("button", { name: /^\W*Status$/ }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   const field = dialog.getByLabel("Optionen, durch Komma getrennt");
   await field.click();

@@ -72,6 +72,9 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   searchFocus = 0,
   groupOpen,
   onGroupOpenChange,
+  filterOpen,
+  onFilterOpenChange,
+  filterSeed,
   me,
 }: {
   view: View;
@@ -96,6 +99,11 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   // The Group chip opened from elsewhere (a board's hint, #933).
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
+  // The Filter chip opened from a column's menu, with a condition on that
+  // property added when the filter has none for it.
+  filterOpen?: boolean;
+  onFilterOpenChange?: (open: boolean) => void;
+  filterSeed?: string;
   // The reader: "Ich" in person filters (modules/database-model/me-filter.ts).
   me?: string;
 }) {
@@ -120,6 +128,8 @@ export function DatabaseToolbarChips<Result, FilterResult>({
         active={filter.active}
         panelLabel={t("Filter", "Filters")}
         panelClassName="chip-popover-filter"
+        open={filterOpen}
+        onOpenChange={onFilterOpenChange}
       >
         {(close) => (
           <FilterChipBody
@@ -132,6 +142,7 @@ export function DatabaseToolbarChips<Result, FilterResult>({
             me={me}
             editable={editable}
             save={saveFilters}
+            seed={filterSeed}
             onAdvanced={() => {
               close();
               onAdvancedFilters();
@@ -226,6 +237,7 @@ export function FilterChipBody<Result>({
   onAdvanced,
   phone,
   me,
+  seed,
 }: {
   view: View;
   fields: Field[];
@@ -235,6 +247,9 @@ export function FilterChipBody<Result>({
   members: Pick<User, "id" | "name">[];
   editable: boolean;
   save: (group: FilterGroup) => Promise<Result>;
+  // The property of a column menu's "Filter": a condition on it is added
+  // when the panel opens and the filter has none for it yet.
+  seed?: string;
   onAdvanced: () => void;
   // The bottom sheet on phones (#992): each condition as a card headed by
   // its sentence, "Zurücksetzen" and "Fertig" at the sheet's foot.
@@ -243,8 +258,18 @@ export function FilterChipBody<Result>({
 }) {
   const t = useT();
   const remote = JSON.stringify(effectiveFilterGroup(view));
-  const [draft, setDraft] = useState<FilterGroup>(() => JSON.parse(remote));
-  const dirty = useRef(false),
+  // A column menu's "Filter": the panel opens with a condition on that
+  // property, saved like any change.
+  const [initial] = useState(() => {
+    const base: FilterGroup = JSON.parse(remote);
+    const field = seed ? fields.find((f) => f.id === seed) : undefined;
+    const open = editable && !!field && !hasNestedFilterGroups(base) && base.rules.length + 1 < MAX_FILTER_NODES;
+    if (open && !base.rules.some((rule) => rule.kind === "condition" && rule.field === field.id))
+      return { draft: { ...base, rules: [...base.rules, newFilterCondition([field])] }, seeded: true };
+    return { draft: base, seeded: false };
+  });
+  const [draft, setDraft] = useState<FilterGroup>(initial.draft);
+  const dirty = useRef(initial.seeded),
     latest = useRef(draft),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     saveRef = useRef(save),
@@ -271,6 +296,11 @@ export function FilterChipBody<Result>({
   }, []);
   // Closing the panel saves what is still pending.
   useSubscription(() => flush, [flush]);
+  useSubscription(() => {
+    if (!initial.seeded) return () => {};
+    const timeout = setTimeout(flush, 400);
+    return () => clearTimeout(timeout);
+  }, [flush, initial.seeded]);
   const change = (next: FilterGroup) => {
     latest.current = next;
     dirty.current = true;

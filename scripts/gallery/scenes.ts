@@ -3152,6 +3152,18 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    id: "database-add-property",
+    group: "Databases",
+    title: "Add property: name and a searchable grid of types",
+    devices: ["desktop"],
+    covers: ["modules/databases/ui/property-type-picker.tsx"],
+    steps: async (page, ctx) => {
+      await frozenTable(page, ctx);
+      await page.getByRole("button", { name: "Add property" }).click();
+      await page.getByRole("dialog", { name: "Add property" }).waitFor();
+    },
+  },
+  {
     id: "form-public",
     group: "Public",
     title: "Form (public)",

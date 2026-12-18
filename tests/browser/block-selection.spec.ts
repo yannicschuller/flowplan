@@ -189,6 +189,7 @@ test("touch keeps the selection mode with circles and its bar", async ({ page },
   await expect(editor.getByText("Ende")).toBeVisible({ timeout: 20_000 });
   await editor.getByText("Bravo").tap();
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Bravo", exact: true }).tap();
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).tap();
   await page.getByRole("menuitem", { name: "Mehrere auswählen", exact: true }).tap();
   await expect(page.locator(".document-block-pick").first()).toBeVisible();
   await page.getByRole("checkbox", { name: "Absatz · Charlie" }).tap();

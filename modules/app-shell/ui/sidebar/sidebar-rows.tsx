@@ -14,7 +14,7 @@
 // (use-sidebar-tabs.ts `editLayout`).
 import { useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { ArrowDown, ArrowRight, ArrowUp, CaretRight, DotsSixVertical, ListNumbers, Rows, SlidersHorizontal, X } from "@phosphor-icons/react";
+import { ArrowDown, ArrowRight, ArrowUp, Check, CaretRight, DotsSixVertical, ListNumbers, Plus, Rows, SlidersHorizontal, X } from "@phosphor-icons/react";
 import { elementOf } from "@/modules/ui/dom-target";
 import { usePointerDrag } from "@/modules/ui/ui/pointer-drag";
 import { LONG_PRESS_MS, pastThreshold, TOUCH_SLOP } from "@/modules/ui/pointer-drag";
@@ -24,9 +24,11 @@ import {
   sectionDefaultLimit,
   SECTION_LIMITS,
   SIDEBAR_LAYOUT_MAX,
+  addTabOp,
   isStoredSidebarTab,
   moveRowOp,
   moveRowToTabOp,
+  newCustomTab,
   removeRowOp,
   setLimitOp,
   shownLimit,
@@ -118,6 +120,12 @@ export function useRowEditing({
       y: at?.y ?? r.bottom,
       focusBack: row.querySelector<HTMLElement>("button, a, [tabindex]") ?? row,
     });
+  };
+  // A heading's "…" button (section-parts.tsx): the row's menu under it.
+  const openFor = (id: string, button: HTMLElement) => {
+    const row = listRef.current?.querySelector<HTMLElement>(`:scope > [data-row-id="${CSS.escape(id)}"]`);
+    const r = button.getBoundingClientRect();
+    if (row) openMenu(row, { x: r.left, y: r.bottom });
   };
   const listProps = {
     ref: (element: HTMLElement | null) => {
@@ -270,7 +278,7 @@ export function useRowEditing({
     "data-row-drop": drop?.id === id ? (drop.after ? "after" : "before") : undefined,
   });
   if (!editable)
-    return { editable, customizing: false, listProps: { ref: listProps.ref, "data-row-list": list }, rowProps: (id: string) => ({ "data-row-id": id }), tools: null, rowMenu: null };
+    return { editable, customizing: false, listProps: { ref: listProps.ref, "data-row-list": list }, rowProps: (id: string) => ({ "data-row-id": id }), tools: null, rowMenu: null, openFor };
   // Outside "Customize sidebar": only the menu, no tools under the pointer.
   if (!customizing)
     return {
@@ -280,8 +288,9 @@ export function useRowEditing({
       rowProps: (id: string) => ({ "data-row-id": id }),
       tools: null,
       rowMenu,
+      openFor,
     };
-  return { editable, customizing, listProps, rowProps, tools, rowMenu };
+  return { editable, customizing, listProps, rowProps, tools, rowMenu, openFor };
 }
 
 function RowTools({
@@ -373,10 +382,14 @@ function RowMenu({
 }) {
   "use no memo";
   const { t } = shell.env;
-  const { chooseStacked, editLayout, tabsActive, tabsPossible, visibleTabs } = shell.sidebarTabState;
+  const { chooseStacked, editLayout, layout, tabsActive, tabsPossible, visibleTabs } = shell.sidebarTabState;
   const tabName = useSidebarTabName();
   const customizing = useSidebarCustomizing();
-  const others = visibleTabs.filter((other) => other.id !== tab.id);
+  const moveToNewTab = (name: string) => {
+    const created = newCustomTab(name);
+    editLayout(addTabOp(created));
+    editLayout(moveRowToTabOp(tab.id, row.id, created.id));
+  };
   const limited = list === "sections" && LIMITED_SECTIONS.includes(row.kind);
   const all = allOf(row.kind);
   const current = limitLabel(row, t("Alle", "All"));
@@ -388,30 +401,33 @@ function RowMenu({
       <Dropdown.Portal>
         <Dropdown.Content className="dropdown sidebar-row-menu" aria-label={t(`${row.label}: Menü`, `${row.label}: menu`)} collisionPadding={safeCollisionPadding()}>
           {limited && (
-            <Dropdown.Sub>
-              <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
-                <ListNumbers />
-                {t("Anzeigen", "Show")}
-                <span className="dropdown-hint sidebar-row-menu-value">{current}</span>
-                <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-              </Dropdown.SubTrigger>
-              <Dropdown.Portal>
-                <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
-                  {[...SECTION_LIMITS, all ?? 0].map((n) => {
-                    const value = n === 0 ? undefined : n;
-                    const chosen = value === (row.limit ?? sectionDefaultLimit(row.kind));
-                    return (
-                      <Dropdown.Item key={n} className="dropdown-item" aria-checked={chosen} role="menuitemradio" onSelect={() => editLayout(setLimitOp(tab.id, row.id, value))}>
-                        <span className="sidebar-row-menu-check" aria-hidden>
-                          {chosen ? "✓" : ""}
-                        </span>
-                        {value === undefined || value === all ? t("Alle", "All") : String(value)}
-                      </Dropdown.Item>
-                    );
-                  })}
-                </Dropdown.SubContent>
-              </Dropdown.Portal>
-            </Dropdown.Sub>
+            <>
+              <Dropdown.Sub>
+                <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                  <ListNumbers />
+                  {t("Anzeigen", "Show")}
+                  <span className="dropdown-hint sidebar-row-menu-value">{current}</span>
+                  <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+                </Dropdown.SubTrigger>
+                <Dropdown.Portal>
+                  <Dropdown.SubContent className="dropdown page-menu-sub sidebar-row-menu" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                    {[...SECTION_LIMITS, all ?? 0].map((n) => {
+                      const value = n === 0 ? undefined : n;
+                      const chosen = value === (row.limit ?? sectionDefaultLimit(row.kind));
+                      return (
+                        <Dropdown.Item key={n} className="dropdown-item" aria-checked={chosen} role="menuitemradio" onSelect={() => editLayout(setLimitOp(tab.id, row.id, value))}>
+                          <span className="sidebar-row-menu-check" aria-hidden>
+                            {chosen ? "✓" : ""}
+                          </span>
+                          {value === undefined || value === all ? t("Alle", "All") : String(value)}
+                        </Dropdown.Item>
+                      );
+                    })}
+                  </Dropdown.SubContent>
+                </Dropdown.Portal>
+              </Dropdown.Sub>
+              <Dropdown.Separator className="dropdown-separator" />
+            </>
           )}
           <Dropdown.Item className="dropdown-item" disabled={first} onSelect={() => onMove(-1)}>
             <ArrowUp />
@@ -421,24 +437,28 @@ function RowMenu({
             <ArrowDown />
             {t("Nach unten", "Move down")}
           </Dropdown.Item>
-          {others.length > 0 && (
-            <Dropdown.Sub>
-              <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
-                <ArrowRight />
-                {t("In Tab verschieben", "Move to tab")}
-                <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-              </Dropdown.SubTrigger>
-              <Dropdown.Portal>
-                <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
-                  {others.map((other) => (
-                    <Dropdown.Item key={other.id} className="dropdown-item" onSelect={() => editLayout(moveRowToTabOp(tab.id, row.id, other.id))}>
-                      {tabName(other)}
-                    </Dropdown.Item>
-                  ))}
-                </Dropdown.SubContent>
-              </Dropdown.Portal>
-            </Dropdown.Sub>
-          )}
+          <Dropdown.Sub>
+            <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+              <ArrowRight />
+              {t("In Tab verschieben", "Move to tab")}
+              <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+            </Dropdown.SubTrigger>
+            <Dropdown.Portal>
+              <Dropdown.SubContent className="dropdown page-menu-sub sidebar-row-menu" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                {visibleTabs.map((other) => (
+                  <Dropdown.Item key={other.id} className="dropdown-item" disabled={other.id === tab.id} onSelect={() => editLayout(moveRowToTabOp(tab.id, row.id, other.id))}>
+                    {tabName(other)}
+                    {other.id === tab.id && <Check className="sidebar-row-menu-value" aria-hidden />}
+                  </Dropdown.Item>
+                ))}
+                {/* A blank tab made here, the row moved into it. */}
+                <Dropdown.Item className="dropdown-item" disabled={layout.tabs.length >= SIDEBAR_LAYOUT_MAX.tabs} onSelect={() => moveToNewTab(t("Neuer Tab", "New tab"))}>
+                  <Plus />
+                  {t("Neuer Tab", "New tab")}
+                </Dropdown.Item>
+              </Dropdown.SubContent>
+            </Dropdown.Portal>
+          </Dropdown.Sub>
           {!tabsActive && tabsPossible && (
             <Dropdown.Item className="dropdown-item" onSelect={() => chooseStacked(false)}>
               <Rows />
@@ -465,7 +485,7 @@ function RowMenu({
 }
 
 // "+ Add shortcut" / "+ Add section" at the end of a list.
-export function AddRowButton({ label, onClick, children }: { label: string; onClick: () => void; children?: ReactNode }) {
+export function AddRowButton({ label, onClick, children }: { label: string; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; children?: ReactNode }) {
   return (
     <button type="button" className="favorite-nav flex justify-start sidebar-add-row" onClick={onClick}>
       {children}

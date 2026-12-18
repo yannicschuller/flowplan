@@ -184,7 +184,8 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   await create.getByRole("checkbox", { name: "Titel verschlüsseln" }).check();
   await create.getByRole("button", { name: "Bereich erstellen" }).click();
   await expect(create).toBeHidden();
-  await alice.page.getByTitle("Seite in Notizen hinzufügen").click();
+  // Alt+click: the dialog with the kind, not an untitled page at once.
+  await alice.page.getByTitle("Seite in Notizen hinzufügen").click({ modifiers: ["Alt"] });
   const newPage = alice.page.getByRole("dialog", { name: "Neue Seite" });
   const secretTitle = `Passwörter ${MARKER}`;
   await newPage.getByLabel("Name").fill(secretTitle);

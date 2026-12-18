@@ -250,7 +250,7 @@ test("a home widget held near the bottom edge keeps the page scrolling while the
     await page.request.post("/api/command", { headers: { origin }, data: { action: "home.reset", workspaceId: boot.workspace.id, scope: "personal" } });
   await page.goto("/#home");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "Anpassen" }).click();
+  await page.getByRole("button", { name: "Anpassen", exact: true }).click();
   const handle = page.getByRole("button", { name: "Begrüßung verschieben" });
   await expect(handle).toBeVisible();
   const main = page.locator(".main-scroll");
