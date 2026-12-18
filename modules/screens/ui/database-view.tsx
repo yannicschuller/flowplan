@@ -3581,8 +3581,12 @@ function DatabaseViewBody({
   // typed at once, no dialog (the row's "Open" opens the record). A title
   // that is no plain text (a date, a derived one) still opens the record.
   const [inlineNewRow, setInlineNewRow] = useState<string | null>(null);
+  // The appended record is drawn only when it lands in view: not in a grouped,
+  // sorted or paged table, nor past the rows drawn so far – there the record
+  // opens as a dialog, as before.
+  const inlineRowShows = !groupField && !view.sorts.length && !pageSize && !paging.window && shown.length < rowLimit;
   async function createInlineRow(cells: Row["cells"] = {}) {
-    if (titleMode(fields[0]) !== "text" || phoneLayout) return createRow(cells);
+    if (titleMode(fields[0]) !== "text" || phoneLayout || !inlineRowShows) return createRow(cells);
     const id = crypto.randomUUID();
     setInlineNewRow(id);
     setEditingCell({ rowId: id, fieldId: fields[0].id });
@@ -3596,7 +3600,10 @@ function DatabaseViewBody({
   async function insertRowBelow(after: Row, groupKey?: string) {
     const group = groupKey !== undefined && canGroupEdit && groupField ? allGroups.find((g) => g.key === groupKey) : undefined;
     const cells = group && groupField ? { [groupField.id]: groupCellValue(groupField, group.value) } : {};
-    if (titleMode(fields[0]) !== "text" || phoneLayout) return createRow(cells);
+    // A nested (sub-group) key, a group that cannot be set or one whose
+    // drawn rows end before the new one: the record opens as a dialog.
+    const groupShows = groupKey === undefined ? inlineRowShows : !!group && group.rows.length < (groupLimits[group.key] ?? ROW_STEP);
+    if (titleMode(fields[0]) !== "text" || phoneLayout || !groupShows) return createRow(cells);
     const id = crypto.randomUUID();
     setInlineNewRow(id);
     setEditingCell({ rowId: id, fieldId: fields[0].id, groupKey });
