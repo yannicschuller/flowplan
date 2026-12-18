@@ -19,7 +19,8 @@ function Page() {
   const { id } = Route.useParams()
   const data = Route.useLoaderData()
   if (data.builtIn) {
-    const { builtIn, rows } = data
+    // Times of date properties without their own format (#1276).
+    const { builtIn, rows, hours } = data
     const fields = builtIn.fields || []
     const titles = new Map((builtIn.pages || []).flatMap((p) => (p.rows || []).flatMap((r) => (r.ref ? [[r.ref, r.cells.title] as const] : []))))
     return (
@@ -55,7 +56,7 @@ function Page() {
                   {rows.map((cells, i) => (
                     <tr key={i}>
                       {fields.map((f) => (
-                        <td key={f.id}>{f.type === "text" ? cellText(cells[f.id]) : displayText(f, cells[f.id], "UTC")}</td>
+                        <td key={f.id}>{f.type === "text" ? cellText(cells[f.id]) : displayText(f, cells[f.id], "UTC", hours)}</td>
                       ))}
                     </tr>
                   ))}
@@ -98,7 +99,7 @@ function Page() {
                               ? cellText(row.cells[f.id])
                               : f.type === "rollup"
                                 ? ""
-                                : displayText(f, resolveCatalogDates(row.cells)[f.id], "UTC")}
+                                : displayText(f, resolveCatalogDates(row.cells)[f.id], "UTC", hours)}
                         </td>
                       ))}
                     </tr>

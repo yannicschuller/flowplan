@@ -154,7 +154,7 @@ function SettingsScreen(props: UserSettingsProps) {
       className={`utility-content settings-shell scroll-mt-fixed-80 settings-page sv${found?.area === "admin" ? " admin-page" : ""}`}
       data-area={found?.area ?? "settings"}
     >
-      <div className="display-grid grid-cols-[16.5rem_minmax(0,1fr)] gap-x-8 [align-items:start] [grid-template-areas:'side_main'] main-narrow:flex main-narrow:flex-col" data-home={onHome ? "true" : "false"}>
+      <div className="display-grid grid-cols-[16.5rem_minmax(0,1fr)] gap-x-8 [align-items:start] [grid-template-areas:'side_main'] main-narrow:flex main-narrow:flex-col main-narrow:items-stretch" data-home={onHome ? "true" : "false"}>
         <SettingsNav sections={listed} searchable={searchable} groups={groups} groupName={groupName} current={found} home={onHome ? (atInstance ? "admin" : "settings") : null} summaryOf={summaryOf} tx={tx} searchOn={!onHome || atInstance} />
         <div className="sv-main min-w-0 [grid-area:main] main-narrow:order-1">
           {found ? (

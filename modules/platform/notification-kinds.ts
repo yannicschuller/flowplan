@@ -35,6 +35,8 @@ export const notificationDefaults: NotificationPrefs = {
   chat: { inbox: false, push: true, email: false, messenger: false },
   // The invitation itself comes by e-mail with its calendar file already.
   meeting: { inbox: true, push: true, email: false, messenger: true },
+  // A deadline about to pass concerns the people directly.
+  sla: { inbox: true, push: true, email: true, messenger: true },
 };// SQL for "this channel is on for this person and kind": their own setting,
 // else the default (table notification_defaults, filled from the map above).
 // The chat-app column of a person's row may be NULL (rows saved before it
@@ -84,6 +86,8 @@ export const notificationSubtypes = [
   "meeting_guest", // a guest waits in a meeting's waiting room
   "call_ring", // a call in a conversation rings (#951, #952; push only)
   "call_missed", // a call rang and nobody answered (calls package, modules/calls/history.ts)
+  "sla_risk", // a record's SLA target is at risk (#1264)
+  "sla_missed", // … or was missed
 ] as const;
 export type NotificationSubtype = (typeof notificationSubtypes)[number];
 export const isNotificationSubtype = <T>(value: T): value is T & NotificationSubtype =>
@@ -106,6 +110,7 @@ export function notificationCategory(kind: string | null | undefined, subtype?: 
     case "task_due":
     case "reminder":
     case "page_reminder":
+    case "sla":
       return "task";
     // Scheduled meetings: a group of their own, not among the shares.
     case "meeting":

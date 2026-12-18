@@ -1,6 +1,5 @@
 // Meeting minutes and occurrence pages use the same rights as other page creation commands.
 import { z } from "zod";
-import { displayDateTime, displayTime } from "@/modules/shared/display-date";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
@@ -11,7 +10,9 @@ import { schedMeetingsTable } from "@/modules/platform/db-schema/sched-meetings"
 import { schedOccurrencesTable } from "@/modules/platform/db-schema/sched-occurrences";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { contentLocale } from "@/modules/platform/content-locale";
-import { translate, type Locale } from "@/modules/i18n/i18n";
+import { localeTag, translate, type Locale } from "@/modules/i18n/i18n";
+import type { ClockHours } from "@/modules/shared/clock-pref";
+import { meetingWhen, meetingWhenParams } from "@/modules/shared/when-text";
 import { treeChanged } from "@/modules/workspaces/workspace-live";
 import type { Identity } from "@/modules/shared/types";
 import { isOccurrence, localToMs, msToLocal } from "@/modules/shared/time";
@@ -19,9 +20,16 @@ import { meetingHash } from "./meeting-rules";
 import { attendeesOf, ruleOf, timeOf } from "./meeting-read";
 import type { MeetingRow } from "./meeting-read";
 
-export function whenText(m: Pick<MeetingRow, "start_local" | "time_zone" | "duration_min">, _locale: Locale, start?: number) {
+// `hours`: the reader's clock (#1276, modules/notifications/user-clock.ts
+// userClockHours); the text stays in 24 hours (modules/shared/when-text.ts).
+export function whenText(m: Pick<MeetingRow, "start_local" | "time_zone" | "duration_min">, locale: Locale, start?: number, hours: ClockHours = null) {
   const at = start ?? localToMs(m.start_local, m.time_zone);
-  return `${displayDateTime(at, m.time_zone)} – ${displayTime(at + m.duration_min * 60_000, m.time_zone)} (${m.time_zone})`;
+  return meetingWhen(at, m.duration_min, m.time_zone, localeTag(locale), hours);
+}
+// The params of a meeting notification for the inbox to write the time
+// anew (modules/shared/when-text.ts meetingWhenOf).
+export function whenParams(m: Pick<MeetingRow, "start_local" | "time_zone" | "duration_min">, start?: number) {
+  return meetingWhenParams(start ?? localToMs(m.start_local, m.time_zone), m.duration_min, m.time_zone);
 }
 
 export async function organizerName(m: MeetingRow) {

@@ -11,6 +11,7 @@ import { api } from "@/modules/ui/ui/ui";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { formatDateValue, sqlTimestampToIso } from "@/modules/shared/date-values";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { formatDateTime } from "@/modules/ui/clock";
 import { clockTime, localDay } from "@/modules/ui/ui/format";
 import type { ActivityEntry, ActivityPage, ActivityValue } from "@/modules/databases/row-activity";
 import type { Comment } from "@/modules/shared/types";
@@ -272,7 +273,7 @@ function ActivityLine({ entry: e }: { entry: ActivityEntry }) {
       <span className="activity-line">
         <strong>{who}</strong> {what}
       </span>
-      <time dateTime={e.at} title={new Date(e.at).toLocaleString(LOCALE_TAG)}>
+      <time dateTime={e.at} title={formatDateTime(new Date(e.at), LOCALE_TAG)}>
         {clockTime(e.at)}
       </time>
     </div>

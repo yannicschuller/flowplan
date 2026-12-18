@@ -324,13 +324,19 @@ export async function setTaskProperties(user: Identity, input: Parameters<Comman
     await orm.delete(myTaskPropertiesTable).where(and(eq(myTaskPropertiesTable.user_id, user.id), eq(myTaskPropertiesTable.database_id, page.id)));
     return { databaseId: page.id, fields: null };
   }
-  const [raw] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
+  const [raw] = await orm.select({ fields: databasesTable.fields, views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
   const fields: Field[] = JSON.parse(raw?.fields || "[]");
+  // A range's end is the due date My tasks reads (#1295).
+  let views: View[] = [];
+  try {
+    const parsed: View[] = JSON.parse(raw?.views || "[]");
+    if (Array.isArray(parsed)) views = parsed;
+  } catch {}
   const hidden = await hiddenFieldsFor(user, page, fields);
   // Only properties the person may read and My tasks can show (not the
   // status and due date it reads).
   const settings = await databaseSettings(page.id);
-  const choosable = choosableFields(fields, hidden, [doneRule(fields, settings)?.field.id, dueField(fields, settings)?.id]);
+  const choosable = choosableFields(fields, hidden, [doneRule(fields, settings)?.field.id, dueField(fields, settings, views)?.id]);
   const kept = [...new Set(b.fields)].filter((id) => choosable.some((f) => f.id === id)).slice(0, MY_TASK_PROPERTIES_MAX);
   await orm
     .insert(myTaskPropertiesTable)

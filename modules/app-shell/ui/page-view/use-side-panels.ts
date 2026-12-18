@@ -4,9 +4,11 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import type { ShellDialogs } from "../dialogs/use-shell-dialogs";
 import type { ShellFrames } from "../frames/use-shell-frames";
 import type { PaletteHandleState } from "../use-palette-handle";
-export function useSidePanels({ dialogs, frames, paletteHandle }: { dialogs: ShellDialogs; frames: ShellFrames; paletteHandle: PaletteHandleState }) {
+import type { ShellPreferences } from "../preferences/use-shell-preferences";
+export function useSidePanels({ dialogs, frames, paletteHandle, prefs }: { dialogs: ShellDialogs; frames: ShellFrames; paletteHandle: PaletteHandleState; prefs: ShellPreferences }) {
   "use no memo";
-  const { ask, setAsk, setComments } = dialogs;
+  const { ask, setAsk, comments, setComments } = dialogs;
+  const { commentsAbove, setCommentsReveal } = prefs;
   const { askNarrowWindow, askPinned, desktopCollapsed, setDesktopCollapsed, setMobile } = frames;
   const { palette } = paletteHandle;
   // "KI fragen" (#59): a panel beside the page, not a dialog. Every entry
@@ -23,7 +25,20 @@ export function useSidePanels({ dialogs, frames, paletteHandle }: { dialogs: She
   // the other, so neither squeezes the page or covers the other.
   const askOpen = !!ask;
   const [askMounted, setAskMounted] = useState(false);
+  // The panel was open when the comments moved above the text: closed, and
+  // the comments there brought into view.
+  if (comments && commentsAbove) {
+    setComments(false);
+    setCommentsReveal((n) => n + 1);
+  }
+  // Comments above the text (#1282): the speech bubble (and the menu, the
+  // palette, the shortcut) brings them into view instead of opening the
+  // panel, which leaves the AI panel and the dock as they are.
   const showCommentsPanel = () => {
+    if (commentsAbove) {
+      setCommentsReveal((n) => n + 1);
+      return;
+    }
     setAsk(null);
     evictDock();
     setComments(true);

@@ -48,6 +48,7 @@ import { suggestTitles } from "@/modules/ai/titles";
 import { suggestFeatures } from "@/modules/ai/feature-suggest";
 import { clusterNotes, generateStructure, splitNotes, summarizeBoard } from "@/modules/ai/whiteboard";
 import { aiDraftWorkflow } from "@/modules/workflows/ai-builder";
+import { proposeDashboard } from "@/modules/ai/dashboard-builder";
 import { HANDWRITING_BODY_LIMIT, recognizeHandwriting } from "@/modules/ai/handwriting";
 
 function error(cause: unknown) {
@@ -301,6 +302,9 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
       return Response.json(await recognizeHandwriting(user, await body(req, HANDWRITING_BODY_LIMIT), req.signal), noStore);
     // The workflow AI builder (modules/workflows/ai-builder.ts): a sentence → a draft graph to review.
     if (path.length === 2 && path[0] === "workflow" && path[1] === "draft") return Response.json(await aiDraftWorkflow(user, await body(req, 20_000), req.signal), noStore);
+    // "Mit KI erstellen" on dashboards (#1277, modules/ai/dashboard-builder.ts):
+    // a description → tiles to review, nothing saved here.
+    if (path.length === 2 && path[0] === "dashboard" && path[1] === "propose") return Response.json(await proposeDashboard(user, await body(req, 100_000), req.signal), noStore);
     // AI in databases.
     if (path.length === 2 && path[0] === "database") {
       if (path[1] === "propose") {

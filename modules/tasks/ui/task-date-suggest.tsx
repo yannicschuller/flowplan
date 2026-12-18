@@ -23,6 +23,7 @@ import { placeAtCaret } from "@/modules/ui/caret-popover";
 import { dueLabel } from "@/modules/document-model/task-due";
 import { taskRepeatText } from "@/modules/document-model/task-repeat";
 import { taskDateAt, taskDateKey, type TaskDateDismissed, type TaskDateSuggestion } from "@/modules/tasks/task-date-suggest";
+import { formatClockTime } from "@/modules/ui/clock";
 
 export class TaskDateSuggestController {
   view: EditorView | null = null;
@@ -212,7 +213,7 @@ function TaskDateChip({ controller, suggestion, container }: { controller: TaskD
           <span aria-hidden="true">🔁</span> {repeat}
         </span>
       )}
-      {hit.time && <small className={`muted ${SIDE_TEXT}`}>{t(`ohne ${hit.time} Uhr`, `without ${hit.time}`)}</small>}
+      {hit.time && <small className={`muted ${SIDE_TEXT}`}>{t(`ohne ${formatClockTime(hit.time)}`, `without ${formatClockTime(hit.time)}`)}</small>}
       <kbd aria-hidden="true" className="py-px px-1.5 rounded-[0.375rem] bg-surface shadow-inset-border text-muted-foreground text-xs">
         ↵
       </kbd>

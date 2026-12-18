@@ -103,6 +103,7 @@ const labels = {
   Erinnerungen: "Reminders",
   "Seiten-Erinnerungen": "Page reminders",
   "Automationen in Datenbanken": "Database automations",
+  "SLA-Fristen von Einträgen": "SLA deadlines of records",
   "Nachrichten von Workflows": "Messages from workflows",
   "Fehler, Pausen und Freigaben von Workflows": "Errors, pauses and approvals of workflows",
   "Gastkommentare und Gasteinträge": "Guest comments and guest records",

@@ -55,8 +55,7 @@ import { removeTaskAt, restoreTask, taskItemPath, nodeAtPath, type RemovedTask }
 import { appendTask, taskItemJson } from "@/modules/tasks/task-append";
 import { collectTasks, notesHtml, TITLE_MAX } from "@/modules/tasks/tasks-to-database";
 import type { JsonNode } from "@/modules/tasks/tasks-to-database-schema";
-import { doneRule, dueField, isDone } from "@/modules/database-model/database-settings-schema";
-import type { DoneDueSettings } from "@/modules/shared/done-rule";
+import { doneRule, dueDates, dueField, isDone, recordDueField, shownDue, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { cellText } from "@/modules/shared/cell-text";
 import { newBlockId, validBlockId } from "@/modules/document-model/block-ids";
@@ -67,7 +66,7 @@ import { journalTargetProblem } from "@/modules/tasks/my-task-target";
 import { moduleOffIn } from "@/modules/feature-modules/workspace-modules";
 import { validZone } from "@/modules/shared/date-values";
 import type { CommandRunner } from "@/modules/platform/command-runner";
-import type { Field, Identity, Page, Row, Space as BareSpace } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, Space as BareSpace, View } from "@/modules/shared/types";
 
 type Space = BareSpace & { encrypted?: number };
 
@@ -111,11 +110,16 @@ const encryptedRefused = () =>
   new HttpError(409, "Aufgaben in verschlüsselten Bereichen lassen sich nicht verschieben – der Server kann ihren Inhalt nicht lesen.");
 const changed = () => new HttpError(409, "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.");
 
-type Database = { fields: Field[]; settings: DoneDueSettings | undefined };
+type Database = { fields: Field[]; settings: DatabaseSettings | undefined; views: View[] };
 async function databaseOf(pageId: string): Promise<Database> {
-  const [raw] = await orm.select({ fields: databasesTable.fields, settings: databasesTable.settings }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
+  const [raw] = await orm.select({ fields: databasesTable.fields, settings: databasesTable.settings, views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
   if (!raw) throw new HttpError(404, "Datenbank nicht gefunden.");
-  return { fields: JSON.parse(raw.fields), settings: raw.settings ? JSON.parse(raw.settings) : undefined };
+  let views: View[] = [];
+  try {
+    const parsed = raw.views ? JSON.parse(raw.views) : [];
+    if (Array.isArray(parsed)) views = parsed;
+  } catch {}
+  return { fields: JSON.parse(raw.fields), settings: raw.settings ? JSON.parse(raw.settings) : undefined, views };
 }
 // A database counts for My tasks: it knows "done" (a status or checkbox).
 const holdsTasks = (db: Database) => !!doneRule(db.fields, db.settings);
@@ -329,13 +333,14 @@ export async function moveMyTask(user: Identity, raw: Parameters<CommandRunner>[
   if (await isEncryptedPage(db)) throw encryptedRefused();
   const target = await checkTarget(user, targetId, db.workspace_id, command, day);
   if (target.kind !== "document") throw refusedTarget();
-  const { fields, settings } = await databaseOf(db.id);
+  const { fields, settings, views } = await databaseOf(db.id);
   const hidden = await hiddenFieldsFor(user, db, fields);
   const shown = (f: Field | undefined) => (f && !hidden.has(f.id) ? f : undefined);
   const encoded = z.string().safeParse(row.cells);
   const cells: Row["cells"] = encoded.success ? JSON.parse(encoded.data) : row.cells;
   const title = shown(fields[0]) ? cellText(cells[fields[0].id]).replace(/\s+/g, " ").trim() : "";
-  const dueProp = shown(dueField(fields, settings));
+  // The date My tasks shows (a range's end, or its start while the end is empty, #1295).
+  const dueProp = recordDueField(shownDue(dueDates(fields, settings, views), (f) => !!shown(f)), cells);
   const date = dueProp && z.string().safeParse(cells[dueProp.id]).data;
   const due = date && /^\d{4}-\d{2}-\d{2}/.test(date) ? date.slice(0, 10) : null;
   const rule = doneRule(fields, settings);

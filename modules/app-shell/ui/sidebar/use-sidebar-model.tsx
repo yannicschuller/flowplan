@@ -47,7 +47,7 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   const { newPageFromTemplate, openTemplates } = newPageFlow;
   const { openPage } = pageOpening;
   const { openSearch } = paletteHandle;
-  const { dark, featureShown, hiddenTools, placeShown, toggleTheme } = prefs;
+  const { dark, featureShown, hiddenTools, placeShown, setCommentsNoted, toggleTheme } = prefs;
   const { setShortcuts } = shortcutState;
   const { pressMenu } = treeDrag;
   const { foldGroup, groupFolded } = treeFolds;
@@ -151,6 +151,8 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
         ? bySelector(`[data-comment-thread="${CSS.escape(target.threadId)}"]`)
         : bySelector(`[data-mention="${CSS.escape(boot.user.id)}"]`),
     );
+    // A page comment (#1282): above the text its comments open.
+    setCommentsNoted(n.subtype?.startsWith("comment") && !target.threadId && !target.rowId ? target.pageId : null);
     // A request for someone (#528): its page with the Share dialog.
     const opened = openPage(target.pageId, target);
     runWorkspaceAction(n.subtype === "share_request" ? opened.then(() => setShare(true)) : opened);

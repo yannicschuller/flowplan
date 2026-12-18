@@ -111,6 +111,9 @@ export async function triggerMatches(type: string, config: WorkflowNode["config"
         return (config.from === undefined || cellText(before[field]) === config.from) && (!config.to || cellText(after[field]) === config.to);
       });
     }
+    // SLA (#1264): the level and, unless any, the target the event names.
+    case "trigger.record.sla":
+      return (config.level || "missed") === payload.level && (!config.target || config.target === "any" || config.target === payload.target);
     case "trigger.record.date":
     case "trigger.schedule":
     case "trigger.manual":
@@ -239,6 +242,8 @@ export async function triggerOutput(
     }
     case "trigger.record.date":
       return { record: await record(), date: payload.date ?? null };
+    case "trigger.record.sla":
+      return { record: await record(), level: payload.level ?? null, target: payload.target ?? null };
     case "trigger.schedule":
       return { slot: payload.slot ?? null };
     case "trigger.page.created":

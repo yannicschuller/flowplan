@@ -4,7 +4,7 @@ import { z } from "zod";
 import { all } from "@/modules/platform/db";
 import type { rowsTable } from "@/modules/platform/db-schema/rows";
 import { cellText } from "@/modules/shared/cell-text";
-import { doneRule, dueField, isDone, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
+import { doneRule, dueDates, isDone, recordDueField, shownDue, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { priorityField, priorityRank, type OrderedTask } from "@/modules/database-model/task-order";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { visibleFields } from "@/modules/record-access/visible-fields";
@@ -13,7 +13,7 @@ import { assignedTo } from "@/modules/tasks/cross-records";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { rank, workspaceIds } from "@/modules/document-model/readable-pages";
-import type { Field, Identity, Page, Row } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 import { clip, untitled } from "./widget-page-access";
 import { databaseOf, parse, url } from "./widget-data";
 
@@ -91,10 +91,11 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
       // calendar are not overdue tasks (#1085).
       if (!ruleVisible) continue;
       const ruleWritable = !(await unwritableFieldIds(user, page, fields)).has(rule.field.id);
-      // The database's due date (modules/database-model/database-settings-schema.ts); hidden
-      // from the person or "no due date": the task shows without a date.
-      const dueFound = dueField(fields, settings);
-      const due = dueFound && shown.some((f) => f.id === dueFound.id) ? dueFound : undefined;
+      // The database's due date (modules/database-model/database-settings-schema.ts; a range's
+      // end, or its start while the end is empty, #1295); hidden from the
+      // person or "no due date": the task shows without a date.
+      const views = parse<View[]>(raw?.views, []);
+      const due = shownDue(dueDates(fields, settings, Array.isArray(views) ? views : []), (f) => shown.some((s) => s.id === f.id));
       const priority = priorityField(shown);
       const database = clip(page.title || untitled(), DETAIL);
       const rows = await visibleRows(
@@ -107,7 +108,8 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
         if (!assignedTo(people, row.cells, user.id)) continue;
         const finished = ruleVisible && isDone(rule, row.cells);
         if (finished && !options.done) continue;
-        const value = due ? row.cells[due.id] : null;
+        const dueOf = recordDueField(due, row.cells);
+        const value = dueOf ? row.cells[dueOf.id] : null;
         const date = taskDate.safeParse(value).data?.slice(0, 10) ?? null;
         if (!keep(date)) continue;
         out.push({

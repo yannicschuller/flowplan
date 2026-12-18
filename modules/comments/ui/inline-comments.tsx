@@ -29,6 +29,7 @@ import {
 } from "@/modules/comments/inline-comment-plugin";
 import { BLOCK_MOVE_META, commentRange } from "@/modules/document-model/comment-positions";
 import { threadsUrl, watchThreads } from "./thread-feed";
+import { textCommentsButtonShown } from "@/modules/comments/text-comments-button";
 import { useCommentMargin } from "@/modules/comments/comment-margin-pref-client";
 import { COMMENT_MARGIN_MIN_ROOM } from "@/modules/comments/comment-margin-pref";
 import { loadView } from "@/modules/ui/ui/view-fallback";
@@ -722,16 +723,22 @@ function DocumentComments({
     <>
       {/* One button, one panel (#314): the threads, and "New" in the
           panel for a comment on the selection. */}
-      <div ref={reportMargin} className="inline-comment-tools my-4">
-        <button
-          className="button compact"
-          aria-expanded={open}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => (open ? close() : setOpen(true))}
-        >
-          <ChatCircle /> {t("Textkommentare (", "Text comments (")}{threads.filter((t) => !t.resolved).length})
-        </button>
-      </div>
+      {/* Only while there is something to open (#1284, modules/comments/text-comments-button.ts).
+          The element stays (hidden) for the margin report of its ref. */}
+      {textCommentsButtonShown({ open, threads, overview: !rowId }) ? (
+        <div ref={reportMargin} className="inline-comment-tools my-4">
+          <button
+            className="button compact"
+            aria-expanded={open}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => (open ? close() : setOpen(true))}
+          >
+            <ChatCircle /> {t("Textkommentare (", "Text comments (")}{threads.filter((t) => !t.resolved).length})
+          </button>
+        </div>
+      ) : (
+        <div ref={reportMargin} hidden />
+      )}
       {open && (
         <section
           ref={panel}

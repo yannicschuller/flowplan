@@ -26,7 +26,10 @@ export type FieldType =
   | "sprint"
   // Other names of the record (at most one per database): found by @
   // mentions, search and unlinked mentions like the title (modules/shared/aliases.ts).
-  | "aliases";
+  | "aliases"
+  // The state of a record's SLA (#1264, modules/sla/sla.ts): filled by the server,
+  // never typed – "ok", "risk", "missed", "paused" or "met".
+  | "sla";
 
 export const LINK_DISPLAYS = ["icon"] as const;
 export type LinkDisplay = (typeof LINK_DISPLAYS)[number];
@@ -120,4 +123,8 @@ export type Row = {
   role?: Role;
   grants?: { user_id: string; group_id: string; role: "viewer" | "editor" }[];
   preview?: import("@/modules/shared/document-preview-types").DocumentPreview;
+  // SLA tracking (#1264, modules/sla/sla-server.ts slaInfo): the record's status –
+  // the target that counts and its working time left – for the traffic
+  // light, which counts it down.
+  sla?: import("./sla-schema").SlaStatus;
 };

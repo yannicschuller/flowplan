@@ -46,6 +46,7 @@ import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } fr
 import { contentLocale } from "@/modules/platform/content-locale";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 import { userLocale } from "@/modules/platform/user-locale";
+import { userClockHours } from "@/modules/notifications/user-clock";
 import { recurrenceSchema, recurrenceText, type Recurrence } from "@/modules/shared/recurrence";
 import type { Field, Identity, Space, View } from "@/modules/shared/types";
 import { buildIcs, type IcsAttendee } from "./ics";
@@ -54,8 +55,8 @@ import { signToken } from "./tokens";
 import { DEFAULT_REMIND, MAX_DURATION_MIN, MEETING_LIMITS, MIN_DURATION_MIN, meetingHash, type Vote } from "./meeting-rules";
 import { TEXTS, attendeesOf, fullMember, meetingAccess, meetingRow, requireMeeting, ruleOf, timeOf } from "./meeting-read";
 import type { AttendeeRow, MeetingRow, Response } from "./meeting-read";
-import { whenText, organizerName, esc, createMinutes, ensureOccurrencePage } from "./meeting-minutes";
-export { whenText, minutesHtml, createMinutes, ensureOccurrencePage } from "./meeting-minutes";
+import { whenText, whenParams, organizerName, esc, createMinutes, ensureOccurrencePage } from "./meeting-minutes";
+export { whenText, whenParams, minutesHtml, createMinutes, ensureOccurrencePage } from "./meeting-minutes";
 
 export { TEXTS, attendeesOf, fullMember, isModerator, meetingAccess, meetingRow, requireMeeting, ruleOf, timeOf } from "./meeting-read";
 export type { Access, AttendeeRow, MeetingRow, Response } from "./meeting-read";
@@ -123,7 +124,7 @@ async function mailTo(m: MeetingRow, a: AttendeeRow, change: Change, organizer: 
   const locale: Locale = a.user_id ? ((await userLocale(a.user_id)) ?? contentLocale()) : contentLocale();
   const tr = translate(locale);
   const who = organizer || tr("Jemand", "Someone");
-  const when = whenText(m, locale, change.occurrence);
+  const when = whenText(m, locale, change.occurrence, a.user_id ? await userClockHours(a.user_id, locale) : null);
   const rule = change.occurrence === undefined ? ruleText(ruleOf(m), tr) : "";
   const subject = {
     invite: tr(`Einladung: ${m.title}`, `Invitation: ${m.title}`),
@@ -162,7 +163,7 @@ async function mailTo(m: MeetingRow, a: AttendeeRow, change: Change, organizer: 
 async function notifyMember(m: MeetingRow, userId: string, change: Change, occurrence?: number) {
   const subtype = change.kind === "cancel" ? "meeting_cancel" : change.kind === "update" ? "meeting_update" : "meeting_invite";
   const locale = (await userLocale(userId)) ?? contentLocale();
-  const when = change.kind === "poll" ? translate(locale)("Terminabstimmung", "Finding a time") : whenText(m, locale, occurrence);
+  const when = change.kind === "poll" ? translate(locale)("Terminabstimmung", "Finding a time") : whenText(m, locale, occurrence, await userClockHours(userId, locale));
   // Raw: the notification fields are column and placeholder lists (notification-fields.ts).
   await run(
     `INSERT INTO notifications(id,user_id,body,page_id,kind,link,${NOTIFICATION_FIELDS}) VALUES(?,?,?,NULL,'meeting',?,${NOTIFICATION_FIELD_VALUES})`,
@@ -170,7 +171,7 @@ async function notifyMember(m: MeetingRow, userId: string, change: Change, occur
     userId,
     `${{ meeting_invite: "Einladung", meeting_update: "Geändert", meeting_cancel: "Abgesagt" }[subtype]}: ${m.title}`,
     meetingHash(m.id),
-    ...notificationFields({ actorId: change.by?.id ?? null, subtype, params: { meeting: m.title, when } }),
+    ...notificationFields({ actorId: change.by?.id ?? null, subtype, params: { meeting: m.title, when, ...(change.kind !== "poll" && whenParams(m, occurrence)) } }),
   );
 }
 

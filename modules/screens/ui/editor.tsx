@@ -324,8 +324,8 @@ import { Footnote, footnoteText, MAX_FOOTNOTE, type FootnoteEdit } from "@/modul
 import { beginUndoStep } from "@/modules/editor-kit/node-target";
 import { applyLinkEdit, linkTarget, removeLink, targetFits, type LinkTarget } from "@/modules/documents/link-edit";
 import { BlockDirectionExtension } from "@/modules/document-model/text-direction";
-import { BlockColorAttribute } from "@/modules/document-model/block-colors";
-import { blockForInsert, blockRange, emptyBlockNear } from "@/modules/documents/document-blocks";
+import { BlockColorAttribute, blockColorLabels } from "@/modules/document-model/block-colors";
+import { blockForInsert, blockRange, emptyBlockNear } from "@/modules/document-model/document-blocks";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ListTidy, TabStaysInText } from "@/modules/document-model/list-tidy";
 import { MarkdownSourceView } from "@/modules/documents/ui/markdown-source";
@@ -606,6 +606,8 @@ function TiptapSession({
   const runAction = useCallback((action: Promise<unknown>) => {
     action.catch(actionFailed);
   }, [actionFailed]);
+  // The swatches' names, translated (#1294).
+  const colorNames = blockColorLabels(t);
   const keyHints = useKeyboardHints();
   const locale = useLocale();
   // On a phone the toolbar docks above the on-screen keyboard; a button at
@@ -4000,12 +4002,12 @@ function TiptapSession({
                       >
                         <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Textfarbe", "Text colour")}</div>
                         <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
-                          {textColors.map(([name, color]) => (
+                          {textColors.map(([id, color]) => (
                             <Dropdown.Item
                               key={color}
                               className="color-swatch"
-                              aria-label={t(`Textfarbe ${name}`, `Text colour ${name}`)}
-                              title={name}
+                              aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
+                              title={colorNames[id]}
                               style={{ color }}
                               onSelect={() => colorChain()?.setTextColor(color).run()}
                             >
@@ -4015,12 +4017,12 @@ function TiptapSession({
                         </div>
                         <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Hintergrund", "Background")}</div>
                         <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
-                          {highlightColors.map(([name, color]) => (
+                          {highlightColors.map(([id, color]) => (
                             <Dropdown.Item
                               key={color}
                               className="color-swatch"
-                              aria-label={t(`Hintergrund ${name}`, `Background ${name}`)}
-                              title={name}
+                              aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
+                              title={colorNames[id]}
                               style={{ background: color }}
                               onSelect={() =>
                                 editor?.chain().focus().setHighlight({ color }).run()

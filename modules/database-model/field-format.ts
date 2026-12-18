@@ -2,6 +2,7 @@ import { isCellNumber, isCellText } from "./empty-value";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { currencies } from "@/modules/i18n/currencies";
 import { formatDateValue, sqlTimestampToIso } from "@/modules/shared/date-values";
+import type { ClockHours } from "@/modules/shared/clock-pref";
 import { cellText } from "@/modules/shared/cell-text";
 import { isTimestampType } from "./date-field-types";
 import { LINK_FORMAT } from "./cell-links";
@@ -111,10 +112,13 @@ export function stripUnit(text: string, field?: Pick<Field, "format" | "unit">) 
     return text;
   return trimmed.slice(0, -unit.length).replace(/[\s\u00a0\u202f]+$/, "");
 }
+// `_hours`: the reader's clock where the caller knows it (server-rendered
+// pages, #1276); this UI always shows 24 hours, so it is not read.
 export function formatFieldDate(
   value: Row["cells"][string],
   _field?: Pick<Field, "format" | "timeFormat">,
   zone?: string,
+  _hours?: ClockHours,
 ) {
   // Keep legacy format metadata intact, but use the app's date and clock in the UI.
   return formatDateValue(value, zone);
@@ -126,21 +130,23 @@ export function formatTimestamp(
   value: Row["cells"][string],
   field?: Pick<Field, "format" | "timeFormat">,
   zone?: string,
+  hours?: ClockHours,
 ) {
-  return value ? formatFieldDate(sqlTimestampToIso(value), field, zone) : "";
+  return value ? formatFieldDate(sqlTimestampToIso(value), field, zone, hours) : "";
 }
 // Plain text of a cell as people see it (public pages, previews).
 export function displayText(
   field: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit">,
   value: Row["cells"][string],
   zone?: string,
+  hours?: ClockHours,
 ) {
   if ((field.type === "number" || (field.type === "formula" && formulaNumberFormat(field))) && isCellNumber(value))
     return formatFieldNumber(value, field);
   if (field.type === "date" && isCellText(value) && value)
-    return formatFieldDate(value, field, zone);
+    return formatFieldDate(value, field, zone, hours);
   if (isTimestampType(field.type) && isCellText(value))
-    return formatTimestamp(value, field, zone);
+    return formatTimestamp(value, field, zone, hours);
   return cellText(value);
 }
 

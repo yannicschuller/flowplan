@@ -6,7 +6,7 @@ export type { ToolPanel } from "@/modules/screens/ui/tool-panel";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, LinkBreak } from "@phosphor-icons/react";
+import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, LinkBreak, TrafficSignal } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "@/modules/calendar/ui/calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "@/modules/issues/ui/issue-sync-database";
@@ -187,6 +187,8 @@ export function DatabaseTools<Result>({
             <Dropdown.Separator className="dropdown-separator" />
             {item(<Lightning />, t("Automationen", "Automations"), () => setPanel("automations"), rules ? String(rules) : undefined)}
             {item(<FlowArrow />, t("Statusregeln und Erledigt", "Status rules and done"), () => setPanel("workflow"), settings.workflow ? "✓" : undefined)}
+            {/* SLA tracking (#1264): deadlines in working time, a traffic light per record. */}
+            {(editable || settings.sla?.enabled) && item(<TrafficSignal />, t("SLA (Fristen)", "SLA (deadlines)"), () => setPanel("sla"), settings.sla?.enabled ? "✓" : undefined)}
             {moduleShown("timetracking") && database.fields.some((f) => f.type === "time") && item(<Timer />, t("Zeiten auswerten", "Time report"), () => setPanel("time"))}
             {editable && item(<GitBranch />, t("Git-Anbindung", "Git connection"), () => setPanel("git"), settings.git ? "✓" : undefined)}
             <IssueSyncMenuItem pageId={page.id} />

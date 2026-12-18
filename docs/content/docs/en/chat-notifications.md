@@ -64,4 +64,4 @@ Example:
 
 ## Daily digest
 
-With the event **Due today** (`digest.due`, "daily at …") a list of the open records that are due today or overdue arrives once a day at the chosen time (the browser's time zone when the webhook was created) – from all databases of the workspace or only the chosen one. The due date is the date property with "Due", "Fällig", "Deadline" or similar in its name, otherwise the first date property; done is what the database's done rule says. Private records are never listed. When nothing is due, nothing is sent.
+With the event **Due today** (`digest.due`, "daily at …") a list of the open records that are due today or overdue arrives once a day at the chosen time (the browser's time zone when the webhook was created) – from all databases of the workspace or only the chosen one. The due date is the [database's due date](/projects-and-tickets#when-is-a-record-due) – the date property with "Due", "Fällig", "Deadline" or similar in its name, otherwise the first date property, for a range its end {since=0.15.1}; done is what the database's done rule says. Private records are never listed. When nothing is due, nothing is sent.

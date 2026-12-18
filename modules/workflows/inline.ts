@@ -41,6 +41,9 @@ function ruleTriggered(a: Automation, event: RecordEventKind, before: Cells | nu
   if (t.type === "created") return event === "created" || event === "form";
   if (t.type === "form") return event === "form";
   if (t.type === "overdue") return event === "overdue";
+  // SLA at risk / missed (#1264): modules/sla/sla-server.ts names the rule (`only`).
+  if (t.type === "sla") return event === "sla";
+  if (event === "sla") return false;
   if (t.type === "schedule") return false;
   if (event !== "updated" || !before) return false;
   const field = fields.find((f) => f.id === t.field);

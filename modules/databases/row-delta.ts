@@ -34,6 +34,10 @@ import { recordPreviews } from "./record-previews";
 import { documentPreview } from "@/modules/document-model/document-preview";
 import { mapAsync } from "@/modules/shared/each-async";
 import type { Identity, Page, Role, Row } from "@/modules/shared/types";
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
+import { databaseSettings } from "@/modules/databases/database-settings-store";
+import { slaInfo } from "@/modules/sla/sla-server";
+import { slaField, type SlaStatus } from "@/modules/sla/sla";
 
 // More changes than this since the cursor: all records again (as cheap
 // then, and one answer instead of a long list).
@@ -64,16 +68,30 @@ export function slimRow<R extends Row>(row: R, role: Role | null) {
 }
 const EMPTY_PREVIEW_HTML = documentPreview("").html;
 
+async function slaInfoFor(user: Identity, page: Page, rows: readonly Row[]) {
+  const settings = await databaseSettings(page.id);
+  if (!settings.sla?.enabled || !rows.length) return new Map<string, SlaStatus>();
+  const fields = storedFieldsSchema.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]"));
+  const field = slaField(fields);
+  if (field && (await hiddenFieldsFor(user, page, fields)).has(field.id)) return new Map<string, SlaStatus>();
+  return await slaInfo(page.id, settings, rows);
+}
+
 // Records as pageData() hands them out: only those visible, without hidden
 // cells, with their preview and – for whoever manages a record with its
 // own access – its grants. `only`: read the previews of these records
 // alone (a delta, a window), not of the whole database.
 export async function presentRows<R extends Row>(user: Identity, page: Page, records: R[], options: { only?: boolean } = {}) {
   const { previews } = await recordPreviews(page.id, records, options);
-  return await mapAsync(await visibleRows(user, page, records), async (r) =>
+  const visible = await visibleRows(user, page, records);
+  // The SLA's status (#1264) of records with a clock – where the database
+  // tracks it and the SLA property is not hidden from this person.
+  const sla = await slaInfoFor(user, page, visible);
+  return await mapAsync(visible, async (r) =>
     // (`r` is a copy of its own already.)
     Object.assign(r, {
       preview: previews.get(r.id) ?? documentPreview(""),
+      ...(sla.has(r.id) && { sla: sla.get(r.id) }),
       ...(r.access !== "inherit" && (await canManageRow(user, page, r)) && { grants: await rowGrants(r.id) }),
     }),
   );

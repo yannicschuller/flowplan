@@ -217,7 +217,7 @@ export async function restoreTrashedRow(user: Identity, raw: Parameters<typeof i
     );
   for (const c of payload.comments)
     await run(
-      "INSERT INTO comments(id,page_id,row_id,author_id,body,resolved,created_at,rich_body,version,edited_at,locked_at,removed_by,removed_at,kind,external_from,mail_original) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      "INSERT INTO comments(id,page_id,row_id,author_id,body,resolved,created_at,rich_body,version,edited_at,locked_at,removed_by,removed_at,kind,external_from,mail_original,import_author,import_ref,internal,system) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
       String(c.id),
       page.id,
       trashId,
@@ -238,6 +238,12 @@ export async function restoreTrashedRow(user: Identity, raw: Parameters<typeof i
       c.kind === "external_reply" || c.kind === "external_answer" ? c.kind : null,
       isCellText(c.external_from) ? c.external_from : null,
       isCellText(c.mail_original) ? c.mail_original : null,
+      // Imported comments (#1263): their original author's name.
+      isCellText(c.import_author) ? c.import_author : null,
+      // Notes of a ticket import (#1285): external id, internal, system line.
+      isCellText(c.import_ref) ? c.import_ref : null,
+      Number(c.internal) === 1 ? 1 : null,
+      Number(c.system) === 1 ? 1 : null,
     );
   for (const c of payload.reactions || [])
     await run(

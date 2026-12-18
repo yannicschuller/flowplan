@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { displayTime, displayDateTime } from "@/modules/shared/display-date";
-import { DEFAULT_CLOCK, clockHours, clockPrefOf, regionalHours24, withClock, type ClockHours, type ClockPref } from "@/modules/shared/clock-pref";
+import { DEFAULT_CLOCK, clockHours, clockPrefOf, languageHours, regionalHours24, withClock, type ClockHours, type ClockPref } from "@/modules/shared/clock-pref";
+import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 
 // Preserve bootstrap and app bridge state for old clients. The UI uses
 // the same 24-hour clock for every device and language.
@@ -60,8 +61,46 @@ export function formatTimeOfDay(at: number | Date, _tag: string | undefined, ext
   const format = extra.day || extra.dateStyle || extra.year || extra.month ? displayDateTime : displayTime;
   return format(at, extra.timeZone, !!extra.second);
 }
+// A stored time of day ("09:00", "23:55" – 24 hours, as settings and
+// pickers keep it) in the person's clock (#1276); this UI shows it as
+// "09:00". Anything else stays as it is.
+export function formatClockTime(hhmm: string, tag?: string): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return hhmm;
+  return formatTimeOfDay(Date.UTC(2026, 0, 1, Number(m[1]), Number(m[2])), tag, { timeZone: "UTC" });
+}
 export function formatDateTime(at: number | Date, _tag: string | undefined, options?: Intl.DateTimeFormatOptions): string {
   return displayDateTime(at, options?.timeZone, !!options?.second);
+}
+
+// The clock this device reports to the server (#1276, PUT
+// /api/me/device-clock): the app's, else the browser's regional format for
+// the page's language, else the hour cycle of the browser's own language
+// (null: none known). Texts the server writes without a request (push,
+// e-mail, messengers) follow it on "automatic".
+type ReportHost = LanguageHost & { FlowplanApp?: { hours24?: z.JSONType }; FlowplanDesktop?: { hours24?: z.JSONType } };
+export function reportableHours24(host: ReportHost | undefined = typeof window === "undefined" ? undefined : window): boolean | null {
+  const device = z.boolean().safeParse(host?.FlowplanApp?.hours24 ?? host?.FlowplanDesktop?.hours24).data ?? null;
+  if (device !== null) return device;
+  const regional = browserHours24(LOCALE_TAG, host);
+  if (regional !== null) return regional;
+  const own = languageHours(z.string().safeParse(host?.navigator?.language).data);
+  return own === null ? null : own === 24;
+}
+// Once per page load (and per browser session, where sessionStorage
+// works): the reported clock when it differs from what the server knows.
+const REPORTED = "flowplan.deviceClock";
+let reported = false;
+export function reportDeviceClock(known: boolean | null | undefined, send: (hours24: boolean) => Promise<Response>) {
+  if (reported || typeof window === "undefined") return;
+  const hours24 = reportableHours24();
+  if (hours24 === null || hours24 === known) return;
+  reported = true;
+  try {
+    if (window.sessionStorage.getItem(REPORTED) === String(hours24)) return;
+    window.sessionStorage.setItem(REPORTED, String(hours24));
+  } catch {}
+  void send(hours24).catch(() => {});
 }
 
 // Components that show times re-render when the setting or the device's

@@ -191,7 +191,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const pageView = useOpenPageView({ core, env, frames, paletteHandle, prefs, shortcutState });
   const { toggleReading, splitShown, tabBars } = pageView;
   toggleReadingRef.current = toggleReading;
-  const sidePanels = useSidePanels({ dialogs, frames, paletteHandle });
+  const sidePanels = useSidePanels({ dialogs, frames, paletteHandle, prefs });
   const { askRef, dock } = sidePanels;
   askRef.current = ask;
   const paneChrome = usePaneChrome({ core, frames, places });

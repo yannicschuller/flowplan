@@ -4,7 +4,7 @@
 // similar ones collapsed, the action that fits as a button, read/unread and
 // remove on hover (one ⋯ menu by touch), and older ones page by page.
 import { formatDateTime } from "@/modules/ui/clock";
-import { formatDateValueHere } from "@/modules/ui/clock-date";
+import { formatDateValueHere, meetingWhenHere } from "@/modules/ui/clock-date";
 import { useClockVersion } from "@/modules/ui/use-clock";
 import { Fragment, useRef, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
@@ -186,7 +186,7 @@ export function Inbox(props: InboxProps) {
   })();
   // A date reminder's date follows the clock (#1157): a change of the clock renders again.
   useClockVersion();
-  const items: Item[] = all.map((n) => ({ n, line: notificationLine(n, t, props.members, serverMessage, formatDateValueHere), unread: !n.read_at, date: parseTime(n.created_at) }));
+  const items: Item[] = all.map((n) => ({ n, line: notificationLine(n, t, props.members, serverMessage, formatDateValueHere, meetingWhenHere), unread: !n.read_at, date: parseTime(n.created_at) }));
   const more = olderMore ?? props.more;
   const shown = items.filter((i) => filter === "all" || i.unread);
 

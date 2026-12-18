@@ -1,4 +1,4 @@
-import { requestLocale, serverT } from "@/modules/auth/i18n-server"
+import { requestClockHours, requestLocale, serverT } from "@/modules/auth/i18n-server"
 import { notFound } from "@tanstack/react-router"
 import { publicTemplate, publicTemplates } from "@/modules/templates/public-templates"
 import { publicField } from "@/modules/record-access/public-fields"
@@ -46,6 +46,8 @@ export async function loadGallery() {
 export async function loadTemplate(id: string) {
   const t = await serverT()
   const locale = await requestLocale()
+  // Times of date properties without their own format (#1276).
+  const hours = await requestClockHours(locale)
   const preview = (name: string, description?: string) =>
     metadata(
       `${name} · ${t("Vorlage", "Template")} · K-Note`,
@@ -59,7 +61,7 @@ export async function loadTemplate(id: string) {
     const builtIn = catalog[key]
     const fields = builtIn.fields || []
     const rows = catalogRows(key, builtIn, locale).map((r) => computedCells({ cells: resolveCatalogDates(r.cells) }, fields))
-    return { head: preview(builtIn.name, builtIn.description), builtIn, rows }
+    return { head: preview(builtIn.name, builtIn.description), builtIn, rows, hours }
   }
   let template
   try {
@@ -71,6 +73,6 @@ export async function loadTemplate(id: string) {
   const fields = template.fields.filter(publicField)
   const { name, kind, categoryLabel, html } = template
   // Serialize only the text of displayed cells. The stored payload can include private fields.
-  const rows = template.rows.map(({ cells }) => fields.map((f) => (f.type === "text" ? cellText(cells[f.id]) : displayText(f, cells[f.id], "UTC"))))
+  const rows = template.rows.map(({ cells }) => fields.map((f) => (f.type === "text" ? cellText(cells[f.id]) : displayText(f, cells[f.id], "UTC", hours))))
   return { head: preview(name), template: { id, name, kind, categoryLabel, html, rows, fields: fields.map(({ id, name }) => ({ id, name })) } }
 }

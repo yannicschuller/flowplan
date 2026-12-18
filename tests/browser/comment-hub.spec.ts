@@ -1,9 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // One button opens the text comments; "New" in the panel starts a comment
-// on the selection (#314).
+// on the selection (#314). The button shows only with open text comments
+// (#1284): before the first one, ⌘⌥M / Ctrl+Alt+M starts it.
 async function newComment(page: Page) {
   const toggle = page.getByRole("button", { name: /^Textkommentare \(/ });
+  if (!(await toggle.count())) return await page.keyboard.press("ControlOrMeta+Alt+m");
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   await page.getByRole("button", { name: "Neuer Textkommentar", exact: true }).click();
 }

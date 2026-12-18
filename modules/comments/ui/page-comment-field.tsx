@@ -43,7 +43,7 @@ export function PageCommentField({
     setStart({ text: "", files: takeDropped(event.dataTransfer) });
   };
   return (
-    <div className="mt-3 [.comments-panel_&]:mt-5">
+    <div className="mt-3 [.comments-panel_&]:mt-5 [.page-comments-inline_&]:mt-5">
       <textarea
         aria-label={t("Kommentar", "Comment||noun")}
         placeholder={placeholder}

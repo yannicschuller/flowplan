@@ -12,7 +12,7 @@ import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { cellText } from "@/modules/shared/cell-text";
 import { notificationHooks } from "./notification-hooks";
-import { doneRule, dueField, isDone } from "@/modules/shared/done-rule";
+import { doneRule, dueSetting, guessDueField, isDone, type DoneDueSettings } from "@/modules/shared/done-rule";
 import type { Notice, NoticeEvent, NoticeItem } from "./notification-templates";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { journalLocked } from "@/modules/workspaces/page-lock-check";
@@ -33,6 +33,42 @@ const fieldsOf = async (pageId: string): Promise<Field[]> => {
   const [raw] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
   return raw ? JSON.parse(raw.fields) : [];
 };
+// A database's calendar and timeline views, for the end of a range (#1295).
+const rangeViews = z.array(z.looseObject({ type: z.string(), dateField: z.string().optional(), endDateField: z.string().optional(), default: z.boolean().optional() }));
+type RangeView = z.output<typeof rangeViews>[number];
+const viewsOf = async (pageId: string): Promise<RangeView[]> => {
+  const [raw] = await orm.select({ views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
+  try {
+    return rangeViews.safeParse(JSON.parse(raw?.views || "[]")).data ?? [];
+  } catch {
+    return [];
+  }
+};
+// The due date of a database's records (#1295), as
+// modules/database-model/database-settings-schema.ts dueDates() and
+// recordDueField() read it (that module is above this one): the configured
+// property; chosen automatically and the start of a calendar or timeline
+// view's range, the range's end, with the start for a record whose end is
+// empty.
+function dueDates(fields: Field[], settings: DoneDueSettings, views: RangeView[]): { field: Field; start?: Field } | undefined {
+  const setting = dueSetting(fields, settings);
+  if (setting.mode === "none") return undefined;
+  if (setting.mode === "field") return { field: setting.field };
+  const found = guessDueField(fields) || fields.find((f) => f.type === "date");
+  if (!found) return undefined;
+  const rank = (v: RangeView) => (v.default ? 0 : v.type === "calendar" ? 1 : 2);
+  const end = views
+    .filter((v) => (v.type === "calendar" || v.type === "timeline") && v.dateField === found.id && v.endDateField && v.endDateField !== found.id)
+    .map((v, index) => ({ v, index }))
+    .sort((a, b) => rank(a.v) - rank(b.v) || a.index - b.index)
+    .map(({ v }) => fields.find((f) => f.id === v.endDateField && f.type === "date"))
+    .find((f) => f !== undefined);
+  return end ? { field: end, start: found } : { field: found };
+}
+function recordDueField(due: { field: Field; start?: Field }, cells: Cells) {
+  const value = cells[due.field.id];
+  return due.start && (value === undefined || value === null || value === "") ? due.start : due.field;
+}
 export const titleOf = (fields: Field[], cells: Cells) => cellText(cells[fields[0]?.id || "title"]).trim();
 
 // Titles of related records as `reader` (the person a webhook speaks for)
@@ -127,8 +163,9 @@ export async function dueItems(workspaceId: string, pageId: string | null, day: 
     if (reader && !(await pageRole(reader, page))) continue;
     const fields = await fieldsOf(page.id);
     const settings = await notificationHooks().databases.settings(page.id);
-    // The database's due date (setting or name guess); "no due date": skipped.
-    const due = dueField(fields, settings);
+    // The database's due date (setting or name guess, a range's end, #1295);
+    // "no due date": skipped.
+    const due = dueDates(fields, settings, await viewsOf(page.id));
     if (!due) continue;
     const rule = doneRule(fields, settings);
     const r = rowsTable;
@@ -138,7 +175,7 @@ export async function dueItems(workspaceId: string, pageId: string | null, day: 
       .where(and(eq(r.page_id, page.id), ne(r.access, "private")));
     for (const row of reader ? (await notificationHooks().recordAccess.visibleRows(reader, page, stored)) : stored) {
       const cells: Cells = JSON.parse(row.cells);
-      const value = cells[due.id];
+      const value = cells[recordDueField(due, cells).id];
       if (!isNoticeText(value) || !/^\d{4}-\d{2}-\d{2}/.test(value)) continue;
       const date = value.slice(0, 10);
       if (date > day || isDone(rule, cells)) continue;

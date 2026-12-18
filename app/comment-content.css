@@ -31,7 +31,8 @@
   margin-right: 3px;
 }
 /* The panel's form spaces its own button; not the composer's tools. */
-.comments-panel .comment-composer button {
+.comments-panel .comment-composer button,
+.page-comments-inline .comment-composer button {
   margin-top: 0;
 }
 .comment-input .comment-page-mention::before {
@@ -188,4 +189,67 @@
 }
 .page-comment-actions .reactions {
   margin: 4px 0;
+}
+/* A system line of a ticket import (#1285, modules/comments/ui/page-comment.tsx,
+   COMMENT_SYSTEM in comment-parts.ts): its text muted and smaller, over the
+   .comment p/strong/small rules of app/globals.css. */
+.comment.comment-system p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.comment.comment-system strong {
+  display: inline;
+  font-weight: 400;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.comment.comment-system small {
+  display: inline;
+  margin-left: 6px;
+  color: var(--muted);
+}
+
+/* The page's comments above its text (#1282, modules/comments/ui/page-comments-inline.tsx):
+   below the properties, as wide as the text; folded, one muted line. The
+   toggle is the panels' below a page (.related-pages-toggle, 44 px to touch
+   on phones). */
+.page-comments-inline {
+  margin: 4px 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.page-comments-inline.collapsed {
+  padding-bottom: 6px;
+}
+.page-comments-inline > h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.page-comments-inline .related-pages-toggle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.page-comments-inline .related-pages-toggle:hover {
+  color: var(--text);
+}
+.page-comments-inline .related-pages-label {
+  font-weight: inherit;
+}
+.page-comments-inline .related-pages-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+.page-comments-inline textarea {
+  width: 100%;
+}
+.page-comments-inline .page-comment-form > .button {
+  margin-top: 8px;
+}
+@media print {
+  .page-comments-inline {
+    display: none;
+  }
 }

@@ -6,6 +6,7 @@
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { formatClockTime } from "@/modules/ui/clock";
 import { useState } from "react";
 import { UsersThree } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -262,8 +263,9 @@ export function RemindDialog({ message, onClose }: { message: ChatMessage; onClo
     return [
       { label: t("In 1 Stunde", "In 1 hour"), at: inHours(1) },
       { label: t("In 3 Stunden", "In 3 hours"), at: inHours(3) },
-      { label: t("Morgen um 9 Uhr", "Tomorrow at 9:00"), at: at(tomorrow) },
-      { label: t("Nächsten Montag um 9 Uhr", "Next Monday at 9:00"), at: at(monday) },
+      // In the person's clock (#1276).
+      { label: t(`Morgen um ${formatClockTime("09:00")}`, `Tomorrow at ${formatClockTime("09:00")}`), at: at(tomorrow) },
+      { label: t(`Nächsten Montag um ${formatClockTime("09:00")}`, `Next Monday at ${formatClockTime("09:00")}`), at: at(monday) },
     ];
   })();
   const [busy, setBusy] = useState(false);
@@ -410,7 +412,7 @@ function WorkspaceStatus({ workspaceId, onClose }: StatusProps) {
     { value: "30m", label: t("30 Minuten", "30 minutes") },
     { value: "1h", label: t("1 Stunde", "1 hour") },
     { value: "4h", label: t("4 Stunden", "4 hours") },
-    { value: "tomorrow", label: t("Bis morgen 8 Uhr", "Until 8:00 tomorrow") },
+    { value: "tomorrow", label: t(`Bis morgen ${formatClockTime("08:00")}`, `Until ${formatClockTime("08:00")} tomorrow`) },
   ];
   const when = (ms: number) => displayDateTime(new Date(ms));
   return (

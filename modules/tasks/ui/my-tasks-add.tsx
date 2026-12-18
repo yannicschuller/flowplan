@@ -32,7 +32,7 @@ import { quickReminder, reminderLocalDate } from "@/modules/tasks/task-reminder-
 import type { TaskTarget, TaskTargetProblem } from "@/modules/tasks/my-task-target";
 import { DRAFT_CHIP } from "./task-classes";
 import { PropertyChipIcon, REMINDER_ICON, REPEAT_ICON } from "@/modules/databases/ui/field-type-icon";
-import { searchTexts, today, type Entry, type Personal } from "./my-tasks-data";
+import { deviceZone, searchTexts, today, type Entry, type Personal } from "./my-tasks-data";
 
 type T = (de: string, en: string) => string;
 type TargetDatabase = { id: string; title: string; icon: string; space: string };
@@ -247,7 +247,7 @@ export function MyTasksAdd({
   // first day of a repeat, shown as a chip before saving: "Morgen, Fr. 11. Dez.".
   const draftDate = (() => {
     const now = today();
-    const found = draftDue(draft, { today: now, locale });
+    const found = draftDue(draft, { today: now, locale, zone: deviceZone() });
     if (!found) return "";
     const days = Math.round((Date.parse(`${found.date}T00:00:00Z`) - Date.parse(`${now}T00:00:00Z`)) / 864e5);
     const date = displayWeekdayDate(new Date(`${found.date}T00:00:00Z`), locale, "short", "UTC");
@@ -257,7 +257,7 @@ export function MyTasksAdd({
   })();
   // #973: the reminder the text asks for, shown as a chip before saving.
   const draftReminder = (() => {
-    const found = quickReminder(draft, { today: today(), locale });
+    const found = quickReminder(draft, { today: today(), locale, zone: deviceZone() });
     if (!found) return "";
     const at = reminderLocalDate(found.wall, 0);
     if (!at) return "";

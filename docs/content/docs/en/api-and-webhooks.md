@@ -73,6 +73,43 @@ Keys belong to whoever sends them: to the person for the web app, to the API tok
 
 The header is accepted by `POST /api/command`, uploads (`/api/upload`), imports, webhooks, time reports, issue sync, the browser extension's `/api/clipper/save` and the actions of the mobile apps; the [OpenAPI document](/openapi) marks these operations (`x-idempotent`). The web app, the mobile apps (widgets, Shortcuts, share sheet, notification buttons, changes queued offline) and the generated SDKs send a key with every change on their own and keep it when they retry – a double click, a tap with a weak signal or a reconnect never applies a change twice.
 
+## Importing tickets from other tools {since=0.15.1}
+
+To move tickets from another tracker, send them in batches of up to a few hundred with `rows.import` and a **Read and write** token. A text property such as "External ID" holds the other tool's key, so a re-run updates instead of duplicating:
+
+```bash
+curl -X POST https://flowplan.example.com/api/command \
+  -H "Authorization: Bearer fp_…" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: import-batch-1" \
+  -d '{"action":"rows.import","pageId":"<database ID>",
+       "match":{"fieldId":"<External ID property>"},
+       "keepTicketNumbers":true,"report":true,
+       "rows":[{"title":"Create account","<External ID property>":"1001",
+                "<Status property>":"Done","<Assignee property>":"<member ID>",
+                "<Requested by property>":"Person B","<ticket number property>":"PRJ-17"}],
+       "createdAt":["2026-12-14T13:02:43+01:00"],
+       "contents":["## Steps\n\n1. Open the app\n2. **Sign in**"],
+       "notes":[[
+         {"externalId":2000006,"authorName":"Person B","createdAt":"2026-12-14T13:02:43+01:00",
+          "text":"Also needs the **approval**."},
+         {"externalId":2000007,"authorName":"Person A","createdAt":"2026-12-14T13:30:00+01:00",
+          "text":"Asked the team lead.","internal":true},
+         {"externalId":2000008,"authorName":"Person A","createdAt":"2026-12-14T14:54:04+01:00",
+          "text":"Person A closed this request","system":true}]]}'
+# answer: "results":[{"index":0,"id":"<record ID>","status":"created","number":17,
+#                     "notes":{"created":3,"skipped":0}}]
+```
+
+- **Key (`match`):** a row whose key exactly one record has updates that record; a key several records have changes nothing and comes back as an error in `results`. `row.create` takes `match` for single records too (409 for several matches).
+- **Creation time (`createdAt`):** ISO 8601, a time without zone counts as UTC; not in the future, not before 1970. Views and **Created at** properties show it, the activity log notes it. Only tokens with write access.
+- **Ticket numbers (`keepTicketNumbers`, for one record `ticketNumber`):** PRJ-17 becomes number 17 under the database's prefix if no record has it; a taken number is an error of that row (409 for `row.create`). New records continue after the highest number.
+- **Body:** `contents` converts Markdown into the record's document. **Attachments:** upload each file with `POST /api/upload` (`pageId`: the database) and put its `url` into a Files property (`["/api/files/<id>"]`), or attach it to a comment (`purpose=comment`).
+- **Notes (`notes`, by index; one list for `row.create`):** the record's history in Markdown, added as comments in the order of their `createdAt`, at most 500 per record and 10,000 per call. `authorName` shows "Person B (imported)". A note whose `externalId` the record already has is skipped and stays as it is, so a re-run adds only new notes.
+- **Internal and system:** `internal: true` marks a note **Internal**; guests of the workspace don't see it. `system: true` shows it muted like the record's activity. Imported notes never reach the [customer portal](/en/forms#customer-portal) or the requester's e-mail.
+- **Single comments:** `comment.create` takes `createdAt`, `authorName`, `internal`, `system` and `externalId` too. Imported comments notify nobody, send no webhook and start no workflow.
+
+Mapping another tool's export: subject → the title, `status` → the Status property, `member` → a Person property (member ID), `requested_by` → a text or e-mail property, `created_at` → `createdAt`; per note `id` → `externalId`, `person.name` → `authorName`, `medium: "system"` → `system: true`, `internal` → `internal`.
+
 ## Webhooks
 
 Webhooks have their own section: **Settings → Webhooks** (group “Connections”, owners only). Owners of a workspace create webhooks there with **Create webhook**: an address, events and optionally a single database. The list shows each webhook with its format, last delivery and events. Every webhook has a page of its own (`/#settings/webhooks/<id>`) with the cards **Target** (format, address, database, credentials for Slack/Matrix), **Events** (one switch per event), **Message** (chat formats only), **Preview** and – for an existing webhook – **Delivery** with **Send test message**; **Save changes** saves it, and it is deleted in the **Danger zone** with **Delete webhook …**. The secret key appears once above the list after creating.

@@ -129,8 +129,30 @@ test("groups fold by their heading, all at once, and stay so after a reload", as
   if (phone) {
     // Finger-sized: the headings' buttons and "Alle aufklappen".
     for (const key of ["settings-personal", "admin-data"]) expect((await toggle(page, key).boundingBox())!.height, key).toBeGreaterThanOrEqual(40);
-    expect((await nav(page).locator(".sv-side-fold-all").boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    expect((await nav(page).locator(".sv-side-fold-all:visible").boundingBox())!.height).toBeGreaterThanOrEqual(40);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // The instance's start page has the list's search: the button sits on
+    // its line, right of the field, instead of on a line of its own; and
+    // with every group folded the list keeps the full width (it shrank to
+    // its headings before).
+    await open(page, "#settings/instance");
+    const top = nav(page).locator(".sv-side-top");
+    await expect(top.getByRole("searchbox", { name: "Einstellung suchen" })).toBeVisible({ timeout: 30_000 });
+    await expect(nav(page).locator(".sv-side-home")).toBeHidden();
+    const search = (await top.locator(".sv-side-search").boundingBox())!;
+    const beside = top.locator(".sv-side-fold-all");
+    const button = (await beside.boundingBox())!;
+    expect(button.x).toBeGreaterThan(search.x + search.width - 1);
+    expect(Math.abs(button.y + button.height / 2 - (search.y + search.height / 2))).toBeLessThan(2);
+    expect(button.height).toBeGreaterThanOrEqual(40);
+    if ((await beside.getAttribute("aria-label")) === "Alle aufklappen") await beside.click();
+    await expect(beside).toHaveAttribute("aria-label", "Alle zuklappen");
+    const width = (await nav(page).boundingBox())!.width;
+    await beside.click();
+    for (const key of PERSONAL) await expect(toggle(page, key), key).toHaveAttribute("aria-expanded", "false");
+    expect(Math.abs((await nav(page).boundingBox())!.width - width)).toBeLessThan(2);
+    await open(page, "#settings");
+    await expect(toggle(page, "settings-personal")).toBeVisible({ timeout: 30_000 });
   }
 
   // Screenshots for a look (A744_SHOTS=<dir>): a group folded, light and dark.

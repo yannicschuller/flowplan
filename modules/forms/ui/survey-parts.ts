@@ -54,7 +54,7 @@ export const ROW = "flex flex-wrap [align-items:end] gap-2.5 [&>label:not(.check
 // dropdowns fill the row; its title, the star of a required one; a choice
 // button with its radio at its own size (#715).
 export const FORM_QUESTION =
-  "form-question mx-0 mt-0 mb-6 min-w-0 border-none border-current p-0 [&_:is(select,.fp-select)]:w-full [&_input:not([type=checkbox],[type=radio])]:w-full";
+  "form-question mx-0 mt-0 mb-6 min-w-0 border-none border-current p-0 [&_:is(select,.fp-select,textarea)]:w-full [&_input:not([type=checkbox],[type=radio])]:w-full";
 export const FORM_QUESTION_LEGEND = "mb-2.25 text-base font-semibold";
 export const FORM_REQUIRED = "font-bold text-danger";
 export const FORM_CHOICE = "flex flex-row items-center gap-2 rounded-control border border-border px-2.5 py-2";

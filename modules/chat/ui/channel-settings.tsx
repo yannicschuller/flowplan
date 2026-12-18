@@ -13,6 +13,7 @@
 // heading; the name, topic and description save together.
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { formatClockTime } from "@/modules/ui/clock";
 import { useCallback, useId, useRef, useState, useMemo } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { Archive, ArrowsClockwise, Bell, ClockCounterClockwise, Copy, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, WebhooksLogo, X } from "@phosphor-icons/react";
@@ -816,7 +817,7 @@ function NotifySection({ ctx, channel, status, save, showTyping }: { ctx: ChatCo
                 {t("1 Stunde", "1 hour")}
               </button>
               <button type="button" className="button" onClick={() => runSettingsAction(notify({ mutedUntil: snoozeEnd("morning", new Date()) }))}>
-                {t("Bis morgen 8:00", "Until 8:00 tomorrow")}
+                {t(`Bis morgen ${formatClockTime("08:00")}`, `Until ${formatClockTime("08:00")} tomorrow`)}
               </button>
             </span>
           )}

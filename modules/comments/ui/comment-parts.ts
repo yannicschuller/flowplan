@@ -4,6 +4,10 @@
 // text (.comment p, .comment strong, .comment small …) also style the
 // comment body of modules/editor-kit, so they are not converted.
 export const COMMENT = "comment mb-5.5 flex gap-2.25";
+// A system line of a ticket import (#1285): closer, muted, like the record's
+// activity. Its text rules (.comment.comment-system p/strong/small) are in
+// app/comment-content.css, beside the .comment ones they override.
+export const COMMENT_SYSTEM = "comment comment-system mb-3 flex gap-1.5 text-secondary-text";
 // The column beside the avatar (a comment, a thread's message).
 export const COMMENT_MAIN = "min-w-0 flex-1";
 // The parts of a margin card or popover (#450): the first row of a thread's

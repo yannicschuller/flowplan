@@ -11,6 +11,7 @@ import { toDisplay, type DisplayContext } from "@/modules/workflows/placeholders
 import type { Field } from "@/modules/shared/types";
 import { localeTag, type Locale } from "@/modules/i18n/i18n";
 export { useT as useStableT } from "@/modules/i18n/ui/i18n";
+import { formatClockTime } from "@/modules/ui/clock";
 
 export type WorkflowLabels = Readonly<Partial<Record<string, [de: string, en: string]>>>;
 export type T = (de: string, en?: string) => string;
@@ -259,6 +260,7 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
     case "trigger.record.done":
     case "trigger.form.submitted":
     case "trigger.record.date":
+    case "trigger.record.sla":
     case "action.record.create":
     case "action.record.find":
       return c.database ? `„${page(c.database)}“` : t("Datenbank wählen", "Choose a database");
@@ -273,7 +275,7 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
       // The zone when it is not the viewer's: "täglich · 23:55 (UTC)" is 00:55 in Berlin.
       const zone = (isConfigText(c.timeZone) && c.timeZone) || ctx.timeZone || "UTC";
       const own = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      return `${c.freq === "weekly" ? t("wöchentlich", "weekly") : c.freq === "monthly" ? t("monatlich", "monthly") : t("täglich", "daily")} · ${String(c.time || "09:00")}${zone !== own ? ` (${zone})` : ""}`;
+      return `${c.freq === "weekly" ? t("wöchentlich", "weekly") : c.freq === "monthly" ? t("monatlich", "monthly") : t("täglich", "daily")} · ${formatClockTime(String(c.time || "09:00"), localeTag(ctx.locale))}${zone !== own ? ` (${zone})` : ""}`;
     }
     case "trigger.manual":
       return t("über „Ausführen“", "with “Run”");
@@ -317,8 +319,9 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
     case "logic.wait": {
       const units: WorkflowLabels & Record<"minutes" | "hours" | "days", [string, string]> = { minutes: ["Min.", "min"], hours: ["Std.", "h"], days: ["Tage", "days"] };
       const u = units[String(c.unit || "hours")] || units.hours;
-      if (c.mode === "until") return t(`bis ${showText(String(c.until || ""), ctx) || "…"}`, `until ${showText(String(c.until || ""), ctx) || "…"}`) + (c.time ? ` ${String(c.time)}` : "");
-      if (c.mode === "next") return c.weekdays ? t(`bis zum nächsten Werktag ${String(c.time || "09:00")}`, `until the next working day ${String(c.time || "09:00")}`) : t(`bis zum nächsten Tag ${String(c.time || "09:00")}`, `until the next day ${String(c.time || "09:00")}`);
+      const at = formatClockTime(String(c.time || "09:00"), localeTag(ctx.locale));
+      if (c.mode === "until") return t(`bis ${showText(String(c.until || ""), ctx) || "…"}`, `until ${showText(String(c.until || ""), ctx) || "…"}`) + (c.time ? ` ${formatClockTime(String(c.time), localeTag(ctx.locale))}` : "");
+      if (c.mode === "next") return c.weekdays ? t(`bis zum nächsten Werktag ${at}`, `until the next working day ${at}`) : t(`bis zum nächsten Tag ${at}`, `until the next day ${at}`);
       return `${Number(c.amount || 1)} ${t(u[0], u[1])}`;
     }
     case "logic.approval": {

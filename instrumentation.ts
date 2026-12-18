@@ -118,6 +118,9 @@ async function startNode({ drainServer }: BootstrapOptions) {
   await startPageReminderWorker(sendPush);
   const { startAutomationWorker } = await import("./modules/workflows/automations");
   startAutomationWorker(sendPush);
+  // SLA tracking (#1264): records crossing "at risk" or "missed", every minute.
+  const { startSlaWorker } = await import("./modules/sla/sla-server");
+  startSlaWorker(sendPush);
   // Workflows (#168): the queue of steps, the event dispatcher, schedules.
   const { startWorkflowWorker } = await import("./modules/workflows/queue");
   startWorkflowWorker();

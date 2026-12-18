@@ -1,4 +1,5 @@
 import { cellText } from "@/modules/database-model/database";
+import { SLA_STATES, SLA_STATE_TEXT, slaStateOf } from "@/modules/shared/sla-schema";
 import { toPlain } from "@/modules/shared/inline-markdown";
 import { tr } from "@/modules/i18n/locale-tag";
 import { orderedGroupRows } from "@/modules/database-model/row-order";
@@ -33,6 +34,7 @@ export function databaseGroups(
     const empty = value === null || value === undefined || value === "";
     const key = groupKey(value);
     if (!groups.has(key)) {
+      const sla = field?.type === "sla" ? slaStateOf(value) : undefined;
       const label = empty
         ? required
           ? t("Wert fehlt (Pflichtfeld)", "Value missing (required)")
@@ -52,6 +54,9 @@ export function databaseGroups(
                 // id "title", never grouped in practice) stay as they are.
                 field?.type === "text" && field.id !== "title"
                 ? toPlain(cellText(value))
+                : // The state of an SLA (#1264) by its name.
+                  sla
+                  ? t(...SLA_STATE_TEXT[sla])
                 : // Numbers with their own unit (#522), e.g. "12 kg".
                   field?.type === "number" && isCellNumber(value)
                   ? withUnit(cellText(value), field)
@@ -61,6 +66,8 @@ export function databaseGroups(
     if (row) groups.get(key)!.rows.push(row);
   }
   for (const option of field?.options || []) add(option);
+  // SLA (#1264): a column per state, in their order.
+  if (field?.type === "sla") for (const state of SLA_STATES) add(state);
   if (field?.type === "checkbox") {
     add(false);
     add(true);

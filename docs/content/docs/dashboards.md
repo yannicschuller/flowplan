@@ -1,5 +1,5 @@
 ---
-keywords: Dashboard, Kennzahlen, Widgets, Übersicht, KPI, Kacheln, Diagramm, Startseite
+keywords: Dashboard, Kennzahlen, Widgets, Übersicht, KPI, Kacheln, Diagramm, Startseite, KI, Mit KI erstellen
 ---
 
 # Dashboards
@@ -17,6 +17,18 @@ Eine Seite aus Kacheln: Kennzahlen, Diagramme und Ansichten deiner Datenbanken, 
 :::
 
 Ein Dashboard fasst bis zu 48 Kacheln. Ohne eigenen Titel heißt eine Kachel nach ihrer Quelle – „Projekte · Board“ bei einer Ansicht, der Name der Datenbank oder des Journals bei Diagramm und Serie, sonst nach ihrer Art.
+
+## Mit KI erstellen {since=0.15.1}
+
+**Mit KI erstellen** (im leeren Dashboard neben **Erste Kachel hinzufügen**, sonst oben neben **Bearbeiten**) schlägt aus einer Beschreibung ein ganzes Dashboard vor – zum Beispiel: *„Service Desk: offene Tickets nach Priorität, Stunden pro Bearbeiter, neue Tickets diese Woche.“*
+
+- Die KI sieht nur **Namen** der Datenbanken und Journale, die du lesen darfst und die für die KI offen sind: Ansichten, Eigenschaften mit den Optionen von Auswahlfeldern und wie viele Einträge es gibt – **keine Inhalte** von Einträgen und keine Eigenschaften, die für dich ausgeblendet sind.
+- Filter kommen aus den Ansichten: Für „offene Tickets“ wählt die KI eine passende Ansicht wie **Offen**. Gibt es keine, zählt die Kachel alle Einträge – lege die Ansicht an und wähle sie danach unter **Einstellen …**.
+- Der Vorschlag wird gegen die Kacheln geprüft: Unbekannte Kacheln und Quellen, die du oder die KI nicht lesen dürfen, bleiben weg; unbekannte Ansichten, Eigenschaften oder Diagrammarten stehen auf der Voreinstellung. Der Dialog sagt, was weggelassen wurde.
+- Du siehst den Vorschlag als kleine Übersicht der Kacheln mit Größe, Quelle und Werten. **Was soll sich ändern?** schärft nach – etwa *„Füge ein Diagramm für überfällige Tickets hinzu“* oder *„Mach die Prioritäten zum Donut“*; die KI bekommt dazu den aktuellen Vorschlag.
+- Gespeichert wird erst mit **Übernehmen**. Hat das Dashboard schon Kacheln, schärft die erste Beschreibung sie nach, und **Übernehmen** ersetzt sie. Kacheln über Quellen, die die KI nicht lesen darf, bleiben unverändert.
+- Danach ist alles wie gewohnt bearbeitbar: Größe, Reihenfolge, **Einstellen …**, **Entfernen**.
+- Nur mit Bearbeitungsrechten auf dem Dashboard und wenn die KI-Funktion **KI-Dashboards** für dich an ist ([KI einrichten](/ai)). Jede Anfrage zählt zu deinem [KI-Kontingent](/ai-quotas).
 
 ## Kacheln
 

@@ -145,12 +145,24 @@ export function SettingsNav({
           instead of squaring off its right corners (#825, as #205). */}
       <div ref={nav} className="sv-side-scroll min-h-0 overflow-y-auto px-(--sidebar-list-inset) py-2.5 main-narrow:overflow-visible main-narrow:p-0">
         {searchOn && (
-          <div
-            className="settings-search flex items-center gap-fixed-10 bg-background text-muted-foreground mx-1.5 mb-1.5 min-h-9 rounded-control px-2.5 py-0 main-narrow:mb-2 main-narrow:min-h-11 main-narrow:rounded-control [&_input]:min-h-8.5 [&_input]:px-0 [&_input]:py-1.5 [&_input]:text-base"
-            role="search"
-          >
-            <MagnifyingGlass size={16} aria-hidden />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen …", "Search …")} aria-label={t("Einstellung suchen", "Search settings")} />
+          // Phones: the search and the button that folds every group share
+          // one line (the "Übersicht" line above the groups is hidden there).
+          <div className="sv-side-top mb-1.5 flex items-center gap-2 main-narrow:mt-4 main-narrow:mb-2">
+            <div
+              className="settings-search sv-side-search flex min-w-0 flex-1 items-center gap-fixed-10 bg-background text-muted-foreground mx-1.5 mb-0 min-h-9 rounded-control px-2.5 py-0 main-narrow:min-h-11 main-narrow:rounded-control [&_input]:min-h-8.5 [&_input]:px-0 [&_input]:py-1.5 [&_input]:text-base"
+              role="search"
+            >
+              <MagnifyingGlass size={16} aria-hidden />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen …", "Search …")} aria-label={t("Einstellung suchen", "Search settings")} />
+            </div>
+            {!results && shown.length > 1 && (
+              <button
+                type="button"
+                className="sv-side-fold-all hidden size-8 flex-none rounded-control p-0 text-secondary-text hover-any:text-foreground main-narrow:inline-flex main-narrow:size-11 main-narrow:items-center main-narrow:justify-center main-narrow:rounded-[0.75rem] main-narrow:border main-narrow:border-border"
+                aria-label={foldAllLabel} title={foldAllLabel} onClick={() => change(setAllGroups(folds, shown, !allOpen))}>
+                {allOpen ? <ArrowsInLineVertical size={16} aria-hidden /> : <ArrowsOutLineVertical size={16} aria-hidden />}
+              </button>
+            )}
           </div>
         )}
         {results ? (
@@ -184,7 +196,7 @@ export function SettingsNav({
             {/* "Übersicht" and, on its right, one icon button that folds or
                 unfolds every group (#826); phones hide the link (the start
                 page is above the list) and keep the button. */}
-            <ul className={cn("sv-side-list sv-side-home mb-0.5 main-narrow:mt-2 main-narrow:-mb-1.5", LIST, shown.length > 1 || "main-narrow:hidden")}>
+            <ul className={cn("sv-side-list sv-side-home mb-0.5 main-narrow:mt-2 main-narrow:-mb-1.5", LIST, (shown.length > 1 && !searchOn) || "main-narrow:hidden")}>
               <li className="flex items-center gap-1 main-narrow:justify-end">
                 <a href={settingsHash({ area: "settings" })} className={cn(LINK, "min-w-0 flex-1 main-narrow:hidden")} aria-current={home === "settings" ? "page" : undefined}>
                   <SquaresFour size={20} aria-hidden />

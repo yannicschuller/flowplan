@@ -1,4 +1,5 @@
 import type { Bootstrap, Page } from "@/modules/shared/types";
+import { documentKey, publishDocumentLinks } from "@/modules/documents/page-layout-prefs-client";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import type { PageData } from "./page-data";
 import type { Screen } from "./screen";
@@ -113,6 +114,8 @@ export function useOfflineJournal({ boot, localeRef, bootRef, data, currentId, s
       if (!offlineDayId) return;
       if (currentId.current === offlineDayId) setHtml(value);
       keepOfflineText(offlineDayId, value);
+      // What the text links (#1283), as for a page on the server.
+      publishDocumentLinks(documentKey(offlineDayId), value);
     },
     [offlineDayId, keepOfflineText, setHtml, currentId],
   );

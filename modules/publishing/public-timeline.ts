@@ -25,10 +25,12 @@ import { timelineSettings } from "@/modules/database-model/timeline-plan";
 import { barColor, timelineColorField, timelineGroupField, timelineGroups } from "@/modules/databases/timeline-groups";
 import { z } from "zod";
 import type { Field, Row, View } from "@/modules/shared/types";
+import type { ClockHours } from "@/modules/shared/clock-pref";
 
 const parentId = z.string();
 
-export function publicTimelineData(pageId: string, records: Row[], fields: Field[], view: View, t?: (de: string, en: string) => string) {
+// `hours`: the reader's clock for dates without their own format (#1276).
+export function publicTimelineData(pageId: string, records: Row[], fields: Field[], view: View, t?: (de: string, en: string) => string, hours?: ClockHours) {
   const config = view.timeline || defaultTimeline;
   const { start, end } = scheduleFields(fields, view);
   const hidden = publicHiddenFieldIds(fields);
@@ -59,7 +61,7 @@ export function publicTimelineData(pageId: string, records: Row[], fields: Field
         milestone: !!milestone && row.cells[milestone.id] === true,
         detail: labels
           // Formatted like the published cards (dates, numbers in UTC).
-          .map((f) => cellLabel(f, row.cells[f.id], { fields, zone: "UTC", t }))
+          .map((f) => cellLabel(f, row.cells[f.id], { fields, zone: "UTC", t, hours }))
           .filter(Boolean)
           .join(" · "),
         ...(!!parent && { parent }),

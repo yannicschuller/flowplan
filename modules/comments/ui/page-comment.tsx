@@ -13,9 +13,16 @@
 // modules/capture/requester-mail.ts) carry a mark ("Per E-Mail an Anfragende" /
 // "Extern · per E-Mail"); an answer whose quoted history was stripped
 // offers the whole mail, as plain text, below it.
+// Notes of a ticket import (#1285, modules/databases/record-import.ts): an internal one
+// carries "Intern"; a system line of the other tool ("Person A closed this
+// request") reads like the record's activity – muted, an icon instead of
+// the avatar, its time always shown, no reactions.
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useState, type ReactNode } from "react";
-import { ArrowBendUpLeft, EnvelopeSimple, LockSimple, PencilSimple, Prohibit, Trash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, EnvelopeSimple, GearSix, LockSimple, PencilSimple, Prohibit, Trash } from "@phosphor-icons/react";
+import { sqlTimestampToIso } from "@/modules/shared/date-values";
+import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { formatDateTime } from "@/modules/ui/clock";
 import type { Comment } from "@/modules/shared/types";
 import { CommentBody } from "@/modules/editor-kit/ui/comment-body";
 import { Reactions } from "@/modules/ui/ui/reactions";
@@ -23,10 +30,12 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar, Modal } from "@/modules/ui/ui/ui";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { cn } from "@/modules/ui/cn";
-import { COMMENT, COMMENT_MAIN } from "./comment-parts";
+import { COMMENT, COMMENT_MAIN, COMMENT_SYSTEM } from "./comment-parts";
 
 // The mark of a reply sent to the requester and of their answer by e-mail (#1093).
 const COMMENT_KIND = "mx-0 mt-0.5 mb-1 inline-flex items-center gap-1 text-xs";
+// In a system line of an import (#1285) the mark follows the name on its line.
+const COMMENT_KIND_SYSTEM = "mr-0 ml-1.5 mt-0.5 mb-1 inline-flex items-center gap-1 text-xs";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { JsonValue } from "@/modules/shared/json-value";
 
@@ -65,18 +74,36 @@ export function PageComment({
   );
   const [removing, setRemoving] = useState(false);
   const external = comment.kind === "external_answer";
+  const system = !!comment.system;
+  const kindClass = system ? COMMENT_KIND_SYSTEM : COMMENT_KIND;
   const mark =
     comment.kind === "external_reply" ? (
-      <span className={`${COMMENT_KIND} text-primary`}>
+      <span className={`${kindClass} text-primary`}>
         <EnvelopeSimple aria-hidden /> {t("Per E-Mail an Anfragende", "Sent to requester by e-mail")}
       </span>
     ) : external ? (
-      <span className={`${COMMENT_KIND} text-secondary-text`}>
+      <span className={`${kindClass} text-secondary-text`}>
         <ArrowBendUpLeft aria-hidden /> {t("Extern · per E-Mail", "External · by e-mail")}
       </span>
     ) : null;
   // A cleared sender (retention) or none: "Anfragende Person".
-  const name = external && !comment.author_id && !comment.name ? t("Anfragende Person", "Requester") : comment.name;
+  // Imported through the API (#1263): the original author, marked, never
+  // taken for a member; who imported it shows on hover.
+  const imported = comment.importedAuthor;
+  const name = imported
+    ? t(`${imported} (importiert)`, `${imported} (imported)`)
+    : external && !comment.author_id && !comment.name
+      ? t("Anfragende Person", "Requester")
+      : comment.name;
+  const importedBy = imported ? t(`Importiert von ${comment.name}`, `Imported by ${comment.name}`) : undefined;
+  const internal = comment.internal ? (
+    <span className={`${kindClass} text-warn`}>
+      <LockSimple aria-hidden /> {t("Intern", "Internal")}
+    </span>
+  ) : null;
+  // A system line shows its time also where the list shows none.
+  const at = Date.parse(sqlTimestampToIso(comment.created_at || ""));
+  const when = time || (system && Number.isFinite(at) ? formatDateTime(at, LOCALE_TAG) : undefined);
   if (removed)
     return (
       <div className={cn(COMMENT, "comment-removed", comment.resolved && "opacity-55")}>
@@ -85,37 +112,60 @@ export function PageComment({
           <strong>{name}</strong>
           {time && <small>{time}</small>}
           {mark}
+          {internal}
           <p className="mx-0 mt-0.5 mb-1 text-muted-foreground italic">{t(`Kommentar entfernt von ${removed.by}`, `Comment removed by ${removed.by}`)}</p>
           {children}
         </div>
       </div>
     );
   return (
-    <div className={cn(COMMENT, comment.resolved && "opacity-55", comment.kind && "border-l-3 border-l-blue-light pl-2", external && "[&>div>strong]:wrap-anywhere")}>
-      <Avatar name={name} small />
+    <div
+      className={cn(
+        system ? COMMENT_SYSTEM : COMMENT,
+        comment.resolved && "opacity-55",
+        comment.kind && "border-l-3 border-l-blue-light pl-2",
+        comment.internal && "border-l-3 border-l-border pl-2",
+        external && "[&>div>strong]:wrap-anywhere",
+      )}
+    >
+      {system ? (
+        <span className="inline-flex flex-none justify-center w-5 pt-0.75 text-muted-foreground">
+          <GearSix size={14} aria-hidden />
+        </span>
+      ) : (
+        <Avatar name={imported || name} small />
+      )}
       <div className={COMMENT_MAIN}>
-        <strong>{name}</strong>
-        {(time || edited) && (
+        {system ? (
+          editing ? (
+            <PageCommentEdit pageId={pageId} comment={comment} act={act} onDone={() => setEditing(false)} />
+          ) : (
+            <CommentBody content={comment.content} body={comment.body} />
+          )
+        ) : null}
+        <strong title={importedBy}>{system ? t(`System · ${name}`, `System · ${name}`) : name}</strong>
+        {(when || edited) && (
           <small>
-            {time}
-            {edited ? (time ? t(" · bearbeitet", " · edited") : t("bearbeitet", "edited")) : ""}
+            {when}
+            {edited ? (when ? t(" · bearbeitet", " · edited") : t("bearbeitet", "edited")) : ""}
           </small>
         )}
-        {editing ? (
+        {system ? null : editing ? (
           <PageCommentEdit pageId={pageId} comment={comment} act={act} onDone={() => setEditing(false)} />
         ) : (
           <CommentBody content={comment.content} body={comment.body} />
         )}
         {mark}
+        {internal}
         {comment.external?.original && (
           <details className="comment-mail-original mx-0 mt-0.5 mb-1.5 text-sm">
             <summary className="cursor-pointer text-secondary-text">{t("Ganze E-Mail anzeigen", "Show full e-mail")}</summary>
             <pre className="mx-0 mt-1.5 mb-0 max-h-80 overflow-auto rounded-[0.375rem] border border-border bg-background p-2 font-inherit whitespace-pre-wrap text-foreground wrap-anywhere">{comment.external.original}</pre>
           </details>
         )}
-        {!editing && (comment.author_id || external || mine || comment.removable) && (
+        {!editing && ((!system && (comment.author_id || external)) || mine || comment.removable) && (
           <div className="page-comment-actions flex flex-wrap items-center gap-x-1 gap-y-0.5">
-            {(comment.author_id || external) && (
+            {(comment.author_id || external) && !system && (
               <Reactions
                 reactions={comment.reactions || []}
                 onToggle={(emoji, active) =>

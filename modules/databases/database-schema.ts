@@ -54,6 +54,7 @@ export const field = z.object({
     "time",
     "sprint",
     "aliases",
+    "sla",
   ]),
   // Up to 100 own options; a property with the workspace's tags as its
   // options (`tagOptions`) mirrors all tags (modules/databases/tag-fields.ts).
@@ -213,6 +214,9 @@ export const view = z
     // (text wraps, chips wrap), each row as tall as its tallest cell; unset
     // is one line with an ellipsis.
     wrapCells: z.boolean().optional(),
+    // Table: "Zeilen abwechselnd hinterlegen" – every other row lightly
+    // shaded (zebra rows); unset is off.
+    zebra: z.boolean().optional(),
     // Table: "Spalte fixieren" (#1172) – the columns kept at the left while
     // the table scrolls sideways, shown first and still editable
     // (modules/databases/frozen-columns.ts); unset freezes the first visible column, an

@@ -15,6 +15,7 @@ import { PageMissing } from "@/modules/documents/ui/page-missing";
 import { anyOf, byText, bySelector, jumpTo } from "@/modules/app-shell/jump";
 import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
 import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
+import { PageCommentsInline } from "@/modules/comments/ui/page-comments-inline";
 import { ViewBoundary } from "@/modules/ui/ui/view-fallback";
 import { PageSkeleton } from "@/modules/ui/ui/ui";
 import { JournalView, localDay } from "@/modules/journal/ui/journal-view";
@@ -37,7 +38,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
   "use no memo";
   const { addPageFlow, atRender, core, dialogs, env, journalDay, journalOpeners, navigation, pageOpening, pageView, prefs, preload, treeDrag, treeUi, view } = shell;
   const { addPage, dropFilesOnDatabase } = addPageFlow;
-  const { act, boot, busy, currentId: currentIdRef, data, localOpen, missingPage, mutate, notify, notifyError, offlineQueue, online, pageId, readHtml, refresh, refreshInBackground, revalidating, screen, setData, setHtml, setPageId, setPageRows, setSince, since } = core;
+  const { act, boot, busy, currentId: currentIdRef, data, localOpen, missingPage, mutate, notify, notifyError, offlineQueue, online, pageId, pageHtml, readHtml, refresh, refreshInBackground, revalidating, screen, setData, setPageId, setPageRows, setSince, since } = core;
   const { aiSummary, comments, epoch, setAiSummary, setComments, setCoverPicker, setIconPicker, setInboxSort, setSourcePage } = dialogs;
   const { clock, locale, phone, setStatus, t } = env;
   const { ensureDraftDay, flushOfflineDay, rollJournal, setOfflineDayHtml } = journalDay;
@@ -46,7 +47,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
   const { openPage } = pageOpening;
   const { openedLocally } = atRender;
   const { kindOff, reading } = pageView;
-  const { allPagesWide, commentsShown, titleRoute, uiAi } = prefs;
+  const { allPagesWide, commentsAbove, commentsNoted, commentsReveal, commentsShown, titleRoute, uiAi } = prefs;
   const { openingKind, openingPage } = preload;
   const { dropOnDatabase } = treeDrag;
   const { revealJournalDays, setRevealJournalDays } = treeUi;
@@ -128,7 +129,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
       ) : (
         screen === "page" &&
         data && (
-          <div className={`page-layout ${comments && commentsShown && !recordFull ? "with-comments" : ""}${boardFull ? " board-full" : ""}`}>
+          <div className={`page-layout ${comments && commentsShown && !recordFull && !commentsAbove ? "with-comments" : ""}${boardFull ? " board-full" : ""}`}>
             <article
               data-revalidating={revalidating ? "true" : undefined}
               className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""} ${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}
@@ -238,6 +239,21 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                 <>
                   {/* Review, tags and properties (#70). */}
                   {!compactHead && <PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
+                  {/* "Seitenkommentare: über dem Text" (#1282). */}
+                  {commentsAbove && commentsShown && !data.encrypted && (
+                    <PageCommentsInline
+                      key={data.page.id}
+                      pageId={data.page.id}
+                      comments={data.comments}
+                      textComments={data.page.kind === "document"}
+                      canResolve={data.role !== "viewer"}
+                      userId={boot.user.id}
+                      act={act}
+                      time={(value) => relativeTime(value, clock, locale)}
+                      reveal={commentsReveal}
+                      revealed={commentsNoted === data.page.id}
+                    />
+                  )}
                 </>
               )}
               </>)}
@@ -454,7 +470,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                   editable={editable}
                   onStatus={setStatus}
                   onError={notifyError}
-                  onHtml={data.draft?.local ? setOfflineDayHtml : setHtml}
+                  onHtml={data.draft?.local ? setOfflineDayHtml : pageHtml}
                   transcription={!!boot.instance?.transcription}
                   source={sourceOpen}
                   sourceNotice={
@@ -502,7 +518,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
             {aiSummary?.pageId === data.page.id && !comments && (
               <AiSummaryPanel target={aiSummary} onClose={() => setAiSummary(null)} />
             )}
-            {comments && commentsShown && !recordFull && (
+            {comments && commentsShown && !recordFull && !commentsAbove && (
               <aside className="comments-panel">
                 <header>
                   <h3>{t("Kommentare", "Comments")}</h3>

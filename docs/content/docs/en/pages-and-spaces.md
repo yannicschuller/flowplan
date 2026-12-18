@@ -18,6 +18,8 @@ Everything in Flowplan is a page in a tree. Spaces structure the tree, workspace
 
 Which level for what: [Workspace, space or sub-page?](/workspaces-and-permissions#workspace-space-or-sub-page)
 
+Sub-pages listed below a page or record: **Settings → Appearance & language → Sub-page list** {since=0.15.1} – **Only unlinked** (the default) skips those the text links, mentions or embeds; **Always show**; **Hide**.
+
 ## Page types
 
 - **Document**: text made of blocks – headings, lists, tasks, tables, code, formulas, diagrams, embeds. See [Documents and the editor](/documents).

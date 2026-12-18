@@ -1,7 +1,17 @@
 import { z } from "zod";
 
-// Existing clients still read and write these settings. They do not
-// change the fixed 24-hour display used by this UI.
+// "Uhrzeit" (#986, #1276): the setting ("auto", "24", "12"), the clock a
+// device reports (users.device_hours24, PUT /api/me/device-clock) and the
+// regional format of a request are still stored, read and answered (the
+// bootstrap, GET /api/me/clock, modules/notifications/user-clock.ts), so
+// existing clients and the apps keep working. They do not change the fixed
+// 24-hour display of this fork: clockHours is always 24, withClock always
+// h23, in the UI and in the texts the server writes. Only a database date
+// property that sets its own time format "12" shows 12 hours
+// (modules/shared/date-values.ts formatDateValue).
+//
+// Pure: the setting and the Intl options; the browser's state is in
+// modules/ui/clock.ts.
 export const CLOCK_PREFS = ["auto", "24", "12"] as const;
 export type ClockPref = (typeof CLOCK_PREFS)[number];
 export const DEFAULT_CLOCK: ClockPref = "auto";

@@ -12,6 +12,7 @@ import {
   localToInstant,
   hasOffset,
 } from "@/modules/shared/date-values";
+import type { ClockHours } from "@/modules/shared/clock-pref";
 import { scheduleFields, schedulePatch } from "./database-timeline";
 import type { Field, Row, View } from "@/modules/shared/types";
 
@@ -271,9 +272,14 @@ export function daySegments(
 }
 
 // The instant in the calendar's zone, on the same 24-hour clock as date cells.
+// Upstream follows the start property's time format or the reader's clock
+// (#714, #1276); this UI always shows 24 hours, so `_timeFormat` and
+// `_hours` are not read.
 export function calendarClock(
   at: string | Temporal.Instant,
   zone: string,
+  _timeFormat?: Field["timeFormat"],
+  _hours?: ClockHours,
 ) {
   const time = (isCellText(at) ? Temporal.Instant.from(at) : at).toZonedDateTimeISO(zone).toPlainTime();
   const minutes = String(time.minute).padStart(2, "0");

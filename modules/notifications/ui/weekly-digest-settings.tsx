@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { aiUsable } from "@/modules/shared/ai-usable";
+import { formatClockTime } from "@/modules/ui/clock";
 import type { AiStatus } from "@/modules/shared/features";
 import type { WeeklyDigestPrefs } from "@/modules/notifications/weekly-digest";
 import { SettingGroup, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
@@ -47,8 +48,8 @@ export function WeeklyDigestSettings({
       id="weekly-digest"
       title={t("Wöchentliche Zusammenfassung", "Weekly digest")}
       description={t(
-        "Jeden Montag um 7 Uhr (deine Zeitzone) eine E-Mail: was sich in Seiten geändert hat, denen du folgst, und deine offenen und überfälligen Aufgaben.",
-        "Every Monday at 7 am (your time zone) an e-mail: what changed in pages you follow, and your open and overdue tasks.",
+        `Jeden Montag um ${formatClockTime("07:00")} (deine Zeitzone) eine E-Mail: was sich in Seiten geändert hat, denen du folgst, und deine offenen und überfälligen Aufgaben.`,
+        `Every Monday at ${formatClockTime("07:00")} (your time zone) an e-mail: what changed in pages you follow, and your open and overdue tasks.`,
       )}
       actions={
         <>

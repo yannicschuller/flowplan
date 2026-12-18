@@ -5,6 +5,7 @@
 // zone. Below, the person's own reminders of it, to delete. Loaded when
 // opened (modules/notifications/ui/page-reminder-open.ts).
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
+import { formatClockTime } from "@/modules/ui/clock";
 import { useRef, useState } from "react";
 import { BellRinging, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -91,8 +92,8 @@ function ReminderForm({ target, onClose }: ReminderProps) {
   }, [target.pageId, target.rowId]);
   const quick = [
     ["hour", t("In 1 Stunde", "In 1 hour")],
-    ["tomorrow", t("Morgen, 9:00", "Tomorrow, 9:00")],
-    ["monday", t("Nächsten Montag, 9:00", "Next Monday, 9:00")],
+    ["tomorrow", t(`Morgen, ${formatClockTime("09:00")}`, `Tomorrow, ${formatClockTime("09:00")}`)],
+    ["monday", t(`Nächsten Montag, ${formatClockTime("09:00")}`, `Next Monday, ${formatClockTime("09:00")}`)],
   ] as const;
   const at = choice === "custom" ? (custom ? new Date(custom) : null) : reminderChoice(choice);
   const save = async () => {

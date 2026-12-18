@@ -19,11 +19,12 @@
 // --check reports when it is out of date.
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { scanSources } from "./i18n-extract.mjs";
 import { catalogParts, committedParts, PARTS_FILE, partsJson } from "./i18n-parts.mjs";
 import { z } from "zod";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const localesDir = join(root, "locales");
 // The texts and where they occur (scripts/i18n-extract.mjs).
 const scan = scanSources(root);

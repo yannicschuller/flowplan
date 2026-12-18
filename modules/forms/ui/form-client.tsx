@@ -16,6 +16,8 @@ import type { Field, Row } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
 import { formApiPath, ticketPath } from "@/modules/forms/form-paths";
 import { FORM_CARD, FORM_HEADING, FORM_HEADING_TEXT, FORM_TITLE, WELCOME } from "./survey-parts";
+import { takePictures } from "./form-rich-images";
+import { plainRichAnswers } from "@/modules/database-model/form-rich-text";
 export default function FormClient({
   token,
   title,
@@ -62,11 +64,13 @@ export default function FormClient({
   // Retain one attempt in memory until confirmed. Compare the original
   // File objects, not just names or sizes. A refreshed proof is not an edit.
   const pending = useRef<{ key: string; values: string; files: File[] } | null>(null);
-  const send = async (answers: Row["cells"]) => {
+  const send = async (given: Row["cells"]) => {
     const proof = guarded ? await spam.proof() : null;
     const extra = guarded ? { proof: proof ?? undefined, honeypot: honeypot.current?.value || "" } : {};
+    // Pictures in formatted answers (#1269) go as `image:<question>` parts.
+    const { answers, files: pictures } = takePictures(given);
     const files = Object.entries(answers).flatMap(([key, value]) => Array.isArray(value) && holdsFiles(value) ? [[key, value] as const] : []);
-    const attachments = files.flatMap(([, list]) => list);
+    const attachments = [...files.flatMap(([, list]) => list), ...pictures.flatMap(([, list]) => list)];
     const values = JSON.stringify([token, answers]);
     const prior = pending.current;
     if (!prior || prior.values !== values || attachments.some((file, i) => file !== prior.files[i])) {
@@ -76,10 +80,11 @@ export default function FormClient({
     type Reply = { ok: boolean; ticket?: string; mailed?: boolean; error?: string };
     const attempt = async () => {
       let result: Reply | null;
-      if (files.length) {
+      if (files.length || pictures.length) {
         const body = new FormData();
         body.set("payload", JSON.stringify({ cells: Object.fromEntries(Object.entries(answers).filter(([, v]) => !holdsFiles(v))), ...extra }));
         for (const [key, list] of files) for (const file of list) body.append(`file:${key}`, file);
+        for (const [key, list] of pictures) for (const file of list) body.append(`image:${key}`, file);
         const response = await fetch(formApiPath(token), { method: "POST", headers, body });
         try {
           result = await response.json();
@@ -109,7 +114,8 @@ export default function FormClient({
   };
   const submit = async (answers: Row["cells"]) => {
     await send(answers);
-    setDone(answers);
+    // The thank-you page's placeholders read formatted answers as text.
+    setDone(plainRichAnswers(fields, config, answers));
   };
   const ticketLink = ticket === "unavailable" ? (
     <p className="text-center text-foreground">

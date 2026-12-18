@@ -164,6 +164,13 @@ const NODE_TEXT = {
     name: ["Datum erreicht", "Date reached"],
     description: ["Ein Datum eines Eintrags ist erreicht oder überfällig.", "A date of a record is reached or overdue."],
   },
+  "trigger.record.sla": {
+    name: ["SLA gefährdet oder verpasst", "SLA at risk or missed"],
+    description: [
+      "Die Frist für die erste Antwort oder die Lösung eines Eintrags läuft bald ab oder ist abgelaufen (SLA der Datenbank).",
+      "The deadline for a record's first response or resolution is about to pass or has passed (the database's SLA).",
+    ],
+  },
   "trigger.form.submitted": {
     name: ["Formularantwort", "Form answer"],
     description: ["Jemand schickt das Formular einer Datenbank ab.", "Someone submits a database's form."],
@@ -357,6 +364,8 @@ const OUT = {
   before: ["Vorher", "Before"],
   changed: ["Geänderte Felder", "Changed fields"],
   date: ["Datum", "Date"],
+  level: ["Stufe", "Level"],
+  slaTarget: ["Frist", "Target"],
   answers: ["Antworten", "Answers"],
   respondent: ["Absender", "Respondent"],
   slot: ["Termin", "Slot"],
@@ -518,6 +527,18 @@ export const NODE_TYPES: NodeSpec[] = [
     }),
     ports: out,
     outputs: [recordOut(), { key: "date", label: OUT.date, type: "date" }],
+  }),
+  // SLA tracking (#1264, modules/sla/sla-server.ts): once per record, target and
+  // level, found by the SLA round every minute.
+  spec({
+    type: "trigger.record.sla",
+    category: "trigger",
+    icon: "Timer",
+    inline: false,
+    event: "record.sla",
+    config: z.object({ database: id, level: z.enum(["risk", "missed"]).default("missed"), target: z.enum(["any", "response", "resolution"]).default("any") }),
+    ports: out,
+    outputs: [recordOut(), { key: "level", label: OUT.level, type: "text" }, { key: "target", label: OUT.slaTarget, type: "text" }],
   }),
   spec({
     type: "trigger.form.submitted",
@@ -1249,7 +1270,7 @@ export function runsInline(node: Pick<WorkflowNode, "type" | "config">) {
 }
 export const TRIGGER_EVENTS = NODE_TYPES.filter((n) => n.event).map((n) => n.event!);
 // Triggers on one database: their scope is the database.
-export const RECORD_TRIGGERS = new Set(["trigger.record.created", "trigger.record.changed", "trigger.record.done", "trigger.form.submitted", "trigger.record.date"]);
+export const RECORD_TRIGGERS = new Set(["trigger.record.created", "trigger.record.changed", "trigger.record.done", "trigger.form.submitted", "trigger.record.date", "trigger.record.sla"]);
 // The scope a trigger is looked up by (workflow_triggers.scope_id): the
 // database of record triggers, the address of the e-mail trigger, the
 // journal of the journal trigger ('' = all), else '' (the whole workspace).

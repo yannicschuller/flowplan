@@ -8,7 +8,7 @@ import { coloredChoices } from "./option-chips";
 import { LinkFileIcon } from "@/modules/databases/ui/link-cell";
 import { linkIconHref, showsLinkIcon } from "@/modules/database-model/cell-links";
 import { choiceChipClass, columnTint } from "@/modules/database-model/option-colors";
-import { serverT } from "@/modules/auth/i18n-server";
+import { requestClockHours, requestLocale, serverT } from "@/modules/auth/i18n-server";
 import { imageFileId } from "@/modules/ui/page-appearance";
 import { isPlainView, splitViewSource } from "@/modules/shared/image-view";
 import { CoverView } from "@/modules/document-model/ui/cover-frame";
@@ -46,6 +46,7 @@ import {
   groupingField,
 } from "@/modules/database-model/database-groups";
 import { displayText } from "@/modules/database-model/field-format";
+import type { ClockHours } from "@/modules/shared/clock-pref";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { InlineText } from "@/modules/ui/ui/inline-text";
 import { PublicationCopy } from "./publication-copy";
@@ -91,7 +92,8 @@ const textCell = z.string();
 function isTextCell(value: Row["cells"][string]): value is string {
   return textCell.safeParse(value).success;
 }
-function publicValue(f: Field, value: Row["cells"][string], fields: Field[], options: { links: boolean; block?: boolean }) {
+// `hours`: the reader's clock (#1276) for dates without their own format.
+function publicValue(f: Field, value: Row["cells"][string], fields: Field[], options: { links: boolean; block?: boolean; hours?: ClockHours }) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
   // "Als Symbol" (#1079): a web address as an icon (a formula's other
@@ -101,7 +103,7 @@ function publicValue(f: Field, value: Row["cells"][string], fields: Field[], opt
     if (href) return <LinkFileIcon href={href} text={isTextCell(value) ? value : href} link={options.links} />;
     if (f.type === "formula") return "";
   }
-  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC");
+  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC", options.hours);
   if (!isTextCell(value) || !value.trim()) return "";
   return <InlineText value={value} links={options.links} oneLine={!options.block} />;
 }
@@ -286,6 +288,8 @@ async function renderPublishedPage({
     root.public_token === token
       ? await publicationNotice(root.id)
       : undefined;
+  // Times of date properties without their own format (#1276).
+  const hours = await requestClockHours(await requestLocale());
   const date = (value: string | null | undefined) =>
     value
       ? displayDate(new Date(value.replace(" ", "T") + "Z"), "UTC")
@@ -313,7 +317,7 @@ async function renderPublishedPage({
   const shownPlugins = await publicPluginIds(root.workspace_id);
   // The page's or a record's content, the same way everywhere it is shown (#899).
   const documentHtml = (value: string, row?: string) =>
-    publicDocumentHtml(value, { token, pages, page, row, plugins: shownPlugins, customHost: !!customHost });
+    publicDocumentHtml(value, { token, pages, page, row, plugins: shownPlugins, customHost: !!customHost, hours });
   const children = pages.filter((p) => p.parent_id === page.id);
   // Edit links of whiteboards and notebooks: the app's editor through the
   // link (#280, modules/publishing/ui/shared-canvas.tsx), the picture until it starts.
@@ -514,7 +518,7 @@ async function renderPublishedPage({
                     .slice(0, 4)
                     .map((f) => (
                       <span key={f.id}>
-                        {f.name}: {publicValue(f, r.cells[f.id], d.fields, { links: true })}
+                        {f.name}: {publicValue(f, r.cells[f.id], d.fields, { links: true, hours })}
                       </span>
                     ))}
                 </p>
@@ -536,7 +540,7 @@ async function renderPublishedPage({
         </div>
       ) : d && !record && activeView?.type === "checklist" ? (
         await PublicChecklist({ records, fields: d.fields, view: activeView, settings: d.settings,
-          value: (f, r) => publicValue(f, r.cells[f.id], d.fields, { links: false }),
+          value: (f, r) => publicValue(f, r.cells[f.id], d.fields, { links: false, hours }),
           recordLink: (r) => rowHref(r.id) })
       ) : d && !record && activeView?.type === "chart" ? (
         await PublicChart({ records, fields: d.fields, view: activeView })
@@ -566,7 +570,7 @@ async function renderPublishedPage({
                   {cardRows(cardFields(visible || [], r.cells, [d.fields[0]?.id])).map((row) => (
                     <span key={row.kind} className={`card-row card-row-${row.kind}`}>
                       {row.fields.map((f) => (
-                        <span key={f.id}>{publicValue(f, r.cells[f.id], d.fields, { links: false })}</span>
+                        <span key={f.id}>{publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}</span>
                       ))}
                     </span>
                   ))}
@@ -590,7 +594,7 @@ async function renderPublishedPage({
                   .slice(0, 3)
                   .map((f) => (
                     <span key={f.id}>
-                      {publicValue(f, r.cells[f.id], d.fields, { links: false })}
+                      {publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}
                     </span>
                   ))}
               </span>
@@ -618,7 +622,7 @@ async function renderPublishedPage({
                           {cellText(r.cells[f.id]) || t("Ohne Titel", "Untitled")}
                         </a>
                       ) : (
-                        publicValue(f, r.cells[f.id], d.fields, { links: true, block: !!activeView?.wrapCells })
+                        publicValue(f, r.cells[f.id], d.fields, { links: true, block: !!activeView?.wrapCells, hours })
                       );
                     return (
                       <td key={f.id}>
@@ -644,7 +648,7 @@ async function renderPublishedPage({
                       ) : f.type === "files" ? (
                         await PublicFiles({ value: record.cells[f.id], token, pageId: page.id })
                       ) : (
-                        publicValue(f, record.cells[f.id], d.fields, { links: true, block: true }) || "—"
+                        publicValue(f, record.cells[f.id], d.fields, { links: true, block: true, hours }) || "—"
                       )}
                     </dd>
                   </div>
@@ -705,6 +709,7 @@ async function PublicBoard({
   link: (row: Row) => string;
 }) {
   const t = await serverT();
+  const hours = await requestClockHours(await requestLocale());
   const field = groupingField(fields, view);
   // Groups by people or relations would reveal hidden data.
   const groups =
@@ -738,7 +743,7 @@ async function PublicBoard({
                 {cardRows(cardFields(visible, r.cells, [fields[0]?.id, field?.id])).map((row) => (
                   <span key={row.kind} className={`card-row card-row-${row.kind}`}>
                     {row.fields.map((f) => (
-                      <span key={f.id}>{publicValue(f, r.cells[f.id], fields, { links: false })}</span>
+                      <span key={f.id}>{publicValue(f, r.cells[f.id], fields, { links: false, hours })}</span>
                     ))}
                   </span>
                 ))}

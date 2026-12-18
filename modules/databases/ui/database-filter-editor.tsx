@@ -1,5 +1,6 @@
 "use client";
 import { databaseError } from "./database-action";
+import { SLA_STATES, SLA_STATE_TEXT } from "@/modules/shared/sla-schema";
 import { useThisRecord } from "./this-record-context";
 import { offersThisRecord, resolveThisRecord, THIS_RECORD, usesToken } from "@/modules/database-model/this-record";
 import { ME_FILTER } from "@/modules/database-model/me-filter";
@@ -145,7 +146,9 @@ export function FilterConditionFields({
                 { value: "true", name: t("Abgehakt", "Checked") },
                 { value: "false", name: t("Nicht abgehakt", "Not checked") },
               ]
-            : null;
+            : field?.type === "sla"
+              ? SLA_STATES.map((value) => ({ value, name: t(...SLA_STATE_TEXT[value]) }))
+              : null;
   // Captions only in the full editor; the popover shows bare controls.
   const caption = (text: string, children: ReactNode) =>
     compact ? (

@@ -1,1 +1,1 @@
-export type ToolPanel = "automations" | "workflow" | "time" | "git";
+export type ToolPanel = "automations" | "workflow" | "sla" | "time" | "git";

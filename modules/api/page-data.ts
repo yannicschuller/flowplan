@@ -36,7 +36,7 @@ import { snapshotsTable } from "@/modules/platform/db-schema/snapshots";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { upgradePageChips } from "@/modules/document-model/page-chip-upgrade";
 import { htmlState } from "@/modules/document-model/document-server";
-import { requirePage, pageRole } from "@/modules/workspaces/permissions";
+import { isGuest, requirePage, pageRole } from "@/modules/workspaces/permissions";
 import type { Identity, Page } from "@/modules/shared/types";
 import { richCommentSchema } from "@/modules/document-model/comment-content";
 import { commentPresenter } from "@/modules/document-model/comment-extras";
@@ -140,23 +140,33 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
   // removed it and when.
   const locking = p.kind === "database" && commentsLockedBy(await databaseSettings(pid));
   let remover: boolean | undefined;
+  const guestReader = await isGuest(user, p.workspace_id);
   // Replies to requesters and their answers (#1093, modules/capture/requester-mail.ts):
   // `kind`, an answer's sender (`external.from`, null once cleared) and,
   // when quoted history was stripped, the whole mail (`external.original`).
   // Both are always locked. Answers have no author: the name is the sender.
   // UNION ALL of two tables with literal columns: raw.
-  const comments = await mapAsync((await all<{ id: string; row_id: string | null; author_id: string | null; body: string; rich_body: string | null; removed_by: string | null; removed_at: string | null; locked_at: string | null; kind: string | null; external_from: string | null; mail_original: string | null }>(
-    `SELECT c.id,c.page_id,c.row_id,c.author_id,c.body,c.rich_body,c.resolved,c.created_at,COALESCE(u.name,c.external_from,'') name,c.version,c.edited_at,c.removed_by,c.removed_at,c.locked_at,c.kind,c.external_from,c.mail_original FROM comments c LEFT JOIN users u ON u.id=c.author_id WHERE page_id=? AND (u.id IS NOT NULL OR c.kind='external_answer')
-     UNION ALL SELECT id,page_id,row_id,NULL author_id,body,NULL rich_body,resolved,created_at,name || ' (Gast)' name,1 version,NULL edited_at,NULL removed_by,NULL removed_at,NULL locked_at,NULL kind,NULL external_from,NULL mail_original FROM shared_comments WHERE page_id=? ORDER BY created_at`,
+  const comments = await mapAsync((await all<{ id: string; row_id: string | null; author_id: string | null; body: string; rich_body: string | null; removed_by: string | null; removed_at: string | null; locked_at: string | null; kind: string | null; external_from: string | null; mail_original: string | null; import_author: string | null; internal: number | null; system: number | null }>(
+    `SELECT c.id,c.page_id,c.row_id,c.author_id,c.body,c.rich_body,c.resolved,c.created_at,COALESCE(u.name,c.external_from,'') name,c.version,c.edited_at,c.removed_by,c.removed_at,c.locked_at,c.kind,c.external_from,c.mail_original,c.import_author,c.internal,c.system FROM comments c LEFT JOIN users u ON u.id=c.author_id WHERE page_id=? AND (u.id IS NOT NULL OR c.kind='external_answer')
+     UNION ALL SELECT id,page_id,row_id,NULL author_id,body,NULL rich_body,resolved,created_at,name || ' (Gast)' name,1 version,NULL edited_at,NULL removed_by,NULL removed_at,NULL locked_at,NULL kind,NULL external_from,NULL mail_original,NULL import_author,NULL internal,NULL system FROM shared_comments WHERE page_id=? ORDER BY created_at`,
     pid,
     pid,
   ))
-    .filter((c) => !c.row_id || !hidden.has(c.row_id)), async ({ rich_body, removed_by, removed_at, locked_at, kind, external_from, mail_original, ...c }) => {
+    .filter((c) => !c.row_id || !hidden.has(c.row_id))
+    // Internal notes of a ticket import (#1285): only for the team, never
+    // for the workspace's guests.
+    .filter((c) => Number(c.internal) !== 1 || !guestReader), async ({ rich_body, removed_by, removed_at, locked_at, kind, external_from, mail_original, import_author, internal, system, ...c }) => {
       const external = kind === "external_reply" || kind === "external_answer";
       const locked = external || (!!c.author_id && (!!locked_at || (locking && !!c.row_id)));
-      const extra = external
-        ? { kind, ...(kind === "external_answer" && { external: { from: external_from, ...(!!mail_original && !removed_at && { original: mail_original }) } }) }
-        : {};
+      // An imported comment (#1263): its original author's name, shown as
+      // "Name (importiert)"; `name` stays the member who imported it.
+      const extra = {
+        ...(external && { kind, ...(kind === "external_answer" && { external: { from: external_from, ...(!!mail_original && !removed_at && { original: mail_original }) } }) }),
+        ...(!!import_author && { importedAuthor: import_author }),
+        // Notes of a ticket import (#1285): "Intern", or a system line.
+        ...(Number(internal) === 1 && { internal: true }),
+        ...(Number(system) === 1 && { system: true }),
+      };
       if (locked && !removed_at) remover ??= await mayRemoveComments(user, p.workspace_id);
       if (removed_at) return { ...c, ...extra, body: "", content: null, reactions: [], removed: { by: removed_by || "", at: removed_at }, ...(locked && { locked: true }) };
       return {

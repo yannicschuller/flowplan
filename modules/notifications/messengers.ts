@@ -533,6 +533,7 @@ const kindTitles = {
   content_report: ["Meldung", "Report"],
   chat: ["Chat", "Chat"],
   meeting: ["Meeting", "Meeting"],
+  sla: ["SLA", "SLA"],
 } satisfies Record<NotificationKind, [string, string]>;
 const hasKindTitle = (kind: string): kind is NotificationKind => kind in kindTitles;
 const excerpt = (text: string, max = 280) => {

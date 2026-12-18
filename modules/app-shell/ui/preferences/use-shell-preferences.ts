@@ -38,7 +38,8 @@ import { setWhiteboardCanvasLocal } from "@/modules/whiteboards/whiteboard-canva
 import { setPageOpenLocal } from "@/modules/database-model/page-open-pref-client";
 import { setNotificationSoundLocal } from "@/modules/notifications/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/modules/notifications/task-done-sound-client";
-import { primeClockPref, setClockPrefLocal } from "@/modules/ui/clock";
+import { primeClockPref, reportDeviceClock, setClockPrefLocal } from "@/modules/ui/clock";
+import { setPageCommentsLocal, setSubpageListLocal, usePageCommentsPlace } from "@/modules/documents/page-layout-prefs-client";
 import { useClockVersion } from "@/modules/ui/use-clock";
 import { setFoldedGroupsLocal } from "@/modules/tasks/my-tasks-folded-client";
 import { setPostponeOptionsLocal } from "@/modules/tasks/postpone-options-client";
@@ -83,6 +84,13 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
   // Comments hidden (#794): no button, panel, shortcut or command for them.
   const commentsShown = featureShown("comments");
   const commentsShownRef = useRef(commentsShown);
+  // "Seitenkommentare: über dem Text" (#1282, modules/shared/page-layout-prefs.ts): the
+  // page's comments below its properties instead of the panel; the speech
+  // bubble opens them there (commentsReveal, modules/app-shell/ui/page-view/use-side-panels.ts)
+  // and a comment's notification opens the page with them open (commentsNoted).
+  const commentsAbove = usePageCommentsPlace() === "above";
+  const [commentsReveal, setCommentsReveal] = useState(0);
+  const [commentsNoted, setCommentsNoted] = useState<string | null>(null);
   // The symbols this person hid from the sidebar's bottom row (#589,
   // modules/shared/sidebar-tools-pref.ts): from the first bootstrap before anything
   // renders, later ones in the effect.
@@ -158,6 +166,9 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     // "Ton bei neuen Benachrichtigungen" (#401, modules/shared/notification-sound.ts).
     // "Ton beim Abhaken von Aufgaben" (#960, modules/notifications/task-done-sound.ts).
     if (!previous || previous.boot.commentMargin !== boot.commentMargin) setCommentMarginLocal(boot.commentMargin);
+    // "Unterseiten-Liste" (#1283) and "Seitenkommentare" (#1282, modules/shared/page-layout-prefs.ts).
+    if (!previous || previous.boot.subpageList !== boot.subpageList) setSubpageListLocal(boot.subpageList);
+    if (!previous || previous.boot.pageComments !== boot.pageComments) setPageCommentsLocal(boot.pageComments);
     if (!previous || previous.boot.strikeDoneTasks !== boot.strikeDoneTasks) setStrikeDoneTasksLocal(boot.strikeDoneTasks);
     if (!previous || previous.boot.whiteboardCanvas !== boot.whiteboardCanvas) setWhiteboardCanvasLocal(boot.whiteboardCanvas);
     if (!previous || previous.boot.pageOpen !== boot.pageOpen) setPageOpenLocal(boot.pageOpen);
@@ -166,6 +177,12 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     if (!previous || previous.boot.notificationSound !== boot.notificationSound) setNotificationSoundLocal(boot.notificationSound);
     if (!previous || previous.boot.taskDoneSound !== boot.taskDoneSound) setTaskDoneSoundLocal(boot.taskDoneSound);
     if (!previous || previous.boot.clock !== boot.clock) setClockPrefLocal(boot.clock);
+    // The device's clock for texts without a request (#1276): reported once
+    // per session when it differs from what the server knows.
+    if (!boot.user.demo && (!previous || previous.boot.deviceHours24 !== boot.deviceHours24))
+      reportDeviceClock(boot.deviceHours24, (hours24) =>
+        fetch("/api/me/device-clock", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hours24 }) }),
+      );
     // Google embeds (#1095, modules/document-model/embed-consent.ts): allowed, and "always load".
     if (!previous || previous.boot.instance?.googleEmbeds !== boot.instance?.googleEmbeds || previous.boot.googleEmbedsAuto !== boot.googleEmbedsAuto)
       setEmbedConsent({ google: boot.instance?.googleEmbeds !== false, always: !!boot.googleEmbedsAuto, account: true });
@@ -215,6 +232,6 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     setTheme(choice);
     setDark(setThemeChoice(choice));
   }
-  return { dark, setDark, theme, setTheme, zone, hiddenModules, offModules, featureShown, commentsShown, commentsShownRef, hiddenTools, placeShown, uiAi, motion, textSize, allPagesWide, profileSwitcher, summaryRoute, titleRoute, toggleTheme, chooseTheme };
+  return { dark, setDark, theme, setTheme, zone, hiddenModules, offModules, featureShown, commentsShown, commentsShownRef, commentsAbove, commentsReveal, setCommentsReveal, commentsNoted, setCommentsNoted, hiddenTools, placeShown, uiAi, motion, textSize, allPagesWide, profileSwitcher, summaryRoute, titleRoute, toggleTheme, chooseTheme };
 }
 export type ShellPreferences = ReturnType<typeof useShellPreferences>;

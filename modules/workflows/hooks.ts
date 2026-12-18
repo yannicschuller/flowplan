@@ -15,7 +15,7 @@ import { pageChangedWait, pageChanges } from "./page-changed-wait";
 import { registerWorkflowPageHook } from "@/modules/platform/workflow-page-hooks";
 
 type Cells = Row["cells"];
-export type RecordEventKind = "created" | "form" | "updated" | "overdue";
+export type RecordEventKind = "created" | "form" | "updated" | "overdue" | "sla";
 // The event kinds of a record write (the immediate part asks for the same,
 // so both share one lookup).
 export function recordEventKinds(event: RecordEventKind, done = false): string[] {

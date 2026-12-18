@@ -244,6 +244,9 @@ export type View = {
   sidePanel?: import("@/modules/shared/workspace-navigation-types").SidePanelPlace;
   // Table: cells wrap to show their whole content (#638); unset is one line.
   wrapCells?: boolean;
+  // Table: every other row lightly shaded ("Zeilen abwechselnd hinterlegen");
+  // unset is off.
+  zebra?: boolean;
   // Table: the frozen columns, kept at the left (#1172, modules/databases/frozen-columns.ts);
   // unset freezes the first visible column, [] none.
   frozenFields?: string[];
@@ -305,6 +308,15 @@ export type Comment = {
   // `external.original` the whole mail when quoted history was stripped).
   kind?: "external_reply" | "external_answer";
   external?: { from: string | null; original?: string };
+  // Imported through the API (#1263, modules/databases/record-import.ts): the original
+  // author's name, shown as "Name (importiert)"; `name` is the member who
+  // imported it.
+  importedAuthor?: string;
+  // Notes of a ticket import (#1285, modules/databases/record-import.ts): `internal` only
+  // for the team (marked "Intern", never shown to guests), `system` a
+  // system line of the other tool (shown like the record's activity).
+  internal?: boolean;
+  system?: boolean;
 };
 export type Reaction = { emoji: string; count: number; mine: boolean; names: string[] };
 export type PageCounts = {
@@ -381,6 +393,10 @@ export type Bootstrap = {
   fullWidthPages?: boolean;
   // "Textkommentare: am Rand / unter dem Dokument" (#387, modules/comments/comment-margin-pref.ts).
   commentMargin?: boolean;
+  // "Unterseiten-Liste" (#1283, modules/shared/page-layout-prefs.ts).
+  subpageList?: import("./page-layout-prefs").SubpageListPref;
+  // "Seitenkommentare: rechts / über dem Text" (#1282, modules/shared/page-layout-prefs.ts).
+  pageComments?: import("./page-layout-prefs").PageCommentsPlace;
   // "Erledigte Aufgaben durchstreichen" (#458, modules/ui/done-strike-pref.ts).
   strikeDoneTasks?: boolean;
   // "Whiteboard-Fläche" (#399, modules/shared/whiteboard-canvas-pref.ts).
@@ -401,6 +417,8 @@ export type Bootstrap = {
   taskDoneSound?: boolean;
   // "Uhrzeit" (#986, modules/shared/clock-pref.ts).
   clock?: import("./clock-pref").ClockPref;
+  // The clock the person's devices last reported (#1276, modules/notifications/user-clock.ts).
+  deviceHours24?: boolean | null;
   // The due groups folded in My tasks (#961, modules/shared/my-tasks-folded.ts).
   myTasksFolded?: import("./my-tasks-folded").FoldableGroup[];
   // The postpone options of My tasks (#1031, modules/shared/postpone-options.ts).

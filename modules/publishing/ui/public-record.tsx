@@ -8,7 +8,8 @@ import { displayDate } from "@/modules/shared/display-date";
 import { coloredChoices } from "./option-chips";
 import { LinkFileIcon } from "@/modules/databases/ui/link-cell";
 import { linkIconHref, showsLinkIcon } from "@/modules/database-model/cell-links";
-import { serverT } from "@/modules/auth/i18n-server";
+import { requestClockHours, requestLocale, serverT } from "@/modules/auth/i18n-server";
+import type { ClockHours } from "@/modules/shared/clock-pref";
 import { imageFileId } from "@/modules/ui/page-appearance";
 import { isPlainView, splitViewSource } from "@/modules/shared/image-view";
 import { CoverView } from "@/modules/document-model/ui/cover-frame";
@@ -50,6 +51,8 @@ const empty = (value: Row["cells"][string]) =>
 // which lives in the request's async context.
 export async function renderPublicRecord(scope: RecordScope) {
   const t = await serverT();
+  // Times of date properties without their own format (#1276).
+  const hours = await requestClockHours(await requestLocale());
   const { token, page, row } = scope;
   // Images only through this share, and only the record's own.
   const shareImage = async (value: string | undefined) => {
@@ -122,7 +125,7 @@ export async function renderPublicRecord(scope: RecordScope) {
             ) : f.type === "checkbox" ? (
               t("Ja", "Yes")
             ) : (
-              propertyValue(f, values[f.id], scope.fields)
+              propertyValue(f, values[f.id], scope.fields, hours)
             )}
           </dd>
         </div>
@@ -224,7 +227,7 @@ export async function renderPublicRecord(scope: RecordScope) {
   );
 }
 const textCell = z.string();
-function propertyValue(f: Field, value: Row["cells"][string], fields: Field[]) {
+function propertyValue(f: Field, value: Row["cells"][string], fields: Field[], hours?: ClockHours) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
   // "Als Symbol" (#1079): a web address as an icon (a formula's other
@@ -234,7 +237,7 @@ function propertyValue(f: Field, value: Row["cells"][string], fields: Field[]) {
     if (href) return <LinkFileIcon href={href} text={textCell.safeParse(value).data ?? href} />;
     if (f.type === "formula") return "";
   }
-  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC");
+  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC", hours);
   const text = textCell.safeParse(value).data;
   if (!text?.trim()) return "";
   return <InlineText value={text} links oneLine={false} />;

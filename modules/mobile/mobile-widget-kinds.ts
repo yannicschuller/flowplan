@@ -32,7 +32,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { computeMetric } from "@/modules/databases/dashboard-metric";
 import { parseTiles } from "@/modules/shared/dashboard-schema";
-import { doneRule, dueField, isDone, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
+import { doneRule, dueDates, dueField, isDone, recordDueField, shownDue, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { hasOffset, instantOf, isTimed, validDateValue } from "@/modules/shared/date-values";
 import { openTasksEverywhere, taskKey } from "@/modules/tasks/doc-tasks";
 import { visibleFields } from "@/modules/record-access/visible-fields";
@@ -43,7 +43,7 @@ import { toPlain } from "@/modules/shared/inline-markdown";
 import { cellText } from "@/modules/shared/cell-text";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { notificationUrl } from "@/modules/ui/page-location";
-import type { Field, Identity, Page, Row } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 import { clip, pageAccess, spaceInfo, untitled } from "./widget-page-access";
 import { listedPage, rank, readablePages, workspaceIds } from "@/modules/document-model/readable-pages";
@@ -126,10 +126,11 @@ const stripHtml = (html: string) => html.replace(/<a\b[^>]*href="([^"]*)"[^>]*>/
 // The location and join link of one appointment: from its visible
 // properties (a property named like a location, links, texts) and its
 // description (the record's text – synced calendars put it there).
-// A database's stored properties and settings, and a dashboard's tiles.
+// A database's stored properties, settings and views (the end of a range,
+// #1295), and a dashboard's tiles.
 async function databaseOf(pageId: string) {
   const d = databasesTable;
-  const [database] = await orm.select({ fields: d.fields, settings: d.settings }).from(d).where(eq(d.page_id, pageId)).limit(1);
+  const [database] = await orm.select({ fields: d.fields, settings: d.settings, views: d.views }).from(d).where(eq(d.page_id, pageId)).limit(1);
   return database;
 }
 const tilesOf = async (pageId: string) =>
@@ -318,6 +319,12 @@ export async function metricData(ctx: Context, config: WidgetConfig<"metric">) {
 
 // ---- deadline: one due date ----
 
+// A database's views, for the end of a range (#1295).
+const viewList = (raw: string | null | undefined) => {
+  const views = parse<View[]>(raw, []);
+  return Array.isArray(views) ? views : [];
+};
+
 // A stored date as the answer gives it: a day as it is, a time as an
 // instant (UTC ISO; a time without offset in the phone's zone).
 function dueOf(value: Row["cells"][string], zone: string): { due: string; allDay: boolean; ms: number } | null {
@@ -374,9 +381,10 @@ export async function deadlineData(ctx: Context, config: WidgetConfig<"deadline"
   const stored = await one<StoredWidgetRow>("SELECT * FROM rows WHERE id=? AND page_id=?", config.rowId ?? "", access.page.id);
   const [row] = stored ? await visibleRows(ctx.user, access.page, [decodeWidgetRow(stored)]) : [];
   if (!row) throw new HttpError(404, ct("Eintrag nicht gefunden.", "Record not found."));
-  // The database's due date and done state, only when the person may read them.
-  const dueFound = dueField(fields, settings);
-  const due = dueFound && shown.some((f) => f.id === dueFound.id) ? dueOf(row.cells[dueFound.id], ctx.zone) : null;
+  // The database's due date (a range's end, #1295) and done state, only
+  // when the person may read them.
+  const dueFound = recordDueField(shownDue(dueDates(fields, settings, viewList(raw?.views)), (f) => shown.some((s) => s.id === f.id)), row.cells);
+  const due = dueFound ? dueOf(row.cells[dueFound.id], ctx.zone) : null;
   const rule = doneRule(fields, settings);
   const done = !!rule && shown.includes(rule.field) && isDone(rule, row.cells);
   return answer(rowTitle({ fields, shown }, row), due, done, url(access.page.id, row.id), writable && !!rule && shown.includes(rule.field));
@@ -538,7 +546,7 @@ async function deadlineChoices(user: Identity, pageId: string | null) {
     if (page.encrypted || page.pinLocked) continue;
     const raw = await databaseOf(page.id);
     const fields = parse<Field[]>(raw?.fields, []);
-    const due = dueField(fields, parse<DatabaseSettings | undefined>(raw?.settings, undefined));
+    const due = dueField(fields, parse<DatabaseSettings | undefined>(raw?.settings, undefined), viewList(raw?.views));
     if (due && (await visibleFields(user, page, fields)).some((f) => f.id === due.id)) databases.push(listedPage(page));
     if (databases.length >= 100) break;
   }
@@ -551,9 +559,9 @@ async function deadlineChoices(user: Identity, pageId: string | null) {
       const fields = parse<Field[]>(raw?.fields, []);
       const settings = parse<DatabaseSettings | undefined>(raw?.settings, undefined);
       const shown = await visibleFields(user, access.page, fields);
-      const due = dueField(fields, settings);
+      const due = shownDue(dueDates(fields, settings, viewList(raw?.views)), (f) => shown.some((s) => s.id === f.id));
       const rule = doneRule(fields, settings);
-      if (due && shown.some((f) => f.id === due.id)) {
+      if (due) {
         // Raw: whole record rows, read as Rows for visibleRows().
         const rows = await visibleRows(
           user,
@@ -561,8 +569,11 @@ async function deadlineChoices(user: Identity, pageId: string | null) {
           (await all<StoredWidgetRow>("SELECT * FROM rows WHERE page_id=? ORDER BY position LIMIT 2000", pageId)).map(decodeWidgetRow),
         );
         records = rows
-          .filter((r) => validDateValue(r.cells[due.id]))
-          .map((r) => ({ id: r.id, title: rowTitle({ fields, shown }, r), due: String(r.cells[due.id]), done: !!rule && shown.includes(rule.field) && isDone(rule, r.cells) }))
+          .flatMap((r) => {
+            // A range whose end is empty on the record: its start (#1295).
+            const value = r.cells[(recordDueField(due, r.cells) ?? due.field).id];
+            return validDateValue(value) ? [{ id: r.id, title: rowTitle({ fields, shown }, r), due: value, done: !!rule && shown.includes(rule.field) && isDone(rule, r.cells) }] : [];
+          })
           .sort((a, b) => Number(a.done) - Number(b.done) || a.due.localeCompare(b.due))
           .slice(0, 50);
       } else records = [];

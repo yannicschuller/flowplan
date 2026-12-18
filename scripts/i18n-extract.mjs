@@ -10,7 +10,7 @@
 // well. Collect browser imports (static and import()) and Start route paths.
 // Server loader text is extracted but its code stays out of the browser graph.
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { parse } from "@babel/parser";
 import { z } from "zod";
 
@@ -45,6 +45,9 @@ function walk(node, visit) {
     else walk(value, visit);
   }
 }
+// Repository-relative path with "/" on every platform (TABLE_FILES, the key
+// locations and the import graph use it).
+const relPath = (root, file) => relative(root, file).split(sep).join("/");
 // "@/modules/x", "./y" → the project file it names (project-relative), or
 // null for packages, style sheets and anything else that is not code here.
 function resolveImport(root, from, specifier) {
@@ -53,7 +56,7 @@ function resolveImport(root, from, specifier) {
   else if (specifier.startsWith(".")) base = resolve(dirname(from), specifier);
   else return null;
   for (const candidate of [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts"), join(base, "index.tsx")])
-    if (/\.(ts|tsx)$/.test(candidate) && existsSync(candidate) && statSync(candidate).isFile()) return relative(root, candidate);
+    if (/\.(ts|tsx)$/.test(candidate) && existsSync(candidate) && statSync(candidate).isFile()) return relPath(root, candidate);
   return null;
 }
 const typeOnly = (node) =>
@@ -69,7 +72,7 @@ export function scanSources(root) {
   const dataKeys = new Map();
   const modules = new Map();
   for (const file of SOURCE_DIRS.flatMap((d) => files(join(root, d)))) {
-    const rel = relative(root, file);
+    const rel = relPath(root, file);
     const own = new Set();
     const data = new Set();
     // data: a text in a table or a { de, en } object rather than a call –

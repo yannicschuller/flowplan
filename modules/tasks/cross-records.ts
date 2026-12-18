@@ -18,7 +18,7 @@ import { visibleRows } from "@/modules/record-access/row-access";
 import { hiddenFieldsFor, unwritableFieldIds } from "@/modules/record-access/field-access";
 import { cellText } from "@/modules/shared/cell-text";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
-import { doneRule, dueField, isDone } from "@/modules/database-model/database-settings-schema";
+import { doneRule, dueDates, isDone, recordDueField, shownDue } from "@/modules/database-model/database-settings-schema";
 import { ticketId } from "@/modules/database-model/ticket-ids";
 import { priorityField, priorityRank } from "@/modules/database-model/task-order";
 import { DUE_RANGES, inDueRange, ISO_DAY } from "@/modules/shared/due-range";
@@ -198,9 +198,15 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
     // Without one the database holds no tasks (and is not offered to pick).
     if (filter.tasks && !rule) continue;
     databases.push({ id: page.id, title: page.title });
-    // A hidden due date: no date; "no due date" set: none either.
-    const foundDue = dueField(fields, settings);
-    const due = shown(foundDue) ? foundDue : undefined;
+    let views: View[] = [];
+    try {
+      const parsed: View[] = JSON.parse(stored.views);
+      if (Array.isArray(parsed)) views = parsed;
+    } catch {}
+    // A hidden due date: no date; "no due date" set: none either. A range's
+    // end, or its start where the end is empty (#1295).
+    const foundDue = dueDates(fields, settings, views);
+    const due = shownDue(foundDue, shown);
     // A hidden ID property: no ticket key; a hidden title: none (shown as
     // "Untitled", like everywhere else).
     const foundId = fields.find((f) => f.type === "id");
@@ -213,11 +219,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
     let choice: ReturnType<typeof shownProperties> | null = null;
     let tagColor: ((name: string) => OptionColor) | null = null;
     if (options.properties) {
-      let views: View[] = [];
-      try {
-        views = JSON.parse(stored.views);
-      } catch {}
-      choice = shownProperties(page, fields, Array.isArray(views) ? views : [], hidden, [found?.field.id, foundDue?.id], chosen.get(page.id));
+      choice = shownProperties(page, fields, views, hidden, [found?.field.id, foundDue?.field.id], chosen.get(page.id));
       if (choice.full.some((f) => f.type === "multiselect" && f.tagOptions)) tagColor = await colorsIn(page.space_id);
     }
     // What the person may change (#882).
@@ -225,7 +227,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
     const unwritable = await unwritableFieldIds(user, page, fields);
     const statusSelect = rule && rule.field.type === "select" ? rule.field : null;
     const statusWritable = !!statusSelect && !unwritable.has(statusSelect.id);
-    const dueWritable = !!due && !unwritable.has(due.id);
+    const dueWritable = (f: Field | undefined) => !!f && !unwritable.has(f.id);
     const doneWritable = !!rule && !unwritable.has(rule.field.id);
     const titleText = titleField && titleField.type === "text" ? titleField : undefined;
     const titleWritable = !!titleText && !unwritable.has(titleText.id);
@@ -257,7 +259,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
       if (filter.mine && !assignedTo(people, r.cells, user.id)) continue;
       const done = isDone(rule, r.cells);
       if (filter.open && done) continue;
-      const dueCell = due && r.cells[due.id];
+      const dueOf = recordDueField(due, r.cells);
+      const dueCell = dueOf && r.cells[dueOf.id];
       const dueValue = isText(dueCell) && dueCell ? dueCell : null;
       const date = dueValue ? dueValue.slice(0, 10) : null;
       if (!inDueRange(date, done, filter.due, today)) continue;
@@ -292,12 +295,12 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
           const v = r.cells[f.id];
           return (Array.isArray(v) ? v : [v]).filter((x): x is string => isText(x) && !!x);
         }))],
-        dueField: due?.id ?? null,
-        dueTimes: !!due && !due.noTime,
+        dueField: dueOf?.id ?? null,
+        dueTimes: !!dueOf && !dueOf.noTime,
         version: Number(r.version),
         editable: writer(r.role),
         statusEditable: writer(r.role) && statusWritable,
-        dueEditable: writer(r.role) && dueWritable,
+        dueEditable: writer(r.role) && dueWritable(dueOf),
         doneEditable: writer(r.role) && doneWritable,
         titleField: titleText?.id ?? null,
         titleEditable: writer(r.role) && titleWritable,

@@ -24,13 +24,12 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
 import { requireRow } from "@/modules/record-access/require-row";
-import { doneRule, dueField } from "@/modules/database-model/database-settings-schema";
+import { doneRule, dueDates, recordDueField, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { isClosedStatus, TASK_STATUSES } from "@/modules/document-model/task-status";
 import { TASK_TEXT_MAX } from "@/modules/tasks/task-text-max";
 import { ISO_DAY } from "@/modules/shared/due-range";
-import type { DoneDueSettings } from "@/modules/shared/done-rule";
 import type { CommandRunner } from "@/modules/platform/command-runner";
-import type { Field, Identity, Row } from "@/modules/shared/types";
+import type { Field, Identity, Row, View } from "@/modules/shared/types";
 import { mayHear } from "@/modules/document-model/comment-recipients";
 import { ASSIGN_MAX, recordAssignment } from "@/modules/tasks/my-task-assign";
 import type { RemovedTask } from "@/modules/tasks/doc-task-remove";
@@ -91,10 +90,15 @@ export const tasksBatchUndoInput = z.object({ undo: z.array(undoStep).max(BATCH_
 // What makes an item skipped rather than failing the batch.
 const skippable = (e: HttpError) => [400, 403, 404, 409, 423].includes(e.status);
 
-async function recordFields(pageId: string): Promise<{ fields: Field[]; settings: DoneDueSettings | undefined }> {
-  const [raw] = await orm.select({ fields: databasesTable.fields, settings: databasesTable.settings }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
+async function recordFields(pageId: string): Promise<{ fields: Field[]; settings: DatabaseSettings | undefined; views: View[] }> {
+  const [raw] = await orm.select({ fields: databasesTable.fields, settings: databasesTable.settings, views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
   if (!raw) throw new HttpError(404, "Datenbank nicht gefunden.");
-  return { fields: JSON.parse(raw.fields), settings: raw.settings ? JSON.parse(raw.settings) : undefined };
+  let views: View[] = [];
+  try {
+    const parsed = raw.views ? JSON.parse(raw.views) : [];
+    if (Array.isArray(parsed)) views = parsed;
+  } catch {}
+  return { fields: JSON.parse(raw.fields), settings: raw.settings ? JSON.parse(raw.settings) : undefined, views };
 }
 async function stored(task: Extract<Item, { kind: "task" }>) {
   const t = docTasksTable;
@@ -226,8 +230,10 @@ async function recordStep(user: Identity, record: Extract<Item, { kind: "record"
     return [{ kind: "row.cells", pageId: page.id, rowId: row.id, cells: { [field.id]: cells[field.id] ?? personCell(field, []) } }];
   }
   if (op.kind === "due") {
-    const { fields, settings } = await recordFields(page.id);
-    const field = dueField(fields, settings);
+    // The property My tasks shows the date from (a range's end, or its
+    // start while the end is empty, #1295).
+    const { fields, settings, views } = await recordFields(page.id);
+    const field = recordDueField(dueDates(fields, settings, views), cells);
     if (!field) throw new HttpError(400, ct("Eigenschaft fehlt.", "Property missing."));
     const due = record.due !== undefined ? record.due : (op.due ?? null);
     await command(user, { action: "row.update", pageId: page.id, rowId: row.id, version, cells: { [field.id]: due ?? "" } }, true);

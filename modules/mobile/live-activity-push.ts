@@ -33,6 +33,8 @@ import { focusState, runningTimer } from "./mobile-widgets";
 import { pushContent, sendBatched, type RelayMessage, type RelayResult, type RelaySender } from "@/modules/notifications/push-relay";
 import type { Identity } from "@/modules/shared/types";
 import { forEachAsync } from "@/modules/shared/each-async";
+import type { ClockHours } from "@/modules/shared/clock-pref";
+import { personClockHours } from "@/modules/notifications/user-clock";
 
 const MAX_ATTEMPTS = 5;
 const backoff = (attempts: number) => Math.min(600_000, 30_000 * 2 ** attempts);
@@ -50,8 +52,11 @@ const appPath = (url: string) => (activityPath.safeParse(url).success && url.sta
 export type FocusViewProps = { phase: "focus" | "break"; label: string; title: string; endsAt: number; startedAt: number; untilLabel: string; stopLabel: string; url: string };
 export type TimerViewProps = { title: string; database: string; start: number; label: string; url: string };
 
-// What the app's clock() shows (src/activities.ts), in the phone's time zone.
-const clock = (ms: number, labels: LiveLabels) =>
+// What the app's clock() shows (src/activities.ts), in the phone's time
+// zone. `hours` is the person's clock (#1276: their setting, else the clock
+// their devices last reported); this fork shows 24 hours ("21:05") in
+// every case.
+const clock = (ms: number, labels: LiveLabels, _hours: ClockHours = null) =>
   displayTime(ms, labels.timeZone);
 
 // Texts for an end without the app's labels (shown for no time at all).
@@ -81,6 +86,7 @@ export function focusProps(
   state: { phase: "focus" | "break"; startedAt: number; focusEndsAt: number; breakEndsAt: number; task: { title: string; url: string } | null },
   labels: LiveLabels,
   content: boolean,
+  hours: ClockHours = null,
 ): FocusViewProps {
   const inBreak = state.phase === "break";
   const endsAt = inBreak ? state.breakEndsAt : state.focusEndsAt;
@@ -92,7 +98,7 @@ export function focusProps(
     title: task?.title ? task.title.slice(0, 120) : label,
     endsAt,
     startedAt: inBreak ? state.focusEndsAt : state.startedAt,
-    untilLabel: labels.focus.until.replace("{time}", clock(endsAt, labels)),
+    untilLabel: labels.focus.until.replace("{time}", clock(endsAt, labels, hours)),
     stopLabel: labels.focus.stop,
     url: appLink(task ? appPath(task.url) : "/"),
   };
@@ -151,6 +157,7 @@ export async function liveActivityMessage(kind: LiveActivityKind, user: Identity
       { phase: state.phase, startedAt: state.startedAt, focusEndsAt: state.focusEndsAt, breakEndsAt: state.breakEndsAt, task: state.task },
       labels,
       content,
+      await personClockHours(user.id),
     );
     return update(props, props.endsAt);
   }

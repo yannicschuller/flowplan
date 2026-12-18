@@ -10,6 +10,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 import { DatabaseAutomations } from "@/modules/workflows/ui/database-automations";
 import { DatabaseWorkflow } from "@/modules/databases/ui/database-workflow";
+import { DatabaseSla } from "@/modules/sla/ui/database-sla";
 import type { Database, Page, User } from "@/modules/shared/types";
 import type { ToolPanel } from "@/modules/screens/ui/tool-panel";
 
@@ -56,6 +57,7 @@ export default function DatabaseToolPanels<Result>({
         <DatabaseWorkflow
           key={String(database.version)}
           fields={database.fields}
+          views={database.views}
           settings={settings}
           editable={editable}
           save={async (patch) => {
@@ -64,6 +66,21 @@ export default function DatabaseToolPanels<Result>({
             return ok;
           }}
         />
+      </Modal>
+      <Modal open={panel === "sla"} onClose={() => setPanel(null)} title={t(`SLA · ${page.title}`, `SLA · ${page.title}`)} wide sheet>
+        {panel === "sla" && (
+          <DatabaseSla
+            key={String(database.version)}
+            fields={database.fields}
+            settings={settings}
+            editable={editable}
+            save={async (patch) => {
+              const ok = await save(patch);
+              if (ok) setPanel(null);
+              return ok;
+            }}
+          />
+        )}
       </Modal>
     </>
   );

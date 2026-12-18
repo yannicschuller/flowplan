@@ -73,6 +73,8 @@ export const sameTask = (a: Task, b: Task) => a.pageId === b.pageId && a.rowId =
 export const sameRecord = (a: TaskRecord, b: TaskRecord) => a.pageId === b.pageId && a.rowId === b.rowId;
 // The device's today, for "morgen", "Freitag" … in a new task and the date ranges.
 export const today = () => localToday();
+// This device's zone: "in 2 Stunden" (#1266) counts from now there, as task.add reads it.
+export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 // What the search (#865) and the similar tasks look at: the title, then the
 // name of the page or database.
 export const searchTexts = (entry: Entry) =>

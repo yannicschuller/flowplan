@@ -21,6 +21,7 @@ import {
   Fire,
   PencilSimple,
   Plus,
+  Sparkle,
   Trash,
 } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -28,6 +29,7 @@ import { useMasonry } from "./use-masonry";
 import { Modal, PageIcon, api, friendlyError, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
+import { useAiAvailability, useAiBlockedHint } from "@/modules/ui/ui/ai-context";
 import { currentStreak, localDay } from "@/modules/journal/ui/journal-view";
 import { localToday } from "@/modules/document-model/task-due";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -39,6 +41,8 @@ import type { Field, Page, Role, Row, MemberProfile, View } from "@/modules/shar
 
 const DatabaseView = dynamic(() => loadView(() => loadHost("databaseView")), { ssr: false });
 const DatabaseChart = dynamic(() => loadView(() => import("@/modules/databases/ui/database-chart")), { ssr: false });
+// "Mit KI erstellen" (#1277): loaded when opened.
+const DashboardAiDialog = dynamic(() => import("./dashboard-ai").then((m) => m.DashboardAiDialog), { ssr: false });
 
 export type DashboardPayload = {
   tiles: Tile[];
@@ -98,7 +102,12 @@ export default function DashboardView({
     [configuring, setConfiguring] = useState<Tile | null>(null),
     [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null),
     [dragged, setDragged] = useState<string | null>(null),
-    [saving, setSaving] = useState(false);
+    [saving, setSaving] = useState(false),
+    [aiOpen, setAiOpen] = useState(false);
+  // "Mit KI erstellen" (#1277): only where the feature "dashboards" is on
+  // for this person; disabled with a hint when the AI may not read the page.
+  const ai = useAiAvailability("dashboards", pageId);
+  const aiBlocked = useAiBlockedHint();
   // The server's tiles win whenever they change (reload, someone else saved).
   const [sourceTiles, setSourceTiles] = useState(dashboard.tiles);
   if (dashboard.tiles !== sourceTiles) {
@@ -150,6 +159,17 @@ export default function DashboardView({
     <div className="dashboard">
       {editable && (
         <div className="dashboard-toolbar flex justify-end gap-fixed-8">
+          {ai !== "hidden" && tiles.length > 0 && (
+            <button
+              type="button"
+              className="button compact"
+              disabled={ai === "blocked" || saving}
+              title={ai === "blocked" ? aiBlocked : undefined}
+              onClick={() => setAiOpen(true)}
+            >
+              <Sparkle size={14} aria-hidden="true" /> {t("Mit KI erstellen", "Create with AI")}
+            </button>
+          )}
           {editing && (
             <button
               type="button"
@@ -173,17 +193,32 @@ export default function DashboardView({
       {!tiles.length && (
         <div className="dashboard-empty p-[theme(--spacing-fixed-32)_theme(--spacing-fixed-16)] text-center text-muted-foreground">
           <p>{t("Dieses Dashboard hat noch keine Kacheln.", "This dashboard has no tiles yet.")}</p>
-          {editable && !editing && (
-            <button
-              type="button"
-              className="button primary"
-              onClick={() => {
-                setEditing(true);
-                setConfiguring({ id: newId(), type: "text", size: "medium", title: "", text: "" });
-              }}
-            >
-              <Plus size={14} /> {t("Erste Kachel hinzufügen", "Add the first tile")}
-            </button>
+          {editable && (
+            <div className="dashboard-empty-actions">
+              {!editing && (
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={() => {
+                    setEditing(true);
+                    setConfiguring({ id: newId(), type: "text", size: "medium", title: "", text: "" });
+                  }}
+                >
+                  <Plus size={14} /> {t("Erste Kachel hinzufügen", "Add the first tile")}
+                </button>
+              )}
+              {ai !== "hidden" && (
+                <button
+                  type="button"
+                  className="button"
+                  disabled={ai === "blocked"}
+                  title={ai === "blocked" ? aiBlocked : undefined}
+                  onClick={() => setAiOpen(true)}
+                >
+                  <Sparkle size={14} aria-hidden="true" /> {t("Mit KI erstellen", "Create with AI")}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -267,6 +302,21 @@ export default function DashboardView({
             "separator",
             { icon: <Trash size={16} />, label: t("Entfernen", "Remove"), danger: true, run: () => save(tiles.filter((x) => x.id !== menuTile.id)).catch(reportError) },
           ]}
+        />
+      )}
+      {aiOpen && (
+        <DashboardAiDialog
+          pageId={pageId}
+          current={tiles}
+          sources={dashboard.sources || { databases: [], journals: [] }}
+          typeNames={typeNames}
+          sizeNames={sizeNames}
+          onClose={() => setAiOpen(false)}
+          onError={onError}
+          onApply={(next) => {
+            setAiOpen(false);
+            save(next).catch(reportError);
+          }}
         />
       )}
       {configuring && (

@@ -11,6 +11,8 @@ import { fileLabel, fileUrls } from "./file-cells";
 import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
 import { personIds } from "./person-values";
 import type { Field, Row } from "@/modules/shared/types";
+import type { ClockHours } from "@/modules/shared/clock-pref";
+import { SLA_STATE_TEXT, slaStateOf } from "@/modules/shared/sla-schema";
 
 export type CellLabelContext = {
   // All properties of the database (which text properties are formatted).
@@ -21,6 +23,9 @@ export type CellLabelContext = {
   sprints?: readonly { id: string; name: string }[];
   files?: readonly { url: string; name: string }[];
   zone?: string;
+  // The reader's clock where the caller knows it (server-rendered pages,
+  // #1276); otherwise this page's.
+  hours?: ClockHours;
   t?: (de: string, en: string) => string;
 };
 
@@ -63,7 +68,7 @@ export function cellLabel(field: Field, value: Row["cells"][string], ctx: CellLa
         text = value === true ? `✓ ${field.name}` : "";
         break;
       case "date":
-        text = isCellText(value) ? formatFieldDate(value, field, ctx.zone) : "";
+        text = isCellText(value) ? formatFieldDate(value, field, ctx.zone, ctx.hours) : "";
         break;
       case "number":
         text = isCellNumber(value) ? formatFieldNumber(value, field) : cellText(value);
@@ -74,8 +79,14 @@ export function cellLabel(field: Field, value: Row["cells"][string], ctx: CellLa
       case "time":
         text = isCellNumber(value) && value > 0 ? formatDuration(value) : "";
         break;
+      // SLA tracking (#1264): the state's name.
+      case "sla": {
+        const state = slaStateOf(value);
+        text = state ? t(...SLA_STATE_TEXT[state]) : "";
+        break;
+      }
       default:
-        text = isTimestampType(field.type) ? formatTimestamp(value, field, ctx.zone) : Array.isArray(value) ? value.map((v) => cellText(v)).join(", ") : displayText(field, value, ctx.zone);
+        text = isTimestampType(field.type) ? formatTimestamp(value, field, ctx.zone, ctx.hours) : Array.isArray(value) ? value.map((v) => cellText(v)).join(", ") : displayText(field, value, ctx.zone, ctx.hours);
     }
   return text.replace(/\s+/g, " ").trim();
 }

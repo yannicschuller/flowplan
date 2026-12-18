@@ -18,7 +18,7 @@ const Y = await import("yjs");
 // Monday, 7 December 2026, in Berlin.
 const de = { today: "2026-12-07", locale: "de", zone: "Europe/Berlin" };
 const en = { today: "2026-12-07", locale: "en", zone: "Europe/Berlin" };
-const first = (query: string, context = de) => {
+const first = (query: string, context: { today: string; locale: string; zone: string; now?: number } = de) => {
   const found = dateChipSuggestions(query, context);
   return found.exact ? found.dates[0] : null;
 };
@@ -53,6 +53,14 @@ test("English words for dates and times", () => {
   assert.deepEqual(first("12/24", en), day("2026-12-24"));
   assert.deepEqual(first("2027-02-28"), day("2027-02-28"));
   assert.equal(first("2027-02-30"), null);
+});
+
+test("a moment from now (#1266): the date chip with its time", () => {
+  // Monday, 7 December 2026, 23:50 in Berlin.
+  const now = Date.parse("2026-12-07T22:50:00Z");
+  assert.deepEqual(first("in 30 min", { ...de, now }), at("2026-12-08", "00:20"));
+  assert.deepEqual(first("in 2 hours", { ...en, now }), at("2026-12-08", "01:50"));
+  assert.deepEqual(first("in einer Stunde", { ...de, now }), at("2026-12-08", "00:50"));
 });
 
 test("a word being typed offers its date after the other hits", () => {

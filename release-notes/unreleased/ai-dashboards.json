@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Dashboards mit KI erstellen: Beschreib, was du sehen willst, und die KI schlägt Kennzahlen, Diagramme und Ansichten vor. Folge-Anweisungen schärfen nach, gespeichert wird erst mit „Übernehmen“. Die KI sieht nur Namen, keine Inhalte; eigene KI-Funktion „KI-Dashboards“.",
+  "en": "Create dashboards with AI: describe what you want to see, and the AI proposes metrics, charts and views. Follow-up instructions refine it, nothing is saved before “Apply”. The AI only sees names, no contents; its own AI feature “AI dashboards”.",
+  "issues": [1277]
+}

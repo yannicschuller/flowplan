@@ -48,6 +48,9 @@ export const notificationKinds = {
   // Scheduled meetings (#953, modules/scheduling/): invitations, changes,
   // cancellations, the reminder before a start and a guest waiting.
   meeting: "Meetings",
+  // SLA tracking (#1264, modules/sla/sla-server.ts): a record's target at risk or
+  // missed – to its people and the database's owners.
+  sla: "SLA-Fristen von Einträgen",
 } as const;
 
 export type NotificationKind = keyof typeof notificationKinds;

@@ -330,6 +330,8 @@ export async function processDateReminders(
         // The raw date and zone (#1157): push, the desktop app and the inbox
         // word the date in the reader's language and clock
         // (modules/notifications/notification-body.ts); `date` stays for older clients.
+        // Upstream keeps a property's own time format (#1276) as `clock`;
+        // this UI always shows 24 hours, so none is sent.
         ...notificationFields({ subtype: "date_reminder", params: { record: title, field: field.name, date: formatDateValue(occurrence, reminder.time_zone), value: occurrence, zone: reminder.time_zone } }),
       );
       // "Done" and "Tomorrow" on the app's notification (modules/notifications/notification-actions.ts).

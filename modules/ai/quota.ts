@@ -67,6 +67,7 @@ import { requireAdmin } from "@/modules/workspaces/permissions";
 import type { Identity } from "@/modules/shared/types";
 import { Temporal, validZone } from "@/modules/shared/date-values";
 import { ct } from "@/modules/platform/content-locale";
+import type { ClockHours } from "@/modules/shared/clock-pref";
 import { dispatchPushNow } from "@/modules/notifications/push-dispatch";
 import { costOf, instanceAiSettings, priceRank, type AiPrice } from "./settings";
 import { personGroupKeys, validGroupKey } from "@/modules/auth/person-groups";
@@ -417,22 +418,26 @@ export class AiQuotaError extends HttpError {
     super(429, message);
   }
 }
-export function quotaMessage(state: Pick<QuotaPeriodState, "level" | "period" | "used" | "limit" | "resetAt">, settings: Pick<QuotaSettings, "timeZone">, alternatives: { own: boolean; device: boolean }) {
-  const [de, en] = HEADS[`${state.level}.${state.period}.${state.used >= state.limit ? "used" : "cross"}`];
-  let when = new Date(state.resetAt).toISOString();
+// "Available again from …" (#1276). Upstream writes it in the person's
+// clock (`hours`); this UI always shows 24 hours (modules/shared/clock-pref.ts
+// clockHours), so callers need not look the person's clock up.
+function resetText(resetAt: number, settings: Pick<QuotaSettings, "timeZone">) {
   try {
-    when = displayDateTime(state.resetAt, settings.timeZone);
-  } catch {}
+    return displayDateTime(resetAt, settings.timeZone);
+  } catch {
+    return new Date(resetAt).toISOString();
+  }
+}
+export function quotaMessage(state: Pick<QuotaPeriodState, "level" | "period" | "used" | "limit" | "resetAt">, settings: Pick<QuotaSettings, "timeZone">, alternatives: { own: boolean; device: boolean }, _hours: ClockHours = null) {
+  const [de, en] = HEADS[`${state.level}.${state.period}.${state.used >= state.limit ? "used" : "cross"}`];
+  const when = resetText(state.resetAt, settings);
   const alt = alternatives.own && alternatives.device ? ALTERNATIVES.both : alternatives.own ? ALTERNATIVES.own : alternatives.device ? ALTERNATIVES.device : null;
   return [ct(de, en), ct(`Es gilt wieder ab ${when}.`, `It is available again from ${when}.`), alt ? ct(alt[0], alt[1]) : ""].filter(Boolean).join(" ");
 }
 
 // The continuation's limit is used up too: AI is off until `resetAt`.
-export function afterQuotaMessage(period: QuotaPeriod, model: string, resetAt: number, settings: Pick<QuotaSettings, "timeZone">, alternatives: { own: boolean; device: boolean }) {
-  let when = new Date(resetAt).toISOString();
-  try {
-    when = displayDateTime(resetAt, settings.timeZone);
-  } catch {}
+export function afterQuotaMessage(period: QuotaPeriod, model: string, resetAt: number, settings: Pick<QuotaSettings, "timeZone">, alternatives: { own: boolean; device: boolean }, _hours: ClockHours = null) {
+  const when = resetText(resetAt, settings);
   const head =
     period === "day"
       ? ct(`Dein KI-Kontingent und die Fortsetzung mit ${model} sind für heute aufgebraucht.`, `Your AI quota and the continuation with ${model} are used up for today.`)

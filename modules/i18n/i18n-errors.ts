@@ -9,6 +9,27 @@ const exact = {
   // Checking the links of a bookmarks database (#1176, modules/capture/link-check.ts).
   "Die Datenbank wurde geändert. Bitte erneut prüfen.": "The database was changed. Please check again.",
   "Die Datenbank hat keine Link-Eigenschaft.": "The database has no link property.",
+  // Relations matched by another property in the import (#1268, modules/databases/import-relations.ts).
+  "Abgleich nur für Relationen.": "Matching by a property works only for relations.",
+  "Die verknüpfte Datenbank ist gesperrt.": "The related database is locked.",
+  "Die Abgleich-Eigenschaft muss eine Text-, Zahl-, Auswahl-, URL-, E-Mail-, Telefon- oder Ticketnummer-Eigenschaft sein.": "The property to match by must be a text, number, select, URL, e-mail, phone or ticket number property.",
+  "Höchstens 50 Relationen.": "At most 50 relations.",
+  // Importing tickets through the API (#1263, modules/databases/record-import.ts).
+  "Ursprüngliche Zeitpunkte und Autoren setzen nur API-Tokens mit Schreibrecht.": "Only API tokens with write access set original times and authors.",
+  "Der Zeitpunkt muss im Format ISO 8601 angegeben werden (z. B. 2024-03-01T09:30:00Z).": "The time must be given in ISO 8601 format (e.g. 2024-03-01T09:30:00Z).",
+  "Der Zeitpunkt darf nicht in der Zukunft und nicht vor 1970 liegen.": "The time can't be in the future or before 1970.",
+  "Der Name des Autors muss 1 bis 100 Zeichen lang sein.": "The author's name must be 1 to 100 characters long.",
+  "Ticketnummern behält ein Import entweder mit keepTicketNumbers oder mit ticketFloor.": "An import keeps ticket numbers either with keepTicketNumbers or with ticketFloor.",
+  "Diese Datenbank hat keine Ticketnummer.": "This database has no ticket number.",
+  // Notes nested in a ticket import (#1285, modules/databases/record-import.ts).
+  "Höchstens 10.000 Notizen pro Aufruf.": "At most 10,000 notes per call.",
+  "Diese Ticketnummer ist schon vergeben.": "This ticket number is already taken.",
+  "Keine gültige Ticketnummer.": "Not a valid ticket number.",
+  "Der Eintrag hat keinen Wert in der Schlüsseleigenschaft.": "The record has no value in the key property.",
+  "Den Eintrag mit diesem Schlüssel darfst du nur lesen.": "You may only read the record with this key.",
+  "Kein Eintrag hat diesen Schlüssel.": "No record has this key.",
+  "Mehrere Einträge haben diesen Schlüssel, nichts wurde geändert.": "Several records have this key, nothing was changed.",
+  "Importierte Kommentare werden nicht per E-Mail versendet.": "Imported comments are not sent by e-mail.",
   // Incoming chat webhooks (#1234, modules/chat/chat-webhooks.ts).
   "Eingehende Webhooks verwalten nur Kanal-Admins.": "Only channel admins manage incoming webhooks.",
   "Eingehende Webhooks gibt es nur in Kanälen.": "Incoming webhooks exist only in channels.",
@@ -654,6 +675,8 @@ const exact = {
   "Dieser Workflow wurde noch nicht aktiviert.": "This workflow has not been activated yet.",
   "Keine Workflow-Datei.": "Not a workflow file.",
   "Die KI hat keinen brauchbaren Workflow vorgeschlagen. Bitte anders beschreiben.": "The AI did not suggest a usable workflow. Please describe it differently.",
+  // "Mit KI erstellen" on dashboards (#1277).
+  "Die KI hat kein brauchbares Dashboard vorgeschlagen. Bitte anders beschreiben.": "The AI did not suggest a usable dashboard. Please describe it differently.",
   "Instanzumzug: bitte prüfen und wieder aktivieren.": "Instance move: please check and activate again.",
   // Workflows wave 2 (#168): approvals, credentials, webhooks, HTTP, AI, e-mail.
   "Antwort größer als 1 MB.": "Answer larger than 1 MB.",
@@ -2315,6 +2338,11 @@ const exact = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 } satisfies Record<string, string>;
 const patterns: [RegExp, string][] = [
+  // SLA tracking (#1264, modules/sla/sla-server.ts): the notification's text.
+  [/^SLA gefährdet: „(.+)“ – Erste Antwort$/s, "SLA at risk: “$1” – first response"],
+  [/^SLA gefährdet: „(.+)“ – Lösung$/s, "SLA at risk: “$1” – resolution"],
+  [/^SLA verpasst: „(.+)“ – Erste Antwort$/s, "SLA missed: “$1” – first response"],
+  [/^SLA verpasst: „(.+)“ – Lösung$/s, "SLA missed: “$1” – resolution"],
   // A ZIP entry that cannot be read (modules/import-export/zip-errors.ts, #1088).
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ steht nicht dort, wo das Inhaltsverzeichnis ihn angibt\.$/s, "Damaged ZIP archive: the entry “$1” is not where the table of contents places it."],
   [/^Nur das zusammenzuführende Konto hat den Schlüssel des verschlüsselten Bereichs „(.+)“\. Gib den Bereich zuerst dem Zielkonto frei, sonst ließe er sich nie mehr öffnen\.$/s, "Only the account being merged holds the key of the encrypted space “$1”. Share the space with the target account first, otherwise it could never be opened again."],
@@ -2574,6 +2602,9 @@ const patterns: [RegExp, string][] = [
     "Your transcription minutes are not enough for this recording ($1 of $2 minutes left this month, $3 needed).",
   ],
   [/^Maximal (\d+) MB pro Datei\.$/, "At most $1 MB per file."],
+  // Pictures of formatted form answers (#1269, app/api/forms/[token]/handler.ts).
+  [/^(.+): maximal (\d+) Bilder\.$/, "$1: at most $2 pictures."],
+  [/^(.+): nur PNG, JPEG, GIF oder WebP\.$/, "$1: only PNG, JPEG, GIF or WebP."],
   [/^Von „(.+)“ nach „(.+)“ ist im Workflow nicht vorgesehen\.$/, "Changing from “$1” to “$2” is not part of the workflow."],
   [/^„(.+)“ braucht: (.+)\.$/, "“$1” needs: $2."],
   [/^„(.+)“ dürfen nur Verantwortliche der Datenbank setzen\.$/, "Only owners of the database may set “$1”."],

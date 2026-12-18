@@ -1,4 +1,5 @@
 import { commentEvent } from "@/modules/workflows/hooks";
+import { slaCommented } from "@/modules/sla/sla-server";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { commentRecipients, mayHear, mayHearComment } from "@/modules/document-model/comment-recipients";
 import { mentionWebhook } from "@/modules/notifications/webhooks";
@@ -339,6 +340,8 @@ async function addMessage(
   if (!first) await bumpVersion(thread.id);
   await notify(user, page, thread.id, first, commentMentions(message.content), false, attachmentNote(message.content), message.body);
   await commentEvent(page.id, thread.row_id, user.id, { id: messageId, text: message.body, inline: true, attachments: commentAttachments(message.content).length });
+  // A record's SLA (#1264): a reply by the team can meet its first response.
+  await slaCommented(page.id, thread.row_id, user.id);
 }
 // The document write has already checked edit access and generation.
 // Validate positions against the merged document under that same lock.

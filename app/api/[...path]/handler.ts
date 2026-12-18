@@ -778,6 +778,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const { requesterStatus } = await import("@/modules/capture/requester-mail");
       return Response.json(await requesterStatus(user, z.uuid().parse(path[1]), z.uuid().parse(path[3])), { headers: { "Cache-Control": "no-store" } });
     }
+    // The record's SLA (#1264, modules/sla/sla-server.ts).
+    if (path.length === 5 && path[0] === "pages" && path[2] === "rows" && path[4] === "sla") {
+      const { rowSla } = await import("@/modules/sla/sla-server");
+      return Response.json(await rowSla(user, z.uuid().parse(path[1]), z.uuid().parse(path[3])), { headers: { "Cache-Control": "no-store" } });
+    }
     // The record's activity (#1091, modules/databases/row-activity.ts): newest first,
     // ?before=<next of the last page>&limit=1..200.
     if (path.length === 5 && path[0] === "pages" && path[2] === "rows" && path[4] === "activity") {

@@ -19,6 +19,7 @@ import { PlaceholderMenu, editorIn } from "@/modules/database-model/ui/placehold
 import type { SaveStatus } from "@/modules/document-model/save-status";
 import { isPendingRow, onPendingChange as subscribePending, sendPendingNow } from "@/modules/ui/offline-pending";
 import { offlineRowGeneration } from "@/modules/offline/ui/offline-uploads";
+import { documentKey, forgetDocumentLinks, publishDocumentLinks } from "@/modules/documents/page-layout-prefs-client";
 const DocumentEditor = dynamic(() => loadView(() => loadHost("editor")), { ssr: false });
 type RowDocumentData = {
   html: string;
@@ -30,7 +31,6 @@ type RowDocumentData = {
 // kept on this device. The server creates it blank with the same
 // generation when the record is sent, so the editor goes on unchanged.
 const offlineDocument = (rowId: string): RowDocumentData => ({ html: "", state: "", generation: offlineRowGeneration(rowId), snapshots: [] });
-const onHtml = () => {};
 
 export default function RowDocument({
   pageId,
@@ -193,6 +193,16 @@ export default function RowDocument({
     : undefined;
   // Versions and templates are the server's: once the record is there.
   const notYet = pending || creating ? t("Geht, sobald der Eintrag synchronisiert ist.", "Available once the record is synced.") : undefined;
+  // What the record's content links, for its sub-page list (#1283,
+  // modules/databases/ui/record-sub-pages.tsx): as it loads and while it is typed;
+  // forgotten when the record closes.
+  const linksKey = documentKey(pageId, rowId);
+  const onHtml = useCallback((value: string) => publishDocumentLinks(linksKey, value), [linksKey]);
+  const loadedHtml = data?.html;
+  useSubscription(() => {
+    if (loadedHtml !== undefined) publishDocumentLinks(linksKey, loadedHtml);
+    return () => forgetDocumentLinks(linksKey);
+  }, [linksKey, loadedHtml]);
   const section = useRef<HTMLElement>(null);
   const { busy, run } = useDatabaseAction(onError);
   function act(action: string, extra: { snapshotId?: string; name?: string; replaceId?: string } = {}) {

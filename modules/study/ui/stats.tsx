@@ -18,6 +18,7 @@ import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { StudyModel } from "./focus-core";
 import { localZone } from "@/modules/ui/ui/format";
 import type { studyStats } from "@/modules/study/study-stats";
+import { formatClockTime } from "@/modules/ui/clock";
 
 // Tailwind (unit U4+): the statistics' parts. study-stats, study-heatmap and
 // study-stats-model stay as hooks (scripts/gallery/scenes.ts, the
@@ -255,7 +256,7 @@ export function StudyStatsPanel({ pageId, workspaceId, version }: { pageId?: str
   return (
     <>
       <StudyStats stats={stats} />
-      <p className="muted text-sm">{t("Nur du siehst diese Zahlen. Ein Lerntag beginnt um 04:00 Uhr.", "Only you see these numbers. A study day starts at 04:00.")}</p>
+      <p className="muted text-sm">{t(`Nur du siehst diese Zahlen. Ein Lerntag beginnt um ${formatClockTime("04:00")}.`, `Only you see these numbers. A study day starts at ${formatClockTime("04:00")}.`)}</p>
     </>
   );
 }

@@ -17,7 +17,7 @@
 import { errorMessage } from "@/modules/platform/error-message";
 import { personCell, personIds } from "@/modules/database-model/person-values";
 import { createHash } from "node:crypto";
-import { and, asc, eq, getTableColumns, gte, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gte, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
 import { audit, id, one, transaction, nowText } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { commentsTable } from "@/modules/platform/db-schema/comments";
@@ -381,6 +381,7 @@ async function pullComments(ctx: Context, rowId: string, issue: RemoteIssue) {
 }
 async function pushComments(ctx: Context, rowId: string, number: number) {
   if (!ctx.config.comments.push) return;
+  // Imported history (#1263, #1285: notes, internal, system lines) stays here.
   const linked = orm.select({ one: sql`1` }).from(CL).where(eq(CL.comment_id, commentsTable.id));
   const comments = await orm
     .select({ id: commentsTable.id, body: commentsTable.body, name: usersTable.name })
@@ -392,6 +393,10 @@ async function pushComments(ctx: Context, rowId: string, number: number) {
         eq(commentsTable.row_id, rowId),
         gte(commentsTable.created_at, sqlTime(ctx.map.created_at)),
         notExists(linked),
+        isNull(commentsTable.import_author),
+        isNull(commentsTable.import_ref),
+        isNull(commentsTable.internal),
+        isNull(commentsTable.system),
       ),
     )
     .orderBy(asc(commentsTable.created_at))

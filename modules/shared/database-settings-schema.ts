@@ -4,6 +4,7 @@ import { cleanNotifyMessage } from "@/modules/shared/notify-template";
 import { filterSchema } from "@/modules/shared/filter-schema";
 import { z } from "zod";
 import { APPLY_MODES } from "./apply-modes";
+import { slaSchema } from "./sla-schema";
 
 const fid = z.string().min(1).max(500);
 
@@ -39,6 +40,9 @@ export const automationTrigger = z.discriminatedUnion("type", [
     time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).default("09:00"),
     timeZone: z.string().min(1).max(100).default("UTC"),
   }),
+  // SLA tracking (#1264, modules/sla/sla.ts): a record's target is at risk or was
+  // missed – once per record, target and level (modules/sla/sla-server.ts).
+  z.object({ type: z.literal("sla"), level: z.enum(["risk", "missed"]).default("missed"), target: z.enum(["any", "response", "resolution"]).default("any") }),
 ]);
 
 export const automationAction = z.discriminatedUnion("type", [
@@ -128,6 +132,8 @@ export const settingsSchema = z.object({
   workflow: workflowSchema.optional(),
   automations: z.array(automationSchema).max(50).optional(),
   sprints: z.array(sprintSchema).max(200).optional(),
+  // SLA tracking (#1264, modules/sla/sla.ts): working hours, targets, pauses.
+  sla: slaSchema.optional(),
   // A number property with story points or hours; empty counts records.
   pointsField: fid.optional(),
   // "Erwähnungen färben nach …" (#1066, modules/document-model/mention-colors.ts): a select

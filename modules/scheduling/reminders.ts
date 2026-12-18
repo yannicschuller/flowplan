@@ -18,8 +18,9 @@ import { schedSentTable } from "./db-schema/sched-sent";
 import { notificationFields } from "@/modules/platform/notification-fields";
 import { contentLocale } from "@/modules/platform/content-locale";
 import { userLocale } from "@/modules/platform/user-locale";
-import { ensureOccurrencePage, purgeEnded, ruleOf, timeOf, whenText, type MeetingRow } from "@/modules/calls/meetings";
+import { ensureOccurrencePage, purgeEnded, ruleOf, timeOf, whenParams, whenText, type MeetingRow } from "@/modules/calls/meetings";
 import { meetingHash } from "@/modules/calls/meeting-rules";
+import { userClockHours } from "@/modules/notifications/user-clock";
 import { dropStale } from "@/modules/calls/guests";
 import { occurrenceStarts } from "@/modules/shared/time";
 
@@ -76,7 +77,7 @@ export async function schedulingDueRound(now = Date.now()) {
         const [user] = await orm.select({ disabled: usersTable.disabled }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
         if (!user || user.disabled) continue;
         const locale = (await userLocale(userId)) ?? contentLocale();
-        const [actor_id, subtype, severity, params, excerpt] = notificationFields({ subtype: "meeting_reminder", params: { meeting: m.title, when: whenText(m, locale, start) } });
+        const [actor_id, subtype, severity, params, excerpt] = notificationFields({ subtype: "meeting_reminder", params: { meeting: m.title, when: whenText(m, locale, start, await userClockHours(userId, locale)), ...whenParams(m, start) } });
         await orm.insert(notificationsTable).values({
           id: newId(),
           user_id: userId,

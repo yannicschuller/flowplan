@@ -439,13 +439,16 @@ export const captureParseSchema = z.object({
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   locale: z.string().max(20).optional(),
   targetId: z.uuid().optional(),
+  // The device's time zone (IANA): "in 2 Stunden" (#1266) is that long from
+  // now there, as the save reads it; without it those words stay text.
+  zone: z.string().max(100).optional(),
 });
 const TARGET_CHIPS = ["tag", "person", "priority", "relation", "heading"] as const;
 export async function captureParse(user: Identity, raw: Parameters<typeof captureParseSchema.parse>[0]) {
   const input = captureParseSchema.parse(raw);
   const lang = (input.locale || "").slice(0, 2).toLowerCase();
   const locale = lang === "de" || lang === "en" || lang === "fr" ? lang : undefined;
-  const context = { today: input.today, ...(!!locale && { locale }) } satisfies { today: string; locale?: "de" | "en" | "fr" };
+  const context = { today: input.today, ...(!!locale && { locale }), ...(!!input.zone && { zone: input.zone }) } satisfies { today: string; locale?: "de" | "en" | "fr"; zone?: string };
   const draft = captureDraft(input.text, context);
   if (!input.targetId) return draft;
   let page: Page;

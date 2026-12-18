@@ -32,7 +32,7 @@ import { snapshotsTable } from "@/modules/platform/db-schema/snapshots";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
-import { requirePage, pageRole, spaceRole } from "@/modules/workspaces/permissions";
+import { isGuest, requirePage, pageRole, spaceRole } from "@/modules/workspaces/permissions";
 import { journalDayTitlePattern } from "@/modules/journal/journal-extras";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, requireUnlocked } from "@/modules/page-locks/page-locks";
 import { requirePlaintext, requirePlaintextSpace } from "@/modules/auth/e2ee-server";
@@ -192,6 +192,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     await requirePlaintext(root);
   }
   const workspaceId = space ? space.workspace_id : root!.workspace_id;
+  // Internal notes of a ticket import (#1285) are not for guests.
+  const guestExport = !options.emergency && (await isGuest(user, workspaceId));
   const scope = options.emergency ? new Set(options.emergency.spaceIds) : null;
   if (scope && !scope.has(space ? space.id : root!.space_id)) throw new HttpError(403, "Keine Berechtigung für diese Seite.");
   const locked = scope
@@ -710,7 +712,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       .select({ name: usersTable.name, body: c.body, rich_body: c.rich_body, resolved: c.resolved, created_at: c.created_at, removed_by: c.removed_by })
       .from(c)
       .leftJoin(usersTable, eq(usersTable.id, c.author_id))
-      .where(and(eq(c.page_id, pageId), rowId ? eq(c.row_id, rowId) : isNull(c.row_id)))
+      .where(and(eq(c.page_id, pageId), rowId ? eq(c.row_id, rowId) : isNull(c.row_id), guestExport ? isNull(c.internal) : undefined))
       .orderBy(asc(c.created_at));
     const t = inlineThreadsTable;
     const threads = await orm

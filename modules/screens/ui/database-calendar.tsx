@@ -63,6 +63,7 @@ import {
 } from "@/modules/shared/date-values";
 import { scheduleFields, dateDay } from "@/modules/database-model/database-timeline";
 import { formatFieldDate } from "@/modules/database-model/field-format";
+import { useClockVersion } from "@/modules/ui/use-clock";
 import type { Field, Row, View } from "@/modules/shared/types";
 import { serverMessage } from "@/modules/i18n/server-message";
 
@@ -128,6 +129,8 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
 }) {
   const t = useT();
   const locale = useLocale();
+  // Times of properties without their own format follow the clock (#1276).
+  useClockVersion();
   const displayZoneState = useSyncExternalStore(
     subscribeDisplayTimeZone,
     displayTimeZoneSnapshot,
@@ -1070,22 +1073,27 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
                               heightDelta =
                                 active?.operation === "resize-time-end"
                                   ? active.dy
-                                  : -shiftY;
+                                  : -shiftY,
+                              height = Math.max(
+                                20,
+                                ((segment.end - segment.start) / 60000) * PX +
+                                  heightDelta,
+                              ),
+                              // Short entries (#1293) put title and time on
+                              // one line, so the title stays readable; the
+                              // shortest ones lose the vertical padding too.
+                              size =
+                                height < 26 ? " short tiny" : height < 45 ? " short" : "";
                             return (
                               <div
                                 key={actual.id}
-                                className={`calendar-time-event absolute [background:var(--blue-light)] text-foreground ${drag?.row.id === actual.id ? "is-dragging" : ""}`}
+                                className={`calendar-time-event${size} absolute [background:var(--blue-light)] text-foreground ${drag?.row.id === actual.id ? "is-dragging" : ""}`}
                                 data-row-id={actual.id}
                                 style={{
                                   top:
                                     ((segment.start - day.start) / 60000) * PX +
                                     shiftY,
-                                  height: Math.max(
-                                    20,
-                                    ((segment.end - segment.start) / 60000) *
-                                      PX +
-                                      heightDelta,
-                                  ),
+                                  height,
                                   transform:
                                     active?.operation === "move-time"
                                       ? `translate(${active.dx}px, ${active.dy}px)`

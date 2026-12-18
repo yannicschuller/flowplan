@@ -1,6 +1,7 @@
 // The currencies of number properties (modules/database-model/field-format.ts): the
-// German name and the ISO code per format key. Here because the label tables of
-// i18n (modules/i18n/i18n-labels.ts) list them and i18n imports no feature.
+// German name and the ISO code per format key, and the number formats built
+// from them. Here because the label tables of i18n (modules/i18n/i18n-labels.ts)
+// list them and i18n imports no feature.
 export const currencies = {
   eur: ["Euro", "EUR"],
   usd: ["US-Dollar", "USD"],
@@ -40,3 +41,12 @@ export const currencies = {
   aed: ["VAE-Dirham", "AED"],
   sar: ["Saudi-Riyal", "SAR"],
 } as const;
+// Display formats of number properties (#1276: here with the currencies).
+// Stored values never change; only their presentation does.
+export const numberFormats = Object.fromEntries<string>([
+  ["", "Zahl"],
+  ["plain", "Zahl ohne Tausendertrennzeichen"],
+  ["decimal2", "Zahl mit 2 Nachkommastellen"],
+  ["percent", "Prozent"],
+  ...Object.entries(currencies).map(([key, [name, code]]) => [key, `${name} (${code})`] as const),
+]);

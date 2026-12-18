@@ -9,6 +9,7 @@ import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { displayDateTime } from "@/modules/shared/display-date";
+import { SlaChip } from "@/modules/sla/ui/sla-chip";
 import { postUpload } from "@/modules/ui/upload-progress";
 import { takeDropped, type Dropped } from "@/modules/files/dropped-files";
 import { carriesFiles } from "@/modules/files/file-page-uploads";
@@ -36,12 +37,14 @@ import { recordsClipboard, type ClipboardContext } from "@/modules/databases/dat
 import { suggestedPrefix } from "@/modules/database-model/ticket-ids";
 import { NextTicketNumber, TicketTakeover, useTicketPreview, type TakeoverChoice } from "@/modules/databases/ui/ticket-numbers";
 import { importTicketNumbers } from "@/modules/databases/import-mapping";
-import { addSummaries, emptySummary, fileKeys, importKey, updateCells, type MatchAnswer } from "@/modules/databases/import-keys";
-import type { MappedImport, MatchPreview } from "@/modules/databases/ui/import-mapping";
+import { addSummaries, emptySummary, fileKeys, importKey, isRelationMatchField, updateCells, type MatchAnswer, type RelationMatchAnswer } from "@/modules/databases/import-keys";
+import type { MappedImport, MatchPreview, RelationPreview } from "@/modules/databases/ui/import-mapping";
 import { skippedReasons, summaryLine } from "@/modules/databases/ui/import-summary";
 import { parentField, treeOrder } from "@/modules/database-model/subtasks";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { headerSelection, toggleShown } from "@/modules/documents/table-selection";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useClockVersion } from "@/modules/ui/use-clock";
 import { confirmAsk, confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { Select } from "@/modules/ui/ui/select";
 import { RowAccess, rowAccessSummary } from "@/modules/databases/ui/row-access";
@@ -327,6 +330,7 @@ import { DraftInput } from "@/modules/databases/ui/draft-input";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { RecordActivity } from "@/modules/databases/ui/record-activity";
 import { RecordCommentBox } from "@/modules/comments/ui/record-comment-box";
+import { usePageCommentsPlace } from "@/modules/documents/page-layout-prefs-client";
 import { PageComment } from "@/modules/comments/ui/page-comment";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { RecordSkeleton, rememberViewType, ViewSkeleton } from "@/modules/ui/ui/skeleton";
@@ -394,6 +398,8 @@ import { exportName } from "@/modules/shared/export-name";
 import { PDF_MAX_RECORDS } from "@/modules/shared/print-options";
 // What the server answers for the file's unique keys (rows.import.match).
 const matchAnswer = z.object({ matched: z.number(), readOnly: z.number(), ambiguous: z.number(), missing: z.number(), ambiguousKeys: z.array(z.string()) }) satisfies z.ZodType<MatchAnswer>;
+// What a relation column's values find (rows.import.relations, #1268).
+const relationMatchAnswer = z.object({ matched: z.number(), missing: z.number(), ambiguous: z.number(), missingValues: z.array(z.string()), ambiguousValues: z.array(z.string()) }) satisfies z.ZodType<RelationMatchAnswer>;
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 // The options of a select in the property settings, with their colours
@@ -426,6 +432,7 @@ const fieldNames = {
   time: ["Zeiterfassung", "Time tracking"],
   sprint: ["Sprint", "Sprint"],
   aliases: ["Aliasse (andere Namen)", "Aliases (other names)"],
+  sla: ["SLA (Ampel)", "SLA (traffic light)"],
 } satisfies Record<FieldType, [string, string]>;
 type RowCommand = Parameters<CommandRunner>[1];
 type CellValue = Row["cells"][string];
@@ -623,6 +630,9 @@ function openHash(hash: string) {
 // Every view sets the record it sits in for its filter controls (#649); a
 // view nested in another starts without one.
 export default function DatabaseView(props: DatabaseViewProps) {
+  // Times of date properties without their own format follow the clock
+  // (#1276): the setting, the app's device clock.
+  useClockVersion();
   return (
     <ThisRecordContext.Provider value={props.data.thisRecord ?? null}>
       <DatabaseViewBody {...props} />
@@ -738,6 +748,8 @@ function DatabaseViewBody({
   const hiddenModules = useHiddenModules();
   // Comments hidden (#794): no record section, feed counts or feed field.
   const commentsShown = !hiddenModules.includes("comments");
+  // "Seitenkommentare: über dem Text" (#1282): a record opened as a page shows its comments above its content.
+  const commentsAbove = usePageCommentsPlace() === "above";
   const [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>();
   // The server sends this database's rows once (as rows); relations to
   // itself and rollups read them from here.
@@ -2240,6 +2252,13 @@ function DatabaseViewBody({
     const importFields = all.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name));
     const mapped = await mapInSlices(result.rows, csvImporter(importFields, all, csvContext()), 2000, signal);
     if (!mapped) return;
+    // Relations matched by another property (#1268): their cells go as the
+    // file has them; the server finds the records (rows.import).
+    const relationMatch = result.relationMatch;
+    for (const fieldId of Object.keys(relationMatch ?? {})) {
+      const field = importFields.find((f) => f.id === fieldId);
+      if (field) mapped.forEach((cells, i) => (cells[fieldId] = result.rows[i][field.name] ?? ""));
+    }
     const match = result.match;
     const keyProperty = match ? all.find((f) => f.id === match.fieldId) : undefined;
     if (match && (!keyProperty || result.ticket)) throw new Error(t("Die Schlüsselspalte passt nicht.", "The key column does not fit."));
@@ -2286,6 +2305,7 @@ function DatabaseViewBody({
               timeZone,
               ...(!!ticket && { ticketFloor: ticket.floor }),
               ...(match && { match: { fieldId: match.fieldId, addMissing: match.addMissing } }),
+              ...(relationMatch && { relationMatch }),
             },
             (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }),
           ),
@@ -2359,6 +2379,24 @@ function DatabaseViewBody({
     const answer = matchAnswer.parse(await mutate({ pageId: page.id, action: "rows.import.match", fieldId, keys: unique }, { refresh: false }));
     return { keys, answer };
   };
+  // Relations matched by another property (#1268): the properties of the
+  // related database the person may read that can identify a record, and
+  // what a column's values would link.
+  const relationProperties = (field: Field) => {
+    const schema = field.relationPage === page.id ? fields : field.relationPage ? data.relatedSchemas?.[field.relationPage] : undefined;
+    const title = schema?.[0];
+    return { title, properties: (schema ?? []).filter((f) => f !== title && isRelationMatchField(f)) };
+  };
+  const relationTitlesMiss = (field: Field, values: string[]) => {
+    const read = csvImporter([field], fields, csvContext());
+    return values.some((v) => {
+      if (!v.trim()) return false;
+      const linked = read({ [field.name]: v })[field.id];
+      return !Array.isArray(linked) || !linked.length;
+    });
+  };
+  const previewRelations: RelationPreview = async (fieldId, propertyId, values) =>
+    relationMatchAnswer.parse(await mutate({ pageId: page.id, action: "rows.import.relations", fieldId, propertyId, values }, { refresh: false }));
   const copiedMessage = (count: number) =>
     count === 1 ? t("1 Eintrag kopiert", "1 record copied") : t(`${count} Einträge kopiert`, `${count} records copied`);
   async function copySelection() {
@@ -2418,6 +2456,31 @@ function DatabaseViewBody({
         ).values(),
       ]
     : shown;
+  // "Select all" (modules/documents/table-selection.ts): in pages (#1173) or while a large
+  // database loads on scrolling (#383) the header checkbox takes the records
+  // the table shows – the page, or those loaded so far – and the selection
+  // bar offers every record of the view. Otherwise what it shows, as before.
+  const partialTable = view.type === "table" && !phoneCards && (!!pageSize || paging.window);
+  const headerRows = !partialTable
+    ? selectableRows
+    : pageSize
+      ? treeParent
+        ? onPage(treeOrder(shown, treeParent, treeCollapsed)).map((x) => x.row)
+        : onPage(shown)
+      : shown;
+  const header = headerSelection({ shownIds: headerRows.map((r) => r.id), total: shownCount, selected: selection, partial: partialTable });
+  function selectWholeView() {
+    // A window: every record of the view, from the server.
+    if (!paging.window) return setSelection(new Map(shown.map((r) => [r.id, r.version])));
+    paging
+      .selectAll()
+      .then((ids) => {
+        // Unless the selection changed while the records were read.
+        const all = new Map(ids.map((r) => [r.id, r.version]));
+        setSelection((current) => (current === selection ? all : current));
+      })
+      .catch((error) => onError(error instanceof Error ? error.message : String(error)));
+  }
   const canGroupEdit =
     editable && !!groupField && !computedTypes.includes(groupField.type);
   const canSubEdit =
@@ -3476,7 +3539,7 @@ function DatabaseViewBody({
   // `place`: a table cell (links open, line breaks as spaces), a card or
   // list entry (a button: no links inside, line breaks as spaces) or a
   // block (the feed: line breaks shown).
-  function display(r: Pick<Row, "cells">, f: Field, place: "cell" | "button" | "block" = "cell") {
+  function display(r: Pick<Row, "cells" | "sla">, f: Field, place: "cell" | "button" | "block" = "cell") {
     const v = r.cells[f.id];
     // Formatted text (#126).
     if (isFormattedText(f, fields))
@@ -3513,6 +3576,8 @@ function DatabaseViewBody({
       const sprint = data.database.settings?.sprints?.find((s) => s.id === v);
       return sprint ? <span className={`sprint-chip sprint-${sprint.state}`}>{sprint.name}</span> : null;
     }
+    // SLA tracking (#1264): the traffic light with the time left.
+    if (f.type === "sla") return <SlaChip value={v} info={r.sla} sla={data.database.settings?.sla} compact={place === "button"} />;
     if (f.type === "time") {
       const spent = isCellNumber(v) ? v : 0;
       const estimate = f.estimateField ? Number(r.cells[f.estimateField]) : NaN;
@@ -5465,7 +5530,33 @@ function DatabaseViewBody({
           role="toolbar"
           aria-label={t("Ausgewählte Einträge", "Selected records")}
         >
-          <strong>{selectionRows.length} {t("ausgewählt", "selected")}</strong>
+          {header.offer ? (
+            // Gmail-like (modules/documents/table-selection.ts): the page (or what has
+            // loaded) is selected – the whole view is one click away.
+            <span className="bulk-toolbar-scope" role="status">
+              <strong>
+                {header.offer === "all"
+                  ? t(`Alle ${shownCount.toLocaleString(LOCALE_TAG)} ausgewählt`, `All ${shownCount.toLocaleString(LOCALE_TAG)} selected`)
+                  : selectionRows.length !== headerRows.length
+                    ? `${selectionRows.length.toLocaleString(LOCALE_TAG)} ${t("ausgewählt", "selected")}`
+                    : pageSize
+                    ? t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} auf dieser Seite ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} on this page selected`)
+                    : t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} geladene Einträge ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} loaded records selected`)}
+              </strong>
+              <span aria-hidden="true">·</span>
+              {header.offer === "all" ? (
+                <button type="button" className="text-button" onClick={() => setSelection(new Map())}>
+                  {t("Auswahl aufheben", "Clear selection")}
+                </button>
+              ) : (
+                <button type="button" className="text-button" disabled={bulkBusy} onClick={selectWholeView}>
+                  {t(`Alle ${shownCount.toLocaleString(LOCALE_TAG)} auswählen`, `Select all ${shownCount.toLocaleString(LOCALE_TAG)}`)}
+                </button>
+              )}
+            </span>
+          ) : (
+            <strong>{selectionRows.length} {t("ausgewählt", "selected")}</strong>
+          )}
           {tooManyRows && (
             <span className="bulk-toolbar-limit basis-full order-1 text-muted-foreground [font-size:var(--text-xs)]" role="status">
               {t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`)}
@@ -5604,7 +5695,7 @@ function DatabaseViewBody({
           <table
             ref={tableRef}
             {...tableAccessibility}
-            className={`data-table border-collapse text-left configurable-table table-fixed${wrapCells ? " wrap-cells" : ""}`}
+            className={`data-table border-collapse text-left configurable-table table-fixed${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}`}
             style={{
               // The selection column is wider on touch screens
               // (--selection-column, app/mobile-ux.css); the pinned first
@@ -5638,32 +5729,15 @@ function DatabaseViewBody({
                           type="checkbox"
                           aria-label={t("Alle sichtbaren Einträge auswählen", "Select all visible records")}
                           disabled={bulkBusy}
-                          checked={
-                            paging.window
-                              ? shownCount > 0 && selection.size >= Math.min(shownCount, ROWS_BULK_MAX + 1)
-                              : selectableRows.length > 0 &&
-                                selectableRows.every((r) => selection.has(r.id))
-                          }
-                          onChange={(e) => {
-                            // A window: every record of the view, from the server.
-                            if (paging.window && e.target.checked) {
-                              paging
-                                .selectAll()
-                                .then((ids) => {
-                                  const all = new Map(ids.map((r) => [r.id, r.version]));
-                                  setSelection((current) => current === selection ? all : current);
-                                })
-                                .catch((error) => onError(error instanceof Error ? error.message : String(error)));
-                              return;
-                            }
-                            setSelection(
-                              e.target.checked
-                                ? new Map(
-                                    selectableRows.map((r) => [r.id, r.version]),
-                                  )
-                                : new Map(),
-                            );
+                          checked={header.checked}
+                          ref={(el) => {
+                            if (el) el.indeterminate = header.indeterminate;
                           }}
+                          onChange={(e) =>
+                            setSelection((previous) =>
+                              toggleShown({ selection: previous, shown: headerRows, checked: e.target.checked, partial: partialTable, offer: header.offer }),
+                            )
+                          }
                         />
                       </label>
                     </div>
@@ -6536,6 +6610,9 @@ function DatabaseViewBody({
             fields={fields}
             canCreate={editable && allowFieldChanges}
             previewMatch={editable && (data.rowsPaged || data.rows.length > 0) ? previewMatch : undefined}
+            relationProperties={relationProperties}
+            previewRelations={previewRelations}
+            relationTitlesMiss={relationTitlesMiss}
             onClose={() => setImporting(null)}
             onError={onError}
             onImport={async (mapped, progress, signal) => {
@@ -6945,6 +7022,15 @@ function DatabaseViewBody({
                         disabled={!viewEditable}
                         checked={!!view.wrapCells}
                         onChange={(checked) => updateView({ wrapCells: checked || undefined })}
+                      />
+                    )}
+                    {view.type === "table" && (
+                      // Zebra rows: every other row lightly shaded.
+                      <SettingsToggle
+                        label={t("Zeilen abwechselnd hinterlegen", "Alternate row shading")}
+                        disabled={!viewEditable}
+                        checked={!!view.zebra}
+                        onChange={(checked) => updateView({ zebra: checked || undefined })}
                       />
                     )}
                     {view.type === "table" && (
@@ -7667,7 +7753,8 @@ function DatabaseViewBody({
               }
             >
               {/* A type of a hidden block (time tracking, #836) only for the field that has it. */}
-              {Object.entries(fieldNames).filter(([k]) => k === fieldDraft.type || moduleShownIn(hiddenModules, FIELD_MODULE[k])).map(([k, n]) => (
+              {/* The SLA property comes with SLA tracking (… → SLA), never chosen here (#1264). */}
+              {Object.entries(fieldNames).filter(([k]) => k === fieldDraft.type || (k !== "sla" && moduleShownIn(hiddenModules, FIELD_MODULE[k]))).map(([k, n]) => (
                 <option
                   key={k}
                   value={k}
@@ -8603,6 +8690,24 @@ function DatabaseViewBody({
       )}
       {(() => {
         // The record's content, in its dialog or as a page of its own (#231).
+        // The comments, and the record's activity beside them (#1091): below
+        // the record, on a record opened as a page above its content with
+        // "Seitenkommentare: über dem Text" (#1282, modules/shared/page-layout-prefs.ts).
+        const commentsFirst = commentsAbove && recordMode === "full";
+        const recordComments = selected && commentsShown && (
+          <RecordActivity
+            pageId={page.id}
+            rowId={selected.id}
+            refreshKey={selected.version}
+            comments={data.comments.filter((c) => c.row_id === selected.id)}
+            renderComment={(c, time) => <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} time={time} />}
+            composer={
+              /* Formatted, with attachments and page mentions (#450);
+                 "Intern" / "Antwort an Anfragende" above it (#1093). */
+              <RecordCommentBox key={`comment-${selected.id}`} pageId={page.id} rowId={selected.id} act={act} refreshKey={selected.version} />
+            }
+          />
+        );
         // A new record from a template: until the server filled it in (#608).
         const detail = selected && selectedCreating === "template" ? (
           <div className="row-detail">
@@ -8944,6 +9049,8 @@ function DatabaseViewBody({
                 </>)}
               </div>
               <div className="row-main">
+                {/* "Seitenkommentare: über dem Text" (#1282): on a record opened as a page above its content. */}
+                {commentsFirst && recordComments}
                 {/* Pages below the record (#231) above its document (#449). */}
                 {!record && !selectedCreating && recordLayout.subpages === "top" && (
                   <RecordSubPages
@@ -9025,21 +9132,7 @@ function DatabaseViewBody({
                     />
                   </>
                 )}
-                {/* The comments, and the record's activity beside them (#1091). */}
-                {commentsShown && (
-                  <RecordActivity
-                    pageId={page.id}
-                    rowId={selected.id}
-                    refreshKey={selected.version}
-                    comments={data.comments.filter((c) => c.row_id === selected.id)}
-                    renderComment={(c, time) => <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} time={time} />}
-                    composer={
-                      /* Formatted, with attachments and page mentions (#450);
-                         "Intern" / "Antwort an Anfragende" above it (#1093). */
-                      <RecordCommentBox key={`comment-${selected.id}`} pageId={page.id} rowId={selected.id} act={act} refreshKey={selected.version} />
-                    }
-                  />
-                )}
+                {!commentsFirst && recordComments}
               </div>
             </div>
             {selectedEditable && !phoneRecord && (

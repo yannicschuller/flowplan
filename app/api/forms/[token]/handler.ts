@@ -27,6 +27,7 @@ import { createTicket, mailTicketLink } from "@/modules/forms/service-desk";
 import { surveyClosed } from "@/modules/database-model/survey";
 import { readFormData, readTextLimited } from "@/modules/platform/request-body";
 import { mapAsync } from "@/modules/shared/each-async";
+import { cleanRichAnswer, FORM_IMAGES_PER_QUESTION, isFormImageMime, richAnswerImages, richTarget } from "@/modules/database-model/form-rich-text";
 import { publishUpload } from "@/modules/platform/storage";
 import {
   BlockedAnswer,
@@ -56,9 +57,13 @@ async function handlePOST(
     blockedFor = guarded ? token : "";
     const perHour = guarded ? form.config.answerLimits.perHour : FORM_ANSWERS_PER_HOUR;
     const fileFields = form.fields.filter((f) => f.type === "files");
+    // Long text questions with formatting and pictures (#1269): their
+    // pictures come as `image:<question>` parts and count like files.
+    const richFields = form.fields.filter((f) => richTarget(f, form.config));
     let raw: string;
     let total = 0;
     const uploads = new Map<string, File[]>();
+    const pictureUploads = new Map<string, File[]>();
     if (req.headers.get("content-type")?.startsWith("multipart/form-data")) {
       requireBodySize(req, FORM_TOTAL_BYTES + 200_000, "Antwort zu groß.");
       const data = await readFormData(req);
@@ -79,6 +84,15 @@ async function handlePOST(
         }
         if (files.length) uploads.set(field.id, files);
       }
+      for (const field of richFields) {
+        const files = data.getAll(`image:${field.id}`).filter((f): f is File => f instanceof File);
+        if (files.length > FORM_IMAGES_PER_QUESTION) throw new HttpError(400, `${field.name}: maximal ${FORM_IMAGES_PER_QUESTION} Bilder.`);
+        for (const file of files) {
+          if (file.size > FORM_FILE_BYTES) throw new HttpError(413, `${file.name}: maximal 10 MB pro Datei.`);
+          total += file.size;
+        }
+        if (files.length) pictureUploads.set(field.id, files);
+      }
       if (total > FORM_TOTAL_BYTES)
         throw new HttpError(413, "Maximal 25 MB Dateien je Antwort.");
     } else raw = await readTextLimited(req, 400_000, "Antwort zu groß.");
@@ -89,6 +103,17 @@ async function handlePOST(
     // File answers only come from uploads of this request.
     const cells = { ...input.cells };
     for (const field of fileFields) delete cells[field.id];
+    // A formatted answer's pictures only from this request's uploads
+    // (`upload:<n>`); every other picture reference is dropped.
+    for (const field of richFields) {
+      const value = cells[field.id];
+      if (typeof value !== "string") continue;
+      const count = pictureUploads.get(field.id)?.length || 0;
+      cells[field.id] = cleanRichAnswer(value, (ref) => {
+        const n = /^upload:(\d{1,2})$/.exec(ref);
+        return n && Number(n[1]) < count ? ref : null;
+      });
+    }
     const buffers = new Map<string, { file: File; data: Buffer }[]>();
     for (const [fieldId, files] of uploads)
       buffers.set(
@@ -98,6 +123,20 @@ async function handlePOST(
             file,
             data: Buffer.from(await file.arrayBuffer()),
           })),
+        ),
+      );
+    // Pictures: only PNG, JPEG, GIF or WebP by their content (no SVG).
+    const pictures = new Map<string, { file: File; data: Buffer; mime: string }[]>();
+    for (const [fieldId, files] of pictureUploads)
+      pictures.set(
+        fieldId,
+        await Promise.all(
+          files.map(async (file) => {
+            const data = Buffer.from(await file.arrayBuffer());
+            const mime = uploadMime(file.type, file.name, data);
+            if (!isFormImageMime(mime)) throw new HttpError(400, `${file.name}: nur PNG, JPEG, GIF oder WebP.`);
+            return { file, data, mime };
+          }),
         ),
       );
     // Visitors are told apart by their address. Without one (no proxy
@@ -182,31 +221,43 @@ async function handlePOST(
       // nobody (so no personal limit counts them later).
       let bytes = 0;
       for (const files of buffers.values()) for (const { data } of files) bytes += data.length;
+      for (const files of pictures.values()) for (const { data } of files) bytes += data.length;
       if (bytes && user) await enforceUserStorage(user, bytes);
       if (bytes && (!user || form.anonymous)) await takeAnonymousBudget(`form:${token}`, bytes);
       const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
-      if (buffers.size) mkdirSync(dir, { recursive: true });
-      for (const [fieldId, files] of buffers) {
-        cells[fieldId] = await mapAsync(files, async ({ file, data: raw }) => {
-          const fid = id(),
-            path = resolve(dir, fid);
-          // The type must match the content; photos lose their location.
-          const mime = uploadMime(file.type, file.name, raw);
-          const data = stripLocation(raw, mime);
-          writeFileSync(path, data);
-          onTransactionRollback(() => unlinkSync(path));
-          await publishUpload(fid);
-          await run(
-            "INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)",
-            fid,
-            form.page_id,
-            sanitizeFileName(file.name, "Datei"),
-            mime,
-            data.length,
-            form.anonymous ? null : user?.id || null,
-          );
-          return `/api/files/${fid}`;
-        });
+      if (buffers.size || pictures.size) mkdirSync(dir, { recursive: true });
+      const store = async (file: File, raw: Buffer, mime: string) => {
+        const fid = id(),
+          path = resolve(dir, fid);
+        // Photos lose their location.
+        const data = stripLocation(raw, mime);
+        writeFileSync(path, data);
+        onTransactionRollback(() => unlinkSync(path));
+        await publishUpload(fid);
+        await run(
+          "INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)",
+          fid,
+          form.page_id,
+          sanitizeFileName(file.name, "Datei"),
+          mime,
+          data.length,
+          form.anonymous ? null : user?.id || null,
+        );
+        return `/api/files/${fid}`;
+      };
+      for (const [fieldId, files] of buffers)
+        // The type must match the content.
+        cells[fieldId] = await mapAsync(files, async ({ file, data }) => await store(file, data, uploadMime(file.type, file.name, data)));
+      // Pictures become files of the database; only those the answer shows.
+      for (const [fieldId, files] of pictures) {
+        const value = cells[fieldId];
+        if (typeof value !== "string") continue;
+        const stored = new Map<string, string>();
+        for (const ref of new Set(richAnswerImages(value))) {
+          const picture = files[Number(ref.slice("upload:".length))];
+          if (picture) stored.set(ref, await store(picture.file, picture.data, picture.mime));
+        }
+        cells[fieldId] = cleanRichAnswer(value, (ref) => stored.get(ref) ?? null);
       }
       const sender = user?.id || address;
       const confirm = form.config.confirmation.enabled;
@@ -218,7 +269,7 @@ async function handlePOST(
         const created = await createTicket({ pageId: form.page_id, rowId: saved.id, title: form.title, fields: form.fields, cells: saved.cells, mail: !confirm });
         let mailed = created.mailed;
         if (confirm) {
-          mailed = await confirmFormAnswer(form.page_id, user, saved.cells, { sender, anonymous: !!form.anonymous, ticketUrl: created.url });
+          mailed = await confirmFormAnswer(form.page_id, user, saved.answers, { sender, anonymous: !!form.anonymous, ticketUrl: created.url });
           if (!mailed && created.email) mailed = await mailTicketLink({ token: created.token, email: created.email, title: form.title, locale: contentLocale() });
         }
         receipt = { token: created.token, mailed };

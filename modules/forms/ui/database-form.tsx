@@ -46,6 +46,7 @@ import { FormTextInput } from "./form-text-input";
 import { FormSpamSettings } from "./form-spam-settings";
 import type { FormSettings } from "@/modules/forms/forms";
 import type { BlockedAnswers } from "@/modules/forms/form-protection";
+import { plainRichAnswers, type RichTarget } from "@/modules/database-model/form-rich-text";
 import { cn } from "@/modules/ui/cn";
 import { FORM_CARD, FORM_HEADING, FORM_HEADING_TEXT, TEXT_LABEL } from "./survey-parts";
 
@@ -266,7 +267,8 @@ export default function DatabaseForm({
           onSubmit={async (values) => {
             requireConnection();
             if (!(await act({ action: "form.submit", cells: values }))) throw new Error(t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
-            setSent(values);
+            // The thank-you placeholders read formatted answers as text (#1269).
+            setSent(plainRichAnswers(fields, asked, values));
           }}
         />
       )}
@@ -514,7 +516,13 @@ export default function DatabaseForm({
                         const style = questionStyles(f).find((candidate) => candidate === e.target.value);
                         if (style) next[f.id] = style;
                         else delete next[f.id];
-                        setDraft({ ...draft, questionStyles: next });
+                        // A question that becomes long text takes
+                        // formatting and pictures (#1269); forms saved
+                        // before keep their plain text field.
+                        const richText = { ...draft.richText };
+                        if (next[f.id] === "long" && draft.questionStyles?.[f.id] !== "long") richText[f.id] = "property";
+                        if (next[f.id] !== "long") delete richText[f.id];
+                        setDraft({ ...draft, questionStyles: next, richText });
                       }}
                     >
                       <option value="">{t("Standard", "Default")}</option>
@@ -533,6 +541,19 @@ export default function DatabaseForm({
                   </label>
                 )}
               </div>
+              {draft.questionStyles?.[f.id] === "long" && f.type === "text" && !draft.hiddenFields.includes(f.id) && (
+                <RichTextDesign
+                  field={f}
+                  title={f.id === fields[0]?.id}
+                  target={draft.richText?.[f.id]}
+                  onChange={(target) => {
+                    const richText = { ...draft.richText };
+                    if (target) richText[f.id] = target;
+                    else delete richText[f.id];
+                    setDraft({ ...draft, richText });
+                  }}
+                />
+              )}
               {suggestible(f, draft) && !draft.hiddenFields.includes(f.id) && (
                 <SuggestionDesign
                   field={f}
@@ -793,5 +814,55 @@ function BlockDesign({
         onChange={(c) => onChange({ showIf: c })}
       />
     </section>
+  );
+}
+
+// "Formatierung und Bilder" of a long text question (#1269): on, the
+// answer takes formatting and pictures and goes into the question's
+// property or the record's document (modules/database-model/form-rich-text.ts).
+function RichTextDesign({ field, title, target, onChange }: { field: Field; title: boolean; target?: RichTarget; onChange: (target: RichTarget | undefined) => void }) {
+  const t = useT();
+  const hint = useId();
+  return (
+    <div className="form-rich-design">
+      <label className="checkbox-label">
+        <input
+          type="checkbox"
+          checked={!!target}
+          aria-label={t(`Formatierung und Bilder bei ${field.name}`, `Formatting and pictures for ${field.name}`)}
+          aria-describedby={hint}
+          onChange={(e) => onChange(e.target.checked ? "property" : undefined)}
+        />
+        {t("Formatierung und Bilder", "Formatting and pictures")}
+      </label>
+      {target && (
+        <label>
+          {t("Antwort speichern in", "Save the answer in")}
+          <Select
+            aria-label={t(`Antwort von ${field.name} speichern in`, `Save the answer of ${field.name} in`)}
+            value={target}
+            onChange={(e) => onChange(e.target.value === "document" ? "document" : "property")}
+          >
+            <option value="property">{t(`Eigenschaft „${field.name}“`, `Property “${field.name}”`)}</option>
+            <option value="document">{t("Dokument des Eintrags", "The record's document")}</option>
+          </Select>
+        </label>
+      )}
+      <small className="muted" id={hint}>
+        {!target
+          ? t("Aus: ein einfaches Textfeld.", "Off: a plain text field.")
+          : target === "document"
+            ? t(
+                "Die Antwort steht mit Listen und Bildern im Dokument des Eintrags; die Eigenschaft bleibt leer.",
+                "The answer appears with its lists and pictures in the record's document; the property stays empty.",
+              )
+            : title
+              ? t("Der Titel nimmt nur Text auf: Formatierung und Bilder fallen weg.", "The title holds plain text only: formatting and pictures are dropped.")
+              : t(
+                  "Fett, kursiv, Code und Links bleiben; Listen werden Zeilen, Bilder Links zu ihren Dateien.",
+                  "Bold, italic, code and links stay; lists become lines, pictures links to their files.",
+                )}
+      </small>
+    </div>
   );
 }

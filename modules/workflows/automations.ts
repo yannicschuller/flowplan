@@ -31,6 +31,8 @@ import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { reportTaskFailure, runTaskActions } from "./automation-task";
 import { isWorkflowText } from "./nodes/data";
+import { registerSlaWorkflowHooks, slaRowChanged, slaRowCreated } from "@/modules/sla/sla-server";
+import { emitWorkflowEvent } from "./events";
 
 type Cells = Row["cells"];
 
@@ -155,6 +157,9 @@ export async function rowChanged(user: Identity | null | "system", page: Page, r
   const actor = user === "system" ? null : user;
   const next = await spawnNextRecord(actor, page.id, rowId, props, settings, before, after);
   if (next) await rowCreatedRules(actor, page, next);
+  // SLA tracking (#1264, modules/sla/sla-server.ts): after the rules, so a status
+  // they set counts too.
+  await slaRowChanged(page, rowId, before);
   // The issue sync (modules/issues/issue-sync.ts) pushes the change.
   await queueIssuePush(page.id, rowId);
 }
@@ -163,6 +168,8 @@ export async function rowCreated(user: Identity | null, page: Page, rowId: strin
   const ran = await runRuleAutomations({ page, rowId, actor: user, event: viaForm ? "form" : "created" });
   for (const t of ran.tasks) await runTaskActions(t);
   await runInlineWorkflows({ page, rowId, actor: user, event: viaForm ? "form" : "created" });
+  // SLA tracking (#1264): the record's clock starts.
+  await slaRowCreated(page, rowId);
   await queueIssuePush(page.id, rowId);
 }
 
@@ -172,7 +179,20 @@ async function rowCreatedRules(actor: Identity | null, page: Page, rowId: string
   const ran = await runRuleAutomations({ page, rowId, actor, event: "created" });
   for (const t of ran.tasks) await runTaskActions(t);
   await runInlineWorkflows({ page, rowId, actor, event: "created" });
+  await slaRowCreated(page, rowId);
 }
+
+// SLA tracking (#1264, modules/sla/sla-server.ts) announces a threshold once per
+// record, target and level (automation_runs, key "sla:<database>"), runs
+// the rules with the trigger "SLA at risk/missed" and emits "record.sla".
+registerSlaWorkflowHooks({
+  claim: (pageId, rowId, key, at) => firstRun(`sla:${pageId}`, rowId, key, at),
+  runRule: async (page, rowId, ruleId) => {
+    const ran = await runRuleAutomations({ page, rowId, actor: null, event: "sla", only: ruleId });
+    for (const t of ran.tasks) await runTaskActions(t);
+  },
+  emit: (input) => emitWorkflowEvent("record.sla", input),
+});
 
 /* ---------- Overdue ---------- */
 
@@ -232,6 +252,7 @@ export async function processScheduledAutomations(now = Date.now()) {
       for (const rid of await runScheduledRule(a, page, who, slot, counter)) {
         const ran = await runRuleAutomations({ page, rowId: rid, actor: who, event: "created" });
         for (const t of ran.tasks) await runTaskActions(t);
+        await slaRowCreated(page, rid);
         created++;
       }
       // "Aufgabe erstellen" into a task database (modules/workflows/automation-task.ts):

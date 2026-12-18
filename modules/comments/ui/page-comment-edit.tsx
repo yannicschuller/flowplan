@@ -33,7 +33,7 @@ export default function PageCommentEdit({
   const ready = commentReady(draft.body, draft.content);
   return (
     <form
-      className="page-comment-form [.comments-panel_&]:mt-1.5 [.row-detail_.settings-section_&]:block"
+      className="page-comment-form [.comments-panel_&]:mt-1.5 [.page-comments-inline_&]:mt-1.5 [.row-detail_.settings-section_&]:block"
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy || !ready) return;

@@ -4,6 +4,8 @@ import { applyQueue } from "@/modules/offline/offline-queue";
 import { localPageChange, withLocalPages } from "@/modules/offline/offline-create";
 import { needsServer } from "@/modules/offline/offline-actions";
 import { useState, useCallback, useMemo, useRef } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { documentKey, forgetDocumentLinks, publishDocumentLinks } from "@/modules/documents/page-layout-prefs-client";
 import { z } from "zod";
 import { showToast, showUndo } from "@/modules/ui/ui/toast";
 import { commandOverlay, type Command } from "@/modules/app-shell/optimistic-commands";
@@ -120,6 +122,23 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
   const setHtml = useCallback((s: string) => {
     html.current = s;
   }, []);
+  // What the open page's text links (#1283, modules/documents/linked-pages.ts): from the
+  // page as it loads; the editor hands on its changes (onHtml, page-screen.tsx).
+  const linkedKey = data ? documentKey(data.page.id) : null;
+  const loadedHtml = data?.html;
+  // The editor's onHtml: stable per page (the editor's saving depends on it).
+  const pageHtml = useCallback(
+    (value: string) => {
+      html.current = value;
+      if (linkedKey) publishDocumentLinks(linkedKey, value);
+    },
+    [linkedKey],
+  );
+  useSubscription(() => {
+    if (!linkedKey) return () => {};
+    publishDocumentLinks(linkedKey, html.current || loadedHtml || "");
+    return () => forgetDocumentLinks(linkedKey);
+  }, [linkedKey, loadedHtml]);
   const readHtml = useCallback(() => html.current || dataRef.current?.html || "", []);
   const navigationVersion = useRef(0);
   const navigationPending = useRef(false);
@@ -369,6 +388,6 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
           : { pageId: data.page.id, value: data.sinceVisit || null },
       );
   }
-  return { bootState, setBoot, pageId, setPageId, screen, setScreen, routeSettled, setRouteSettled, dataState, setData, missingPage, setMissingPage, signedOut, setSignedOut, busy, setBusy, revalidating, setRevalidating, online, setOnline, refreshRef, offlineQueue, localWaiting, boot, data, splitReloads, currentId, currentWorkspace, screenRef, html, notify, notifyError, setHtml, readHtml, navigationVersion, navigationPending, keepNavOnce, bootMissed, refresh, refreshInBackground, setPageRows, localOpen, dataRef, missingRef, bootRef, busyRef, undoRef, mutate, act, markTasksSeen, visitedPage, setVisitedPage, since, setSince };
+  return { bootState, setBoot, pageId, setPageId, screen, setScreen, routeSettled, setRouteSettled, dataState, setData, missingPage, setMissingPage, signedOut, setSignedOut, busy, setBusy, revalidating, setRevalidating, online, setOnline, refreshRef, offlineQueue, localWaiting, boot, data, splitReloads, currentId, currentWorkspace, screenRef, html, notify, notifyError, setHtml, pageHtml, readHtml, navigationVersion, navigationPending, keepNavOnce, bootMissed, refresh, refreshInBackground, setPageRows, localOpen, dataRef, missingRef, bootRef, busyRef, undoRef, mutate, act, markTasksSeen, visitedPage, setVisitedPage, since, setSince };
 }
 export type PageDataState = ReturnType<typeof usePageData>;

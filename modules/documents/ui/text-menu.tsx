@@ -90,6 +90,7 @@ import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { CellSelection } from "@tiptap/pm/tables";
 import { blockToMath, blockToToggle } from "@/modules/documents/block-turn";
 import { highlightColors, textColors } from "@/modules/document-model/text-marks";
+import { blockColorLabels } from "@/modules/document-model/block-colors";
 import { CLEARED_MARKS, currentTextBlock, sameKind, type TextBlockKind } from "@/modules/documents/text-menu-turn";
 import type { AiAvailability } from "@/modules/ui/ui/ai-context";
 import { hasLatexText } from "@/modules/shared/latex-pattern";
@@ -200,6 +201,8 @@ export function TextMenu({
   // the same `editor.view`, and "Check all" would skip a collaborator's task.
   "use no memo";
   const t = useT();
+  // The swatches' names, translated (#1294).
+  const colorNames = blockColorLabels(t);
   const keyHints = useKeyboardHints();
   const locale = useLocale();
   const [place, setPlace] = useState<Place | null>(null);
@@ -935,12 +938,12 @@ export function TextMenu({
                 <div className="color-menu">
                   <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Textfarbe", "Text colour")}</div>
                   <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
-                    {textColors.map(([name, color]) => (
+                    {textColors.map(([id, color]) => (
                       <Dropdown.Item
                         key={color}
                         className="color-swatch"
-                        aria-label={t(`Textfarbe ${name}`, `Text colour ${name}`)}
-                        title={name}
+                        aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
+                        title={colorNames[id]}
                         style={{ color }}
                         onSelect={() => {
                           chain().setTextColor(color).run();
@@ -953,12 +956,12 @@ export function TextMenu({
                   </div>
                   <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Hintergrund", "Background")}</div>
                   <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
-                    {highlightColors.map(([name, color]) => (
+                    {highlightColors.map(([id, color]) => (
                       <Dropdown.Item
                         key={color}
                         className="color-swatch"
-                        aria-label={t(`Hintergrund ${name}`, `Background ${name}`)}
-                        title={name}
+                        aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
+                        title={colorNames[id]}
                         style={{ background: color }}
                         onSelect={() => {
                           chain().setHighlight({ color }).run();

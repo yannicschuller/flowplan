@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page, type TestInfo } from "@playwright/test";
+import type { Editor } from "@tiptap/core";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -90,6 +91,20 @@ async function commented(browser: Browser, info: TestInfo) {
     sql.close();
     await send(page, { action: "comment.create", pageId: doc.id, body: "Alter Seitenkommentar" });
     await send(page, { action: "comment.create", pageId: db.id, rowId: row.id, body: "Alter Eintragskommentar" });
+    // An open text comment: the bar below the document shows only with one (#1284).
+    await page.goto(`${origin}/#page=${doc.id}`);
+    const editor = page.locator(".tiptap.document-editor");
+    await expect(editor).toContainText("Alpha Bravo", { timeout: LOAD });
+    await editor.evaluate((el) => {
+      const { editor: tiptap }: Element & { editor?: Editor } = el;
+      if (!tiptap) throw new Error("Missing ProseMirror editor");
+      tiptap.commands.focus();
+      tiptap.commands.setTextSelection({ from: 7, to: 12 });
+    });
+    await page.keyboard.press("ControlOrMeta+Alt+m");
+    await page.getByLabel("Kommentar zur Textstelle", { exact: true }).fill("Offene Textstelle");
+    await page.getByRole("button", { name: "Kommentar senden", exact: true }).click();
+    await expect(page.locator(".inline-comment-message")).toContainText("Offene Textstelle");
     return { mobile, ownerContext, page, boot, doc, db, row };
   } catch (error) {
     await ownerContext.close();

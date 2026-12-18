@@ -1,5 +1,7 @@
 import { escapeInline, isFormattedText } from "@/modules/shared/inline-markdown";
 import { isCellText } from "@/modules/database-model/empty-value";
+import { cleanRichAnswer, FILE_REF, richAnswerEmpty, richAnswerHtml, richAnswerImages, richAnswerInline, richAnswerPlain, richTarget } from "@/modules/database-model/form-rich-text";
+import { appOrigin } from "@/modules/instance/public-origin";
 import { personIds } from "@/modules/database-model/person-values";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { z } from "zod";
@@ -16,6 +18,7 @@ import { formsTable } from "@/modules/platform/db-schema/forms";
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { notificationsTable } from "@/modules/platform/db-schema/notifications";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
+import { rowDocumentsTable } from "@/modules/platform/db-schema/row-documents";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { HttpError } from "@/modules/platform/http-error";
@@ -39,6 +42,7 @@ import { translate } from "@/modules/i18n/i18n";
 import { mailConfig, queueFormConfirmationMail } from "@/modules/notifications/mail";
 import { allow, mailAllowed } from "@/modules/platform/action-limits";
 import { withDefaults } from "@/modules/database-model/field-defaults";
+import { cleanHtml, escaped as escapedHtml, htmlState } from "@/modules/document-model/document-server";
 import { formSettings, type FormSettings } from "./form-settings-read";
 
 export { formSettings, type FormSettings } from "./form-settings-read";
@@ -228,14 +232,37 @@ export async function saveFormSubmission(
           throw new HttpError(400, `${f.name}: Datei nicht gefunden.`);
   }
   const rid = id();
+  // Formatted answers (#1269, modules/database-model/form-rich-text.ts), cleaned once more:
+  // pictures only as files of this database.
+  const rich = await richAnswers(pageId, fields, config, result.cells);
+  // A required answer that only held what cleaning removed is no answer.
+  for (const { field, value } of rich.values())
+    if (asked.requiredFields.includes(field.id) && richAnswerEmpty(value)) throw new HttpError(400, `${field.name}: Bitte ausfüllen.`);
   // Answers are plain text: formatted text properties (#126) store them
   // escaped, so "*" or "_" stay as typed.
   const escaped = { ...result.cells };
   for (const f of fields) {
-    if (!isFormattedText(f, fields)) continue;
+    if (!isFormattedText(f, fields) || rich.has(f.id)) continue;
     const value = escaped[f.id];
     if (isCellText(value)) escaped[f.id] = escapeInline(value);
   }
+  // Into the question's property (formatting as a text property holds it,
+  // pictures as links to their files; the title as plain text) or into the
+  // record's document, where the property stays empty.
+  const documentParts: { name: string; html: string }[] = [];
+  for (const [fieldId, { field, target, value }] of rich) {
+    if (target === "document") {
+      delete escaped[fieldId];
+      const html = richAnswerHtml(value);
+      if (html) documentParts.push({ name: field.name, html });
+    } else {
+      escaped[fieldId] = isFormattedText(field, fields) ? richAnswerInline(value, (ref) => `${appOrigin()}${ref}`) : richAnswerPlain(value);
+    }
+  }
+  // Several questions into the document: each under its name.
+  const documentHtml = documentParts.length
+    ? cleanHtml(documentParts.map((p) => (documentParts.length > 1 ? `<h3>${escapedHtml(p.name)}</h3>${p.html}` : p.html)).join(""))
+    : "";
   // Questions hidden or left empty get the property's default (#411); "Ersteller"
   // is the person who sends it (nobody for an anonymous answer).
   const stored = withDefaults(fields, escaped, { creator: form?.anonymous ? null : user?.id || null });
@@ -246,7 +273,9 @@ export async function saveFormSubmission(
     position: submissionPosition(),
     created_by: form?.anonymous ? null : user?.id || null,
     updated_by: form?.anonymous ? null : user?.id || null,
+    content: documentHtml,
   });
+  if (documentHtml) await orm.insert(rowDocumentsTable).values({ row_id: rid, state: htmlState(documentHtml), html: documentHtml, generation: id() });
   await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, pageId));
   // Survey answers without a title get a running one ("Antwort 12").
   const titleField = fields[0];
@@ -272,7 +301,7 @@ export async function saveFormSubmission(
   await notifyTeam(page, config, rid);
   const confirmed =
     options.confirm !== false &&
-    await confirmFormAnswer(pageId, user, result.cells, { sender: options.sender ?? user?.id ?? "", anonymous: !!form?.anonymous });
+    await confirmFormAnswer(pageId, user, plainAnswers(result.cells, rich), { sender: options.sender ?? user?.id ?? "", anonymous: !!form?.anonymous });
   // Automations: "a new record arrives through a form".
   await rowCreated(user, page, rid, true);
   const [workspace] = await orm.select({ workspace_id: pagesTable.workspace_id }).from(pagesTable).where(eq(pagesTable.id, pageId)).limit(1);
@@ -282,7 +311,34 @@ export async function saveFormSubmission(
     await emitWebhook(workspaceId, "form.submitted", payload);
     await emitWebhook(workspaceId, "row.created", payload);
   }
-  return { id: rid, cells, confirmed };
+  // `answers`: what the person gave, formatted answers as plain text – for
+  // e-mails sent after this (the customer portal's confirmation).
+  return { id: rid, cells, confirmed, answers: plainAnswers(result.cells, rich) };
+}
+
+type RichAnswer = { field: Field; target: "document" | "property"; value: string };
+// The formatted answers of a submission, cleaned: the allowed marks and
+// safe links, pictures only as files of this database that exist (the
+// form route put in only this request's uploads; a member's in-app form
+// uploaded them before).
+async function richAnswers(pageId: string, fields: Field[], config: FormConfig, cells: Row["cells"]) {
+  const out = new Map<string, RichAnswer>();
+  for (const field of fields) {
+    const target = richTarget(field, config);
+    const value = cells[field.id];
+    if (!target || !isCellText(value)) continue;
+    const known = new Set<string>();
+    for (const ref of richAnswerImages(value)) {
+      const fid = FILE_REF.exec(ref)?.[1];
+      if (fid && (await exists(filesTable, and(eq(filesTable.id, fid), eq(filesTable.page_id, pageId), isNull(filesTable.deleted_at))))) known.add(ref);
+    }
+    out.set(field.id, { field, target, value: cleanRichAnswer(value, (ref) => (known.has(ref) ? ref : null)) });
+  }
+  return out;
+}
+// The answers as text, for the confirmation e-mail.
+export function plainAnswers(cells: Row["cells"], rich: ReadonlyMap<string, RichAnswer>): Row["cells"] {
+  return Object.fromEntries(Object.entries(cells).map(([key, value]) => [key, rich.has(key) ? richAnswerPlain(value) : value]));
 }
 
 // Members chosen in the form settings hear about each new answer (kind
@@ -422,7 +478,14 @@ export async function saveFormDraft(token: string, user: Identity | null, input:
   const b = draftInput.parse(input);
   // Only answers to the form's questions; files are chosen again on sending.
   const asked = new Set(form.fields.filter((f) => f.type !== "files").map((f) => f.id));
-  const cells = Object.fromEntries(Object.entries(b.cells).filter(([key, value]) => asked.has(key) && value !== undefined));
+  // Formatted answers keep their text, not their pictures (#1269): those
+  // are added again before sending, like files.
+  const rich = new Set(form.fields.filter((f) => richTarget(f, form.config)).map((f) => f.id));
+  const cells = Object.fromEntries(
+    Object.entries(b.cells)
+      .filter(([key, value]) => asked.has(key) && value !== undefined)
+      .map(([key, value]) => [key, rich.has(key) && isCellText(value) ? cleanRichAnswer(value, () => null) : value]),
+  );
   const json = JSON.stringify(cells);
   if (json.length > 100_000) throw new HttpError(413, "Entwurf zu groß.");
   const now = Date.now();
