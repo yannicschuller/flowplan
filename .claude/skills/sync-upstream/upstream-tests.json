@@ -8939,7 +8939,7 @@
     },
     "tests/zip-import-disk.test.ts": {
       "upstream": "2d938f7f9844aa7e9f0991c3e63738039bd9d087",
-      "fork": "2945c2d4847dd37a9212c46495ea8dce449e0ad5"
+      "fork": "a7b326371b93e80d8fb5530526fd76063861d77c"
     },
     "tests/zip-import.test.ts": {
       "upstream": "c89f8933050158847e8aca374ebc2c2f6e5a2a87",

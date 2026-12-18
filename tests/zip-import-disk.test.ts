@@ -667,6 +667,35 @@ test("Notion's export: a record page without its database's CSV keeps its proper
   assert.equal(pages.filter((p) => p.title === "jyoti_2025").length, 1);
 });
 
+test("Notion's export: property lines of a page without its database that no property keeps stay text", async () => {
+  const { page, html } = await notionImport("Notion-Orphan-Kept", {
+    [`Goals/Plan ${notionId(1)}.md`]:
+      "# Plan\r\n\r\nStatus: Draft\r\nStatus: Approved\r\nOwner: \r\nNote: June 5, 2026 was the deadline\r\nDue: June 5, 2026 → June 9, 2026\r\n\r\nBody",
+    [`Goals/Talk ${notionId(2)}.md`]: "# Talk\n\nQuestion: Why?\nThe team discussed this.\nAnswer: Later\n\nMore",
+  });
+  const values = await all<{ name: string; value: string }>(
+    "SELECT d.name,v.value FROM page_property_values v JOIN page_property_defs d ON d.id=v.property_id WHERE v.page_id=? ORDER BY d.name",
+    page("Plan").id,
+  );
+  assert.deepEqual(
+    values.map((v) => [v.name, JSON.parse(v.value)]),
+    [
+      ["Due", "June 5, 2026 → June 9, 2026"],
+      ["Note", "June 5, 2026 was the deadline"],
+      ["Status", "Draft"],
+    ],
+  );
+  const plan = await html("Plan");
+  assert.match(plan, /Status: Approved/);
+  assert.match(plan, /Owner:/);
+  assert.doesNotMatch(plan, /Status: Draft/);
+  // Prose between "Name: value" lines is no property block.
+  const talk = await html("Talk");
+  assert.match(talk, /Question: Why\?/);
+  assert.match(talk, /Answer: Later/);
+  assert.equal((await all("SELECT 1 FROM page_property_values WHERE page_id=?", page("Talk").id)).length, 0);
+});
+
 test("Notion's export: a record beside several databases goes to the one whose row it matches", async () => {
   const { rows } = await import("../modules/api/api");
   const { pages, page } = await notionImport("Notion-Beside", {

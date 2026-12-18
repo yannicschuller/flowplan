@@ -4,7 +4,8 @@ import { mkdirSync, rmSync, statSync } from "node:fs";
 import { posix, resolve } from "node:path";
 import Papa from "papaparse";
 import { eq } from "drizzle-orm";
-import { id, one } from "@/modules/platform/db";
+import { all, id, one } from "@/modules/platform/db";
+import { foldName } from "@/modules/shared/fold-name";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { documentsTable } from "@/modules/platform/db-schema/documents";
@@ -405,11 +406,7 @@ export function recordRows(tables: RecordTable[], pages: RecordPage[]) {
 // The properties Notion writes below a record's heading: "Name: value"
 // lines up to the first empty line, a value of several lines continued.
 function recordProperties(markdown: string) {
-  return propertyBlock(markdown).found;
-}
-// The same lines with the text below them (heading and lines left out).
-function propertyBlock(markdown: string) {
-  const lines = markdown.replace(/^﻿/, "").split("\n");
+  const lines = markdown.split("\n");
   let i = /^#\s/.test(lines[0] || "") ? 1 : 0;
   while (i < lines.length && !lines[i].trim()) i++;
   const found: [string, string][] = [];
@@ -419,24 +416,37 @@ function propertyBlock(markdown: string) {
     else if (found.length) found[found.length - 1][1] += `\n${lines[i]}`;
     else break;
   }
-  return { found, rest: found.length ? lines.slice(i).join("\n") : "" };
+  return found;
 }
 // A Notion record page no row took (its database's CSV is not in the
 // export, or no row fits): the property lines below its heading become
-// the page's properties instead of a paragraph of text. Two lines at
-// least: Notion writes each block of a page as its own paragraph, so a
-// page's first paragraph is one line. Dates as Notion writes them
-// ("June 5, 2026 11:24 AM") become dates; anything else stays text.
+// the page's properties instead of a paragraph of text. Only a paragraph
+// right below the heading made of two or more "Name: value" lines and
+// nothing else: Notion writes each block of a page as its own paragraph,
+// so a page's own first paragraph is one line. A value that is a whole
+// date as Notion writes it ("June 5, 2026 11:24 AM") becomes a date;
+// anything else stays text. `source`: the line that gave each name's value.
+const WHOLE_DATE = /^(?:[A-Z][a-z]+ \d{1,2}, \d{4}(?: \d{1,2}:\d{2} [AP]M)?|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?)$/;
 function orphanRecordProperties(markdown: string) {
-  const block = propertyBlock(markdown);
-  if (block.found.length < 2) return null;
-  const data: Record<string, string> = {};
-  for (const [name, value] of block.found) {
-    const raw = value.trim();
-    const date = /^([A-Z][a-z]+ \d{1,2}, \d{4}|\d{4}-\d{2}-\d{2})\b/.test(raw) ? notionDate(raw) : null;
-    if (raw && !(name in data)) data[name] = date ?? raw;
+  const lines = markdown.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
+  if (!/^#\s/.test(lines[0] || "")) return null;
+  let i = 1;
+  while (i < lines.length && !lines[i].trim()) i++;
+  const found: { name: string; value: string; line: string }[] = [];
+  for (; i < lines.length; i++) {
+    const match = /^([^:\n]{1,100}): (.*)$/.exec(lines[i]);
+    if (!match) break;
+    found.push({ name: match[1], value: match[2].trim(), line: lines[i] });
   }
-  return { data, found: block.found, rest: block.rest };
+  if (found.length < 2 || (i < lines.length && lines[i].trim())) return null;
+  const data: Record<string, string> = {};
+  const source = new Map<string, number>();
+  found.forEach(({ name, value }, index) => {
+    if (!value || source.has(name)) return;
+    data[name] = (WHOLE_DATE.test(value) && notionDate(value)) || value;
+    source.set(name, index);
+  });
+  return { data, found, source, rest: lines.slice(i).join("\n") };
 }
 
 // Day files of journals in a Flowplan export: <journal folder>/YYYY/MM/
@@ -936,14 +946,15 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         // frontmatter with nothing else (as Flowplan exports it) is dropped.
         const orphan = !layout && /\.md$/i.test(node.path) && NOTION_ID.test(posix.basename(node.key)) ? orphanRecordProperties(text(node.path)) : null;
         if (orphan) {
-          const consumed = await batches.step(async () => {
-            const { meta, consumed } = await frontmatterMeta(orphan.data, workspaceId, people, { createDefinitions: manageProperties, spaceId });
+          const stored = await batches.step(async () => {
+            const { meta } = await frontmatterMeta(orphan.data, workspaceId, people, { createDefinitions: manageProperties, spaceId });
             await applyPortableMeta(user, { id: pid, workspace_id: workspaceId, space_id: spaceId }, meta, { createDefinitions: manageProperties });
-            return consumed;
+            const names = await all<{ name: string }>("SELECT d.name FROM page_property_values v JOIN page_property_defs d ON d.id=v.property_id WHERE v.page_id=?", pid);
+            return new Set(names.map(({ name }) => foldName(name)));
           });
-          // Lines that became no property (no right to define one) stay text.
-          const taken = new Set(consumed);
-          const kept = orphan.found.filter(([name, value]) => !taken.has(name) && value.trim()).map(([name, value]) => `${name}: ${value}`);
+          // Only a line whose value was stored leaves the text: a repeated
+          // name, an empty value or a value a property refused stays.
+          const kept = orphan.found.filter(({ name }, index) => orphan.source.get(name) !== index || !stored.has(foldName(name))).map(({ line }) => line);
           const body = [kept.join("\n"), orphan.rest].filter((part) => part.trim()).join("\n\n");
           const converted = documentAnchors(await markdownToHtmlAsync(body, resolver(node.path, pid, pid), { wholePath: exportPaths(node.path, (path) => entries.has(path), (path) => pageIds.has(nodeKey(path))) }), node.title, false);
           anchors.set(pid, converted.anchors);
