@@ -15,6 +15,32 @@ Under **Captions** → **Live captions for everyone** anyone in the call switche
 - **On your own server only:** speech recognition runs through your instance's Whisper service (`CALLS_WHISPER_URL`, or its own `WHISPER_URL` without a key). If an external service is chosen for calls, or none is set up, there are no captions – they never go to an outside service.
 - **Nothing is stored:** your browser sends short pieces of your microphone to the server, only while you are saying something and your microphone is on. Neither the sound nor the text is stored; the captions are gone with the call.
 - **Not everywhere:** there are no captions in encrypted spaces, where the AI is switched off for the workspace, or when the administrators switched off live transcription. They count towards your transcription minutes (a guest's towards those of whoever switched them on).
+- **How fast:** your browser cuts at pauses, after about 1.5 seconds of speech, after about 3 seconds at most. The text usually appears one to three seconds after it was said. When the server cannot keep up, it skips old pieces instead of showing them late. {since=0.15.1}
+
+## Keeping captions fast {since=0.15.1}
+
+> [!ADMIN]
+> Captions have their own queue: they never wait behind recordings, meeting transcripts or voice notes. Per person only the newest waiting piece counts; one that waited too long is dropped and does not count towards the minutes.
+>
+> | Variable | Default | Meaning |
+> | --- | --- | --- |
+> | `CALLS_CAPTION_MODEL` | `Systran/faster-whisper-base` | Model for captions only. If the service lacks it, Flowplan uses the transcripts' model. |
+> | `CALLS_CAPTION_CONCURRENCY` | `2` | Captions at the service at a time, apart from `WHISPER_CONCURRENCY` (0 = no limit). |
+> | `CALLS_CAPTION_MAX_AGE_SECONDS` | `8` | Older pieces are dropped. |
+>
+> The `whisper` service of the Compose profile `calls` (and `calls.whisper` in the Helm chart) downloads the transcripts' and the captions' model at start, computes in `int8` and keeps both in memory (`WHISPER__COMPUTE_TYPE=int8`, `WHISPER__TTL=-1`). With `base` on four cores a piece usually takes under a second. A speaches service of your own does not download models by itself: run `curl -X POST http://whisper:8000/v1/models/Systran/faster-whisper-base` once (likewise for the transcripts' model).
+
+### Weak hardware
+
+- **Small VPS (2 cores):** `CALLS_CAPTION_MODEL=Systran/faster-whisper-tiny`, faster and a little less accurate. With recordings also `CALLS_WHISPER_MODEL=Systran/faster-whisper-base`.
+- **Raspberry Pi and the like:** instead of speaches, the `whisper-server` of [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with a quantised model (such as `ggml-base-q5_1.bin` or `ggml-tiny-q5_1.bin`). It needs `--convert` (ffmpeg), since browsers send WebM, Ogg or MP4:
+
+```sh
+whisper-server -m ggml-base-q5_1.bin --host 0.0.0.0 --port 8080 \
+  --inference-path /v1/audio/transcriptions --convert
+```
+
+Then `CALLS_WHISPER_URL=http://<host>:8080`. whisper.cpp always uses the model it loaded; the model variables do not change that.
 
 ## Polls {since=0.14.0}
 

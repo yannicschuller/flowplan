@@ -63,6 +63,7 @@ data:
   {{- if .whisper.enabled }}
   CALLS_WHISPER_URL: {{ printf "http://%s-whisper:8000" (include "flowplan.fullname" $) | quote }}
   CALLS_WHISPER_MODEL: {{ .whisper.model | quote }}
+  CALLS_CAPTION_MODEL: {{ .whisper.captionModel | quote }}
   {{- end }}
   {{- if .transcribe.url }}
   CALLS_TRANSCRIBE_URL: {{ .transcribe.url | quote }}
