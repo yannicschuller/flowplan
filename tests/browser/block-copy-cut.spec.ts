@@ -45,6 +45,8 @@ test("copy and cut from the block menu, pasted as blocks into another page (#263
   // One block: the entries with their shortcuts.
   await editor.getByText("Alpha").hover();
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).click();
+  // Copy and cut sit in the "Mehr" level.
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
   const copy = page.getByRole("menuitem", { name: "Kopieren", exact: true });
   const cut = page.getByRole("menuitem", { name: "Ausschneiden", exact: true });
   await expect(copy).toBeVisible();
@@ -129,7 +131,8 @@ test("touch: the selection bar copies, its ⋯ menu copies and cuts (#263)", asy
   await expect(editor.getByText("Ende")).toBeVisible({ timeout: 20_000 });
   await editor.getByText("Titel").tap();
   await page.getByRole("button", { name: "Blockaktionen: Überschrift · Titel", exact: true }).tap();
-  // The sheet has both entries too.
+  // The sheet has both entries too, in its "Mehr" level.
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).tap();
   await expect(page.getByRole("menuitem", { name: "Kopieren", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Ausschneiden", exact: true })).toBeVisible();
   await page.getByRole("menuitem", { name: "Mehrere auswählen", exact: true }).tap();

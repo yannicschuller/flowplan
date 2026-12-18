@@ -25,21 +25,21 @@ test("aliases, names and descriptions find blocks, best match first", () => {
 
 const grouped: SlashCommand[] = [
   { id: "ai", group: "ai", name: "KI-Assistent", description: "Text schreiben lassen", keywords: ["ai"] },
-  { id: "text", group: "text", name: "Text", description: "Einfach losschreiben", keywords: ["p"] },
-  { id: "h2", group: "text", name: "Überschrift 2", description: "Mittlere Überschrift", keywords: ["h2"] },
-  { id: "todo", group: "lists", name: "Aufgabenliste", description: "Schritt für Schritt abhaken", keywords: ["todo"] },
+  { id: "text", group: "basic", name: "Text", description: "Einfach losschreiben", keywords: ["p"] },
+  { id: "h2", group: "basic", name: "Überschrift 2", description: "Mittlere Überschrift", keywords: ["h2"] },
+  { id: "todo", group: "basic", name: "Aufgabenliste", description: "Schritt für Schritt abhaken", keywords: ["todo"] },
   {
     id: "callout",
-    group: "blocks",
+    group: "basic",
     name: "Callout",
     description: "Hervorgehobener Kasten",
     keywords: ["callout", "hinweis"],
     children: [
-      { id: "callout-note", group: "blocks", name: "Hinweis", description: "Nützliche Information", keywords: ["note", "hinweis"] },
-      { id: "callout-warning", group: "blocks", name: "Warnung", description: "Braucht Aufmerksamkeit", keywords: ["warning", "warnung"] },
+      { id: "callout-note", group: "basic", name: "Hinweis", description: "Nützliche Information", keywords: ["note", "hinweis"] },
+      { id: "callout-warning", group: "basic", name: "Warnung", description: "Braucht Aufmerksamkeit", keywords: ["warning", "warnung"] },
     ],
   },
-  { id: "table", group: "blocks", name: "Tabelle", description: "Zeilen und Spalten", keywords: ["table"] },
+  { id: "table", group: "basic", name: "Tabelle", description: "Zeilen und Spalten", keywords: ["table"] },
   { id: "synced", name: "Synchronisierter Block", description: "Gleich auf mehreren Seiten", keywords: ["sync"] },
 ];
 const commandIdsByGroup = (sections: ReturnType<typeof slashSections<SlashCommand>>) =>
@@ -48,9 +48,7 @@ const commandIdsByGroup = (sections: ReturnType<typeof slashSections<SlashComman
 test("without a query the menu shows recents, then the groups in order; second levels stay folded", () => {
   assert.deepEqual(commandIdsByGroup(slashSections(grouped, "")), [
     ["ai", ["ai"]],
-    ["text", ["text", "h2"]],
-    ["lists", ["todo"]],
-    ["blocks", ["callout", "table"]],
+    ["basic", ["text", "h2", "todo", "callout", "table"]],
     ["advanced", ["synced"]],
   ]);
   // Recents first, unknown ids skipped, second-level entries allowed.
@@ -60,12 +58,31 @@ test("without a query the menu shows recents, then the groups in order; second l
   ]);
 });
 
-test("a query filters across the groups, second levels included, best match first", () => {
-  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "warn")), [["blocks", ["callout-warning"]]]);
-  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "h2", ["todo"])), [["text", ["h2"]]]);
-  // The group of the best match comes first, "callout" (keyword) before "Hinweis" (name).
-  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "hinweis")), [["blocks", ["callout", "callout-note"]]]);
-  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "schreiben")), [["ai", ["ai"]], ["text", ["text"]]]);
+test("the blocks of a group follow Notion's order, not the order they were registered in", () => {
+  const registered: SlashCommand[] = [
+    { id: "divider", group: "basic", name: "Trennlinie", description: "", keywords: [] },
+    { id: "quote", group: "basic", name: "Zitat", description: "", keywords: [] },
+    { id: "plugin", group: "basic", name: "Eigener Block", description: "", keywords: [] },
+    { id: "h1", group: "basic", name: "Überschrift 1", description: "", keywords: [] },
+    { id: "text", group: "basic", name: "Text", description: "", keywords: [] },
+  ];
+  assert.deepEqual(commandIdsByGroup(slashSections(registered, "")), [["basic", ["text", "h1", "quote", "divider", "plugin"]]]);
+});
+
+test("a query gives one flat list of the matches, the best first; matches of the name hide those of keywords and descriptions", () => {
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "warn")), [["filtered", ["callout-warning"]]]);
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "h2", ["todo"])), [["filtered", ["h2"]]]);
+  // "callout" (keyword) before "Hinweis" (name).
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "hinweis")), [["filtered", ["callout", "callout-note"]]]);
+  // Only the description knows "schreiben": then it counts.
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "schreiben")), [["filtered", ["ai", "text"]]]);
+  // "/head" finds headings, not the block whose description says "headings".
+  const headings: SlashCommand[] = [
+    { id: "toc", group: "advanced", name: "Inhaltsverzeichnis", description: "Die Überschriften dieser Seite", keywords: ["toc", "headings"] },
+    { id: "h1", group: "basic", name: "Heading 1", description: "", keywords: ["h1"] },
+    { id: "h2", group: "basic", name: "Heading 2", description: "", keywords: ["h2"] },
+  ];
+  assert.deepEqual(commandIdsByGroup(slashSections(headings, "head")), [["filtered", ["h1", "h2"]]]);
   assert.deepEqual(slashSections(grouped, "nothing"), []);
 });
 
@@ -80,9 +97,9 @@ test("recently used blocks are kept, newest first, at most five; without storage
 test("/page, /newpage, /subpage, /seite, /unterseite and /neue seite find the new sub-page first (#444)", () => {
   // The neighbours that share words with it, as in modules/screens/ui/editor.tsx.
   const menu = (de: boolean): SlashCommand[] => [
-    { id: "subpage", group: "blocks", name: de ? "Seite" : "Page", description: de ? "Neue Unterseite anlegen und hier verlinken" : "Create a sub-page and link it here", keywords: SUB_PAGE_KEYWORDS },
-    { id: "mention", group: "database", name: de ? "Seite, Eintrag oder Person erwähnen" : "Mention a page, record or person", description: "", keywords: ["mention", "link", "@", "seite", "person", "eintrag", "record"] },
-    { id: "page-break", group: "text", name: de ? "Seitenumbruch" : "Page break", description: "", keywords: ["seitenumbruch", "pagebreak", "page break", "umbruch", "newpage", "break", "drucken", "print", "pdf"] },
+    { id: "subpage", group: "basic", name: de ? "Seite" : "Page", description: de ? "Neue Unterseite anlegen und hier verlinken" : "Create a sub-page and link it here", keywords: SUB_PAGE_KEYWORDS },
+    { id: "mention", group: "inline", name: de ? "Seite, Eintrag oder Person erwähnen" : "Mention a page, record or person", description: "", keywords: ["mention", "link", "@", "seite", "person", "eintrag", "record"] },
+    { id: "page-break", group: "advanced", name: de ? "Seitenumbruch" : "Page break", description: "", keywords: ["seitenumbruch", "pagebreak", "page break", "umbruch", "newpage", "break", "drucken", "print", "pdf"] },
   ];
   for (const de of [true, false])
     for (const query of ["page", "newpage", "subpage", "seite", "unterseite", "neue seite", "Neue Seite", "sub-page"])

@@ -12126,7 +12126,7 @@ details[data-heading] > summary {
 /* The block menu's parts (#238): a wrapper for the menu and its flyouts, the
    search field, headings inside a level, the shortcut of an entry. */
 .block-menu:has(> .block-menu-search) {
-  width: 290px;
+  width: 265px;
 }
 .block-menu-search {
   border: 1px solid var(--border);
@@ -12159,11 +12159,11 @@ details[data-heading] > summary {
 .block-menu-kind {
   padding-top: 0;
 }
-/* With a mouse the rows of the block menu sit a little closer (#253, about
-   28 px); touch keeps the roomier rows. */
+/* With a mouse the rows of the block menu sit closer (about 30 px, as in
+   Notion); touch keeps the roomier rows. */
 @media (hover: hover) and (pointer: fine) {
   .block-menu .block-menu-item {
-    padding-block: 6px;
+    padding-block: 3px;
   }
 }
 .block-menu-shortcut {
@@ -12175,7 +12175,7 @@ details[data-heading] > summary {
   color: var(--text);
 }
 .block-menu-flyout {
-  width: 240px;
+  width: 220px;
   overflow-y: auto;
 }
 .block-menu-item > span {
@@ -20248,20 +20248,62 @@ h3 .block-reactions {
     min-width: 0;
   }
 }
-/* The floating bar replaces a fixed toolbar for unpinned editors. The
-   actions keep their accessible names, with no second row of labels. */
-.text-menu.compact-selection {
-  width: max-content;
+/* The floating panel replaces a fixed toolbar for unpinned editors, as
+   Notion's does: below the end of the selection with its right edge there,
+   the type on its own row, then two rows of five icons, then (after a line)
+   Comment, the reaction and suggesting. */
+.text-menu.selection.compact-selection {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 2px;
+  width: 224px;
   max-width: calc(100vw - 16px);
-  padding: 4px;
+  padding: 6px;
   background: var(--popover-bg);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  translate: -100% calc(-100% - 10px);
+  transform-origin: bottom right;
+}
+.text-menu.selection.compact-selection.below {
+  transform-origin: top right;
+}
+.text-menu.compact-selection .compact-row {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.text-menu.compact-selection .compact-turn {
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+}
+.text-menu.compact-selection .text-menu-format .text-menu-turn-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0 8px;
+  box-shadow: none;
+  border-radius: var(--radius-control);
+  justify-content: flex-start;
+  text-align: left;
+}
+.text-menu.compact-selection .text-menu-turn-button span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.text-menu.compact-selection .text-menu-turn-button .text-menu-turn-caret {
+  flex: none;
 }
 .text-menu.compact-selection .text-menu-actions {
+  flex-wrap: nowrap;
+  align-items: center;
   gap: var(--action-gap);
-  border-inline-start: 1px solid var(--border);
-  padding-inline-start: 4px;
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
 }
 .text-menu.compact-selection .text-menu-actions button {
   width: 30px;
@@ -20269,41 +20311,52 @@ h3 .block-reactions {
   justify-content: center;
   padding: 0;
 }
-.text-menu.compact-selection .text-menu-turn-button span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 110px;
+/* Comment keeps its word. */
+.text-menu.compact-selection .text-menu-actions button:has(> span:not(.sr-only)) {
+  width: auto;
+  margin-right: auto;
+  padding: 0 8px;
 }
+.text-menu-color-glyph {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: var(--text-fixed-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+/* The type icon only shows in the compact panel. */
 .text-menu-type-icon {
   display: none;
 }
-@media (max-width: 700px) {
-  .text-menu.compact-selection {
-    flex-direction: row;
-    align-items: center;
-  }
-  .text-menu.compact-selection .text-menu-actions {
-    padding-inline-start: 0;
-    border-inline-start: 0;
-  }
-  .text-menu.compact-selection .text-menu-format .text-menu-turn-button {
-    width: 30px;
-    padding: 0;
-    justify-content: center;
-    margin: 0;
-  }
-  .text-menu.compact-selection .text-menu-turn-button > :not(.text-menu-type-icon) {
-    display: none;
-  }
-  .text-menu-type-icon {
-    display: block;
-  }
+.text-menu.compact-selection .text-menu-type-icon {
+  display: block;
 }
-@media (max-width: 370px) {
-  .text-menu.compact-selection .text-menu-format button,
-  .text-menu.compact-selection .text-menu-format .text-menu-turn-button {
-    width: 25px;
-  }
+/* The colour panel of the text menu: Recently used, then five to a row. */
+.text-menu-sub .color-menu {
+  min-width: 0;
+  width: 208px;
+  padding: 6px;
+}
+.text-menu-sub .color-swatch {
+  width: 100%;
+  height: 28px;
+  border-radius: 6px;
+  font-size: var(--text-md);
+}
+.text-menu-sub .color-swatch.background {
+  background: var(--bg);
+}
+/* Default background: an empty frame. */
+.text-menu-sub .color-swatch.background.default::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
 }
 .modal-heading:has(.modal-heading-actions) {
   column-gap: var(--action-gap);

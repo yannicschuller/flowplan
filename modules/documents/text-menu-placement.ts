@@ -31,6 +31,8 @@ export function textMenuSide({
   minTop,
   toolbar,
   bars = [],
+  prefer = "above",
+  maxBottom = Infinity,
 }: {
   // The selected text: its top and bottom.
   selection: { top: number; bottom: number };
@@ -47,7 +49,13 @@ export function textMenuSide({
   toolbar?: MenuRect | null;
   // Other bars that stay put over the text; the menu does not cover them.
   bars?: MenuRect[];
+  // Notion's panel opens below the selection: "below" keeps it there while it
+  // fits above `maxBottom`, and goes up (as "above" would) only where it
+  // does not.
+  prefer?: "above" | "below";
+  maxBottom?: number;
 }): "above" | "below" {
+  if (prefer === "below" && selection.bottom + gap + menu.height <= maxBottom) return "below";
   const box = { left: menu.left, right: menu.left + menu.width, top: selection.top - gap - menu.height, bottom: selection.top - gap };
   let limit = minTop;
   if (toolbar && toolbar.bottom <= selection.top + 1) limit = Math.max(limit, toolbar.bottom);

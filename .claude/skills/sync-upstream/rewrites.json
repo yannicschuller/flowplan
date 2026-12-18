@@ -772,7 +772,7 @@
       "to": [
         "tests/browser/layers-labels.spec.ts"
       ],
-      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
+      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout)."
     },
     {
       "from": "tests/browser/subspaces.spec.ts",
@@ -21852,7 +21852,7 @@
       "to": [
         "tests/browser/task-reset.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout)."
     },
     {
       "from": "tests/browser/record-input-keeps-typing.spec.ts",
@@ -21978,7 +21978,7 @@
       "to": [
         "tests/browser/block-indent.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. openHandleMenu opens the \"Mehr\" level, where K-Note keeps Indent, Outdent and Text direction."
     },
     {
       "from": "tests/browser/csv-round-trip.spec.ts",
@@ -22245,7 +22245,7 @@
       "to": [
         "tests/browser/document-blocks.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the drag sampler and the assertion on the same numeric glide array."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the drag sampler and the assertion on the same numeric glide array. Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout)."
     },
     {
       "from": "tests/browser/code-blocks.spec.ts",
@@ -22269,7 +22269,7 @@
       "to": [
         "tests/browser/slash-menu.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts)."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts). The slash menu groups follow Notion (Basisblöcke, Medien, Datenbank, ...), a query shows one flat \"Gefilterte Ergebnisse\" list and a \"Keine Ergebnisse\" row."
     },
     {
       "from": "tests/browser/suggestions.spec.ts",
@@ -37127,7 +37127,7 @@
       "to": [
         "tests/browser/block-copy-cut.spec.ts"
       ],
-      "note": "Wait for block menu focus and search input, use platform line navigation, and check the entire clipboard text, saved block order and caret position after cutting. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Wait for block menu focus and search input, use platform line navigation, and check the entire clipboard text, saved block order and caret position after cutting. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Open the \"Mehr\" level of the block menu, where K-Note keeps Copy, Cut, Indent and the other rare actions like Notion."
     },
     {
       "from": "tests/browser/block-handle-plus.spec.ts",
@@ -37135,7 +37135,7 @@
       "to": [
         "tests/browser/block-handle-plus.spec.ts"
       ],
-      "note": "Wait for the save and drag to the horizontal drop marker below the paragraph. A side drop creates columns. Check the moved paragraph and the heading left inside the toggle. Playwright already infers the evaluated number result. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Wait for the save and drag to the horizontal drop marker below the paragraph. A side drop creates columns. Check the moved paragraph and the heading left inside the toggle. Playwright already infers the evaluated number result. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The \"+\" opens the block picker without typing \"/\" (onPickBlock), and the handle buttons carry a two-line tooltip (role tooltip, aria-describedby) instead of a title."
     },
     {
       "from": "tests/browser/block-menu-placement.spec.ts",
@@ -37143,7 +37143,7 @@
       "to": [
         "tests/browser/block-menu-placement.spec.ts"
       ],
-      "note": "Measure the desktop menu row against its 2rem minimum and padded line height, keep it below touch size and wait for focus to enter the flyout. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Measure the desktop menu row against its 2rem minimum and padded line height, keep it below touch size and wait for focus to enter the flyout. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. The block menu opens to the right of the handle (Notion layout), about 265px wide with a short action list and a word and character count footer; the rtl case replaces the \"no room left\" case."
     },
     {
       "from": "tests/browser/checklist-view.spec.ts",
@@ -37223,7 +37223,7 @@
       "to": [
         "tests/browser/footnotes-rtl-markdown.spec.ts"
       ],
-      "note": "Use the platform modifier for inserting a footnote and undoing Markdown source edits on macOS and other desktops. Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use the platform modifier for inserting a footnote and undoing Markdown source edits on macOS and other desktops. Use createdResult in Playwright setup to check that page.create returns a string ID. Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout)."
     },
     {
       "from": "tests/browser/indent.spec.ts",
@@ -43505,7 +43505,7 @@
       "to": [
         "tests/browser/block-selection.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout)."
     },
     {
       "from": "tests/browser/board-card-order.spec.ts",
@@ -43609,7 +43609,7 @@
       "to": [
         "tests/browser/editor-layers-feedback.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the four test paragraphs. no-test-doubles: the denied clipboard is Chromium's own refusal (clipboard-write=() added to the app page's Permissions-Policy, page reloaded) instead of a replaced navigator.clipboard.writeText."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the four test paragraphs. no-test-doubles: the denied clipboard is Chromium's own refusal (clipboard-write=() added to the app page's Permissions-Policy, page reloaded) instead of a replaced navigator.clipboard.writeText. Copy lives in the text toolbar menu \"Weitere Formatierungen\" now (compact Notion-style panel)."
     },
     {
       "from": "tests/browser/editor-links.spec.ts",
@@ -46815,7 +46815,7 @@
       "to": [
         "tests/slash-commands.test.ts"
       ],
-      "note": "Name local bindings by role (shape -> commandIdsByGroup)."
+      "note": "Name local bindings by role (shape -> commandIdsByGroup). Slash groups follow Notion (basic, media, database, advanced, layout, inline), items are ordered like Notion and a query returns one flat filtered section where name matches hide weaker ones."
     },
     {
       "from": "tests/upload-streaming.test.ts",
@@ -77625,7 +77625,7 @@
       "to": [
         "tests/browser/formatting-toolbar-setting.spec.ts"
       ],
-      "note": "Exercise the pinned setting, compact selection bar, More commands and retained keyboard row. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Exercise the pinned setting, compact selection bar, More commands and retained keyboard row. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The selection toolbar is a compact multi-row panel below the selection end (about 224px wide) without Footnote, Copy and Highlight buttons; those moved to the \"Weitere Formatierungen\" menu."
     },
     {
       "from": "tests/browser/database-phone-view-menu.spec.ts",
@@ -77679,7 +77679,7 @@
       "to": [
         "tests/browser/block-insert-between.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Use the fixed toolbar, move to the line end on macOS and wait for the editor to regain focus before typing. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check for the TipTap editor and its first block before deleting the leading empty paragraph. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Use the fixed toolbar, move to the line end on macOS and wait for the editor to regain focus before typing. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check for the TipTap editor and its first block before deleting the leading empty paragraph. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The \"+\" no longer writes \"/\", so the spec does not erase it and checks the picker directly."
     },
     {
       "from": "tests/browser/editor-ui-quirks.spec.ts",
