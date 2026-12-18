@@ -52,7 +52,33 @@ async function holdCreate(page: Page, refuse = false) {
   return { release, sent: () => seen };
 }
 
-test("#608: the new row shows before the server answered, typing is kept", async ({ page }) => {
+test("#608: the new record opens before the server answered, typing is kept (phone)", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "On a phone the new record opens as a dialog.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { titles } = await setup(page, "Sofort 608");
+  const create = await holdCreate(page);
+  await page.getByRole("button", { name: "Neue Zeile" }).click();
+  const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });
+  const title = record.getByLabel("Titel des Eintrags");
+  // Open and ready for typing while the creation still waits.
+  await expect(title).toBeFocused({ timeout: 2000 });
+  expect(create.sent()).toBe(1);
+  expect(await titles()).toEqual([]);
+  await title.fill("Angebot schreiben");
+  await title.press("Enter");
+  await expect(page.locator(".data-table tbody tr[data-row-id]")).toHaveCount(1);
+  expect(await titles()).toEqual([]);
+  create.release();
+  // The title waited behind the creation and is saved.
+  await expect.poll(titles, { timeout: 15_000 }).toEqual(["Angebot schreiben"]);
+  await expect(title).toHaveValue("Angebot schreiben");
+  await page.unroute("**/api/command");
+  expect(errors).toEqual([]);
+});
+
+test("#608: the new row shows before the server answered, typing is kept", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "A computer types the new row's title in place.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { titles } = await setup(page, "Sofort 608");

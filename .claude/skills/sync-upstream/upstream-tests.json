@@ -2587,7 +2587,7 @@
     },
     "tests/browser/calculations.spec.ts": {
       "upstream": "d19600599f7f4fd18c255dbf0abeed74a29ca5af",
-      "fork": "95db3692a950570b67d4ff657415aaa39c6af8d1"
+      "fork": "23d2c2865cb2c1a7da5dfd9c63f00878c088da0f"
     },
     "tests/browser/caldav-attendees.spec.ts": {
       "upstream": "453ea16fc13e872dec69ffc12aa9d2e82e555099",
@@ -3779,7 +3779,7 @@
     },
     "tests/browser/new-row-instant.spec.ts": {
       "upstream": "77b5087a5848e6769b2b9a5de130ec56bfb107dd",
-      "fork": "df3e249477fc26c8f0f8d2d0530d19583d477b8a"
+      "fork": "35e7ce60d8b6d57b6e29f5ed02c2ccb9fc62c5f8"
     },
     "tests/browser/not-found.spec.ts": {
       "upstream": "100fc550cecd9f16928bb5844ef48940cf1f62d4",
@@ -3843,7 +3843,7 @@
     },
     "tests/browser/offline-database.spec.ts": {
       "upstream": "7f5411300d04f3f0a5e97eb44fc2692d15679b1d",
-      "fork": "83709b1781696b12b250a79a7ed10c10eeaaeb01"
+      "fork": "f9d9a0ab0654f68407b2782bf82f655603a2f439"
     },
     "tests/browser/offline-journal.spec.ts": {
       "upstream": "f8bf0e6bfff0f842967cd0b3db7fd6257cea4a97",
@@ -4251,7 +4251,7 @@
     },
     "tests/browser/record-title-id-property.spec.ts": {
       "upstream": "44f4ea8a7ea2682adff5f70cf483aab833ff0f93",
-      "fork": "b518499168269f27a4079ffc64cb062d220a0932"
+      "fork": "969f8ba9e613277d670a89a90e94733659fdc5c3"
     },
     "tests/browser/record-title-typed.spec.ts": {
       "upstream": "d2efa0af0f56ce8d8d967eb54e9a6cbe0fbe2c27",

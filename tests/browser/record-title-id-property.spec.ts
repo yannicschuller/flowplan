@@ -71,20 +71,27 @@ for (const [label, title, withCheck] of [
     if (withCheck) await addProperty(page, "Erledigt", "checkbox");
 
     await page.getByRole("button", { name: "Neue Zeile" }).click();
-    // The row is typed in place; its title button opens the record dialog.
-    await page.keyboard.press("Enter");
-    await page.locator(".data-table tbody tr[data-row-id]").first().locator(".row-title-link").click();
+    // On a computer the new row's title is typed in place; on a phone the
+    // new record opens as a dialog.
+    const inline = page.locator('.data-table tbody tr[data-row-id] td input:not([type="checkbox"])').first();
     const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });
     const titleInput = record.getByLabel("Titel des Eintrags");
-    await expect(titleInput).toHaveValue("Neuer Eintrag");
-    await expect(titleInput).toBeFocused();
-    await titleInput.fill(title);
-    // The focus moves on to another control of the record dialog.
-    await titleInput.press("Tab");
-    await expect(titleInput).not.toBeFocused();
-
+    await expect(inline.or(titleInput)).toBeVisible();
+    if (await inline.isVisible()) {
+      await expect(inline).toBeFocused();
+      await inline.fill(title);
+      await inline.press("Enter");
+      await expect(page.locator(".data-table tbody tr[data-row-id]").first().locator(".title-cell")).toHaveText(title);
+    } else {
+      await expect(titleInput).toHaveValue("Neuer Eintrag");
+      await expect(titleInput).toBeFocused();
+      await titleInput.fill(title);
+      // The focus moves on to another control of the record dialog.
+      await titleInput.press("Tab");
+      await expect(titleInput).not.toBeFocused();
+      await expect(titleInput).toHaveValue(title);
+    }
     await expect(page.getByText("Eigenschaft kann nicht bearbeitet werden.")).toHaveCount(0);
-    await expect(titleInput).toHaveValue(title);
     await expect
       .poll(async () => {
         const data = await read();

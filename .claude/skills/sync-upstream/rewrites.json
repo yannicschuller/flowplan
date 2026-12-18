@@ -49674,7 +49674,7 @@
       "to": [
         "tests/browser/offline-database.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. A new table row's title is typed in place: Escape ends that edit (endInlineTitle)."
     },
     {
       "from": "tests/browser/public-guest-edits.spec.ts",
@@ -78273,7 +78273,7 @@
       "to": [
         "tests/browser/record-title-id-property.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). A checkbox property is added at once from the type popover, named in its field; the title's header opens the column menu, then \"Eigenschaft bearbeiten\"."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). A checkbox property is added at once from the type popover, named in its field; the title's header opens the column menu, then \"Eigenschaft bearbeiten\". A computer types the new record's title in the row, a phone in the record dialog."
     },
     {
       "from": "tests/browser/settings-back-from-elsewhere.spec.ts",
@@ -87494,7 +87494,7 @@
       "to": [
         "tests/browser/new-row-instant.spec.ts"
       ],
-      "note": "The fork updates new-row-instant.spec to validate values before consuming them. + New row adds the row in place with its title focused instead of opening the record dialog. The new row's title is its first input that is not the selection checkbox."
+      "note": "The fork updates new-row-instant.spec to validate values before consuming them. + New row adds the row in place with its title focused instead of opening the record dialog. The new row's title is its first input that is not the selection checkbox. A phone still opens the new record as a dialog (its own test); a computer types the title in the row."
     },
     {
       "from": "tests/browser/notebook-audio.spec.ts",

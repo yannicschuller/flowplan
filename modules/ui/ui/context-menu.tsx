@@ -23,10 +23,12 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
   const closeFromListener = useEffectEvent(onClose);
   useSubscription(() => {
     const shut = () => closeFromListener();
-    // Scrolling closes the menu – not the layout settling right after opening.
+    // Scrolling closes the menu – not the layout settling right after opening,
+    // nor a scroll of the menu's own list (a long one on a phone).
     const opened = Date.now();
-    const scrolled = () => Date.now() - opened > 300 && shut();
-    const away = (e: Event) => !menu.current?.contains(nodeOf(e.target)) && !submenuBox.current?.contains(nodeOf(e.target)) && shut();
+    const inside = (e: Event) => !!menu.current?.contains(nodeOf(e.target)) || !!submenuBox.current?.contains(nodeOf(e.target));
+    const scrolled = (e: Event) => Date.now() - opened > 300 && !inside(e) && shut();
+    const away = (e: Event) => !inside(e) && shut();
     const key = (e: KeyboardEvent) => e.key === "Escape" && shut();
     document.addEventListener("mousedown", away, true);
     document.addEventListener("keydown", key);
@@ -70,8 +72,13 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
           className={`dropdown-item${item.danger ? " danger" : ""}${item.submenu && !nested && sub?.index === index ? " open" : ""}`}
           onMouseEnter={(e) => {
             if (nested) return;
-            if (item.submenu && !item.disabled) setSub({ index, box: e.currentTarget.getBoundingClientRect() });
-            else setSub(null);
+            const box = e.currentTarget.getBoundingClientRect();
+            // Hovering opens a submenu only where it fits beside the menu: on
+            // a phone it would cover the entries the pointer is going to.
+            const fits = box.right + 200 <= wide - 8 || box.left - 204 >= 8;
+            if (item.submenu && !item.disabled) {
+              if (fits) setSub({ index, box });
+            } else setSub(null);
           }}
           onClick={(e) => {
             if (item.submenu) {
@@ -117,7 +124,7 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
     );
   return (
     <>
-      <div ref={menu} className="dropdown record-menu" role="menu" aria-label={label} style={{ position: "fixed", left, top }}>
+      <div ref={menu} className="dropdown record-menu" role="menu" aria-label={label} style={{ position: "fixed", left, top, maxHeight: high - top - 8 - safe.bottom, overflowY: "auto" }}>
         {itemList(items, false)}
       </div>
       {/* Beside the menu, not inside it: its opening animation would make it

@@ -256,7 +256,7 @@ test("column counts, percentages, dates and formula failures show accurate resul
   await page.reload();
   const menu = await f.open("Erledigt");
   await expect(
-    menu.getByRole("menuitemradio", { name: "Anteil abgehakt", exact: true }),
+    menu.getByRole("menuitemradio", { name: "Anteil abgehakt ✓", exact: true }),
   ).toBeDisabled();
   await expect(f.footer).toContainText(/Anteil abgehakt 25\s?%/);
   expect(f.errors).toEqual([]);

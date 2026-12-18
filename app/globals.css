@@ -26738,8 +26738,17 @@ td.ai-filled {
   opacity: 0;
   color: var(--muted);
 }
-/* The "Open" pill at the right end of a row's title: a small outlined label. */
+/* The "Open" pill at the right end of a row's title: a small outlined label
+   over the title's end, so it takes no room from a narrow title (phones:
+   none, a tap on the title opens the record). */
+.row-title-link:has(.row-open-pill) {
+  position: relative;
+}
 .row-open-pill {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
   padding: 1px 6px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -26752,6 +26761,11 @@ td.ai-filled {
 }
 .row-open-pill::before {
   content: attr(data-label);
+}
+@media (pointer: coarse) {
+  .row-open-pill {
+    display: none;
+  }
 }
 .row-title-link:hover .row-open-pill {
   color: var(--text);
