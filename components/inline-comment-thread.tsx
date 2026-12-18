@@ -256,13 +256,17 @@ export default function InlineCommentThread({
         <form
           className={compact ? "inline-comment-reply compact" : undefined}
           // Escape closes the compact reply field (the card stays open; a
-          // second Escape closes it). An open list of people or emoji
-          // takes Escape first (the editor marks it handled).
+          // second Escape closes it). In the text the composer says so
+          // (onEscape: ProseMirror marks every Escape as handled, and an
+          // open list of people or emoji takes it first); its own inputs
+          // (link, mention search) close themselves; here only the
+          // buttons, such as "Abbrechen" or send.
           data-own-escape={compact ? "" : undefined}
           onKeyDown={
             compact
               ? (e) => {
                   if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+                  if ((e.target as Element).closest?.("input, textarea, [contenteditable='true']")) return;
                   e.preventDefault();
                   e.stopPropagation();
                   closeReply();
@@ -295,6 +299,7 @@ export default function InlineCommentThread({
             onChange={onReply}
             autoFocus={compact}
             compact={compact}
+            onEscape={compact ? closeReply : undefined}
             placeholder={compact ? t("Antworten …", "Reply …") : undefined}
             send={
               compact ? (

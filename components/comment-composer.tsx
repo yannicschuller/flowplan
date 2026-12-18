@@ -148,6 +148,7 @@ export function CommentComposer({
   compact = false,
   placeholder,
   send,
+  onEscape,
 }: {
   body: string;
   content?: CommentNode | null;
@@ -168,6 +169,10 @@ export function CommentComposer({
   placeholder?: string;
   // The form's send button, at the end of the compact line.
   send?: ReactNode;
+  // Escape in the text, once no "@" list or emoji row took it: closes a
+  // field that opened on request (#1332, the reply in a margin card).
+  // ProseMirror marks every Escape as handled, so the form cannot tell.
+  onEscape?: () => void;
 }) {
   const t = useT();
   const [formatting, setFormatting] = useState(false);
@@ -186,8 +191,8 @@ export function CommentComposer({
   const [uploading, setUploading] = useState<string[]>([]);
   const dismissed = useRef(new Set<string>());
   const fileInput = useRef<HTMLInputElement>(null);
-  const live = useRef({ onChange, mention, choices, choice, files, previews, content });
-  live.current = { onChange, mention, choices, choice, files, previews, content };
+  const live = useRef({ onChange, onEscape, mention, choices, choice, files, previews, content });
+  live.current = { onChange, onEscape, mention, choices, choice, files, previews, content };
   // The editor's text with the current attachments and previews.
   const emit = (doc: CommentNode, next: { files?: CommentAttachment[]; previews?: CommentLinkPreview[] } = {}) => {
     const attachments = next.files ?? live.current.files,
@@ -309,6 +314,10 @@ export function CommentComposer({
         }
         if (commentKeySends(event, compact)) {
           view.dom.closest("form")?.requestSubmit();
+          return true;
+        }
+        if (event.key === "Escape" && state.onEscape) {
+          state.onEscape();
           return true;
         }
         return false;
