@@ -11,7 +11,6 @@
     "components/calculation-editor.tsx",
     "components/calendar-subscribe.tsx",
     "components/calls/call-panel.tsx",
-    "components/comment-popover.tsx",
     "components/confirm-dialog.tsx",
     "components/contacts.tsx",
     "components/context-menu.tsx",

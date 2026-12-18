@@ -2029,7 +2029,7 @@ const editorScenes: Scene[] = [
     id: "page-comments-above",
     group: "Documents & editor",
     title: "Page comments above the text, a text comment in the margin",
-    covers: ["components/page-comments-inline.tsx", "components/comment-hub.tsx", "components/comment-hub-reply.tsx", "app/comment-content.css", "components/inline-comments.tsx", "lib/text-comments-button.ts"],
+    covers: ["components/page-comments-inline.tsx", "components/comment-hub.tsx", "components/comment-hub-reply.tsx", "app/comment-content.css", "components/inline-comments.tsx", "lib/text-comments-button.ts", "components/inline-comment-thread.tsx", "components/comment-margin.tsx"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p><p>Open questions are collected below.</p>" });
       await ctx.command({ action: "comment.create", pageId: id, body: "Can we move the beta forward by a week?" });
@@ -2048,8 +2048,41 @@ const editorScenes: Scene[] = [
       // Wide windows: the margin, nothing below the document. Phones have
       // no margin: "Text comments (1)" stays there.
       if (ctx.phone) await button(page, /^Text comments \(/).waitFor();
-      else await page.locator(".comment-margin-card").first().waitFor();
+      else {
+        // The open card replies in the compact line, as above the text:
+        // "Reply" opens it (#1332).
+        const card = page.locator(".comment-margin-card").first();
+        await card.waitFor();
+        if (!(await card.evaluate((el) => el.classList.contains("active")))) await card.locator(".comment-margin-summary").click();
+        const open = page.locator(".comment-margin-card.active");
+        await button(open, "Reply").click();
+        await open.getByRole("textbox", { name: "Reply", exact: true }).fill("Three should be enough.");
+      }
       await page.evaluate(() => window.scrollTo(0, 0));
+      await ctx.settle();
+    },
+  },
+  // A text comment on a phone (#1332): its sheet replies in the compact
+  // line after "Reply", as the margin card does on wide windows.
+  {
+    id: "text-comment-reply-phone",
+    group: "Documents & editor",
+    title: "Text comment on a phone: the compact reply",
+    devices: ["phone"],
+    covers: ["components/inline-comment-thread.tsx", "components/comment-popover.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
+      await ctx.open(`#page=${id}`);
+      await documentReady(page);
+      await selectText(page, "after the beta has run for four weeks");
+      await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
+      const form = page.locator(".inline-comment-new").filter({ visible: true });
+      await form.getByLabel("Comment on the passage", { exact: true }).fill("Four weeks or three?");
+      await button(form, "Send comment").click();
+      const sheet = page.locator(".comment-popover");
+      await sheet.locator(".inline-comment-message").waitFor();
+      await button(sheet, "Reply").click();
+      await sheet.getByRole("textbox", { name: "Reply", exact: true }).fill("Three should be enough.");
       await ctx.settle();
     },
   },

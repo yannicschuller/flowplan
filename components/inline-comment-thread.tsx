@@ -6,8 +6,8 @@
 // requests) stays in components/inline-comments.tsx. Loaded with the first
 // thread or new comment, not with the document.
 import { formatDateTime } from "@/lib/clock";
-import { useState, type FormEvent } from "react";
-import { ArrowCounterClockwise, Check, Link, PencilSimple, Smiley, Trash } from "@phosphor-icons/react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowCounterClockwise, Check, Link, PaperPlaneRight, PencilSimple, Smiley, Trash } from "@phosphor-icons/react";
 import { blockColorLabels } from "@/lib/block-colors";
 import { COMMENT_COLORS, commentColorOf, DEFAULT_COMMENT_COLOR, type CommentColor } from "@/lib/comment-colors";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -42,8 +42,9 @@ export type ThreadProps = {
   onGoToText: () => void;
   // The panel: back to the list.
   onBack?: () => void;
-  // The margin: the passage is right beside the card – no quote, no "go
-  // to passage", no way back to a list.
+  // The margin and the popover: the passage is right beside the card – no
+  // quote, no "go to passage", no way back to a list; the reply in the
+  // compact composer behind "Antworten" (#1332), Enter sends.
   compact?: boolean;
 };
 
@@ -70,6 +71,26 @@ export default function InlineCommentThread({
   const t = useT();
   const [copied, setCopied] = useState(false);
   const replyBody = reply?.body || "";
+  const ready = !busy && commentReady(replyBody, reply?.content);
+  const sendLabel = t("Antwort senden", "Send reply");
+  // The margin and the popover (#1332): the reply field opens with
+  // "Antworten", as in the comments panel – open at once only for a
+  // draft that is still there. Closed, the focus goes back to the button,
+  // so it stays in the card.
+  const [replyingTo, setReplyingTo] = useState<string | null>(() => (replyBody ? thread.id : null));
+  const replying = replyingTo === thread.id;
+  const setReplying = (open: boolean) => setReplyingTo(open ? thread.id : null);
+  const replyButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  const closeReply = () => {
+    refocus.current = true;
+    setReplying(false);
+  };
+  useEffect(() => {
+    if (replying || !refocus.current) return;
+    refocus.current = false;
+    replyButton.current?.focus();
+  }, [replying]);
   return (
     <>
       {onBack && (
@@ -222,8 +243,32 @@ export default function InlineCommentThread({
       ))}
       {thread.resolved ? (
         <p className="muted">{t("Dieser Thread ist erledigt.", "This thread is resolved.")}</p>
+      ) : compact && !replying ? (
+        <button
+          ref={replyButton}
+          type="button"
+          className="text-button inline-comment-reply-open"
+          onClick={() => setReplying(true)}
+        >
+          {t("Antworten", "Reply")}
+        </button>
       ) : (
         <form
+          className={compact ? "inline-comment-reply compact" : undefined}
+          // Escape closes the compact reply field (the card stays open; a
+          // second Escape closes it). An open list of people or emoji
+          // takes Escape first (the editor marks it handled).
+          data-own-escape={compact ? "" : undefined}
+          onKeyDown={
+            compact
+              ? (e) => {
+                  if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  closeReply();
+                }
+              : undefined
+          }
           onSubmit={async (e) => {
             e.preventDefault();
             if (busy || !commentReady(replyBody, reply?.content)) return;
@@ -233,8 +278,10 @@ export default function InlineCommentThread({
                 body: replyBody,
                 content: reply?.content,
               })
-            )
+            ) {
               onReplySent();
+              if (compact) closeReply();
+            }
           }}
         >
           <CommentComposer
@@ -246,10 +293,31 @@ export default function InlineCommentThread({
             content={reply?.content}
             disabled={busy}
             onChange={onReply}
+            autoFocus={compact}
+            compact={compact}
+            placeholder={compact ? t("Antworten …", "Reply …") : undefined}
+            send={
+              compact ? (
+                <button
+                  className="comment-send"
+                  aria-label={sendLabel}
+                  title={t("Senden (Enter) · neue Zeile mit Umschalt+Enter", "Send (Enter) · new line with Shift+Enter")}
+                  disabled={!ready}
+                >
+                  <PaperPlaneRight weight="fill" />
+                </button>
+              ) : undefined
+            }
           />
-          <button className="button primary" disabled={busy || !commentReady(replyBody, reply?.content)}>
-            {t("Antwort senden", "Send reply")}
-          </button>
+          {compact ? (
+            <button type="button" className="text-button" onClick={closeReply}>
+              {t("Abbrechen", "Cancel")}
+            </button>
+          ) : (
+            <button className="button primary" disabled={!ready}>
+              {sendLabel}
+            </button>
+          )}
         </form>
       )}
     </>

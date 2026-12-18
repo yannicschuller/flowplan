@@ -132,23 +132,54 @@ test.describe("text comments in the margin (#387)", () => {
     await mark(page, "Foxtrot").click();
     const active = page.locator(".comment-margin-card.active");
     await expect(active).toContainText("Second note on Foxtrot");
-    await expect(active.getByRole("textbox", { name: "Antwort", exact: true })).toBeVisible();
+    // The reply field opens with "Antworten" (#1332): no editor until then.
+    const reply = active.getByRole("textbox", { name: "Antwort", exact: true });
+    const replyButton = active.getByRole("button", { name: "Antworten", exact: true });
+    await expect(replyButton).toBeVisible();
+    await expect(reply).toHaveCount(0);
+    await expect(active.getByRole("button", { name: "Antwort senden", exact: true })).toHaveCount(0);
     await expect(page.locator(".tiptap .inline-comment-active")).toHaveText("Foxtrot");
     expect(Math.abs((await top(active)) - (await top(mark(page, "Foxtrot"))))).toBeLessThan(6);
     expect(Math.abs((await page.evaluate(() => document.querySelector(".tiptap")!.getBoundingClientRect().top)) - before)).toBeLessThan(40);
     await expect(page.locator(".inline-comment-panel")).toHaveCount(0);
-    // Reply in the card; collapsed it shows the number of replies.
-    await active.getByRole("textbox", { name: "Antwort", exact: true }).click();
-    await page.keyboard.type("A reply in the margin");
-    await active.getByRole("button", { name: "Antwort senden", exact: true }).click();
+    // Reply in the card, in the compact composer: focused, no toolbar, no
+    // "Ctrl + Enter" hint; Shift+Enter is a new line, Enter sends.
+    await replyButton.click();
+    await expect(reply).toBeFocused();
+    await expect(active.getByRole("toolbar")).toHaveCount(0);
+    await expect(active.locator(".comment-input-hint")).toHaveCount(0);
+    await expect(active.getByRole("button", { name: "Antwort senden", exact: true })).toBeDisabled();
+    // Cancel closes the field and keeps the card open.
+    await active.getByRole("button", { name: "Abbrechen", exact: true }).click();
+    await expect(reply).toHaveCount(0);
+    await expect(replyButton).toBeFocused();
+    await expect(page.locator(".comment-margin-card.active")).toHaveCount(1);
+    await replyButton.click();
+    await expect(reply).toBeFocused();
+    await page.keyboard.type("A reply");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("in the margin");
+    await expect(reply.locator("br:not(.ProseMirror-trailingBreak)")).toHaveCount(1);
+    await expect(active.locator(".inline-comment-message")).toHaveCount(1);
+    await page.keyboard.press("Enter");
     await expect(active.locator(".inline-comment-message")).toHaveCount(2);
+    await expect(active.locator(".inline-comment-message").nth(1)).toContainText("in the margin");
+    // Sent: the field closes, the focus stays in the card.
+    await expect(reply).toHaveCount(0);
+    await expect(replyButton).toBeFocused();
     await page.screenshot({ path: `${shots}/margin-wide-light.png` });
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.screenshot({ path: `${shots}/margin-wide-dark.png` });
     await page.emulateMedia({ colorScheme: "light" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await active.getByRole("textbox", { name: "Antwort", exact: true }).click();
+    // Escape closes the reply field first, a second one the card.
+    await replyButton.click();
+    await expect(reply).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(reply).toHaveCount(0);
+    await expect(page.locator(".comment-margin-card.active")).toHaveCount(1);
+    await expect(replyButton).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.locator(".comment-margin-card.active")).toHaveCount(0);
     await expect(card(page, "Second note")).toContainText("1 Antwort");

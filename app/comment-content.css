@@ -639,6 +639,23 @@
 .comment-hub-reply form.compact {
   margin-top: 4px;
 }
+/* The reply in a margin card or the popover (#1332,
+   components/inline-comment-thread.tsx): "Antworten", then the compact
+   line with "Abbrechen" below it. */
+.inline-comment-reply-open {
+  margin-top: 4px;
+}
+form.inline-comment-reply.compact {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+form.inline-comment-reply.compact .comment-composer.compact {
+  margin: 0;
+}
+form.inline-comment-reply.compact > .text-button {
+  justify-self: start;
+}
 @media (max-width: 700px) {
   .comment-inline-tools button {
     width: 36px;

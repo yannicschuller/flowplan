@@ -90,6 +90,7 @@ Ist neben dem Text genug Platz – mit offener Seitenleiste etwa ab 1180 Pixel F
 
 - Ein Klick auf die Markierung oder die Karte öffnet den Thread direkt in der Karte, mit Antworten, Reaktionen, Erwähnungen und **Thread erledigen**; die Textstelle wird kräftiger markiert, die Seite springt nicht weg. ++Esc++ oder ein Klick in den Text klappt die Karte wieder zu.
 - Ein neuer Kommentar (++⌘/Strg ⌥/Alt M++ oder **Kommentieren** im Textmenü) öffnet sein Eingabefeld gleich am Rand neben der Textstelle.
+- **Antworten** öffnet eine Zeile, hier wie neben der Textstelle: ++Enter++ sendet, ++⇧ Enter++ beginnt eine neue Zeile, ++Esc++ schließt sie. {since=0.15.1}
 - Erledigte Threads verlassen den Rand; die [Seitenkommentare](#seitenkommentare) listen sie unter **Erledigt**.
 - Seiten zeigen dann kein **Textkommentare (n)**; die Sprechblase listet alle Threads. {since=0.15.1}
 - Solange Karten am Rand stehen, klappt das [Inhaltsverzeichnis](/reading-and-presenting#inhaltsverzeichnis) zu seiner kleinen Schaltfläche am Textrand zusammen; ein Klick darauf öffnet es als Liste.
@@ -98,7 +99,7 @@ Unter **Einstellungen → Darstellung & Sprache → Editor** stellst du **Textko
 
 ### Neben der Textstelle, wenn der Rand fehlt {since=0.11.4}
 
-Ist neben dem Text zu wenig Platz – ein schmales Fenster, ein Eintrag im Dialog, die Seitenkommentare sind offen –, öffnen ein Klick auf die Markierung und ein neuer Kommentar den Thread als Fenster direkt neben oder unter der Textstelle, mit allen Antworten, dem Antwortfeld, Reaktionen und **Thread erledigen**. Auf dem Telefon kommt der Thread als Blatt von unten: Die Textstelle bleibt darüber sichtbar, das Blatt sitzt beim Schreiben auf der Tastatur, und Wischen nach unten schließt es.
+Ist neben dem Text zu wenig Platz – ein schmales Fenster, ein Eintrag im Dialog, die Seitenkommentare sind offen –, öffnen ein Klick auf die Markierung und ein neuer Kommentar den Thread als Fenster direkt neben oder unter der Textstelle, mit Antworten, Reaktionen und **Thread erledigen**. Auf dem Telefon kommt der Thread als Blatt von unten: Die Textstelle bleibt darüber sichtbar, das Blatt sitzt beim Schreiben auf der Tastatur, und Wischen nach unten schließt es.
 
 ### Farbe, Anzahl und Vorschau {since=0.11.4}
 
