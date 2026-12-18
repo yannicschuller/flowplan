@@ -775,7 +775,11 @@ export function useMindMap(api: MindMapApi) {
       return;
     }
     if (!target.closest?.(".wb-canvas")) return;
-    const id = target.closest?.("[data-item]")?.getAttribute("data-item");
+    // A right press on an item captures the pointer for the canvas
+    // (whiteboard.tsx onItemDown), and Chromium then sends the menu event to
+    // the canvas: the item is the one under the pointer.
+    const at = e.button === 2 && !target.closest?.("[data-item]") ? document.elementFromPoint(e.clientX, e.clientY) : target;
+    const id = at?.closest?.("[data-item]")?.getAttribute("data-item");
     const item = id ? byId.get(id) : undefined;
     // The menu key without a pointer: at the selected topic.
     if (!item && e.button !== 2 && topic) {

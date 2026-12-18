@@ -205,7 +205,10 @@ test("two people on one mind map: a subtopic one adds is laid out on the other's
   await expect(board(page).locator("svg.wb-canvas")).toBeVisible();
   await keyboardMap(page);
 
-  const context = await browser.newContext({ viewport: page.viewportSize(), locale: "de-DE", storageState: await page.context().storageState() });
+  // A context of its own, signed in anew: the demo sign-in ends the session
+  // whose cookie it is sent with (lib/auth.ts carryOverSession), so the
+  // first person's cookie must not come along.
+  const context = await browser.newContext({ viewport: page.viewportSize(), locale: "de-DE" });
   const other = await context.newPage();
   await signIn(other);
   await other.goto(`${origin}/#page=${id}`);

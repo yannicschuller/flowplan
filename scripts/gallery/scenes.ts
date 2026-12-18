@@ -461,6 +461,24 @@ async function boardMindMap(page: Page, ctx: SceneContext) {
   }
   const update = Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64");
   await ctx.command({ action: "whiteboard.sync", pageId: id, generation: data.whiteboard.generation, update });
+  if (ctx.phone) {
+    // The whole map fitted on a phone is too small to read: the board opens
+    // at the "Marketing" branch instead, as laid out on the board, in the
+    // view the board remembers per page and device.
+    const { applyMindLayout } = await import("../../lib/whiteboard-mindmap");
+    const branch = ["Marketing", "Newsletter", "Social media", "Press kit"].map((t) => ids.get(t));
+    const shown = applyMindLayout(items).filter((i) => branch.includes(i.id));
+    const box = {
+      x: Math.min(...shown.map((i) => i.x)),
+      y: Math.min(...shown.map((i) => i.y)),
+      r: Math.max(...shown.map((i) => i.x + i.w)),
+      b: Math.max(...shown.map((i) => i.y + i.h)),
+    };
+    const size = page.viewportSize() ?? { width: 390, height: 844 };
+    const zoom = Math.min(1, (size.width - 48) / (box.r - box.x));
+    const view = { zoom, x: (box.x + box.r) / 2 - size.width / zoom / 2, y: (box.y + box.b) / 2 - size.height / zoom / 2 };
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [`flowplan-board-view:${id}`, JSON.stringify(view)] as const);
+  }
   await ctx.open(`#page=${id}`);
   await loaded(page);
   const topic = page.locator(`[data-item="${ids.get("Marketing")}"]`);
@@ -3378,7 +3396,7 @@ const whiteboardScenes: Scene[] = [
     steps: async (page, ctx) => {
       const topic = await boardMindMap(page, ctx);
       await topic.click({ button: "right" });
-      await page.getByRole("menu").first().waitFor();
+      await page.locator(".wb-mind-menu").getByRole("menu").waitFor();
     },
   },
   {
