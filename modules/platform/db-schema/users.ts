@@ -66,4 +66,8 @@ export const usersTable = pgTable("users", {
   discovery_folds: text(),
   sidebar_layout: text(),
   sidebar_layout_set: bigint({ mode: "number" }),
+  device_hours24: bigint({ mode: "number" }),
+  device_clock_at: bigint({ mode: "number" }),
+  subpage_list: text(),
+  page_comments: text(),
 });

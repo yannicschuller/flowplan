@@ -19,4 +19,8 @@ export const commentsTable = pgTable("comments", {
   kind: text(),
   external_from: text(),
   mail_original: text(),
+  import_author: text(),
+  import_ref: text(),
+  internal: bigint({ mode: "number" }),
+  system: bigint({ mode: "number" }),
 });
