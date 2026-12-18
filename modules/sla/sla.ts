@@ -20,10 +20,12 @@
 //   "SLA missed").
 import { doneRule, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { addWorkingMs, hasWorkingTime, MINUTE, workingMs, type WorkCalendar } from "@/modules/shared/sla-time";
-import type { SlaSettings, SlaState, SlaTarget } from "@/modules/shared/sla-schema";
+import type { SlaSettings, SlaState, SlaStatus, SlaTarget } from "@/modules/shared/sla-schema";
+// The status types live with the schema (a record carries them); re-exported for the SLA module.
+export type { SlaStatus, SlaTargetStatus } from "@/modules/shared/sla-schema";
 export * from "@/modules/shared/sla-schema";
 import { cellText } from "@/modules/shared/cell-text";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 export const slaOn = (settings: DatabaseSettings | undefined): SlaSettings | null => (settings?.sla?.enabled ? settings.sla : null);
 export const slaCalendar = (sla: SlaSettings): WorkCalendar => ({ ...sla.hours, holidays: sla.holidays });
@@ -39,7 +41,7 @@ export function slaStatusField(fields: Field[], settings: DatabaseSettings | und
 }
 
 // The targets of a record in ms of working time (null: none).
-export function slaTargets(sla: SlaSettings, cells: Record<string, unknown>): Record<SlaTarget, number | null> {
+export function slaTargets(sla: SlaSettings, cells: Row["cells"]) {
   const value = sla.field ? cellText(cells[sla.field]) : "";
   const rule = value ? sla.rules.find((r) => r.value === value) : undefined;
   const pick = (key: SlaTarget) => {
@@ -71,30 +73,7 @@ export function slaElapsed(cal: WorkCalendar, clock: SlaClock, at: number) {
   return Math.max(0, workingMs(cal, clock.startedAt, at) - paused);
 }
 
-export type SlaTargetStatus = {
-  target: number;
-  // Working time left (negative: overdue by), at `asOf`.
-  left: number;
-  met: boolean;
-  missed: boolean;
-  risk: boolean;
-  done: boolean;
-};
-// The state of a record: overall, per target, and which target the light
-// counts down (the response until it came, then the resolution). `left`
-// is the working time left of that target at `asOf`; `running` whether it
-// keeps counting (not paused, not finished) – the client subtracts the
-// working time since `asOf` from it.
-export type SlaStatus = {
-  state: SlaState;
-  active: SlaTarget | null;
-  left: number | null;
-  running: boolean;
-  asOf: number;
-  due: number | null;
-  targets: Partial<Record<SlaTarget, SlaTargetStatus>>;
-};
-export function slaStatus(sla: SlaSettings, clock: SlaClock, cells: Record<string, unknown>, now: number): SlaStatus {
+export function slaStatus(sla: SlaSettings, clock: SlaClock, cells: Row["cells"], now: number): SlaStatus {
   const cal = slaCalendar(sla);
   const targets = slaTargets(sla, cells);
   const elapsedNow = slaElapsed(cal, clock, now);
@@ -124,7 +103,7 @@ export function slaStatus(sla: SlaSettings, clock: SlaClock, cells: Record<strin
   return { state, active, left, running, asOf: now, due, targets: out };
 }
 // Whether a record has any target at all (else it shows no state).
-export const hasTargets = (sla: SlaSettings, cells: Record<string, unknown>) => {
+export const hasTargets = (sla: SlaSettings, cells: Row["cells"]) => {
   const t = slaTargets(sla, cells);
   return !!(t.response || t.resolution);
 };

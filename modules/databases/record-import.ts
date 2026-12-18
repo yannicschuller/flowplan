@@ -24,14 +24,20 @@ const SKEW_MS = 60_000;
 // and a zone; without a zone the time counts as UTC).
 const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
+// A value of an API request's body, as the command gave it.
+type BodyValue = z.core.$loose["in"][string];
+// Control characters (C0 and DEL) in a name become spaces.
+const CONTROL = new RegExp(String.raw`[\x00-\x1f\x7f]`, "g");
+
 export function requireImportToken(user: Pick<Identity, "apiScope">) {
   if (user.apiScope !== "write") throw new HttpError(403, "Ursprüngliche Zeitpunkte und Autoren setzen nur API-Tokens mit Schreibrecht.");
 }
 
 // An imported point in time as milliseconds: not in the future, not before
 // 1970.
-export function importedTime(value: unknown, now = Date.now()): number {
-  const m = typeof value === "string" ? ISO.exec(value.trim()) : null;
+export function importedTime(value: BodyValue, now = Date.now()): number {
+  const given = z.string().safeParse(value).data;
+  const m = given === undefined ? null : ISO.exec(given.trim());
   if (!m) throw new HttpError(400, "Der Zeitpunkt muss im Format ISO 8601 angegeben werden (z. B. 2024-03-01T09:30:00Z).");
   const [, y, mo, d, h = "00", mi = "00", s = "00", fraction = "", zone] = m;
   const text = `${y}-${mo}-${d}T${h}:${mi}:${s}${fraction.slice(0, 4)}${zone ? (zone === "Z" ? "Z" : zone.length === 5 ? `${zone.slice(0, 3)}:${zone.slice(3)}` : zone) : "Z"}`;
@@ -45,8 +51,9 @@ export function importedTime(value: unknown, now = Date.now()): number {
 
 // The name of an imported comment's author: shown as "Name (importiert)",
 // never linked to a member.
-export function importedAuthor(value: unknown): string {
-  const name = typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim() : "";
+export function importedAuthor(value: BodyValue): string {
+  const given = z.string().safeParse(value).data;
+  const name = given === undefined ? "" : given.replace(CONTROL, " ").replace(/\s+/g, " ").trim();
   if (!name || name.length > 100) throw new HttpError(400, "Der Name des Autors muss 1 bis 100 Zeichen lang sein.");
   return name;
 }
@@ -105,7 +112,7 @@ export const notesInput = z.array(note).max(NOTES_PER_RECORD);
 // One record's notes, checked (times, names) and sorted by their time –
 // notes without a time keep their place after those with one. API tokens
 // with write access only.
-export function parseNotes(user: Pick<Identity, "apiScope">, value: unknown): ImportNote[] {
+export function parseNotes(user: Pick<Identity, "apiScope">, value: BodyValue): ImportNote[] {
   requireImportToken(user);
   const parsed = notesInput.parse(value);
   const notes = parsed.map((n, i) => {
@@ -123,7 +130,7 @@ export function parseNotes(user: Pick<Identity, "apiScope">, value: unknown): Im
   });
   return notes
     .sort((a, b) => (a.at === null ? (b.at === null ? a.i - b.i : 1) : b.at === null ? -1 : a.at - b.at || a.i - b.i))
-    .map(({ i: _, ...n }) => n);
+    .map(({ body, content, at, author, internal, system, ref }) => ({ body, content, at, author, internal, system, ref }));
 }
 
 // Adds a record's notes as imported comments of `user` (the token's

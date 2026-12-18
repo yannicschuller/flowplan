@@ -412,6 +412,7 @@ const createdPage = z.object({ id: z.string() });
 type CommandBody = Parameters<CommandRunner>[1];
 type CommandResult = Awaited<ReturnType<CommandRunner>>;
 type CommandTask<Result = unknown> = () => Result;
+type CreatedRow = { id: string; status?: "created"; number?: number };
 
 function isText(value: CommandBody[string]): value is string {
   return Object(value) !== value && z.util.getParsedType(value) === "string";
@@ -3588,7 +3589,10 @@ async function runCommand(
             .onConflictDoNothing();
         await afterContactWrite(pid(), rid);
         await rowCreated(user, await requirePage(user, pid()), rid);
-        result = { id: rid, ...(b.match !== undefined && b.match !== null ? { status: "created" } : {}), ...(number !== null ? { number } : {}), ...(await withNotes(rid)) };
+        const created: CreatedRow = { id: rid };
+        if (b.match !== undefined && b.match !== null) created.status = "created";
+        if (number !== null) created.number = number;
+        result = { ...created, ...(await withNotes(rid)) };
         break;
       }
       case "row.document.sync": {

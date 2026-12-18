@@ -73,7 +73,7 @@ export function DatabaseSla({
   fields: Field[];
   settings: DatabaseSettings;
   editable: boolean;
-  save: (patch: Record<string, unknown>) => Promise<boolean>;
+  save: (patch: { sla: DatabaseSettings["sla"] | null }) => Promise<boolean>;
 }) {
   const t = useT();
   const zones = useMemo(() => [...new Set([browserZone(), "UTC", ...Intl.supportedValuesOf("timeZone")])].sort(), []);

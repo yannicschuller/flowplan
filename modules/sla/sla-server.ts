@@ -28,19 +28,19 @@ import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { workingMs } from "@/modules/shared/sla-time";
 import { slaCalendar, slaElapsed, slaField, slaOn, slaStatus, slaStatusField, slaTargets, type SlaClock, type SlaSettings, type SlaState, type SlaStatus, type SlaTarget } from "./sla";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 
 // What announcing a threshold needs of workflows, which imports this module
 // (rowCreated, rowChanged): modules/workflows/automations.ts registers it when it
 // loads. `claim`: the first announcement of `key` for the record
 // (automation_runs); `runRule`: one rule with the trigger "SLA at
-// risk/missed"; `emit`: the workflow event "record.sla".
+// risk/missed"; `emit`: the workflow event "record.sla" (its id, null when nothing listens).
 export type SlaWorkflowHooks = {
   claim: (pageId: string, rowId: string, key: string, at: number) => Promise<boolean>;
   runRule: (page: Page, rowId: string, ruleId: string) => Promise<void>;
-  emit: (input: { workspaceId: string; scopeId: string; pageId: string; rowId: string; payload: { level: string; target: SlaTarget; left: number | null }; dedupeKey: string }) => Promise<unknown>;
+  emit: (input: { workspaceId: string; scopeId: string; pageId: string; rowId: string; payload: { level: string; target: SlaTarget; left: number | null }; dedupeKey: string }) => Promise<string | null>;
 };
 const holder: typeof globalThis & { flowplanSlaWorkflowHooks?: SlaWorkflowHooks } = globalThis;
 export function registerSlaWorkflowHooks(hooks: SlaWorkflowHooks): void {
@@ -85,7 +85,7 @@ type ClockRow = {
 };
 type Ctx = { page: Page; settings: DatabaseSettings; sla: SlaSettings; fields: Field[] };
 
-const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+const num = (v: number | null | undefined) => (v === null || v === undefined ? null : Number(v));
 export const clockOf = (r: ClockRow): SlaClock => ({
   startedAt: Number(r.started_at),
   respondedAt: num(r.responded_at),
@@ -158,7 +158,8 @@ async function saveClock(rowId: string, c: SlaClock) {
 
 // The value the SLA property shows: the state, or nothing (no clock, no
 // target).
-function cellState(ctx: Ctx, clock: SlaClock | null, cells: Cells, now: number): { state: SlaState | null; status: SlaStatus | null } {
+type CellState = { state: SlaState | null; status: SlaStatus | null };
+function cellState(ctx: Ctx, clock: SlaClock | null, cells: Cells, now: number): CellState {
   if (!clock) return { state: null, status: null };
   const targets = slaTargets(ctx.sla, cells);
   if (!targets.response && !targets.resolution) return { state: null, status: null };
@@ -179,7 +180,7 @@ async function writeState(ctx: Ctx, rowId: string, cells: Cells, state: SlaState
   await run("UPDATE rows SET cells=?,version=version+1 WHERE id=?", JSON.stringify(next), rowId);
   return true;
 }
-const shape = (s: SlaStatus | null) => (s ? `${s.state}:${s.active}:${s.running}` : "");
+const shownStatus = (s: SlaStatus | null) => (s ? `${s.state}:${s.active}:${s.running}` : "");
 
 /* ---------- Events ---------- */
 
@@ -210,7 +211,7 @@ export async function slaRowChanged(page: Page, rowId: string, before: Cells, no
   const was = cellState(ctx, clockOf(raw), before, now).status;
   const clock = await applyChange(ctx, row, raw, before, row.cells, now);
   const { state, status } = cellState(ctx, clock, row.cells, now);
-  await writeState(ctx, rowId, row.cells, state, shape(was) !== shape(status));
+  await writeState(ctx, rowId, row.cells, state, shownStatus(was) !== shownStatus(status));
   await announce(ctx, rowId, row.cells, clock, status, now);
 }
 
@@ -272,7 +273,7 @@ export async function slaCommented(pageId: string, rowId: string | null, userId:
   c.respondedElapsed = slaElapsed(slaCalendar(ctx.sla), c, now);
   await saveClock(rowId, c);
   const { state, status } = cellState(ctx, c, row.cells, now);
-  await writeState(ctx, rowId, row.cells, state, shape(was) !== shape(status));
+  await writeState(ctx, rowId, row.cells, state, shownStatus(was) !== shownStatus(status));
   await announce(ctx, rowId, row.cells, c, status, now);
 }
 

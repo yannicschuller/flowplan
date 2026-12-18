@@ -5,10 +5,11 @@
 // the target that counts now, counted down every half minute from what the
 // server sent (Row.sla). The colour is never the only sign: the state's
 // name is the chip's label (and its text where there is room).
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useInterval } from "@/modules/ui/ui/browser-effects";
 import { CheckCircle, PauseCircle, WarningCircle, XCircle, Circle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { SLA_STATE_TEXT, SLA_STATES, SLA_TARGET_TEXT, slaCalendar, slaLeftNow, warnMs, type SlaSettings, type SlaState, type SlaStatus } from "@/modules/sla/sla";
+import { SLA_STATE_TEXT, SLA_TARGET_TEXT, slaCalendar, slaLeftNow, slaStateOf, warnMs, type SlaSettings, type SlaState, type SlaStatus } from "@/modules/sla/sla";
 import { formatWorkTime } from "@/modules/shared/sla-time";
 
 const ICONS = { ok: Circle, risk: WarningCircle, missed: XCircle, paused: PauseCircle, met: CheckCircle } as const;
@@ -16,15 +17,11 @@ const ICONS = { ok: Circle, risk: WarningCircle, missed: XCircle, paused: PauseC
 // The current minute, renewed every 30 seconds while shown.
 function useNow(on: boolean) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!on) return;
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, [on]);
+  useInterval(() => setNow(Date.now()), on ? 30_000 : null);
   return now;
 }
 
-export const isSlaState = (value: unknown): value is SlaState => typeof value === "string" && (SLA_STATES as readonly string[]).includes(value);
+export const isSlaState = <T,>(value: T): value is T & SlaState => slaStateOf(value) !== undefined;
 
 export function SlaChip({ value, info, sla, compact = false }: { value: unknown; info?: SlaStatus | null; sla?: SlaSettings | null; compact?: boolean }) {
   const t = useT();

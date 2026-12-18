@@ -29,6 +29,7 @@ import { readFormData, readTextLimited } from "@/modules/platform/request-body";
 import { mapAsync } from "@/modules/shared/each-async";
 import { cleanRichAnswer, FORM_IMAGES_PER_QUESTION, isFormImageMime, richAnswerImages, richTarget } from "@/modules/database-model/form-rich-text";
 import { publishUpload } from "@/modules/platform/storage";
+import { isCellText } from "@/modules/database-model/empty-value";
 import {
   BlockedAnswer,
   checkAnonymousAnswer,
@@ -107,7 +108,7 @@ async function handlePOST(
     // (`upload:<n>`); every other picture reference is dropped.
     for (const field of richFields) {
       const value = cells[field.id];
-      if (typeof value !== "string") continue;
+      if (!isCellText(value)) continue;
       const count = pictureUploads.get(field.id)?.length || 0;
       cells[field.id] = cleanRichAnswer(value, (ref) => {
         const n = /^upload:(\d{1,2})$/.exec(ref);
@@ -251,7 +252,7 @@ async function handlePOST(
       // Pictures become files of the database; only those the answer shows.
       for (const [fieldId, files] of pictures) {
         const value = cells[fieldId];
-        if (typeof value !== "string") continue;
+        if (!isCellText(value)) continue;
         const stored = new Map<string, string>();
         for (const ref of new Set(richAnswerImages(value))) {
           const picture = files[Number(ref.slice("upload:".length))];

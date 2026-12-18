@@ -101,7 +101,7 @@ export function reportDeviceClock(known: boolean | null | undefined, send: (hour
     if (window.sessionStorage.getItem(REPORTED) === String(hours24)) return;
     window.sessionStorage.setItem(REPORTED, String(hours24));
   } catch {}
-  void send(hours24).catch(() => {});
+  send(hours24).catch((error) => console.warn("Reporting the device clock failed", error));
 }
 
 // Components that show times re-render when the setting or the device's

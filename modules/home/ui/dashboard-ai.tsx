@@ -9,11 +9,11 @@ import { useId, useState } from "react";
 import { ChartBar, CheckSquare, ClockCounterClockwise, Fire, Hash, Sparkle, Table, TextAa } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { aiLocale } from "@/modules/i18n/i18n";
-import { Modal, api } from "@/modules/ui/ui/ui";
+import { Modal, api, reportError } from "@/modules/ui/ui/ui";
 import { AiProviderFooter } from "@/modules/ui/ui/ai-context";
 import type { DashboardSources } from "@/modules/home/dashboard";
 import type { Tile, TileSize, TileType } from "@/modules/shared/dashboard-schema";
-import type { DroppedTile, RepairedTile } from "@/modules/ai/dashboard-builder";
+import type { DashboardAiRequest, DroppedTile, RepairedTile } from "@/modules/ai/dashboard-builder";
 
 export type DashboardProposal = {
   tiles: Tile[];
@@ -24,7 +24,7 @@ export type DashboardProposal = {
   kept: number;
 };
 
-const ICONS: Record<TileType, typeof Hash> = { number: Hash, chart: ChartBar, view: Table, journal: Fire, tasks: CheckSquare, recent: ClockCounterClockwise, text: TextAa };
+const ICONS = { number: Hash, chart: ChartBar, view: Table, journal: Fire, tasks: CheckSquare, recent: ClockCounterClockwise, text: TextAa } as const satisfies Record<TileType, typeof Hash>;
 
 export function DashboardAiDialog({
   pageId,
@@ -56,14 +56,9 @@ export function DashboardAiDialog({
     setBusy(true);
     try {
       const base = result ? result.tiles : current;
-      setResult(
-        await api<DashboardProposal>("/api/ai/dashboard/propose", {
-          pageId,
-          prompt: prompt.trim(),
-          locale: aiLocale(locale),
-          ...(base.length ? { tiles: base } : {}),
-        }),
-      );
+      const request: DashboardAiRequest = { pageId, prompt: prompt.trim(), locale: aiLocale(locale) };
+      if (base.length) request.tiles = base;
+      setResult(await api<DashboardProposal>("/api/ai/dashboard/propose", request));
       // The next prompt refines this proposal.
       setPrompt("");
     } catch (error) {
@@ -72,16 +67,16 @@ export function DashboardAiDialog({
       setBusy(false);
     }
   }
-  const aggregateNames: Record<string, string> = {
+  const aggregateNames = {
     count: t("Anzahl Einträge", "Number of records"),
     sum: t("Summe", "Sum"),
     average: t("Mittelwert", "Average"),
     min: t("Minimum", "Minimum"),
     max: t("Maximum", "Maximum"),
-  };
-  const chartNames: Record<string, string> = { bar: t("Säulen", "Columns"), horizontal: t("Balken", "Bars"), line: t("Linie", "Line"), donut: t("Donut", "Donut") };
+  } as const;
+  const chartNames = { bar: t("Säulen", "Columns"), horizontal: t("Balken", "Bars"), line: t("Linie", "Line"), donut: t("Donut", "Donut") } as const;
   // What a tile shows, in words: source, view and values.
-  function describe(tile: Tile): { source: string; detail: string } {
+  function describe(tile: Tile) {
     if (tile.type === "journal") return { source: sources.journals.find((j) => j.id === tile.source)?.title || "", detail: "" };
     if (tile.type === "tasks" || tile.type === "text") return { source: "", detail: tile.type === "text" ? tile.text.split("\n")[0].replace(/^#+\s*/, "").slice(0, 80) : "" };
     if (tile.type === "recent") return { source: "", detail: t(`${tile.limit} Seiten`, `${tile.limit} pages`) };
@@ -95,11 +90,11 @@ export function DashboardAiDialog({
     const group = tile.xField ? t(`nach ${field(tile.xField)}`, `by ${field(tile.xField)}`) : t("automatisch gruppiert", "grouped automatically");
     return { source, detail: `${chartNames[tile.kind]} · ${group} · ${value}` };
   }
-  const reasons: Record<DroppedTile["reason"], string> = {
+  const reasons = {
     type: t("unbekannte Kachel", "unknown tile"),
     source: t("Quelle, die du oder die KI nicht lesen dürfen", "a source you or the AI may not read"),
     limit: t("zu viele Kacheln", "too many tiles"),
-  };
+  } as const satisfies Record<DroppedTile["reason"], string>;
   return (
     <Modal sheet open onClose={onClose} title={t("Mit KI erstellen", "Create with AI")} wide>
       <div className="dashboard-ai">
@@ -116,7 +111,7 @@ export function DashboardAiDialog({
           }
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !busy && prompt.trim().length >= 3) void propose();
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !busy && prompt.trim().length >= 3) propose().catch(reportError);
           }}
         />
         <p className="dashboard-muted dashboard-ai-hint">
@@ -171,7 +166,7 @@ export function DashboardAiDialog({
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className={result ? "button" : "button primary"} disabled={busy || prompt.trim().length < 3} onClick={() => void propose()}>
+          <button type="button" className={result ? "button" : "button primary"} disabled={busy || prompt.trim().length < 3} onClick={() => propose().catch(reportError)}>
             <Sparkle size={14} aria-hidden /> {busy ? t("Erstellt …", "Creating …") : result ? t("Anpassen", "Refine") : t("Vorschlagen", "Propose")}
           </button>
           {result && (

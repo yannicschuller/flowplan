@@ -824,7 +824,7 @@ function RichTextDesign({ field, title, target, onChange }: { field: Field; titl
   const t = useT();
   const hint = useId();
   return (
-    <div className="form-rich-design">
+    <div className="my-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
       <label className="checkbox-label">
         <input
           type="checkbox"
@@ -836,7 +836,7 @@ function RichTextDesign({ field, title, target, onChange }: { field: Field; titl
         {t("Formatierung und Bilder", "Formatting and pictures")}
       </label>
       {target && (
-        <label>
+        <label className={INLINE_LABEL}>
           {t("Antwort speichern in", "Save the answer in")}
           <Select
             aria-label={t(`Antwort von ${field.name} speichern in`, `Save the answer of ${field.name} in`)}
@@ -848,7 +848,7 @@ function RichTextDesign({ field, title, target, onChange }: { field: Field; titl
           </Select>
         </label>
       )}
-      <small className="muted" id={hint}>
+      <small className="muted basis-full" id={hint}>
         {!target
           ? t("Aus: ein einfaches Textfeld.", "Off: a plain text field.")
           : target === "document"

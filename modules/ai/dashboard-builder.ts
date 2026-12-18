@@ -32,7 +32,7 @@ import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { orm } from "@/modules/platform/orm";
 import { eq } from "drizzle-orm";
 import { chartGroupField, chartNumberField } from "@/modules/database-model/database-chart";
-import { MAX_TILES, tileSchema, tileSizes, tilesSchema, type Tile, type TileSize, type TileType } from "@/modules/shared/dashboard-schema";
+import { MAX_TILES, tileSchema, tileSizes, tilesSchema, tileTypes, type Tile, type TileSize, type TileType } from "@/modules/shared/dashboard-schema";
 import type { Field, Identity, Page, View } from "@/modules/shared/types";
 import type { AiLocale } from "@/modules/shared/prompts";
 import { filterAsync, flatMapAsync, mapAsync } from "@/modules/shared/each-async";
@@ -44,7 +44,7 @@ export const DASHBOARD_AI_LIMITS = { prompt: 1000, databases: 40, journals: 20, 
 // The AI languages (modules/shared/prompts.ts AiLocale; the app sends aiLocale of
 // the reader's language, Japanese by default in this fork).
 const LOCALES = ["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "hi", "ja"] as const satisfies readonly AiLocale[];
-const LANGUAGE: Record<(typeof LOCALES)[number], string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi", ja: "Japanese" };
+const LANGUAGE = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi", ja: "Japanese" } as const satisfies Record<(typeof LOCALES)[number], string>;
 
 export const dashboardAiInput = z.object({
   pageId: z.uuid(),
@@ -53,12 +53,38 @@ export const dashboardAiInput = z.object({
   // The definition to refine: the proposal shown or the dashboard's tiles.
   tiles: z.array(z.unknown()).max(MAX_TILES).optional(),
 });
+export type DashboardAiRequest = z.input<typeof dashboardAiInput>;
 
-// What the model answers: lenient, every value checked afterwards.
+// What the model answers: lenient, every value checked afterwards. A name or
+// id may come as a number (read as its text); null or a missing key stays
+// absent, so `source ?? database` falls back; any other value counts as empty.
+const answerWord = z.union([z.string(), z.number().transform(String)]).nullish().catch("");
+const answerText = z.string().optional().catch(undefined);
+const answerTileSchema = z.object({
+  id: answerWord,
+  type: answerText,
+  title: answerText,
+  size: answerWord,
+  source: answerWord,
+  database: answerWord,
+  journal: answerWord,
+  view: answerWord,
+  aggregate: answerWord,
+  field: answerWord,
+  kind: answerWord,
+  xField: answerWord,
+  groupBy: answerWord,
+  yField: answerWord,
+  interactive: z.boolean().optional().catch(undefined),
+  target: z.union([z.number(), z.string().transform((s) => (s.trim() ? Number(s) : Number.NaN))]).catch(Number.NaN),
+  limit: z.json().optional().transform(Number),
+  text: answerText,
+});
+type AnswerWord = z.infer<typeof answerWord>;
 export const dashboardAnswerSchema = z.object({
-  title: z.unknown().optional(),
-  explanation: z.unknown().optional(),
-  tiles: z.array(z.record(z.string(), z.unknown())).max(200),
+  title: answerText,
+  explanation: answerText,
+  tiles: z.array(answerTileSchema).max(200),
 });
 export type DashboardAnswer = z.infer<typeof dashboardAnswerSchema>;
 
@@ -115,9 +141,9 @@ export function metadataText(meta: DashboardMeta): string {
   return lines.join("\n");
 }
 
-const fold = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : typeof value === "number" ? String(value) : "");
+const fold = (value: AnswerWord) => (value ?? "").trim().toLowerCase();
 // An id, or a name that names exactly one entry.
-function pick<T extends { id: string }>(items: T[], value: unknown, name: (item: T) => string): T | undefined {
+function pick<T extends { id: string }>(items: T[], value: AnswerWord, name: (item: T) => string): T | undefined {
   const wanted = fold(value);
   if (!wanted) return undefined;
   const byId = items.find((i) => i.id.toLowerCase() === wanted);
@@ -125,9 +151,9 @@ function pick<T extends { id: string }>(items: T[], value: unknown, name: (item:
   const byName = items.filter((i) => fold(name(i)) === wanted);
   return byName.length === 1 ? byName[0] : undefined;
 }
-const plain = (value: unknown, max: number) =>
-  (typeof value === "string" ? value : "")
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+const plain = (value: string | undefined, max: number) =>
+  (value ?? "")
+    .replace(/(?:(?=\p{ASCII})\p{Cc})+/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
@@ -147,37 +173,39 @@ function withoutTags(text: string) {
   }
   return out;
 }
-export function cleanTileText(value: unknown) {
-  return withoutTags(typeof value === "string" ? value : "")
+export function cleanTileText(value: string | undefined) {
+  return withoutTags(value ?? "")
     .replace(/!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)/g, "")
     .replace(/\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
     .replace(/\bhttps?:\/\/\S+/gi, "")
     .slice(0, DASHBOARD_AI_LIMITS.text)
     .trim();
 }
-const AGGREGATES = ["count", "sum", "average", "min", "max"] as const;
-type Aggregate = (typeof AGGREGATES)[number];
-const aggregateOf = (value: unknown): Aggregate => {
+const aggregateSchema = z.enum(["count", "sum", "average", "min", "max"]);
+type Aggregate = z.infer<typeof aggregateSchema>;
+const AGGREGATE_ALIAS = new Map<string, Aggregate>([["avg", "average"], ["mean", "average"], ["total", "sum"], ["minimum", "min"], ["maximum", "max"]]);
+const aggregateOf = (value: AnswerWord): Aggregate => {
   const v = fold(value);
-  const alias: Record<string, Aggregate> = { avg: "average", mean: "average", total: "sum", minimum: "min", maximum: "max" };
-  return (AGGREGATES as readonly string[]).includes(v) ? (v as Aggregate) : alias[v] || "count";
+  const parsed = aggregateSchema.safeParse(v);
+  return parsed.success ? parsed.data : AGGREGATE_ALIAS.get(v) || "count";
 };
-const CHART_KINDS: Record<string, "bar" | "horizontal" | "line" | "donut"> = {
-  bar: "bar",
-  column: "bar",
-  columns: "bar",
-  horizontal: "horizontal",
-  bars: "horizontal",
-  "horizontal bar": "horizontal",
-  line: "line",
-  area: "line",
-  donut: "donut",
-  pie: "donut",
-  doughnut: "donut",
-};
-const TILE_TYPES = new Set<string>(["number", "chart", "view", "journal", "tasks", "recent", "text"]);
-const TYPE_ALIAS: Record<string, TileType> = { metric: "number", kpi: "number", counter: "number", table: "view", list: "view", note: "text", markdown: "text" };
-const DEFAULT_SIZE: Record<TileType, TileSize> = { number: "small", chart: "medium", view: "large", journal: "small", tasks: "medium", recent: "medium", text: "full" };
+const CHART_KINDS = new Map<string, "bar" | "horizontal" | "line" | "donut">([
+  ["bar", "bar"],
+  ["column", "bar"],
+  ["columns", "bar"],
+  ["horizontal", "horizontal"],
+  ["bars", "horizontal"],
+  ["horizontal bar", "horizontal"],
+  ["line", "line"],
+  ["area", "line"],
+  ["donut", "donut"],
+  ["pie", "donut"],
+  ["doughnut", "donut"],
+]);
+const tileTypeSchema = z.enum(tileTypes);
+const tileSizeSchema = z.enum(tileSizes);
+const TYPE_ALIAS = new Map<string, TileType>([["metric", "number"], ["kpi", "number"], ["counter", "number"], ["table", "view"], ["list", "view"], ["note", "text"], ["markdown", "text"]]);
+const DEFAULT_SIZE = { number: "small", chart: "medium", view: "large", journal: "small", tasks: "medium", recent: "medium", text: "full" } as const satisfies Record<TileType, TileSize>;
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const newTileId = () => `ai${randomBytes(5).toString("hex")}`;
 
@@ -189,7 +217,7 @@ export function sanitizeDashboardProposal(
   answer: DashboardAnswer,
   meta: DashboardMeta,
   current: { tiles: Tile[]; locked: Tile[] } = { tiles: [], locked: [] },
-): { tiles: Tile[]; dropped: DroppedTile[]; repaired: RepairedTile[] } {
+) {
   const dropped: DroppedTile[] = [];
   const repaired: RepairedTile[] = [];
   const known = new Set([...current.tiles, ...current.locked].map((t) => t.id));
@@ -197,7 +225,7 @@ export function sanitizeDashboardProposal(
   const used = new Set<string>();
   const tiles: Tile[] = [];
   for (const raw of answer.tiles) {
-    const rawId = typeof raw.id === "string" || typeof raw.id === "number" ? String(raw.id) : "";
+    const rawId = raw.id ?? "";
     const title = plain(raw.title, 120);
     const lockedTile = locked.get(rawId);
     if (lockedTile) {
@@ -208,7 +236,8 @@ export function sanitizeDashboardProposal(
       continue;
     }
     const typeName = fold(raw.type);
-    const type = (TILE_TYPES.has(typeName) ? typeName : TYPE_ALIAS[typeName]) as TileType | undefined;
+    const knownType = tileTypeSchema.safeParse(typeName);
+    const type = knownType.success ? knownType.data : TYPE_ALIAS.get(typeName);
     if (!type) {
       dropped.push({ title, type: plain(raw.type, 40), reason: "type" });
       continue;
@@ -220,7 +249,8 @@ export function sanitizeDashboardProposal(
     const id = ID.test(rawId) && known.has(rawId) && !used.has(rawId) ? rawId : newTileId();
     used.add(id);
     const sizeName = fold(raw.size);
-    const size = (tileSizes as readonly string[]).includes(sizeName) ? (sizeName as TileSize) : DEFAULT_SIZE[type];
+    const knownSize = tileSizeSchema.safeParse(sizeName);
+    const size: TileSize = knownSize.success ? knownSize.data : DEFAULT_SIZE[type];
     if (sizeName && size !== sizeName) repaired.push({ tileId: id, key: "size" });
     const base = { id, size, title };
     const fix = (key: RepairedTile["key"]) => repaired.push({ tileId: id, key });
@@ -235,7 +265,7 @@ export function sanitizeDashboardProposal(
       const viewRaw = raw.view;
       const view = pick(db.views, viewRaw, (v) => v.name);
       if (fold(viewRaw) && !view) fix("view");
-      const numberField = (value: unknown) => pick(db.fields.filter((f) => chartNumberField(f as Field)), value, (f) => f.name);
+      const numberField = (value: AnswerWord) => pick(db.fields.filter((f) => chartNumberField(f)), value, (f) => f.name);
       if (type === "view") tile = { ...base, type, source: db.id, view: view?.id || "", interactive: raw.interactive === true };
       else if (type === "number") {
         let aggregate = aggregateOf(raw.aggregate);
@@ -244,13 +274,12 @@ export function sanitizeDashboardProposal(
           fix("field");
           aggregate = "count";
         }
-        const target = typeof raw.target === "number" ? raw.target : typeof raw.target === "string" && raw.target.trim() ? Number(raw.target) : NaN;
-        tile = { ...base, type, source: db.id, view: view?.id || "", aggregate, field: field?.id || "", target: Number.isFinite(target) ? target : null };
+        tile = { ...base, type, source: db.id, view: view?.id || "", aggregate, field: field?.id || "", target: Number.isFinite(raw.target) ? raw.target : null };
       } else {
         const kindName = fold(raw.kind);
-        const kind = CHART_KINDS[kindName] || "bar";
-        if (kindName && !CHART_KINDS[kindName]) fix("kind");
-        const x = pick(db.fields.filter((f) => chartGroupField(f as Field)), raw.xField ?? raw.groupBy, (f) => f.name);
+        const kind = CHART_KINDS.get(kindName) || "bar";
+        if (kindName && !CHART_KINDS.get(kindName)) fix("kind");
+        const x = pick(db.fields.filter((f) => chartGroupField(f)), raw.xField ?? raw.groupBy, (f) => f.name);
         if (fold(raw.xField ?? raw.groupBy) && !x) fix("xField");
         let aggregate = aggregateOf(raw.aggregate);
         const y = aggregate === "count" ? undefined : numberField(raw.yField ?? raw.field);
@@ -270,7 +299,7 @@ export function sanitizeDashboardProposal(
       tile = { ...base, type, source: journal.id };
     } else if (type === "tasks") tile = { ...base, type };
     else if (type === "recent") {
-      const limit = Math.round(Number(raw.limit));
+      const limit = Math.round(raw.limit);
       tile = { ...base, type, limit: Number.isFinite(limit) ? Math.max(1, Math.min(20, limit)) : 6 };
     } else tile = { ...base, type, text: cleanTileText(raw.text) };
     const parsed = tileSchema.safeParse(tile);
@@ -344,22 +373,22 @@ export async function dashboardMeta(user: Identity, dashboard: Page): Promise<Da
         const page = await one<Page>("SELECT * FROM pages WHERE id=?", d.id);
         const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", d.id);
         if (!page || !raw) return null;
-        const fields = await visibleFields(user, page, JSON.parse(raw.fields) as Field[]);
+        const stored: Field[] = JSON.parse(raw.fields);
+        const fields = await visibleFields(user, page, stored);
         let records: number | null = null;
         try {
-          records = (await queryDatabaseRows(user, page, fields, { filters: [], sorts: [] } as unknown as View, { countOnly: true })).total;
+          records = (await queryDatabaseRows(user, page, fields, { filters: [], sorts: [] }, { countOnly: true })).total;
         } catch {}
         return {
           id: d.id,
           title: d.title,
           records,
           views: d.views.slice(0, DASHBOARD_AI_LIMITS.views),
-          fields: fields.slice(0, DASHBOARD_AI_LIMITS.fields).map((f) => ({
-            id: f.id,
-            name: f.name,
-            type: f.type,
-            ...(Array.isArray(f.options) && f.options.length ? { options: f.options.slice(0, DASHBOARD_AI_LIMITS.options).map(String) } : {}),
-          })),
+          fields: fields.slice(0, DASHBOARD_AI_LIMITS.fields).map((f) => {
+            const described: DashboardMeta["databases"][number]["fields"][number] = { id: f.id, name: f.name, type: f.type };
+            if (Array.isArray(f.options) && f.options.length) described.options = f.options.slice(0, DASHBOARD_AI_LIMITS.options).map(String);
+            return described;
+          }),
         };
       })
     ).filter((d): d is NonNullable<typeof d> => !!d),
@@ -370,7 +399,7 @@ export async function dashboardMeta(user: Identity, dashboard: Page): Promise<Da
 const fence = (tag: string, text: string) => `<${tag}>\n${text.replaceAll(`<${tag}>`, "").replaceAll(`</${tag}>`, "")}\n</${tag}>`;
 
 // POST /api/ai/dashboard/propose: a proposal of tiles for review (never written).
-export async function proposeDashboard(user: Identity, raw: unknown, signal?: AbortSignal) {
+export async function proposeDashboard(user: Identity, raw: Parameters<typeof dashboardAiInput.parse>[0], signal?: AbortSignal) {
   const b = dashboardAiInput.parse(raw);
   const page = await requirePage(user, b.pageId, true);
   if (page.kind !== "dashboard") throw new HttpError(400, "Kein Dashboard.");

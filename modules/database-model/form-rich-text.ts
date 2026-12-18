@@ -19,7 +19,11 @@
 // from those blocks with everything escaped (richAnswerHtml) and then
 // cleaned like every document (modules/document-model/document-server.ts cleanHtml).
 import { inlineToHtml, normalizeInline, serializeInline, toPlain, escapeInline } from "@/modules/shared/inline-markdown";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
+import { isCellText } from "@/modules/database-model/empty-value";
+
+// An answer as the form sent or stored it (text, or any other cell value).
+type Answer = Row["cells"][string];
 
 export type RichTarget = "document" | "property";
 export const RICH_TARGETS: RichTarget[] = ["document", "property"];
@@ -28,7 +32,7 @@ export const RICH_TARGETS: RichTarget[] = ["document", "property"];
 export const FORM_IMAGES_PER_QUESTION = 10;
 // Only pictures every browser shows; no SVG (scripts).
 export const FORM_IMAGE_MIMES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
-export const isFormImageMime = (mime: string) => (FORM_IMAGE_MIMES as readonly string[]).includes(mime);
+export const isFormImageMime = (mime: string) => FORM_IMAGE_MIMES.some((allowed) => allowed === mime);
 
 export type RichBlock =
   | { kind: "p"; text: string }
@@ -56,29 +60,30 @@ export function richTarget(
 }
 
 // The answer as blocks; anything unknown is a paragraph.
-export function parseRichAnswer(source: unknown): RichBlock[] {
-  if (typeof source !== "string" || !source) return [];
+export function parseRichAnswer(source: Answer): RichBlock[] {
+  if (!isCellText(source) || !source) return [];
   const blocks: RichBlock[] = [];
   let paragraph: string[] = [];
-  let list: { kind: "ul" | "ol"; items: string[] } | null = null;
+  let list: Extract<RichBlock, { kind: "ul" | "ol" }> | null = null;
   const endParagraph = () => {
     if (paragraph.length) blocks.push({ kind: "p", text: paragraph.join("\n") });
     paragraph = [];
   };
-  const endList = () => {
-    if (list) blocks.push(list);
-    list = null;
+  // The open list goes into the blocks; the caller sets it to what this returns.
+  const endList = (open: typeof list) => {
+    if (open) blocks.push(open);
+    return null;
   };
   for (const line of source.replace(/\r\n?/g, "\n").split("\n")) {
     if (!line.trim()) {
       endParagraph();
-      endList();
+      list = endList(list);
       continue;
     }
     const image = IMAGE.exec(line);
     if (image) {
       endParagraph();
-      endList();
+      list = endList(list);
       blocks.push({ kind: "img", alt: image[1], ref: image[2] });
       continue;
     }
@@ -87,22 +92,21 @@ export function parseRichAnswer(source: unknown): RichBlock[] {
     if (bullet || number) {
       endParagraph();
       const kind = bullet ? "ul" : "ol";
-      if (list && list.kind !== kind) endList();
+      if (list && list.kind !== kind) list = endList(list);
       if (!list) list = { kind, items: [] };
       list.items.push((bullet || number)![1]);
       continue;
     }
     // Two spaces continue the last item (a line break inside it).
-    const current = list as { kind: "ul" | "ol"; items: string[] } | null;
-    if (current && line.startsWith("  ")) {
-      current.items[current.items.length - 1] += `\n${line.slice(2)}`;
+    if (list && line.startsWith("  ")) {
+      list.items[list.items.length - 1] += `\n${line.slice(2)}`;
       continue;
     }
-    endList();
+    list = endList(list);
     paragraph.push(GUARDED.test(line) ? line.slice(1) : line);
   }
   endParagraph();
-  endList();
+  endList(list);
   return blocks;
 }
 
@@ -137,7 +141,7 @@ export function serializeRichAnswer(blocks: RichBlock[]): string {
 // The answer cleaned: only the allowed marks and safe links, pictures
 // only with a ref `resolve` accepts (its result is the stored ref), at
 // most FORM_IMAGES_PER_QUESTION of them; empty blocks go.
-export function cleanRichAnswer(source: unknown, resolve: (ref: string) => string | null): string {
+export function cleanRichAnswer(source: Answer, resolve: (ref: string) => string | null): string {
   let images = 0;
   const blocks: RichBlock[] = [];
   for (const block of parseRichAnswer(source)) {
@@ -154,7 +158,7 @@ export function cleanRichAnswer(source: unknown, resolve: (ref: string) => strin
 }
 
 // The refs of the pictures, in order.
-export const richAnswerImages = (source: unknown) =>
+export const richAnswerImages = (source: Answer) =>
   parseRichAnswer(source).flatMap((b) => (b.kind === "img" ? [b.ref] : []));
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -163,7 +167,7 @@ const inlineHtml = (text: string) => inlineToHtml(text);
 // The answer as the HTML of a record's document: paragraphs, lists and
 // picture blocks (only refs that `src` accepts). Every text is escaped by
 // inlineToHtml; the caller still runs cleanHtml over the result.
-export function richAnswerHtml(source: unknown, src: (ref: string) => string | null = (ref) => ref): string {
+export function richAnswerHtml(source: Answer, src: (ref: string) => string | null = (ref) => ref): string {
   return parseRichAnswer(source)
     .map((block) => {
       if (block.kind === "p") return `<p>${inlineHtml(block.text)}</p>`;
@@ -180,7 +184,7 @@ export function richAnswerHtml(source: unknown, src: (ref: string) => string | n
 // formatting stays, list items become lines ("• ", "1. "), paragraphs are
 // separated by an empty line, and a picture becomes a link to its file
 // (`link` gives the address; without one it is left out).
-export function richAnswerInline(source: unknown, link: (ref: string) => string | null = () => null): string {
+export function richAnswerInline(source: Answer, link: (ref: string) => string | null = () => null): string {
   const parts: string[] = [];
   for (const block of parseRichAnswer(source)) {
     if (block.kind === "p") parts.push(block.text);
@@ -194,21 +198,21 @@ export function richAnswerInline(source: unknown, link: (ref: string) => string 
 
 // The answer as plain text (confirmation e-mails, the thank-you page's
 // placeholders, a title property): no marks, no pictures.
-export const richAnswerPlain = (source: unknown) => toPlain(richAnswerInline(source)).trim();
+export const richAnswerPlain = (source: Answer) => toPlain(richAnswerInline(source)).trim();
 
 // Answers as people read them back (thank-you placeholders, e-mails):
 // formatted answers as plain text, everything else as given.
 export function plainRichAnswers(
   fields: Pick<Field, "id" | "type">[],
   config: Parameters<typeof richTarget>[1],
-  values: Record<string, unknown>,
-): Record<string, unknown> {
+  values: Row["cells"],
+): Row["cells"] {
   const rich = new Set(fields.filter((f) => richTarget(f, config)).map((f) => f.id));
   return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, rich.has(key) ? richAnswerPlain(value) : value]));
 }
 
 // Whether the answer says anything (a lone picture counts).
-export const richAnswerEmpty = (source: unknown) => !parseRichAnswer(source).some((b) => b.kind === "img" || (b.kind === "p" ? toPlain(b.text).trim() : b.items.some((i) => toPlain(i).trim())));
+export const richAnswerEmpty = (source: Answer) => !parseRichAnswer(source).some((b) => b.kind === "img" || (b.kind === "p" ? toPlain(b.text).trim() : b.items.some((i) => toPlain(i).trim())));
 
 // Plain text typed before the editor loaded (or without it): each line a
 // line of text, nothing read as formatting.

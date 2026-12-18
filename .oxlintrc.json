@@ -95,6 +95,8 @@
 //   rules kept because they also style other modules' parts (comment, comment-text,
 //   inline-comment-*, comment-margin-card, comment-popover-body, page-comment-form, …),
 //   and the classes shared with modules/whiteboards (comment-preview*, comment-color-*).
+//   The page's comments panel also takes the related pages' fold hooks of app/globals.css
+//   (related-pages-toggle, related-pages-label, related-pages-count, page-properties-caret).
 // and in modules/math/ui (unit U4+) also:
 //   *-[var(--*]                a size or place from a property the script sets (the popover's top, left, max height)
 //   [background:var(--bg)]     as in modules/forms/ui: the building blocks' background position
@@ -348,7 +350,7 @@
 // Its no-unknown-classes list: the shared classes (utility-content, settings-shell,
 // settings-page, admin-page, settings-search, sparkline) and the hooks of specs, start.tsx and
 // the kept rules (sv, sv-main, sv-mini, sv-side, sv-side-scroll, sv-side-home, sv-side-fold-all,
-// sv-side-group, sv-side-list, sv-side-text).
+// sv-side-group, sv-side-list, sv-side-text, sv-side-top, sv-side-search).
 // and in modules/settings/ui/start.tsx and previews.tsx (U4+, settings part 2: the start page,
 // the previews) also: leading-[1.2], grid-cols-[repeat(*)] / [minmax(0,1fr)…] (the old grids),
 //   [justify-self:start], [align-content:start] (CSS's start; the utilities write flex-start),
@@ -905,7 +907,8 @@
               "comment-preview-resolved",
               "comment-preview-text",
               "comment-preview-replies",
-              "segmented", "record-comment-kind", "record-comment-reply-note", "comment-mail-original", "comment-removed"
+              "segmented", "record-comment-kind", "record-comment-reply-note", "comment-mail-original", "comment-removed",
+              "related-pages-toggle", "related-pages-label", "related-pages-count", "page-properties-caret"
             ]
           }
         ],
@@ -1521,7 +1524,8 @@
           {
             "allow": [
               "utility-content", "settings-shell", "settings-page", "admin-page", "settings-search", "button", "compact", "settings-refresh",
-              "sv", "sv-main", "sv-mini", "sv-side", "sv-side-scroll", "sv-side-home", "sv-side-fold-all", "sv-side-group", "sv-side-list", "sv-side-text"
+              "sv", "sv-main", "sv-mini", "sv-side", "sv-side-scroll", "sv-side-home", "sv-side-fold-all", "sv-side-group", "sv-side-list", "sv-side-text",
+              "sv-side-top", "sv-side-search"
             ]
           }
         ],

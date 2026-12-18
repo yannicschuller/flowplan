@@ -4,6 +4,8 @@
 // (modules/database-model/form-rich-text.ts). Sending turns them into `upload:<n>` refs with
 // the files as `image:<question>` parts of the multipart request.
 import { cleanRichAnswer, richAnswerImages } from "@/modules/database-model/form-rich-text";
+import { isCellText } from "@/modules/database-model/empty-value";
+import type { Row } from "@/modules/shared/types";
 
 const pictures = new Map<string, { file: File; url: string }>();
 
@@ -20,11 +22,11 @@ export function pictureSrc(ref: string): string | null {
 
 // The answers with `upload:<n>` refs and the pictures to send per question.
 // Pictures no longer kept (a reload) drop out.
-export function takePictures(answers: Record<string, unknown>) {
-  const out: Record<string, unknown> = {};
+export function takePictures(answers: Row["cells"]) {
+  const out: Row["cells"] = {};
   const files: [string, File[]][] = [];
   for (const [key, value] of Object.entries(answers)) {
-    if (typeof value !== "string" || !richAnswerImages(value).some((ref) => ref.startsWith("local:"))) {
+    if (!isCellText(value) || !richAnswerImages(value).some((ref) => ref.startsWith("local:"))) {
       out[key] = value;
       continue;
     }

@@ -11,7 +11,7 @@
 // list. Pictures stay in the browser until the answer is sent
 // (modules/forms/ui/form-rich-images.ts); a member's in-app form stores them
 // right away (`upload`).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Node, type JSONContent } from "@tiptap/core";
@@ -23,6 +23,9 @@ import { formatCombo, isMacPlatform, shortcutLetter } from "@/modules/ui/keymap"
 import { contentToRuns, runsToContent } from "@/modules/databases/ui/rich-text-editor";
 import { keepPicture, pictureSrc } from "./form-rich-images";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { cn } from "@/modules/ui/cn";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 
 // A picture of the answer: a block with its ref (never an outside
 // address: pasted HTML pictures are not read).
@@ -38,10 +41,10 @@ const FormImage = Node.create({
   parseHTML: () => [
     {
       tag: "img[data-form-image]",
-      getAttrs: (el) => {
-        const ref = (el as HTMLElement).getAttribute("data-ref") || "";
+      getAttrs: (el: HTMLElement) => {
+        const ref = el.getAttribute("data-ref") || "";
         const src = pictureSrc(ref);
-        return src ? { ref, src, alt: (el as HTMLElement).getAttribute("alt") || "" } : false;
+        return src ? { ref, src, alt: el.getAttribute("alt") || "" } : false;
       },
     },
   ],
@@ -101,6 +104,27 @@ const countImages = (editor: Editor) => {
   return n;
 };
 
+// A button of the toolbar; pressed while its mark or list is on.
+function ToolbarButton({ title, icon, active, disabled, onRun }: { title: string; icon: ReactNode; active: boolean; disabled: boolean; onRun: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      aria-label={title}
+      title={title}
+      className={cn(
+        "inline-grid min-h-9 min-w-9 cursor-pointer place-items-center rounded-[0.375rem] border p-0 text-fixed-lg hover:enabled:bg-hover hover:enabled:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-default disabled:opacity-50",
+        active ? "border-border bg-hover text-foreground" : "border-transparent bg-transparent text-secondary-text",
+      )}
+      disabled={disabled}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onRun}
+    >
+      {icon}
+    </button>
+  );
+}
+
 export default function FormRichAnswerEditor({
   value,
   onChange,
@@ -122,8 +146,7 @@ export default function FormRichAnswerEditor({
   const mac = typeof navigator !== "undefined" && isMacPlatform();
   const key = (combo: string) => formatCombo(combo, mac);
   const saved = useRef(value);
-  const live = useRef({ onChange, pictures, upload });
-  live.current = { onChange, pictures, upload };
+  const live = useLiveRef({ onChange, pictures, upload });
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState(false);
   const [problem, setProblem] = useState("");
@@ -136,7 +159,7 @@ export default function FormRichAnswerEditor({
   const addPictures = async (files: File[]) => {
     const editor = editorRef.current;
     if (!editor || !files.length) return;
-    if (!live.current.pictures) return;
+    if (!live.current?.pictures) return;
     const room = FORM_IMAGES_PER_QUESTION - countImages(editor);
     const wrongType = files.find((f) => !isFormImageMime(f.type));
     const tooLarge = files.find((f) => isFormImageMime(f.type) && f.size > FORM_FILE_BYTES);
@@ -154,13 +177,14 @@ export default function FormRichAnswerEditor({
     setBusy(true);
     try {
       for (const file of usable) {
-        const ref = live.current.upload ? await live.current.upload(file) : `local:${keepPicture(file)}`;
+        const upload = live.current?.upload;
+        const ref = upload ? await upload(file) : `local:${keepPicture(file)}`;
         const src = pictureSrc(ref);
         if (!src) continue;
         editor.chain().focus().insertContent({ type: "formImage", attrs: { ref, src, alt: file.name.slice(0, 200) } }).run();
       }
     } catch (e) {
-      setProblem((e as Error).message || t("Upload fehlgeschlagen.", "Upload failed."));
+      setProblem((e instanceof Error && e.message) || t("Upload fehlgeschlagen.", "Upload failed."));
     } finally {
       setBusy(false);
     }
@@ -169,82 +193,84 @@ export default function FormRichAnswerEditor({
 
   // The options once (modules/databases/ui/rich-text-editor.tsx explains why);
   // everything they use is a ref or a state setter.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const options = useMemo<Parameters<typeof useEditor>[0]>(() => ({
-    immediatelyRender: false,
-    editable: !disabled,
-    content: toContent(value),
-    extensions: [
-      StarterKit.configure({
-        heading: false,
-        blockquote: false,
-        codeBlock: false,
-        horizontalRule: false,
-        underline: false,
-        strike: false,
-        trailingNode: false,
-        link: {
-          openOnClick: false,
-          autolink: true,
-          linkOnPaste: true,
-          defaultProtocol: "https",
-          isAllowedUri: (url) => !!safeHref(url),
-          shouldAutoLink: (url) => !!safeHref(/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`),
-          HTMLAttributes: { target: "_blank", rel: "noopener noreferrer", class: null },
+  const [options] = useState<Parameters<typeof useEditor>[0]>(() => {
+    const base = {
+      class: "form-rich-text",
+      role: "textbox",
+      "aria-multiline": "true",
+      "aria-label": label,
+    };
+    const attributes = describedBy ? { ...base, "aria-describedby": describedBy } : base;
+    return {
+      immediatelyRender: false,
+      editable: !disabled,
+      content: toContent(value),
+      extensions: [
+        StarterKit.configure({
+          heading: false,
+          blockquote: false,
+          codeBlock: false,
+          horizontalRule: false,
+          underline: false,
+          strike: false,
+          trailingNode: false,
+          link: {
+            openOnClick: false,
+            autolink: true,
+            linkOnPaste: true,
+            defaultProtocol: "https",
+            isAllowedUri: (url) => !!safeHref(url),
+            shouldAutoLink: (url) => !!safeHref(/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`),
+            HTMLAttributes: { target: "_blank", rel: "noopener noreferrer", class: null },
+          },
+        }),
+        FormImage,
+      ],
+      editorProps: {
+        attributes,
+        handlePaste: (_view, event) => {
+          const files = imageFiles(event.clipboardData);
+          if (!files.length) return false;
+          event.preventDefault();
+          addPictures(files).catch(console.error);
+          return true;
         },
-      }),
-      FormImage,
-    ],
-    editorProps: {
-      attributes: {
-        class: "form-rich-text",
-        role: "textbox",
-        "aria-multiline": "true",
-        "aria-label": label,
-        ...(describedBy ? { "aria-describedby": describedBy } : {}),
+        handleDrop: (_view, event) => {
+          const files = imageFiles(event.dataTransfer);
+          if (!files.length) return false;
+          event.preventDefault();
+          addPictures(files).catch(console.error);
+          return true;
+        },
+        handleKeyDown: (_view, event) => {
+          // ⌘/Ctrl K: the link field (not the app's quick search).
+          if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || shortcutLetter(event) !== "k") return false;
+          const current = editorRef.current;
+          if (!current) return false;
+          openLink(current);
+          event.preventDefault();
+          event.stopPropagation();
+          return true;
+        },
       },
-      handlePaste: (_view, event) => {
-        const files = imageFiles(event.clipboardData);
-        if (!files.length) return false;
-        event.preventDefault();
-        void addPictures(files);
-        return true;
+      onUpdate: ({ editor }) => {
+        const markdown = toMarkdown(editor.getJSON());
+        if (markdown === saved.current) return;
+        saved.current = markdown;
+        live.current?.onChange(markdown);
       },
-      handleDrop: (_view, event) => {
-        const files = imageFiles((event as DragEvent).dataTransfer);
-        if (!files.length) return false;
-        event.preventDefault();
-        void addPictures(files);
-        return true;
-      },
-      handleKeyDown: (_view, event) => {
-        // ⌘/Ctrl K: the link field (not the app's quick search).
-        if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || shortcutLetter(event) !== "k") return false;
-        const current = editorRef.current;
-        if (!current) return false;
-        openLink(current);
-        event.preventDefault();
-        event.stopPropagation();
-        return true;
-      },
-    },
-    onUpdate: ({ editor }) => {
-      const markdown = toMarkdown(editor.getJSON());
-      if (markdown === saved.current) return;
-      saved.current = markdown;
-      live.current.onChange(markdown);
-    },
-  }), []);
+    };
+  });
   const editor = useEditor(options, []);
-  editorRef.current = editor;
 
   // A new value from outside (a draft, the form reset) while not typing.
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!editor || editor.isFocused || value === saved.current) return;
     saved.current = value;
     editor.commands.setContent(toContent(value));
   }, [editor, value]);
-  useEffect(() => {
+  useLayoutSync(() => {
+    editorRef.current = editor;
     editor?.setEditable(!disabled);
   }, [editor, disabled]);
 
@@ -269,33 +295,29 @@ export default function FormRichAnswerEditor({
     setLink(null);
   };
 
-  const button = (name: string, title: string, icon: React.ReactNode, run: () => void, active = !!editor?.isActive(name)) => (
-    <button
-      type="button"
-      aria-pressed={active}
-      aria-label={title}
-      title={title}
-      className={active ? "active" : ""}
-      disabled={disabled || !editor}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={run}
-    >
-      {icon}
-    </button>
-  );
+  const off = disabled || !editor;
+  const on = (name: string) => !!editor?.isActive(name);
   const chain = () => editor!.chain().focus();
   return (
     <div className={`form-rich-answer${disabled ? " disabled" : ""}`}>
-      <div className="form-rich-toolbar" role="toolbar" aria-label={t(`${label}: Formatieren`, `${label}: format`)}>
-        {button("bold", `${t("Fett", "Bold")} (${key("Mod-B")})`, <TextB />, () => chain().toggleBold().run())}
-        {button("italic", `${t("Kursiv", "Italic")} (${key("Mod-I")})`, <TextItalic />, () => chain().toggleItalic().run())}
-        {button("bulletList", t("Aufzählung", "Bulleted list"), <ListBullets />, () => chain().toggleBulletList().run())}
-        {button("orderedList", t("Nummerierte Liste", "Numbered list"), <ListNumbers />, () => chain().toggleOrderedList().run())}
-        {button("link", `${t("Link", "Link")} (${key("Mod-K")})`, <LinkSimple />, () => editor && openLink(editor), !!editor?.isActive("link") || link !== null)}
-        {button("code", `${t("Code", "Code")} (${key("Mod-E")})`, <Code />, () => chain().toggleCode().run())}
+      <div className="flex flex-wrap gap-0.5" role="toolbar" aria-label={t(`${label}: Formatieren`, `${label}: format`)}>
+        <ToolbarButton title={`${t("Fett", "Bold")} (${key("Mod-B")})`} icon={<TextB />} active={on("bold")} disabled={off} onRun={() => chain().toggleBold().run()} />
+        <ToolbarButton title={`${t("Kursiv", "Italic")} (${key("Mod-I")})`} icon={<TextItalic />} active={on("italic")} disabled={off} onRun={() => chain().toggleItalic().run()} />
+        <ToolbarButton title={t("Aufzählung", "Bulleted list")} icon={<ListBullets />} active={on("bulletList")} disabled={off} onRun={() => chain().toggleBulletList().run()} />
+        <ToolbarButton title={t("Nummerierte Liste", "Numbered list")} icon={<ListNumbers />} active={on("orderedList")} disabled={off} onRun={() => chain().toggleOrderedList().run()} />
+        <ToolbarButton
+          title={`${t("Link", "Link")} (${key("Mod-K")})`}
+          icon={<LinkSimple />}
+          active={on("link") || link !== null}
+          disabled={off}
+          onRun={() => {
+            if (editor) openLink(editor);
+          }}
+        />
+        <ToolbarButton title={`${t("Code", "Code")} (${key("Mod-E")})`} icon={<Code />} active={on("code")} disabled={off} onRun={() => chain().toggleCode().run()} />
         {pictures && (
           <>
-            {button("formImage", t("Bild einfügen", "Insert picture"), <ImageSquare />, () => picker.current?.click(), false)}
+            <ToolbarButton title={t("Bild einfügen", "Insert picture")} icon={<ImageSquare />} active={false} disabled={off} onRun={() => picker.current?.click()} />
             <input
               ref={picker}
               type="file"
@@ -307,15 +329,16 @@ export default function FormRichAnswerEditor({
               onChange={(event) => {
                 const chosen = [...(event.target.files || [])];
                 event.target.value = "";
-                void addPictures(chosen);
+                addPictures(chosen).catch(console.error);
               }}
             />
           </>
         )}
       </div>
       {link !== null && (
-        <div className="form-rich-link">
+        <div className="flex flex-wrap items-center gap-1.5">
           <input
+            className="min-w-0 flex-[1_1_12.5rem]"
             ref={linkInput}
             type="url"
             inputMode="url"
@@ -361,7 +384,7 @@ export default function FormRichAnswerEditor({
       )}
       <EditorContent editor={editor} />
       {pictures && (
-        <small className="muted form-rich-hint">
+        <small className="muted text-fixed-xs">
           {busy
             ? t("Bild wird hinzugefügt …", "Adding picture …")
             : t(`Bilder über den Knopf, aus der Zwischenablage oder per Ziehen hinzufügen – bis zu ${FORM_IMAGES_PER_QUESTION}, je maximal 10 MB.`, `Add pictures with the button, by pasting or by dropping them – up to ${FORM_IMAGES_PER_QUESTION}, at most 10 MB each.`)}

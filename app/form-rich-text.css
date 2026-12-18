@@ -7,51 +7,6 @@
   width: 100%;
   min-width: 0;
 }
-.form-rich-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-.form-rich-toolbar button {
-  display: inline-grid;
-  place-items: center;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: none;
-  color: var(--secondary);
-  font-size: 18px;
-  cursor: pointer;
-}
-.form-rich-toolbar button:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
-}
-.form-rich-toolbar button.active {
-  border-color: var(--border);
-  background: var(--hover);
-  color: var(--text);
-}
-.form-rich-toolbar button:focus-visible {
-  outline: 2px solid var(--focus-border);
-  outline-offset: 1px;
-}
-.form-rich-toolbar button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.form-rich-link {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.form-rich-link input {
-  flex: 1 1 200px;
-  min-width: 0;
-}
 .form-rich-text {
   min-height: 120px;
   padding: 9px 11px;
@@ -107,30 +62,6 @@
   outline: 2px solid var(--focus-border);
   outline-offset: 2px;
 }
-.form-rich-hint {
-  font-size: 12px;
-}
 .form-rich-answer > .error {
   margin: 0;
-}
-/* The form designer's switch and target (modules/forms/ui/database-form.tsx). */
-.form-rich-design {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 16px;
-  margin: 10px 0;
-}
-.form-rich-design > label:not(.checkbox-label) {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-.form-rich-design > label :is(select, .fp-select) {
-  width: auto;
-}
-.form-rich-design > small {
-  flex-basis: 100%;
 }

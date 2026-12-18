@@ -4,11 +4,38 @@
 // on forms that have such a question. Until it is there – or if it cannot
 // load – a plain text field takes its place; what is typed there is kept
 // as plain text.
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 import { plainToRichAnswer, richAnswerPlain } from "@/modules/database-model/form-rich-text";
 
+// The editor's module, shared by every question of the page: the first
+// question that shows starts loading it; a failed load is tried again by
+// the next question that shows. The editor is rendered once it is there.
 const load = () => import("./form-rich-answer-editor");
-let loaded: Awaited<ReturnType<typeof load>>["default"] | null = null;
+const LoadedEditor = lazy(load);
+let loaded = false;
+let loading = false;
+const listeners = new Set<() => void>();
+function subscribeEditor(listener: () => void) {
+  listeners.add(listener);
+  if (!loaded && !loading) {
+    loading = true;
+    load().then(
+      () => {
+        loaded = true;
+        loading = false;
+        for (const notify of listeners) notify();
+      },
+      () => {
+        loading = false;
+      },
+    );
+  }
+  return () => {
+    listeners.delete(listener);
+  };
+}
+const editorLoaded = () => loaded;
+const notLoaded = () => false;
 
 export function FormRichAnswer({
   value,
@@ -29,28 +56,10 @@ export function FormRichAnswer({
   disabled?: boolean;
   describedBy?: string;
 }) {
-  const [Editor, setEditor] = useState(() => loaded);
-  const [failed, setFailed] = useState(false);
+  const ready = useSyncExternalStore(subscribeEditor, editorLoaded, notLoaded);
   const [text, setText] = useState(() => richAnswerPlain(value));
-  useEffect(() => {
-    if (Editor) return;
-    let live = true;
-    load().then(
-      (m) => {
-        loaded = m.default;
-        if (live) setEditor(() => m.default);
-      },
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, [Editor]);
-  if (Editor && !failed)
-    return <Editor value={value} onChange={onChange} label={label} pictures={pictures} upload={upload} disabled={disabled} describedBy={describedBy} />;
-  return (
+  const plain = (
     <textarea
-      className="form-rich-fallback"
       aria-label={label}
       aria-describedby={describedBy}
       rows={5}
@@ -62,5 +71,11 @@ export function FormRichAnswer({
         onChange(plainToRichAnswer(e.target.value));
       }}
     />
+  );
+  if (!ready) return plain;
+  return (
+    <Suspense fallback={plain}>
+      <LoadedEditor value={value} onChange={onChange} label={label} pictures={pictures} upload={upload} disabled={disabled} describedBy={describedBy} />
+    </Suspense>
   );
 }

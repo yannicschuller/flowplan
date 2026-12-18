@@ -20,16 +20,16 @@ export const SUBPAGE_LIST_PREFS = ["all", "unlinked", "hide"] as const;
 export type SubpageListPref = (typeof SUBPAGE_LIST_PREFS)[number];
 export const DEFAULT_SUBPAGE_LIST: SubpageListPref = "unlinked";
 export const subpageListSchema = z.enum(SUBPAGE_LIST_PREFS);
-export function subpageListOf(value: unknown): SubpageListPref {
-  return SUBPAGE_LIST_PREFS.includes(value as SubpageListPref) ? (value as SubpageListPref) : DEFAULT_SUBPAGE_LIST;
+export function subpageListOf(value: z.JSONType | undefined): SubpageListPref {
+  return subpageListSchema.catch(DEFAULT_SUBPAGE_LIST).parse(value);
 }
 
 export const PAGE_COMMENTS_PLACES = ["side", "above"] as const;
 export type PageCommentsPlace = (typeof PAGE_COMMENTS_PLACES)[number];
 export const DEFAULT_PAGE_COMMENTS: PageCommentsPlace = "side";
 export const pageCommentsSchema = z.enum(PAGE_COMMENTS_PLACES);
-export function pageCommentsOf(value: unknown): PageCommentsPlace {
-  return PAGE_COMMENTS_PLACES.includes(value as PageCommentsPlace) ? (value as PageCommentsPlace) : DEFAULT_PAGE_COMMENTS;
+export function pageCommentsOf(value: z.JSONType | undefined): PageCommentsPlace {
+  return pageCommentsSchema.catch(DEFAULT_PAGE_COMMENTS).parse(value);
 }
 
 // Above the text the comments start open while there are at most this many

@@ -19,7 +19,12 @@ import { journalLocked } from "@/modules/workspaces/page-lock-check";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { ticketId } from "@/modules/database-model/ticket-ids";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
+import { isCellText } from "@/modules/database-model/empty-value";
+
+// A cell of the imported file.
+type Cell = Row["cells"][string];
 
 export const relationMatchInput = z
   .record(z.string().min(1).max(100), z.string().min(1).max(100))
@@ -36,7 +41,7 @@ export type RelationMatcher = {
   field: Field;
   // A cell of the file as its values (a text split at commas – a value
   // with a comma that a record has stays whole –, a list as it is).
-  values: (cell: unknown) => string[];
+  values: (cell: Cell) => string[];
   // The ids of the readable records that have the value.
   find: (value: string) => string[];
 };
@@ -51,13 +56,13 @@ export async function relationMatcher(user: Identity, page: Page, fields: readon
   if (target.kind !== "database" || target.workspace_id !== page.workspace_id) throw new HttpError(400, "Relation muss auf eine Datenbank im Arbeitsbereich zeigen.");
   if (await journalLocked(user, target)) throw new HttpError(403, "Die verknüpfte Datenbank ist gesperrt.");
   const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", target.id);
-  const targetFields = await visibleFields(user, target, raw ? (JSON.parse(raw.fields) as Field[]) : []);
+  const targetFields = await visibleFields(user, target, raw ? storedFieldsSchema.parse(JSON.parse(raw.fields)) : []);
   const property = targetFields.find((f) => f.id === propertyId);
   if (!property || !isRelationMatchField(property))
     throw new HttpError(400, "Die Abgleich-Eigenschaft muss eine Text-, Zahl-, Auswahl-, URL-, E-Mail-, Telefon- oder Ticketnummer-Eigenschaft sein.");
   // E-mail addresses ignore letter case and a leading "mailto:" (LDAP and
   // other systems spell them differently); everything else compares as a key.
-  const key = (value: unknown) => (property.type === "email" ? emailKey(importKey(value)) : importKey(value));
+  const key = (value: Cell) => (property.type === "email" ? emailKey(importKey(value)) : importKey(value));
   const resolve = await rowRoleResolver(user, target);
   const rows = await all<{ id: string; access: string; created_by: string | null; number: number | null; k: unknown }>(
     `SELECT id,access,created_by,number,${sql.jsonKey("cells")} AS k FROM rows WHERE page_id=?`,
@@ -104,7 +109,7 @@ export async function relationMatcher(user: Identity, page: Page, fields: readon
     values: (cell) => {
       const list = Array.isArray(cell)
         ? cell.map((v) => key(v))
-        : typeof cell === "string"
+        : isCellText(cell)
           ? split(cell).map((v) => key(v))
           : [key(cell)];
       return [...new Set(list.filter(Boolean))];
@@ -130,7 +135,7 @@ function tally(answer: RelationMatchAnswer, seen: Set<string>, value: string, fo
 
 // rows.import.relations: what the cells of a file's relation column would
 // link – each value once.
-export async function previewRelationMatch(user: Identity, page: Page, fields: readonly Field[], fieldId: string, propertyId: string, cells: readonly unknown[]) {
+export async function previewRelationMatch(user: Identity, page: Page, fields: readonly Field[], fieldId: string, propertyId: string, cells: readonly Cell[]) {
   const matcher = await relationMatcher(user, page, fields, fieldId, propertyId);
   const answer = emptyAnswer();
   const seen = new Set<string>();
@@ -142,7 +147,7 @@ export async function previewRelationMatch(user: Identity, page: Page, fields: r
 // become the ids of the records found (in place, in `rows`); values without
 // exactly one record are left out (a parent relation keeps the first one
 // found). Returns what was found per relation property.
-export async function applyRelationMatch(user: Identity, page: Page, fields: readonly Field[], match: RelationMatch, rows: Record<string, unknown>[]) {
+export async function applyRelationMatch(user: Identity, page: Page, fields: readonly Field[], match: RelationMatch, rows: Row["cells"][]) {
   const answers: Record<string, RelationMatchAnswer> = {};
   for (const [fieldId, propertyId] of Object.entries(match)) {
     const matcher = await relationMatcher(user, page, fields, fieldId, propertyId);

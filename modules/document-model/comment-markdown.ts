@@ -7,10 +7,20 @@
 // comment format refuses falls back to the text as written, a paragraph per
 // line.
 import { z } from "zod";
-import { Lexer, type Token, type Tokens } from "marked";
+import { Lexer, type MarkedToken, type Token, type Tokens } from "marked";
 import { commentText, normalizeCommentContent, plainCommentContent, safeCommentLink, type CommentMark, type CommentNode } from "./comment-content";
 
 type Mark = CommentMark;
+
+// The tokens marked's own lexer makes (no extensions are used): their
+// `type` tells which one it is.
+const MARKED_TYPES: ReadonlySet<string> = new Set<MarkedToken["type"]>([
+  "blockquote", "br", "checkbox", "code", "codespan", "def", "del", "em", "escape", "heading", "hr", "html",
+  "image", "link", "list", "list_item", "paragraph", "space", "strong", "table", "text",
+]);
+const isMarkedToken = (token: Token): token is MarkedToken => MARKED_TYPES.has(token.type);
+// A text token of its own (a tight list item's text, a token shown as written).
+const textToken = (raw: string, text: string): Tokens.Text => ({ type: "text", raw, text });
 
 function inline(tokens: Token[] | undefined, marks: Mark[]): CommentNode[] {
   const out: CommentNode[] = [];
@@ -26,36 +36,38 @@ function inline(tokens: Token[] | undefined, marks: Mark[]): CommentNode[] {
     });
   };
   const add = (list: Mark[], mark: Mark) => (list.some((m) => m.type === mark.type) ? list : [...list, mark]);
+  const asWritten = (token: Token) => text(unescape(z.string().catch(token.raw).parse("text" in token ? token.text : undefined)));
   for (const token of tokens || []) {
+    if (!isMarkedToken(token)) {
+      asWritten(token);
+      continue;
+    }
     switch (token.type) {
       case "strong":
-        out.push(...inline((token as Tokens.Strong).tokens, add(marks, { type: "bold" })));
+        out.push(...inline(token.tokens, add(marks, { type: "bold" })));
         break;
       case "em":
-        out.push(...inline((token as Tokens.Em).tokens, add(marks, { type: "italic" })));
+        out.push(...inline(token.tokens, add(marks, { type: "italic" })));
         break;
       case "del":
-        out.push(...inline((token as Tokens.Del).tokens, add(marks, { type: "strike" })));
+        out.push(...inline(token.tokens, add(marks, { type: "strike" })));
         break;
       case "codespan":
-        text(unescape((token as Tokens.Codespan).text), add(marks, { type: "code" }));
+        text(unescape(token.text), add(marks, { type: "code" }));
         break;
       case "link": {
-        const link = token as Tokens.Link;
-        out.push(...inline(link.tokens, safeCommentLink(link.href) ? add(marks, { type: "link", attrs: { href: link.href } }) : marks));
+        out.push(...inline(token.tokens, safeCommentLink(token.href) ? add(marks, { type: "link", attrs: { href: token.href } }) : marks));
         break;
       }
       case "br":
         out.push({ type: "hardBreak" });
         break;
-      case "text": {
-        const t = token as Tokens.Text;
-        if (t.tokens?.length) out.push(...inline(t.tokens, marks));
-        else text(unescape(t.text));
+      case "text":
+        if (token.tokens?.length) out.push(...inline(token.tokens, marks));
+        else text(unescape(token.text));
         break;
-      }
       default:
-        text(unescape(z.string().catch(token.raw).parse("text" in token ? token.text : undefined)));
+        asWritten(token);
     }
   }
   return out;
@@ -74,25 +86,29 @@ const paragraph = (content: CommentNode[]): CommentNode => ({ type: "paragraph",
 function blocks(tokens: Token[]): CommentNode[] {
   const out: CommentNode[] = [];
   for (const token of tokens) {
+    if (!isMarkedToken(token)) {
+      if (token.raw.trim()) out.push(paragraph(inline([textToken(token.raw, token.raw.trim())], [])));
+      continue;
+    }
     switch (token.type) {
       case "space":
         break;
       case "paragraph":
-        out.push(paragraph(inline((token as Tokens.Paragraph).tokens, [])));
+        out.push(paragraph(inline(token.tokens, [])));
         break;
       case "heading":
-        out.push(paragraph(inline((token as Tokens.Heading).tokens, [{ type: "bold" }])));
+        out.push(paragraph(inline(token.tokens, [{ type: "bold" }])));
         break;
       case "code":
-        out.push({ type: "codeBlock", content: (token as Tokens.Code).text ? [{ type: "text", text: (token as Tokens.Code).text }] : [] });
+        out.push({ type: "codeBlock", content: token.text ? [{ type: "text", text: token.text }] : [] });
         break;
       case "blockquote": {
-        const inner = blocks((token as Tokens.Blockquote).tokens);
+        const inner = blocks(token.tokens);
         if (inner.length) out.push({ type: "blockquote", content: inner });
         break;
       }
       case "list": {
-        const list = token as Tokens.List;
+        const list = token;
         const items = list.items.map((item): CommentNode => {
           const inner = blocks(item.tokens);
           // A list item starts with a paragraph (modules/document-model/comment-content.ts).
@@ -102,16 +118,14 @@ function blocks(tokens: Token[]): CommentNode[] {
           out.push(list.ordered ? { type: "orderedList", attrs: { start: list.start !== "" && list.start >= 1 ? list.start : 1 }, content: items } : { type: "bulletList", content: items });
         break;
       }
-      case "text": {
+      case "text":
         // A tight list item's text.
-        const t = token as Tokens.Text;
-        out.push(paragraph(t.tokens?.length ? inline(t.tokens, []) : inline([{ type: "text", raw: t.raw, text: t.text } as Tokens.Text], [])));
+        out.push(paragraph(token.tokens?.length ? inline(token.tokens, []) : inline([textToken(token.raw, token.text)], [])));
         break;
-      }
       case "hr":
         break;
       default:
-        if (token.raw.trim()) out.push(paragraph(inline([{ type: "text", raw: token.raw, text: token.raw.trim() } as Tokens.Text], [])));
+        if (token.raw.trim()) out.push(paragraph(inline([textToken(token.raw, token.raw.trim())], [])));
     }
   }
   return out;
