@@ -22,6 +22,7 @@ import { Avatar } from "@/modules/ui/ui/ui";
 import { hasListedChildren } from "@/modules/app-shell/document-list";
 import { compactHeaderCommand, compactHeaderOn } from "@/modules/database-model/compact-header";
 import { FollowButton, ReadersButton } from "@/modules/documents/ui/page-activity";
+import { DiscussionsButton } from "@/modules/comments/ui/discussions-popover";
 import { PROTECTABLE_KINDS } from "@/modules/page-locks/protected-kinds";
 import { openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
 import { showsFullWidth } from "@/modules/document-model/page-width-pref";
@@ -71,7 +72,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
   const { openPage } = pageOpening;
   const { canRead, mayEdit, openComments, openSplitSearch, reading, splitShown, startPresentation, toggleReading } = pageView;
   const { collectionId, libraryPlace, subspaceId } = places;
-  const { allPagesWide, commentsShown, summaryRoute, titleRoute } = prefs;
+  const { allPagesWide, commentsAbove, commentsShown, summaryRoute, titleRoute } = prefs;
   const { lockProtectedNow } = protectedPages;
   const { describeStep } = shortcutActions;
   const { printOpenPage } = shortcutState;
@@ -168,15 +169,33 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
             {/* On phones only with open comments (and their count);
                 otherwise in the ⋯ menu. */}
             {!data.encrypted && commentsShown && (
-              <button
-                title={t("Kommentare", "Comments")}
-                aria-label={openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
-                className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : comments ? "" : " topbar-phone-hidden"}`}
-                onClick={() => comments ? setComments(false) : showCommentsPanel()}
-              >
-                <ChatCircle size={20} />
-                {openComments > 0 && <small className="comments-count">{openComments}</small>}
-              </button>
+              // Wide windows with the panel on the right: a popover first (the
+              // last comments, "Alle anzeigen" opens the panel); the phone and
+              // the comments above the text keep their direct button.
+              phone || commentsAbove ? (
+                <button
+                  title={t("Kommentare", "Comments")}
+                  aria-label={openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
+                  className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : comments ? "" : " topbar-phone-hidden"}`}
+                  onClick={() => comments ? setComments(false) : showCommentsPanel()}
+                >
+                  <ChatCircle size={20} />
+                  {openComments > 0 && <small className="comments-count">{openComments}</small>}
+                </button>
+              ) : (
+                <DiscussionsButton
+                  pageId={data.page.id}
+                  comments={data.comments}
+                  textComments={data.page.kind === "document"}
+                  active={comments}
+                  openCount={openComments}
+                  className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : ""}`}
+                  onSeeAll={showCommentsPanel}
+                  onClosePanel={() => setComments(false)}
+                  following={data.following}
+                  onFollow={(follow) => runWorkspaceAction(act({ action: "page.follow", pageId: data.page.id, follow }))}
+                />
+              )
             )}
             {data.encrypted && (
               <span className="e2ee-page-lock" role="img" title={t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")} aria-label={t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")}>

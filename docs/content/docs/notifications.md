@@ -22,13 +22,13 @@ Der **Posteingang** sammelt:
 
 ### So ist der Posteingang aufgebaut {since=0.11.6}
 
-Benachrichtigungen stehen nach Tagen – **Heute**, **Gestern**, **Diese Woche**, **Älter** – und innerhalb eines Tages nach Art: zuerst **Freigaben** (mit dir geteilte Seiten und Freigaben in Workflows) und **Aufgaben**, dann **Erwähnungen**, **Kommentare**, **Sicherheit** und **System**. Jede Zeile zeigt, wer etwas getan hat, was und wo – etwa „**Jonas Weber** hat dich in einem Kommentar erwähnt · Q1-Roadmap“ – und darunter die ersten Worte des Kommentars, die Aufgabe oder das Datum. Ungelesene haben einen blauen Punkt. Die Texte erscheinen in deiner Sprache; Benachrichtigungen von vor dem Update zeigen ihren bisherigen Text.
+Die Glocke im Kopf der Seitenleiste (auf dem Telefon der Eintrag **Posteingang**) öffnet den Posteingang als Fenster neben der Seitenleiste, 390 Pixel breit, über der geöffneten Seite; ++Esc++ oder der Schließen-Knopf schließen es, die Adresse `#inbox` öffnet es über dem letzten Ort. {since=0.15.1} Benachrichtigungen stehen in einer Liste nach Tagen – **Heute**, **Letzte Woche**, **Älter**. Jede Zeile zeigt, wer etwas getan hat, was und wo – etwa „**Jonas Weber** hat dich in einem Kommentar erwähnt · Q1-Roadmap“ – und darunter die ersten Worte des Kommentars, die Aufgabe oder das Datum. Ungelesene haben fetten Text. Die Texte erscheinen in deiner Sprache; Benachrichtigungen von vor dem Update zeigen ihren bisherigen Text.
 
 Wo etwas zu tun ist, steht ein Knopf daneben: **Antworten** bei Kommentaren, **Zur Aufgabe**, **Zum Eintrag** bei Erinnerungen, **Prüfen** bei einer Freigabe im Workflow und **Zum Vorfall** bei Sicherheitsvorfällen, die **Warnung** oder **Kritisch** tragen. Ein Klick auf die Zeile öffnet ebenfalls, wohin sie führt, und markiert sie als gelesen.
 
 Gleichartige Benachrichtigungen desselben Tages fasst der Posteingang zu einer Zeile zusammen – mehrere Vorfälle derselben Regel („2 Sicherheitsvorfälle: Abtasten von Adressen und IDs“) oder mehrere Kommentare einer Person auf derselben Seite. Ein Klick klappt sie auf; **Alle davon als gelesen markieren** und **Alle davon entfernen** wirken auf alle zusammen.
 
-Mit der Maus erscheinen beim Darüberfahren **Als gelesen markieren** bzw. **Als ungelesen markieren** und **Entfernen**; auf Telefon und Tablet stehen sie mit dem Öffnen im Menü `⋯` jeder Zeile. **Ungelesen** zeigt nur Ungelesenes, **Alle als gelesen markieren** liest alles. Die Zahl an der Glocke zählt alle ungelesenen Benachrichtigungen.
+Mit der Maus erscheinen beim Darüberfahren **Als gelesen markieren** bzw. **Als ungelesen markieren**, **Benachrichtigungseinstellungen** und **Entfernen**; auf Telefon und Tablet stehen sie mit dem Öffnen im Menü `⋯` jeder Zeile. {since=0.15.1} Der Trichter im Kopf filtert nach **Status** (**Ungelesen und gelesen**, **Ungelesen**) und **Art**; ein Punkt zeigt einen aktiven Filter. Das Menü `⋯` daneben hat **Alle als gelesen markieren** und **Gelesene entfernen**. Die Zahl an der Glocke zählt alle ungelesenen Benachrichtigungen.
 
 ### Wer von Kommentaren erfährt
 

@@ -28,6 +28,7 @@ import { parseChatHash } from "@/modules/chat/chat-client";
 import { parseMeetingHash, parseMeetingJoinHash } from "@/modules/calls/meeting-rules";
 import { CATALOG_LOCALE } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
+import { isPhoneLayout } from "@/modules/ui/phone-media";
 import { openQuickCapture } from "../open-quick-capture";
 import { isTyping, inKeyWidget } from "../shortcuts/key-targets";
 import type { PageDataState } from "../shell-data/use-page-data";
@@ -47,7 +48,7 @@ import type { SidebarTabsState } from "../sidebar/use-sidebar-tabs";
 export function useAddressNavigation({ core, dialogs, env, frames, navigation, newPageDraft, newPageFlow, pageOpening, paletteHandle, places, prefs, props, shortcutState, sidebarTabState }: { core: PageDataState; dialogs: ShellDialogs; env: ShellEnvironment; frames: ShellFrames; navigation: Navigation; newPageDraft: NewPageDraft; newPageFlow: NewPageFlow; pageOpening: PageOpening; paletteHandle: PaletteHandleState; places: Places; prefs: ShellPreferences; props: WorkspaceAppProps; shortcutState: ShortcutState; sidebarTabState: SidebarTabsState }) {
   "use no memo";
   const { boot, bootRef, currentId, currentWorkspace, dataRef, keepNavOnce, mutate, navigationPending, navigationVersion, notifyError, refreshInBackground, screen, screenRef, setBoot, setData, setOnline, setPageId, setRouteSettled, setScreen, setSignedOut } = core;
-  const { setCapture, setSetupCode, setShare } = dialogs;
+  const { setCapture, setInboxPanel, setSetupCode, setShare } = dialogs;
   const { hydrated, t } = env;
   const { presentingRef, setMobile } = frames;
   const { go, tabsRef } = navigation;
@@ -64,6 +65,8 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
   // exports and new pages cannot act on the one being left.
   const [switching, setSwitching] = useState(false);
   const latestSwitch = useRef(0);
+  // The place the address named before "#inbox" (a panel over it).
+  const lastPlace = useRef("");
   // The first place of a workspace switched to: its tabs' active one
   // (#279), else the start page.
   // The open page went to the trash (#553): on to its parent page – the
@@ -156,6 +159,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
       // drawer on phones stays open (go, goStart).
       const keepNav = keepNavOnce.current;
       keepNavOnce.current = false;
+      if (fragment && !/^(inbox|search|new|capture|setup|workspace=)/.test(fragment) && !fragment.startsWith("search=")) lastPlace.current = fragment;
       if (fragment.startsWith("page=")) {
         const target = parsePageLocation(location.hash);
         if (!target) {
@@ -268,6 +272,12 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
             { kind: "page" },
           );
         } else if (!keepNav) setMobile(false);
+      } else if (fragment === "inbox" && !isPhoneLayout()) {
+        // The inbox is a panel over the place the person was at: the address
+        // goes back to that place (as the quick actions below do).
+        setInboxPanel(true);
+        window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}#${lastPlace.current || "home"}`);
+        if (!keepNav) setMobile(false);
       } else if (
         ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "tags", "study"].includes(
           fragment,
@@ -440,7 +450,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
       window.removeEventListener("offline", network);
       window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
     };
-  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t, setOnline, currentId, keepNavOnce, bootRef, dataRef, setSignedOut, setRouteSettled, currentWorkspace, setScreen, screenRef, printOpenPageRef, setCreate, favoriteOpenersRef, setLibraryPlace, sequenceHint, setDark, setMeetingId, setTheme, presentingRef, setCapture, setSetupCode, setShare, setCollectionId, setChatPlace, shortcutRef, setSubspaceId]);
+  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t, setOnline, currentId, keepNavOnce, bootRef, dataRef, setSignedOut, setRouteSettled, currentWorkspace, setScreen, screenRef, printOpenPageRef, setCreate, favoriteOpenersRef, setLibraryPlace, sequenceHint, setDark, setMeetingId, setTheme, presentingRef, setCapture, setSetupCode, setShare, setInboxPanel, setCollectionId, setChatPlace, shortcutRef, setSubspaceId]);
   useLayoutSync(() => {
     if (hydrated && navigationReady.current) window.dispatchEvent(new Event(WORKSPACE_READY));
   }, [hydrated]);

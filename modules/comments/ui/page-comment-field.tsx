@@ -7,6 +7,7 @@
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useState, type DragEvent } from "react";
 import { loadView } from "@/modules/ui/ui/view-fallback";
+import { Avatar } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { takeDropped, type Dropped } from "@/modules/files/dropped-files";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
@@ -21,9 +22,12 @@ export function PageCommentField({
   placeholder,
   submitLabel,
   extra,
+  author,
 }: {
   pageId: string;
   rowId?: string;
+  // The signed-in person: their avatar stands before the field.
+  author?: { id: string; name: string };
   act: (body: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
   placeholder: string;
   submitLabel?: string;
@@ -35,7 +39,7 @@ export function PageCommentField({
   const [start, setStart] = useState<{ text: string; files: Dropped } | null>(null);
   if (start)
     return (
-      <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} initialText={start.text} initialFiles={start.files} extra={extra} />
+      <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} initialText={start.text} initialFiles={start.files} extra={extra} author={author} placeholder={placeholder} />
     );
   const files = (event: DragEvent<HTMLTextAreaElement>) => {
     if (!event.dataTransfer.files.length) return;
@@ -43,14 +47,20 @@ export function PageCommentField({
     setStart({ text: "", files: takeDropped(event.dataTransfer) });
   };
   return (
-    <div className="mt-3 [.comments-panel_&]:mt-5 [.page-comments-inline_&]:mt-5">
+    <div className={`mt-3 [.comments-panel_&]:mt-4 [.page-comments-inline_&]:mt-5${extra ? "" : " flex items-start gap-2"}`}>
+      {!extra && author && (
+        <span className="mt-1 flex-none [&_.avatar]:size-6 [&_.avatar]:text-[0.625rem]">
+          <Avatar name={author.name} userId={author.id} small />
+        </span>
+      )}
       <textarea
         aria-label={t("Kommentar", "Comment||noun")}
         placeholder={placeholder}
-        className="block min-h-16 w-full resize-none"
-        rows={2}
+        className={extra ? "block min-h-16 w-full resize-none" : "block min-h-8 w-full resize-none rounded-control py-1.5"}
+        rows={extra ? 2 : 1}
         value=""
         onPointerDown={() => setStart({ text: "", files: [] })}
+        onFocus={() => setStart({ text: "", files: [] })}
         onChange={(e) => setStart({ text: e.target.value, files: [] })}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes("Files")) e.preventDefault();

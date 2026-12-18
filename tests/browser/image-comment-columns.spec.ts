@@ -161,6 +161,7 @@ test("image comments in columns keep border, number, card and their passage (#88
   // "Zur Textstelle" in the comments at the top right: the image is the
   // active passage, in view.
   await page.getByTitle("Kommentare", { exact: true }).click();
+  await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
   const hub = page.locator(".comments-panel");
   const second = hub.getByRole("group", { name: /^Textkommentar zu/ }).filter({ hasText: "Anmerkung zum Zweites" });
   await second.getByRole("link", { name: /Zur Textstelle/ }).click();

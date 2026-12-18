@@ -20,6 +20,8 @@
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useState, type ReactNode } from "react";
 import { ArrowBendUpLeft, EnvelopeSimple, GearSix, LockSimple, PencilSimple, Prohibit, Trash } from "@phosphor-icons/react";
+import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { COMMENT_HOVER, CommentPill } from "./comment-pill";
 import { sqlTimestampToIso } from "@/modules/shared/date-values";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { formatDateTime } from "@/modules/ui/clock";
@@ -48,6 +50,7 @@ export function PageComment({
   act,
   time,
   children,
+  hub,
 }: {
   comment: Comment;
   pageId: string;
@@ -58,6 +61,9 @@ export function PageComment({
   time?: string;
   // More actions after the reactions (the panel's "Als erledigt markieren").
   children?: ReactNode;
+  // In the comments panel: the tools are a pill at the comment's corner
+  // (comment-pill.tsx) – reply, resolve – and the ⋯ menu holds edit and delete.
+  hub?: { onReply: () => void; onResolve?: () => void };
 }) {
   const t = useT();
   const [editing, setEditing] = useState(false),
@@ -122,6 +128,7 @@ export function PageComment({
     <div
       className={cn(
         system ? COMMENT_SYSTEM : COMMENT,
+        hub && !system && COMMENT_HOVER,
         comment.resolved && "opacity-55",
         comment.kind && "border-l-3 border-l-blue-light pl-2",
         comment.internal && "border-l-3 border-l-border pl-2",
@@ -168,6 +175,7 @@ export function PageComment({
             {(comment.author_id || external) && !system && (
               <Reactions
                 reactions={comment.reactions || []}
+                add={!hub}
                 onToggle={(emoji, active) =>
                   act({
                     action: "comment.react",
@@ -184,7 +192,7 @@ export function PageComment({
                 <LockSimple aria-hidden="true" />
               </span>
             )}
-            {comment.removable && (
+            {!hub && comment.removable && (
               <button
                 type="button"
                 className="icon-button size-6.5 text-muted-foreground"
@@ -196,7 +204,7 @@ export function PageComment({
                 <Prohibit />
               </button>
             )}
-            {mine && !comment.locked && (
+            {!hub && mine && !comment.locked && (
               <>
                 <button
                   type="button"
@@ -219,6 +227,34 @@ export function PageComment({
               </>
             )}
           </div>
+        )}
+        {hub && !editing && !system && (
+          <CommentPill
+            onReply={hub.onReply}
+            reactions={comment.author_id || external ? { list: comment.reactions || [], onToggle: (emoji, active) => act({ action: "comment.react", pageId, commentId: comment.id, emoji, active }) } : undefined}
+            resolve={hub.onResolve ? { resolved: !!comment.resolved, run: hub.onResolve } : undefined}
+            more={
+              (comment.removable || (mine && !comment.locked)) ? (
+                <>
+                  {mine && !comment.locked && (
+                    <>
+                      <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => setEditing(true)}>
+                        <PencilSimple aria-hidden /> {t("Kommentar bearbeiten", "Edit comment")}
+                      </Dropdown.Item>
+                      <Dropdown.Item className="dropdown-item danger" disabled={busy} onSelect={() => setDeleting(true)}>
+                        <Trash aria-hidden /> {t("Kommentar löschen", "Delete comment")}
+                      </Dropdown.Item>
+                    </>
+                  )}
+                  {comment.removable && (
+                    <Dropdown.Item className="dropdown-item danger" disabled={busy} onSelect={() => setRemoving(true)}>
+                      <Prohibit aria-hidden /> {t("Kommentar entfernen", "Remove comment")}
+                    </Dropdown.Item>
+                  )}
+                </>
+              ) : undefined
+            }
+          />
         )}
         {children}
       </div>

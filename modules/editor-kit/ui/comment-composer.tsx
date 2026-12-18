@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
   useId,
+  type ReactNode,
 } from "react";
 import {
   TextB,
@@ -32,6 +33,7 @@ import {
   Link,
   At,
   Paperclip,
+  TextAa,
 } from "@phosphor-icons/react";
 import {
   attachmentFileId,
@@ -141,6 +143,9 @@ export function CommentComposer({
   disabled = false,
   attachments = true,
   initialFiles,
+  compact = false,
+  trailing,
+  placeholder,
 }: {
   body: string;
   content?: CommentNode | null;
@@ -154,9 +159,17 @@ export function CommentComposer({
   attachments?: boolean;
   // Dropped or pasted on the plain field before (modules/files/dropped-files.ts).
   initialFiles?: Dropped;
+  // The compact field of the comments panel: one line that grows with the text,
+  // no label or formatting row (the "Aa" button brings it back), the icons
+  // for files and mentions under the text with `trailing` (the send button).
+  compact?: boolean;
+  trailing?: ReactNode;
+  // The grey text of the empty compact field ("Reply …").
+  placeholder?: string;
 }) {
   const t = useT();
   const keyHints = useKeyboardHints();
+  const [formatting, setFormatting] = useState(false);
   const listId = useId();
   const [error, setError] = useState(""),
     [mention, setMention] = useState<MentionRange | null>(null),
@@ -629,9 +642,60 @@ export function CommentComposer({
         },
       ]
     : [];
+  const mentionButton = (
+    <button
+      type="button"
+      aria-label={t("Person oder Seite erwähnen", "Mention a person or page")}
+      title={t("Person oder Seite erwähnen (@)", "Mention a person or page (@)")}
+      disabled={!editor || disabled}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        if (editor) {
+          setLink(null);
+          const { from, to } = editor.state.selection;
+          setMention({ from, to, query: "", manual: true });
+        }
+      }}
+    >
+      <At />
+    </button>
+  );
+  const attachButtons = attachments && (
+      <>
+        <button
+          type="button"
+          aria-label={t("Datei anhängen", "Attach file")}
+          title={t("Dateien oder Bilder anhängen (auch per Ziehen oder Einfügen)", "Attach files or images (also by dragging or pasting)")}
+          disabled={!editor || disabled || files.length + uploading.length >= MAX_COMMENT_ATTACHMENTS}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => fileInput.current?.click()}
+        >
+          <Paperclip />
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          hidden
+          aria-label={t("Dateien zum Anhängen", "Files to attach")}
+          onChange={(e) => {
+            const picked = [...(e.target.files || [])];
+            e.target.value = "";
+            if (picked.length) setError("");
+            upload(picked).catch(() => setError(uploadFailed));
+          }}
+        />
+      </>
+  );
   return (
-    <fieldset ref={field} className="comment-composer" disabled={disabled}>
-      <span className="comment-input-label block p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-4)] [font-size:var(--text-sm)] [font-weight:600]">{label}</span>
+    <fieldset
+      ref={field}
+      className={compact ? `comment-composer compact${body.length || files.length || uploading.length ? " filled" : ""}` : "comment-composer"}
+      style={compact && placeholder ? ({ "--comment-placeholder": JSON.stringify(placeholder) } as React.CSSProperties) : undefined}
+      disabled={disabled}
+    >
+      <span className={compact ? "sr-only" : "comment-input-label block p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-4)] [font-size:var(--text-sm)] [font-weight:600]"}>{label}</span>
+      {(!compact || formatting) && (
       <div
         className="comment-format-tools flex flex-wrap gap-(--action-gap) p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-8)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]"
         role="toolbar"
@@ -664,50 +728,10 @@ export function CommentComposer({
         >
           <Link />
         </button>
-        <button
-          type="button"
-          aria-label={t("Person oder Seite erwähnen", "Mention a person or page")}
-          title={t("Person oder Seite erwähnen (@)", "Mention a person or page (@)")}
-          disabled={!editor || disabled}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            if (editor) {
-              setLink(null);
-              const { from, to } = editor.state.selection;
-              setMention({ from, to, query: "", manual: true });
-            }
-          }}
-        >
-          <At />
-        </button>
-        {attachments && (
-          <>
-            <button
-              type="button"
-              aria-label={t("Datei anhängen", "Attach file")}
-              title={t("Dateien oder Bilder anhängen (auch per Ziehen oder Einfügen)", "Attach files or images (also by dragging or pasting)")}
-              disabled={!editor || disabled || files.length + uploading.length >= MAX_COMMENT_ATTACHMENTS}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => fileInput.current?.click()}
-            >
-              <Paperclip />
-            </button>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              hidden
-              aria-label={t("Dateien zum Anhängen", "Files to attach")}
-              onChange={(e) => {
-                const picked = [...(e.target.files || [])];
-                e.target.value = "";
-                if (picked.length) setError("");
-                upload(picked).catch(() => setError(uploadFailed));
-              }}
-            />
-          </>
-        )}
+        {!compact && mentionButton}
+        {!compact && attachButtons}
       </div>
+      )}
       {link !== null && (
         <div className="comment-link-editor">
           <label>
@@ -905,7 +929,25 @@ export function CommentComposer({
           {error}
         </p>
       )}
-      <small className="comment-input-hint p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)] text-secondary-text">
+      {compact && (
+        <div className="comment-compact-row">
+          <button
+            type="button"
+            aria-label={t("Formatierung", "Formatting")}
+            title={t("Formatierung", "Formatting")}
+            aria-pressed={formatting}
+            disabled={!editor || disabled}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setFormatting((on) => !on)}
+          >
+            <TextAa />
+          </button>
+          {attachButtons}
+          {mentionButton}
+          {trailing}
+        </div>
+      )}
+      <small className={compact && body.length < 4500 ? "sr-only" : "comment-input-hint p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)] text-secondary-text"}>
         {body.length.toLocaleString(LOCALE_TAG)} / 5.000
         {keyHints.visible && ` · ${t(`${keyHints.keys("Mod+Enter")} zum Senden`, `${keyHints.keys("Mod+Enter")} to send`)}`}
       </small>

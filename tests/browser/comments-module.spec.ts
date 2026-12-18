@@ -151,6 +151,7 @@ test("comments off for the instance: no bar, button or record section; back with
     await setOff([]);
     expect(await documentComments(page, doc.id)).toEqual({ bar: 1, button: 1 });
     await page.locator(".comments-button").click();
+    await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
     await expect(page.locator(".comments-panel")).toContainText("Alter Seitenkommentar");
     const back = await recordComments(page, db.id, row.id);
     expect(back.section).toBe(1);
@@ -196,6 +197,7 @@ test("comments hidden by one person: gone for them, not for a colleague; back wi
     await send(page, { action: "profile.modules", hidden: [] });
     expect(await documentComments(page, doc.id)).toEqual({ bar: 1, button: 1 });
     await page.locator(".comments-button").click();
+    await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
     await expect(page.locator(".comments-panel")).toContainText("Alter Seitenkommentar");
     await expect(page.locator(".comments-panel")).toContainText("Von Lea");
   } finally {

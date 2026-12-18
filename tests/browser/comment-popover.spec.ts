@@ -295,6 +295,7 @@ test.describe("comments beside their passage (#450)", () => {
     await form.getByRole("button", { name: "Kommentar senden", exact: true }).click();
     await expect(page.locator(".comment-margin-card.active")).toContainText("Note on Juliett", { timeout: LOAD });
     await page.getByTitle("Kommentare", { exact: true }).click();
+    await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
     const panel = page.locator(".comments-panel");
     const text = panel.getByRole("group", { name: "Textkommentar zu „Juliett“" });
     await expect(text).toContainText("Note on Juliett");

@@ -30,7 +30,10 @@ async function openComments(page: Page) {
   if (mobile) {
     await page.getByRole("button", { name: /Seitenmenü|Weitere Aktionen|Mehr/ }).first().click();
     await page.getByRole("menuitem", { name: "Kommentare", exact: true }).click();
-  } else await page.getByRole("button", { name: "Kommentare", exact: true }).click();
+  } else {
+    await page.getByRole("button", { name: "Kommentare", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
+  }
   return page.locator(".comments-panel");
 }
 

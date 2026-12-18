@@ -63,6 +63,7 @@ test("page, guest and text comments share one list with filters", async ({
   await page.getByRole("button", { name: "Textkommentare schließen" }).click();
 
   await page.getByTitle("Kommentare", { exact: true }).click();
+  await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
   const panel = page.locator(".comments-panel");
   const kinds = panel.getByRole("group", { name: "Art der Kommentare" });
   await expect(kinds.getByRole("button", { name: "Alle (3)" })).toBeVisible();

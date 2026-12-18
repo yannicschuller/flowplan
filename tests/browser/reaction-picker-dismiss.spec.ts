@@ -19,6 +19,7 @@ test("the reaction picker closes on a press outside and on Escape", async ({ pag
   await command({ action: "comment.create", pageId, body: "Bitte reagieren" });
   await page.goto(`/#page=${pageId}`);
   await page.getByRole("button", { name: "Kommentare" }).first().click();
+  await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
   const comment = page.locator(".comment", { hasText: "Bitte reagieren" });
   const smiley = comment.getByRole("button", { name: "Reaktion hinzufügen" });
   const picker = comment.getByRole("group", { name: "Emoji wählen" });

@@ -213,6 +213,7 @@ test("“Animationen: Aus” lets nothing animate; “Reduziert” only fades", 
   // The side panel still opens (comments).
   if (info.project.name === "desktop") {
     await page.getByRole("button", { name: "Kommentare", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
     await expect(page.locator(".comments-panel")).toBeVisible();
     expect(await page.locator(".comments-panel").evaluate((el) => parseFloat(getComputedStyle(el).animationDuration))).toBeLessThanOrEqual(0.00001);
   }

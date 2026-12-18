@@ -21645,7 +21645,7 @@
       "to": [
         "tests/browser/sidebar-nav-fold.spec.ts"
       ],
-      "note": "Old navigation folds must leave the primary labels visible after reload."
+      "note": "Old navigation folds must leave the primary labels visible after reload. The inbox is the bell in the sidebar's head, no row of the navigation; the spec folds the labels of the My tasks row instead."
     },
     {
       "from": "tests/browser/sidebar-more.spec.ts",
@@ -37287,7 +37287,7 @@
       "to": [
         "tests/browser/reactions.spec.ts"
       ],
-      "note": "Select paragraph text with a drag relative to the text. Open the desktop reaction popup from the compact menu and keep the direct checkbox action on mobile. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Select paragraph text with a drag relative to the text. Open the desktop reaction popup from the compact menu and keep the direct checkbox action on mobile. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/space-icon-image.spec.ts",
@@ -42925,7 +42925,7 @@
       "to": [
         "tests/browser/idempotency.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. The comments panel opens from the Discussions popover (the button, then See all); its field's placeholder is Kommentar hinzufügen."
     },
     {
       "from": "tests/browser/integrations.spec.ts",
@@ -43425,7 +43425,7 @@
       "to": [
         "tests/browser/comment-edit.spec.ts"
       ],
-      "note": "Use guarded object spreads for the upload row ID and comment attachment attributes in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use guarded object spreads for the upload row ID and comment attachment attributes in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/form-suggestion-lists.spec.ts",
@@ -43585,7 +43585,7 @@
       "to": [
         "tests/browser/comment-attachments.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/comment-hub.spec.ts",
@@ -43593,7 +43593,7 @@
       "to": [
         "tests/browser/comment-hub.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/content-reports.spec.ts",
@@ -44011,7 +44011,7 @@
       "to": [
         "tests/browser/reaction-picker-dismiss.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/record-appearance.spec.ts",
@@ -49710,7 +49710,7 @@
       "to": [
         "tests/browser/key-sequences.spec.ts"
       ],
-      "note": "Settle the initial body click separately so focus setup stays optional and key sequence assertions remain mandatory."
+      "note": "Settle the initial body click separately so focus setup stays optional and key sequence assertions remain mandatory. G I opens the inbox as a panel over the place (the address keeps that place) instead of #inbox."
     },
     {
       "from": "tests/browser/sessions.spec.ts",
@@ -75037,7 +75037,7 @@
       "to": [
         "tests/browser/comment-popover.spec.ts"
       ],
-      "note": "Click the loaded image and verify its node selection. Opening the thread can scroll the editor, so scroll the image to the top afterwards and check that the popover follows directly below it without overlap. Crop both media shots to the image and comment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Tiptap editor HTML root when reading its innerText. Check the Tiptap editor and text nodes before selecting the word for a popover comment. Drop an unused declaration or parameter (eslint/no-unused-vars)."
+      "note": "Click the loaded image and verify its node selection. Opening the thread can scroll the editor, so scroll the image to the top afterwards and check that the popover follows directly below it without overlap. Crop both media shots to the image and comment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Tiptap editor HTML root when reading its innerText. Check the Tiptap editor and text nodes before selecting the word for a popover comment. Drop an unused declaration or parameter (eslint/no-unused-vars). The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/file-pages.spec.ts",
@@ -77416,7 +77416,7 @@
       "to": [
         "tests/browser/motion.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. The CSSAnimation filter already narrows the animation list. Keep the page creation result type on the helper return signature. Check the replacement view transition function against the DOM method on assignment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the opening animation samples and view transition counter separately in each page. Type the page menu HTML container for the mobile sheet animation measurement. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. The CSSAnimation filter already narrows the animation list. Keep the page creation result type on the helper return signature. Check the replacement view transition function against the DOM method on assignment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the opening animation samples and view transition counter separately in each page. Type the page menu HTML container for the mobile sheet animation measurement. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/sheet-database-import.spec.ts",
@@ -78683,7 +78683,7 @@
       "to": [
         "tests/browser/comments-module.spec.ts"
       ],
-      "note": "Give the Playwright send helper a generic input type that requires a string action and infers the remaining fields. Settle the module reset in teardown so restoring the comments module preserves the scenario outcome. Splits the instance switch and the person's own switch into two tests sharing commented() setup, instead of one test under a raised timeout."
+      "note": "Give the Playwright send helper a generic input type that requires a string action and infers the remaining fields. Settle the module reset in teardown so restoring the comments module preserves the scenario outcome. Splits the instance switch and the person's own switch into two tests sharing commented() setup, instead of one test under a raised timeout. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/cover-unused.spec.ts",
@@ -78819,7 +78819,7 @@
       "to": [
         "tests/browser/image-comment-columns.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the Tiptap editor and use typed descendants, reading the current optional selection node again after focus settles. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the Tiptap editor and use typed descendants, reading the current optional selection node again after focus settles. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/large-database.spec.ts",
@@ -79411,7 +79411,7 @@
       "to": [
         "tests/browser/sidebar-tabs.spec.ts"
       ],
-      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The fork always shows the pages filter, so the spec types into it without opening it. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): two tabs of the person's layout, Start and Meetings (ids home and meetings, panel #sidebar-panel-home), Chat listed in Start; the places (Startseite, Posteingang …) are Start's shortcut rows (navigation \"Verknüpfungen\") with a gap (no line, like Notion) before the sections, Search alone stays at the top. Upstream's Pages/Chat/Calendar steps become these. The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys."
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The fork always shows the pages filter, so the spec types into it without opening it. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): two tabs of the person's layout, Start and Meetings (ids home and meetings, panel #sidebar-panel-home), Chat listed in Start; the places (Startseite, Posteingang …) are Start's shortcut rows (navigation \"Verknüpfungen\") with a gap (no line, like Notion) before the sections, Search alone stays at the top. Upstream's Pages/Chat/Calendar steps become these. The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. The inbox is the bell in the sidebar's head, no row; the spec uses #tasks for the place the Start tab leaves alone."
     },
     {
       "from": "tests/browser/sidebar-tap-no-scroll.spec.ts",
@@ -87126,7 +87126,7 @@
       "to": [
         "tests/browser/inbox.spec.ts"
       ],
-      "note": "The fork updates inbox.spec to validate values before consuming them."
+      "note": "The fork updates inbox.spec to validate values before consuming them. The inbox is a panel beside the sidebar: its filter (Status menu) and bulk actions (the ⋯ menu) replace the radio group and the button, its unread count is the bell's badge, and a row has a settings tool beside mark and remove."
     },
     {
       "from": "tests/browser/inline-comments.spec.ts",

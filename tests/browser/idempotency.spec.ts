@@ -51,9 +51,12 @@ test("double submit in the comment form posts the comment once", async ({ page }
   // The page's own button (pages of other specs may be called "Kommentare …");
   // on phones "Kommentare" is in the ⋯ menu until there is a comment.
   if (phoneTopBar(page)) await (await openPageMenu(page)).getByRole("menuitem", { name: "Kommentare", exact: true }).click();
-  else await page.getByRole("button", { name: "Kommentare", exact: true }).click();
+  else {
+    await page.getByRole("button", { name: "Kommentare", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
+  }
   // Typing into the field opens the comment's editor (#450) with the text.
-  await page.getByPlaceholder("Schreibe einen Kommentar …").fill("Doppelklick");
+  await page.getByPlaceholder("Kommentar hinzufügen …").fill("Doppelklick");
   const field = page.locator(".comments-panel .comment-input");
   await expect(field).toBeFocused();
   await expect(field).toHaveText("Doppelklick");

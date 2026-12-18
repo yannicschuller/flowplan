@@ -1,13 +1,15 @@
 "use client";
 import { errorText } from "@/modules/platform/error-message";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Select } from "@/modules/ui/ui/select";
+import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useCallback, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { ChatCircle, Quotes } from "@phosphor-icons/react";
+import { Bell, ChatCircle, Check, Funnel, LinkSimple, Quotes, X } from "@phosphor-icons/react";
 import { api, Avatar } from "@/modules/ui/ui/ui";
 import { PageComment } from "./page-comment";
+import { COMMENT_HOVER, CommentPill } from "./comment-pill";
 import { CommentQuote } from "./comment-quote";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import type { Comment } from "@/modules/shared/types";
@@ -39,6 +41,10 @@ export function CommentHub({
   userId,
   act,
   time,
+  onClose,
+  following,
+  onFollow,
+  author,
 }: {
   pageId: string;
   // The signed-in person: their own page comments can be edited and deleted.
@@ -48,11 +54,21 @@ export function CommentHub({
   canResolve: boolean;
   act: (b: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
   time: (value: string) => string;
+  // In the comments panel: its head (title, filter, bell, close) is the hub's.
+  onClose?: () => void;
+  // The page's bell: following it notifies about new comments.
+  following?: boolean;
+  onFollow?: (follow: boolean) => void;
+  // The signed-in person: their avatar stands before the reply fields.
+  author?: { id: string; name: string };
 }) {
   const t = useT();
+  const hub = useRef<HTMLDivElement>(null);
   const [threads, setThreads] = useState<InlineThread[]>([]),
-    [kind, setKind] = useState<"all" | "page" | "text">("all"),
-    [status, setStatus] = useState<"open" | "resolved" | "all">("open"),
+    [kinds, setKinds] = useState<ReadonlySet<"page" | "text">>(() => new Set(["page", "text"])),
+    [statuses, setStatuses] = useState<ReadonlySet<"open" | "resolved">>(() => new Set(["open"])),
+    // Whose comments: nobody chosen is everyone.
+    [people, setPeople] = useState<ReadonlySet<string>>(() => new Set()),
     [error, setError] = useState("");
   const [threadsFor, setThreadsFor] = useState({ pageId, textComments });
   if (threadsFor.pageId !== pageId || threadsFor.textComments !== textComments) {
@@ -80,7 +96,22 @@ export function CommentHub({
   }, [pageId, textComments]);
   useAbortableTask(load, { onError: (e) => setError(e.message) });
   useSubscription(() => (textComments ? watchThreads(pageId, undefined, async () => { await load(); }) : () => {}), [load, pageId, textComments]);
-  const items: Item[] = [
+  // "Reply" on a page comment: the panel's field for a new comment.
+  const focusNewComment = () => {
+    const host = hub.current?.closest(".comments-panel, .page-comments-inline");
+    for (const child of host?.children || [])
+      if (child !== hub.current) child.querySelector<HTMLElement>("textarea, .comment-input")?.focus();
+  };
+  const copyLink = async (hash: string) => {
+    const link = `${location.origin}${location.pathname}${hash}`;
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      window.prompt(t("Link kopieren", "Copy link"), link);
+    }
+  };
+  const authorOf = (item: Item) => (item.kind === "page" ? item.comment.name : item.thread.messages[0]?.name) || "";
+  const everything: Item[] = [
     ...comments
       .filter((c) => !c.row_id)
       .map((c) => ({ kind: "page" as const, at: c.created_at, comment: c })),
@@ -89,52 +120,99 @@ export function CommentHub({
       at: t.created_at,
       thread: t,
     })),
-  ]
-    .filter((item) => kind === "all" || item.kind === kind)
+  ];
+  const items = everything
+    .filter((item) => kinds.has(item.kind))
     .filter((item) => {
       const resolved = !!(item.kind === "page"
         ? item.comment.resolved
         : item.thread.resolved);
-      return status === "all" || resolved === (status === "resolved");
+      return statuses.has(resolved ? "resolved" : "open");
     })
+    .filter((item) => !people.size || people.has(authorOf(item)))
     .sort((a, b) => a.at.localeCompare(b.at));
-  const open = {
-    page: comments.filter((c) => !c.row_id && !c.resolved).length,
-    text: threads.filter((t) => !t.resolved).length,
+  const authors = [...new Set(everything.map(authorOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const filtering = kinds.size !== 2 || statuses.size !== 1 || !statuses.has("open") || people.size > 0;
+  const flip = <V,>(now: ReadonlySet<V>, value: V) => {
+    const next = new Set(now);
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    return next;
   };
-  return (
-    <div className="comment-hub">
-      <div className="comment-hub-filters mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label={t("Art der Kommentare", "Kind of comments")} className="flex flex-wrap gap-1">
-          {(
-            [
-              ["all", t(`Alle (${open.page + open.text})`, `All (${open.page + open.text})`)],
-              ["page", t(`Seite (${open.page})`, `Page (${open.page})`)],
-              ["text", t(`Textstellen (${open.text})`, `Passages (${open.text})`)],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              className={cn(
-                "chip rounded-control border border-border bg-transparent px-2.5 py-0.75 text-sm text-secondary-text",
-                kind === value && "border-transparent [background:var(--blue-light)] text-primary",
-              )}
-              aria-pressed={kind === value}
-              onClick={() => setKind(value)}
-            >
-              {label}
-            </button>
+  const keepOpen = (e: Event) => e.preventDefault();
+  const tick = (on: boolean) => <span className="inline-flex size-3.5 flex-none">{on && <Check size={14} aria-hidden />}</span>;
+  const filterMenu = (
+    <Dropdown.Root modal={false}>
+      <Dropdown.Trigger className="icon-button relative" aria-label={t("Kommentare filtern", "Filter comments")} title={t("Filtern", "Filter")}>
+        <Funnel aria-hidden weight={filtering ? "fill" : "regular"} className={filtering ? "text-accent-strong" : undefined} />
+      </Dropdown.Trigger>
+      <Dropdown.Portal>
+        <Dropdown.Content className="dropdown w-68 max-h-[min(30rem,80vh)] overflow-y-auto" align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
+          <div role="presentation" className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{t("Art", "Type")}</div>
+          {textComments && (
+            <>
+              <Dropdown.CheckboxItem className="dropdown-item" checked={kinds.has("page")} onCheckedChange={() => kinds.size > 1 || !kinds.has("page") ? setKinds((now) => flip(now, "page")) : undefined} onSelect={keepOpen}>
+                {tick(kinds.has("page"))}
+                {t("Seite", "Page")}
+              </Dropdown.CheckboxItem>
+              <Dropdown.CheckboxItem className="dropdown-item" checked={kinds.has("text")} onCheckedChange={() => kinds.size > 1 || !kinds.has("text") ? setKinds((now) => flip(now, "text")) : undefined} onSelect={keepOpen}>
+                {tick(kinds.has("text"))}
+                {t("Textstellen", "Passages")}
+              </Dropdown.CheckboxItem>
+            </>
+          )}
+          <Dropdown.Separator className="dropdown-separator" />
+          <div role="presentation" className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{t("Status", "Status")}</div>
+          <Dropdown.CheckboxItem className="dropdown-item" checked={statuses.has("open")} onCheckedChange={() => statuses.size > 1 || !statuses.has("open") ? setStatuses((now) => flip(now, "open")) : undefined} onSelect={keepOpen}>
+            {tick(statuses.has("open"))}
+            {t("Offen", "Open||status")}
+          </Dropdown.CheckboxItem>
+          <Dropdown.CheckboxItem className="dropdown-item" checked={statuses.has("resolved")} onCheckedChange={() => statuses.size > 1 || !statuses.has("resolved") ? setStatuses((now) => flip(now, "resolved")) : undefined} onSelect={keepOpen}>
+            {tick(statuses.has("resolved"))}
+            {t("Erledigt", "Resolved")}
+          </Dropdown.CheckboxItem>
+          <Dropdown.Separator className="dropdown-separator" />
+          <div role="presentation" className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{t("Person", "Person")}</div>
+          <Dropdown.CheckboxItem className="dropdown-item" checked={!people.size} onCheckedChange={() => setPeople(new Set())} onSelect={keepOpen}>
+            {tick(!people.size)}
+            {t("Alle", "Anyone")}
+          </Dropdown.CheckboxItem>
+          {authors.map((name) => (
+            <Dropdown.CheckboxItem key={name} className="dropdown-item" checked={people.has(name)} onCheckedChange={() => setPeople((now) => flip(now, name))} onSelect={keepOpen}>
+              {tick(people.has(name))}
+              <span className="flex-none [&_.avatar]:size-5 [&_.avatar]:text-[0.5rem]">
+                <Avatar name={name} small />
+              </span>
+              <span className="min-w-0 truncate">{name}</span>
+            </Dropdown.CheckboxItem>
           ))}
-        </div>
-        <Select
-          aria-label={t("Status der Kommentare", "Status of comments")}
-          value={status}
-          onChange={(e) => { const value = e.target.value; if (value === "open" || value === "resolved" || value === "all") setStatus(value); }}
-        >
-          <option value="open">{t("Offen", "Open||status")}</option>
-          <option value="resolved">{t("Erledigt", "Resolved")}</option>
-          <option value="all">{t("Alle", "All")}</option>
-        </Select>
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+  );
+  const bell = onFollow && following !== undefined && (
+    <button
+      type="button"
+      className="icon-button"
+      aria-pressed={following}
+      aria-label={following ? t("Seite nicht mehr folgen", "Unfollow this page") : t("Seite folgen", "Follow this page")}
+      title={following ? t("Seite nicht mehr folgen", "Unfollow this page") : t("Seite folgen", "Follow this page")}
+      onClick={() => onFollow(!following)}
+    >
+      <Bell weight={following ? "fill" : "regular"} aria-hidden />
+    </button>
+  );
+  return (
+    <div className="comment-hub" ref={hub}>
+      <div className="comment-hub-filters mb-2 flex items-center gap-0.5">
+        <h3 className="m-0 mr-auto text-md-plus font-bold">{onClose ? t("Kommentare", "Comments") : null}</h3>
+        {filterMenu}
+        {bell}
+        {onClose && (
+          <button className="icon-button" aria-label={t("Kommentare schließen", "Close comments")} title={t("Kommentare schließen", "Close comments")} onClick={onClose}>
+            <X aria-hidden />
+          </button>
+        )}
       </div>
       {error && (
         <p className="inline-comment-error text-comment-error" role="alert">
@@ -150,28 +228,22 @@ export function CommentHub({
             userId={userId}
             act={act}
             time={time(item.comment.created_at)}
-          >
-            {canResolve && (
-              <button
-                className="text-button"
-                onClick={() =>
-                  act({
-                    action: "comment.resolve",
-                    pageId,
-                    commentId: item.comment.id,
-                    resolved: !item.comment.resolved,
-                  })
-                }
-              >
-                {item.comment.resolved
-                  ? t("Wieder öffnen", "Reopen")
-                  : t("Als erledigt markieren", "Mark as resolved")}
-              </button>
-            )}
-          </PageComment>
+            hub={{
+              onReply: focusNewComment,
+              onResolve: canResolve
+                ? () =>
+                    act({
+                      action: "comment.resolve",
+                      pageId,
+                      commentId: item.comment.id,
+                      resolved: !item.comment.resolved,
+                    })
+                : undefined,
+            }}
+          />
         ) : (
           <div
-            className={cn(COMMENT, "comment-text", item.thread.resolved && "opacity-55")}
+            className={cn(COMMENT, COMMENT_HOVER, "comment-text", item.thread.resolved && "opacity-55")}
             key={item.thread.id}
             aria-label={t(`Textkommentar zu „${item.thread.anchor.quote.slice(0, 60)}“`, `Text comment on “${item.thread.anchor.quote.slice(0, 60)}”`)}
             role="group"
@@ -201,28 +273,34 @@ export function CommentHub({
                       ? t(`${item.thread.messageCount - 1} Antworten · Zur Textstelle`, `${item.thread.messageCount - 1} replies · Go to passage`)
                       : t("Zur Textstelle", "Go to passage")}
                 </a>
-                {item.thread.canResolve && (
-                  <button
-                    className="text-button"
-                    onClick={async () => {
-                      await act({
-                        action: "thread.resolve",
-                        pageId,
-                        threadId: item.thread.id,
-                        version: item.thread.version,
-                        resolved: !item.thread.resolved,
-                      });
-                      await load();
-                    }}
-                  >
-                    {item.thread.resolved
-                      ? t("Wieder öffnen", "Reopen")
-                      : t("Als erledigt markieren", "Mark as resolved")}
-                  </button>
-                )}
               </span>
-              <CommentHubReply pageId={pageId} thread={item.thread} onSent={load} />
+              <CommentHubReply pageId={pageId} thread={item.thread} onSent={load} author={author} />
             </div>
+            <CommentPill
+              onReply={(e) => e.currentTarget.closest<HTMLElement>(".comment-text")?.querySelector<HTMLElement>(".comment-input")?.focus()}
+              resolve={
+                item.thread.canResolve
+                  ? {
+                      resolved: !!item.thread.resolved,
+                      run: async () => {
+                        await act({
+                          action: "thread.resolve",
+                          pageId,
+                          threadId: item.thread.id,
+                          version: item.thread.version,
+                          resolved: !item.thread.resolved,
+                        });
+                        await load();
+                      },
+                    }
+                  : undefined
+              }
+              more={
+                <Dropdown.Item className="dropdown-item" onSelect={() => copyLink(pageLocationHash({ pageId, threadId: item.thread.id }))}>
+                  <LinkSimple aria-hidden /> {t("Link kopieren", "Copy link")}
+                </Dropdown.Item>
+              }
+            />
           </div>
         ),
       )}
@@ -230,7 +308,7 @@ export function CommentHub({
         <div className="empty-state text-center items-center small">
           <ChatCircle size={30} />
           <p>
-            {status === "open" && (comments.length || threads.length)
+            {statuses.size === 1 && statuses.has("open") && !people.size && (comments.length || threads.length)
               ? t("Keine offenen Kommentare.", "No open comments.")
               : t("Ein guter Austausch beginnt mit einem Kommentar.", "A good conversation starts with a comment.")}
           </p>

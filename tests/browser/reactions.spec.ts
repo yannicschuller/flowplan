@@ -74,6 +74,7 @@ test("react to a comment and to a paragraph", async ({ page }, info) => {
 
   // The comment.
   await page.getByRole("button", { name: "Kommentare" }).first().click();
+  await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
   const comment = page.locator(".comment", { hasText: "Sieht gut aus" });
   await comment.getByRole("button", { name: "Reaktion hinzufügen" }).click();
   await comment.getByRole("button", { name: "Mit 👍 reagieren" }).click();

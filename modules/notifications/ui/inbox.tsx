@@ -1,8 +1,11 @@
 "use client";
-// The inbox: notifications by day and, within a day, by group (what
-// asks for something first), compact rows with the person or the type,
-// similar ones collapsed, the action that fits as a button, read/unread and
-// remove on hover (one ⋯ menu by touch), and older ones page by page.
+// The inbox: notifications by day (Today, Last week, Older) in one list,
+// compact rows with the person or the type, similar ones collapsed, the
+// action that fits as a button, read/unread, settings and remove on hover
+// (one ⋯ menu by touch), and older ones page by page. Its head holds the
+// filter (status and type) and a menu of bulk actions as icon buttons. It
+// opens as a panel beside the sidebar (modules/app-shell/ui/inbox-panel.tsx);
+// the phone shows it as a screen.
 import { formatDateTime } from "@/modules/ui/clock";
 import { formatDateValueHere, meetingWhenHere } from "@/modules/ui/clock-date";
 import { useClockVersion } from "@/modules/ui/use-clock";
@@ -16,14 +19,18 @@ import {
   BellSlash,
   CalendarBlank,
   CalendarCheck,
+  CaretDoubleLeft,
   CaretDown,
   CaretRight,
   ChatCircle,
+  Check,
   CheckSquare,
   Checks,
   DotsThree,
   EnvelopeSimple,
   EnvelopeSimpleOpen,
+  Funnel,
+  Gear,
   PencilSimple,
   ShareNetwork,
   ShieldWarning,
@@ -47,8 +54,8 @@ import { cn } from "@/modules/ui/cn";
 
 type Note = Bootstrap["notifications"][number];
 type Item = { n: Note; line: NotificationLine; unread: boolean; date: Date };
-type Day = "today" | "yesterday" | "week" | "older";
-const DAYS: Day[] = ["today", "yesterday", "week", "older"];
+type Day = "today" | "week" | "older";
+const DAYS: Day[] = ["today", "week", "older"];
 
 const subtypeIcon = new Map<string, Icon>(Object.entries({
   mention: At,
@@ -78,26 +85,26 @@ const categoryIcon = {
 } satisfies Record<NotificationCategory, Icon>;
 // The styles of the inbox (Tailwind, unit U4+; formerly app/inbox.css).
 // A row (li, `group`): hover and focus show its tools in place of the time;
-// by touch (hover-none) the ⋯ menu instead. In a main area of 640px and
-// below (inbox-narrow) the text takes two lines and the action goes below.
+// by touch (hover-none) the ⋯ menu instead. Its text takes the full width
+// (the panel is 390px wide); the action stands below the text.
 const ITEM =
-  "group relative flex items-center gap-1 border-none rounded-control hover:bg-hover focus-within:bg-hover touch-hover:bg-transparent touch-hover:bg-position-[0_0] inbox-narrow:flex-wrap inbox-narrow:items-start";
+  "group relative flex flex-wrap border-b border-border last:border-b-0 hover:bg-hover focus-within:bg-hover touch-hover:bg-transparent touch-hover:bg-position-[0_0]";
 const ROW =
-  "flex flex-1 min-w-0 items-center gap-2.75 pt-2 pr-2.5 pb-2 pl-1 border-none rounded-control text-left [font-size:inherit] inbox-narrow:items-start inbox-narrow:flex-wrap inbox-narrow:gap-x-2.5 inbox-narrow:gap-y-0.5 inbox-narrow:basis-[calc(100%-3.25rem)]";
-const DOT = "inbox-dot flex-none size-2 ml-0.5 rounded-[50%] inbox-narrow:mt-3.25";
+  "flex basis-full min-w-0 items-start gap-2.5 pt-3 pr-3 pb-3 pl-3 border-none text-left [font-size:inherit] touch-hover:pr-10";
 const TIME =
-  "flex-none text-muted-foreground text-sm whitespace-nowrap tabular-nums group-hover:hidden hover-hover:group-focus-within:hidden inbox-narrow:text-xs inbox-narrow:order-last inbox-narrow:basis-full inbox-narrow:pl-16";
-const TEXT = "flex-1 min-w-0 flex flex-col gap-px";
+  "flex-none pt-0.5 text-muted-foreground text-xs whitespace-nowrap tabular-nums group-hover:hidden hover-hover:group-focus-within:hidden";
+const TEXT = "flex-1 min-w-0 flex flex-col gap-0.5";
 const LINE =
-  "inbox-line text-md-plus text-secondary-text overflow-hidden text-ellipsis whitespace-nowrap [&_strong]:text-foreground inbox-narrow:whitespace-normal inbox-narrow:line-clamp-2 inbox-narrow:leading-[1.4]";
+  "inbox-line text-md-plus text-secondary-text line-clamp-2 leading-[1.4] [&_strong]:text-foreground";
 const PLACE = "text-muted-foreground";
-const DETAIL = "inbox-detail block text-sm-plus text-muted-foreground overflow-hidden text-ellipsis whitespace-nowrap";
+const DETAIL = "inbox-detail text-sm-plus text-muted-foreground line-clamp-2";
 const CARET = "text-muted-foreground flex-none";
-const TOOLS = "hidden gap-0.5 pr-1.5 group-hover:flex hover-hover:group-focus-within:flex";
+const TOOLS =
+  "absolute top-1.5 right-2 hidden gap-0.5 rounded-control bg-hover group-hover:flex hover-hover:group-focus-within:flex";
 // The face: the person (an avatar of a fixed size, #639) or the type, tinted by its group.
 const FACE =
-  "relative flex-none inline-flex size-8.5 items-center justify-center rounded-[50%] [&_.avatar]:size-8.5 [&_.avatar]:text-[0.75rem]";
-// A micro badge on the face (fixed on phones too, #639): the type, or how many.
+  "relative flex-none inline-flex size-6 items-center justify-center rounded-[50%] [&_.avatar]:size-6 [&_.avatar]:text-[0.625rem]";
+// A micro badge on the face (fixed on phones too, #639): how many.
 const BADGE =
   "absolute -right-1.25 -bottom-1.25 min-w-4.25 h-4.25 px-0.75 rounded-control inline-flex items-center justify-center border-2 border-background text-[0.59375rem] font-bold group-hover-any:border-hover group-focus-within:border-hover";
 const TONES = {
@@ -114,13 +121,12 @@ const CRITICAL_TONE = "text-inbox-red bg-inbox-red-bg";
 const WARN_TONE = "text-inbox-amber bg-inbox-amber-bg";
 const toneOf = (category: NotificationCategory, severity?: string) => (severity === "critical" ? CRITICAL_TONE : TONES[category]);
 const SEVERITY = "inline-flex items-center mr-1.5 px-1.5 rounded-control text-xs font-bold tracking-[0.03em] uppercase";
-const CTA =
-  "flex-none flex items-center gap-1.5 inbox-narrow:order-3 inbox-narrow:basis-full inbox-narrow:-mt-0.5 inbox-narrow:pt-0 inbox-narrow:pr-0 inbox-narrow:pb-2 inbox-narrow:pl-17 pointer-coarse:[&>button]:min-h-11";
-// The filter (All, Unread) and its count (a badge of a fixed size, #639).
-const FILTER =
-  "inline-flex gap-1.5 items-center min-h-8 px-2.5 py-1 rounded-control text-base text-secondary-text hover-any:not-aria-checked:bg-hover hover-any:text-foreground aria-checked:bg-surface aria-checked:text-foreground aria-checked:font-semibold pointer-coarse:min-h-11";
-const COUNT =
-  "inbox-count inline-flex min-w-4.5 h-4.5 px-1.25 rounded-control items-center justify-center text-[0.6875rem] font-semibold bg-hover text-secondary-text";
+const CTA = "flex basis-full flex-none items-center gap-1.5 -mt-1.5 pt-0 pr-3 pb-3 pl-11 pointer-coarse:[&>button]:min-h-11";
+// The filter's menu: 250px, rows of the app's menu.
+const MENU = "dropdown w-62.5";
+
+// The mark of a chosen entry in the filter's menu: a slot of fixed width, so unchosen ones line up.
+const Tick = ({ on }: { on: boolean }) => <span className="inline-flex size-3.5 flex-none">{on && <Check size={14} aria-hidden />}</span>;
 
 const iconOf = (line: NotificationLine) => (line.subtype && subtypeIcon.get(line.subtype)) || categoryIcon[line.category] || Bell;
 
@@ -130,7 +136,6 @@ function dayOf(date: Date, now: number): Day {
   start.setHours(0, 0, 0, 0);
   const diff = (start.getTime() - date.getTime()) / 86_400_000;
   if (diff <= 0) return "today";
-  if (diff <= 1) return "yesterday";
   if (diff <= 6) return "week";
   return "older";
 }
@@ -162,11 +167,14 @@ export type InboxProps = {
   onOpen: (n: Note) => void;
   // Added to a workspace (#320): open it, or leave it.
   onWorkspace: (n: Note, workspaceId: string, hash?: string) => void;
+  // As a panel: the head gets its close button and the list scrolls itself.
+  onClose?: () => void;
 };
 
 export function Inbox(props: InboxProps) {
   const t = useT();
-  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [status, setStatus] = useState<"all" | "unread">("all");
+  const [types, setTypes] = useState<ReadonlySet<NotificationCategory>>(() => new Set(notificationCategories));
   const [menu, setMenu] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   // Older pages (GET /api/notifications/inbox), kept here; changes to them
@@ -188,7 +196,8 @@ export function Inbox(props: InboxProps) {
   useClockVersion();
   const items: Item[] = all.map((n) => ({ n, line: notificationLine(n, t, props.members, serverMessage, formatDateValueHere, meetingWhenHere), unread: !n.read_at, date: parseTime(n.created_at) }));
   const more = olderMore ?? props.more;
-  const shown = items.filter((i) => filter === "all" || i.unread);
+  const shown = items.filter((i) => (status === "all" || i.unread) && types.has(i.line.category));
+  const filtering = status !== "all" || types.size !== notificationCategories.length;
 
   const patchOlder = (ids: Set<string>, op: "read" | "unread" | "delete") =>
     setOlder((list) =>
@@ -233,6 +242,11 @@ export function Inbox(props: InboxProps) {
   const markAll = () => command(["*"], { action: "notification.read" }, () => {
     setOlder((list) => list.map((n) => (n.read_at ? n : { ...n, read_at: new Date().toISOString() })));
   });
+  // "Gelesene entfernen": the loaded ones that are read, in batches the server takes (500).
+  const removeRead = async () => {
+    const read = items.filter((i) => !i.unread);
+    for (let at = 0; at < read.length; at += 500) await change(read.slice(at, at + 500), "delete");
+  };
   const loadMore = async () => {
     const last = all[all.length - 1];
     if (!last || paging.current || pending.current.has("*")) return;
@@ -252,6 +266,7 @@ export function Inbox(props: InboxProps) {
 
   const markLabel = (i: Item) => (i.unread ? t("Als gelesen markieren", "Mark as read") : t("Als ungelesen markieren", "Mark as unread"));
   const removeLabel = (i: Item) => t(`Benachrichtigung entfernen: ${lineText(i.line)}`, `Remove notification: ${lineText(i.line)}`);
+  const settingsLabel = t("Benachrichtigungseinstellungen", "Notification settings");
 
   const row = (i: Item, nested = false) => {
     const Glyph = iconOf(i.line);
@@ -265,14 +280,10 @@ export function Inbox(props: InboxProps) {
     const request = i.line.subtype === "share_request" && i.n.page_id ? notificationParams(i.n).email : undefined;
     const decide = (decision: "approve" | "decline") =>
       command([i.n.id], { action: "share.request.decide", pageId: i.n.page_id, email: request, decision }, () => patchOlder(new Set([i.n.id]), "delete"));
+    // The person's avatar; a row without one shows its type, tinted.
     const face = (
-      <span className={cn(FACE, toneOf(i.line.category, i.line.severity))} data-category={i.line.category} data-severity={i.line.severity}>
-        {i.line.actor ? <Avatar name={i.line.actor.name} userId={i.line.actor.id} /> : <Glyph size={17} weight="bold" aria-hidden />}
-        {i.line.actor && (
-          <span className={cn("inbox-face-badge", BADGE, toneOf(i.line.category))} data-category={i.line.category} aria-hidden>
-            <Glyph size={10} weight="bold" />
-          </span>
-        )}
+      <span className={cn(FACE, !i.line.actor && toneOf(i.line.category, i.line.severity))} data-category={i.line.category} data-severity={i.line.severity}>
+        {i.line.actor ? <Avatar name={i.line.actor.name} userId={i.line.actor.id} /> : <Glyph size={14} weight="bold" aria-hidden />}
       </span>
     );
     const time = (
@@ -285,9 +296,11 @@ export function Inbox(props: InboxProps) {
         {i.line.severity === "critical" ? t("Kritisch", "Critical") : t("Warnung", "Warning")}
       </span>
     );
+    // Unread is a bold text, not a dot.
+    const strong = i.unread ? "[&_strong]:font-semibold" : "[&_strong]:font-medium";
     const text = (
       <span className={TEXT}>
-        <span className={cn(LINE, i.unread ? "[&_strong]:font-semibold" : "[&_strong]:font-medium")}>
+        <span className={cn(LINE, strong)}>
           {i.line.plain ? (
             <span className={cn("text-foreground", i.unread ? "font-semibold" : "font-medium")}>{i.line.title}</span>
           ) : i.line.actor ? (
@@ -308,7 +321,7 @@ export function Inbox(props: InboxProps) {
       </span>
     );
     return (
-      <li key={i.n.id} className={cn("notification-item", ITEM, i.unread && "unread", nested && "ml-7 inbox-narrow:ml-3.5")} data-notification={i.n.id}>
+      <li key={i.n.id} className={cn("notification-item", ITEM, i.unread && "unread", nested && "[&_.notification-row]:pl-9")} data-notification={i.n.id}>
         {i.n.markup ? (
           // A formatted message (#330) has its own links and person chips –
           // no controls inside a button: the row opens on a click beside
@@ -321,11 +334,10 @@ export function Inbox(props: InboxProps) {
               open(i);
             }}
           >
-            <span className={cn(DOT, i.unread && "bg-primary")} aria-hidden="true" />
             {i.unread && <span className="sr-only">{t("Ungelesen", "Unread")}</span>}
             {face}
             <span className={TEXT}>
-              <span className={cn(LINE, "whitespace-normal text-foreground", i.unread ? "[&_strong]:font-semibold" : "[&_strong]:font-medium")}>
+              <span className={cn(LINE, "line-clamp-none whitespace-normal text-foreground", strong)}>
                 <NotificationText value={i.n.markup} members={props.members} />
               </span>
             </span>
@@ -336,7 +348,6 @@ export function Inbox(props: InboxProps) {
           </div>
         ) : (
           <button type="button" className={cn("notification-row", ROW)} onClick={() => open(i)}>
-            <span className={cn(DOT, i.unread && "bg-primary")} aria-hidden="true" />
             {i.unread && <span className="sr-only">{t("Ungelesen", "Unread")}</span>}
             {face}
             {text}
@@ -355,7 +366,7 @@ export function Inbox(props: InboxProps) {
         ) : (action || workspace) && (
           // On a phone only what waits for you keeps its button; the row and its ⋯ menu open the rest.
           <span
-            className={cn(CTA, !(workspace || i.line.subtype === "approval" || i.line.subtype === "incident") && "inbox-narrow:hidden")}
+            className={cn(CTA, !(workspace || i.line.subtype === "approval" || i.line.subtype === "incident") && "max-phone:hidden")}
             data-urgent={workspace || i.line.subtype === "approval" || i.line.subtype === "incident" ? "" : undefined}
           >
             {workspace ? (
@@ -385,6 +396,9 @@ export function Inbox(props: InboxProps) {
           <button type="button" className="icon-button" aria-label={markLabel(i)} title={markLabel(i)} onClick={() => change([i], i.unread ? "read" : "unread")}>
             {i.unread ? <EnvelopeSimpleOpen aria-hidden /> : <EnvelopeSimple aria-hidden />}
           </button>
+          <a className="icon-button" href="#settings/notifications/kinds" aria-label={settingsLabel} title={settingsLabel} data-notification-settings>
+            <Gear aria-hidden />
+          </a>
           <button type="button" className="icon-button" aria-label={removeLabel(i)} title={t("Entfernen", "Remove")} onClick={() => change([i], "delete")}>
             <Trash aria-hidden />
           </button>
@@ -392,7 +406,7 @@ export function Inbox(props: InboxProps) {
         {/* The shared dropdown (as the page's ⋯ menu): arrow keys, Home/End,
             Escape back to ⋯, its own layer above the rows (#697). */}
         <Dropdown.Root open={menu === i.n.id} onOpenChange={(open) => setMenu(open ? i.n.id : null)}>
-          <Dropdown.Trigger className="icon-button inbox-more hidden hover-none:inline-flex hover-none:flex-none hover-none:mr-0.5 inbox-narrow:mt-1 pointer-coarse:size-11" aria-label={t(`Aktionen: ${lineText(i.line)}`, `Actions: ${lineText(i.line)}`)}>
+          <Dropdown.Trigger className="icon-button inbox-more absolute top-1.5 right-1.5 hidden hover-none:inline-flex pointer-coarse:size-11" aria-label={t(`Aktionen: ${lineText(i.line)}`, `Actions: ${lineText(i.line)}`)}>
             <DotsThree weight="bold" aria-hidden />
           </Dropdown.Trigger>
           <Dropdown.Portal>
@@ -427,7 +441,7 @@ export function Inbox(props: InboxProps) {
     );
   };
 
-  // Similar ones of a day and group as one row that opens.
+  // Similar ones of a day as one row that opens.
   const cluster = (list: Item[]) => {
     const first = list[0];
     const key = `${first.n.id}:${list.length}`;
@@ -452,10 +466,9 @@ export function Inbox(props: InboxProps) {
       <Fragment key={key}>
         <li className={cn("notification-item inbox-cluster", ITEM, unread && "unread")}>
           <button type="button" className={cn("notification-row", ROW)} aria-expanded={isOpen} onClick={toggle}>
-            <span className={cn(DOT, unread > 0 && "bg-primary")} aria-hidden="true" />
             {unread > 0 && <span className="sr-only">{t(`${unread} ungelesen`, `${unread} unread`)}</span>}
             <span className={cn(FACE, toneOf(first.line.category, severity))} data-category={first.line.category} data-severity={severity}>
-              <Glyph size={17} weight="bold" aria-hidden />
+              <Glyph size={14} weight="bold" aria-hidden />
               <span className={cn("inbox-stack", BADGE, toneOf(first.line.category, severity))} aria-hidden>
                 {list.length}
               </span>
@@ -481,7 +494,7 @@ export function Inbox(props: InboxProps) {
             <time className={TIME} dateTime={first.date.toISOString()}>{relativeTime(first.n.created_at, now, props.locale)}</time>
             {isOpen ? <CaretDown className={CARET} aria-hidden /> : <CaretRight className={CARET} aria-hidden />}
           </button>
-          <span className={cn(TOOLS, "group-focus-within:flex hover-none:flex inbox-narrow:pl-17 pointer-coarse:[&>button]:size-11")}>
+          <span className={cn(TOOLS, "group-focus-within:flex hover-none:flex pointer-coarse:[&>button]:size-11")}>
             {unread > 0 && (
               <button type="button" className="icon-button" aria-label={t("Alle davon als gelesen markieren", "Mark all of these as read")} title={t("Alle davon als gelesen markieren", "Mark all of these as read")} onClick={() => change(list, "read")}>
                 <Checks aria-hidden />
@@ -497,82 +510,120 @@ export function Inbox(props: InboxProps) {
     );
   };
 
-  const dayLabel = (d: Day) =>
-    ({ today: t("Heute", "Today"), yesterday: t("Gestern", "Yesterday"), week: t("Diese Woche", "This week"), older: t("Älter", "Older") })[d];
+  const dayLabel = (d: Day) => ({ today: t("Heute", "Today"), week: t("Letzte Woche", "Last week"), older: t("Älter", "Older") })[d];
   const unreadTotal = Math.max(props.unread, items.filter((i) => i.unread).length);
+  const toggleType = (category: NotificationCategory) =>
+    setTypes((now) => {
+      const next = new Set(now);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
+  const keepOpen = (e: Event) => e.preventDefault();
+  const panel = !!props.onClose;
 
   return (
-    <div className="inbox inbox-tints max-w-215">
-      <header className="flex items-center justify-between gap-x-4 gap-y-3 flex-wrap mb-5">
-        <h1 className="m-0 text-[1.75rem] leading-[1.2] inbox-narrow:text-[1.5rem]">{t("Posteingang", "Inbox")}</h1>
-        <div className="flex gap-2 items-center flex-wrap inbox-narrow:w-full inbox-narrow:justify-between">
-          <div className="inline-flex gap-0.5" role="radiogroup" aria-label={t("Benachrichtigungen filtern", "Filter notifications")}>
-            <button type="button" role="radio" aria-checked={filter === "all"} className={FILTER} onClick={() => setFilter("all")}>
-              {t("Alle", "All")}
-            </button>
-            <button type="button" role="radio" aria-checked={filter === "unread"} className={FILTER} onClick={() => setFilter("unread")}>
-              {t("Ungelesen", "Unread")} <span className={COUNT}>{unreadTotal}</span>
-            </button>
-          </div>
-          {unreadTotal > 0 && (
-            <button type="button" className="button compact border-transparent bg-transparent text-secondary-text hover-any:bg-hover hover-any:text-foreground pointer-coarse:min-h-11" disabled={loading || markingAll} onClick={markAll}>
-              <Checks aria-hidden />
-              {t("Alle als gelesen markieren", "Mark all as read")}
-            </button>
-          )}
-        </div>
-      </header>
-      {commandError && <p role="alert">{commandError}</p>}
-      {groupBy(shown, (i) => dayOf(i.date, now), DAYS).map(([day, list]) => (
-        <section key={day} className="[&+&]:mt-6.5" aria-labelledby={`inbox-day-${day}`}>
-          <h2 id={`inbox-day-${day}`} className="mx-0 mt-0 mb-1.5 pb-1.5 border-b border-b-border text-md font-semibold">{dayLabel(day)}</h2>
-          {groupBy(list, (i) => i.line.category, notificationCategories).map(([category, group]) => {
-            const Glyph = categoryIcon[category];
-            // Similar ones together, in the order of their newest.
-            const clusters: Item[][] = [];
-            const byKey = new Map<string, Item[]>();
-            for (const i of group) {
-              const k = similarKey(i.n, i.line);
-              const found = byKey.get(k);
-              if (found) found.push(i);
-              else {
-                const fresh = [i];
-                byKey.set(k, fresh);
-                clusters.push(fresh);
-              }
-            }
-            return (
-              <div key={category}>
-                <h3 id={`inbox-${day}-${category}`} className="flex items-center gap-1.5 mx-0 mt-3 mb-0.5 pl-2.5 text-sm font-medium text-muted-foreground">
-                  <Glyph size={13} weight="bold" aria-hidden />
-                  {categoryLabel(category, t)}
-                </h3>
-                <ul className="m-0 p-0 list-none" aria-labelledby={`inbox-day-${day} inbox-${day}-${category}`}>
-                  {clusters.map((c) => (c.length > 1 ? cluster(c) : row(c[0])))}
-                </ul>
-              </div>
-            );
-          })}
-        </section>
-      ))}
-      {filter === "unread" && !!items.length && !items.some((i) => i.unread) && (
-        <p className="muted mx-2.5 my-4">{t("Keine ungelesenen Benachrichtigungen.", "No unread notifications.")}</p>
-      )}
-      {!items.length && (
-        <div className="empty-state text-center items-center">
-          <Bell size={38} />
-          <h3>{t("Du bist auf dem Laufenden", "You are all caught up")}</h3>
-          <p>{t("Erwähnungen, Kommentare, Aufgaben und Freigaben erscheinen hier.", "Mentions, comments, tasks and shares appear here.")}</p>
-        </div>
-      )}
-      {more && !!items.length && (
-        <div className="flex flex-col items-center gap-1.5 mt-5.5">
-          <button type="button" className="button" onClick={loadMore} disabled={loading || markingAll} aria-busy={loading}>
-            {loading ? t("Lädt …", "Loading …") : t("Ältere laden", "Load older")}
+    <div className={cn("inbox inbox-tints", panel ? "flex h-full min-h-0 flex-col" : "max-w-215")}>
+      <header className="flex flex-none items-center gap-0.5 px-3 pt-2.5 pb-1.5">
+        <h1 className="m-0 mr-auto text-md-plus font-bold leading-[1.2]">{t("Posteingang", "Inbox")}</h1>
+        {props.onClose && (
+          <button type="button" className="icon-button" aria-label={t("Posteingang schließen", "Close inbox")} title={t("Posteingang schließen", "Close inbox")} onClick={props.onClose}>
+            <CaretDoubleLeft aria-hidden />
           </button>
-          {error && <p className="muted" role="status">{t("Konnte nicht geladen werden. Bitte noch einmal versuchen.", "Could not load. Please try again.")}</p>}
-        </div>
-      )}
+        )}
+        <Dropdown.Root modal={false}>
+          <Dropdown.Trigger className="icon-button relative" aria-label={t("Benachrichtigungen filtern", "Filter notifications")} title={t("Filtern", "Filter")}>
+            <Funnel aria-hidden weight={filtering ? "fill" : "regular"} className={filtering ? "text-accent-strong" : undefined} />
+            {filtering && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent-strong" aria-hidden />}
+          </Dropdown.Trigger>
+          <Dropdown.Portal>
+            <Dropdown.Content className={MENU} align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
+              <div role="presentation" className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{t("Status", "Status")}</div>
+              <Dropdown.RadioGroup value={status} onValueChange={(v) => (v === "all" || v === "unread") && setStatus(v)} aria-label={t("Status", "Status")}>
+                <Dropdown.RadioItem value="all" className="dropdown-item" onSelect={keepOpen}>
+                  {t("Ungelesen und gelesen", "Unread & read")}
+                </Dropdown.RadioItem>
+                <Dropdown.RadioItem value="unread" className="dropdown-item" onSelect={keepOpen}>
+                  {t("Ungelesen", "Unread")} ({unreadTotal})
+                </Dropdown.RadioItem>
+              </Dropdown.RadioGroup>
+              <Dropdown.Separator className="dropdown-separator" />
+              <div role="presentation" className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{t("Art", "Type")}</div>
+              {notificationCategories.map((category) => {
+                const Glyph = categoryIcon[category];
+                return (
+                  <Dropdown.CheckboxItem key={category} className="dropdown-item" checked={types.has(category)} onCheckedChange={() => toggleType(category)} onSelect={keepOpen}>
+                    <Tick on={types.has(category)} />
+                    <Glyph aria-hidden />
+                    {categoryLabel(category, t)}
+                  </Dropdown.CheckboxItem>
+                );
+              })}
+            </Dropdown.Content>
+          </Dropdown.Portal>
+        </Dropdown.Root>
+        <Dropdown.Root modal={false}>
+          <Dropdown.Trigger className="icon-button" aria-label={t("Weitere Aktionen", "More actions")} title={t("Weitere Aktionen", "More actions")}>
+            <DotsThree weight="bold" aria-hidden />
+          </Dropdown.Trigger>
+          <Dropdown.Portal>
+            <Dropdown.Content className={MENU} align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
+              <Dropdown.Item className="dropdown-item" disabled={unreadTotal === 0 || loading || markingAll} onSelect={markAll}>
+                <Checks aria-hidden /> {t("Alle als gelesen markieren", "Mark all as read")}
+              </Dropdown.Item>
+              <Dropdown.Item className="dropdown-item" disabled={!items.some((i) => !i.unread)} onSelect={removeRead}>
+                <Trash aria-hidden /> {t("Gelesene entfernen", "Remove read")}
+              </Dropdown.Item>
+            </Dropdown.Content>
+          </Dropdown.Portal>
+        </Dropdown.Root>
+      </header>
+      <div className={cn(panel && "min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6")}>
+        {commandError && <p role="alert" className="mx-3">{commandError}</p>}
+        {groupBy(shown, (i) => dayOf(i.date, now), DAYS).map(([day, list]) => {
+          // Similar ones together, in the order of their newest.
+          const clusters: Item[][] = [];
+          const byKey = new Map<string, Item[]>();
+          for (const i of list) {
+            const k = similarKey(i.n, i.line);
+            const found = byKey.get(k);
+            if (found) found.push(i);
+            else {
+              const fresh = [i];
+              byKey.set(k, fresh);
+              clusters.push(fresh);
+            }
+          }
+          return (
+            <section key={day} className="[&+&]:mt-2" aria-labelledby={`inbox-day-${day}`}>
+              <h2 id={`inbox-day-${day}`} className="mx-0 mt-0 mb-0 px-3 pt-2 pb-1 text-sm font-medium text-muted-foreground">{dayLabel(day)}</h2>
+              <ul className="m-0 p-0 list-none" aria-labelledby={`inbox-day-${day}`}>
+                {clusters.map((c) => (c.length > 1 ? cluster(c) : row(c[0])))}
+              </ul>
+            </section>
+          );
+        })}
+        {!!items.length && !shown.length && (
+          <p className="muted mx-3 my-4">
+            {status === "unread" && !items.some((i) => i.unread) ? t("Keine ungelesenen Benachrichtigungen.", "No unread notifications.") : t("Keine Benachrichtigungen für diesen Filter.", "No notifications for this filter.")}
+          </p>
+        )}
+        {!items.length && (
+          <div className="empty-state text-center items-center">
+            <Bell size={38} />
+            <h3>{t("Du bist auf dem Laufenden", "You are all caught up")}</h3>
+            <p>{t("Erwähnungen, Kommentare, Aufgaben und Freigaben erscheinen hier.", "Mentions, comments, tasks and shares appear here.")}</p>
+          </div>
+        )}
+        {more && !!items.length && (
+          <div className="flex flex-col items-center gap-1.5 mt-5.5">
+            <button type="button" className="button" onClick={loadMore} disabled={loading || markingAll} aria-busy={loading}>
+              {loading ? t("Lädt …", "Loading …") : t("Ältere laden", "Load older")}
+            </button>
+            {error && <p className="muted" role="status">{t("Konnte nicht geladen werden. Bitte noch einmal versuchen.", "Could not load. Please try again.")}</p>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
