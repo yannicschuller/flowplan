@@ -425,8 +425,9 @@ function recordProperties(markdown: string) {
 // nothing else: Notion writes each block of a page as its own paragraph,
 // so a page's own first paragraph is one line. A value that is a whole
 // date as Notion writes it ("June 5, 2026 11:24 AM") becomes a date;
-// anything else stays text. `source`: the line that gave each name's value.
-const WHOLE_DATE = /^(?:[A-Z][a-z]+ \d{1,2}, \d{4}(?: \d{1,2}:\d{2} [AP]M)?|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?)$/;
+// anything else stays text. `source`: the line that gave each name's value
+// (by its folded name).
+const WHOLE_DATE = /^(?:[A-Z][a-z]+ \d{1,2}, \d{4}(?: (?:1[0-2]|0?[1-9]):[0-5]\d [AP]M)?|\d{4}-\d{2}-\d{2}(?:[T ](?:[01]\d|2[0-3]):[0-5]\d)?)$/;
 function orphanRecordProperties(markdown: string) {
   const lines = markdown.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
   if (!/^#\s/.test(lines[0] || "")) return null;
@@ -442,9 +443,10 @@ function orphanRecordProperties(markdown: string) {
   const data: Record<string, string> = {};
   const source = new Map<string, number>();
   found.forEach(({ name, value }, index) => {
-    if (!value || source.has(name)) return;
+    // Names alike but for case or spaces are one property: the first value.
+    if (!value || source.has(foldName(name))) return;
     data[name] = (WHOLE_DATE.test(value) && notionDate(value)) || value;
-    source.set(name, index);
+    source.set(foldName(name), index);
   });
   return { data, found, source, rest: lines.slice(i).join("\n") };
 }
@@ -954,7 +956,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
           });
           // Only a line whose value was stored leaves the text: a repeated
           // name, an empty value or a value a property refused stays.
-          const kept = orphan.found.filter(({ name }, index) => orphan.source.get(name) !== index || !stored.has(foldName(name))).map(({ line }) => line);
+          const kept = orphan.found.filter(({ name }, index) => orphan.source.get(foldName(name)) !== index || !stored.has(foldName(name))).map(({ line }) => line);
           const body = [kept.join("\n"), orphan.rest].filter((part) => part.trim()).join("\n\n");
           const converted = documentAnchors(await markdownToHtmlAsync(body, resolver(node.path, pid, pid), { wholePath: exportPaths(node.path, (path) => entries.has(path), (path) => pageIds.has(nodeKey(path))) }), node.title, false);
           anchors.set(pid, converted.anchors);
