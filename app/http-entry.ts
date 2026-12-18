@@ -2,6 +2,7 @@ import { onShutdownTask, SHUTDOWN_PHASE } from "@/modules/platform/cluster/runti
 import { createHttpScope } from "@/modules/platform/http-context"
 import { compressResponse } from "@/modules/platform/http-compression"
 import { httpRedirect } from "@/modules/platform/http-redirect"
+import { withReadMemo } from "@/modules/platform/read-memo"
 import { serverError } from "@/modules/platform/request-context"
 import { BUILD_HEADER } from "@/modules/platform/stale-copy"
 import { routeHttp } from "../proxy"
@@ -96,7 +97,10 @@ async function dispatch(request: Request, render: Render) {
     target.search = url.search
     return httpRedirect(target, { status: 308 })
   }
-  if (!path.startsWith("/api/") || /^\/api\/docs\/?$/.test(path)) return render(request)
+  // The SSR loaders (src/server/) remember permission lookups for their
+  // request, as the API routes do (modules/platform/content-locale.ts,
+  // withRequestLocale): one memo per request, emptied by every write.
+  if (!path.startsWith("/api/") || /^\/api\/docs\/?$/.test(path)) return withReadMemo(() => render(request))
   let segments: string[]
   try {
     // Split first: an encoded slash belongs to a single route parameter.
