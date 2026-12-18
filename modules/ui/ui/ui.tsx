@@ -58,6 +58,7 @@ import {
   WarningCircle,
   Info,
   Rows,
+  CaretDoubleRight,
 } from "@phosphor-icons/react";
 import { useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import type { JsonValue } from "@/modules/shared/json-value";
@@ -164,8 +165,15 @@ export function Modal({
   actions,
   sheet = false,
   subtitle,
+  bare = false,
+  closeFirst = false,
 }: {
   className?: string;
+  // The heading holds only the actions (the title stays as the dialog's
+  // name for screen readers): a record's header. `closeFirst`: the close
+  // button is the first of them, as "»" (a panel at the edge).
+  bare?: boolean;
+  closeFirst?: boolean;
   // Quieter words after the title ("Blatt 3"); not part of the dialog's name.
   subtitle?: string;
   actions?: ReactNode;
@@ -343,8 +351,8 @@ export function Modal({
         >
           <div className="modal-scroll-sentinel" aria-hidden />
           {sheet && <div className={SHEET_HANDLE} aria-hidden />}
-          <div className="modal-heading" data-stuck={stuck || undefined}>
-            <Dialog.Title>
+          <div className={`modal-heading${bare ? " modal-heading-bare" : ""}`} data-stuck={stuck || undefined}>
+            <Dialog.Title className={bare ? "sr-only" : undefined}>
               {title}
               {/* The full text as a tooltip: dialogs may cut a long one short (#1036). */}
               {subtitle && (
@@ -353,8 +361,8 @@ export function Modal({
                 </span>
               )}
             </Dialog.Title>
-            <Dialog.Close className="icon-button" aria-label={t("Schließen", "Close")}>
-              <X size={20} />
+            <Dialog.Close className={`icon-button${closeFirst ? " modal-close-first" : ""}`} aria-label={t("Schließen", "Close")}>
+              {closeFirst ? <CaretDoubleRight size={17} /> : <X size={20} />}
             </Dialog.Close>
             {/* After the close button in the DOM, so opening focuses that
                 one as before; CSS puts the actions in front of it. */}

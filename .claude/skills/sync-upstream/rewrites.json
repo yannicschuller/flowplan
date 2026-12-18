@@ -21637,7 +21637,7 @@
       "to": [
         "tests/browser/linked-database-options.spec.ts"
       ],
-      "note": "A page opens New property directly unless the workspace already offers property definitions to choose from. Select the view as HTMLElement while retaining the nullable result. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the button tags in both toolbar selectors to type the visibility filter."
+      "note": "A page opens New property directly unless the workspace already offers property definitions to choose from. Select the view as HTMLElement while retaining the nullable result. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the button tags in both toolbar selectors to type the visibility filter. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/sidebar-nav-fold.spec.ts",
@@ -21834,7 +21834,7 @@
       "to": [
         "tests/browser/record-access-layout.spec.ts"
       ],
-      "note": "Verify that phones stack properties after saving the side preference while desktop records use a grid (#1070). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Verify that phones stack properties after saving the side preference while desktop records use a grid (#1070). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/page-icon-inline.spec.ts",
@@ -22098,7 +22098,7 @@
       "to": [
         "tests/browser/ux-feel.spec.ts"
       ],
-      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar. Use createdResult in Playwright setup to check that page.import returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations, a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses; the revisit from the cache must still show its text within 1500 ms."
+      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar. Use createdResult in Playwright setup to check that page.import returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations, a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses; the revisit from the cache must still show its text within 1500 ms. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/word-import.test.ts",
@@ -22221,7 +22221,7 @@
       "to": [
         "tests/browser/inline-comments.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. HTML and SVG elements both expose focus. Store and read the copied comment link through a local string property. Require a string action on forwarded command inputs and keep the payload intact. Copy the comment link into Chromium's real clipboard (clipboard permissions) and read it back instead of a stand-in clipboard (no-test-doubles). no-fixed-sleep: Waits for signals (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. HTML and SVG elements both expose focus. Store and read the copied comment link through a local string property. Require a string action on forwarded command inputs and keep the payload intact. Copy the comment link into Chromium's real clipboard (clipboard permissions) and read it back instead of a stand-in clipboard (no-test-doubles). no-fixed-sleep: Waits for signals (tests/browser/frame-signals.ts) instead of fixed pauses. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/linked-databases.spec.ts",
@@ -22229,7 +22229,7 @@
       "to": [
         "tests/browser/linked-databases.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/embeds.spec.ts",
@@ -41819,7 +41819,7 @@
       "to": [
         "tests/browser/cursors.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check Tiptap editor access for cursor text, selections, HTML and positions. Preserve the absent cursor sentinel and reject missing text. Wait for a fresh idle observer heartbeat and the rendered peer name, advance the held request clock, and verify each save and peer caret instead of sleeping. Narrow invalid payloads and match the sync action suffix. Count presence fetches synchronously in the editor from the first cursor send through the held interval so delayed Playwright route events cannot hide overlapping sends."
+      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check Tiptap editor access for cursor text, selections, HTML and positions. Preserve the absent cursor sentinel and reject missing text. Wait for a fresh idle observer heartbeat and the rendered peer name, advance the held request clock, and verify each save and peer caret instead of sleeping. Narrow invalid payloads and match the sync action suffix. Count presence fetches synchronously in the editor from the first cursor send through the held interval so delayed Playwright route events cannot hide overlapping sends. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/database-view-switch-click.spec.ts",
@@ -43657,7 +43657,7 @@
       "to": [
         "tests/browser/files-image-viewer.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/files-property.spec.ts",
@@ -43899,7 +43899,7 @@
       "to": [
         "tests/browser/optimistic-cells.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/page-activity.spec.ts",
@@ -44043,7 +44043,7 @@
       "to": [
         "tests/browser/record-pages.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/record-to-page.spec.ts",
@@ -77450,7 +77450,7 @@
       "to": [
         "tests/browser/record-floating-menus.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor for content insertion and the containing editor before placing the caret. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor for content insertion and the containing editor before placing the caret. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/text-menu-long-press.spec.ts",
@@ -77787,7 +77787,7 @@
       "to": [
         "tests/browser/formatted-text.spec.ts"
       ],
-      "note": "Use platform caret and word shortcuts, wait for the caret after typing and verify the selection and toolbar before formatting or linking. Restore animation frames after the link save so the delay does not affect record focus. Locate the record editor inside its property dialog. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use platform caret and word shortcuts, wait for the caret after typing and verify the selection and toolbar before formatting or linking. Restore animation frames after the link save so the delay does not affect record focus. Locate the record editor inside its property dialog. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/home-tasks-widget.spec.ts",
@@ -77835,7 +77835,7 @@
       "to": [
         "tests/browser/time-undo-start.spec.ts"
       ],
-      "note": "Use the platform undo shortcut and verify the unrelated invoice record keeps no time entries throughout the timer changes. Use createdResult in Playwright setup to check that row.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use the platform undo shortcut and verify the unrelated invoice record keeps no time entries throughout the timer changes. Use createdResult in Playwright setup to check that row.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/turn-into.spec.ts",
@@ -77925,7 +77925,7 @@
       "to": [
         "tests/browser/record-sub-pages-top.spec.ts"
       ],
-      "note": "Both possible element types implement Node for compareDocumentPosition. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Both possible element types implement Node for compareDocumentPosition. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/relation-records.spec.ts",
@@ -78013,7 +78013,7 @@
       "to": [
         "tests/browser/center-page.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create, row.create, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create, row.create, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/checkbox-alignment.spec.ts",
@@ -78569,7 +78569,7 @@
       "to": [
         "tests/browser/block-controls-gutter.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/board-calm-cards.spec.ts",
@@ -78923,7 +78923,7 @@
       "to": [
         "tests/browser/offline-create-record.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/offline-keep.spec.ts",
@@ -78973,7 +78973,7 @@
       "to": [
         "tests/browser/properties-right.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/publication-appearance.spec.ts",
@@ -78989,7 +78989,7 @@
       "to": [
         "tests/browser/read-mode.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/record-page-outline.spec.ts",
@@ -79005,7 +79005,7 @@
       "to": [
         "tests/browser/record-sections.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the field ids in a Map. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the field ids in a Map. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/record-share.spec.ts",
@@ -79021,7 +79021,7 @@
       "to": [
         "tests/browser/record-sticky-heading.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the sticky heading fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the sticky heading fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/required-field.spec.ts",
@@ -79281,7 +79281,7 @@
       "to": [
         "tests/browser/notes-databases.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork: the capture title is found as the textbox named Titel. getByLabel(\"Titel\") also matched the database select, whose wrapping label holds every option, once a database named \"Ohne Titel\" from another spec was in the shared demo account."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork: the capture title is found as the textbox named Titel. getByLabel(\"Titel\") also matched the database select, whose wrapping label holds every option, once a database named \"Ohne Titel\" from another spec was in the shared demo account. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/session-ended.spec.ts",
@@ -79491,7 +79491,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Check ISO relative date ranges and the persisted Berlin rule across midnight, then resume timers for the reloaded view. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Count notification permission requests in the init script and read the same counter after navigation. Check editor availability when polling the Home and End selection positions after editing a formula. Drop an unused declaration or parameter (eslint/no-unused-vars). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Check ISO relative date ranges and the persisted Berlin rule across midnight, then resume timers for the reloaded view. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Count notification permission requests in the init script and read the same counter after navigation. Check editor availability when polling the Home and End selection positions after editing a formula. Drop an unused declaration or parameter (eslint/no-unused-vars). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/ipad-keyboard-topbar.spec.ts",
@@ -86598,7 +86598,7 @@
       "to": [
         "tests/browser/center-page.spec.ts"
       ],
-      "note": "The fork updates center-page.spec to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates center-page.spec to validate values before consuming them and check declared types at their source. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/chat-channel-settings.spec.ts",
@@ -86934,7 +86934,7 @@
       "to": [
         "tests/browser/files-image-viewer.spec.ts"
       ],
-      "note": "The fork updates files-image-viewer.spec to validate values before consuming them."
+      "note": "The fork updates files-image-viewer.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/form-files.spec.ts",
@@ -86974,7 +86974,7 @@
       "to": [
         "tests/browser/formatted-text.spec.ts"
       ],
-      "note": "The fork updates formatted-text.spec to validate values before consuming them."
+      "note": "The fork updates formatted-text.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/group-limits.spec.ts",
@@ -87134,7 +87134,7 @@
       "to": [
         "tests/browser/inline-comments.spec.ts"
       ],
-      "note": "The fork updates inline-comments.spec to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+      "note": "The fork updates inline-comments.spec to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/instance-ai.ts",
@@ -87238,7 +87238,7 @@
       "to": [
         "tests/browser/linked-database-options.spec.ts"
       ],
-      "note": "The fork updates linked-database-options.spec to validate values before consuming them."
+      "note": "The fork updates linked-database-options.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/list-title-width.spec.ts",
@@ -87526,7 +87526,7 @@
       "to": [
         "tests/browser/notes-databases.spec.ts"
       ],
-      "note": "The fork updates notes-databases.spec to validate values before consuming them."
+      "note": "The fork updates notes-databases.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/notification-sound.spec.ts",
@@ -87542,7 +87542,7 @@
       "to": [
         "tests/browser/offline-create-record.spec.ts"
       ],
-      "note": "The fork updates offline-create-record.spec to validate values before consuming them."
+      "note": "The fork updates offline-create-record.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/offline-create.spec.ts",
@@ -87726,7 +87726,7 @@
       "to": [
         "tests/browser/properties-right.spec.ts"
       ],
-      "note": "The fork updates properties-right.spec to validate values before consuming them."
+      "note": "The fork updates properties-right.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/public-guest-edits.spec.ts",
@@ -87830,7 +87830,7 @@
       "to": [
         "tests/browser/record-sub-pages-top.spec.ts"
       ],
-      "note": "The fork updates record-sub-pages-top.spec to validate values before consuming them."
+      "note": "The fork updates record-sub-pages-top.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/record-sub-pages.spec.ts",
@@ -88222,7 +88222,7 @@
       "to": [
         "tests/browser/time-undo-start.spec.ts"
       ],
-      "note": "The fork updates time-undo-start.spec to validate values before consuming them."
+      "note": "The fork updates time-undo-start.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/today-favorite.spec.ts",
@@ -88462,7 +88462,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "The fork updates workspace.spec to validate values before consuming them."
+      "note": "The fork updates workspace.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/admin-push.spec.ts",
@@ -88494,7 +88494,7 @@
       "to": [
         "tests/browser/offline-create-record.spec.ts"
       ],
-      "note": "Simulate quota refusal on a genuine IndexedDB open request and stop the upgrade event before aborting, so application migration handlers never observe an aborted upgrade."
+      "note": "Simulate quota refusal on a genuine IndexedDB open request and stop the upgrade event before aborting, so application migration handlers never observe an aborted upgrade. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
     },
     {
       "from": "tests/browser/toolbar-layout.spec.ts",

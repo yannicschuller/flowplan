@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Sections of a record's properties (#646): with "Layout anpassen" open an
+// Sections of a record's properties (#646): with "Darstellung und Layout" (⋯ menu) open an
 // editor adds a section, moves properties into it (the move dialog, Alt +
 // arrow keys, dragging on desktop), folds it (remembered in this browser)
 // and deletes it again – its properties come back to the top.
@@ -62,15 +62,26 @@ test("record properties are grouped in sections that fold and go away again", as
     await expect(entry.locator(".row-properties")).toContainText("E-Mail", { timeout: 30_000 });
     return entry;
   };
+  // The layout editor: a popover of the ⋯ menu ("Darstellung und Layout") on
+  // desktop, a block of the record on phones ("Layout anpassen").
+  const openLayout = async (record: ReturnType<Page["getByRole"]>) => {
+    if (mobile) {
+      await record.getByRole("button", { name: "Layout anpassen" }).first().click();
+      return record;
+    }
+    await record.getByRole("button", { name: "Weitere Aktionen" }).click();
+    await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
+    return page.getByRole("dialog", { name: "Layout der Einträge" });
+  };
   let entry = await open();
   await expect.poll(() => arrangement(page)).toEqual({ top: names, sections: [] });
   // Without the layout settings open: no "+ Abschnitt".
   await expect(entry.getByRole("button", { name: "Abschnitt", exact: true })).toHaveCount(0);
 
   // Add a section.
-  await entry.getByRole("button", { name: "Layout anpassen" }).first().click();
-  await entry.getByRole("button", { name: "Abschnitt", exact: true }).click();
-  await entry.getByRole("textbox", { name: "Name des neuen Abschnitts" }).fill("Kontakt");
+  const layout = await openLayout(entry);
+  await layout.getByRole("button", { name: "Abschnitt", exact: true }).click();
+  await layout.getByRole("textbox", { name: "Name des neuen Abschnitts" }).fill("Kontakt");
   await page.keyboard.press("Enter");
   await expect(entry.locator(".record-section-name")).toHaveText("Kontakt");
   await expect(entry.locator(".record-section-empty")).toBeVisible();
@@ -112,7 +123,7 @@ test("record properties are grouped in sections that fold and go away again", as
     .toEqual([["Kontakt", inSection.map((n) => ids.get(n))]]);
 
   // Fold the section: kept after reloading (this browser).
-  await entry.getByRole("button", { name: "Layout anpassen" }).first().click();
+  await openLayout(entry);
   const toggle = entry.getByRole("button", { name: /^Kontakt/ });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await toggle.click();
@@ -127,12 +138,12 @@ test("record properties are grouped in sections that fold and go away again", as
   await expect.poll(() => arrangement(page)).toEqual({ top: names.filter((n) => !inSection.includes(n)), sections: [{ name: "Kontakt", fields: inSection }] });
 
   // Rename, then delete: its properties come back to the top.
-  await entry.getByRole("button", { name: "Layout anpassen" }).first().click();
-  await entry.getByRole("button", { name: "Abschnitt „Kontakt“ umbenennen" }).click();
-  await entry.getByRole("textbox", { name: "Name des Abschnitts" }).fill("Erreichbarkeit");
+  const layout2 = await openLayout(entry);
+  await layout2.getByRole("button", { name: "Abschnitt „Kontakt“ umbenennen" }).click();
+  await layout2.getByRole("textbox", { name: "Name des Abschnitts" }).fill("Erreichbarkeit");
   await page.keyboard.press("Enter");
   await expect(entry.locator(".record-section-name")).toHaveText("Erreichbarkeit");
-  await entry.getByRole("button", { name: "Abschnitt „Erreichbarkeit“ löschen" }).click();
+  await layout2.getByRole("button", { name: "Abschnitt „Erreichbarkeit“ löschen" }).click();
   await expect(entry.locator(".record-section")).toHaveCount(0);
   const back = [...names.filter((n) => !inSection.includes(n)), ...inSection];
   await expect.poll(() => arrangement(page)).toEqual({ top: back, sections: [] });

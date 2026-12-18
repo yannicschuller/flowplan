@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { gate } from "./frame-signals";
+import { openRecord } from "./record-open";
 
 // A slow connection: a changed status shows at once, not only after the
 // server answered and the database was reloaded.
@@ -23,7 +24,7 @@ test("changed cells show immediately on a slow connection", async ({ page }, inf
   });
   await command({ action: "row.create", pageId: p.id, cells: { title: "Angebot schreiben", status: "Nicht begonnen" } });
   await page.goto(`/#page=${p.id}`);
-  await page.getByText("Angebot schreiben").click();
+  await openRecord(page, "Angebot schreiben");
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   // On a phone a record's properties start folded (record-properties-fold.spec.ts).
   if (info.project.name === "mobile") await entry.getByRole("button", { name: /^Eigenschaften ausklappen/ }).click();

@@ -66,15 +66,16 @@ test("properties right of the text: page, fold, dialog, narrow window, side pane
   await expect(entry.locator(".record-side-toggle")).toHaveCount(0);
 
   // Changed in the record's layout.
-  await entry.getByRole("button", { name: "Layout anpassen" }).click();
-  const layout = entry.getByRole("group", { name: "Layout der Einträge" });
+  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
+  const layout = page.getByRole("group", { name: "Layout der Einträge" });
   const place = layout.getByLabel("Position der Eigenschaften");
   await expect(place).toHaveValue("top");
   await expect(place.locator("option")).toHaveText(["Über dem Text", "Rechts neben dem Text"]);
   await place.selectOption("side");
   await expect.poll(async () => (await read()).database.recordLayout.properties).toBe("side");
   await expect(layout.getByText("Auf breiten Bildschirmen als Spalte")).toBeVisible();
-  await entry.getByRole("button", { name: "Layout anpassen" }).click();
+  await page.getByRole("dialog", { name: "Layout der Einträge" }).getByRole("button", { name: "Schließen", exact: true }).click();
 
   // The record's page: a column right of the text that stays in view.
   await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);

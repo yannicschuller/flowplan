@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { openRecord } from "./record-open";
 
 // #1030: starting a timer shows "Timer gestartet: <title> · Rückgängig";
 // "Rückgängig" (or Ctrl+Z, not while typing) stops it, deletes its entry and
@@ -70,7 +71,7 @@ test("#1030: undo a started timer", async ({ page }, info) => {
 
   // In the record's timer: "Start" shows the notice as well; once it is gone
   // the timer stays.
-  await table.getByText("Rechnung", { exact: true }).click();
+  await openRecord(table, "Rechnung");
   // The record's dialog is named "Eintrag"; its title is the heading inside.
   const record = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(record).toBeVisible();

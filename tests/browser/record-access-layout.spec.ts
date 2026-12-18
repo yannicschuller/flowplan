@@ -57,7 +57,8 @@ test("record pages get their own permissions and layout options", async ({
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
 
   // Permissions: private with a grant for another member.
-  await entry.getByRole("button", { name: /Rechte des Eintrags/ }).click();
+  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitemcheckbox", { name: /Rechte des Eintrags/ }).click();
   const access = entry.getByRole("group", { name: "Eintragsrechte" });
   await access.getByLabel("Zugriff").selectOption("private");
   await access
@@ -79,8 +80,10 @@ test("record pages get their own permissions and layout options", async ({
   ).toBeVisible();
 
   // Layout: properties beside the content, hidden and collapsed empty ones.
-  await entry.getByRole("button", { name: "Layout anpassen" }).click();
-  const layout = entry.getByRole("group", { name: "Layout der Einträge" });
+  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
+  // The layout settings are a panel next to the menu, outside the dialog.
+  const layout = page.getByRole("group", { name: "Layout der Einträge" });
   await layout.getByLabel("Position der Eigenschaften").selectOption("side");
   const columns = entry.locator(".row-columns");
   if (testInfo.project.name === "mobile") {
@@ -103,7 +106,9 @@ test("record pages get their own permissions and layout options", async ({
     .click();
   await expect(entry.locator(".row-properties")).toContainText("Notiz");
   await layout.getByLabel("Einträge öffnen als").selectOption("side");
-  await expect(entry).toHaveClass(/modal-side/);
+  // A side peek docks beside the table: no dialog, nothing dimmed.
+  const dock = page.locator(".side-panel.record-dock");
+  await expect(dock).toBeVisible();
   await expect
     .poll(async () => (await read()).database.recordLayout)
     .toEqual({
@@ -115,13 +120,14 @@ test("record pages get their own permissions and layout options", async ({
     });
   // "Als Seite öffnen" shows this record as a page of its own (#231);
   // back to the side panel it came from.
-  await entry.getByRole("link", { name: "Als Seite öffnen", exact: true }).click();
+  await dock.getByRole("link", { name: "Als Seite öffnen", exact: true }).click();
   await expect(page.locator(".record-page")).toBeVisible();
-  await expect(entry).toHaveCount(0);
-  await page.locator(".record-page").getByRole("button", { name: "Zurück zur Ansicht „Seitenleiste“", exact: true }).click();
-  await expect(entry).toHaveClass(/modal-side/);
+  await expect(dock).toHaveCount(0);
+  await page.locator(".record-page").getByRole("button", { name: "Ansichtsmodus wechseln", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Seitenvorschau", exact: true }).click();
+  await expect(dock).toBeVisible();
   // A view may open its records differently from the database default.
-  await entry.getByRole("button", { name: "Schließen", exact: true }).click();
+  await dock.getByRole("button", { name: "Seitenfenster schließen", exact: true }).click();
   await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
   const viewSettings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
   await viewSettings.getByLabel("Einträge öffnen als", { exact: true }).selectOption("center");

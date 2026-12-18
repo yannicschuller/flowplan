@@ -167,7 +167,8 @@ test("“In der Mitte” as the default: a click in a database view opens the re
   await expect(dialog).toBeVisible();
   await expect(page.locator(".record-page")).toHaveCount(0);
   // "Daneben öffnen" in its head: the record beside the view.
-  await dialog.getByRole("button", { name: "Daneben öffnen" }).click();
+  await dialog.getByRole("button", { name: "Ansichtsmodus wechseln" }).click();
+  await page.getByRole("menuitemradio", { name: "Seitenvorschau" }).click();
   await expect(page.locator(".modal-side, .side-panel").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".modal-side, .side-panel")).toHaveCount(0);

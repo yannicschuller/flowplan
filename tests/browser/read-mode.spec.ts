@@ -41,7 +41,8 @@ test("records switch to reading and open across the full width", async ({ page }
   const record = page.getByRole("dialog", { name: "Eintrag" });
   const content = record.getByLabel("Dokumentinhalt", { exact: true });
   await expect(content).toHaveAttribute("contenteditable", "true", { timeout: 30_000 }); // The first editor of the session.
-  await record.getByRole("button", { name: "Lesemodus" }).click();
+  await record.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitemcheckbox", { name: /Lesemodus/ }).click();
   await expect(content).toHaveAttribute("contenteditable", "false");
   // Remembered for this record after a reload; ⌘⌥E switches back.
   await page.reload();

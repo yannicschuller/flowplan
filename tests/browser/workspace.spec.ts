@@ -7,6 +7,7 @@ import { openShare } from "./page-top-bar";
 import { formProof } from "./form-proof";
 import { addViewButton, openAdvancedFilter, openView } from "./database-controls";
 import { ensureAccount } from "./sign-in-form";
+import { openRecord } from "./record-open";
 
 // The view's search: the "Suchen" chip turns into the field (and folds back
 // when it is left empty).
@@ -630,7 +631,7 @@ test("bulk editing and per-view columns work on desktop and mobile", async ({
       .toBe(380);
   }
   // The row's title (pages with a similar title are suggested elsewhere).
-  await page.locator(".row-title-text", { hasText: /^Bulk first$/ }).click();
+  await openRecord(page, "Bulk first");
   await expect(
     page.getByRole("dialog", { name: "Eintrag", exact: true }),
   ).toBeVisible();

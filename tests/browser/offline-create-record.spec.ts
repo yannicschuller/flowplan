@@ -2,6 +2,7 @@ import { parsedJson } from "../../modules/shared/json-value";
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { newRecordButton } from "./database-controls";
+import { openRecord } from "./record-open";
 
 // Issue #370 (report in the iPhone app): offline, a new record of a database
 // took its properties, but its content stayed "Loading …" with "This record
@@ -25,7 +26,7 @@ async function setUp(page: Page, title: string) {
   await command({ action: "row.create", pageId: db.id, cells: { title: "Vorhanden" } });
   // The database and a record opened once online: the views' code is in this tab.
   await page.goto(`/#page=${db.id}`);
-  await page.getByText("Vorhanden", { exact: true }).click();
+  await openRecord(page, "Vorhanden");
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(entry.locator(".row-document .ProseMirror")).toBeVisible({ timeout: 30_000 });
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();

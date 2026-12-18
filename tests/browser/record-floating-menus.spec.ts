@@ -41,7 +41,7 @@ test("menus and outline stay at the text in a scrolled record", async ({ page },
       pageId: db.id,
       version: current.database.version,
       fields: [{ id: "title", name: "Name", type: "text" }],
-      views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], recordOpen: mode }],
+      views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], recordOpen: mode, sidePanel: "over" }],
     });
     await page.goto("about:blank");
     await page.goto(`/#page=${db.id}&row=${row.id}`);
