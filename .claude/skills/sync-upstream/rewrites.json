@@ -21685,7 +21685,7 @@
       "to": [
         "tests/browser/sidebar-tools.ts"
       ],
-      "note": "Select unpinned desktop tools in the portal above the footer, and Settings directly in the footer. Wait for the sidebar to become visible and interactive after hydration before choosing the footer or the menu."
+      "note": "Select unpinned desktop tools in the portal above the footer, and Settings directly in the footer. Wait for the sidebar to become visible and interactive after hydration before choosing the footer or the menu. Fork: on wide screens \"Papierkorb\" opens a popover, so the helper follows its \"Alles öffnen\" to the full page the callers expect."
     },
     {
       "from": "tests/browser/template-gallery.spec.ts",
@@ -21693,7 +21693,7 @@
       "to": [
         "tests/browser/template-gallery.spec.ts"
       ],
-      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/template-edit-content.spec.ts",
@@ -21709,7 +21709,7 @@
       "to": [
         "tests/browser/meta-scope.spec.ts"
       ],
-      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Use createdResult in Playwright setup to check that space.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space."
+      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Use createdResult in Playwright setup to check that space.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/compact-header.spec.ts",
@@ -36657,7 +36657,7 @@
       "to": [
         "tests/browser/journal.spec.ts"
       ],
-      "note": "Open the Home button in the visible main area, avoiding the duplicate inside the closed mobile drawer. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Open the Home button in the visible main area, avoiding the duplicate inside the closed mobile drawer. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "modules/settings/ui/admin/monitoring-parts.tsx",
@@ -77350,7 +77350,7 @@
       "to": [
         "tests/browser/feature-assistant.spec.ts"
       ],
-      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/feature-modules.spec.ts",
@@ -77358,7 +77358,7 @@
       "to": [
         "tests/browser/feature-modules.spec.ts"
       ],
-      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Handle the confirmation when shared demo content exists and verify each switch turns off before checking the saved settings. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Handle the confirmation when shared demo content exists and verify each switch turns off before checking the saved settings. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/table-date-column-width.spec.ts",
@@ -77731,7 +77731,7 @@
       "to": [
         "tests/browser/drawio.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Read or set the optional pwned property without an intermediate unknown assertion. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Read or set the optional pwned property without an intermediate unknown assertion. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/ai-writer-block-types.spec.ts",
@@ -78101,7 +78101,7 @@
       "to": [
         "tests/browser/feature-blocks.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/frame-tabs.spec.ts",
@@ -78135,7 +78135,7 @@
       "to": [
         "tests/browser/instance-modules.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/invite-link-groups.spec.ts",
@@ -78233,7 +78233,7 @@
       "to": [
         "tests/browser/page-mode.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create, row.create, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create, row.create, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/page-switch.spec.ts",
@@ -86854,7 +86854,7 @@
       "to": [
         "tests/browser/drawio.spec.ts"
       ],
-      "note": "The fork updates drawio.spec to validate values before consuming them."
+      "note": "The fork updates drawio.spec to validate values before consuming them. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/e2ee.spec.ts",
@@ -86894,7 +86894,7 @@
       "to": [
         "tests/browser/feature-assistant.spec.ts"
       ],
-      "note": "The fork updates feature-assistant.spec to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates feature-assistant.spec to validate values before consuming them and check declared types at their source. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/feature-media.spec.ts",
@@ -86910,7 +86910,7 @@
       "to": [
         "tests/browser/feature-modules.spec.ts"
       ],
-      "note": "The fork updates feature-modules.spec to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates feature-modules.spec to validate values before consuming them and check declared types at their source. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/feedback.spec.ts",
@@ -87326,7 +87326,7 @@
       "to": [
         "tests/browser/meta-scope.spec.ts"
       ],
-      "note": "The fork updates meta-scope.spec to validate values before consuming them."
+      "note": "The fork updates meta-scope.spec to validate values before consuming them. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/model-viewer-cube.spec.ts",
@@ -88190,7 +88190,7 @@
       "to": [
         "tests/browser/template-gallery.spec.ts"
       ],
-      "note": "The fork updates template-gallery.spec to validate values before consuming them."
+      "note": "The fork updates template-gallery.spec to validate values before consuming them. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
       "from": "tests/browser/template-property-values.spec.ts",

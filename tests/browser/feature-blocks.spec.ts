@@ -177,7 +177,7 @@ test("workspace: the owner switches a block off – the member can't create it, 
       // From the start page of the same workspace (the whiteboard fills the window).
       await m.page.goto(`${origin}/#home`);
       await m.page.reload();
-      await m.page.getByRole("button", { name: /Neue Seite/ }).first().click({ timeout: LOAD });
+      await m.page.getByRole("button", { name: /Neue Seite/ }).first().click({ timeout: LOAD, modifiers: ["Shift"] });
       const dialog = m.page.getByRole("dialog", { name: "Neue Seite", exact: true });
       await expect(dialog.getByRole("radio", { name: "Dokument" })).toBeVisible();
       await expect(dialog.getByRole("radio", { name: "Whiteboard" })).toHaveCount(0);

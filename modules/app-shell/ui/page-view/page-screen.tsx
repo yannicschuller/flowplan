@@ -22,6 +22,7 @@ import { JournalView, localDay } from "@/modules/journal/ui/journal-view";
 import { JournalDayNav } from "@/modules/journal/ui/journal-nav";
 import { relativeTime } from "@/modules/ui/ui/format";
 import { CompactPageTitle, OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass } from "@/modules/documents/ui/page-chrome";
+import { EmptyPageStart } from "@/modules/documents/ui/empty-page-start";
 import { COMPACT_HEADER_CLASS } from "@/modules/database-model/compact-header";
 import { WhiteboardTitleCard } from "@/modules/whiteboards/ui/title-card";
 import { htmlHasContent } from "@/modules/document-model/title-hint";
@@ -36,10 +37,11 @@ import { isOpenDatabase } from "../page-data";
 import type { ShellModel } from "../shell-model";
 export function PageScreen({ shell }: { shell: ShellModel }) {
   "use no memo";
-  const { addPageFlow, atRender, core, dialogs, env, journalDay, journalOpeners, navigation, pageOpening, pageView, prefs, preload, treeDrag, treeUi, view } = shell;
-  const { addPage, dropFilesOnDatabase } = addPageFlow;
+  const { addPageFlow, atRender, core, dialogs, env, journalDay, journalOpeners, navigation, newPageFlow, pageOpening, pageView, prefs, preload, treeDrag, treeUi, view } = shell;
+  const { addPage, converting, dropFilesOnDatabase, emptyPageToDatabase } = addPageFlow;
+  const { openTemplates } = newPageFlow;
   const { act, boot, busy, currentId: currentIdRef, data, localOpen, missingPage, mutate, notify, notifyError, offlineQueue, online, pageId, pageHtml, readHtml, refresh, refreshInBackground, revalidating, screen, setData, setPageId, setPageRows, setSince, since } = core;
-  const { aiSummary, comments, epoch, setAiSummary, setComments, setCoverPicker, setIconPicker, setInboxSort, setSourcePage } = dialogs;
+  const { aiSummary, comments, epoch, setAiSummary, setComments, setCoverPicker, setIconPicker, setImportWizard, setInboxSort, setSourcePage } = dialogs;
   const { clock, locale, phone, setStatus, t } = env;
   const { ensureDraftDay, flushOfflineDay, rollJournal, setOfflineDayHtml } = journalDay;
   const { openJournalDate, openJournalToday } = journalOpeners;
@@ -481,6 +483,20 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                         : undefined
                   }
                   onSourceClose={() => setSourcePage(null)}
+                  emptyStart={
+                    // A plain page of its own: no day of a journal, no draft, no
+                    // sub-pages the new database would leave behind.
+                    canCreate && !data.draft && !data.journalDay && !data.templateDraft && !data.page.locked && !recordFull &&
+                    !boot.spaces.find((sp) => sp.id === data.page.space_id)?.encrypt_titles &&
+                    !activePages.some((p) => p.parent_id === data.page.id) ? (
+                      <EmptyPageStart
+                        busy={converting}
+                        onDatabase={(type, name) => runWorkspaceAction(emptyPageToDatabase(data.page, type, name))}
+                        onTemplates={openTemplates}
+                        onImport={() => setImportWizard(true)}
+                      />
+                    ) : undefined
+                  }
                   readOnlyHint={
                     reading
                       ? t("Im Lesemodus nicht änderbar", "Cannot be changed in reading mode")

@@ -92,6 +92,7 @@ test("the new page dialog offers the journal type", async ({ page }) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/");
-  await page.getByRole("main").getByRole("button", { name: "Neue Seite",exact:true }).first().click();
+  // Shift opens the window; a plain click creates an untitled page.
+  await page.locator(".sidebar-toolbar .sidebar-new-page").click({ modifiers: ["Shift"] });
   await expect(page.getByRole("dialog", { name: "Neue Seite" }).getByRole("radio", { name: "Journal" })).toBeVisible();
 });

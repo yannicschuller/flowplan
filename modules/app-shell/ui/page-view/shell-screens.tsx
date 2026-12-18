@@ -16,7 +16,7 @@ import type { ShellModel } from "../shell-model";
 export function ShellScreens({ shell }: { shell: ShellModel }) {
   "use no memo";
   const { addPageFlow, addressNav, core, dialogs, env, frames, navigation, pageOpening, places, prefs, shortcutActions, sidebarModel, sidebarPlaces, sidebarTabState, spaceTree, view } = shell;
-  const { addPage, createLibraryPage, setFileUploadDialog } = addPageFlow;
+  const { addPage, createLibraryPage, newBlankPage, setFileUploadDialog } = addPageFlow;
   const { switchWorkspace } = addressNav;
   const { act, boot, markTasksSeen, mutate, notify, notifyError, pageId, refresh, refreshInBackground, routeSettled, screen, setBoot } = core;
   const { aiCards, customizeHome, setAiCards, setCapture, setShare, setSpaceManager, setStudyDeck, studyDeck } = dialogs;
@@ -43,7 +43,7 @@ export function ShellScreens({ shell }: { shell: ShellModel }) {
           canCreate={canCreate}
           customize={customizeHome}
           openPage={(id, target) => runWorkspaceAction(openPage(id, target))}
-          addPage={(kind) => addPage(kind)}
+          addPage={(kind) => (!kind || kind === "document" ? runWorkspaceAction(newBlankPage()) : addPage(kind))}
           openCapture={() => openQuickCapture(setCapture)}
           go={go}
           mutate={mutate}

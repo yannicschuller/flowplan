@@ -88,8 +88,8 @@ A page of figures and charts that several people look at together is a [dashboar
 
 ::: steps
 
-1. Click **+** next to a space in the sidebar or choose **New page** on the home screen.
-2. Enter a name at the top and choose the kind below it: **Document**, **Database**, **Whiteboard**, **Journal**, **Dashboard**, **Notebook**, **Workflow** or **From a template** (the arrow keys work too). A line below describes the chosen kind, a database or notebook shows its options right there, and **Space** sets where the page is created.
+1. Choose **New page** in the sidebar or on the home screen: an untitled document opens with its title selected {since=0.15.1}. **+** next to a space, <kbd>Shift</kbd>-click or the phone's round **+** opens the **New page** window instead.
+2. There enter a name at the top and choose the kind below it: **Document**, **Database**, **Whiteboard**, **Journal**, **Dashboard**, **Notebook**, **Workflow** or **From a template** (the arrow keys work too). A line below describes the chosen kind, a database or notebook shows its options right there, and **Space** sets where the page is created.
 3. **Create page** (on phones the buttons stay above the on-screen keyboard) and start writing. Everything is saved automatically, even without a connection.
 
 :::

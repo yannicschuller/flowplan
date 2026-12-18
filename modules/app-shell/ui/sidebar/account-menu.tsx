@@ -1,4 +1,7 @@
-import type { Dispatch, SetStateAction, ReactNode } from "react";
+import { useRef, type Dispatch, type SetStateAction, type ReactNode } from "react";
+import { TrashPopover } from "@/modules/documents/ui/trash-popover";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { Bootstrap } from "@/modules/shared/types";
 import { type SidebarTool, SidebarToolRow, SidebarToolsPopover } from "../sidebar-tools";
 import type { useT } from "@/modules/i18n/ui/i18n";
@@ -34,6 +37,9 @@ export function AccountMenu({
   go,
   accountItems,
   signOut,
+  trashOpen,
+  setTrashOpen,
+  act,
 }: {
   safePadding: ReturnType<typeof safeCollisionPadding>;
   boot: Bootstrap;
@@ -52,11 +58,15 @@ export function AccountMenu({
   go: (s: Screen, keepNav?: boolean) => void;
   accountItems: { id: string; label: string; icon: Icon; href?: string; external?: boolean; onSelect?: () => void }[];
   signOut: () => Promise<void>;
+  trashOpen: boolean;
+  setTrashOpen: (open: boolean) => void;
+  act: (body: Record<string, JsonValue | undefined>) => Promise<CommandAnswer | null>;
 }) {
+  const footer = useRef<HTMLDivElement>(null);
   return (
     <>
     <Dropdown.Root>
-      <div className="sidebar-account flex items-center flex-none min-h-fixed-44 mx-(--sidebar-list-inset)">
+      <div ref={footer} className="sidebar-account flex items-center flex-none min-h-fixed-44 mx-(--sidebar-list-inset)">
         <Dropdown.Trigger className="workspace-switch" title={`${boot.workspace.name} · ${boot.user.name}`}>
           <WorkspaceIcon
             name={boot.workspace.name}
@@ -169,6 +179,7 @@ export function AccountMenu({
         </Dropdown.Content>
       </Dropdown.Portal>
     </Dropdown.Root>
+    {!phone && <TrashPopover open={trashOpen} onOpenChange={setTrashOpen} anchor={footer} boot={boot} act={act} onOpenAll={() => go("trash")} />}
     </>
   );
 }

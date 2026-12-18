@@ -24,5 +24,7 @@ export async function openSidebarTool(page: Page, name: string, { tap = false } 
     const pinned = page.locator("aside.sidebar .sidebar-tools").getByRole("button", { name, exact: true });
     if (await pinned.isVisible()) await press(pinned);
     else await press((await showSidebarTools(page)).getByRole("button", { name, exact: true }));
+    // On wide screens the trash is a popover; its full page is one link away.
+    if (name === "Papierkorb") await press(page.getByRole("dialog", { name: "Papierkorb" }).getByRole("button", { name: "Alles öffnen", exact: true }));
   }
 }

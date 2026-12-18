@@ -13,7 +13,7 @@ export function SidebarToolbar({
 }: {
   t: ReturnType<typeof useT>;
   canCreate: boolean;
-  newPageFromNavigation: () => void;
+  newPageFromNavigation: (choose?: boolean) => void;
   setMobile: ReturnType<typeof useWorkspaceLayout>["setMobile"];
   chooseCollapsed: ReturnType<typeof useWorkspaceLayout>["chooseCollapsed"];
 }) {
@@ -24,8 +24,8 @@ export function SidebarToolbar({
           type="button"
           className="icon-button sidebar-new-page"
           aria-label={t("Neue Seite", "New page")}
-          title={t("Neue Seite", "New page")}
-          onClick={newPageFromNavigation}
+          title={t("Neue Seite (Umschalt: mit Auswahl)", "New page (Shift: choose kind)")}
+          onClick={(e) => newPageFromNavigation(e.shiftKey)}
         >
           <NotePencil size={19} aria-hidden="true" />
         </button>

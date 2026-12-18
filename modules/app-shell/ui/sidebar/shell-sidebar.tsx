@@ -17,7 +17,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { newPageFromNavigation } = addPageFlow;
   const { reorderWorkspaces, switchWorkspace } = addressNav;
   const { canAsk } = commands;
-  const { boot } = core;
+  const { act, boot } = core;
   const { setNewWorkspace } = dialogs;
   const { hydrated, phone, t, touchPhone } = env;
   const { chooseCollapsed, keyHints, mac, mobile, overlayWidth, setMobile, setOverlayWidth, setSidebarWidth, sidebarWidth } = frames;
@@ -25,7 +25,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { openSearch } = paletteHandle;
   const { hiddenTools, profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
-  const { accountItems, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
+  const { accountItems, setTrashOpen, trashOpen, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
   const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, visibleTabs } = sidebarTabState;
   const { endTreeHandleWithSidebar } = treeHandle;
   const { treeRoot } = treeUi;
@@ -167,6 +167,9 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           go={go}
           accountItems={accountItems}
           signOut={signOut}
+          trashOpen={trashOpen}
+          setTrashOpen={setTrashOpen}
+          act={act}
         />
         {/* Over the page (open drawer) the sidebar has a width of its own –
             on tablets; on phones it is as wide as the screen and has no
