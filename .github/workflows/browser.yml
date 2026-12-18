@@ -13,7 +13,13 @@
 # On a pull request that touches the interface, the job "screenshots" also
 # renders the UI gallery's scenes of the changed files from the same build
 # (scripts/gallery/pr-scenes.ts); pr-screenshots.yml posts them on the pull
-# request.
+# request and sets its commit status "screenshots-posted".
+#
+# A pull request runs on its merge ref (refs/pull/N/merge: the branch with
+# the base branch's head of when the event fired), also when the branch is
+# behind: a spec broken by the combination shows on the pull request itself,
+# not only after main was brought in. The ruleset still wants the branch up
+# to date before it merges, and bringing main in runs everything again.
 name: Browser specs
 
 on:
@@ -34,9 +40,10 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request (or branch) cancels its run still going;
-# runs on main are never cancelled – each commit of main keeps its own
-# group, so every one gets its result.
+# A newer push to a pull request (or branch) cancels its run still going
+# (the check "browser" then ends as cancelled, not failed); runs on main are
+# never cancelled – each commit of main keeps its own group, so every one
+# gets its result.
 concurrency:
   group: browser-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -50,21 +57,32 @@ env:
 jobs:
   # Pull requests that change only unit tests (tests/*.test.ts), Markdown
   # or .claude/ can't change what a browser sees: the jobs below are skipped
-  # and the required check passes. So are pull requests behind main: the
-  # ruleset wants a branch up to date before it merges, so their result would
-  # be thrown away when main is brought in, and the runners they take keep
-  # the next pull request to merge waiting. Bringing main in (or a push to a
-  # branch up to date) runs everything, as does every other event.
+  # and the required check passes. Every other pull request (behind main or
+  # not) and every other event runs everything.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
+      # The pending status "screenshots-posted" (pr-screenshots.yml). The
+      # job checks nothing out and runs no code of the branch.
+      statuses: write
     outputs:
       run: ${{ steps.files.outputs.run }}
       why: ${{ steps.files.outputs.why }}
     steps:
+      # Pending until pr-screenshots.yml has posted this commit's
+      # screenshots (or found nothing to show). A fork's read-only token
+      # can't set it; pr-screenshots.yml still sets the result.
+      - name: Status screenshots-posted pending
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=pending -f context=screenshots-posted -f description="Waiting for the screenshots of this commit." -f target_url="$RUN_URL" > /dev/null
       - id: files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,22 +90,10 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           CHANGED: ${{ github.event.pull_request.changed_files }}
-          BASE: ${{ github.event.pull_request.base.ref }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           run=true
           why=""
-          # Commits of the base branch missing in the pull request (the head
-          # of the base branch now, not when the event fired). Unknown → run.
-          if [ "$EVENT" = pull_request ]; then
-            behind=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq .behind_by 2>/dev/null || true)
-            case "$behind" in ''|*[!0-9]*) behind=0 ;; esac
-            if [ "${behind:-0}" -gt 0 ]; then
-              run=false
-              why="The branch is $behind commit(s) behind $BASE: bring $BASE in to run them."
-            fi
-          fi
-          if [ "$run" = true ] && [ "$EVENT" = pull_request ] && [ "$CHANGED" -gt 0 ] && [ "$CHANGED" -le 300 ]; then
+          if [ "$EVENT" = pull_request ] && [ "$CHANGED" -gt 0 ] && [ "$CHANGED" -le 300 ]; then
             pages=$(( (CHANGED + 99) / 100 ))
             files=$(for p in $(seq 1 "$pages"); do gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$p" --jq '.[].filename'; done)
             echo "$files"
@@ -286,20 +292,33 @@ jobs:
     needs: [changes, build, shard, e2ee]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    # Only to cancel its own run (below); the job checks nothing out and
+    # runs no code of the branch.
+    permissions:
+      actions: write
     steps:
       - name: All shards passed
         env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
           CHANGES: ${{ needs.changes.result }}
           RUN: ${{ needs.changes.outputs.run }}
           WHY: ${{ needs.changes.outputs.why }}
-          BUILD: ${{ needs.build.result }}
-          SHARD: ${{ needs.shard.result }}
-          E2EE: ${{ needs.e2ee.result }}
         run: |
-          echo "changes: $CHANGES (run: $RUN), build: $BUILD, shards: $SHARD, e2ee: $E2EE"
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
           if [ "$CHANGES" = success ] && [ "$RUN" = false ]; then echo "$WHY No browser specs."; exit 0; fi
-          test "$BUILD" = success && test "$SHARD" = success && test "$E2EE" = success
+          # A failed part fails the check; all passed passes it. A part
+          # cancelled (a newer push replaced this run, or someone cancelled
+          # it) – or skipped after one – ends the check as cancelled, not
+          # failed: no red mark and no failure notification for a run that
+          # was replaced, and never a pass. If the run can't be cancelled
+          # (a fork's read-only token), the check fails as before.
+          if jq -e 'any(.[]; .result == "failure")' <<<"$NEEDS" > /dev/null; then exit 1; fi
+          if jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" > /dev/null; then exit 0; fi
+          echo "::notice::Parts were cancelled: this check ends as cancelled."
+          if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/force-cancel" > /dev/null; then sleep 300; fi
+          exit 1
 
   # The nightly flake report: per test how often it passed at once, on the
   # retry or failed, over both repeats of every shard; flaky ones go into
@@ -364,7 +383,16 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
-          node --import tsx scripts/gallery/pr-scenes.ts < "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/scenes.json"
+          # A changed scenes.ts: both versions, for the scenes whose own
+          # definition changed (pr-scenes.ts compares them).
+          sources=""
+          if grep -qx 'scripts/gallery/scenes.ts' "$RUNNER_TEMP/changed.txt"; then
+            base=$(git merge-base "$BASE" "$HEAD")
+            git show "$base:scripts/gallery/scenes.ts" > "$RUNNER_TEMP/scenes-before.ts" 2>/dev/null || : > "$RUNNER_TEMP/scenes-before.ts"
+            git show "$HEAD:scripts/gallery/scenes.ts" > "$RUNNER_TEMP/scenes-after.ts"
+            sources="--scenes-before $RUNNER_TEMP/scenes-before.ts --scenes-after $RUNNER_TEMP/scenes-after.ts"
+          fi
+          node --import tsx scripts/gallery/pr-scenes.ts $sources < "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/scenes.json"
           cat "$RUNNER_TEMP/scenes.json"
           echo "ids=$(node -p 'require(process.argv[1]).scenes.join(",")' "$RUNNER_TEMP/scenes.json")" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/chromium
