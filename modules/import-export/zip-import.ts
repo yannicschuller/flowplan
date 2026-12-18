@@ -405,7 +405,11 @@ export function recordRows(tables: RecordTable[], pages: RecordPage[]) {
 // The properties Notion writes below a record's heading: "Name: value"
 // lines up to the first empty line, a value of several lines continued.
 function recordProperties(markdown: string) {
-  const lines = markdown.split("\n");
+  return propertyBlock(markdown).found;
+}
+// The same lines with the text below them (heading and lines left out).
+function propertyBlock(markdown: string) {
+  const lines = markdown.replace(/^﻿/, "").split("\n");
   let i = /^#\s/.test(lines[0] || "") ? 1 : 0;
   while (i < lines.length && !lines[i].trim()) i++;
   const found: [string, string][] = [];
@@ -415,7 +419,24 @@ function recordProperties(markdown: string) {
     else if (found.length) found[found.length - 1][1] += `\n${lines[i]}`;
     else break;
   }
-  return found;
+  return { found, rest: found.length ? lines.slice(i).join("\n") : "" };
+}
+// A Notion record page no row took (its database's CSV is not in the
+// export, or no row fits): the property lines below its heading become
+// the page's properties instead of a paragraph of text. Two lines at
+// least: Notion writes each block of a page as its own paragraph, so a
+// page's first paragraph is one line. Dates as Notion writes them
+// ("June 5, 2026 11:24 AM") become dates; anything else stays text.
+function orphanRecordProperties(markdown: string) {
+  const block = propertyBlock(markdown);
+  if (block.found.length < 2) return null;
+  const data: Record<string, string> = {};
+  for (const [name, value] of block.found) {
+    const raw = value.trim();
+    const date = /^([A-Z][a-z]+ \d{1,2}, \d{4}|\d{4}-\d{2}-\d{2})\b/.test(raw) ? notionDate(raw) : null;
+    if (raw && !(name in data)) data[name] = date ?? raw;
+  }
+  return { data, found: block.found, rest: block.rest };
 }
 
 // Day files of journals in a Flowplan export: <journal folder>/YYYY/MM/
@@ -913,6 +934,22 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       if (node.kind === "document") {
         // Obsidian aliases in the frontmatter become the page's aliases; a
         // frontmatter with nothing else (as Flowplan exports it) is dropped.
+        const orphan = !layout && /\.md$/i.test(node.path) && NOTION_ID.test(posix.basename(node.key)) ? orphanRecordProperties(text(node.path)) : null;
+        if (orphan) {
+          const consumed = await batches.step(async () => {
+            const { meta, consumed } = await frontmatterMeta(orphan.data, workspaceId, people, { createDefinitions: manageProperties, spaceId });
+            await applyPortableMeta(user, { id: pid, workspace_id: workspaceId, space_id: spaceId }, meta, { createDefinitions: manageProperties });
+            return consumed;
+          });
+          // Lines that became no property (no right to define one) stay text.
+          const taken = new Set(consumed);
+          const kept = orphan.found.filter(([name, value]) => !taken.has(name) && value.trim()).map(([name, value]) => `${name}: ${value}`);
+          const body = [kept.join("\n"), orphan.rest].filter((part) => part.trim()).join("\n\n");
+          const converted = documentAnchors(await markdownToHtmlAsync(body, resolver(node.path, pid, pid), { wholePath: exportPaths(node.path, (path) => entries.has(path), (path) => pageIds.has(nodeKey(path))) }), node.title, false);
+          anchors.set(pid, converted.anchors);
+          documents.push({ pid, html: converted.html });
+          continue;
+        }
         const { data, body: rest } = splitFrontmatter(text(node.path));
         const aliases = frontmatterAliases(data);
         const consumed = await batches.step(async () => {
