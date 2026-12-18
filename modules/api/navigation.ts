@@ -25,7 +25,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { VersionedCache } from "@/modules/platform/cache-versions";
 import { contentLocale } from "@/modules/platform/content-locale";
 import { localeTag } from "@/modules/i18n/i18n";
-import { isGuest, memberRole, requireMember } from "@/modules/workspaces/permissions";
+import { isGuest, memberRole, requireMember, withSteadyRights } from "@/modules/workspaces/permissions";
 import { sidebarPages } from "@/modules/workspaces/bootstrap-pages";
 import { visibleSpaces } from "@/modules/workspaces/space-order";
 import { recordParents, type RecordParent } from "@/modules/databases/record-pages";
@@ -163,7 +163,12 @@ function buildTree(stored: readonly Page[], pages: readonly Page[], records: rea
 
 // The person's tree in a workspace and what is read per request with it.
 type Person = { tree: Tree; at: ReadonlyMap<string, number>; records: Map<string, RecordParent>; pages: readonly Page[]; workspaceId: string; user: Identity; guest: boolean };
+// Rights read in one steady pass, as the bootstrap's: a grant ended by
+// another process meanwhile reads again or answers 503, never a stale tree.
 async function person(user: Identity, workspaceId: string): Promise<Person> {
+  return await withSteadyRights(async () => await personOnce(user, workspaceId));
+}
+async function personOnce(user: Identity, workspaceId: string): Promise<Person> {
   const guest = await isGuest(user, workspaceId);
   const { pages, stored, tag } = await sidebarPages(user, workspaceId, guest);
   const readableRecords = await recordParents(user, pages);

@@ -215,3 +215,30 @@ test("API: rights that change in every pass answer a retryable error, never a st
   assert.equal(beforeStatement, null, "three changes were made");
   assert.equal(answered, false);
 });
+
+// GET /api/navigation reads the tree with recordParents itself, outside
+// the bootstrap: a space made private by another process while the record
+// grants are read answers the tree without that space's database.
+test("navigation: rights that end while the record grants are read never answer the old tree", async () => {
+  const { navigationTreeOf } = await import("../modules/api/navigation");
+  const project = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: `Projekt ${id()}` })).id;
+  const db = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: project, title: "Kunden", kind: "database" })).id;
+  const row = id();
+  await run("INSERT INTO rows(id,page_id,cells,created_by) VALUES(?,?,?,?)", row, db, JSON.stringify({ title: "Kunde" }), owner.id);
+  await run("INSERT INTO pages(id,workspace_id,space_id,parent_id,parent_row_id,title,kind,position) VALUES(?,?,?,?,?,?,?,?)", id(), wid, project, db, row, "Notiz", "document", 0);
+  const has = (tree: { stored: readonly { id: string }[]; listed: Uint8Array }) => {
+    const i = tree.stored.findIndex((p) => p.id === db);
+    return i >= 0 && (tree.listed[i >> 3] & (1 << (i & 7))) !== 0;
+  };
+  assert.ok(has(await withReadMemo(() => navigationTreeOf(reader, wid))));
+  beforeStatement = async (sql) => {
+    if (!sql.includes("row_grants")) return;
+    beforeStatement = null;
+    const generation = writes.flowplanWrites;
+    await run("UPDATE spaces SET visibility='private',owner_id=? WHERE id=?", owner.id, project);
+    writes.flowplanWrites = generation;
+  };
+  const tree = await withReadMemo(() => navigationTreeOf(reader, wid));
+  assert.equal(beforeStatement, null, "the change was made while the record grants were read");
+  assert.ok(!has(tree));
+});

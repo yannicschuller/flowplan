@@ -39,6 +39,7 @@ The documentation of docs.flowplan.org lives in this repository: pages in `docs/
 
 Gotcha lines from code review (format in [Code review](#code-review)), newest first. Delete a line when its case is fixed in code.
 
+- 2026-12-18 read memo across processes (pre-existing, INFERRED): another process ends someone's access to a page and changes its content while a request of theirs that reads page data already remembered their rights → for up to 1 s that request can return the new content under the old rights; the bootstrap and `/api/navigation` check the version "roles" and read again, other routes do not; ending a call share does not move that version (`modules/platform/read-memo.ts`, `MAX_AGE`; `modules/workspaces/permissions.ts`, `withSteadyRights`).
 - 2026-12-18 SLA workflow hooks slot: a new entry point changes or comments on a record of a database with SLA tracking without loading `modules/workflows/automations.ts` → announcing a threshold fails loudly with `SlaWorkflowHooksNotRegisteredError` and the request answers HTTP 500 (the minute worker logs "SLA check failed") (`modules/sla/sla-server.ts`, `registerSlaWorkflowHooks`).
 
 - 2026-12-17 sidebar layout stall (INFERRED): the same queued edit exhausts its 409 retries twice while another dialog is open → the sidebar conflict notice appears again, this time in the active dialog, while the edit stays queued (`modules/app-shell/ui/sidebar/sidebar-layout-client.ts`, `drain`).
