@@ -16,7 +16,7 @@ The **Inbox** collects:
 - comments and records from guests via share links,
 - pages and workspaces shared with you,
 - requests to give someone access to a page you may share, and how your own were decided, {since=0.12.5}
-- changes on pages you follow (you follow your own pages when creating them; the bell at the top right toggles following, on a phone **Follow** in the `⋯` menu),
+- changes on pages you follow (you follow your own pages when creating them; **Notify me** in the page's `⋯` menu toggles following, on a phone **Follow**),
 - messages from automations.
 
 ### How the inbox is laid out {since=0.11.6}

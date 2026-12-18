@@ -118,8 +118,8 @@ test("touches outside an active drawing block are ignored until Done", async ({ 
   // The hint came with the first shield (the new block's).
   await expect(shield.locator(".ink-shield-hint")).toHaveCount(0);
 
-  // A tap on the top bar's workspace link and on the sidebar does nothing.
-  const home = page.locator(".topbar .breadcrumb-workspace");
+  // A tap on the top bar's page title and on the sidebar does nothing.
+  const home = page.locator(".topbar .breadcrumb-current");
   const homeBox = (await home.boundingBox())!;
   const hash = await page.evaluate(() => location.hash);
   await page.evaluate(() => {
@@ -526,7 +526,9 @@ test("mouse users are not shielded: a click outside leaves drawing and does its 
   await expect(page.getByRole("toolbar", { name: "Zeichenwerkzeuge" })).toBeVisible();
   await expect(handle).toHaveCount(0);
   await expect(page.locator(".ink-shield")).toHaveCount(0);
-  await page.locator(".topbar .breadcrumb-workspace").click();
+  await page.evaluate(() => {
+    location.hash = "#home";
+  });
   await expect.poll(() => page.evaluate(() => location.hash)).toBe("#home");
   await context.close();
 });

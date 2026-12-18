@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { searchPageMenu } from "./page-top-bar";
 
 // "Kompakter Kopf" (#1078, modules/database-model/compact-header.ts): switched on in the page
 // menu, a database page shows its title small in the row of the view tabs,
@@ -32,21 +33,15 @@ test("the compact header puts the title beside the view tabs and saves room (#10
   await expect(page.locator(".large-page-icon")).toBeVisible();
   const before = await firstRecordTop(page);
 
-  // The switch in the page menu → Darstellung.
+  // The switch in the page menu → "Darstellung & Layout".
   const welcome = page.getByRole("dialog", { name: /Willkommen bei K-Note/ });
   if (await welcome.isVisible().catch(() => false)) await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
-  // In the submenu "Darstellung"; on phones a section of the sheet
-  // (modules/documents/ui/page-menu.tsx Sub), no item to open.
-  if (!phone) await page.getByRole("menuitem", { name: "Darstellung", exact: true }).click();
-  const compact = page.getByRole("menuitem", { name: /Kompakter Kopf/ });
-  if (!phone) {
-    // Over to the submenu the way a hand moves: a jump leaves the
-    // submenu's pointer grace area and closes it.
-    const box = (await compact.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
-  }
-  await compact.click();
+  // The search lists it flat; on phones it is in a section of the sheet
+  // (modules/documents/ui/page-menu.tsx Sub).
+  await searchPageMenu(page, "Kompakter Kopf");
+  await page.getByRole("menuitemcheckbox", { name: /Kompakter Kopf/ }).click();
+  await page.keyboard.press("Escape");
 
   await expect(page.locator("article.compact-header")).toBeVisible();
   await expect(page.locator(".page-cover")).toHaveCount(0);

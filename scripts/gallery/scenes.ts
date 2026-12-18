@@ -3654,7 +3654,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Share page",
     path: docPath,
-    covers: ["modules/publishing/ui/share-dialog.tsx"],
+    covers: ["modules/publishing/ui/share-dialog.tsx", "modules/ui/ui/anchored-panel.tsx"],
     steps: async (page, ctx) => {
       await openShare(page, ctx);
       await waitDialog(page, "Share page");

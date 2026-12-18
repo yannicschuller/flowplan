@@ -772,7 +772,7 @@
       "to": [
         "tests/browser/layers-labels.spec.ts"
       ],
-      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
+      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/subspaces.spec.ts",
@@ -21717,7 +21717,7 @@
       "to": [
         "tests/browser/compact-header.spec.ts"
       ],
-      "note": "Wait for the desktop Appearance submenu before clicking it. On phones the compact header switch already appears in the sheet. Expect the K-Note display name or fork link in the user interface. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Wait for the desktop Appearance submenu before clicking it. On phones the compact header switch already appears in the sheet. Expect the K-Note display name or fork link in the user interface. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Kompakter Kopf is a switch (menuitemcheckbox) under Darstellung & Layout of the page menu, found with searchPageMenu."
     },
     {
       "from": "tests/calendar.test.ts",
@@ -21936,7 +21936,7 @@
       "to": [
         "tests/browser/mobile-app.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Share one call log type between the mobile bridge and its page reader. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Share one call log type between the mobile bridge and its page reader. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/public-study.spec.ts",
@@ -21952,7 +21952,7 @@
       "to": [
         "tests/browser/print-options.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/web-clip.spec.ts",
@@ -21968,7 +21968,7 @@
       "to": [
         "tests/browser/page-share.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. The share panel's add button is Einladen."
     },
     {
       "from": "tests/browser/block-indent.spec.ts",
@@ -22042,7 +22042,7 @@
       "to": [
         "tests/browser/qr-labels.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/protected-pages.spec.ts",
@@ -22050,7 +22050,7 @@
       "to": [
         "tests/browser/protected-pages.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/tab-title-1083.test.ts",
@@ -22322,12 +22322,13 @@
     {
       "from": "modules/publishing/ui/share-dialog.tsx",
       "names": [
-        "ShareDialog"
+        "ShareDialog",
+        "SharePanel"
       ],
       "to": [
         "modules/publishing/ui/share-dialog.tsx"
       ],
-      "note": "The dialog records its opener and restores focus after closing when focus has fallen to the document body. Preserve that focus behavior when porting modal changes. Serialize publication changes and surface failures without losing edit and publishing checks. Scope panel state by account, workspace and page for each opening. Keep modal focus restoration and drafts across tabs, and type publication commands."
+      "note": "The dialog records its opener and restores focus after closing when focus has fallen to the document body. Preserve that focus behavior when porting modal changes. Serialize publication changes and surface failures without losing edit and publishing checks. Scope panel state by account, workspace and page for each opening. Keep modal focus restoration and drafts across tabs, and type publication commands. The page share dialog is an anchored panel under the Share button (a Modal sheet on phones) with the tabs Teilen and Veröffentlichen; the links unfold under Erweitert, the footer has Link kopieren and no Fertig."
     },
     {
       "from": "modules/home/ui/dashboard-view.tsx",
@@ -31832,8 +31833,7 @@
         ".sh-summary"
       ],
       "to": [
-        "modules/publishing/ui/record-share-dialog.tsx",
-        "modules/publishing/ui/share-dialog.tsx"
+        "modules/publishing/ui/record-share-dialog.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -31844,8 +31844,7 @@
         ".sh-summary-item"
       ],
       "to": [
-        "modules/publishing/ui/record-share-dialog.tsx",
-        "modules/publishing/ui/share-dialog.tsx"
+        "modules/publishing/ui/record-share-dialog.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -37183,7 +37182,7 @@
       "to": [
         "tests/browser/design-batch.spec.ts"
       ],
-      "note": "Use the platform modifier for the footnote shortcut so Command opens the editor on macOS. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Use the platform modifier for the footnote shortcut so Command opens the editor on macOS. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. The page menu is a flat list with a search field; Darstellung & Layout and Mehr are submenus, the search lists their entries flat."
     },
     {
       "from": "tests/browser/document-list.spec.ts",
@@ -37223,7 +37222,7 @@
       "to": [
         "tests/browser/footnotes-rtl-markdown.spec.ts"
       ],
-      "note": "Use the platform modifier for inserting a footnote and undoing Markdown source edits on macOS and other desktops. Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use the platform modifier for inserting a footnote and undoing Markdown source edits on macOS and other desktops. Use createdResult in Playwright setup to check that page.create returns a string ID. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/indent.spec.ts",
@@ -43481,7 +43480,7 @@
       "to": [
         "tests/browser/block-handles.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Reading mode is a switch in the page menu: toggleReadingMode (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/block-menu-search.spec.ts",
@@ -43585,7 +43584,7 @@
       "to": [
         "tests/browser/comment-attachments.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments)."
     },
     {
       "from": "tests/browser/comment-hub.spec.ts",
@@ -43827,7 +43826,7 @@
       "to": [
         "tests/browser/markdown-export.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/marketplace-import-workspaces.spec.ts",
@@ -43907,7 +43906,7 @@
       "to": [
         "tests/browser/page-activity.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Following is under Benachrichtigen in the page menu (the bell is gone from the top bar)."
     },
     {
       "from": "tests/browser/page-graph.spec.ts",
@@ -44067,7 +44066,7 @@
       "to": [
         "tests/browser/share-publish-reason.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The share panel's tab Web is now Veröffentlichen. Reading mode is a switch in the page menu: toggleReadingMode."
     },
     {
       "from": "tests/browser/sidebar-tap-steady.spec.ts",
@@ -51649,12 +51648,13 @@
     {
       "from": "modules/documents/ui/document-outline.tsx",
       "names": [
-        "useOutlineNarrow"
+        "useOutlineNarrow",
+        "useOutlineOpen"
       ],
       "to": [
         "modules/documents/ui/document-outline.tsx"
       ],
-      "note": "Measure the column before paint and use the immediate window fallback only without an observable column."
+      "note": "Measure the column before paint and use the immediate window fallback only without an observable column. useOutlineOpen also returns setOutlineOpen and listens to flowplan:outline-open, so the page menu switch and the outline share one state."
     },
     {
       "from": "modules/api/openapi.ts",
@@ -71594,12 +71594,13 @@
     {
       "from": "modules/documents/ui/page-chrome.tsx",
       "names": [
-        "PageHeader"
+        "PageHeader",
+        "pageContentClass"
       ],
       "to": [
         "modules/documents/ui/page-chrome.tsx"
       ],
-      "note": "Unregister title suggestions when the page changes."
+      "note": "Unregister title suggestions when the page changes. PageHeader shows the row Icon hinzufügen / Cover hinzufügen / Kommentar hinzufügen (onAddComment); pageContentClass takes smallText."
     },
     {
       "from": "modules/documents/ui/page-embed-view.tsx",
@@ -77239,7 +77240,7 @@
       "to": [
         "tests/browser/hints-errors-focus.spec.ts"
       ],
-      "note": "Tailwind: progressFills walks into @layer/@media blocks (CSSGroupingRule), because the fork's build wraps the legacy CSS in @layer legacy (scripts/postcss/legacy-layer.mjs); a top-level-only walk finds no rule. Port an upstream edit of the probe keeping that walk. Tailwind (U4+ ai): the AI actions’ results sample and the writer’s question box take the converted classes (ACTION_RESULTS of modules/ai/ui/ai-action-parts.ts, WRITER_ASK of ai-writer-parts.ts) instead of .ai-action-results and .ai-writer-ask, whose rules are gone; the box is found by its id. Tailwind (U4+, meetings): the probe's capture hint takes the converted classes (CAPTURE_HINT of modules/meetings/ui/meeting-parts.ts) as an argument of the evaluate, instead of .meeting-capture-hint, whose rule is gone. Port an upstream edit of the probe keeping that. Use the actual cover picker error and shared live status classes. Check the 14px desktop scale and explicit danger, warning and secondary colours in both themes. Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Settle the optional body click separately from the required error-focus checks. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Tailwind: progressFills walks into @layer/@media blocks (CSSGroupingRule), because the fork's build wraps the legacy CSS in @layer legacy (scripts/postcss/legacy-layer.mjs); a top-level-only walk finds no rule. Port an upstream edit of the probe keeping that walk. Tailwind (U4+ ai): the AI actions’ results sample and the writer’s question box take the converted classes (ACTION_RESULTS of modules/ai/ui/ai-action-parts.ts, WRITER_ASK of ai-writer-parts.ts) instead of .ai-action-results and .ai-writer-ask, whose rules are gone; the box is found by its id. Tailwind (U4+, meetings): the probe's capture hint takes the converted classes (CAPTURE_HINT of modules/meetings/ui/meeting-parts.ts) as an argument of the evaluate, instead of .meeting-capture-hint, whose rule is gone. Port an upstream edit of the probe keeping that. Use the actual cover picker error and shared live status classes. Check the 14px desktop scale and explicit danger, warning and secondary colours in both themes. Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Settle the optional body click separately from the required error-focus checks. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/instance-move.spec.ts",
@@ -77518,7 +77519,7 @@
       "to": [
         "tests/browser/full-width-pages.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Keep the page creation result type on the helper return signature. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize a typed width log before sampling and require it when reading the frames. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. Keep the page creation result type on the helper return signature. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize a typed width log before sampling and require it when reading the frames. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Volle Breite is a switch (menuitemcheckbox) under Darstellung & Layout of the page menu, found with searchPageMenu."
     },
     {
       "from": "tests/browser/text-menu-calc-copy.spec.ts",
@@ -78069,7 +78070,7 @@
       "to": [
         "tests/browser/domain-wizard.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and workspace.create return a string ID. Derive the publishing command signature from adminContext to preserve its input and result contracts. One screenshot test per device and theme instead of one loop under a raised timeout."
+      "note": "Use createdResult in Playwright setup to check that page.create and workspace.create return a string ID. Derive the publishing command signature from adminContext to preserve its input and result contracts. One screenshot test per device and theme instead of one loop under a raised timeout. The share panel's tab Web is now Veröffentlichen."
     },
     {
       "from": "tests/browser/drawing-eink.spec.ts",
@@ -78257,7 +78258,7 @@
       "to": [
         "tests/browser/page-text-edge.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Reading mode is a switch in the page menu: toggleReadingMode (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/quick-capture.spec.ts",
@@ -78289,7 +78290,7 @@
       "to": [
         "tests/browser/share-request.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and workspace.create return a string ID. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create and workspace.create return a string ID. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The share panel's add button is Einladen, and it has no Fertig button: Esc closes it."
     },
     {
       "from": "tests/browser/split-page-chrome.spec.ts",
@@ -78933,7 +78934,7 @@
       "to": [
         "tests/browser/offline-keep.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Settle deletion of the temporary space separately from checks on the offline copy. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Settle deletion of the temporary space separately from checks on the offline copy. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/outline-close-sticky.spec.ts",
@@ -78965,7 +78966,7 @@
       "to": [
         "tests/browser/print-ios.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the print snapshot array separate from the numeric counters on the app and print pages. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the print snapshot array separate from the numeric counters on the app and print pages. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/properties-right.spec.ts",
@@ -78981,7 +78982,7 @@
       "to": [
         "tests/browser/publication-appearance.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The share panel's tab Web is now Veröffentlichen."
     },
     {
       "from": "tests/browser/read-mode.spec.ts",
@@ -79233,7 +79234,7 @@
       "to": [
         "tests/browser/print-app.spec.ts"
       ],
-      "note": "Install the native print bridge with typed requests and a separate browser print counter. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Install the native print bridge with typed requests and a separate browser print counter. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/print.spec.ts",
@@ -79241,7 +79242,7 @@
       "to": [
         "tests/browser/print.spec.ts"
       ],
-      "note": "Initialize the browser print counter before replacing print and read it locally. Type the iframe.print-frame callback as an iframe when inspecting its document. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Initialize the browser print counter before replacing print and read it locally. Type the iframe.print-frame callback as an iframe when inspecting its document. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/import-bookstack.spec.ts",
@@ -79876,7 +79877,7 @@
       "to": [
         "tests/browser/device-ai.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/device.ts, modules/ai/device.ts). Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the same device call type for the injected AI bridge and the recorded operations. Type the local assert helper's argument as a generic instead of unknown (no-unknown-parameters)."
+      "note": "Local main keeps its test imports after module splits (modules/ui/device.ts, modules/ai/device.ts). Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the same device call type for the injected AI bridge and the recorded operations. Type the local assert helper's argument as a generic instead of unknown (no-unknown-parameters). The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/onboarding-migration.spec.ts",
@@ -83640,12 +83641,17 @@
     {
       "from": "modules/documents/ui/page-menu.tsx",
       "names": [
-        "moveFocus"
+        "moveFocus",
+        "Root",
+        "Section",
+        "Sub",
+        "Item",
+        "CheckboxItem"
       ],
       "to": [
         "modules/documents/ui/page-menu.tsx"
       ],
-      "note": "The fork updates page-menu to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates page-menu to use inferred types and checked values at the assertion sites. Notion-like page menu: a flat list with a search field, shortcut hints, switches and a footer; Section is gone, Sub is a submenu on desktops and a labelled section in the sheet."
     },
     {
       "from": "modules/documents/ui/page-properties.tsx",
@@ -86502,7 +86508,7 @@
       "to": [
         "tests/browser/ai-title-suggest.spec.ts"
       ],
-      "note": "The fork updates ai-title-suggest.spec to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates ai-title-suggest.spec to validate values before consuming them and check declared types at their source. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/ai-writer-actions.spec.ts",
@@ -86678,7 +86684,7 @@
       "to": [
         "tests/browser/comment-edit.spec.ts"
       ],
-      "note": "The fork updates comment-edit.spec to validate values before consuming them."
+      "note": "The fork updates comment-edit.spec to validate values before consuming them. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments)."
     },
     {
       "from": "tests/browser/confirm-dialog.spec.ts",
@@ -86742,7 +86748,7 @@
       "to": [
         "tests/browser/database-drop.spec.ts"
       ],
-      "note": "The fork updates database-drop.spec to validate values before consuming them."
+      "note": "The fork updates database-drop.spec to validate values before consuming them. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/database-phone-view-menu.spec.ts",
@@ -86830,7 +86836,7 @@
       "to": [
         "tests/browser/drawing-touch-shield.spec.ts"
       ],
-      "note": "The fork updates drawing-touch-shield.spec to validate values before consuming them."
+      "note": "The fork updates drawing-touch-shield.spec to validate values before consuming them. The top bar has no workspace crumb: the tap goes to the current crumb, and leaving the page sets the hash."
     },
     {
       "from": "tests/browser/drawing-viewer.spec.ts",
@@ -87022,7 +87028,7 @@
       "to": [
         "tests/browser/idempotency.spec.ts"
       ],
-      "note": "The fork updates idempotency.spec to validate values before consuming them."
+      "note": "The fork updates idempotency.spec to validate values before consuming them. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments)."
     },
     {
       "from": "tests/browser/image-annotate.spec.ts",
@@ -87350,7 +87356,7 @@
       "to": [
         "tests/browser/motion.spec.ts"
       ],
-      "note": "The fork updates motion.spec to narrow DOM elements and event targets."
+      "note": "The fork updates motion.spec to narrow DOM elements and event targets. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments)."
     },
     {
       "from": "tests/browser/move-list-items.spec.ts",
@@ -87526,7 +87532,7 @@
       "to": [
         "tests/browser/notes-databases.spec.ts"
       ],
-      "note": "The fork updates notes-databases.spec to validate values before consuming them."
+      "note": "The fork updates notes-databases.spec to validate values before consuming them. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/notification-sound.spec.ts",
@@ -87606,7 +87612,7 @@
       "to": [
         "tests/browser/page-archive.spec.ts"
       ],
-      "note": "The fork updates page-archive.spec to validate values before consuming them."
+      "note": "The fork updates page-archive.spec to validate values before consuming them. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/page-blocks.spec.ts",
@@ -87646,7 +87652,7 @@
       "to": [
         "tests/browser/page-icon-remove.spec.ts"
       ],
-      "note": "The fork updates page-icon-remove.spec to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates page-icon-remove.spec to validate values before consuming them and check declared types at their source. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/page-switch.spec.ts",
@@ -88166,7 +88172,7 @@
       "to": [
         "tests/browser/task-repeat.spec.ts"
       ],
-      "note": "The fork updates task-repeat.spec to validate values before consuming them."
+      "note": "The fork updates task-repeat.spec to validate values before consuming them. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/tasks-to-database.spec.ts",
@@ -88174,7 +88180,7 @@
       "to": [
         "tests/browser/tasks-to-database.spec.ts"
       ],
-      "note": "The fork updates tasks-to-database.spec to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates tasks-to-database.spec to validate values before consuming them and check declared types at their source. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/template-edit-content.spec.ts",
@@ -88238,7 +88244,7 @@
       "to": [
         "tests/browser/toggle-blocks.spec.ts"
       ],
-      "note": "The fork updates toggle-blocks.spec to validate values before consuming them."
+      "note": "The fork updates toggle-blocks.spec to validate values before consuming them. Reading mode is a switch in the page menu: toggleReadingMode (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/token-colours.spec.ts",
@@ -88462,7 +88468,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "The fork updates workspace.spec to validate values before consuming them."
+      "note": "The fork updates workspace.spec to validate values before consuming them. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). The share panel has Erweitert (unfolds the links) instead of the Links tab and no Fertig button."
     },
     {
       "from": "tests/browser/admin-push.spec.ts",
@@ -88892,7 +88898,7 @@
       "to": [
         "tests/browser/pdf-file.spec.ts"
       ],
-      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/release-notes.test.ts",
@@ -91533,6 +91539,34 @@
         ".form-rich-design > label :is(select, .fp-select)",
         ".form-rich-design > small"
       ]
+    },
+    {
+      "from": "tests/browser/page-top-bar.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-top-bar.ts"
+      ],
+      "note": "Notion-like page menu: searchPageMenu narrows the flat menu with its search field; toggleReadingMode uses the Lesemodus switch under Darstellung & Layout (Bearbeiten in the top bar turns it off)."
+    },
+    {
+      "from": "modules/documents/ui/page-activity.tsx",
+      "names": [
+        "ReadersButton"
+      ],
+      "to": [
+        "modules/documents/ui/page-activity.tsx"
+      ],
+      "note": "The readers button shows a facepile of up to three avatars; FollowButton is no longer used by the top bar (following is under Benachrichtigen in the page menu)."
+    },
+    {
+      "from": "modules/app-shell/ui/breadcrumb-bar.tsx",
+      "names": [
+        "BreadcrumbBar"
+      ],
+      "to": [
+        "modules/app-shell/ui/breadcrumb-bar.tsx"
+      ],
+      "note": "The workspace crumb and its divider are gone: the bar starts with the sidebar toggle, the history buttons and the page path."
     }
   ]
 }

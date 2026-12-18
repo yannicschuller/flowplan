@@ -34,7 +34,7 @@ async function openWeb(page: Page, pageId: string) {
     await page.getByRole("menuitem", { name: "Teilen", exact: true }).click();
   } else await page.getByRole("button", { name: "Teilen" }).first().click();
   const share = page.getByRole("dialog", { name: "Seite teilen" });
-  await share.getByRole("tab", { name: /Web/ }).click();
+  await share.getByRole("tab", { name: /Veröffentlichen/ }).click();
   await share.locator(".sh-opt-block").filter({ hasText: "Eigene Domain" }).locator("button.sh-value").click();
   return share;
 }

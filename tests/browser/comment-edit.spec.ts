@@ -37,7 +37,10 @@ async function openComments(page: Page) {
   if (test.info().project.name === "mobile") {
     await page.getByRole("button", { name: /Seitenmenü|Weitere Aktionen|Mehr/ }).first().click();
     await page.getByRole("menuitem", { name: "Kommentare", exact: true }).click();
-  } else await page.getByTitle("Kommentare", { exact: true }).click();
+  } else {
+    await page.getByRole("button", { name: "Seitenaktionen", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Kommentare", exact: true }).click();
+  }
   return page.locator(".comments-panel");
 }
 const doc = (text: string, attachments: { id: string }[] = []) => ({
