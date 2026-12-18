@@ -21978,7 +21978,7 @@
       "to": [
         "tests/browser/block-indent.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. openHandleMenu opens the \"Mehr\" level, where K-Note keeps Indent, Outdent and Text direction."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. openHandleMenu opens the \"Mehr\" level, where K-Note keeps Indent, Outdent and Text direction. The touch selection bar's ⋯ menu keeps \"Einrücken\" under \"Mehr\"."
     },
     {
       "from": "tests/browser/csv-round-trip.spec.ts",
@@ -37127,7 +37127,7 @@
       "to": [
         "tests/browser/block-copy-cut.spec.ts"
       ],
-      "note": "Wait for block menu focus and search input, use platform line navigation, and check the entire clipboard text, saved block order and caret position after cutting. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Open the \"Mehr\" level of the block menu, where K-Note keeps Copy, Cut, Indent and the other rare actions like Notion."
+      "note": "Wait for block menu focus and search input, use platform line navigation, and check the entire clipboard text, saved block order and caret position after cutting. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Open the \"Mehr\" level of the block menu, where K-Note keeps Copy, Cut, Indent and the other rare actions like Notion. A search match from the block menu's \"Mehr\" level is named \"Kopieren · Mehr\" (\"Duplizieren\" comes first for \"copy\", so the match is clicked), and the touch selection bar's ⋯ menu keeps \"Ausschneiden\" under \"Mehr\"."
     },
     {
       "from": "tests/browser/block-handle-plus.spec.ts",
@@ -78569,7 +78569,7 @@
       "to": [
         "tests/browser/block-controls-gutter.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's \"+\" opens the block picker without adding a block or a \"/\" to an empty one, so the check waits for the picker instead of a changed document."
     },
     {
       "from": "tests/browser/board-calm-cards.spec.ts",
@@ -87318,7 +87318,7 @@
       "to": [
         "tests/browser/menus-follow-scroll.spec.ts"
       ],
-      "note": "The fork updates menus-follow-scroll.spec to narrow DOM elements and event targets and check declared types at their source. no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+      "note": "The fork updates menus-follow-scroll.spec to narrow DOM elements and event targets and check declared types at their source. no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>. The fork's compact text panel opens below the selection, so the settled check keeps its first distance below the text instead of sitting above it. After scrolling, the block menu's \"Umwandeln in …\" is pointed at again before its flyout entry is clicked: the shorter fork rows moved under the resting pointer."
     },
     {
       "from": "tests/browser/meta-scope.spec.ts",
@@ -87350,7 +87350,7 @@
       "to": [
         "tests/browser/motion.spec.ts"
       ],
-      "note": "The fork updates motion.spec to narrow DOM elements and event targets."
+      "note": "The fork updates motion.spec to narrow DOM elements and event targets. The fork's compact text panel is anchored at the selection's end and unfolds from that corner (its right edge, its top when below), not from a bottom centre."
     },
     {
       "from": "tests/browser/move-list-items.spec.ts",
@@ -87598,7 +87598,7 @@
       "to": [
         "tests/browser/overlay-scroll.spec.ts"
       ],
-      "note": "The fork updates overlay-scroll.spec to use inferred types and checked values at the assertion sites. no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+      "note": "The fork updates overlay-scroll.spec to use inferred types and checked values at the assertion sites. no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>. The fork's / menu is up to 392 px tall, so the / test runs in a 1440 x 1100 window where the menu keeps its room below the / at every scroll step."
     },
     {
       "from": "tests/browser/page-archive.spec.ts",

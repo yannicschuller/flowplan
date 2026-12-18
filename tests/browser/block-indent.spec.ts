@@ -192,6 +192,7 @@ fixedToolbarTest("several chosen list items indent at once and come back with on
     const bar = page.getByRole("toolbar", { name: "Ausgewählte Blöcke" });
     await expect(bar).toContainText("2 Blöcke");
     await bar.getByRole("button", { name: "Weitere Aktionen" }).tap();
+    await page.getByRole("menuitem", { name: "Mehr", exact: true }).tap();
     await page.getByRole("menuitem", { name: "Einrücken", exact: true }).tap();
     await expect(bar).toContainText("2 Blöcke");
     await bar.getByRole("button", { name: "Fertig" }).tap();

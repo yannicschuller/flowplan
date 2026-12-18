@@ -2952,7 +2952,9 @@ export function DocumentBlockControls({
         editor?.isEditable &&
         typeof document !== "undefined" &&
         createPortal(
-          <div className="block-select-bar position-fixed z-70 flex items-center max-w-[calc(100vw-theme(--spacing-fixed-16))] [background:var(--bg)] shadow-raised" role="toolbar" aria-label={t("Ausgewählte Blöcke", "Selected blocks")}>
+          // Hidden while its ⋯ menu is open: on a phone that menu is a sheet
+          // from the bottom, whose lower rows the bar would cover.
+          <div className={`block-select-bar position-fixed z-70 flex items-center max-w-[calc(100vw-theme(--spacing-fixed-16))] [background:var(--bg)] shadow-raised${menu ? " invisible" : ""}`} role="toolbar" aria-label={t("Ausgewählte Blöcke", "Selected blocks")}>
             <span className="block-select-count [font-size:var(--text-sm)] text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis min-w-[0]" aria-live="polite">
               {error ||
                 (count

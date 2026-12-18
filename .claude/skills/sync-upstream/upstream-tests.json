@@ -2479,11 +2479,11 @@
     },
     "tests/browser/block-controls-gutter.spec.ts": {
       "upstream": "e996fa5d2b63e64302747f639a53e98a9aff2f67",
-      "fork": "1d4240a21d8b16ee8e880a8b598609f4985f6562"
+      "fork": "3742306ea97df39dd477459dc7f6a85779fb20ce"
     },
     "tests/browser/block-copy-cut.spec.ts": {
       "upstream": "4ec4ca0afbb16aa19d8813261c6c8fe0b57880c4",
-      "fork": "1739fe368d953358c9008f8be0e9423ee8e7e562"
+      "fork": "1e64327a6b5c2119aeb5c2e077023de37f82b8e0"
     },
     "tests/browser/block-display.spec.ts": {
       "upstream": "5a3d02c88b6bbc56840280e81d09e235c628b8ae",
@@ -2515,7 +2515,7 @@
     },
     "tests/browser/block-indent.spec.ts": {
       "upstream": "5cf842cceb3b5edab948a0b590bf032a5f77bbb0",
-      "fork": "993f5cc54cdfcec8ba0b1adb2babb6a220f162e1"
+      "fork": "3921d1b8b97d217e4d0416ea847c7ba9fdbb0382"
     },
     "tests/browser/block-insert-between.spec.ts": {
       "upstream": "670ef9a4b019c89234d66d33b06a78f197b8b52a",
@@ -3599,7 +3599,7 @@
     },
     "tests/browser/menus-follow-scroll.spec.ts": {
       "upstream": "b72df66d6fbd509f5286f3184957d0bb18fdd2f3",
-      "fork": "e388bc62865d08827fb99611ecd0650efcb01017"
+      "fork": "3882cb4e7bc864eb3bde85b80da8ed24d7c32578"
     },
     "tests/browser/mermaid.spec.ts": {
       "upstream": "7c3f6827a15fc7bb8dab1c7c8c3fabfe7c0d98ae",
@@ -3655,7 +3655,7 @@
     },
     "tests/browser/motion.spec.ts": {
       "upstream": "2f605d80cbc5ede5a07abf9c7c79361cc5dca31e",
-      "fork": "ff7ef4765a8b60dc6b5ce7c9a930164e54c8707c"
+      "fork": "ac97ee26f72dc9c3edb154fe404d700e26c2c70a"
     },
     "tests/browser/move-list-items.spec.ts": {
       "upstream": "129f0e41259d9366e2ab812ccccf204eece0a643",
@@ -3907,7 +3907,7 @@
     },
     "tests/browser/overlay-scroll.spec.ts": {
       "upstream": "b5f60d062ac93816b9e6ca844c4b6e437ec41fee",
-      "fork": "67e9e59701dcf0c367a2b01c8a2588c8171e82b1"
+      "fork": "2837fffdce016a38b48e8ba3b95644bddc25b4ae"
     },
     "tests/browser/page-activity.spec.ts": {
       "upstream": "ed4eb066985f681eb2e11afe3c917988b192efa1",
