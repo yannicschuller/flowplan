@@ -105,7 +105,14 @@ const config: NextConfig = {
   // about 1.2 MB) was in the image dozens of times (with the one API route,
   // app/api/[...path]/route.ts: 34 copies instead of 77). The browser's
   // chunks do this by default.
-  experimental: { turbopackServerSideNestedAsyncChunking: true },
+  experimental: {
+    turbopackServerSideNestedAsyncChunking: true,
+    // Turbopack's build cache (.next/cache/turbopack, on by default since
+    // Next.js 16.3). Off with FLOWPLAN_BUILD_CACHE=off: GitHub's runners keep
+    // no cache between builds (see the workflows), so writing it (about a
+    // minute, and gigabytes) is wasted.
+    ...(process.env.FLOWPLAN_BUILD_CACHE === "off" ? { turbopackFileSystemCacheForBuild: false } : {}),
+  },
   // next/image is not used: no image optimisation on the server. sharp is
   // used only to draw the pictures of link cards anew (lib/link-pictures.ts,
   // #455) – its glibc build goes into the image (scripts/standalone-arch.mjs
