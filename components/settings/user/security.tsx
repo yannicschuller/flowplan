@@ -119,7 +119,7 @@ function checkText(c: SecurityCheck, t: T): { title: string; text: string; link?
         : {
             title: t("Zweiten Faktor einschalten", "Turn on a second factor"),
             text: t("Mit einer Authenticator-App oder einem Passkey braucht ein Angreifer mehr als dein Passwort.", "With an authenticator app or a passkey an attacker needs more than your password."),
-            link: [account("two-factor"), t("Einrichten", "Set up")],
+            link: [account("two-factor"), t("Einrichten", "Set up||action")],
           };
     case "passkey":
       return c.state === "ok"
@@ -210,7 +210,7 @@ function Checks({ data }: { data: MySecurity }) {
                 : t(`${todo} Punkte sind noch offen`, `${todo} points are still open`)}
           </strong>
           <span>{t(`${done} von ${scored.length} erledigt`, `${done} of ${scored.length} done`)}</span>
-          <div className="my-security-meter" role="progressbar" aria-valuemin={0} aria-valuemax={scored.length} aria-valuenow={done} aria-label={t("Erledigt", "Done")}>
+          <div className="my-security-meter" role="progressbar" aria-valuemin={0} aria-valuemax={scored.length} aria-valuenow={done} aria-label={t("Erledigt", "Done||state")}>
             <i style={{ width: `${Math.round(share * 100)}%` }} />
           </div>
         </div>
@@ -325,7 +325,7 @@ function Activity({ data }: { data: MySecurity }) {
               </span>
             ),
           },
-          { key: "where", header: t("Woher", "From"), render: (e) => [e.device, e.network, e.country].filter(Boolean).join(" · ") || "–" },
+          { key: "where", header: t("Woher", "From||source"), render: (e) => [e.device, e.network, e.country].filter(Boolean).join(" · ") || "–" },
         ]}
       />
     </SettingGroup>

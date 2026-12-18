@@ -242,7 +242,7 @@ export function AiPlanCard({
                     )
                   ) : result.ok ? (
                     <>
-                      <Check size={13} aria-hidden="true" /> {t("Erledigt", "Done")}
+                      <Check size={13} aria-hidden="true" /> {t("Erledigt", "Done||state")}
                       {result.pageId && (
                         <button type="button" className="ai-plan-open" onClick={() => onOpen(result.pageId!, result.rowId)}>
                           <ArrowSquareOut size={13} aria-hidden="true" /> {t("Öffnen", "Open")}

@@ -182,7 +182,7 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
                   "Not set up – everything is local. With the S3_* variables, files and database are also backed up to a bucket.",
                 )
               : [
-                  `${s3.bucket} ${t("auf", "on")} ${s3.endpoint}${s3.prefix ? ` · ${t("Ordner", "folder")} ${s3.prefix}` : ""}`,
+                  `${s3.bucket} ${t("auf", "on||server")} ${s3.endpoint}${s3.prefix ? ` · ${t("Ordner", "folder")} ${s3.prefix}` : ""}`,
                   s3.reachable && s3.latencyMs !== undefined ? `${s3.latencyMs} ms` : "",
                   !s3.reachable && s3.error ? s3.error : "",
                   s3.pending ? t(`${s3.pending} ausstehend`, `${s3.pending} pending`) : t("Warteschlange leer", "queue empty"),

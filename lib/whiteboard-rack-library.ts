@@ -50,7 +50,7 @@ export const deviceTemplates: DeviceTemplate[] = [
 export const libraryGroups: [string, [string, string], DeviceKind[]][] = [
   ["compute", ["Server und Speicher", "Servers and storage"], ["server", "storage"]],
   ["network", ["Netzwerk", "Network"], ["switch", "router", "firewall", "patch"]],
-  ["power", ["Strom", "Power"], ["ups", "pdu"]],
+  ["power", ["Strom", "Power||supply"], ["ups", "pdu"]],
   ["passive", ["Zubehör", "Accessories"], ["blank", "cable", "shelf", "other"]],
 ];
 export function templatePorts(specs: PortSpec[]): RackPort[] {

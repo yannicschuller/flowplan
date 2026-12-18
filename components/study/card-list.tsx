@@ -225,7 +225,7 @@ export default function StudyCardList({
     ["all", t("Alle Karten", "All cards")],
     ["new", t("Neu", "New")],
     ["learning", t("Lernphase", "Learning")],
-    ["review", t("Wiederholung", "Review")],
+    ["review", t("Wiederholung", "Review||card state")],
     ["suspended", t("Ausgesetzt", "Suspended")],
     ["buried", t("Zurückgestellt", "Buried")],
     ["flagged", t("Markiert", "Flagged")],
@@ -345,7 +345,7 @@ export default function StudyCardList({
           <Dropdown.Root>
             <Dropdown.Trigger asChild>
               <button className="button compact" disabled={busy}>
-                {t("Markieren", "Flag")} <CaretDown aria-hidden />
+                {t("Markieren", "Flag||action")} <CaretDown aria-hidden />
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>

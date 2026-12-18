@@ -4286,8 +4286,8 @@ export default function Whiteboard({
     ? [
         {
           key: "vote",
-          label: t("Abstimmung", "Vote"),
-          title: t("Abstimmung", "Vote"),
+          label: t("Abstimmung", "Vote||noun"),
+          title: t("Abstimmung", "Vote||noun"),
           icon: <ThumbsUp size={18} />,
           active: !!meta.voting?.active,
           run: () => setToolPanel("vote"),
@@ -5360,10 +5360,10 @@ export default function Whiteboard({
         <div
           className="wb-panel"
           role="dialog"
-          aria-label={t("Abstimmung", "Vote")}
+          aria-label={t("Abstimmung", "Vote||noun")}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <strong>{t("Abstimmung", "Vote")}</strong>
+          <strong>{t("Abstimmung", "Vote||noun")}</strong>
           {meta.voting?.active ? (
             <>
               <p>

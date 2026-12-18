@@ -463,11 +463,11 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
           {quietOn && (
             <div className="chat-status-row">
               <label className="chat-status-field">
-                <span>{t("Von", "From")}</span>
+                <span>{t("Von", "From||range")}</span>
                 <input type="time" className="input" value={quietFrom} onChange={(e) => setQuietFrom(e.target.value)} />
               </label>
               <label className="chat-status-field">
-                <span>{t("Bis", "To")}</span>
+                <span>{t("Bis", "To||range")}</span>
                 <input type="time" className="input" value={quietTo} onChange={(e) => setQuietTo(e.target.value)} />
               </label>
             </div>

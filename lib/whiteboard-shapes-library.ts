@@ -623,7 +623,7 @@ const shapeTexts: Record<string, [string, string]> = {
   "flow:offpage": ["1", "1"],
   "bpmn:task": ["Aufgabe", "Task"],
   "bpmn:subprocess": ["Teilprozess", "Subprocess"],
-  "bpmn:user-task": ["Prüfen", "Review"],
+  "bpmn:user-task": ["Prüfen", "Review||action"],
   "bpmn:service-task": ["Senden", "Send"],
   "bpmn:pool": ["Organisation", "Organisation"],
   "bpmn:lane": ["Rolle", "Role"],

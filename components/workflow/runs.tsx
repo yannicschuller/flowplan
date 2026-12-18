@@ -59,7 +59,7 @@ const FILTERS = [
   ["", "Alle", "All"],
   ["failed", "Fehlgeschlagen", "Failed"],
   ["waiting", "Wartend", "Waiting"],
-  ["open", "Offen", "Open"],
+  ["open", "Offen", "Open||task status"],
   ["test", "Tests", "Tests"],
 ] as const;
 
@@ -93,7 +93,7 @@ export function RunList({ pageId, graph, onOpen, onError }: { pageId: string; gr
   return (
     <section className="wf-runs" aria-label={t("Läufe", "Runs")}>
       <div className="wf-run-tools">
-        <div className="wf-filter" role="group" aria-label={t("Filter", "Filter")}>
+        <div className="wf-filter" role="group" aria-label={t("Filter", "Filter||noun")}>
           {FILTERS.map(([v, de, en]) => (
             <button key={v} type="button" className={`button compact${filter === v ? " chosen" : ""}`} aria-pressed={filter === v} onClick={() => setFilter(v)}>
               {t(de, en)}

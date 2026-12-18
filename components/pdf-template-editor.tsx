@@ -282,7 +282,7 @@ export function PdfTemplateEditor({
       >
         {(
           [
-            ["source", t("Quelltext", "Source")],
+            ["source", t("Quelltext", "Source||code")],
             ["preview", t("Vorschau", "Preview")],
           ] as const
         ).map(([value, label]) => (

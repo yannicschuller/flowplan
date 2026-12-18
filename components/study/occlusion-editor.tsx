@@ -405,7 +405,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
             >
               <Plus size={18} />
             </button>
-            <button type="button" aria-label={t("Gruppieren", "Group")} title={t("Gruppieren: gemeinsam abfragen (G)", "Group: ask together (G)")} disabled={!canGroup} onClick={group}>
+            <button type="button" aria-label={t("Gruppieren", "Group||action")} title={t("Gruppieren: gemeinsam abfragen (G)", "Group: ask together (G)")} disabled={!canGroup} onClick={group}>
               <UniteSquare size={18} />
             </button>
             <button type="button" aria-label={t("Gruppe lösen", "Ungroup")} title={t("Gruppe lösen (G)", "Ungroup (G)")} disabled={!canUngroup} onClick={ungroup} className="occlusion-ungroup">

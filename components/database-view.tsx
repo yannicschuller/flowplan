@@ -1326,7 +1326,7 @@ function DatabaseViewBody({
   }
   // A checklist in a database without "done": a checkbox "Erledigt" for it.
   async function addDoneProperty() {
-    await updateSchema([...fields, { id: crypto.randomUUID(), name: t("Erledigt", "Done"), type: "checkbox" }]);
+    await updateSchema([...fields, { id: crypto.randomUUID(), name: t("Erledigt", "Done||state"), type: "checkbox" }]);
   }
   // Duplicate or delete the records of the right-click menu.
   async function recordsAction(rowIds: string[], operation: "duplicate" | "delete") {
@@ -4953,7 +4953,7 @@ function DatabaseViewBody({
     if (!change || fieldLocked(r, change.field)) return null;
     const label =
       change.kind === "complete"
-        ? t("Erledigt", "Done")
+        ? t("Erledigt", "Done||state")
         : change.kind === "reopen"
           ? t("Wieder öffnen", "Reopen")
           : `${change.field.name}: ${String(change.value)}`;

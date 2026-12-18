@@ -129,7 +129,7 @@ export function ItemTools(props: Props) {
     <>
       <span className="wb-sep" />
       {props.canGroup && (
-        <button aria-label={t("Gruppieren", "Group")} title={t("Gruppieren (Strg/⌘+G)", "Group (Ctrl/⌘+G)")} onClick={props.onGroup}>
+        <button aria-label={t("Gruppieren", "Group||action")} title={t("Gruppieren (Strg/⌘+G)", "Group (Ctrl/⌘+G)")} onClick={props.onGroup}>
           <SquaresFour size={16} />
         </button>
       )}

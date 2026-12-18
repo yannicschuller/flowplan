@@ -261,7 +261,7 @@ function ProgressView({ progress, kind }: { progress: MoveProgress | null; kind:
         database: t("Datenbank", "Database"),
         files: t("Dateien", "Files"),
         extras: t("Schlüssel", "Keys"),
-        done: t("Fertig", "Done"),
+        done: t("Fertig", "Done||state"),
       }[progress.phase];
   const eta = progress?.etaSeconds ?? null;
   const left = eta === null || eta <= 0 ? "" : eta >= 3600 ? `${Math.floor(eta / 3600)} h ${Math.round((eta % 3600) / 60)} min` : eta >= 60 ? `${Math.round(eta / 60)} min` : `${eta} s`;
@@ -306,7 +306,7 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
     }
   };
   const job = target.job;
-  const step = (done: boolean, active: boolean) => <StatusBadge tone={done ? "ok" : active ? "info" : "off"}>{done ? t("Erledigt", "Done") : active ? t("Läuft", "Running") : t("Offen", "Open")}</StatusBadge>;
+  const step = (done: boolean, active: boolean) => <StatusBadge tone={done ? "ok" : active ? "info" : "off"}>{done ? t("Erledigt", "Done||state") : active ? t("Läuft", "Running") : t("Offen", "Open||task status")}</StatusBadge>;
   return (
     <DangerZone
       id="move-in"
