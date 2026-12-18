@@ -28,6 +28,11 @@ ARG FLOWPLAN_DEPLOYMENT_ID=""
 ARG FLOWPLAN_CHANNEL=""
 # The type check already runs in CI; image builds there skip it.
 ARG FLOWPLAN_SKIP_TYPECHECK=""
+# "off": no Turbopack file-system cache (next.config.ts). Our image builds
+# start with an empty cache mount on a fresh runner, and writing the cache
+# pushed the build past the runner's memory (killed, Dec 2026); a build
+# elsewhere keeps the cache between builds as before.
+ARG FLOWPLAN_BUILD_CACHE=""
 # Next's build cache survives between builds as well.
 # FLOWPLAN_E2E_BUILD emptied: an image is never the browser specs' build,
 # whose server takes the demo sign-in (lib/e2e-build.ts) – whatever a build

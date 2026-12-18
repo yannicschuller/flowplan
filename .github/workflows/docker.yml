@@ -83,6 +83,7 @@ jobs:
           outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
           build-args: |
             FLOWPLAN_SKIP_TYPECHECK=1
+            FLOWPLAN_BUILD_CACHE=off
             GIT_COMMIT=${{ github.sha }}
             FLOWPLAN_CHANNEL=${{ (inputs.version || github.ref_type == 'tag') && 'release' || 'beta' }}
           # GitHub's Actions cache, one scope per platform, kept between runs.
