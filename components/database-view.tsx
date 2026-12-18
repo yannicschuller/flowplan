@@ -182,6 +182,8 @@ import { defaultFeed } from "@/lib/database-feed";
 import { checklistBulkCommands, checklistConfig, checklistNewRecord, checklistRule, groupableForChecklist, tickValue, type ChecklistBulk } from "@/lib/checklist-view";
 import { CHECKLIST_META_MAX } from "@/lib/checklist-schema";
 import type { FeedFolds } from "@/lib/feed-folds";
+import { EMPTY_PERSONAL, hasPersonalFilters, readyPersonal, replacePersonalRule, withPersonalFilters } from "@/lib/personal-filters";
+import { PersonalFilterBar, ViewSortLine } from "./personal-filters";
 import { dropCommitted, dropTicker, keepSame } from "@/lib/drag-feedback";
 import { useFilterClock } from "./use-filter-clock";
 import DatabaseFilterEditor from "./database-filter-editor";
@@ -261,6 +263,7 @@ import {
   CaretDown,
   Star,
   Funnel,
+  SortAscending,
   Rows,
   ArrowsIn,
   ArrowsOut,
@@ -364,6 +367,7 @@ import type {
   Row,
   Field,
   FieldType,
+  FilterGroup,
   View,
   Page,
   User,
@@ -427,6 +431,8 @@ export type DatabaseData = {
   // Whether this person folds "Verwandte Seiten" below the records (null:
   // never chosen, folded).
   recordRelatedCollapsed?: boolean | null;
+  // This person's own filters on top of the views' (#1347, per view).
+  personalFilters?: Record<string, FilterGroup>;
   // The records this person folded in the feed views (#981, per view).
   feedFolds?: FeedFolds;
   // A linked view in a record's content (#649): the record it sits in, for
@@ -621,6 +627,7 @@ function DatabaseViewBody({
   compact = false,
   searchRequest = 0,
   routeNavigation = false,
+  personalTarget,
   mutate,
   onError,
   ai,
@@ -679,6 +686,10 @@ function DatabaseViewBody({
   compact?: boolean;
   searchRequest?: number;
   routeNavigation?: boolean;
+  // Where this person's own filters are kept (#1347,
+  // lib/personal-filters-server.ts): the database, or the host of a linked
+  // database. Without it none can be added.
+  personalTarget?: { pageId: string; rowId?: string; blockId?: string };
   // `refresh: false` (where the caller supports it): no reload after this
   // change – the batches of a large import reload once at the end.
   mutate: (b: Record<string, unknown>, options?: { refresh?: boolean }) => Promise<unknown>;
@@ -1400,7 +1411,52 @@ function DatabaseViewBody({
   // the search, filters, sorting or the page size.
   const pageSize = phoneCards || groupingField(fields, view) ? null : pageSizeOf(view);
   const [pageState, setPageState] = useState({ key: "", page: 0 });
-  const pageKey = JSON.stringify([view.id, appliedQuery, view.filters, view.filterGroup, view.sorts, view.tree, pageSize]);
+  // Personal filters (#1347): where the view may not be changed, the
+  // person's own filters on top of its saved ones, kept in their account.
+  // Shown at once; saved shortly after the last change, conditions still
+  // being filled in stay here until they filter something.
+  const [personalMap, setPersonalMap] = useState<Record<string, FilterGroup>>(() => data.personalFilters || {});
+  const personalDirty = useRef(false),
+    personalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const storedPersonal = JSON.stringify(data.personalFilters || {});
+  useEffect(() => {
+    if (personalDirty.current) return;
+    const stored = JSON.parse(storedPersonal) as Record<string, FilterGroup>;
+    setPersonalMap((current) => {
+      const mine = Object.fromEntries(Object.entries(current).flatMap(([id, g]) => (hasPersonalFilters(readyPersonal(g)) ? [[id, readyPersonal(g)]] : [])));
+      return JSON.stringify(mine) === JSON.stringify(stored) ? current : stored;
+    });
+  }, [storedPersonal]);
+  const personalOn = !viewEditable && !!personalTarget;
+  const personal = personalOn ? personalMap[view.id] || EMPTY_PERSONAL : undefined;
+  const personalApplied = personal ? readyPersonal(personal) : undefined;
+  function changePersonal(next: FilterGroup) {
+    if (!personalTarget) return;
+    const viewId = view.id;
+    setPersonalMap((current) => ({ ...current, [viewId]: next }));
+    personalDirty.current = true;
+    if (personalTimer.current) clearTimeout(personalTimer.current);
+    personalTimer.current = setTimeout(() => {
+      personalTimer.current = null;
+      const ready = readyPersonal(next);
+      void api("/api/command", {
+        action: "view.personalFilters",
+        ...personalTarget,
+        viewId,
+        filters: hasPersonalFilters(ready) ? ready : null,
+      })
+        .catch((error) => onError(error instanceof Error ? error.message : String(error)))
+        .finally(() => {
+          if (!personalTimer.current) personalDirty.current = false;
+        });
+    }, 400);
+  }
+  const [personalAdvanced, setPersonalAdvanced] = useState<number | null | false>(false);
+  const [quietPanel, setQuietPanel] = useState<"filter" | "sort" | null>(null);
+  // Filter, sort and search as plain icons beside the tabs (#1347).
+  const quiet = !viewEditable;
+  const personalActive = hasPersonalFilters(personalApplied);
+  const pageKey = JSON.stringify([view.id, appliedQuery, view.filters, view.filterGroup, personalApplied, view.sorts, view.tree, pageSize]);
   const pageIndex = pageState.key === pageKey ? pageState.page : 0;
   const goToPage = (next: number) => setPageState({ key: pageKey, page: Math.max(0, next) });
   // A large database (#383): the table and list views show windows loaded
@@ -1435,7 +1491,9 @@ function DatabaseViewBody({
       !paging.ready ? [] : queryRows(
         data.rows,
         fields,
-        resolveThisRecord(view, fields, data.thisRecord),
+        // A window comes filtered from the server, which knows only the
+        // view's own filters: personal ones are not offered there.
+        resolveThisRecord(paging.window ? view : withPersonalFilters(view, personalApplied), fields, data.thisRecord),
         appliedQuery,
         related,
         data.relatedSchemas,
@@ -1443,7 +1501,7 @@ function DatabaseViewBody({
         { members, sprints: data.database.settings?.sprints, me: userId, ...(searchField ? { searchIn: searchField } : {}) },
         queryCache,
       ),
-    [data, fields, view, appliedQuery, searchField, filterNow, members, related, queryCache, paging.ready, userId],
+    [data, fields, view, personalApplied, appliedQuery, searchField, filterNow, members, related, queryCache, paging.ready, paging.window, userId],
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
@@ -2469,6 +2527,22 @@ function DatabaseViewBody({
         : {}),
     };
   }
+  // The cells a record gets when it moves from one group (and lane) to
+  // another without a place in the view's order (reading mode, #1347);
+  // null when it stays where it is.
+  function regroupCells(row: Row, change: ReturnType<typeof groupChange>) {
+    const cells: Record<string, unknown> = {};
+    if (groupField && change.group.from !== change.group.to) {
+      const to = allGroups.find((g) => g.key === change.group.to);
+      if (!to) return null;
+      cells[groupField.id] = groupCellValue(groupField, to.value, row.cells[groupField.id], change.group.from);
+    }
+    if (subField && canSubEdit && change.subgroup && change.subgroup.from !== change.subgroup.to) {
+      const to = subgroups.get(change.group.to)?.find((g) => g.key === change.subgroup!.to);
+      if (to) cells[subField.id] = groupCellValue(subField, to.value, row.cells[subField.id], change.subgroup.from);
+    }
+    return Object.keys(cells).length ? cells : null;
+  }
   function rowsOfGroup(key: string) {
     const { group, subgroup } = splitNestedKey(key);
     return subgroup === undefined
@@ -3078,7 +3152,9 @@ function DatabaseViewBody({
     row: Row,
     groupKey: string,
   ) {
-    if (!editable || !viewEditable || cardDrag.current) return;
+    // Reading mode (#1347): the view's order stays as saved, but a card
+    // still moves to another column – its record changes, not the view.
+    if (!editable || (!viewEditable && !canGroupEdit) || cardDrag.current) return;
     const wrap = e.currentTarget.closest<HTMLElement>(".record-card-wrap"),
       board = e.currentTarget.closest<HTMLElement>(".board");
     if (!wrap || !board) return;
@@ -3142,6 +3218,16 @@ function DatabaseViewBody({
         if (change.group.from !== change.group.to && !canGroupEdit) {
           onError(t("Diese Gruppierung kann nicht bearbeitet werden.", "This grouping cannot be edited."));
           return drag.cancel();
+        }
+        if (!viewEditable) {
+          // Only the column changes: the record gets the column's value,
+          // the card goes where the view's saved order puts it.
+          drag.cancel();
+          const cells = regroupCells(row, change);
+          if (!cells) return;
+          dropCommitted();
+          void act({ action: "row.update", rowId: row.id, version: row.version, cells });
+          return;
         }
         dropCommitted();
         const landed = drag;
@@ -5492,146 +5578,192 @@ function DatabaseViewBody({
       {phoneTableView && headTitle && <div className="database-compact-head database-compact-head-phone">{headTitle}</div>}
       {phoneTableView && phoneTools()}
       {!compact && !phoneTableView && (<CompactHead title={headTitle}>
-      <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
-        {viewTabs.shown.map((v) => {
-          const Icon = viewIcons[v.type];
-          if (renamingView === v.id && !phoneLayout)
+      {/* The view tabs and, at the row's end, the search – in reading mode
+          (and wherever the view may not be changed, #1347) with filter and
+          sort as plain icons beside it, their details below the tabs. */}
+      <div className={`database-tab-row${quiet ? " quiet" : ""}`}>
+        <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
+          {viewTabs.shown.map((v) => {
+            const Icon = viewIcons[v.type];
+            if (renamingView === v.id && !phoneLayout)
+              return (
+                <span key={v.id} className="view-tab-rename">
+                  <Icon size={17} />
+                  <input
+                    autoFocus
+                    aria-label={t("Name der Ansicht", "View name")}
+                    defaultValue={v.name}
+                    maxLength={80}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                      if (e.key === "Escape") {
+                        e.currentTarget.value = v.name;
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const name = e.currentTarget.value.trim();
+                      setRenamingView(null);
+                      if (name && name !== v.name) void renameView(v.id, name);
+                    }}
+                  />
+                </span>
+              );
             return (
-              <span key={v.id} className="view-tab-rename">
-                <Icon size={17} />
-                <input
-                  autoFocus
-                  aria-label={t("Name der Ansicht", "View name")}
-                  defaultValue={v.name}
-                  maxLength={80}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                    if (e.key === "Escape") {
-                      e.currentTarget.value = v.name;
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  onBlur={(e) => {
-                    const name = e.currentTarget.value.trim();
-                    setRenamingView(null);
-                    if (name && name !== v.name) void renameView(v.id, name);
-                  }}
-                />
-              </span>
-            );
-          return (
-            <button
-              key={v.id}
-              aria-current={v.id === view.id ? "true" : undefined}
-              className={`${v.id === view.id ? "selected" : ""}${viewDrop?.id === v.id ? (viewDrop.after ? " view-drop-after" : " view-drop-before") : ""}${draggedView === v.id ? " dragging" : ""}`}
-              onClick={() => {
-                if (pressTab.swallowed() || v.id === view.id) return;
-                // A transition lets <ViewTransition> cross-fade the views.
-                if (prefersReducedMotion()) setViewId(v.id);
-                else startTransition(() => setViewId(v.id));
-              }}
-              onDoubleClick={() => viewEditable && setRenamingView(v.id)}
-              // A right-click, or a finger held on the tab (touch screens
-              // send no right-click; Android's own one comes after it).
-              onContextMenu={viewEditable ? pressTab.bind(v.id).onContextMenu : undefined}
-              data-view-id={v.id}
-              onPointerDown={(e) => {
-                if (viewEditable) pressTab.bind(v.id).onPointerDown(e);
-                beginViewDrag(e, v.id);
-              }}
-              onPointerMove={pressTab.bind(v.id).onPointerMove}
-              onPointerUp={pressTab.bind(v.id).onPointerUp}
-              onPointerCancel={pressTab.bind(v.id).onPointerCancel}
-            >
-              <Icon size={17} />
-              {v.name}
-              {v.default && views.length > 1 && (
-                <Star className="view-default-mark" size={11} weight="fill" aria-hidden />
-              )}
-            </button>
-          );
-        })}
-        {viewTabs.more.length > 0 && (
-          <Dropdown.Root>
-            <Dropdown.Trigger asChild>
               <button
-                className="view-tab-more"
-                aria-label={t(`Weitere Ansichten (${viewTabs.more.length})`, `More views (${viewTabs.more.length})`)}
+                key={v.id}
+                aria-current={v.id === view.id ? "true" : undefined}
+                className={`${v.id === view.id ? "selected" : ""}${viewDrop?.id === v.id ? (viewDrop.after ? " view-drop-after" : " view-drop-before") : ""}${draggedView === v.id ? " dragging" : ""}`}
+                onClick={() => {
+                  if (pressTab.swallowed() || v.id === view.id) return;
+                  // A transition lets <ViewTransition> cross-fade the views.
+                  if (prefersReducedMotion()) setViewId(v.id);
+                  else startTransition(() => setViewId(v.id));
+                }}
+                onDoubleClick={() => viewEditable && setRenamingView(v.id)}
+                // A right-click, or a finger held on the tab (touch screens
+                // send no right-click; Android's own one comes after it).
+                onContextMenu={viewEditable ? pressTab.bind(v.id).onContextMenu : undefined}
+                data-view-id={v.id}
+                onPointerDown={(e) => {
+                  if (viewEditable) pressTab.bind(v.id).onPointerDown(e);
+                  beginViewDrag(e, v.id);
+                }}
+                onPointerMove={pressTab.bind(v.id).onPointerMove}
+                onPointerUp={pressTab.bind(v.id).onPointerUp}
+                onPointerCancel={pressTab.bind(v.id).onPointerCancel}
               >
-                {t(`Weitere (${viewTabs.more.length})`, `More (${viewTabs.more.length})`)}
-                <CaretDown size={12} aria-hidden="true" />
+                <Icon size={17} />
+                {v.name}
+                {v.default && views.length > 1 && (
+                  <Star className="view-default-mark" size={11} weight="fill" aria-hidden />
+                )}
               </button>
-            </Dropdown.Trigger>
-            <Dropdown.Portal>
-              <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
-                {viewTabs.more.map((v) => {
-                  const Icon = viewIcons[v.type];
-                  return (
-                    <Dropdown.Item
-                      key={v.id}
-                      className="dropdown-item"
-                      onSelect={() => {
-                        if (prefersReducedMotion()) setViewId(v.id);
-                        else startTransition(() => setViewId(v.id));
-                      }}
-                    >
-                      <Icon />
-                      <span>{v.name}</span>
-                      {v.default && <Star className="view-default-mark" size={11} weight="fill" aria-hidden />}
-                    </Dropdown.Item>
-                  );
-                })}
-              </Dropdown.Content>
-            </Dropdown.Portal>
-          </Dropdown.Root>
-        )}
-        {viewEditable && (
-          <button
-            className="icon-button"
-            title={t("Ansicht hinzufügen", "Add view")}
-            onClick={() => {
-              // A type switched off meanwhile (#378): back to the table.
-              const type = moduleShownIn(hiddenModules, VIEW_MODULE[viewType]) ? viewType : "table";
-              setViewType(type);
-              setViewName(t(...viewTypeNames[type]));
-              setNewView(true);
-            }}
-          >
-            <Plus />
-          </button>
-        )}
-      </ScrollFade>
-      <div className="database-toolbar">
-        <div className="toolbar-left toolbar-chips">
-          <DatabaseToolbarChips
-            key={view.id}
-            view={view}
-            fields={fields}
-            rows={data.rows}
-            related={related}
-            relatedSchemas={data.relatedSchemas}
-            members={members}
-            me={userId}
-            editable={viewEditable}
-            groupSettings={groupSettings}
-            updateView={updateView}
-            saveFilters={(filterGroup) => updateView({ filters: [], filterGroup })}
-            onAdvancedFilters={() => setFilterOpen(true)}
-            onConfigure={() => setConfig(true)}
-            query={query}
-            onQuery={setQuery}
-            searchIn={searchField}
-            onSearchIn={setSearchIn}
-            searchFocus={searchFocus}
-            groupOpen={groupChipOpen}
-            onGroupOpenChange={setGroupChipOpen}
-          />
-        </div>
-        <div className="toolbar-right">
-          {toolbarRightItems()}
+            );
+          })}
+          {viewTabs.more.length > 0 && (
+            <Dropdown.Root>
+              <Dropdown.Trigger asChild>
+                <button
+                  className="view-tab-more"
+                  aria-label={t(`Weitere Ansichten (${viewTabs.more.length})`, `More views (${viewTabs.more.length})`)}
+                >
+                  {t(`Weitere (${viewTabs.more.length})`, `More (${viewTabs.more.length})`)}
+                  <CaretDown size={12} aria-hidden="true" />
+                </button>
+              </Dropdown.Trigger>
+              <Dropdown.Portal>
+                <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+                  {viewTabs.more.map((v) => {
+                    const Icon = viewIcons[v.type];
+                    return (
+                      <Dropdown.Item
+                        key={v.id}
+                        className="dropdown-item"
+                        onSelect={() => {
+                          if (prefersReducedMotion()) setViewId(v.id);
+                          else startTransition(() => setViewId(v.id));
+                        }}
+                      >
+                        <Icon />
+                        <span>{v.name}</span>
+                        {v.default && <Star className="view-default-mark" size={11} weight="fill" aria-hidden />}
+                      </Dropdown.Item>
+                    );
+                  })}
+                </Dropdown.Content>
+              </Dropdown.Portal>
+            </Dropdown.Root>
+          )}
+          {viewEditable && (
+            <button
+              className="icon-button"
+              title={t("Ansicht hinzufügen", "Add view")}
+              onClick={() => {
+                // A type switched off meanwhile (#378): back to the table.
+                const type = moduleShownIn(hiddenModules, VIEW_MODULE[viewType]) ? viewType : "table";
+                setViewType(type);
+                setViewName(t(...viewTypeNames[type]));
+                setNewView(true);
+              }}
+            >
+              <Plus />
+            </button>
+          )}
+        </ScrollFade>
+        <div className="database-tab-tools">
+          {quiet && (
+            <>
+              <button
+                type="button"
+                className={`icon-button quiet-tool${personalActive ? " active" : ""}`}
+                aria-expanded={quietPanel === "filter"}
+                aria-label={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter")}
+                title={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter")}
+                onClick={() => setQuietPanel((open) => (open === "filter" ? null : "filter"))}
+              >
+                <Funnel size={17} weight={personalActive ? "fill" : "regular"} />
+              </button>
+              {view.type !== "study" && (
+                <button
+                  type="button"
+                  className="icon-button quiet-tool"
+                  aria-expanded={quietPanel === "sort"}
+                  aria-label={t("Sortierung", "Sorting")}
+                  title={t("Sortierung", "Sorting")}
+                  onClick={() => setQuietPanel((open) => (open === "sort" ? null : "sort"))}
+                >
+                  <SortAscending size={17} />
+                </button>
+              )}
+              <div className="toolbar-right">{toolbarRightItems()}</div>
+            </>
+          )}
+          {view.type !== "study" && (
+            <SearchChip plain={quiet} query={query} onQuery={setQuery} fields={fields} searchIn={searchField} onSearchIn={setSearchIn} focusRequest={searchFocus} />
+          )}
         </div>
       </div>
+      {quiet && quietPanel === "filter" && (
+        <PersonalFilterBar
+          view={view}
+          fields={fields}
+          related={related}
+          members={members}
+          personal={personal && !paging.window ? personal : undefined}
+          onChange={changePersonal}
+          onAdvanced={setPersonalAdvanced}
+        />
+      )}
+      {quiet && quietPanel === "sort" && <ViewSortLine view={view} fields={fields} />}
+      {!quiet && (
+        <div className="database-toolbar">
+          <div className="toolbar-left toolbar-chips">
+            <DatabaseToolbarChips
+              key={view.id}
+              view={view}
+              fields={fields}
+              rows={data.rows}
+              related={related}
+              relatedSchemas={data.relatedSchemas}
+              members={members}
+              me={userId}
+              editable={viewEditable}
+              groupSettings={groupSettings}
+              updateView={updateView}
+              saveFilters={(filterGroup) => updateView({ filters: [], filterGroup })}
+              onAdvancedFilters={() => setFilterOpen(true)}
+              onConfigure={() => setConfig(true)}
+              groupOpen={groupChipOpen}
+              onGroupOpenChange={setGroupChipOpen}
+            />
+          </div>
+          <div className="toolbar-right">
+            {toolbarRightItems()}
+          </div>
+        </div>
+      )}
       </CompactHead>)}
       {editable && view.type === "table" && !phoneCards && selectionRows.length > 0 && (
         <div
@@ -6821,6 +6953,49 @@ function DatabaseViewBody({
                 version,
               )
             }
+          />
+        </Modal>
+      )}
+      {personalAdvanced !== false && personal && (
+        // An advanced filter of one's own (#1347): one nested group, edited
+        // in the full editor; on top of the view's saved filters.
+        <Modal sheet
+          open
+          onClose={() => setPersonalAdvanced(false)}
+          title={t("Erweiterter Filter", "Advanced filter")}
+          wide
+        >
+          <DatabaseFilterEditor
+            key={`${view.id}:${personalAdvanced}`}
+            view={{
+              ...view,
+              filters: [],
+              filterGroup:
+                personalAdvanced !== null && personal.rules[personalAdvanced]?.kind === "group"
+                  ? (personal.rules[personalAdvanced] as FilterGroup)
+                  : { kind: "group", join: "and", rules: [] },
+            }}
+            version={0}
+            fields={fields}
+            rows={data.rows}
+            related={related}
+            relatedSchemas={data.relatedSchemas}
+            members={members}
+            me={userId}
+            editable
+            onClose={() => setPersonalAdvanced(false)}
+            onSave={async (group) => {
+              const index = personalAdvanced;
+              const empty = filterCount(group) === 0;
+              changePersonal(
+                index === null
+                  ? empty
+                    ? personal
+                    : { kind: "group", join: "and", rules: [...personal.rules, group] }
+                  : replacePersonalRule(personal, index, empty ? null : group),
+              );
+              return true;
+            }}
           />
         </Modal>
       )}

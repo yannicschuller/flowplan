@@ -8258,6 +8258,7 @@ export default function WorkspaceApp({
                         members={boot.members}
                         pages={activePages}
                         editable={editable}
+                        personalTarget={{ pageId: data.page.id }}
                         ai={uiAi}
                         favoriteRows={boot.favoriteRows}
                         mutate={mutate}

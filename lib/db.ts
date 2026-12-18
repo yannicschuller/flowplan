@@ -2043,6 +2043,11 @@ function migrate(d: DatabaseSync) {
   // "flowlets.create"). An older version would show a bundle as a broken
   // block extension, hence the number.
   migrateFlowlets(d);
+  // Personal filters (#1347, lib/personal-filters-server.ts):
+  // view_personal_filters, a person's own filters on top of a view's, per
+  // page and view. An older version ignores the table (and shows the view
+  // with its saved filters), so no new number.
+  migrateViewPersonalFilters(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2358,6 +2363,10 @@ export function migrateAiResults(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS ai_result_mappings(workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,scope TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(workspace_id,scope,kind));
     CREATE TABLE IF NOT EXISTS ai_result_sets(source TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,payload TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(source,user_id));
     CREATE INDEX IF NOT EXISTS ai_result_sets_workspace ON ai_result_sets(workspace_id);`);
+}
+export function migrateViewPersonalFilters(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS view_personal_filters(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,view_id TEXT NOT NULL,filter_group TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,page_id,view_id));
+    CREATE INDEX IF NOT EXISTS view_personal_filters_page ON view_personal_filters(page_id);`);
 }
 export function migrateSla(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS row_sla(row_id TEXT PRIMARY KEY REFERENCES rows(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,started_at INTEGER NOT NULL,first_status TEXT NOT NULL DEFAULT '',responded_at INTEGER,response_elapsed INTEGER,resolved_at INTEGER,resolution_elapsed INTEGER,paused_since INTEGER,paused_ms INTEGER NOT NULL DEFAULT 0);

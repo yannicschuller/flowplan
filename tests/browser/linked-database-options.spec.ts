@@ -13,7 +13,8 @@ import { toggleReadingMode } from "./page-top-bar";
 // its button opens the linked database's properties. Quieter views
 // (#1347): no "Entfernen" in the header, "Ohne Rahmen" keeps header and
 // toolbar, the page's formatting toolbar rests while one works in the
-// view, and reading mode leaves out Group, Properties and the settings.
+// view, and reading mode leaves out Group, Properties and the settings
+// (filter, sort and search as plain icons beside the tabs).
 const LOAD = 30_000;
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TEST_SHOTS || "test-results/linked-database-options";
@@ -365,17 +366,20 @@ test("quieter linked views (#1347): no Entfernen, Ohne Rahmen, the toolbar rests
     await expect(header).toBeVisible();
   }
 
-  // Reading mode: filter, sort and search stay; Group, Properties and the
-  // view's settings are left out instead of shown disabled.
+  // Reading mode: filter, sort and search stay, as plain icons beside the
+  // view tabs; Group, Properties and the view's settings are left out
+  // instead of shown disabled.
   await toggleReadingMode(page, "Lesemodus");
   await expect(page.locator(".linked-database[data-reading]")).toHaveCount(1);
   if (!mobile) {
-    const bar = block.locator(".database-toolbar");
-    await expect(bar.getByRole("button", { name: /^Filtern/ })).toBeVisible();
-    await expect(bar.getByRole("button", { name: /^Sortieren/ })).toBeVisible();
-    await expect(bar.getByRole("button", { name: /^Gruppieren/ })).toHaveCount(0);
-    await expect(bar.getByRole("button", { name: /^Eigenschaften/ })).toHaveCount(0);
-    await expect(bar.getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toHaveCount(0);
+    const tools = block.locator(".database-tab-tools");
+    await expect(tools.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
+    await expect(tools.getByRole("button", { name: "Sortierung", exact: true })).toBeVisible();
+    await expect(tools.getByRole("button", { name: "Suchen", exact: true })).toBeVisible();
+    await expect(block.locator(".database-toolbar")).toHaveCount(0);
+    await expect(block.getByRole("button", { name: /^Gruppieren/ })).toHaveCount(0);
+    await expect(block.getByRole("button", { name: /^Eigenschaften/ })).toHaveCount(0);
+    await expect(block.getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toHaveCount(0);
   } else {
     const tools = block.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
     if (await tools.count()) {

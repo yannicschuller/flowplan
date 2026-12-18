@@ -3452,6 +3452,11 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .database-compact-head .database-tabs {
   border-bottom: 0;
 }
+.database-compact-head > .database-tab-row {
+  flex: 0 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+}
 .database-compact-head > .database-toolbar {
   flex: 1 1 auto;
   justify-content: flex-end;
@@ -3508,6 +3513,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
     max-width: none;
   }
   .database-compact-head > .scroll-fade,
+  .database-compact-head > .database-tab-row,
   .database-compact-head > .database-toolbar {
     flex-basis: 100%;
   }
@@ -9724,6 +9730,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .editor-toolbar,
   .comments-panel,
   .database-toolbar,
+  .database-tab-tools,
   .subpages > .text-button,
   .toast {
     display: none !important;
@@ -12170,6 +12177,7 @@ tr.order-drop-after > td {
 }
 .database-group-header .group-toggle {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   color: var(--text);
@@ -12179,7 +12187,11 @@ tr.order-drop-after > td {
   text-align: left;
 }
 .group-toggle > span:first-of-type {
-  max-width: 250px;
+  /* The name keeps its width on narrow screens, where the group's
+     checkbox now takes the selection column (#1347); the totals shorten
+     instead. */
+  flex-shrink: 0;
+  max-width: min(250px, 40vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -12191,9 +12203,16 @@ tr.order-drop-after > td {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
   margin-left: auto;
   color: var(--secondary);
   font-size: 11px;
+}
+.group-summary > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .database-list-group {
   border-bottom: 1px solid var(--border);
@@ -36587,18 +36606,116 @@ td.ai-filled {
 /* A database's active chips ("Nach Status", "1 ausgeblendet", filters,
    sorting, a search) without the accent (#1014): a firmer border and the
    text colour. The accent stays for "Neu" and the active view tab. */
-.database-toolbar .toolbar-chip.active {
+.database-toolbar .toolbar-chip.active,
+.database-tab-tools .toolbar-chip.active {
   color: var(--text);
   background: var(--bg);
   border-color: color-mix(in srgb, var(--text) 32%, var(--border));
 }
 .database-toolbar .toolbar-chip.active:hover,
-.database-toolbar .toolbar-chip.active.open {
+.database-toolbar .toolbar-chip.active.open,
+.database-tab-tools .toolbar-chip.active:hover {
   background: var(--hover);
 }
 .toolbar-chip-icon {
   width: 28px;
   padding: 0;
+}
+/* The view tabs with the search at the row's end (#1347); where the view
+   may not be changed (reading mode, read-only rights) filter and sort sit
+   there too, as plain icons. The row carries the tabs' line. */
+.database-tab-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.database-tab-row > .scroll-fade {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.database-tab-row .database-tabs {
+  border-bottom: 0;
+}
+.database-tab-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  margin-left: auto;
+  padding: 3px 0;
+}
+.database-tab-tools > .toolbar-right {
+  width: auto;
+  gap: 2px;
+  margin: 0 2px;
+}
+.quiet-tool {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--secondary);
+}
+/* Highlighted only while the person's own filters narrow the view. */
+.quiet-tool.active {
+  color: var(--blue);
+  background: var(--blue-light);
+}
+.quiet-tool[aria-expanded="true"]:not(.active) {
+  color: var(--text);
+  background: var(--hover);
+}
+/* Edit mode: Sort | Filters | Group, Properties, view settings. */
+.toolbar-divider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--border);
+}
+/* Below the tabs: the view's own filters, the person's badges and "Filter
+   hinzufügen"; or the view's ordering. */
+.personal-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0 4px;
+  font-size: 12px;
+}
+.personal-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  max-width: 100%;
+}
+.personal-filter-remove {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--muted);
+}
+.personal-filter-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.personal-filter-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.personal-filter-menu {
+  max-height: min(360px, 60dvh);
+  overflow-y: auto;
 }
 /* The open search is a <div>, not a <button>: without flex of its own its
    icon, field and ✕ sat on a line at the top of the chip – the text above

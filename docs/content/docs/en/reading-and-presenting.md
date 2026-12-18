@@ -25,7 +25,15 @@ Every heading can be **collapsed**: the small arrow to the left of a heading (it
 
 The book icon in the top bar (on a phone **Reading mode** in the `⋯` menu, or ++⌘ ⌥ E++, quick search → `> reading`) opens a document **for reading only**: nothing changes by accident, handles and the block menu disappear – handy on the phone and when reading aloud or presenting. The pencil switches back to editing. Tasks cannot be ticked off in reading mode – hovering the box shows "Cannot be changed in reading mode". {since=0.9.6} The device remembers the mode per page; permissions stay the same, and others keep their own mode. Database records have the same book icon at the top of the record (see [Databases](/databases)).
 
-Reading mode also covers everything embedded in the page: in **linked databases** you can't edit cells, add, delete or move records, or change views; a record opened from there is read-only too. Other people's changes keep showing up live. Its toolbar then shows only filter, sort and search; **Group**, **Properties** and **View and properties** are left out instead of greyed out – as for everyone who may not change a view. {since=0.15.1} Synced blocks, drawings, metrics, function graphs and extension blocks are locked in reading mode as well.
+Reading mode also covers everything embedded in the page. In **linked databases** the views stay as saved: filters, sorting, groups, columns, widths and view settings can't be changed, and records can't be reordered. The records themselves stay editable as far as your permissions allow: rename them, tick off tasks and checkboxes, change fields and drag board cards to another column. {since=0.15.1} A record opened from there follows its own mode. Other people's changes keep showing up live. Synced blocks, drawings, metrics, function graphs and extension blocks are locked in reading mode.
+
+### Your own filters {since=0.15.1}
+
+In reading mode – and for everyone who may not change a view – **Filter**, **Sorting** and **Search** are plain icons to the right of the views; **Group**, **Properties** and **View and properties** are left out. The view's saved filters stay the baseline. On top of them you add your own: a click on the filter icon shows them as chips below the views; a click on a chip changes it, ✕ removes it. **Add filter** opens the list of properties right away, with **Advanced filter** at the bottom for conditions in AND/OR groups – it shows as one chip. The filter icon is highlighted while your own filters apply.
+
+Your own filters belong to your account and apply on all your devices; the saved view stays unchanged, and nobody else sees them. The sort icon shows the view's order below the views.
+
+In edit mode, thin lines separate **Sort** | **Filter** | **Group**, **Properties** and **View and properties**; **Search** sits at the right of the views' row in both modes.
 
 ### Open for reading by default {since=0.13.4}
 
