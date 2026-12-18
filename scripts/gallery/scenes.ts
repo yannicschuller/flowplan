@@ -1,5 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
@@ -49,6 +52,73 @@ async function sharingExample(ctx: SceneContext) {
 // states do not depend on the hour the gallery runs), an urgent ticket at
 // risk, a normal one on track, one waiting (paused) and one done (met).
 // "Missed" needs a deadline to pass – the tests cover it.
+// Flowlets (#1318): the example of examples/flowlet-tasks as a ZIP, uploaded
+// once per name (every variant reuses it) – "Task list" approved for the
+// scenes that show it working, "Task list (new)" never approved, for the
+// approval itself.
+function exampleFlowletZip(name: string): Promise<Buffer> {
+  const dir = join(process.cwd(), "examples/flowlet-tasks");
+  const zip = new ZipFile();
+  for (const file of readdirSync(dir)) {
+    let bytes = readFileSync(join(dir, file));
+    if (file === "flowplan-plugin.json") bytes = Buffer.from(JSON.stringify({ ...JSON.parse(bytes.toString("utf8")), name }));
+    zip.addBuffer(bytes, file);
+  }
+  zip.end();
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    zip.outputStream.on("data", (chunk: Buffer) => chunks.push(chunk));
+    zip.outputStream.on("error", reject);
+    zip.outputStream.on("end", () => resolve(Buffer.concat(chunks)));
+  });
+}
+type FlowletInfo = { id: string; kind?: string; name: string; hash: string };
+async function exampleFlowlet(ctx: SceneContext, name = "Task list"): Promise<FlowletInfo> {
+  const find = async () =>
+    ((await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json()).plugins as FlowletInfo[]).find((p) => p.kind === "bundle" && p.name === name);
+  let flowlet = await find();
+  if (!flowlet) {
+    await ctx.api.post("/api/flowlets", {
+      headers: { origin: ctx.origin },
+      multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "flowlet-tasks.zip", mimeType: "application/zip", buffer: await exampleFlowletZip(name) } },
+    });
+    flowlet = await find();
+  }
+  if (!flowlet) throw new Error(`flowlet ${name}: not uploaded`);
+  return flowlet;
+}
+// A page with the example's block, bound to a task database of its own.
+async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolean) {
+  let bindings = "";
+  if (bind) {
+    const db = await ctx.fixture({ kind: "database", title: "Launch tasks" });
+    const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+    await ctx.command({
+      action: "database.update",
+      pageId: db,
+      version: database.version,
+      fields: [
+        { id: "title", name: "Title", type: "text" },
+        { id: "done", name: "Done", type: "checkbox" },
+        { id: "due", name: "Due", type: "date" },
+      ],
+      views: database.views,
+    });
+    for (const [title, done, due] of [
+      ["Write the release notes", false, "2026-03-12"],
+      ["Record the demo video", false, "2026-03-13"],
+      ["Update the screenshots", true, "2026-03-10"],
+      ["Tell the beta testers", false, ""],
+    ] as const)
+      await ctx.command({ action: "row.create", pageId: db, cells: { title, done, ...(due ? { due } : {}) } });
+    bindings = JSON.stringify({ tasks: { database: db, properties: { title: "title", done: "done", due: "due" } } });
+  }
+  const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const html = `<h2>Launch week</h2><p>What is still open before Friday:</p><div data-plugin="${flowlet.id}" data-plugin-type="tasks" data-plugin-label="Task list" data-plugin-data="null"${bindings ? ` data-plugin-bindings="${attr(bindings)}"` : ""} class="plugin-block">Task list</div><p>Questions go to the launch channel.</p>`;
+  const page = await ctx.fixture({ title: "Launch week", html });
+  if (bind) await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: page });
+  return page;
+}
 async function slaExample(ctx: SceneContext) {
   const db = await ctx.fixture({ kind: "database", title: "Helpdesk" });
   const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -197,17 +267,35 @@ async function occlusionDeck(ctx: SceneContext, title: string) {
 }
 // A product database whose table wraps its cells (#1311): a Files column
 // with four photos per record (and a PDF in the first), opened.
-async function productPhotos(ctx: SceneContext) {
+// The Photos column comes right after the title, the task fixture's other
+// columns but Status are hidden: otherwise they fill a desktop's width and
+// the thumbnails sit off screen to the right. 360 px fit three thumbnails
+// in a row (107 px, lib/file-thumbnails.ts), so the four photos wrap; a
+// 340 px column took two per row at 154 px, rows about 360 px tall. Phones
+// show a table view's records as cards (#992), without thumbnails; the
+// scene picks "Show as a table" there (the table that has them), with a
+// narrower column: two thumbnails in a row at 104 px.
+async function productPhotos(page: Page, ctx: SceneContext) {
   const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
   const db = await ctx.fixture({ kind: "database", title: "Product photos" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  const fields: { id: string }[] = [...database.fields, { id: "photos", name: "Photos", type: "files" }];
+  const title = fields[0].id;
   await ctx.command({
     action: "database.update",
     pageId: db,
     version: database.version,
-    fields: [...database.fields, { id: "photos", name: "Photos", type: "files" }],
+    fields,
     views: database.views.map((v: { type: string; columnWidths?: Record<string, number> }) =>
-      v.type === "table" ? { ...v, wrapCells: true, columnWidths: { ...v.columnWidths, photos: 340 } } : v,
+      v.type === "table"
+        ? {
+            ...v,
+            wrapCells: true,
+            columnWidths: { ...v.columnWidths, photos: ctx.phone ? 240 : 360 },
+            fieldOrder: [title, "photos", "status", ...fields.map((f) => f.id).filter((id) => ![title, "photos", "status"].includes(id))],
+            hiddenFields: fields.map((f) => f.id).filter((id) => ![title, "photos", "status"].includes(id)),
+          }
+        : v,
     ),
   });
   const upload = async (name: string, mimeType: string, buffer: Buffer) => {
@@ -233,6 +321,8 @@ async function productPhotos(ctx: SceneContext) {
     }
     await ctx.command({ action: "row.create", pageId: db, cells: { ...cells, photos: urls } });
   }
+  // Before the app loads (on about:blank localStorage throws).
+  if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
   await ctx.open(`#page=${db}`);
   return db;
 }
@@ -2100,6 +2190,67 @@ const editorScenes: Scene[] = [
       await menu(page).waitFor();
     },
   },
+  // Results from a transcript (#1317, components/ai-results.tsx): tasks
+  // with their target database and its properties, decisions, a record, a
+  // follow-up meeting and a page – the proposal mocked, nothing written.
+  {
+    id: "ai-results",
+    group: "Dialogs",
+    title: "Results from a transcript",
+    covers: ["components/ai-results.tsx", "app/ai-results.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Weekly sync", html: "<p>[00:12] Ben sends the offer by Friday.</p><p>[01:23] We start in May.</p>" });
+      const db = "00000000-0000-4000-8000-0000000000d1";
+      const members = [
+        { id: "00000000-0000-4000-8000-0000000000a1", name: "Ada Lovelace" },
+        { id: "00000000-0000-4000-8000-0000000000b1", name: "Ben Becker" },
+      ];
+      const item = (n: number, rest: Record<string, unknown>) => ({ id: String(n).padStart(32, "0"), ...rest });
+      await page.route("**/api/ai/results/propose", (route) =>
+        route.fulfill({
+          json: {
+            source: { key: `page:${id}`, kind: "recording", title: "Weekly sync", date: "2026-11-11", pageId: id, summarized: false, pendingAssignees: false },
+            items: [
+              item(1, { type: "task", text: "Send the offer to the customer", assignee: members[1].id, due: "2026-11-13", source: { start: 12 } }),
+              item(2, { type: "task", text: "Book a room for the workshop", assignee: null, due: null, source: { start: 95 } }),
+              item(3, { type: "task", text: "Share the slides", assignee: members[0].id, due: null, source: { start: 130 }, done: true }),
+              item(4, { type: "decision", text: "We start in May", reason: "The budget is approved then.", source: { start: 83 } }),
+              item(5, { type: "record", text: "Call Contoso about the renewal", databaseId: db, cells: { title: "Call Contoso about the renewal", owner: members[1].id }, source: { start: 150 } }),
+              item(6, { type: "followup", text: "Weekly sync", start: "2026-11-18T09:30", duration: 45, attendees: [members[1].id], source: { start: 170 } }),
+              item(7, { type: "page", text: "Launch concept", markdown: "# Launch concept\n\n- Beta in October\n- Release in May" }),
+            ],
+            targets: { tasks: { kind: "database", databaseId: db, fields: { title: "title", assignee: "owner", due: "due" } }, decisions: { kind: "page", pageId: id } },
+            remembered: { tasks: true, decisions: false },
+            catalog: {
+              spaces: [{ id: ctx.ids.spaceId, name: "Product" }],
+              databases: [
+                {
+                  id: db,
+                  title: "Action items",
+                  fields: [
+                    { id: "title", name: "Task", type: "text" },
+                    { id: "owner", name: "Owner", type: "person" },
+                    { id: "due", name: "Due", type: "date" },
+                  ],
+                },
+              ],
+              currentPage: { id, title: "Weekly sync" },
+              records: [],
+              members,
+            },
+            spaceId: ctx.ids.spaceId,
+            types: ["task", "decision", "record", "followup", "page", "database"],
+            prepared: 1,
+          },
+        }),
+      );
+      await ctx.open(`#page=${id}`);
+      await documentReady(page);
+      await page.evaluate((pageId) => window.dispatchEvent(new CustomEvent("flowplan:extract-results", { detail: { pageId } })), id);
+      await page.locator(".ai-results-card").first().waitFor();
+      await ctx.settle();
+    },
+  },
   {
     // The submenu "Appearance" of the page menu (design review).
     id: "page-menu-appearance",
@@ -2687,6 +2838,68 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, /^SLA ·/);
     },
   },
+  // Flowlets (#1318): the example task list in a page, bound to a database
+  // and approved; and a new Flowlet waiting for its approval.
+  {
+    id: "flowlet-in-page",
+    group: "Documents & editor",
+    title: "Flowlet – task list in a page",
+    covers: ["components/flowlet-block.ts"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const id = await flowletPage(ctx, flowlet, true);
+      await ctx.open(`#page=${id}`);
+      await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+    },
+  },
+  {
+    id: "flowlet-consent",
+    group: "Documents & editor",
+    title: "Flowlet – approve its permissions",
+    covers: ["components/flowlet-block.ts"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx, "Task list (new)");
+      const id = await flowletPage(ctx, flowlet, false);
+      await ctx.open(`#page=${id}`);
+      await page.locator(".flowlet-consent").first().waitFor();
+    },
+  },
+  {
+    id: "flowlet-settings",
+    group: "Settings",
+    title: "Flowlets – settings with an uploaded Flowlet",
+    covers: ["components/flowlet-settings.tsx"],
+    steps: async (page, ctx) => {
+      await exampleFlowlet(ctx);
+      await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
+      await page.getByText("Task list 1.0.0").first().waitFor();
+    },
+  },
+  {
+    id: "flowlet-admin",
+    group: "Admin",
+    title: "Flowlets – administration",
+    covers: ["components/settings/admin/flowlets.tsx"],
+    steps: async (page, ctx) => {
+      await exampleFlowlet(ctx);
+      await ctx.open(settingsHash({ area: "admin", section: "extensions" }));
+      await page.getByText("Flowlets of this instance").first().waitFor();
+    },
+  },
+  {
+    id: "group-edit-rights",
+    group: "Settings",
+    title: "Group – permissions (Create Flowlets)",
+    covers: ["components/settings/user/group-edit.tsx"],
+    steps: async (page, ctx) => {
+      const name = "Flowlet builders";
+      const groups = (await (await ctx.api.get(`/api/settings?workspace=${ctx.ids.workspaceId}`)).json().catch(() => ({})))?.groups as { name: string }[] | undefined;
+      if (!groups?.some((g) => g.name === name)) await ctx.command({ action: "group.create", workspaceId: ctx.ids.workspaceId, name }).catch(() => {});
+      await ctx.open(settingsHash({ area: "settings", section: "groups" }));
+      await button(page, `Manage members of ${name}`).first().click();
+      await page.getByText("Group permissions").first().waitFor();
+    },
+  },
   // Replies to requesters by e-mail (#1093): a record that came in through
   // an inbound address with replies on – "Intern | Antwort an Anfragende"
   // above its comment box; and the address in the settings with its
@@ -3201,9 +3414,9 @@ const databaseScenes: Scene[] = [
     id: "database-table-wrapped-files",
     group: "Databases",
     title: "Table with wrapped cells – image thumbnails",
-    covers: ["components/file-thumbnails.tsx"],
+    covers: ["components/file-thumbnails.tsx", "lib/file-thumbnails.ts"],
     steps: async (page, ctx) => {
-      await productPhotos(ctx);
+      await productPhotos(page, ctx);
       await page.locator(".data-table.wrap-cells .file-thumb img").nth(5).waitFor();
     },
   },
@@ -3214,7 +3427,7 @@ const databaseScenes: Scene[] = [
     title: "Table with wrapped cells – photos in the viewer",
     covers: ["components/file-image-viewer.tsx"],
     steps: async (page, ctx) => {
-      await productPhotos(ctx);
+      await productPhotos(page, ctx);
       await page.locator(".data-table.wrap-cells .file-thumb").nth(1).click();
       await page.locator(".image-viewer .expand-viewer-count").waitFor();
     },
@@ -4471,12 +4684,54 @@ const errorScenes: Scene[] = [
 ];
 
 const mobileScenes: Scene[] = [
+  // Moving blocks on a phone (#1315): a faint handle at every block (no
+  // caret, no keyboard), "Arrange blocks" with its rows and grips, and
+  // "Move to …" listing every place of the page.
+  {
+    id: "phone-block-handles",
+    group: "Mobile-only",
+    title: "Faint block handles on a phone",
+    devices: ["phone"],
+    covers: ["components/document-block-controls.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Handles");
+      await page.getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ }).waitFor();
+    },
+  },
+  {
+    id: "phone-block-arrange",
+    group: "Mobile-only",
+    title: "Arrange blocks",
+    devices: ["phone"],
+    covers: ["components/block-arrange.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Arrange");
+      await page.getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ }).click();
+      await page.getByRole("menuitem", { name: "Arrange blocks", exact: true }).click();
+      await waitDialog(page, "Arrange blocks");
+    },
+  },
+  {
+    id: "phone-block-move-to",
+    group: "Mobile-only",
+    title: "Block menu: move to …",
+    devices: ["phone"],
+    covers: ["components/document-block-controls.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Move to");
+      await page.getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ }).click();
+      await page.getByRole("menuitem", { name: "Move to …", exact: true }).click();
+      await page.getByRole("menuitem", { name: "To the end", exact: true }).waitFor();
+    },
+  },
   {
     id: "phone-drawer",
     group: "Mobile-only",
     title: "Navigation drawer",
     path: "#home",
     devices: ["phone"],
+    // The drawer slides and the page dims with the tap (#1314).
+    covers: ["components/mobile-tab-bar.tsx", "components/drawer-swipe.ts", "app/drawer-swipe.css"],
     steps: async (page) => {
       await openDrawer(page);
     },

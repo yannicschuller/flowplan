@@ -82,6 +82,11 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // New public links of the last day (#819, lib/public-sharing.ts): they
   // keep counting for the target, so a merge frees no daily limit.
   "public_share_events.user_id": "move",
+  // Results from transcripts (#1317): who added an item or remembered a
+  // target, and the suggestions prepared for a person.
+  "ai_results.created_by": "move",
+  "ai_result_mappings.updated_by": "move",
+  "ai_result_sets.user_id": "move",
   "idempotency_keys.user_id": "drop",
   "mobile_devices.user_id": "drop",
   // Device keys of the apps (lib/app-devices.ts): registered again at the next sign-in.
@@ -328,6 +333,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "inbound_addresses.created_by": "move",
   "custom_domains.created_by": "move",
   "plugins.created_by": "move",
+  // Flowlets (#1318): who uploaded a version, who approved its grants.
+  "plugin_versions.created_by": "move",
+  "plugin_consents.approved_by": "move",
   "e2ee_snapshots.created_by": "move",
   "e2ee_updates.created_by": "move",
   "e2ee_space_keys.sealed_by": "move",

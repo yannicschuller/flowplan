@@ -61,6 +61,7 @@ import { bannersFor } from "./instance-banners";
 import type { TransactionHook } from "./idempotency";
 import { teamReply } from "./service-desk";
 import { deletePlugin, updatePlugin } from "./plugins";
+import { activateFlowletVersion, approveFlowlet, blockFlowlet, deleteFlowletVersion, setGroupRights } from "./flowlets";
 import { addDomain, removeDomain, savePublicationTheme } from "./custom-domains";
 import { afterEncryptedPageCreate, e2eeCommand, encryptedPageData, guardEncryptedCommand, isEncryptedPage, makeSpaceEncrypted, requirePlaintext } from "./e2ee-server";
 import { emergencyCommand } from "./emergency-access";
@@ -4903,6 +4904,20 @@ async function runCommand(
       case "plugin.delete":
         result = await deletePlugin(user, b);
         break;
+      // Flowlets (#1318, lib/flowlets.ts); uploading is POST /api/flowlets.
+      case "flowlet.activate":
+        result = await activateFlowletVersion(user, b);
+        break;
+      case "flowlet.version.delete":
+        result = await deleteFlowletVersion(user, b);
+        break;
+      case "flowlet.approve":
+        result = await approveFlowlet(user, b);
+        break;
+      case "admin.flowlet.block":
+        requireAdmin(user);
+        result = await blockFlowlet(user, b);
+        break;
       case "form.update": {
         const formPage = await write();
         await database(pid());
@@ -5375,7 +5390,7 @@ async function runCommand(
       case "group.create": {
         await requireMember(user, wid(), "owner");
         const gid = id();
-        await run("INSERT INTO groups VALUES(?,?,?)", gid, wid(), str.parse(b.name));
+        await run("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)", gid, wid(), str.parse(b.name));
         result = { id: gid };
         break;
       }
@@ -5383,6 +5398,10 @@ async function runCommand(
       // a space (#816, lib/workspace-groups.ts).
       case "group.rename":
         result = await renameGroup(user, b);
+        break;
+      // Group permissions (#1318): "Flowlets erstellen".
+      case "group.rights":
+        result = await setGroupRights(user, b);
         break;
       case "group.delete":
         result = await deleteGroup(user, b);

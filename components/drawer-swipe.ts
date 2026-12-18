@@ -19,6 +19,7 @@ import { OPEN_EDGE, drawerSwipeApplies, openFrom } from "@/lib/edge-swipe";
 import { edgeSwipePref, onEdgeSwipePref, reportEdgeSwipe } from "@/lib/edge-swipe-pref";
 import { nativeApp, nativeHaptic } from "@/lib/native-app";
 import { PHONE_MEDIA } from "@/lib/phone-media";
+import { navDrawerShown } from "@/lib/nav-drawer";
 
 // Moved this far before deciding: sideways (drawer) or not (scroll).
 const DECIDE = 10;
@@ -26,14 +27,17 @@ const DECIDE = 10;
 // page tree by a thumb drifts sideways a little.
 const SLANT = 1.3;
 const IGNORE =
-  "[role=dialog], canvas, .whiteboard, .wb-root, input[type=range], [data-no-edge-swipe], .sidebar-resize";
+  "[role=dialog], canvas, .whiteboard, .wb-root, input[type=range], [data-no-edge-swipe]:not([data-no-edge-swipe=held]), .sidebar-resize";
+// Kept from the drawer only once a finger has held them (a block handle,
+// #1315: one per block on touch screens): a quick swipe from one opens the
+// drawer, a held one drags its block.
+const HELD = "[data-no-edge-swipe=held]";
 
-export function useDrawerSwipe(
-  open: boolean,
-  setOpen: (open: boolean) => void,
-) {
-  const state = useRef({ open, setOpen });
-  state.current = { open, setOpen };
+// `setOpen` changes the drawer; whether it is open is what it shows now
+// (lib/nav-drawer.ts), even while the app still renders the last change.
+export function useDrawerSwipe(setOpen: (open: boolean) => void) {
+  const state = useRef({ setOpen });
+  state.current = { setOpen };
   useEffect(() => {
     const phone = window.matchMedia(PHONE_MEDIA);
     const ios =
@@ -70,6 +74,7 @@ export function useDrawerSwipe(
     let last = { x: 0, t: 0 };
     let velocity = 0;
     let pointer: { id: number; target: Element | null } | null = null;
+    let holdable: Element | null = null;
     let unlisten: (() => void) | null = null;
     const parts = () => ({
       sidebar: document.querySelector<HTMLElement>(".app-shell > .sidebar"),
@@ -85,6 +90,8 @@ export function useDrawerSwipe(
       sidebar.style.transform = `translateX(${(shown - 1) * 100}%)`;
       if (scrim) {
         scrim.style.display = "block";
+        // Closed, the scrim waits hidden (app/globals.css).
+        scrim.style.visibility = "visible";
         scrim.style.transition = "none";
         scrim.style.opacity = String(shown);
       }
@@ -112,7 +119,8 @@ export function useDrawerSwipe(
       const touch = e.touches[0];
       const target = e.target as Element | null;
       if (target?.closest(IGNORE)) return;
-      const { open } = state.current;
+      holdable = target?.closest(HELD) ?? null;
+      const open = navDrawerShown();
       if (!open && !applies()) return;
       if (open) {
         // Closing: on the sidebar or the dimmed page.
@@ -163,7 +171,8 @@ export function useDrawerSwipe(
         if (
           Math.abs(dy) * SLANT > Math.abs(dx) ||
           (start.open ? dx > 0 : dx < 0) ||
-          !e.cancelable
+          !e.cancelable ||
+          holdable?.hasAttribute("data-drag-lifted")
         ) {
           start = null;
           unlisten?.();
@@ -227,7 +236,7 @@ export function useDrawerSwipe(
         // Settled open or closed by the swipe: a light tick in the app
         // (#777); springing back to where it was stays quiet.
         if (next !== was.open) nativeHaptic("light");
-      }, 220);
+      }, 300);
     };
     // Once the drawer has the gesture, the page underneath gets nothing more
     // of it (a block handle in the document would otherwise drag along).

@@ -74,23 +74,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      # Turbopack's build cache (on by default since Next.js 16.3), kept
-      # between runs: a build on top of the last one's cache took 30 s
-      # instead of 3 min locally. Keyed on the lockfile; the newest one of
-      # the same lockfile is restored. Image builds (Dockerfile) never see it.
-      - uses: actions/cache@v6
-        with:
-          path: .next/cache
-          # v2: Turbopack panicked on a cache from before the merged API
-          # route and turbopackServerSideNestedAsyncChunking (2026-11-19).
-          key: next-build-v2-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: next-build-v2-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      # No Turbopack build cache (FLOWPLAN_BUILD_CACHE=off, next.config.ts):
+      # a cache restored from another commit made builds slower than a cold
+      # one (3.5 to 5 min) as soon as a branch changed shared code (6 to 17 min
+      # on four feature branches), and their combination (PR #1327) lost the
+      # runner after 20 min. Each cache was about 3 GB and pushed the npm and
+      # Playwright caches out of the repository's 10 GB.
       # The types were checked two steps above; Next.js's own check would
       # start a second tsc on top of the build's memory. Without a build cache
       # that is where the runner was lost (four builds on 2026-12-15, each at
       # "Running TypeScript" after a cold compile).
       - run: npm run build
         env:
+          FLOWPLAN_BUILD_CACHE: "off"
           NEXT_TELEMETRY_DISABLED: "1"
           FLOWPLAN_SKIP_TYPECHECK: "1"
       - run: npm run check:standalone

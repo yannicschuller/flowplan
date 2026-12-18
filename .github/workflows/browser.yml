@@ -127,14 +127,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      # Turbopack's build cache (on by default since Next.js 16.3): a build
-      # on top of the last one's cache took 30 s instead of 3 min locally.
-      # Its own key: this build differs from CI's (lib/e2e-build.ts).
-      - uses: actions/cache@v6
-        with:
-          path: .next-e2e/cache
-          key: e2e-build-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: e2e-build-${{ hashFiles('package-lock.json') }}-
+      # No Turbopack build cache: see ci.yml (job build).
       # The draw.io Flowplan ships (#454), as in the image: the release
       # pinned in scripts/drawio.json, checked against its SHA-256 and kept
       # between runs; build:e2e puts it next to the standalone server.
@@ -146,6 +139,7 @@ jobs:
       # CI checks the types.
       - run: npm run build:e2e
         env:
+          FLOWPLAN_BUILD_CACHE: "off"
           FLOWPLAN_SKIP_TYPECHECK: "1"
       # One file: the artifact keeps neither file modes nor links.
       - run: tar -cf "$RUNNER_TEMP/e2e-build.tar" .next-e2e/standalone

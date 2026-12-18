@@ -166,6 +166,8 @@ export function TextMenu({
   onAi,
   cards = "hidden",
   onCards,
+  results = "hidden",
+  onResults,
   tools,
   comments = true,
 }: {
@@ -184,6 +186,10 @@ export function TextMenu({
   // hidden without the AI feature "flashcards", disabled where the AI may not read.
   cards?: AiAvailability;
   onCards?: (text: string) => void;
+  // "Ergebnisse" from the selection (#1317, components/ai-results.tsx):
+  // hidden without the AI feature "actions", disabled where the AI may not read.
+  results?: AiAvailability;
+  onResults?: (text: string) => void;
   // The toolbar's other actions, for the full menu (#235).
   tools?: TextMenuTools;
 }) {
@@ -1222,6 +1228,23 @@ export function TextMenu({
             }}
           >
             <Cards size={15} /> {t("Lernkarten", "Flashcards")}
+          </button>
+        )}
+        {!empty && results !== "hidden" && onResults && (
+          <button
+            type="button"
+            role="menuitem"
+            aria-disabled={results === "blocked" || undefined}
+            aria-label={t("Ergebnisse ableiten", "Extract results")}
+            title={results === "blocked" ? aiHint : t("Aufgaben, Entscheidungen und mehr aus der Auswahl mit KI ableiten", "Extract tasks, decisions and more from the selection with AI")}
+            onClick={() => {
+              if (results === "blocked") return;
+              const text = editor.state.doc.textBetween(from, to, "\n");
+              close();
+              onResults(text);
+            }}
+          >
+            <ListChecks size={15} /> {t("Ergebnisse", "Results")}
           </button>
         )}
       </div>

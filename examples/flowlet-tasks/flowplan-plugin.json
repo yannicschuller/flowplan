@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 2,
+  "name": "Task list",
+  "version": "1.0.0",
+  "description": "A small task list bound to a database: shows the open tasks, ticks them off and adds new ones.",
+  "entry": "index.html",
+  "blocks": [
+    { "type": "tasks", "label": "Task list", "icon": "✅", "description": "Open tasks of a database", "dataSources": ["tasks"] }
+  ],
+  "dataSources": {
+    "tasks": {
+      "name": "Tasks",
+      "description": "A database with a title and a checkbox",
+      "properties": {
+        "title": { "name": "Title", "type": "text", "required": true },
+        "done": { "name": "Done", "type": "checkbox", "required": true },
+        "due": { "name": "Due", "type": "date" }
+      }
+    }
+  },
+  "grants": ["records.read", "records.subscribe", "records.update", "records.create"],
+  "size": { "height": 220, "maxHeight": 800 }
+}

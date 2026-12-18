@@ -118,6 +118,7 @@ import {
   type Person,
 } from "./meeting-core";
 import type { Field, Identity, Page } from "./types";
+import { DEFAULT_RESULT_SETTINGS, RESULT_MODES, RESULT_TYPES } from "./ai/results-core";
 import { publishUpload, readUpload } from "./storage";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
@@ -152,6 +153,21 @@ export const meetingSettingsSchema = z.object({
     .max(MEETING_LANGUAGES.length * 2)
     .default([])
     .transform((list) => MEETING_LANGUAGES.filter((l) => list.includes(l))),
+  // Results from transcripts (#1317, lib/ai/results.ts): off by default;
+  // "button" offers them on the block and on recordings, "auto" prepares
+  // them after processing and tells the person in the inbox – it never
+  // writes. The kinds of results offered, and where tasks go by default.
+  results: z
+    .object({
+      mode: z.enum(RESULT_MODES).catch("off").default("off"),
+      types: z
+        .array(z.string())
+        .max(RESULT_TYPES.length * 2)
+        .default([...RESULT_TYPES])
+        .transform((list) => RESULT_TYPES.filter((t) => list.includes(t))),
+      taskDatabaseId: z.uuid().nullable().catch(null).default(null),
+    })
+    .default({ ...DEFAULT_RESULT_SETTINGS, types: [...RESULT_TYPES] }),
 });
 export type MeetingSettings = z.infer<typeof meetingSettingsSchema>;
 // What the speech recognition gets from the workspace: the glossary and,
@@ -196,7 +212,7 @@ export async function saveMeetingSettings(user: Identity, workspaceId: string, i
   await requireMember(user, workspaceId, "owner");
   const next = meetingSettingsSchema.parse({ ...(await meetingSettings(workspaceId)), ...((input && typeof input === "object" ? input : {}) as object) });
   await run("UPDATE workspaces SET meeting_settings=? WHERE id=?", JSON.stringify(next), workspaceId);
-  await audit(user.id, "workspace.meetings", workspaceId, JSON.stringify({ retention: next.retention, days: next.retentionDays, consent: next.consentRequired, languages: next.languages }));
+  await audit(user.id, "workspace.meetings", workspaceId, JSON.stringify({ retention: next.retention, days: next.retentionDays, consent: next.consentRequired, languages: next.languages, results: next.results.mode }));
   return await readMeetingSettings(user, workspaceId);
 }
 
@@ -407,6 +423,7 @@ export async function meetingStatusOrNew(user: Identity, meetingId: string) {
     audioUntil: null,
     summarizedAt: null,
     pendingAssignees: [],
+    resultsReady: false,
     consentAt: null,
     consentRequired: false,
     transcription: transcriptionEnabled(),
@@ -432,6 +449,8 @@ export async function meetingStatus(user: Identity, meetingId: string, options: 
     // Who the summary gave a task to and is not told yet: the block offers
     // "Zuständige benachrichtigen" (confirmMeetingAssignees).
     pendingAssignees: await pendingAssignees(row),
+    // Results prepared after processing for this person (#1317, "auto").
+    resultsReady: !!(await one("SELECT 1 FROM ai_result_sets WHERE source=? AND user_id=?", `meeting:${row.id}`, user.id)),
     consentAt: row.consent_at,
     consentRequired: settings.consentRequired,
     transcription: transcriptionEnabled(),
@@ -1090,6 +1109,12 @@ async function processMeeting(actor: Identity, meetingId: string, language: Meet
     const result = await writeSummary(actor, row, { language });
     await fillRecordProperties(actor, row);
     await setStatus(row.id, "done", result.note);
+    // "Automatically after processing" (#1317): suggestions prepared for
+    // the person who recorded – nothing is written.
+    if (settings.results.mode === "auto" && !result.note) {
+      const { prepareResults } = await import("./ai/results");
+      await prepareResults(actor, row.workspace_id, { kind: "meeting", meetingId: row.id }).catch((error) => console.warn("Results of a meeting skipped", (error as Error)?.message || error));
+    }
   } catch (error) {
     const { message, detail } = failure(error, "Die Zusammenfassung ist fehlgeschlagen.");
     if (!(error instanceof HttpError)) console.error("Besprechung: Zusammenfassung fehlgeschlagen", detail);
@@ -1165,7 +1190,11 @@ async function readers(page: Page, rowId: string | null): Promise<Person[]> {
   for (const p of people) if (await mayHear(p.id, page, rowId)) out.push(p);
   return out;
 }
-const today = () => new Date().toISOString().slice(0, 10);
+// The day the meeting took place: the block's date, else when it was made.
+export const meetingDay = (meeting: PMNode, row: Pick<MeetingRow, "created_at">) => {
+  const date = String(meeting.attrs.date || "");
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date(Number(row.created_at) || Date.now()).toISOString().slice(0, 10);
+};
 
 // Writes the summary part from the transcript and the notes as they are
 // now (people may add to them after the meeting); with fewer
@@ -1214,7 +1243,8 @@ async function writeSummary(actor: Identity, row: MeetingRow, options: { languag
       attendees,
       language,
       instructions: presetPrompt(instructions, custom),
-      today: today(),
+      // Relative dates ("next Friday") count from the meeting's day (#1317).
+      today: meetingDay(found.node, row),
     }),
     meetingSummarySchema,
     { workspaceId: page.workspace_id, pageId: page.id, rowId: row.row_id },
@@ -1306,6 +1336,103 @@ export async function confirmMeetingAssignees(user: Identity, meetingId: string,
     }
   }, user);
   return { ...(await meetingStatus(user, row.id)), told };
+}
+
+// ---- Results (#1317, lib/ai/results.ts) ----
+
+type SummaryEntry = { text: string; assignee: string | null; due: string | null; reason: string | null; sid: string | null; start: number | null };
+const DECISION_HEADINGS = new Set(Object.values(MEETING_TEXT).map((labels) => labels.decisions.toLowerCase()));
+// A summary line's own words (without its source chips and its owner) and
+// its first source.
+function summaryLine(paragraph: PMNode | null | undefined) {
+  let text = "",
+    assignee: string | null = null,
+    sid: string | null = null,
+    start: number | null = null;
+  paragraph?.forEach((node) => {
+    if (node.isText) text += node.text || "";
+    else if (node.type.name === "mention") assignee ||= String(node.attrs.userId || "") || null;
+    else if (node.type.name === "meetingCite" && !sid) {
+      sid = String(node.attrs.sid || "") || null;
+      const at = Number(node.attrs.start);
+      start = node.attrs.start !== null && node.attrs.start !== undefined && Number.isFinite(at) ? at : null;
+    }
+  });
+  return { text: text.replace(/\s+/g, " ").trim(), assignee, sid, start };
+}
+// What the results of a meeting block are made from: its transcript, the
+// tasks and decisions its summary has already (they are offered as they
+// are – no second task list) and the day it took place. As the person:
+// they must be able to change the page, and the AI to read it.
+export async function meetingResultsSource(user: Identity, meetingId: string) {
+  const { row, page } = await meetingFor(user, meetingId, true);
+  const found = findMeeting(await readDocument(page.id, row.row_id), row.id);
+  if (!found) throw new HttpError(404, "Der Besprechungsblock wurde aus der Seite entfernt.");
+  const segments = segmentsOf(found.node).filter((s) => !s.hallucination);
+  const summary = partOf(found.node, "meetingSummary")?.node;
+  const tasks: SummaryEntry[] = [];
+  const decisions: SummaryEntry[] = [];
+  let section = "";
+  summary?.forEach((node) => {
+    if (node.type.name === "heading") {
+      if (Number(node.attrs.level) <= 3) section = DECISION_HEADINGS.has(node.textContent.trim().toLowerCase()) ? "decisions" : "";
+      return;
+    }
+    if (node.type.name === "taskList")
+      node.forEach((item) => {
+        if (item.attrs.checked) return;
+        const line = summaryLine(item.firstChild);
+        if (line.text) tasks.push({ ...line, due: /^\d{4}-\d{2}-\d{2}$/.test(String(item.attrs.due || "")) ? String(item.attrs.due) : null, reason: null });
+      });
+    if (node.type.name === "bulletList" && section === "decisions")
+      node.forEach((item) => {
+        const line = summaryLine(item.firstChild);
+        let reason: string | null = null;
+        item.forEach((child) => {
+          if (child.type.name === "bulletList" && !reason) reason = child.firstChild?.textContent.trim() || null;
+        });
+        if (line.text) decisions.push({ ...line, assignee: null, due: null, reason });
+      });
+  });
+  const agenda = partOf(found.node, "meetingAgenda")?.node;
+  return {
+    meetingId: row.id,
+    page,
+    rowId: row.row_id,
+    ownerId: row.created_by,
+    title: String(found.node.attrs.title || "") || page.title,
+    date: meetingDay(found.node, row),
+    segments,
+    notes: agenda ? agenda.textBetween(0, agenda.content.size, "\n", " ").trim() : "",
+    summarized: !!summary && (tasks.length > 0 || decisions.length > 0 || summary.textContent.trim().length > 0),
+    tasks,
+    decisions,
+    pendingAssignees: pendingIds(row).length > 0,
+  };
+}
+// Tasks of the summary that went into a database instead (results): they
+// leave the summary's task list – one list of tasks, not two – and a line
+// says where they are now. The earlier summary stays in the versions.
+export async function moveSummaryTasks(user: Identity, meetingId: string, texts: string[], note: string) {
+  const { row } = await meetingFor(user, meetingId, true);
+  const gone = new Set(texts.map((t) => t.replace(/\s+/g, " ").trim().toLowerCase()));
+  if (!gone.size) return;
+  await editPart(user, row, "meetingSummary", (_meeting, part) => {
+    const schema = rewriteSchema();
+    const out: PMNode[] = [];
+    let moved = false;
+    part.forEach((node) => {
+      if (node.type.name !== "taskList") return void out.push(node);
+      const kept: PMNode[] = [];
+      node.forEach((item) => {
+        if (gone.has(summaryLine(item.firstChild).text.toLowerCase())) moved = true;
+        else kept.push(item);
+      });
+      if (kept.length) out.push(node.type.create(node.attrs, Fragment.fromArray(kept)));
+      if (kept.length !== node.childCount) out.push(schema.nodeFromJSON({ type: "paragraph", content: [{ type: "text", text: note }] }));
+    });
+    return moved ? out : null;
+  });
 }
 
 const regenerateInput = z.object({

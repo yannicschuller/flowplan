@@ -58,9 +58,27 @@ spec:
         - name: whisper
           image: "{{ .Values.calls.whisper.image.repository }}:{{ .Values.calls.whisper.image.tag }}"
           imagePullPolicy: {{ .Values.calls.whisper.image.pullPolicy }}
+          # speaches 0.8.3 downloads no model by itself: at start the
+          # transcripts' and the captions' model are fetched into the cache
+          # (once) and loaded – int8 on the CPU, kept in memory (TTL -1).
+          command:
+            - sh
+            - -c
+            - >-
+              (until curl -sf http://localhost:8000/health >/dev/null; do sleep 2; done;
+              ffmpeg -loglevel error -y -f lavfi -i anullsrc=r=16000:cl=mono -t 1 /tmp/warm.wav;
+              for m in $FLOWPLAN_WHISPER_MODELS; do
+              curl -sf -X POST "http://localhost:8000/v1/models/$m" >/dev/null || echo "whisper: could not download $m";
+              curl -sf -o /dev/null -F file=@/tmp/warm.wav -F "model=$m" http://localhost:8000/v1/audio/transcriptions || true;
+              done) &
+              exec uvicorn --factory speaches.main:create_app
           env:
-            - name: PRELOAD_MODELS
-              value: {{ printf "[%q]" .Values.calls.whisper.model | quote }}
+            - name: WHISPER__COMPUTE_TYPE
+              value: {{ .Values.calls.whisper.computeType | quote }}
+            - name: WHISPER__TTL
+              value: "-1"
+            - name: FLOWPLAN_WHISPER_MODELS
+              value: {{ printf "%s %s" .Values.calls.whisper.model .Values.calls.whisper.captionModel | quote }}
           ports:
             - name: http
               containerPort: 8000

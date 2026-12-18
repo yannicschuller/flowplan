@@ -6,6 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
+import { readFileSync } from "node:fs";
 
 const win = new Window({ url: "https://flowplan.test/" });
 Object.assign(globalThis, {
@@ -140,4 +141,23 @@ test("a click on a thumbnail opens the viewer at that image, with all of the cel
   await act(async () => cellRoot.unmount());
   await act(async () => root.unmount());
   document.body.replaceChildren();
+});
+
+// The thumbnails' rules apply only inside a cell's .file-thumbs: the class
+// .file-thumb alone is also the 32 px image of a file in the Files editor
+// (components/cell-input.tsx), which the unscoped rules of #1311 made 72 px
+// with a frame.
+test("the thumbnails' styles do not reach the Files editor's image", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selectors: m[1].split(",").map((x) => x.trim()), body: m[2] }));
+  const thumbRules = rules.filter((r) => r.body.includes("--file-thumb") || r.selectors.some((x) => /\.file-thumb(?![\w-])/.test(x)));
+  assert.ok(thumbRules.some((r) => r.body.includes("var(--file-thumb")), "the sized thumbnail rule");
+  for (const r of thumbRules) {
+    for (const selector of r.selectors) {
+      if (!/\.file-thumb(?![\w-])/.test(selector)) continue;
+      // The editor's own rule, and the cell's scoped ones.
+      if (selector === ".file-thumb") assert.match(r.body, /width:\s*32px/, "only the editor's 32 px rule stands alone");
+      else assert.match(selector, /\.file-thumbs \.file-thumb/, selector);
+    }
+  }
 });

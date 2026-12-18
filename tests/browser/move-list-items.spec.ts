@@ -44,6 +44,11 @@ async function move(page: Page, text: string, direction: "up" | "down", mobile: 
   await line.tap();
   await page.getByRole("button", { name: new RegExp(`^Blockaktionen: .* · ${text}`) }).tap();
   await page.getByRole("menuitem", { name: direction === "up" ? "Nach oben" : "Nach unten", exact: true }).tap();
+  // The sheet stays open for the next step (#1315); closed as a user would.
+  const sheet = page.locator(".block-menu-sheet");
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Schließen", exact: true }).tap();
+  await expect(sheet).not.toBeVisible();
 }
 
 async function openDay(page: Page, html: string, title: string) {
