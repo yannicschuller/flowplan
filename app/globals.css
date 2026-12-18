@@ -90,6 +90,9 @@
     monospace;
   /* Pages set in "Serif"; a workspace's heading face takes its place. */
   --font-page-serif: Georgia, serif;
+  /* Every other table row with "Zeilen abwechselnd hinterlegen": between
+     the page and --surface (the hover), so a hovered row still shows. */
+  --row-stripe: #f9f8f3;
   /* Default avatars (components/ui.tsx Avatar): four pastels by name, the
      initials in --avatar-text. */
   --avatar-tint-0: #e5edff;
@@ -4341,6 +4344,47 @@ tr:hover .row-open,
 }
 .calendar-time-resize.end {
   bottom: 0;
+}
+/* Short entries (#1293, components/database-calendar.tsx): under 45 minutes
+   the title and the time share one line ("Admin 10:15–10:45", the time
+   gives way first), the symbol sits in the middle, and the resize handles
+   lie on the border, not on the text. Under 26 px (15 minutes) the line
+   loses its padding. */
+.calendar-time-event.short .calendar-time-body {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 24px 2px 5px;
+  line-height: 1.25;
+}
+.calendar-time-event.short .calendar-time-body strong {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+}
+.calendar-time-event.short .calendar-time-body span {
+  flex: 0 1000 auto;
+  width: auto;
+  min-width: 0;
+}
+.calendar-time-event.tiny .calendar-time-body {
+  padding-block: 0;
+  font-size: 10px;
+}
+.calendar-time-event.short > .calendar-edit {
+  top: 50%;
+  translate: 0 -50%;
+  height: 20px;
+  min-height: 0;
+}
+.calendar-time-event.short .calendar-time-resize {
+  height: 6px;
+}
+.calendar-time-event.short .calendar-time-resize.start {
+  top: -3px;
+}
+.calendar-time-event.short .calendar-time-resize.end {
+  bottom: -3px;
 }
 @media (max-width: 600px) {
   .calendar-hours-scroll {
@@ -8762,6 +8806,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --secondary: #b3afbd;
   --blue: #959bff;
   --blue-light: #2a2a55;
+  --row-stripe: #1a1920;
   --accent-strong: #b9bcff;
   /* Hovered primary buttons: the lighter lavender of --accent-strong,
      declared again so a dark element inside a light page resolves it here. */
@@ -10599,6 +10644,14 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   height: 16px;
   cursor: pointer;
 }
+/* Zebra rows (view.zebra, "Zeilen abwechselnd hinterlegen"): every other
+   record of a tbody (a group starts anew) lightly shaded, the frozen cells
+   too (they win over .sticky-col's page background by specificity). Hover,
+   keyboard focus and the selection keep their own colours: their rules are
+   more specific, or as specific and later. */
+.configurable-table.zebra-rows :where(tbody tr[data-row-id]:nth-child(even of [data-row-id])) > td {
+  background: var(--row-stripe);
+}
 .configurable-table .row-selected td {
   background: var(--blue-light);
 }
@@ -10639,6 +10692,32 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .bulk-toolbar strong {
   margin-right: auto;
   font-size: 13px;
+}
+/* The page (or what has loaded) selected: the whole view one click away
+   ("Alle 501 auswählen", lib/table-selection.ts). */
+.bulk-toolbar-scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.bulk-toolbar .bulk-toolbar-scope strong {
+  margin-right: 0;
+  color: var(--text);
+}
+.bulk-toolbar-scope .text-button {
+  padding: 2px 0;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .bulk-toolbar-scope .text-button:hover {
+    text-decoration: underline;
+  }
 }
 /* More records selected than a bulk action takes (#675). */
 .bulk-toolbar-limit {
@@ -10726,9 +10805,11 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   color: var(--danger);
 }
 /* Fields fill the row; the choices' radios and boxes keep their size
-   (#715) – a radio at 100% pushed the label of "buttons" choices aside. */
+   (#715) – a radio at 100% pushed the label of "buttons" choices aside.
+   Long text too (#1269): a textarea otherwise keeps the width of its 20
+   columns, about half the form. */
 .form-question input:not([type="checkbox"], [type="radio"]),
-.form-question :is(select, .fp-select) {
+.form-question :is(select, .fp-select, textarea) {
   width: 100%;
 }
 /* Earlier answers under a text question (#374, components/form-suggest-input.tsx). */
@@ -24324,6 +24405,7 @@ h3 .block-reactions {
     --border: #d8d8d8;
     --blue: #1f3fbf;
     --blue-light: #eef0fb;
+    --row-stripe: #f7f7f5;
     /* Inline code and highlights as on the light page (also when printed
        from the dark theme). */
     --code-inline-fg: #bd2931;
@@ -31157,6 +31239,33 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .import-mapping-row[data-target="skip"] .import-mapping-column {
   opacity: 0.6;
 }
+/* Under a column into a relation (#1268): the property its records are
+   found by, and what the file's values find – the row's full width. */
+.import-mapping-match {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 4px;
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+}
+.import-mapping-match label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+.import-mapping-match p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .import-mapping-match label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
 @media (max-width: 480px) {
   .import-mapping-row {
     grid-template-columns: minmax(0, 1fr);
@@ -37545,6 +37654,101 @@ tr:hover .row-open-mark,
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+/* "Mit KI erstellen" (components/dashboard-ai.tsx, #1277): the proposal as a
+   small grid in the tiles' proportions (4 columns: a quarter, half, two
+   thirds ≈ three quarters, full), one column on phones. */
+.dashboard-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.dashboard-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dashboard-ai label {
+  font-weight: 600;
+}
+.dashboard-ai textarea {
+  width: 100%;
+  resize: vertical;
+}
+.dashboard-ai-hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.dashboard-ai-result {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+.dashboard-ai-result h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.dashboard-ai-result p {
+  margin: 6px 0 0;
+}
+.dashboard-ai-preview {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.dashboard-ai-preview li {
+  grid-column: span 2;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.dashboard-ai-preview li.size-small {
+  grid-column: span 1;
+}
+.dashboard-ai-preview li.size-large {
+  grid-column: span 3;
+}
+.dashboard-ai-preview li.size-full {
+  grid-column: 1 / -1;
+}
+.dashboard-ai-preview strong,
+.dashboard-ai-preview small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-ai-preview small {
+  color: var(--muted);
+}
+.dashboard-ai-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--secondary);
+}
+.dashboard-ai-note {
+  font-size: 0.85rem;
+  color: var(--secondary);
+}
+@media (max-width: 767.98px) {
+  .dashboard-ai-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-ai-preview li,
+  .dashboard-ai-preview li.size-small,
+  .dashboard-ai-preview li.size-large {
+    grid-column: 1 / -1;
+  }
 }
 @container main (max-width: 775px) {
   .dashboard-tile.size-small {

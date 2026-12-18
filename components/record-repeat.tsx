@@ -6,7 +6,8 @@ import { useT } from "./i18n";
 import { RecordPropertyValue } from "./record-property-value";
 import { Select } from "./select";
 import { localDay, nextOccurrence, parseRepeat, type RepeatRule } from "@/lib/recurrence";
-import { browserZone, formatDateValue, validDateValue } from "@/lib/date-values";
+import { browserZone, validDateValue } from "@/lib/date-values";
+import { formatDateValueHere } from "@/lib/clock-date";
 import type { Field, Row } from "@/lib/types";
 
 // i18n-table: 2 4 – [key, German, English, German unit, English unit]
@@ -167,7 +168,7 @@ export function RecordRepeat({
                 {rule && (
                   <small className="muted">
                     {next
-                      ? t(`Wenn erledigt, folgt der nächste Eintrag am ${formatDateValue(next)}.`, `Once done, the next record follows on ${formatDateValue(next)}.`)
+                      ? t(`Wenn erledigt, folgt der nächste Eintrag am ${formatDateValueHere(next, browserZone())}.`, `Once done, the next record follows on ${formatDateValueHere(next, browserZone())}.`)
                       : t("Wenn erledigt, folgt der nächste Eintrag.", "Once done, the next record follows.")}
                   </small>
                 )}

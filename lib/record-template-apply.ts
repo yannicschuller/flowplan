@@ -40,7 +40,7 @@ const fieldsOf = async (pageId: string) =>
   JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];
 
 // Properties a template cannot carry: computed or kept by the system.
-const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time"]);
+const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"]);
 
 /* ---------- Storing and editing templates ---------- */
 

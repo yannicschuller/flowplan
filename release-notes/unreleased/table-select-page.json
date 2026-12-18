@@ -1,0 +1,5 @@
+{
+  "section": "improvements",
+  "de": "Tabellen mit Seiten oder Nachladen beim Scrollen: Das Kästchen im Tabellenkopf wählt nur die Einträge der Seite (oder die geladenen), nicht mehr unsichtbare dazu. Die Auswahlleiste bietet dann „Alle 501 auswählen“ an.",
+  "en": "Tables with pages or loading while scrolling: the checkbox in the header selects only the records of the page (or those loaded), no longer hidden ones as well. The selection bar then offers “Select all 501”."
+}

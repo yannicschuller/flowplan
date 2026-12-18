@@ -43,9 +43,9 @@ Unter **… → Statusregeln und Erledigt** legst du es fest, wenn es anders sei
 ## Wann ist ein Eintrag fällig?
 
 „Meine Aufgaben“, die Erinnerungen an fällige Einträge (auch die tägliche Übersicht für Chat-Apps und Webhooks), die Widgets der App und die Schnellerfassung nehmen das Fälligkeitsdatum einer Datenbank. Unter **… → Statusregeln und Erledigt → Fälligkeitsdatum** wählst du:
-- **Automatisch** (Standard): eine Datums-Eigenschaft, die wie ein Fälligkeitsdatum heißt – etwa „Fällig“, „Deadline“, „Frist“, „Échéance“, „Date limite“, „Scadenza“, „Vencimiento“ oder „截止日期“, danach Namen wie „Termin“, „Gültig bis“ oder „Fin de validité“ –, sonst die erste Datums-Eigenschaft. Die Auswahl zeigt, welche das gerade ist.
+- **Automatisch** (Standard): eine Datums-Eigenschaft, die wie ein Fälligkeitsdatum heißt – etwa „Fällig“, „Deadline“, „Échéance“ oder „截止日期“, danach Namen wie „Termin“ oder „Gültig bis“ –, sonst die erste Datums-Eigenschaft. Beginnt dort ein Zeitraum (Kalender- oder Zeitleisten-Ansicht), zählt sein Ende, falls gesetzt. {since=0.15.1} Die Auswahl zeigt, welche das gerade ist.
 - **Eine bestimmte Datums-Eigenschaft**, z. B. „Fin de validité“ statt „Date d'achat“.
-- **Kein Fälligkeitsdatum**: Einträge erscheinen ohne Datum in „Meine Aufgaben“ und in den Widgets und lösen keine Erinnerungen an Fälligkeiten aus.
+- **Kein Fälligkeitsdatum**: Einträge erscheinen überall ohne Datum und lösen keine Erinnerungen aus.
 
 Wird die gewählte Eigenschaft gelöscht, gilt wieder **Automatisch**.
 
@@ -63,7 +63,7 @@ Die Regeln gelten überall: in Tabelle und Board, bei Sammeländerungen, für G�
 
 **… → Automationen** erledigt wiederkehrende Handgriffe nach dem Muster *Wenn … nur wenn … dann …*:
 
-- **Wenn**: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist oder es nach Zeitplan so weit ist (siehe [Geplante Automationen](#geplante-automationen)).
+- **Wenn**: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist, eine [SLA](#sla)-Frist gefährdet oder verpasst ist oder es nach Zeitplan so weit ist (siehe [Geplante Automationen](#geplante-automationen)).
 - **Nur wenn** (optional): Bedingungen wie „Priorität ist Hoch“ oder „Zuständig ist leer“.
 - **Dann**: Eigenschaften setzen, benachrichtigen, eine **Vorlage anwenden** oder eine **Aufgabe erstellen** (siehe [Aufgaben erstellen](#aufgaben-erstellen)).
   - Werte für Eigenschaften können fest sein oder *heute*, *jetzt*, *die auslösende Person* oder *der Ersteller* lauten.
@@ -76,7 +76,7 @@ Vorschläge legen die üblichen Regeln mit einem Klick an:
 - „Neue Formular-Einträge zuweisen“,
 - „Wenn Status → Genehmigt, Vorlage anwenden“ (wenn die Datenbank Datensatzvorlagen hat).
 
-Beispiel: *Wenn* Status sich auf „Genehmigt“ ändert, *nur wenn* Firma nicht leer ist, *dann* Vorlage „Kickoff“ anwenden. Jeder genehmigte Eintrag bekommt so seine Kickoff-Seite mit Firmenname und Termin. Angewendete Vorlagen stehen im [Aktivitätsprotokoll](/administration#aktivitaetsprotokoll) (`row.template.applied`).
+Beispiel: *Wenn* Status sich auf „Genehmigt“ ändert, *nur wenn* Firma nicht leer ist, *dann* Vorlage „Kickoff“ anwenden. Angewendete Vorlagen stehen im [Aktivitätsprotokoll](/administration#aktivitaetsprotokoll) (`row.template.applied`).
 
 Die **Nachricht** einer Benachrichtigung formatierst du wie die eines Workflows: fett, kursiv, unterstrichen, durchgestrichen, Code, Links, neue Zeilen, `@`-Erwähnungen von Mitgliedern (nur angezeigt – erwähnte Personen werden nicht benachrichtigt) und Formeln wie `$x^2$`. Der Titel des Eintrags bleibt dabei immer Text. Was Posteingang, E-Mail und Push zeigen, steht bei [Person benachrichtigen](/workflow-nodes#benachrichtigen). {since=0.10.0}
 
@@ -129,6 +129,16 @@ In einem Board legst du unter **Ansicht → WIP-Limits** eine Höchstzahl je Spa
 - Wird es mehr, ist die Spalte markiert.
 - Mit **sperren** nimmt die Spalte keine weiteren Einträge an – egal, von wo sie kommen.
 
+## SLA {since=0.15.1}
+
+**… → SLA (Fristen)** gibt neuen Einträgen Fristen für die **erste Antwort** und die **Lösung**, in **Arbeitszeit** (Arbeitstage, Uhrzeiten, Zeitzone, Feiertage).
+
+- **Fristen**: für alle gleich oder je Wert einer Auswahl wie der Priorität.
+- **Erste Antwort**: der erste Statuswechsel oder ein Kommentar eines Mitglieds, das den Eintrag nicht angelegt hat. **Lösung**: der Eintrag ist [erledigt](#wann-ist-ein-eintrag-erledigt).
+- **Pause**: In gewählten Status wie „Wartet auf Kunde“ steht die Uhr.
+- **Ampel**: Die Eigenschaft „SLA“ zeigt die Restzeit – grün im Plan, gelb gefährdet, rot verpasst, grau pausiert, ✓ eingehalten – und ist filterbar, etwa für Dashboard-Kacheln.
+- **Gefährdet** (einstellbar) und **verpasst** benachrichtigen die Personen des Eintrags und die Verantwortlichen und lösen Automationen und [Workflows](/workflow-nodes) aus.
+
 ## Sprints
 
 Eine Ansicht vom Typ **Sprints (Backlog und Planung)** plant Arbeit in Zeitabschnitten. **Sprints einrichten** legt beim ersten Mal die Eigenschaft „Sprint“ und den ersten Sprint an.
@@ -148,28 +158,26 @@ Eine Eigenschaft vom Typ **Zeiterfassung** summiert die Zeit, die an einem Eintr
 - **In der Ansicht**: **Ansicht konfigurieren → Zeiterfassung-Knopf zeigen** (Tabelle, Liste, Board, Galerie; standardmäßig aus) setzt auf jeden Eintrag ▶️. Ein Klick startet deinen Timer dort, der laufende Eintrag zeigt ⏹️ mit der vergangenen Zeit. Den Knopf sieht nur, wer an diesem Eintrag Zeit erfassen darf. {since=0.14.0}
 - **Nachtragen**: Dauer als `45m`, `1h 30m` oder `1,5h`, mit Datum und Notiz.
 - **Korrigieren**: Eigene Einträge löschst du selbst; Verantwortliche können alle korrigieren.
-- **… → Zeiten auswerten**: der Zeitbericht dieser Datenbank, umschaltbar auf den ganzen Arbeitsbereich (siehe [Zeitberichte und Abrechnung](#zeitberichte-und-abrechnung)). Den Bericht über alle Datenbanken findest du auch unter **Einstellungen → Zeiten**; dort stehen die Filter mit Beschriftung über der Auswertung, auf dem Handy zwei nebeneinander.
+- **… → Zeiten auswerten**: der Zeitbericht dieser Datenbank, umschaltbar auf den ganzen Arbeitsbereich (siehe [Zeitberichte und Abrechnung](#zeitberichte-und-abrechnung)). Den Bericht über alle Datenbanken gibt es auch unter **Einstellungen → Zeiten**.
 
-Timer am falschen Eintrag gestartet? **Rückgängig** im kurzen Hinweis **Timer gestartet: …** (oder ⌘Z / Strg+Z, nicht beim Tippen) stoppt ihn, löscht seinen Zeiteintrag und lässt den Timer weiterlaufen, den der Start gestoppt hatte. {since=0.14.2}
+Timer am falschen Eintrag gestartet? **Rückgängig** im kurzen Hinweis **Timer gestartet: …** (oder ⌘Z / Strg+Z) stoppt ihn, löscht seinen Zeiteintrag und lässt den Timer weiterlaufen, den der Start gestoppt hatte. {since=0.14.2}
 
 ### Zeitberichte und Abrechnung
 
 Der Zeitbericht fasst die Zeiteinträge einer Datenbank oder des ganzen Arbeitsbereichs zusammen.
 
 - **Zeitraum**: Diese Woche (ab Montag), Dieser Monat, Letzter Monat oder ein eigener Zeitraum mit Start- und Enddatum (höchstens drei Jahre). Es gilt die Zeitzone des Servers.
-- **Filter**: Person, Datenbank (im Arbeitsbereich), Projekt, Abrechnungsstatus und abrechenbar ja/nein. **Projekt** ist der Eintrag, auf den die erste Relation eines Eintrags zeigt (nicht die Eltern-Relation von Unteraufgaben) – etwa das Projekt einer Aufgabe. Einträge ohne Relation stehen unter **Ohne Projekt**.
-- **Gruppieren** nach Person, Projekt, Eintrag, Datenbank, Tag oder Woche. Oben stehen die Summen (gesamt, offen, abgerechnet, nicht abrechenbar und – mit Stundensätzen – der Betrag), darunter ein Balkendiagramm und eine Tabelle je Gruppe. Ein Klick auf einen Balken filtert auf diese Person, dieses Projekt oder diese Datenbank.
+- **Filter**: Person, Datenbank (im Arbeitsbereich), Projekt, Abrechnungsstatus und abrechenbar ja/nein. **Projekt** ist der Eintrag, auf den die erste Relation eines Eintrags zeigt (nicht die Eltern-Relation von Unteraufgaben). Einträge ohne Relation stehen unter **Ohne Projekt**.
+- **Gruppieren** nach Person, Projekt, Eintrag, Datenbank, Tag oder Woche. Oben stehen die Summen (gesamt, offen, abgerechnet, nicht abrechenbar und – mit Stundensätzen – der Betrag), darunter ein Balkendiagramm und eine Tabelle je Gruppe. Ein Klick auf einen Balken filtert danach.
 - **Zeiteinträge**: die einzelnen Einträge mit Datum, Person, Eintrag, Projekt, Notiz, Dauer und Abrechnungsstatus (die ersten 1000; der Export enthält alle).
-- **Export**: **CSV** (Komma, Dezimalpunkt) für Tabellenprogramme und Skripte, **CSV für Excel** mit Semikolon, Dezimalkomma und BOM, wie es ein deutsches Excel per Doppelklick richtig öffnet. Zellen, die eine Tabellenkalkulation als Formel ausführen würde, beginnen mit einem Apostroph.
-- **Drucken** gibt Summen, Diagramm und Tabelle aus (auch als PDF speichern); aufgeklappte Zeiteinträge kommen mit.
+- **Export**: **CSV** (Komma, Dezimalpunkt), **CSV für Excel** mit Semikolon, Dezimalkomma und BOM für ein deutsches Excel. Zellen, die eine Tabellenkalkulation als Formel ausführen würde, beginnen mit einem Apostroph.
+- **Drucken** gibt Summen, Diagramm und Tabelle aus (auch als PDF); aufgeklappte Zeiteinträge kommen mit.
 
-**Wer was sieht**: Jede Person sieht ihre eigenen Zeiteinträge und die Einträge anderer an Datensätzen, die sie lesen darf. Ist die Zeiterfassungs-Eigenschaft durch die Rechte der Eigenschaft (wer sie lesen darf, siehe [Sichtbarkeit von Eigenschaften](/properties-and-formulas#sichtbarkeit-von-eigenschaften)) für jemanden verborgen, sieht er dort nur seine eigenen Zeiten. Eigene Zeiten an einem Datensatz, der inzwischen privat ist, erscheinen ohne Titel als „Eintrag ohne Zugriff“.
+**Wer was sieht**: Jede Person sieht ihre eigenen Zeiteinträge und die Einträge anderer an Datensätzen, die sie lesen darf. Ist die Zeiterfassungs-Eigenschaft für jemanden [verborgen](/properties-and-formulas#sichtbarkeit-von-eigenschaften), sieht er dort nur seine eigenen Zeiten. Eigene Zeiten an einem Datensatz, der inzwischen privat ist, erscheinen ohne Titel als „Eintrag ohne Zugriff“.
 
-**Abrechnungsstatus**: Jeder Zeiteintrag ist **offen**, **abgerechnet** oder **nicht abrechenbar**. Den Status ändert, wer den Datensatz und die Zeiterfassungs-Eigenschaft bearbeiten darf – einzeln in der Liste der Zeiteinträge oder mit **Als abgerechnet markieren** für alle offenen Einträge der aktuellen Auswahl. Nicht abrechenbare Einträge bleiben dabei unverändert, laufende Timer ebenfalls. Jede Änderung steht im Aktivitätsprotokoll (`time.billing`).
+**Abrechnungsstatus**: Jeder Zeiteintrag ist **offen**, **abgerechnet** oder **nicht abrechenbar**. Den Status ändert, wer den Datensatz und die Zeiterfassungs-Eigenschaft bearbeiten darf – einzeln in der Liste der Zeiteinträge oder mit **Als abgerechnet markieren** für alle offenen Einträge der aktuellen Auswahl. Nicht abrechenbare Einträge und laufende Timer bleiben. Jede Änderung steht im Aktivitätsprotokoll (`time.billing`).
 
-**Stundensätze** (optional): Eigentümer des Arbeitsbereichs legen unter **Stundensätze** einen Satz je Person und/oder je Projekt fest, dazu die Währung (z. B. EUR, CHF). Ein Projektsatz geht dem Satz der Person vor. Beträge sehen Mitglieder mit Bearbeitungsrechten im Arbeitsbereich; Leserinnen, Leser und Gäste sehen nur Stunden.
-
-> Über die API: `GET /api/time-reports` mit `page` oder `workspace` und denselben Filtern (`format=csv` bzw. `format=excel` für die Dateien), `POST /api/time-reports` mit `{ "action": "billing", "status": "billed", "filter": { … } }`.
+**Stundensätze** (optional): Eigentümer des Arbeitsbereichs legen unter **Stundensätze** einen Satz je Person und/oder je Projekt fest, dazu die Währung (z. B. EUR, CHF). Ein Projektsatz geht dem Satz der Person vor. Beträge sehen Mitglieder mit Bearbeitungsrechten; Lesende und Gäste nur Stunden.
 
 ## Einträge aus allen Datenbanken
 

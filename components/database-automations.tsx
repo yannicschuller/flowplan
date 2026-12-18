@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { formatClockTime } from "@/lib/clock";
 import { Lightning, Plus, Trash, PencilSimple, FlowArrow, ArrowSquareOut } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api, reportError } from "./ui";
@@ -126,7 +127,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
     });
   // A record every Monday at 09:00, from the default (or first) template.
   suggestions.push({
-    label: t("Jeden Montag 09:00 einen Datensatz anlegen", "Create a record every Monday at 09:00"),
+    label: t(`Jeden Montag ${formatClockTime("09:00")} einen Datensatz anlegen`, `Create a record every Monday at ${formatClockTime("09:00")}`),
     rule: () => ({
       id: newId(),
       name: t("Wöchentlicher Eintrag", "Weekly record"),
@@ -251,6 +252,13 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
   );
 }
 
+// "SLA missed (first response)" – the trigger of a rule on the SLA (#1264).
+function slaTriggerLabel(tr: Extract<Automation["trigger"], { type: "sla" }>, t: (de: string, en: string) => string) {
+  const level = tr.level === "risk" ? t("SLA gefährdet", "SLA at risk") : t("SLA verpasst", "SLA missed");
+  if (tr.target === "response") return t(`${level} (erste Antwort)`, `${level} (first response)`);
+  if (tr.target === "resolution") return t(`${level} (Lösung)`, `${level} (resolution)`);
+  return level;
+}
 // "When Status changes to Done → set Closed on = today"
 function describe(rule: Automation, fields: Field[], members: Pick<User, "id" | "name">[], templates: RowTemplateRef[], databases: DatabaseRef[], t: (de: string, en: string) => string) {
   const name = (id: string) => fields.find((f) => f.id === id)?.name || "?";
@@ -264,6 +272,8 @@ function describe(rule: Automation, fields: Field[], members: Pick<User, "id" | 
         ? t("Neuer Eintrag über ein Formular", "New record through a form")
         : tr.type === "overdue"
           ? t(`${name(tr.field)} überschritten`, `${name(tr.field)} passed`)
+          : tr.type === "sla"
+            ? slaTriggerLabel(tr, t)
           : tr.to
             ? `${name(tr.field)} → ${tr.to}`
             : t(`${name(tr.field)} ändert sich`, `${name(tr.field)} changes`);
@@ -425,7 +435,9 @@ function AutomationEditor({
                     ? { type, field: firstDate }
                     : type === "schedule"
                       ? scheduledTrigger(browserZone())
-                      : { type },
+                      : type === "sla"
+                        ? { type, level: "missed", target: "any" }
+                        : { type },
             });
           }}
         >
@@ -436,7 +448,27 @@ function AutomationEditor({
             {t("ein Datum überschritten ist", "a date has passed")}
           </option>
           <option value="schedule">{t("es so weit ist (Zeitplan)", "it is time (schedule)")}</option>
+          {/* SLA tracking (#1264): once the database has it switched on. */}
+          {(settings.sla?.enabled || trigger.type === "sla") && <option value="sla">{t("eine SLA-Frist gefährdet oder verpasst ist", "an SLA deadline is at risk or missed")}</option>}
         </Select>
+        {trigger.type === "sla" && (
+          <>
+            <Select aria-label={t("SLA-Stufe", "SLA level")} value={trigger.level} onChange={(e) => setR({ ...r, trigger: { ...trigger, level: e.target.value === "risk" ? "risk" : "missed" } })}>
+              <option value="risk">{t("gefährdet (Vorwarnung)", "at risk (warning)")}</option>
+              <option value="missed">{t("verpasst", "missed")}</option>
+            </Select>
+            <Select
+              aria-label={t("SLA-Frist", "SLA target")}
+              value={trigger.target}
+              onChange={(e) => setR({ ...r, trigger: { ...trigger, target: e.target.value === "response" || e.target.value === "resolution" ? e.target.value : "any" } })}
+            >
+              <option value="any">{t("erste Antwort oder Lösung", "first response or resolution")}</option>
+              <option value="response">{t("erste Antwort", "first response")}</option>
+              <option value="resolution">{t("Lösung", "resolution")}</option>
+            </Select>
+            <p className="muted">{t("Einmal je Eintrag und Frist.", "Once per record and target.")}</p>
+          </>
+        )}
         {trigger.type === "schedule" && <ScheduleFields trigger={trigger} onChange={(next) => setR({ ...r, trigger: next })} />}
         {(trigger.type === "changed" || trigger.type === "overdue") && (
           <Select

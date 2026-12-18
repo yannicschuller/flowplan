@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Formulare: Fragen mit langem Text nehmen Formatierung und Bilder auf – fett, kursiv, Listen, Links, Code und eingefügte Bilder. Die Antwort landet im Dokument des Eintrags oder in der Eigenschaft; bestehende Formulare bleiben, wie sie sind.",
+  "en": "Forms: long text questions take formatting and pictures – bold, italic, lists, links, code and pasted pictures. The answer goes into the record's document or the property; existing forms stay as they are.",
+  "issues": [1269, 1261]
+}

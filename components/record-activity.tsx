@@ -8,8 +8,10 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowBendUpLeft, EnvelopeSimple, ArrowRight, CheckSquare, ClockCounterClockwise, Copy, DownloadSimple, PencilSimple, Plus, Robot, Square, Trash, ArrowsLeftRight, Hash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api } from "./ui";
-import { formatDateValue, sqlTimestampToIso } from "@/lib/date-values";
+import { browserZone, sqlTimestampToIso } from "@/lib/date-values";
+import { formatDateValueHere } from "@/lib/clock-date";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { formatDateTime } from "@/lib/clock";
 import { clockTime, localDay } from "./home/format";
 import type { ActivityEntry, ActivityPage, ActivityValue } from "@/lib/row-activity";
 import type { Comment } from "@/lib/types";
@@ -169,7 +171,7 @@ function ActivityValueView({ value }: { value?: ActivityValue }) {
     case "text":
       return <span className="activity-text">{value.text || "–"}</span>;
     case "date":
-      return <span className="activity-text">{formatDateValue(value.value)}</span>;
+      return <span className="activity-text">{formatDateValueHere(String(value.value ?? ""), browserZone())}</span>;
     case "bool":
       return value.value ? (
         <span className="activity-text">
@@ -272,7 +274,7 @@ function ActivityLine({ entry: e }: { entry: ActivityEntry }) {
       <span className="activity-line">
         <strong>{who}</strong> {what}
       </span>
-      <time dateTime={e.at} title={new Date(e.at).toLocaleString(LOCALE_TAG)}>
+      <time dateTime={e.at} title={formatDateTime(new Date(e.at), LOCALE_TAG)}>
         {clockTime(e.at)}
       </time>
     </div>

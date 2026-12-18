@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 208;
+export const SCHEMA_VERSION = 212;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2008,6 +2008,25 @@ function migrate(d: DatabaseSync) {
   // name. An older version would show such a comment as written by the
   // member who imported it, hence the number.
   migrateCommentImport(d);
+  // Schema 209 – SLA tracking for tickets (#1264, lib/sla-server.ts): row_sla.
+  // (208 is the ticket import of #1263; this step needs nothing of it.)
+  migrateSla(d);
+  // Schema 211 – the clock a person's devices last reported (#1276,
+  // lib/user-clock.ts): users.device_hours24 and device_clock_at.
+  migrateDeviceClock(d);
+  // Schema 212 – notes nested in a ticket import (#1285,
+  // lib/record-import.ts): comments.import_ref, the note's id in the other
+  // tool (a re-run skips the notes a record already has), comments.internal
+  // (1: only for the team, marked "Intern"; never to guests) and
+  // comments.system (1: a system line of the other tool, shown like the
+  // record's activity). An older version would show internal notes to
+  // guests, hence the number. (209 and 211 are taken by other branches.)
+  migrateCommentNotes(d);
+  // "Unterseiten-Liste" (#1283) and "Seitenkommentare" (#1282) per person
+  // (lib/page-layout-prefs.ts): users.subpage_list and users.page_comments.
+  // An older version ignores the columns and shows the list and the panel
+  // as before, so no new number.
+  migratePageLayoutPrefs(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2307,6 +2326,26 @@ export function migrateChatWebhooks(d: DatabaseSync) {
 export function migrateCommentImport(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).some((c) => c.name === "import_author"))
     d.exec("ALTER TABLE comments ADD COLUMN import_author TEXT");
+}
+// Schema 209 – SLA tracking for tickets (#1264, lib/sla-server.ts):
+// row_sla – per record of a database with SLA tracking its clock: when it
+// started (the record's creation), the status it started with (its first
+// change away counts as the first response), when it was answered and
+// resolved and how much working time had run by then, since when it is
+// paused and the working time paused before. Gone with the record or its
+// database. Whether a threshold was announced is kept in automation_runs
+// (key "response:risk" …), as the rules do. An older version would leave
+// the clocks behind the records' changes, hence the number.
+export function migrateSla(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS row_sla(row_id TEXT PRIMARY KEY REFERENCES rows(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,started_at INTEGER NOT NULL,first_status TEXT NOT NULL DEFAULT '',responded_at INTEGER,response_elapsed INTEGER,resolved_at INTEGER,resolution_elapsed INTEGER,paused_since INTEGER,paused_ms INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS row_sla_page ON row_sla(page_id);`);
+}
+export function migrateCommentNotes(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("import_ref")) d.exec("ALTER TABLE comments ADD COLUMN import_ref TEXT");
+  if (!columns.includes("internal")) d.exec("ALTER TABLE comments ADD COLUMN internal INTEGER");
+  if (!columns.includes("system")) d.exec("ALTER TABLE comments ADD COLUMN system INTEGER");
+  d.exec("CREATE INDEX IF NOT EXISTS comments_import_ref ON comments(page_id,row_id,import_ref) WHERE import_ref IS NOT NULL");
 }
 export function migrateChatImport(d: DatabaseSync) {
   const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -3823,6 +3862,16 @@ export function migrateClockPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "clock"))
     d.exec("ALTER TABLE users ADD COLUMN clock TEXT");
 }
+// Schema 211 – users.device_hours24 (#1276, lib/user-clock.ts): the clock
+// the person's devices last reported (PUT /api/me/device-clock; 1: 24
+// hours, 0: 12 hours, NULL: none yet) and when (device_clock_at, ms).
+// Texts without a request (push, e-mail, messengers) use it on
+// "automatic". An older version would ignore it, hence the number.
+export function migrateDeviceClock(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("device_hours24")) d.exec("ALTER TABLE users ADD COLUMN device_hours24 INTEGER");
+  if (!columns.includes("device_clock_at")) d.exec("ALTER TABLE users ADD COLUMN device_clock_at INTEGER");
+}
 // Schema 186 – page_view_prefs.feed_folds (#981, lib/feed-folds.ts): the
 // person's folded records in the database's feed views, a JSON object per
 // view ({ all, rows }); NULL = none folded.
@@ -3916,6 +3965,14 @@ export function migrateRowChanges(d: DatabaseSync) {
 // (tests/db-indexes-383.test.ts).
 export function migrateRowOrder(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS rows_page_position ON rows(page_id,position,id)");
+}
+// users.subpage_list and users.page_comments (#1283, #1282,
+// lib/page-layout-prefs.ts): the person's sub-page list and where the page's
+// comments go (NULL: never chosen, the default).
+export function migratePageLayoutPrefs(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("subpage_list")) d.exec("ALTER TABLE users ADD COLUMN subpage_list TEXT");
+  if (!columns.includes("page_comments")) d.exec("ALTER TABLE users ADD COLUMN page_comments TEXT");
 }
 // users.discovery_folds (#1201, lib/discovery-folds.ts): which of
 // "Verwandte Seiten" and "Verlinkt von" the person keeps folded below pages

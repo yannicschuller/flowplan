@@ -31,7 +31,8 @@
   margin-right: 3px;
 }
 /* The panel's form spaces its own button; not the composer's tools. */
-.comments-panel .comment-composer button {
+.comments-panel .comment-composer button,
+.page-comments-inline .comment-composer button {
   margin-top: 0;
 }
 .comment-input .comment-page-mention::before {
@@ -249,7 +250,8 @@
   min-height: 64px;
   resize: none;
 }
-.comments-panel .page-comment-field {
+.comments-panel .page-comment-field,
+.page-comments-inline .page-comment-field {
   margin-top: 20px;
 }
 .row-detail .settings-section form.page-comment-form {
@@ -293,7 +295,8 @@
 .page-comment-edit .inline-comment-actions {
   margin-top: 6px;
 }
-.comments-panel .page-comment-edit {
+.comments-panel .page-comment-edit,
+.page-comments-inline .page-comment-edit {
   margin-top: 6px;
 }
 /* Replies to requesters by e-mail (#1093, lib/requester-mail.ts): the mark
@@ -309,6 +312,48 @@
 }
 .comment-kind-reply {
   color: var(--blue);
+}
+/* Notes of a ticket import (#1285): "Intern" on an internal note; a system
+   line of the other tool reads like the record's activity – muted, an icon
+   instead of the avatar, the text first and smaller. */
+.comment-kind-internal {
+  color: var(--warn);
+}
+.comment-internal {
+  border-left: 3px solid var(--border);
+  padding-left: 8px;
+}
+.comment.comment-system {
+  gap: 6px;
+  margin-bottom: 12px;
+  color: var(--secondary);
+}
+.comment-system-icon {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 20px;
+  padding-top: 3px;
+  color: var(--muted);
+}
+.comment.comment-system p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.comment.comment-system strong {
+  display: inline;
+  font-weight: 400;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.comment.comment-system small {
+  display: inline;
+  margin-left: 6px;
+  color: var(--muted);
+}
+.comment.comment-system .comment-kind {
+  margin-left: 6px;
 }
 .comment-external-answer > div > strong {
   overflow-wrap: anywhere;
@@ -392,4 +437,54 @@
 }
 .inbound-review-text small {
   color: var(--secondary);
+}
+
+/* The page's comments above its text (#1282, components/page-comments-inline.tsx):
+   below the properties, as wide as the text; folded, one muted line. The
+   toggle is the panels' below a page (.related-pages-toggle, 44 px to touch
+   on phones). */
+.page-comments-inline {
+  margin: 4px 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.page-comments-inline.collapsed {
+  padding-bottom: 6px;
+}
+.page-comments-inline > h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.page-comments-inline .related-pages-toggle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.page-comments-inline .related-pages-toggle:hover {
+  color: var(--text);
+}
+.page-comments-inline .related-pages-label {
+  font-weight: inherit;
+}
+.page-comments-inline .related-pages-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+.page-comments-inline-body {
+  margin-top: 10px;
+}
+.page-comments-inline-body[hidden] {
+  display: none;
+}
+.page-comments-inline textarea {
+  width: 100%;
+}
+.page-comments-inline .page-comment-form > .button {
+  margin-top: 8px;
+}
+@media print {
+  .page-comments-inline {
+    display: none;
+  }
 }

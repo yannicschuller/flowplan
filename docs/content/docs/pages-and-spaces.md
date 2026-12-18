@@ -18,6 +18,8 @@ Alles in Flowplan ist eine Seite in einem Baum. Bereiche gliedern den Baum, Arbe
 
 Welche Ebene wofür: [Arbeitsbereich, Bereich oder Unterseite?](/workspaces-and-permissions#arbeitsbereich-bereich-oder-unterseite)
 
+Unterseiten unter Seite oder Eintrag: **Einstellungen → Darstellung & Sprache → Unterseiten-Liste** {since=0.15.1} – **Nur nicht verlinkte** (Standard) lässt im Text verlinkte, erwähnte oder eingebettete weg; **Immer zeigen**; **Ausblenden**.
+
 ## Seitentypen
 
 - **Dokument**: Text mit Blöcken – Überschriften, Listen, Aufgaben, Tabellen, Code, Formeln, Diagramme, Einbettungen. Siehe [Dokumente und Editor](/documents).
@@ -139,7 +141,7 @@ Auf dem Handy: **Meetings** und **Meine Aufgaben** als Chips, Filter hinter der 
 
 ### Einen Zweig in der Seitenleiste fokussieren {since=0.9.8}
 
-Bei vielen verschachtelten Seiten wird der Baum lang. Rechtsklick auf eine Seite mit Unterseiten (auf dem Smartphone langes Drücken) → **Im Seitenbaum fokussieren**, oder `⋯` auf der geöffneten Seite → **Im Seitenbaum fokussieren**: Der Seitenbaum zeigt dann nur diese Seite und ihre Unterseiten, die Seite selbst oben und immer aufgeklappt.
+Rechtsklick auf eine Seite mit Unterseiten (auf dem Smartphone langes Drücken) → **Im Seitenbaum fokussieren**, oder `⋯` auf der geöffneten Seite → **Im Seitenbaum fokussieren**: Der Seitenbaum zeigt dann nur diese Seite und ihre Unterseiten, die Seite selbst oben und immer aufgeklappt.
 
 - Über dem Baum führt **←** eine Ebene höher, und der Pfad zeigt, wo du bist: Ein Klick auf eine Seite darüber fokussiert sie, ein Klick auf den Bereich zeigt den ganzen Baum. **×** (oder <kbd>Esc</kbd> im Baum) beendet den Fokus.
 - Öffnest du eine Seite außerhalb des Zweigs – über die Suche, einen Link oder Zurück/Vor –, zeigt der Seitenbaum wieder alles, mit einem kurzen Hinweis und **Wieder fokussieren**.

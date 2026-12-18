@@ -15,7 +15,7 @@ import { drawioSvgFile } from "./drawio";
 import { resolve, posix } from "node:path";
 import { all, one, transaction, audit } from "./db";
 import { HttpError, appUrl } from "./auth";
-import { requirePage, pageRole, spaceRole } from "./permissions";
+import { isGuest, requirePage, pageRole, spaceRole } from "./permissions";
 import { inPinJournal, journalDayTitlePattern, lockedPageIds, pinJournalPageIds, requireUnlocked } from "./journal-extras";
 import { encryptedPageIds, requirePlaintext, requirePlaintextSpace } from "./e2ee-server";
 import { database, rows } from "./api";
@@ -103,7 +103,7 @@ export type MarkdownExportOptions = {
 const unavailable = () => ct("Nicht verfügbar", "Not available"),
   recordWord = () => ct("Eintrag", "Record");
 // Values the database computes; exported, but not read back on import.
-export const computedTypes = ["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time"];
+export const computedTypes = ["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"];
 // What bounds a Markdown export is its size, not a count a large database
 // reaches: the scheduled backup export (lib/scheduled-markdown-export.ts)
 // takes whole databases, and it used to fail above 5,000 records. The text
@@ -166,6 +166,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     await requirePlaintext(root);
   }
   const workspaceId = space ? space.workspace_id : root!.workspace_id;
+  // Internal notes of a ticket import (#1285) are not for guests.
+  const guestExport = !options.emergency && (await isGuest(user, workspaceId));
   const scope = options.emergency ? new Set(options.emergency.spaceIds) : null;
   if (scope && !scope.has(space ? space.id : root!.space_id)) throw new HttpError(403, "Keine Berechtigung für diese Seite.");
   const locked = scope
@@ -663,7 +665,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     };
     const comments = await all<{ name: string | null; body: string; rich_body: string | null; resolved: number; created_at: string; removed_by: string | null }>(
       `SELECT u.name,c.body,c.rich_body,c.resolved,c.created_at,c.removed_by FROM comments c LEFT JOIN users u ON u.id=c.author_id
-       WHERE c.page_id=? AND ${rowId ? "c.row_id=?" : "c.row_id IS NULL"} ORDER BY c.created_at`,
+       WHERE c.page_id=? AND ${rowId ? "c.row_id=?" : "c.row_id IS NULL"}${guestExport ? " AND c.internal IS NULL" : ""} ORDER BY c.created_at`,
       ...(rowId ? [pageId, rowId] : [pageId]),
     );
     const threads = await all<{ id: string; anchor: string; resolved: number }>(

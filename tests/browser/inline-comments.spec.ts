@@ -8,9 +8,11 @@ import { ensureAccount } from "./sign-in-form";
 const LOAD = 30_000;
 
 // One button opens the text comments; "New" in the panel starts a comment
-// on the selection (#314).
+// on the selection (#314). The button shows only with open text comments
+// (#1284): before the first one, ⌘⌥M / Ctrl+Alt+M starts it.
 async function newComment(page: Page) {
   const toggle = page.getByRole("button", { name: /^Textkommentare \(/ });
+  if (!(await toggle.count())) return await page.keyboard.press("ControlOrMeta+Alt+m");
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   await page.getByRole("button", { name: "Neuer Textkommentar", exact: true }).click();
 }
@@ -245,10 +247,14 @@ test("inline document threads support reader replies, editing, reactions, resolu
       .getByRole("button", { name: "Textkommentare schließen", exact: true })
       .click();
     await expect(page.locator(".inline-comment-mark")).toHaveCount(0);
-    // Closing closed the whole panel: it opens on the list again.
-    await page.getByRole("button", { name: /Textkommentare \(/ }).click();
-    await page.locator(".inline-comment-panel select").selectOption("resolved");
-    await page.locator(".inline-thread-link").first().click();
+    // Only a resolved thread is left: no button below the document (#1284).
+    // The page's comments list it under "Erledigt" and open it here by its
+    // link, as do notifications.
+    await expect(page.getByRole("button", { name: /Textkommentare \(/ })).toHaveCount(0);
+    const [resolved] = await f.threads();
+    await page.evaluate((hash) => {
+      location.hash = hash;
+    }, `page=${f.doc.id}&thread=${resolved.id}`);
     await page
       .getByRole("button", { name: "Wieder öffnen", exact: true })
       .click();
@@ -269,6 +275,11 @@ test("inline document threads support reader replies, editing, reactions, resolu
       .evaluate((el) => (el as HTMLElement & { editor: any }).editor.getHTML());
     expect(html).not.toContain("inline-comment");
     expect(html).not.toContain("Reader reply");
+    // Back to the page's own address: with "&thread=" the reload would open
+    // the thread's panel by itself, and the button would close it again.
+    await page.evaluate((hash) => {
+      location.hash = hash;
+    }, `page=${f.doc.id}`);
     await page.reload();
     await openThread(page);
     await expect(page.locator(".inline-comment-message").last()).toContainText(
@@ -1051,12 +1062,10 @@ test("one text comment button and panel; comments stay with blocks moved up and 
     await f.open(page);
     const toggle = page.getByRole("button", { name: /^Textkommentare \(/ });
     await expect(page.getByRole("button", { name: "Text kommentieren" })).toHaveCount(0);
-    // Nothing selected: "New" asks for a selection first.
-    await select(page, 3, 3);
-    await newComment(page);
-    await expect(page.locator(".inline-comment-hint")).toContainText("Markiere zuerst");
-    await expect(page.getByLabel("Kommentar zur Textstelle", { exact: true })).toHaveCount(0);
-    // With a selection the new comment opens in the same panel.
+    // No text comments yet: no button (#1284).
+    await expect(page.locator(".tiptap")).toContainText("Alpha Bravo");
+    await expect(toggle).toHaveCount(0);
+    // A selection and ⌘⌥M: the new comment opens in the panel.
     await select(page);
     await newComment(page);
     await expect(page.locator(".inline-comment-hint")).toHaveCount(0);
@@ -1065,6 +1074,13 @@ test("one text comment button and panel; comments stay with blocks moved up and 
     await page.getByRole("button", { name: "Kommentar senden", exact: true }).click();
     await expect(page.locator(".inline-comment-message")).toContainText("Moves along");
     await expect(page.locator(".inline-comment-mark")).toHaveText("Bravo");
+    // The first open thread brings the button.
+    await expect(toggle).toHaveText(/Textkommentare \(1\)/);
+    // Nothing selected: "New" in the panel asks for a selection first.
+    await select(page, 3, 3);
+    await newComment(page);
+    await expect(page.locator(".inline-comment-hint")).toContainText("Markiere zuerst");
+    await expect(page.getByLabel("Kommentar zur Textstelle", { exact: true })).toHaveCount(0);
     // The button closes the whole panel.
     await toggle.click();
     await expect(page.locator(".inline-comment-panel")).toHaveCount(0);

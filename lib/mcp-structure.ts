@@ -1,12 +1,13 @@
-// Database views and spaces through MCP: set_view (#921), create_space and
-// update_space (#922) for lib/mcp.ts. Every change is the command the
+// Database views and spaces through MCP: set_view (#921), create_space,
+// update_space (#922) and duplicate_space (#1304) for lib/mcp.ts. Every change is the command the
 // interface sends – "database.update" with the whole list of views, as the
 // view settings save it; "space.create" and "space.update", as the space
 // dialogs do – so the same rights, locks and limits apply: edit rights on
 // the database, locked and encrypted pages refused, at most 30 views, view
 // types switched off refused, conditions on properties the person cannot
 // read left out by the server; editors of the workspace (no guests, no read
-// tokens) create spaces, a space's managers change it. Encrypted spaces stay
+// tokens) create spaces, a space's managers change and duplicate it
+// ("space.duplicate", as "Duplicate space" in its settings). Encrypted spaces stay
 // with the interface (their keys live in the browser).
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -32,6 +33,8 @@ import { requirePage, spaceRole } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { requirePlaintext, requirePlaintextSpace } from "./e2ee-server";
 import { spaceColorSchema } from "./space-appearance";
+import { storedDescendants } from "./subspaces";
+import { ct } from "./content-locale";
 import type { Field, Filter, FilterGroup, FilterNode, Identity, Page, Space, View } from "./types";
 import { hasSortByChoice, sortByOf } from "./sort-by";
 
@@ -61,6 +64,7 @@ const LAYOUT_SETTINGS: Record<string, readonly View["type"][]> = {
   checklist: ["checklist"],
   tree: ["table"],
   wrapCells: ["table"],
+  zebra: ["table"],
   frozenColumns: ["table"],
   pageSize: ["table"],
   contentMark: ["table"],
@@ -96,6 +100,7 @@ const group: z.ZodType<GroupIn> = z.lazy(() =>
 const settings = z.object({
   tree: z.boolean().optional().describe("table: records below their parent record (subtasks); clears the grouping"),
   wrapCells: z.boolean().optional().describe("table: cells show their whole content"),
+  zebra: z.boolean().optional().describe("table: every other row lightly shaded (default false)"),
   frozenColumns: z
     .array(property)
     .max(80)
@@ -232,6 +237,7 @@ export function viewInfo(view: View, fields: Field[]) {
   const extra = {
     ...(view.tree ? { tree: true } : {}),
     ...(view.wrapCells ? { wrapCells: true } : {}),
+    ...(view.type === "table" && view.zebra ? { zebra: true } : {}),
     ...(view.type === "table" && view.frozenFields ? { frozenColumns: view.frozenFields.filter((id) => readable.has(id)).map((id) => name(id)) } : {}),
     ...(view.type === "table" && view.pageSize ? { pageSize: view.pageSize } : {}),
     ...(view.type === "table" && view.contentMark === false ? { contentMark: false } : {}),
@@ -452,6 +458,7 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       }
     }
     if (s.wrapCells !== undefined) next.wrapCells = s.wrapCells || undefined;
+    if (s.zebra !== undefined) next.zebra = s.zebra || undefined;
     if (s.frozenColumns !== undefined)
       next.frozenFields =
         s.frozenColumns === null
@@ -638,6 +645,30 @@ export async function updateSpace(user: Identity, args: z.infer<typeof updateSpa
   return await spaceAnswer(user, s.id);
 }
 
+export const duplicateSpaceInput = z.object({
+  spaceId: z.uuid().describe("Space ID from list_workspaces (a sub-space too)"),
+  name: z.string().trim().min(1).max(500).optional().describe("Name of the copy; default: the name with \"(Kopie)\" or \"(copy)\""),
+  private: z.boolean().optional().describe("Only you see the copy (default true, as in Flowplan's dialog); false: the team (a sub-space: the parent's people)"),
+});
+
+// "Duplicate space" in the space's settings: the same command, so the same
+// rights (managers of the space, editors of the workspace) and the same copy
+// – its pages, databases, records and attachments, and its sub-spaces with
+// theirs, as far as this person sees them.
+export async function duplicateSpaceTool(user: Identity, args: z.infer<typeof duplicateSpaceInput>) {
+  const s = await one<Space & { version: number; deleted_at?: string | null }>("SELECT * FROM spaces WHERE id=?", args.spaceId);
+  if (!s || s.deleted_at || !(await spaceRole(user, s))) throw new HttpError(404, "Bereich nicht gefunden.");
+  await requirePlaintextSpace(s);
+  const { id, pages } = (await command(user, {
+    action: "space.duplicate",
+    spaceId: s.id,
+    version: s.version,
+    name: args.name ?? `${s.name.slice(0, 492)} ${ct("(Kopie)", "(copy)")}`,
+    visibility: args.private === false ? "team" : "private",
+  })) as { id: string; pages: number };
+  return { ...(await spaceAnswer(user, id)), pages, subSpaces: (await storedDescendants(id)).length };
+}
+
 // ---- Tools ----
 
 export const structureTools: StructureTool[] = [
@@ -669,5 +700,14 @@ export const structureTools: StructureTool[] = [
     input: updateSpaceInput,
     write: true,
     run: updateSpace as StructureTool["run"],
+  },
+  {
+    name: "duplicate_space",
+    title: "Duplicate a space",
+    description:
+      "Copies a space, like \"Duplicate space\" in its settings in Flowplan: all its active pages, databases, records and attachments as independent copies (links between them point into the copy), and its sub-spaces with their pages, as far as you can see them, at the same place in the tree. The copy goes right after the original (a sub-space's copy into the same parent space). Comments, history, shares and the trash are not copied; copied forms start switched off. Use it to make a new space from a template space. Needs the right to manage the space (its owners and the workspace's owners) and editor rights in the workspace; not for encrypted spaces. Answers the new space's ID and how many pages and sub-spaces it has.",
+    input: duplicateSpaceInput,
+    write: true,
+    run: duplicateSpaceTool as StructureTool["run"],
   },
 ];

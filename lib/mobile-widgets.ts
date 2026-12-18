@@ -24,7 +24,7 @@ import { cellText } from "./cell-text";
 import { contentLocale, ct } from "./content-locale";
 import { calendarRange } from "./database-calendar";
 import { queryRows } from "./database";
-import { doneRule, dueField, isDone, type DatabaseSettings } from "./database-settings-schema";
+import { doneRule, dueDates, isDone, recordDueField, shownDue, type DatabaseSettings } from "./database-settings-schema";
 import { scheduleFields } from "./database-timeline";
 import { validZone } from "./date-values";
 import { openTasksEverywhere, taskKey } from "./doc-tasks";
@@ -332,8 +332,11 @@ export type WidgetTask = {
   url: string;
   canEdit: boolean;
 };
-const dueFilter = (filter: "today" | "overdue" | "open", today: string) => (due: string | null) =>
-  filter === "open" ? true : filter === "today" ? due === today : !!due && due < today;
+// "today" (#1296): due today or earlier – overdue tasks stay in it (sorted
+// first, the app marks them late by their date), so "All done" means
+// nothing is due today or overdue.
+export const dueFilter = (filter: "today" | "overdue" | "open", today: string) => (due: string | null) =>
+  filter === "open" ? true : filter === "today" ? !!due && due <= today : !!due && due < today;
 
 // Open records the person stands in a person property of ("Assignee",
 // "Verantwortlich"), in every database they may read across their
@@ -364,7 +367,7 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
       if (page.encrypted || locked.has(page.id)) continue;
       const role = await pageRole(user, page);
       if (!role) continue;
-      const raw = await one<{ fields: string; settings: string | null }>("SELECT fields,settings FROM databases WHERE page_id=?", page.id);
+      const raw = await one<{ fields: string; settings: string | null; views: string | null }>("SELECT fields,settings,views FROM databases WHERE page_id=?", page.id);
       const fields = parse<Field[]>(raw?.fields, []);
       const shown = await visibleFields(user, page, fields);
       const people = shown.filter((f) => f.type === "person");
@@ -377,10 +380,11 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
       // calendar are not overdue tasks (#1085).
       if (!ruleVisible) continue;
       const ruleWritable = !(await unwritableFieldIds(user, page, fields)).has(rule.field.id);
-      // The database's due date (lib/database-settings-schema.ts); hidden
-      // from the person or "no due date": the task shows without a date.
-      const dueFound = dueField(fields, settings);
-      const due = dueFound && shown.some((f) => f.id === dueFound.id) ? dueFound : undefined;
+      // The database's due date (lib/database-settings-schema.ts; a range's
+      // end, or its start while the end is empty, #1295); hidden from the
+      // person or "no due date": the task shows without a date.
+      const views = parse<View[]>(raw?.views, []);
+      const due = shownDue(dueDates(fields, settings, Array.isArray(views) ? views : []), (f) => shown.some((s) => s.id === f.id));
       const priority = priorityField(shown);
       const database = clip(page.title || untitled(), DETAIL);
       const rows = await visibleRows(
@@ -394,7 +398,8 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
         if (!assignedTo(people, row.cells, user.id)) continue;
         const finished = ruleVisible && isDone(rule, row.cells);
         if (finished && !options.done) continue;
-        const value = due ? row.cells[due.id] : null;
+        const dueOf = recordDueField(due, row.cells);
+        const value = dueOf ? row.cells[dueOf.id] : null;
         const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
         if (!keep(date)) continue;
         out.push({
@@ -486,11 +491,13 @@ async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
     if (config.viewId) heading = clip(`${access.page.title || untitled()} · ${loaded.view.name}`, 40);
     const rule = doneRule(loaded.fields, loaded.settings as never);
     const ruleVisible = !!rule && loaded.shown.includes(rule.field);
-    const { start } = scheduleFields(loaded.shown, loaded.view);
+    const { start, end } = scheduleFields(loaded.shown, loaded.view);
     const priority = priorityField(loaded.shown);
     for (const [position, row] of loaded.rows.entries()) {
       if (ruleVisible && isDone(rule, row.cells)) continue;
-      const raw = start ? row.cells[start.id] : null;
+      // A range of the view is due at its end (#1295), a one-day item on its start.
+      const endRaw = end ? row.cells[end.id] : null;
+      const raw = typeof endRaw === "string" && endRaw ? endRaw : start ? row.cells[start.id] : null;
       const due = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : null;
       if (!keep(due)) continue;
       items.push({

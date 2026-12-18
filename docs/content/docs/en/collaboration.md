@@ -53,7 +53,7 @@ On the home screen, **Recently viewed** lists the pages you opened last; the [qu
 
 ## Page comments
 
-The speech bubble icon in the header opens the page's comments (on a phone it shows there only when there are open comments, with their count, otherwise **Comments** is in the `⋯` menu); comments on database records sit below the record. ++⌘ Enter++ sends. You write page and record comments like text comments: formatted (lists, links, quotes, code), with `@` for people and pages, with [attachments and link previews](#attachments-pages-and-links-in-comments). Clicking into the field opens the toolbar. The API still accepts plain text; there, `@` followed by a member's full name or e-mail address – say `@Anna Berg` – mentions the person. A mentioned person gets a notification, provided they may see the page and the record.
+The speech bubble icon in the header opens the page's comments (on a phone only with open comments and their count, otherwise **Comments** in the `⋯` menu); comments on database records sit below the record. With **Settings → Appearance & language → Editor → Page comments → Above the text** {since=0.15.1} they sit below the properties instead, also on records opened as a page – as one line with none or over three open. ++⌘ Enter++ sends. You write page and record comments like text comments: formatted (lists, links, quotes, code), with `@` for people and pages, with [attachments and link previews](#attachments-pages-and-links-in-comments). Clicking into the field opens the toolbar. Through the API, plain text with `@` and a member's full name or e-mail address (`@Anna Berg`) mentions the person. A mentioned person gets a notification, provided they may see the page and the record.
 
 You can edit or delete your own page and record comments afterwards {since=0.11.4}: the pencil next to the reactions opens the comment in the editor, where you change its text, mentions and attachments; **Save change** applies it, and the comment then shows “edited”. If the comment was changed in the meantime (say, by you in another tab), your draft is kept. People you newly mention in an edit get a notification, nobody else does. The bin deletes the comment with its reactions after asking. Removed attachments, and those of a deleted comment, move to the file trash unless they are used elsewhere. Nobody can edit or delete other people's or guests' comments, not even editors or admins – with one exception in databases with locked comments (see below).
 
@@ -74,7 +74,7 @@ If a record came in through an [inbound address with replies to requesters](/inb
 
 ## Text comments
 
-Below a document and in a database record's content, **Text comments (n)** opens the comment panel with all threads and the **Show** filter. Select text or a block and click **New** at the top of the panel to write a comment; if nothing is selected, Flowplan reminds you to select something first. The speech-bubble icon in the toolbar, in the text menu, or ++⌘/Ctrl ⌥/Alt M++ takes you straight to a new comment. The X or clicking **Text comments** again closes the panel. {since=0.9.8}
+Below a document and in a database record's content, **Text comments (n)** opens the panel with all threads and the **Show** filter – while there are open ones; resolved ones are in the page comments under **Resolved**. {since=0.15.1} To comment, select text or a block and use the speech bubble in the toolbar or text menu, ++⌘/Ctrl ⌥/Alt M++ or **New** in the panel; without a selection Flowplan asks for one. The X or **Text comments** closes the panel. {since=0.9.8}
 
 - The commented text is highlighted; a click on it opens the thread.
 - Replies, emoji reactions, **Resolve** and **Reopen**.
@@ -90,7 +90,7 @@ When there is enough room beside the text – with the sidebar open from a windo
 
 - A click on the highlight or the card opens the thread right in the card, with replies, reactions, mentions and **Resolve thread**; the passage is highlighted more strongly and the page does not jump away. ++Esc++ or a click in the text collapses the card again.
 - A new comment (++⌘/Ctrl ⌥/Alt M++ or **Comment** in the text menu) opens its field right in the margin beside the passage.
-- Resolved threads leave the margin. **Text comments (n)** below the document stays the overview of all threads, with the **Show** filter.
+- Resolved threads leave the margin; the [page comments](#page-comments) list them under **Resolved**.
 - While cards are in the margin, the [table of contents](/reading-and-presenting#table-of-contents) folds into its small button at the edge of the text; a click on it opens it as a list.
 
 Under **Settings → Appearance & language → Editor**, set **Text comments** to **In the margin** (the default) or **Below the document**. With **Below the document**, a click on a highlight opens the thread in the comment panel below the document. The setting applies to your account on all devices.

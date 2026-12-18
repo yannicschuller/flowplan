@@ -311,7 +311,7 @@ import { Footnote, footnoteText, MAX_FOOTNOTE, type FootnoteEdit } from "@/lib/f
 import { beginUndoStep } from "@/lib/node-target";
 import { applyLinkEdit, linkTarget, removeLink, targetFits, type LinkTarget } from "@/lib/link-edit";
 import { BlockDirectionExtension } from "@/lib/text-direction";
-import { BlockColorAttribute } from "@/lib/block-colors";
+import { BlockColorAttribute, blockColorLabels } from "@/lib/block-colors";
 import { blockForInsert, blockRange, emptyBlockNear } from "@/lib/document-blocks";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ListTidy, TabStaysInText } from "@/lib/list-tidy";
@@ -422,6 +422,8 @@ export default function DocumentEditor({
   onHtml: (v: string) => void;
 }) {
   const t = useT();
+  // The swatches' names, translated (#1294).
+  const colorNames = blockColorLabels(t);
   const keyHints = useKeyboardHints();
   const locale = useLocale();
   const readOnlyHintRef = useRef(readOnlyHint);
@@ -3761,12 +3763,12 @@ export default function DocumentEditor({
                       >
                         <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
                         <div className="color-swatches">
-                          {textColors.map(([name, color]) => (
+                          {textColors.map(([id, color]) => (
                             <Dropdown.Item
                               key={color}
                               className="color-swatch"
-                              aria-label={t(`Textfarbe ${name}`, `Text colour ${name}`)}
-                              title={name}
+                              aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
+                              title={colorNames[id]}
                               style={{ color }}
                               onSelect={() => colorChain()?.setTextColor(color).run()}
                             >
@@ -3776,12 +3778,12 @@ export default function DocumentEditor({
                         </div>
                         <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
                         <div className="color-swatches">
-                          {highlightColors.map(([name, color]) => (
+                          {highlightColors.map(([id, color]) => (
                             <Dropdown.Item
                               key={color}
                               className="color-swatch"
-                              aria-label={t(`Hintergrund ${name}`, `Background ${name}`)}
-                              title={name}
+                              aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
+                              title={colorNames[id]}
                               style={{ background: color }}
                               onSelect={() =>
                                 editor?.chain().focus().setHighlight({ color }).run()

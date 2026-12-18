@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Ein Datenbank-Eintrag, der als Zeitraum geplant ist (Kalender- oder Zeitleisten-Ansicht mit Ende), ist in „Meine Aufgaben“, den Widgets und den Erinnerungen erst an seinem Ende fällig statt schon ab dem Tag nach seinem Beginn überfällig, wenn die Fälligkeit automatisch gewählt wird.",
+  "en": "A database record planned as a range (a calendar or timeline view with an end) is due at its end in My tasks, the widgets and the reminders instead of overdue from the day after it starts, when the due date is picked automatically.",
+  "issues": [1295]
+}

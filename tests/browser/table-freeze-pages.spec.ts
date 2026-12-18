@@ -115,6 +115,31 @@ test("#1172 #1173 #1174: frozen columns stay editable, pages turn, the footer is
   await expect(pager).toContainText("1–20 von 45", { timeout: 15_000 });
   await expect(table.locator("tbody tr[data-row-id]").first()).toContainText("T-45");
 
+  // "Select all" with pages (lib/table-selection.ts): the header box takes
+  // the page shown; the selection bar offers every record of the view.
+  const selectAll = table.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" });
+  const bar = page.getByRole("toolbar", { name: "Ausgewählte Einträge" });
+  await selectAll.check();
+  await expect(bar).toContainText("20 auf dieser Seite ausgewählt");
+  await expect(bar.getByRole("button", { name: "Duplizieren", exact: true })).toBeEnabled();
+  await bar.getByRole("button", { name: "Alle 45 auswählen", exact: true }).click();
+  await expect(bar).toContainText("Alle 45 ausgewählt");
+  // The next page is selected too.
+  await pager.getByRole("button", { name: "Nächste Seite" }).click();
+  await expect(pager).toContainText("21–40 von 45");
+  await expect(selectAll).toBeChecked();
+  await bar.getByRole("button", { name: "Auswahl aufheben", exact: true }).first().click();
+  await expect(bar).not.toBeVisible();
+  await expect(selectAll).not.toBeChecked();
+  // One record of the page: the header box is half ticked.
+  await table.locator("tbody tr[data-row-id]").first().getByRole("checkbox").check();
+  expect(await selectAll.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(true);
+  if (process.env.SHOTS) {
+    await selectAll.check();
+    await page.screenshot({ path: `${process.env.SHOTS}/desktop-light-select-page.png` });
+  }
+  await bar.getByRole("button", { name: "Auswahl aufheben", exact: true }).last().click();
+
   // Windows at 115 % and the dark theme.
   if (process.env.SHOTS) {
     await page.evaluate(() => ((document.body.style as CSSStyleDeclaration & { zoom: string }).zoom = "1.15"));

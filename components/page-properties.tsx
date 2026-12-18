@@ -36,7 +36,8 @@ import { LinkValue } from "./link-cell";
 import { Modal, api } from "./ui";
 import { Select } from "./select";
 import { safeCollisionPadding } from "./safe-area";
-import { formatDateValue, sqlTimestampToIso } from "@/lib/date-values";
+import { browserZone, sqlTimestampToIso } from "@/lib/date-values";
+import { formatDateValueHere } from "@/lib/clock-date";
 import { appCache, pageKey } from "@/lib/swr-cache";
 import { isLinkField } from "@/lib/cell-links";
 import { ScopeBadge, ScopeChoice } from "./meta-scope";
@@ -150,7 +151,7 @@ export function TagChip({
 
 // The SQLite time of a page ("2026-11-01 09:30:00", UTC) for people: in
 // their time zone, like a date property with time.
-const sqlTime = (value: string | null) => formatDateValue(sqlTimestampToIso(value || ""));
+const sqlTime = (value: string | null) => formatDateValueHere(String(sqlTimestampToIso(value || "")), browserZone());
 
 // Choices made in this tab, ahead of page data that may still be cached
 // from before (switching pages back and forth, offline).
@@ -496,7 +497,7 @@ function PropertyValue({ def, value, members }: { def: PagePropertyDef; value: u
   const t = useT();
   if (isEmptyValue(value)) return null;
   if (def.type === "checkbox") return <>{t("Ja", "Yes")}</>;
-  if (def.type === "date") return <>{formatDateValue(value)}</>;
+  if (def.type === "date") return <>{formatDateValueHere(String(value), browserZone())}</>;
   if (def.type === "person") return <>{members.find((m) => m.id === value)?.name ?? t("Unbekannt", "Unknown")}</>;
   if (isLinkField(def.type)) return <LinkValue type={def.type as "url"} value={value} />;
   if (def.type === "select" || def.type === "multiselect")

@@ -103,9 +103,8 @@ test("a reply to a text comment with an image", async ({ page }, testInfo) => {
   await content.click();
   await page.keyboard.type("Diese Zahl prüfen");
   await page.keyboard.press("ControlOrMeta+a");
-  const toggle = page.getByRole("button", { name: /^Textkommentare \(/ });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await page.getByRole("button", { name: "Neuer Textkommentar", exact: true }).click();
+  // No text comments yet, so no "Textkommentare (n)" (#1284): ⌘⌥M starts one.
+  await page.keyboard.press("ControlOrMeta+Alt+m");
   const draft = page.getByRole("textbox", { name: "Kommentar zur Textstelle" });
   await draft.click();
   await page.keyboard.type("Stimmt das?");

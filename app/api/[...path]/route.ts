@@ -81,6 +81,7 @@ import * as meetPath from "../meet/[...path]/handler";
 import * as meetingsPath from "../meetings/[[...path]]/handler";
 import * as messengers from "../messengers/handler";
 import * as metrics from "../metrics/handler";
+import * as meAction from "../me/[action]/handler";
 import * as mobileAction from "../mobile/[action]/handler";
 import * as mobileCaptureAction from "../mobile/capture/[action]/handler";
 import * as mobileIntentsAction from "../mobile/intents/[action]/handler";
@@ -187,6 +188,7 @@ const routes = apiRoutes([
   ["maintenance", maintenance],
   ["markdown-export", markdownExport],
   ["mcp", mcp],
+  ["me/[action]", meAction],
   ["meet/[...path]", meetPath],
   ["meetings/[[...path]]", meetingsPath],
   ["messengers", messengers],

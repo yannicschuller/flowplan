@@ -6,7 +6,8 @@
 // profile, all devices), the arrow after links to the web (#217, profile,
 // all devices), the related pages, backlinks and unlinked mentions below
 // pages and records (#1015, profile, all devices, else the workspace's
-// default), what "> " creates in the editor (#230,
+// default), the sub-page list below pages and records (#1283, profile, all
+// devices), where the page's comments go (#1282, profile, all devices), what "> " creates in the editor (#230,
 // profile, all devices), the formatting toolbar's buttons, order and
 // groups (#292, profile, all devices), the editor's block handles and code blocks
 // and draw.io's theme
@@ -58,6 +59,8 @@ import type { TextSize } from "@/lib/text-size-pref";
 import { setTextSizeLocal, textSizePref, useTextSize } from "@/lib/text-size-pref-client";
 import { fullWidthPages, setFullWidthPagesLocal, useFullWidthPages } from "@/lib/page-width-pref-client";
 import { commentMargin, setCommentMarginLocal, useCommentMargin } from "@/lib/comment-margin-pref-client";
+import type { PageCommentsPlace, SubpageListPref } from "@/lib/page-layout-prefs";
+import { pageCommentsPlace, setPageCommentsLocal, setSubpageListLocal, subpageListPref, usePageCommentsPlace, useSubpageList } from "@/lib/page-layout-prefs-client";
 import { setStrikeDoneTasksLocal, strikeDoneTasks, useStrikeDoneTasks } from "@/lib/done-strike-pref-client";
 import type { WhiteboardCanvasPref } from "@/lib/whiteboard-canvas-pref";
 import { setWhiteboardCanvasLocal, useWhiteboardCanvas, whiteboardCanvas } from "@/lib/whiteboard-canvas-pref-client";
@@ -237,6 +240,35 @@ export default function AppearanceSection() {
         await mutate({ action: "profile.commentMargin", commentMargin: on });
       } catch (e) {
         setCommentMarginLocal(before);
+        throw e;
+      }
+    });
+  };
+  // "Seitenkommentare" (#1282) and "Unterseiten-Liste" (#1283, lib/page-layout-prefs.ts).
+  const commentsPlace = usePageCommentsPlace();
+  const [commentsPlaceStatus, runCommentsPlace] = useSaveState();
+  const chooseCommentsPlace = (value: PageCommentsPlace) => {
+    const before = pageCommentsPlace();
+    setPageCommentsLocal(value);
+    void runCommentsPlace(async () => {
+      try {
+        await mutate({ action: "profile.pageComments", pageComments: value });
+      } catch (e) {
+        setPageCommentsLocal(before);
+        throw e;
+      }
+    });
+  };
+  const subpageList = useSubpageList();
+  const [subpageListStatus, runSubpageList] = useSaveState();
+  const chooseSubpageList = (value: SubpageListPref) => {
+    const before = subpageListPref();
+    setSubpageListLocal(value);
+    void runSubpageList(async () => {
+      try {
+        await mutate({ action: "profile.subpageList", subpageList: value });
+      } catch (e) {
+        setSubpageListLocal(before);
         throw e;
       }
     });
@@ -516,6 +548,28 @@ export default function AppearanceSection() {
                   ).map(([value, label]) => (
                     <label key={String(value)} data-active={margin === value}>
                       <input type="radio" name="comment-margin" checked={margin === value} onChange={() => chooseMargin(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="page-comments"
+                label={t("Seitenkommentare", "Page comments")}
+                description={t(
+                  "Rechts: Die Sprechblase oben öffnet die Kommentare der Seite im Bereich daneben. Über dem Text: Sie stehen unter den Eigenschaften, über die Breite des Textes; bei keinem oder vielen offenen Kommentaren als eine Zeile zum Aufklappen. Bei Einträgen, die als Seite offen sind, stehen sie dann über dem Inhalt. Gilt auf allen Geräten.",
+                  "On the right: the speech bubble at the top opens the page's comments in the area beside it. Above the text: they sit below the properties, as wide as the text; with no or many open comments as one line to expand. Records opened as a page then show them above their content. Applies on all devices.",
+                )}
+              >
+                <SaveState status={commentsPlaceStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Seitenkommentare", "Page comments")}>
+                  {(
+                    [
+                      ["side", t("Rechts", "On the right")],
+                      ["above", t("Über dem Text", "Above the text")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={commentsPlace === value}>
+                      <input type="radio" name="page-comments" checked={commentsPlace === value} onChange={() => chooseCommentsPlace(value)} /> {label}
                     </label>
                   ))}
                 </div>
@@ -898,6 +952,29 @@ export default function AppearanceSection() {
                 checked={discovery.shown.mentions}
                 onChange={(on) => void runDiscovery(() => setOwnDiscoveryPanel(mutate, "mentions", on))}
               />
+              <SettingRow
+                anchor="subpage-list"
+                label={t("Unterseiten-Liste", "Sub-page list")}
+                description={t(
+                  "Die Liste der Unterseiten unter Seiten und unter dem Inhalt von Einträgen. „Nur nicht verlinkte“ lässt Unterseiten weg, die der Text schon verlinkt, erwähnt oder einbettet; ist jede verlinkt, verschwindet die Liste. Im Seitenbaum bleiben alle Unterseiten. Gilt auf allen Geräten.",
+                  "The list of sub-pages below pages and below the content of records. “Only unlinked” leaves out sub-pages the text already links, mentions or embeds; when every one is linked, the list disappears. The page tree keeps all sub-pages. Applies on all devices.",
+                )}
+              >
+                <SaveState status={subpageListStatus} />
+                <div className="segmented" role="radiogroup" aria-label={t("Unterseiten-Liste", "Sub-page list")}>
+                  {(
+                    [
+                      ["all", t("Immer zeigen", "Always show")],
+                      ["unlinked", t("Nur nicht verlinkte", "Only unlinked")],
+                      ["hide", t("Ausblenden", "Hide")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} data-active={subpageList === value}>
+                      <input type="radio" name="subpage-list" checked={subpageList === value} onChange={() => chooseSubpageList(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
               {/* Only in the app (iPhone, iPad, Android) that takes the choice:
                   in Safari the edge is always its back swipe, in browsers on
                   Android the system's (lib/edge-swipe.ts). */}

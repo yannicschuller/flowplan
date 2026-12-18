@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, PhoneDisconnect, PhoneSlash, PhoneCall, Phone } from "@phosphor-icons/react";
 import type { AttendanceView, CallLogEntry } from "@/lib/calls/history";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { formatDateTime, formatTimeOfDay } from "@/lib/clock";
 import { useT } from "../i18n";
 import { api, Modal } from "../ui";
 import { SettingsGroup } from "../settings-dialog";
@@ -27,8 +28,9 @@ export function durationText(t: T, seconds: number) {
   if (m < 60) return t(`${m} min`, `${m} min`);
   return t(`${Math.floor(m / 60)} h ${m % 60} min`, `${Math.floor(m / 60)} h ${m % 60} min`);
 }
-const time = (ms: number) => new Intl.DateTimeFormat(LOCALE_TAG, { hour: "2-digit", minute: "2-digit" }).format(ms);
-const day = (ms: number) => new Intl.DateTimeFormat(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" }).format(ms);
+// In the person's clock (#1276).
+const time = (ms: number) => formatTimeOfDay(ms, LOCALE_TAG);
+const day = (ms: number) => formatDateTime(ms, LOCALE_TAG, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export function MeetingAttendance({ meetingId }: { meetingId: string }) {
   const t = useT();

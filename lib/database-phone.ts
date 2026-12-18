@@ -28,7 +28,7 @@ export const PHONE_CARD_MAX = 4;
 export const QUICK_ADD_MAX = 3;
 
 /** Properties that are computed: shown, never typed. */
-const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress"]);
+const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "sla"]);
 
 type Kind = "status" | "date" | "person" | "checkbox" | "tags";
 const KINDS: Kind[] = ["status", "date", "person", "checkbox", "tags"];

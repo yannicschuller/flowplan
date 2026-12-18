@@ -837,6 +837,27 @@ async function movePage(
     url: pageLink(moved.id),
   };
 }
+// "Duplicate" in the page menu (#1304): the same command, so the same
+// rights – editor rights on the page, not locked or behind a PIN, every page
+// below it readable, not in an encrypted space – and the same copy: the
+// page with everything below it (records, sub-pages, attachments), right
+// after the original.
+async function duplicatePage(user: Identity, args: { pageId: string }) {
+  const { id, pages } = (await command(user, { action: "page.duplicate", pageId: args.pageId })) as { id: string; pages: number };
+  const copy = (await one<Page>("SELECT * FROM pages WHERE id=?", id))!;
+  return {
+    ok: true,
+    pageId: copy.id,
+    title: copy.title,
+    kind: copy.kind,
+    workspaceId: copy.workspace_id,
+    spaceId: copy.space_id,
+    parentId: copy.parent_id,
+    ...(copy.parent_row_id ? { parentRowId: copy.parent_row_id } : {}),
+    pages,
+    url: pageLink(copy.id),
+  };
+}
 async function restoreHint(what: string) {
   const days = await trashDays();
   return `${what} Restore in Flowplan: Trash (in the sidebar) → Restore${days > 0 ? `, within ${days} days – after that the trash deletes it for good` : ""}. Nothing was deleted permanently.`;
@@ -1425,6 +1446,15 @@ const tools: Tool[] = [
     run: movePage as Tool["run"],
   },
   {
+    name: "duplicate_page",
+    title: "Duplicate a page",
+    description:
+      "Copies a page with everything below it (sub-pages, a database's records, attachments), like Duplicate in its menu in Flowplan. The copy's title gets \"(Kopie)\" or \"(copy)\" added (rename it with update_page) and it goes right after the original; links between the copied pages point into the copy. Comments and history are not copied. Use move_page to put it elsewhere, duplicate_space for a whole space. Needs editor rights on the page and read access to every page below it; not for locked or encrypted pages. Answers the copy's page ID and how many pages were copied.",
+    input: z.object({ pageId: id("Page ID to copy") }),
+    write: true,
+    run: duplicatePage as Tool["run"],
+  },
+  {
     name: "trash_page",
     title: "Move a page to the trash",
     description:
@@ -1548,7 +1578,7 @@ const tools: Tool[] = [
     destructive: true,
     run: deletePropertyTool as Tool["run"],
   },
-  // set_view, create_space, update_space (#921, #922).
+  // set_view, create_space, update_space, duplicate_space (#921, #922, #1304).
   ...structureTools,
   {
     name: "create_meeting_note",

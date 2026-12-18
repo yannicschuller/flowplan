@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Formulare: Fragen mit langem Text sind so breit wie die anderen Felder, statt nur halb so breit.",
+  "en": "Forms: long text questions are as wide as the other fields instead of half as wide.",
+  "issues": [1269]
+}

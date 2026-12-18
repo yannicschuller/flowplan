@@ -6,6 +6,11 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Relations matched by another property in the import (#1268, lib/import-relations.ts).
+  "Abgleich nur für Relationen.": "Matching by a property works only for relations.",
+  "Die verknüpfte Datenbank ist gesperrt.": "The related database is locked.",
+  "Die Abgleich-Eigenschaft muss eine Text-, Zahl-, Auswahl-, URL-, E-Mail-, Telefon- oder Ticketnummer-Eigenschaft sein.": "The property to match by must be a text, number, select, URL, e-mail, phone or ticket number property.",
+  "Höchstens 50 Relationen.": "At most 50 relations.",
   // Importing tickets through the API (#1263, lib/record-import.ts).
   "Ursprüngliche Zeitpunkte und Autoren setzen nur API-Tokens mit Schreibrecht.": "Only API tokens with write access set original times and authors.",
   "Der Zeitpunkt muss im Format ISO 8601 angegeben werden (z. B. 2024-03-01T09:30:00Z).": "The time must be given in ISO 8601 format (e.g. 2024-03-01T09:30:00Z).",
@@ -13,6 +18,8 @@ const exact: Record<string, string> = {
   "Der Name des Autors muss 1 bis 100 Zeichen lang sein.": "The author's name must be 1 to 100 characters long.",
   "Ticketnummern behält ein Import entweder mit keepTicketNumbers oder mit ticketFloor.": "An import keeps ticket numbers either with keepTicketNumbers or with ticketFloor.",
   "Diese Datenbank hat keine Ticketnummer.": "This database has no ticket number.",
+  // Notes nested in a ticket import (#1285, lib/record-import.ts).
+  "Höchstens 10.000 Notizen pro Aufruf.": "At most 10,000 notes per call.",
   "Diese Ticketnummer ist schon vergeben.": "This ticket number is already taken.",
   "Keine gültige Ticketnummer.": "Not a valid ticket number.",
   "Der Eintrag hat keinen Wert in der Schlüsseleigenschaft.": "The record has no value in the key property.",
@@ -665,6 +672,8 @@ const exact: Record<string, string> = {
   "Dieser Workflow wurde noch nicht aktiviert.": "This workflow has not been activated yet.",
   "Keine Workflow-Datei.": "Not a workflow file.",
   "Die KI hat keinen brauchbaren Workflow vorgeschlagen. Bitte anders beschreiben.": "The AI did not suggest a usable workflow. Please describe it differently.",
+  // "Mit KI erstellen" on dashboards (#1277).
+  "Die KI hat kein brauchbares Dashboard vorgeschlagen. Bitte anders beschreiben.": "The AI did not suggest a usable dashboard. Please describe it differently.",
   "Instanzumzug: bitte prüfen und wieder aktivieren.": "Instance move: please check and activate again.",
   // Workflows wave 2 (#168): approvals, credentials, webhooks, HTTP, AI, e-mail.
   "Antwort größer als 1 MB.": "Answer larger than 1 MB.",
@@ -2320,6 +2329,11 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // SLA tracking (#1264, lib/sla-server.ts): the notification's text.
+  [/^SLA gefährdet: „(.+)“ – Erste Antwort$/s, "SLA at risk: “$1” – first response"],
+  [/^SLA gefährdet: „(.+)“ – Lösung$/s, "SLA at risk: “$1” – resolution"],
+  [/^SLA verpasst: „(.+)“ – Erste Antwort$/s, "SLA missed: “$1” – first response"],
+  [/^SLA verpasst: „(.+)“ – Lösung$/s, "SLA missed: “$1” – resolution"],
   // A ZIP entry that cannot be read (lib/zip-errors.ts, #1088).
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ steht nicht dort, wo das Inhaltsverzeichnis ihn angibt\.$/s, "Damaged ZIP archive: the entry “$1” is not where the table of contents places it."],
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ ist unvollständig\.$/s, "Damaged ZIP archive: the entry “$1” is incomplete."],
@@ -2578,6 +2592,9 @@ const patterns: [RegExp, string][] = [
     "Your transcription minutes are not enough for this recording ($1 of $2 minutes left this month, $3 needed).",
   ],
   [/^Maximal (\d+) MB pro Datei\.$/, "At most $1 MB per file."],
+  // Pictures of formatted form answers (#1269, app/api/forms/[token]/handler.ts).
+  [/^(.+): maximal (\d+) Bilder\.$/, "$1: at most $2 pictures."],
+  [/^(.+): nur PNG, JPEG, GIF oder WebP\.$/, "$1: only PNG, JPEG, GIF or WebP."],
   [/^Von „(.+)“ nach „(.+)“ ist im Workflow nicht vorgesehen\.$/, "Changing from “$1” to “$2” is not part of the workflow."],
   [/^„(.+)“ braucht: (.+)\.$/, "“$1” needs: $2."],
   [/^„(.+)“ dürfen nur Verantwortliche der Datenbank setzen\.$/, "Only owners of the database may set “$1”."],

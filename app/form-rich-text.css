@@ -1,0 +1,136 @@
+/* Long text questions with formatting and pictures (#1269,
+   components/form-rich-answer-editor.tsx): a fixed toolbar above the text,
+   which looks like the form's other fields and uses their full width. */
+.form-rich-answer {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.form-rich-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.form-rich-toolbar button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--secondary);
+  font-size: 18px;
+  cursor: pointer;
+}
+.form-rich-toolbar button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.form-rich-toolbar button.active {
+  border-color: var(--border);
+  background: var(--hover);
+  color: var(--text);
+}
+.form-rich-toolbar button:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 1px;
+}
+.form-rich-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.form-rich-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.form-rich-link input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.form-rich-text {
+  min-height: 120px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  outline: none;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.form-rich-text.ProseMirror-focused {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.form-rich-answer.disabled .form-rich-text {
+  opacity: 0.6;
+}
+.form-rich-text > * + * {
+  margin-top: 8px;
+}
+.form-rich-text p {
+  margin: 0;
+}
+.form-rich-text :is(ul, ol) {
+  margin: 0;
+  padding-left: 22px;
+}
+.form-rich-text li + li {
+  margin-top: 2px;
+}
+.form-rich-text a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.form-rich-text code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: var(--code-inline-fg);
+  background: var(--code-inline-bg);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.9em;
+}
+.form-rich-image {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  height: auto;
+  border-radius: 6px;
+}
+.form-rich-text .form-rich-image.ProseMirror-selectednode {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+.form-rich-hint {
+  font-size: 12px;
+}
+.form-rich-answer > .error {
+  margin: 0;
+}
+/* The form designer's switch and target (components/database-form.tsx). */
+.form-rich-design {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 10px 0;
+}
+.form-rich-design > label:not(.checkbox-label) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.form-rich-design > label :is(select, .fp-select) {
+  width: auto;
+}
+.form-rich-design > small {
+  flex-basis: 100%;
+}
