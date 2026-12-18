@@ -3,6 +3,7 @@
 // the selection bar, a focused branch (#318), every space with its tree and
 // tools, the live region and "Bereich hinzufügen". Rendered through the
 // sections of the person's layout (sidebar-home.tsx).
+import { useContext } from "react";
 import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
@@ -16,9 +17,10 @@ import { carriesFiles } from "@/modules/files/file-page-uploads";
 import { takeDropped } from "@/modules/files/dropped-files";
 import { shownLimit } from "@/modules/shared/sidebar-layout";
 import { browseHash } from "@/modules/ui/browse-location";
-import { ViewAllRow } from "./section-parts";
+import { SectionMenuContext, ViewAllRow } from "./section-parts";
 import { openSidebarCustomize } from "./sidebar-customize";
 import { closePagesFilter, openPagesFilter, useShowPagesFilter } from "./pages-filter";
+import { deviceOffline } from "@/modules/ui/ui/ui";
 import { runWorkspaceAction } from "../background-tasks";
 import { PageSelectionBar } from "../page-selection/page-selection-bar";
 import type { ShellModel } from "../shell-model";
@@ -80,6 +82,7 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
 // without the selection bar and "Bereich hinzufügen".
 export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { shell: ShellModel; only?: string; among?: ReadonlySet<string>; exclude?: ReadonlySet<string>; limit?: number; branch?: boolean }) {
   "use no memo";
+  const openSectionMenu = useContext(SectionMenuContext);
   const { addPageFlow, core, dialogs, docListPlace, env, frames, offlineSetup, pageSelection, places, selection, spaceOrder: spaceOrderState, spaceTree, treeBranchState, treeFolds, treeUi, view } = shell;
   const { addPage, createLibraryPage, fileDrop, pickFilePages, setFileDrop, subPageCreator, uploadFilePages } = addPageFlow;
   const { boot, screen } = core;
@@ -224,7 +227,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
           </button>
           {/* The tools wrap under a long name instead of squeezing it; Export
               is in the … menu (#674), one icon fewer to wrap. */}
-          <span className="nav-section-tools">
+          <span className="nav-section-tools" data-space-tools={space.id}>
             {space.encrypted ? (
               <button
                 className="icon-button"
@@ -242,7 +245,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                 // An untitled page at once, opened with its title focused;
                 // Alt+click asks for the kind first.
                 onClick={(e) => {
-                  if (e.altKey) return addPage("document", null, space.id);
+                  if (e.altKey || deviceOffline()) return addPage("document", null, space.id);
                   runWorkspaceAction(
                     createLibraryPage(space.id, null, t("Ohne Titel", "Untitled")).then((id) => {
                       if (id) subPageCreator.open(id, null);
@@ -268,13 +271,13 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                           <CheckSquare />
                           {selecting ? t("Auswahl beenden", "Stop selecting") : t("Seiten auswählen", "Select pages")}
                         </Dropdown.Item>
-                        <Dropdown.Item className="dropdown-item" onSelect={openPagesFilter}>
-                          <FunnelSimple />
-                          {t("Seiten filtern", "Filter pages")}
-                        </Dropdown.Item>
-                        <Dropdown.Separator className="dropdown-separator" />
                       </>
                     )}
+                    <Dropdown.Item className="dropdown-item" onSelect={openPagesFilter}>
+                      <FunnelSimple />
+                      {t("Seiten filtern", "Filter pages")}
+                    </Dropdown.Item>
+                    <Dropdown.Separator className="dropdown-separator" />
                     {(boot.workspace.role === "owner" || (canCreate && space.owner_id === boot.user.id)) && (
                       <>
                         <Dropdown.Item className="dropdown-item" onSelect={() => setSpaceManager({ space })}>
@@ -371,6 +374,22 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                       </>
                     )}
                     <Dropdown.Separator className="dropdown-separator" />
+                    {/* The section's own menu (Move up, Move to tab, Remove) for who
+                        has no right-click or long press at hand. */}
+                    {openSectionMenu && (
+                      <Dropdown.Item
+                        className="dropdown-item"
+                        onSelect={() =>
+                          setTimeout(() => {
+                            const tools = document.querySelector<HTMLElement>(`[data-space-tools="${CSS.escape(space.id)}"]`);
+                            if (tools) openSectionMenu(tools);
+                          })
+                        }
+                      >
+                        <DotsThree />
+                        {t("Menü des Abschnitts", "Section menu")}
+                      </Dropdown.Item>
+                    )}
                     <Dropdown.Item className="dropdown-item" onSelect={openSidebarCustomize}>
                       <SlidersHorizontal />
                       {t("Seitenleiste anpassen", "Customize sidebar")}

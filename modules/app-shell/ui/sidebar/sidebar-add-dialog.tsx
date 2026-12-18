@@ -47,6 +47,10 @@ export const anchorOf = (element: HTMLElement): AddAnchor => {
   return { left: box.left, top: box.top, bottom: box.bottom, width: box.width };
 };
 
+// The popover has no focus trap (the phone's Modal has): once the search field
+// of the first step is gone, the picker's field takes the focus.
+const focusField = (el: HTMLInputElement | null) => el?.focus();
+
 export function SidebarAddDialog({ shell, tab, list, rows, anchor, onClose }: { shell: ShellModel; tab: SidebarLayoutTab; list: SidebarRowList; rows?: ShortcutChoices; anchor: AddAnchor; onClose: () => void }) {
   "use no memo";
   const { core, env, sidebarTabState, view } = shell;
@@ -168,7 +172,7 @@ export function SidebarAddDialog({ shell, tab, list, rows, anchor, onClose }: { 
         <ArrowLeft size={16} aria-hidden />
         <span>{t("Seite als Verknüpfung", "Page as a shortcut")}</span>
       </button>
-      <MoveTargetPicker options={options} value="" onChange={pick} onConfirm={pick} workspaceId={boot.workspace.id} label={t("Seite suchen", "Search pages")} />
+      <MoveTargetPicker options={options} value="" onChange={pick} onConfirm={pick} workspaceId={boot.workspace.id} label={t("Seite suchen", "Search pages")} inputRef={focusField} />
     </>
   ) : (
     <>
