@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Handy und iOS-App: Die Navigation gleitet jetzt mit dem Tipp auf „Navigation“ herein, statt erst zu stocken, und die Seite daneben blendet weich ab und wieder auf. Das geöffnete Dokument wird dafür nicht mehr neu aufgebaut.",
+  "en": "Phones and the iOS app: the navigation now slides in with the tap on “Navigation” instead of stuttering first, and the page beside it fades out and back in smoothly. The open document is no longer rebuilt for it.",
+  "issues": [1314]
+}

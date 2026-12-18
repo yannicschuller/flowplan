@@ -9015,6 +9015,12 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   }
   .app-shell {
     display: block;
+    /* The drawer's slide and the scrim's fade (#1314): iOS's own curve for
+       sheets – quick off the mark, settling softly. The swipe's release
+       (app/drawer-swipe.css) uses the same. "Reduce motion" ends both at
+       once (below). */
+    --drawer-duration: 280ms;
+    --drawer-ease: cubic-bezier(0.32, 0.72, 0, 1);
   }
   .sidebar {
     position: fixed;
@@ -9041,7 +9047,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
        field in it is focused from elsewhere), only the pointer goes
        through. */
     pointer-events: none;
-    transition: transform 0.18s ease;
+    transition: transform var(--drawer-duration) var(--drawer-ease);
     /* Its own layer for good: WebKit (iOS, the app's web view) otherwise
        drops the layer when the slide ends and stops painting the open
        drawer – the page stays dimmed with nothing beside it. */
@@ -9055,20 +9061,35 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .sidebar .sidebar-scroll {
     touch-action: pan-y;
   }
-  .nav-open .sidebar {
+  /* Open: data-nav on the shell, set with the tap itself
+     (lib/nav-drawer.ts) – not the class nav-open, which comes once the
+     whole app has rendered the open drawer. */
+  .app-shell[data-nav="open"] > .sidebar {
     transform: translate3d(0, 0, 0);
     pointer-events: auto;
   }
+  /* The dimmed page fades in and out with every opening and closing; closed
+     it waits transparent, hidden and without taps. */
   .mobile-scrim,
   .mobile-scrim:hover {
+    display: block;
     position: fixed;
     inset: 0;
     background: #17243850;
     z-index: 41;
     border-radius: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity var(--drawer-duration) var(--drawer-ease),
+      visibility 0s linear var(--drawer-duration);
   }
-  .nav-open .mobile-scrim {
-    display: block;
+  .app-shell[data-nav="open"] > .mobile-scrim {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity var(--drawer-duration) var(--drawer-ease);
   }
   .main {
     height: var(--shell-height, 100dvh);
@@ -36048,7 +36069,7 @@ td.ai-filled {
       visibility 0s linear 0.18s;
     will-change: transform;
   }
-  .app-shell.desktop-collapsed.nav-open > .sidebar {
+  .app-shell.desktop-collapsed[data-nav="open"] > .sidebar {
     visibility: visible;
     transform: translate3d(0, 0, 0);
     transition: transform 0.18s ease;
@@ -36062,7 +36083,7 @@ td.ai-filled {
     z-index: 41;
     border-radius: 0;
   }
-  .app-shell.desktop-collapsed.nav-open > .mobile-scrim {
+  .app-shell.desktop-collapsed[data-nav="open"] > .mobile-scrim {
     display: block;
   }
 }

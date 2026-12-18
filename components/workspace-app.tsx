@@ -152,7 +152,8 @@ import { dayTitle as journalDayTitle } from "@/lib/journal-title";
 import SavedTemplates from "./saved-templates";
 import { TemplateDraftBar, type TemplateDraftInfo } from "./template-draft-bar";
 import { MarketplaceLink, MarketplaceReceiver } from "./marketplace";
-import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { startTransition, useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { navDrawerShown, showNavDrawer, subscribeNavDrawer } from "@/lib/nav-drawer";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
@@ -911,6 +912,49 @@ export default function WorkspaceApp({
     [subspaceMenu, setSubspaceMenu] = useState<{ id: string; x: number; y: number } | null>(null),
     [templateName, setTemplateName] = useState(false),
     [templateTitle, setTemplateTitle] = useState("");
+  // The navigation drawer moves with the tap (#1314, lib/nav-drawer.ts):
+  // what it shows changes at once – the shell's data-nav, which slides it
+  // (app/globals.css), and the bottom bar's tab – and the state that the
+  // rest of the app reads (`mobile`: the page beside it inert, the focus,
+  // "back" closing it) follows in a transition, rendered while it slides
+  // instead of before. Every change of the drawer goes through these two,
+  // so what is shown and the state end on the same value.
+  const shellRef = useRef<HTMLDivElement>(null);
+  const setNav = useCallback((next: boolean | ((open: boolean) => boolean)) => {
+    const open = typeof next === "function" ? next(navDrawerShown()) : next;
+    showNavDrawer(open);
+    startTransition(() => setMobile(open));
+  }, []);
+  // Closing as part of something else (a page opens, a dialog): at once,
+  // with that change.
+  const closeNav = useCallback(() => {
+    showNavDrawer(false);
+    setMobile(false);
+  }, []);
+  useLayoutEffect(() => {
+    // View transitions wait while it is open or sliding (see below).
+    let release: (() => void) | null = null;
+    const apply = () => {
+      const open = navDrawerShown();
+      const shell = shellRef.current;
+      if (shell) {
+        if (open) shell.dataset.nav = "open";
+        else delete shell.dataset.nav;
+      }
+      if (open && !release) release = holdViewTransitions();
+      else if (!open && release) {
+        window.setTimeout(release, 350);
+        release = null;
+      }
+    };
+    apply();
+    const off = subscribeNavDrawer(apply);
+    return () => {
+      off();
+      showNavDrawer(false);
+      release?.();
+    };
+  }, []);
   // The tab's cache of recent pages belongs to this person (another one
   // empties it) – before the first page opens.
   useState(() => {
@@ -1140,7 +1184,7 @@ export default function WorkspaceApp({
   // show the sidebar once the window gets wider again (#510).
   const phoneLayout = () => isPhoneLayout();
   const toggleCollapsed = () => {
-    if (phoneLayout()) setMobile((open) => !open);
+    if (phoneLayout()) setNav((open) => !open);
     else chooseCollapsed(!desktopCollapsedRef.current);
   };
   // The sidebar's width on wide screens, dragged at its right edge (null:
@@ -1775,19 +1819,18 @@ export default function WorkspaceApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  // The navigation drawer on phones closes on back like a dialog.
-  useEffect(() => (mobile ? addBackCloser(() => setMobile(false)) : undefined), [mobile]);
-  // While it is open, and until it has slid out (0.18 s, app/globals.css),
+  // The navigation drawer on phones closes on back like a dialog. (This,
+  // the focus and the inert page below follow `mobile`, so they come once
+  // the drawer slides, not before, #1314.)
+  useEffect(() => (mobile ? addBackCloser(() => setNav(false)) : undefined), [mobile]);
+  // While it is open, and until it has slid out (0.28 s, app/globals.css),
   // screens and pages change without a view transition: on iOS one that
   // captured the page while the drawer slid out of it (Einstellungen in the
   // drawer) left WebKit with a stale picture of the drawer, and the next
   // "Navigation" dimmed the page with the drawer still off screen. The
-  // drawer's own slide is the animation (lib/view-transition.ts).
-  useEffect(() => {
-    if (!mobile) return;
-    const release = holdViewTransitions();
-    return () => void window.setTimeout(release, 250);
-  }, [mobile]);
+  // drawer's own slide is the animation (lib/view-transition.ts). From the
+  // tap on, with what the drawer shows (shellRef above), not once the app
+  // has rendered it.
   // It exists in the phone layout (≤ 767 px, app/globals.css) and over the
   // page on wider windows whose sidebar is collapsed (#285): when the window
   // gets wider while it is open (a foldable such as iPhone Duo opens, the
@@ -1799,7 +1842,7 @@ export default function WorkspaceApp({
     if (!mobile) return;
     const wide = matchMedia(TABLET_UP_MEDIA);
     const close = () => {
-      if (wide.matches && !desktopCollapsed) setMobile(false);
+      if (wide.matches && !desktopCollapsed) closeNav();
     };
     close();
     wide.addEventListener("change", close);
@@ -1808,11 +1851,16 @@ export default function WorkspaceApp({
   // Open, the drawer is the place to be: focus moves into it (the page
   // beside it is inert, see .main below), and back to the page when it
   // closes with the focus still in it.
+  // In the next frame, once the slide has begun: focusing makes the
+  // browser work out the drawer's styles, which then held up its start.
   useEffect(() => {
     if (!mobile) return;
     const sidebar = document.querySelector<HTMLElement>(".app-shell > .sidebar");
-    if (sidebar && !sidebar.contains(document.activeElement)) sidebar.focus({ preventScroll: true });
+    const frame = requestAnimationFrame(() => {
+      if (sidebar && !sidebar.contains(document.activeElement)) sidebar.focus({ preventScroll: true });
+    });
     return () => {
+      cancelAnimationFrame(frame);
       const active = document.activeElement;
       if (!active || active === document.body || sidebar?.contains(active)) mainRef.current?.focus({ preventScroll: true });
     };
@@ -2303,6 +2351,55 @@ export default function WorkspaceApp({
   // views and the template's records, an empty board, a notebook with its
   // first sheet and the handwriting kept here.
   const openedLocal = useRef(new Set<string>());
+  // The open document's editor keeps its props while nothing it shows
+  // changed (#1314): it is memoized (components/editor.tsx), and opening
+  // the navigation, typing in the search … render the app again.
+  const draftKind = !data
+    ? null
+    : openedLocal.current.has(data.page.id)
+      ? "offline"
+      : data.draft?.local
+        ? "local"
+        : data.draft
+          ? "journal"
+          : null;
+  const editorDraft = useMemo((): { ensure: () => Promise<boolean>; journal?: boolean } | undefined => {
+    if (!data || !draftKind) return undefined;
+    // Made offline (#370): created by the offline queue; until then the
+    // editor keeps the text here as for a server away.
+    if (draftKind === "offline")
+      return {
+        ensure: async (): Promise<boolean> => {
+          if (isPendingPage(data.page.id)) {
+            sendPendingNow();
+            throw new TypeError("Offline page not created yet");
+          }
+          return true;
+        },
+      };
+    // The day opens in its place once created; until then the editor
+    // waits as for a server away.
+    if (draftKind === "local")
+      return {
+        ensure: async (): Promise<boolean> => {
+          if (await flushOfflineDayRef.current(data.page.id)) return false;
+          throw new TypeError("Offline draft not created yet");
+        },
+        journal: true,
+      };
+    return { ensure: () => ensureDraftDay(data), journal: true };
+  }, [data, draftKind, ensureDraftDay]);
+  const localDraftId = data?.draft?.local ? data.page.id : null;
+  const localDraftHtml = useCallback(
+    (value: string) => {
+      if (!localDraftId) return;
+      setHtml(value);
+      keepOfflineText(localDraftId, value);
+      publishDocumentLinks(documentKey(localDraftId), value);
+    },
+    [localDraftId, setHtml, keepOfflineText],
+  );
+  const closeSource = useCallback(() => setSourcePage(null), []);
   const localPageData = useCallback(async (change: import("@/lib/offline-queue").OfflinePageChange, state: LocalState): Promise<PageData> => {
     const b = bootRef.current;
     // The catalog is loaded on demand (lib/template-catalog-client.ts).
@@ -2331,7 +2428,7 @@ export default function WorkspaceApp({
       const localEntry = offlineEntryById(readOfflineJournal(), id);
       if (localEntry) {
         const local = offlineDayData(localEntry);
-        if (!keepNav) setMobile(false);
+        if (!keepNav) closeNav();
         setScreen("page");
         setPageId(id);
         setComments(false);
@@ -2352,7 +2449,7 @@ export default function WorkspaceApp({
       if (localNew) {
         const local = await localPageData(localNew.change, localNew.state);
         openedLocal.current.add(id);
-        if (!keepNav) setMobile(false);
+        if (!keepNav) closeNav();
         setScreen("page");
         setPageId(id);
         setComments(false);
@@ -2388,7 +2485,7 @@ export default function WorkspaceApp({
       // (lib/view-transition.ts); its title appears in its place (#260).
       const view = transitionView(
         () => {
-          if (!keepNav) setMobile(false);
+          if (!keepNav) closeNav();
           setScreen("page");
           setPageId(id);
           setComments(false);
@@ -2590,7 +2687,7 @@ export default function WorkspaceApp({
     transitionView(
       () => {
         setScreen(s);
-        if (!keepNav) setMobile(false);
+        if (!keepNav) closeNav();
       },
       { kind: "page" },
     );
@@ -2684,11 +2781,11 @@ export default function WorkspaceApp({
           transitionView(
             () => {
               setScreen("meetings");
-              if (!keepNav) setMobile(false);
+              if (!keepNav) closeNav();
             },
             { kind: "page" },
           );
-        } else if (!keepNav) setMobile(false);
+        } else if (!keepNav) closeNav();
       } else if (parseChatHash(fragment)) {
         setChatPlace(parseChatHash(fragment));
         if (screenRef.current !== "chat") {
@@ -2696,11 +2793,11 @@ export default function WorkspaceApp({
           transitionView(
             () => {
               setScreen("chat");
-              if (!keepNav) setMobile(false);
+              if (!keepNav) closeNav();
             },
             { kind: "page" },
           );
-        } else if (!keepNav) setMobile(false);
+        } else if (!keepNav) closeNav();
       } else if (parseSubspaceHash(fragment)) {
         setSubspaceId(parseSubspaceHash(fragment));
         if (screenRef.current !== "subspace") {
@@ -2708,11 +2805,11 @@ export default function WorkspaceApp({
           transitionView(
             () => {
               setScreen("subspace");
-              if (!keepNav) setMobile(false);
+              if (!keepNav) closeNav();
             },
             { kind: "page" },
           );
-        } else if (!keepNav) setMobile(false);
+        } else if (!keepNav) closeNav();
       } else if (fragment === LIBRARY_HOME || parseLibraryHash(fragment)) {
         setLibraryPlace(parseLibraryHash(fragment));
         if (screenRef.current !== "library") {
@@ -2720,11 +2817,11 @@ export default function WorkspaceApp({
           transitionView(
             () => {
               setScreen("library");
-              if (!keepNav) setMobile(false);
+              if (!keepNav) closeNav();
             },
             { kind: "page" },
           );
-        } else if (!keepNav) setMobile(false);
+        } else if (!keepNav) closeNav();
       } else if (
         ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "tags", "study"].includes(
           fragment,
@@ -2746,11 +2843,11 @@ export default function WorkspaceApp({
           transitionView(
             () => {
               setScreen(base);
-              if (!keepNav) setMobile(false);
+              if (!keepNav) closeNav();
             },
             { kind: "page" },
           );
-        } else if (!keepNav) setMobile(false);
+        } else if (!keepNav) closeNav();
         // The start page shows recently opened and edited pages: current.
         if (fragment === "home") void refresh().catch(() => {});
       } else if (fragment === "search" || fragment === "new" || fragment === "capture") {
@@ -2801,7 +2898,7 @@ export default function WorkspaceApp({
       // The navigation drawer on small screens closes like a dialog – unless
       // the Escape closed a dialog or menu above it ("Mehr", #185), which
       // Radix marks handled.
-      if (e.key === "Escape" && !e.defaultPrevented) setMobile(false);
+      if (e.key === "Escape" && !e.defaultPrevented) setNav(false);
       if (e.isComposing || presentingRef.current) return;
       // Ctrl/⌘+P on an open page: the print options first (#215), Enter
       // prints. Elsewhere (and with Shift or Alt) the browser's own.
@@ -3072,7 +3169,7 @@ export default function WorkspaceApp({
   const askRef = useRef(ask);
   askRef.current = ask;
   const openAsk = (question: string) => {
-    setMobile(false);
+    closeNav();
     setAsk({ question, n: Date.now() + Math.random() });
   };
   // The panel and the comments share the right edge: opening one closes
@@ -3303,7 +3400,7 @@ export default function WorkspaceApp({
   // Phones: the bottom bar steps aside while the keyboard is open.
   const keyboardOpen = useSoftKeyboard();
   // Phones: swipe from the left edge to pull the sidebar in, and back out.
-  useDrawerSwipe(mobile, setMobile);
+  useDrawerSwipe(setNav);
   // In the app, with the left edge on "Zurück": the right edge goes forward (#647).
   useForwardSwipe(mobile);
   // Only the panes scroll, never the document (no rubber band under the bars).
@@ -3702,7 +3799,7 @@ export default function WorkspaceApp({
   };
   const openChatPlace = (place: string, e?: React.MouseEvent) => {
     if (e && tabs.on && openModeOf(e) !== "here" && tabs.openPlace(place, openModeOf(e))) return;
-    setMobile(false);
+    closeNav();
     location.hash = place;
   };
   const groupFolded = (group: "favorites" | "collections" | "chat") =>
@@ -4709,7 +4806,7 @@ export default function WorkspaceApp({
     const next = !docList;
     setDocList(next);
     setDocListScreen(next && phoneLayout());
-    if (next && phoneLayout()) setMobile(false);
+    if (next && phoneLayout()) closeNav();
   };
   // A click in the tree on a space or a page with sub-pages makes it the
   // list's place. On phones that shows the list instead of the page.
@@ -4718,7 +4815,7 @@ export default function WorkspaceApp({
     if (!docList) return false;
     chooseDocPlace(place);
     if (!phoneLayout()) return false;
-    setMobile(false);
+    closeNav();
     setDocListScreen(true);
     return true;
   };
@@ -5195,7 +5292,7 @@ export default function WorkspaceApp({
         place={writesIn(parentId) && !filterMatches && order.length > 1 ? { at: order.indexOf(sub.id), of: order.length } : null}
         offline={offlineKeep.enabled ? { kept: offlineKeep.kept(item), encrypted } : undefined}
         onOpen={() => {
-          setMobile(false);
+          closeNav();
           openSubspace(sub.id);
         }}
         onSettings={manage || writesIn(sub.id) ? () => setSpaceManager({ space: sub }) : undefined}
@@ -5371,7 +5468,7 @@ export default function WorkspaceApp({
         open={open}
         dropping={recordDrop === key}
         onToggle={(next) => foldRecord(key, !next)}
-        onOpen={() => setMobile(false)}
+        onOpen={() => closeNav()}
         onFocus={setTreeFocus}
         onKey={treeNavKey}
         onDragOver={(e) => {
@@ -5581,7 +5678,7 @@ export default function WorkspaceApp({
     ...favoritePageItems.map(({ p, today }) =>
       today
         ? () => {
-            setMobile(false);
+            closeNav();
             void openJournalToday(p.id);
           }
         : () => {
@@ -5590,7 +5687,7 @@ export default function WorkspaceApp({
           },
     ),
     ...(boot.favoriteRows ?? []).map((f) => () => {
-      setMobile(false);
+      closeNav();
       location.hash = pageLocationHash({ pageId: f.pageId, rowId: f.rowId, full: true });
     }),
   ];
@@ -6086,7 +6183,7 @@ export default function WorkspaceApp({
             key={`today:${p.id}`}
             data-today-favorite={p.id}
             onClick={() => {
-              setMobile(false);
+              closeNav();
               void openJournalToday(p.id);
             }}
             onContextMenu={(e) => {
@@ -6144,7 +6241,7 @@ export default function WorkspaceApp({
               href={pageLocationHash(target)}
               aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
               // The address opens it (the hash route); the drawer closes.
-              onClick={() => setMobile(false)}
+              onClick={() => closeNav()}
             >
               <PageIcon name={shownPageIcon(f.icon, "document")} emojiSize={SIDEBAR_EMOJI} />
               <span>{f.title}</span>
@@ -6331,6 +6428,7 @@ export default function WorkspaceApp({
     <StepDescribeProvider value={describePlace}>
     {identityRail && <DesktopIdentity workspace={boot.workspace} accent={shownLook?.theme?.accent} />}
     <div
+      ref={shellRef}
       data-motion={motionAttribute(motion)}
       className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}${docList && !phone && docPlace && !(focusMode && screen === "page") ? " doclist-open" : ""}`}
       style={
@@ -6379,7 +6477,7 @@ export default function WorkspaceApp({
       <button
         className="mobile-scrim"
         aria-label={t("Navigation schließen", "Close navigation")}
-        onClick={() => setMobile(false)}
+        onClick={() => setNav(false)}
       />
       <aside
         className="sidebar"
@@ -6423,7 +6521,7 @@ export default function WorkspaceApp({
             aria-label={t("Navigation schließen", "Close navigation")}
             title={t("Navigation schließen", "Close navigation")}
             onClick={() => {
-              setMobile(false);
+              closeNav();
               if (!phoneLayout()) chooseCollapsed(true);
             }}
           >
@@ -6949,7 +7047,7 @@ export default function WorkspaceApp({
                   className={`favorite-nav library-nav${screen === "library" && libraryPlace?.spaceId === space.id ? " selected" : ""}`}
                   href={`#${libraryHash(space.id)}`}
                   aria-current={screen === "library" && libraryPlace?.spaceId === space.id && !libraryPlace.bookId ? "page" : undefined}
-                  onClick={() => setMobile(false)}
+                  onClick={() => closeNav()}
                 >
                   <Books size={16} aria-hidden />
                   <span>{t("Bibliothek öffnen", "Open library")}</span>
@@ -7016,11 +7114,11 @@ export default function WorkspaceApp({
               <SidebarTasks
                 workspaceId={boot.workspace.id}
                 onOpen={(pageId, rowId) => {
-                  setMobile(false);
+                  closeNav();
                   location.hash = rowId ? `page=${pageId}&row=${rowId}` : `page=${pageId}`;
                 }}
                 onAll={() => {
-                  setMobile(false);
+                  closeNav();
                   go("tasks");
                 }}
                 onError={notifyError}
@@ -7037,7 +7135,7 @@ export default function WorkspaceApp({
                 calls={featureShown("calls")}
                 visible={sidebarTab === "calendar"}
                 onNavigate={(hash) => {
-                  setMobile(false);
+                  closeNav();
                   location.hash = hash;
                 }}
               />
@@ -7109,7 +7207,7 @@ export default function WorkspaceApp({
             phone
               ? () => {
                   setDocListScreen(false);
-                  setMobile(true);
+                  setNav(true);
                 }
               : undefined
           }
@@ -7175,7 +7273,7 @@ export default function WorkspaceApp({
               className="icon-button mobile-menu"
               aria-label={t("Navigation öffnen", "Open navigation")}
               onClick={() => {
-                setMobile(true);
+                setNav(true);
                 if (!phoneLayout()) chooseCollapsed(false);
               }}
             >
@@ -7557,7 +7655,7 @@ export default function WorkspaceApp({
                           className="dropdown-item"
                           onSelect={() => {
                             setTreeBranch(data.page.id);
-                            if (phone) setMobile(true);
+                            if (phone) setNav(true);
                             else setDesktopCollapsed(false);
                           }}
                         >
@@ -8236,34 +8334,7 @@ export default function WorkspaceApp({
                     ) : (
                     <DocumentEditor
                       key={`${data.page.id}-${data.generation}-${epoch}`}
-                      draft={
-                        openedLocal.current.has(data.page.id)
-                          ? {
-                              // Made offline (#370): created by the offline
-                              // queue; until then the editor keeps the text
-                              // here as for a server away.
-                              ensure: async () => {
-                                if (isPendingPage(data.page.id)) {
-                                  sendPendingNow();
-                                  throw new TypeError("Offline page not created yet");
-                                }
-                                return true;
-                              },
-                            }
-                          : data.draft?.local
-                          ? {
-                              // The day opens in its place once created; until
-                              // then the editor waits as for a server away.
-                              ensure: async () => {
-                                if (await flushOfflineDay(data.page.id)) return false;
-                                throw new TypeError("Offline draft not created yet");
-                              },
-                              journal: true,
-                            }
-                          : data.draft
-                            ? { ensure: () => ensureDraftDay(data), journal: true }
-                            : undefined
-                      }
+                      draft={editorDraft}
                       generation={data.generation}
                       pageId={data.page.id}
                       userId={boot.user.id}
@@ -8275,15 +8346,7 @@ export default function WorkspaceApp({
                       editable={editable}
                       onStatus={setStatus}
                       onError={notifyError}
-                      onHtml={
-                        data.draft?.local
-                          ? (value: string) => {
-                              setHtml(value);
-                              keepOfflineText(data.page.id, value);
-                              publishDocumentLinks(documentKey(data.page.id), value);
-                            }
-                          : pageHtml
-                      }
+                      onHtml={data.draft?.local ? localDraftHtml : pageHtml}
                       transcription={!!boot.instance?.transcription}
                       source={sourceOpen}
                       sourceNotice={
@@ -8293,7 +8356,7 @@ export default function WorkspaceApp({
                             ? t("Im Lesemodus lässt sich der Text nur ansehen.", "In reading mode the text can only be viewed.")
                             : undefined
                       }
-                      onSourceClose={() => setSourcePage(null)}
+                      onSourceClose={closeSource}
                       readOnlyHint={
                         reading
                           ? t("Im Lesemodus nicht änderbar", "Cannot be changed in reading mode")
@@ -10078,20 +10141,19 @@ export default function WorkspaceApp({
       {/* "Hide keyboard" for text fields outside the editors, dialogs included. */}
       <HideKeyboardButton />
       <MobileTabBar
-        active={mobile ? null : screen === "home" ? "home" : screen === "inbox" ? "inbox" : null}
+        active={screen === "home" ? "home" : screen === "inbox" ? "inbox" : null}
         unread={unreadNotifications}
         newTasks={screen === "tasks" ? 0 : boot.newTasks || 0}
-        menuOpen={mobile}
         hidden={keyboardOpen || (focusMode && screen === "page")}
         onHome={() => go("home")}
         onSearch={() => {
-          setMobile(false);
+          closeNav();
           openSearch();
         }}
         onNew={
           canCreate
             ? () => {
-                setMobile(false);
+                closeNav();
                 // In the space of the open page when the reader may edit
                 // there, otherwise where "New page" puts it by default.
                 addPage(
@@ -10105,7 +10167,7 @@ export default function WorkspaceApp({
             : undefined
         }
         onInbox={() => go("inbox")}
-        onMenu={() => setMobile((open) => !open)}
+        onMenu={() => setNav((open) => !open)}
       />
       <Toaster />
       {filePages.panel}

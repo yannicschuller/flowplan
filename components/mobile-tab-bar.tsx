@@ -6,6 +6,7 @@
 import { Bell, House, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useT } from "./i18n";
+import { useNavDrawerShown } from "@/lib/nav-drawer";
 import { coveredBelow } from "@/lib/keyboard-caret";
 import { keyboardViewport, softKeyboardOpen } from "@/lib/soft-keyboard";
 import { isMobileApp } from "@/lib/app-zoom";
@@ -306,7 +307,6 @@ export function guardChromeTouches(el: HTMLElement | null) {
 export function MobileTabBar({
   active,
   unread,
-  menuOpen,
   hidden,
   onHome,
   onSearch,
@@ -320,7 +320,6 @@ export function MobileTabBar({
   // Tasks given to the person since they last opened My tasks (#208): a
   // badge on "Navigation", where My tasks is.
   newTasks?: number;
-  menuOpen: boolean;
   hidden: boolean;
   onHome: () => void;
   onSearch: () => void;
@@ -330,6 +329,11 @@ export function MobileTabBar({
   onMenu: () => void;
 }) {
   const t = useT();
+  // "Navigation" turns into "×" with the drawer's first frame (#1314),
+  // not once the whole app has rendered it open; open, no other tab is
+  // the current one.
+  const menuOpen = useNavDrawerShown();
+  const current = menuOpen ? null : active;
   const unreadLabel =
     unread > 0
       ? t(`Posteingang, ${unread} ungelesen`, `Inbox, ${unread} unread`)
@@ -349,10 +353,10 @@ export function MobileTabBar({
       <button
         type="button"
         className="mobile-tab"
-        aria-current={active === "home" ? "page" : undefined}
+        aria-current={current === "home" ? "page" : undefined}
         onClick={onHome}
       >
-        <House size={22} weight={active === "home" ? "fill" : "regular"} aria-hidden="true" />
+        <House size={22} weight={current === "home" ? "fill" : "regular"} aria-hidden="true" />
         <span>{t("Start", "Home")}</span>
       </button>
       <button type="button" className="mobile-tab" aria-haspopup="dialog" onClick={onSearch}>
@@ -375,12 +379,12 @@ export function MobileTabBar({
       <button
         type="button"
         className="mobile-tab"
-        aria-current={active === "inbox" ? "page" : undefined}
+        aria-current={current === "inbox" ? "page" : undefined}
         aria-label={unreadLabel}
         onClick={onInbox}
       >
         <span className="mobile-tab-icon" aria-hidden="true">
-          <Bell size={22} weight={active === "inbox" ? "fill" : "regular"} />
+          <Bell size={22} weight={current === "inbox" ? "fill" : "regular"} />
           {unread > 0 && <span className="mobile-tab-badge">{unread > 99 ? "99+" : unread}</span>}
         </span>
         <span aria-hidden="true">{t("Posteingang", "Inbox")}</span>

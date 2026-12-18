@@ -183,7 +183,7 @@ import { useTagOptions } from "./tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "./format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
 import type { SaveStatus } from "@/lib/save-status";
-import { Fragment, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import {
@@ -358,7 +358,12 @@ function emojiIcon(symbol: string) {
   }
   return Icon;
 }
-export default function DocumentEditor({
+// Rendered again only when its props change (#1314): the app around it
+// renders for many reasons – opening the phone's navigation among them –
+// and the editor with its block controls walks the whole document each
+// time. Its parents hand it stable props (components/workspace-app.tsx).
+export default memo(DocumentEditor);
+function DocumentEditor({
   pageId,
   rowId,
   userId,

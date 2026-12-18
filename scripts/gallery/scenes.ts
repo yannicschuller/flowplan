@@ -4477,6 +4477,8 @@ const mobileScenes: Scene[] = [
     title: "Navigation drawer",
     path: "#home",
     devices: ["phone"],
+    // The drawer slides and the page dims with the tap (#1314).
+    covers: ["components/mobile-tab-bar.tsx", "components/drawer-swipe.ts", "app/drawer-swipe.css"],
     steps: async (page) => {
       await openDrawer(page);
     },
