@@ -4353,6 +4353,19 @@ function DatabaseViewBody({
     !!groupField &&
     (groupField.type === "select" || groupField.type === "multiselect") &&
     (!isTagField(groupField) || tagOptions.createTags);
+  // A new column of the workspace's tags is a new tag (#79); otherwise a new
+  // option of the grouping property.
+  async function addBoardGroupOption(name: string) {
+    if (!groupField) return null;
+    if (isTagField(groupField)) {
+      const saved = await act({ action: "tag.save", workspaceId: page.workspace_id, name });
+      if (saved !== null) await onRefresh().catch((error) => reportError(error, { toast: true }));
+      return saved;
+    }
+    return updateSchema(
+      fields.map((f) => (f.id === groupField.id ? { ...f, options: [...(f.options || []), name] } : f)),
+    );
+  }
   const boardGroupPanel =
     view.type === "board" && groupField ? (
       <BoardGroupList
@@ -4365,26 +4378,7 @@ function DatabaseViewBody({
         onMove={(key, target) => moveGroup(key, target, listedGroups).catch(reportError)}
         add={
           canAddGroup && groupField ? (
-            <AddBoardGroup
-              row
-              disabled={schemaBusy}
-              existing={groupField.options || []}
-              onAdd={async (name) => {
-                // A new column of the workspace's tags is a new tag (#79).
-                if (isTagField(groupField)) {
-                  const saved = await act({ action: "tag.save", workspaceId: page.workspace_id, name });
-                  if (saved !== null) await onRefresh().catch((error) => reportError(error, { toast: true }));
-                  return saved;
-                }
-                return updateSchema(
-                  fields.map((f) =>
-                    f.id === groupField.id
-                      ? { ...f, options: [...(f.options || []), name] }
-                      : f,
-                  ),
-                );
-              }}
-            />
+            <AddBoardGroup row disabled={schemaBusy} existing={groupField.options || []} onAdd={addBoardGroupOption} />
           ) : null
         }
       />
@@ -6460,6 +6454,10 @@ function DatabaseViewBody({
               )}
             </section>
           ))}
+          {/* An embedded board has no toolbar, so no group list: its dashed box. */}
+          {compact && canAddGroup && groupField && (
+            <AddBoardGroup disabled={schemaBusy} existing={groupField.options || []} onAdd={addBoardGroupOption} />
+          )}
           {/* Nothing to group by (#933): the first column creates a select
               property ("Status") and groups the board by it. */}
           {viewEditable && optionsEditable && !groupField && (

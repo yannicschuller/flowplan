@@ -2539,7 +2539,7 @@
     },
     "tests/browser/board-add-group.spec.ts": {
       "upstream": "d6364fc0f7b16ae688eb7f3d7452a359117b1136",
-      "fork": "38456fb429f4603ad88272ab4f9b314cc39940e5"
+      "fork": "8eb9b70ff7b7369cf1f9a44719d6ac7980bfa81d"
     },
     "tests/browser/board-calm-cards.spec.ts": {
       "upstream": "f4699d6238020e166341b6c946da158a83147c95",
