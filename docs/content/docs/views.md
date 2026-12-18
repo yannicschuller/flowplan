@@ -172,7 +172,7 @@ In einem Dokument zeigt `/db` eine Ansicht einer vorhandenen Datenbank. Die Einb
 
 Im Blockmenü blendet **Kompakt** Kopf und Leiste für alle Lesenden aus, **Volle Breite** nutzt die ganze Fensterbreite – siehe [Blöcke](/blocks#verknuepfte-datenbanken-kompakt-und-volle-breite). {since=0.13.0}
 
-Zum Lesen braucht man Zugriff auf Dokument und Quelle. Die Einbettung erteilt keine zusätzlichen Rechte, **Entfernen** löscht nur den Block.
+Zum Lesen braucht man Zugriff auf Dokument und Quelle. Die Einbettung erteilt keine zusätzlichen Rechte, **Löschen** entfernt nur den Block.
 
 ### Nur die Einträge dieses Eintrags {since=0.12.3}
 

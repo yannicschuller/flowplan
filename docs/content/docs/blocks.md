@@ -33,17 +33,18 @@ Ein Klick auf den Griff wählt den Block aus und öffnet das **Blockmenü** (am 
 - **Block darunter einfügen** und **Block darüber einfügen** – ein leerer Block mit dem Blockmenü mit /, auch auf Touch-Geräten {since=0.9.6}
 - **Kopieren** (++⌘ C++), **Ausschneiden** (++⌘ X++) {since=0.9.6}, **Duplizieren** (++⌘ D++), **Verschieben** (nach oben, nach unten oder mit **Verschieben nach …** an den Anfang, unter jeden Block der Seite oder ans Ende {since=0.15.1}), **Kommentieren**, **KI fragen**, **Link zum Block kopieren** und **Löschen**
 - **Hinweistyp**, **Symbol** und **Farbe** (Hinweise), **Breite** (Videos und Einbettungen) und **Textrichtung**, wo sie passen
-- **Kompakt** und **Volle Breite** bei verknüpften Datenbanken (siehe unten)
+- **Kompakt**, **Ohne Rahmen** {since=0.15.1} und **Volle Breite** bei verknüpften Datenbanken (siehe unten)
 - **Mehrere auswählen** – der Auswahlmodus auf Touch-Geräten
 
 ### Verknüpfte Datenbanken: Kompakt und Volle Breite {since=0.13.0}
 
-Das Blockmenü einer [verknüpften Datenbank](/views#verknuepfte-datenbanken) hat zwei Schalter:
+Das Blockmenü einer [verknüpften Datenbank](/views#verknuepfte-datenbanken) hat diese Schalter:
 
-- **Kompakt** blendet den Kopf (*Verknüpfte Datenbank · Quelle ↗ · Entfernen*) und die Leiste der Ansicht aus – Ansichten, Filter, Sortierung, Gruppierung, Eigenschaften, Suche, KI, Export, **Neu** und **⋯**. Alle, die die Seite lesen, sehen nur die Einträge, etwa als saubere Liste zum Einsprechen; Einträge öffnen sich wie bisher. Wer die Seite bearbeitet, erreicht die Optionen über einen kleinen Griff oben rechts im Block – er erscheint beim Darüberfahren und mit <kbd>Tab</kbd>, auf Touch-Geräten immer. Dort und im Blockmenü gibt es **Suchen**, und dort schaltest du **Kompakt** wieder aus. Auf veröffentlichten Seiten fehlen Titelzeile und Suchfeld der Tabelle.
+- **Kompakt** blendet den Kopf (*Verknüpfte Datenbank · Quelle ↗*) und die Leiste der Ansicht aus – Ansichten, Filter, Sortierung, Gruppierung, Eigenschaften, Suche, KI, Export, **Neu** und **⋯**. Alle, die die Seite lesen, sehen nur die Einträge, etwa als saubere Liste zum Einsprechen; Einträge öffnen sich wie bisher. Wer die Seite bearbeitet, erreicht die Optionen über einen kleinen Griff oben rechts im Block – er erscheint beim Darüberfahren und mit <kbd>Tab</kbd>, auf Touch-Geräten immer. Dort und im Blockmenü gibt es **Suchen**, und dort schaltest du **Kompakt** wieder aus. Auf veröffentlichten Seiten fehlen Titelzeile und Suchfeld der Tabelle.
+- **Ohne Rahmen** {since=0.15.1} blendet nur den Rahmen um den Block aus: Kopf, Ansichten und Leiste bleiben, die Ansicht steht bündig mit dem Text darum. Kompakte Blöcke haben ohnehin keinen Rahmen, dort fehlt der Schalter.
 - **Volle Breite** zieht den Block über die ganze Breite des Fensters, auch wenn die Seite selbst normal breit ist; Kommentare und ein offenes Inhaltsverzeichnis behalten ihren Platz. Auf Telefonen bleibt der Block in der Textspalte.
 
-Beide gehören zum Block: Kopieren, Duplizieren, Seitenkopien, Vorlagen und das Archiv behalten sie.
+Die Schalter gehören zum Block: Kopieren, Duplizieren, Seitenkopien, Vorlagen und das Archiv behalten sie. Den Block selbst löschst du wie jeden anderen, mit <kbd>Entf</kbd> oder **Löschen** im Blockmenü; die Quelle bleibt. {since=0.15.1}
 
 ## Mehrere Blöcke auswählen
 

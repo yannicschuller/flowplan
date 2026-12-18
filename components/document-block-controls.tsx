@@ -46,6 +46,7 @@ import {
   ListNumbers,
   MagnifyingGlass,
   Rows,
+  Selection as SelectionIcon,
   Quotes,
   TextHFour,
   TextHOne,
@@ -2202,8 +2203,8 @@ export function DocumentBlockControls({
       };
     }
     // A linked database's block options (#852): compact (no header and no
-    // toolbar for everyone reading the page) and full width; a compact one
-    // keeps its search here.
+    // toolbar for everyone reading the page), without a frame (#1347) and
+    // full width; a compact one keeps its search here.
     if (only?.node.type.name === "linkedDatabase" && editor.isEditable) {
       const options = linkedBlockOptions(only.node.attrs);
       items.push({
@@ -2214,6 +2215,17 @@ export function DocumentBlockControls({
         stay: true,
         run: () => setAttribute(only, { compact: !options.compact }),
       });
+      // Only the frame (#1347): header, tabs and toolbar stay. A compact
+      // block has no frame anyway.
+      if (!options.compact)
+        items.push({
+          icon: <SelectionIcon />,
+          label: t("Ohne Rahmen", "No border"),
+          keywords: "border frame borderless outline rahmen ohne rand",
+          checked: options.borderless,
+          stay: true,
+          run: () => setAttribute(only, { borderless: !options.borderless }),
+        });
       items.push({
         icon: <ArrowsOutLineHorizontal />,
         label: t("Volle Breite", "Full width"),
