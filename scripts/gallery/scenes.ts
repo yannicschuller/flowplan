@@ -2177,7 +2177,7 @@ const editorScenes: Scene[] = [
     id: "ai-results",
     group: "Dialogs",
     title: "Results from a transcript",
-    covers: ["components/ai-results.tsx"],
+    covers: ["components/ai-results.tsx", "app/ai-results.css"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Weekly sync", html: "<p>[00:12] Ben sends the offer by Friday.</p><p>[01:23] We start in May.</p>" });
       const db = "00000000-0000-4000-8000-0000000000d1";
