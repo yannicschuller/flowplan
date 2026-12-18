@@ -9,9 +9,11 @@ import { test, expect, type Page } from "@playwright/test";
 
 const DAY = 86400000;
 const key = (day: number) => new Date(day * DAY).toISOString().slice(0, 10);
-const todayDay = () => {
+// The first of this month (the browser's local date): where a month-scale
+// timeline without a saved range opens (initialLeft in lib/timeline-scale.ts).
+const monthStartDay = () => {
   const now = new Date();
-  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY;
+  return Date.UTC(now.getFullYear(), now.getMonth(), 1) / DAY;
 };
 
 async function fixture(page: Page, name: string) {
@@ -39,7 +41,9 @@ async function fixture(page: Page, name: string) {
       { id: "calendar", name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "start", endDateField: "end" },
     ],
   });
-  const first = todayDay() + 2;
+  // Counted from the left edge of what the timeline shows when it opens:
+  // counted from today the bars left the visible ~28 days late in a month.
+  const first = monthStartDay() + 2;
   const row = (title: string, start = "", end = "") => command({ action: "row.create", pageId: p.id, cells: { title, start, end } });
   const a = await row("Bau", key(first), key(first + 3)),
     b = await row("Abnahme", key(first + 5), ""),
