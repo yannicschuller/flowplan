@@ -87894,7 +87894,7 @@
       "to": [
         "tests/browser/search.spec.ts"
       ],
-      "note": "The fork updates search.spec to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates search.spec to use inferred types and checked values at the assertion sites, and to read the two-line result rows and the filter row of the quick search; the highlight count is taken in the snippet, as the title is marked too."
     },
     {
       "from": "tests/browser/select-option-rename.spec.ts",

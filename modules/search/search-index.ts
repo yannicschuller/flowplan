@@ -404,7 +404,9 @@ export async function searchWorkspace(
     ...(scoped ? [JSON.stringify([...scoped])] : []),
   ];
   if (!query) {
-    if (!["all", "document", "database", ...(only ? ["whiteboard", "row"] : [])].includes(kind)) return [];
+    // Without words, whiteboards are listed when a tag, a person, a page or a date narrows them.
+    const narrowedList = !!(options.createdBy || options.inPage || options.edited);
+    if (!["all", "document", "database", ...(only ? ["row"] : []), ...(only || narrowedList ? ["whiteboard"] : [])].includes(kind)) return [];
     for (const page of await all<Page>(
       `SELECT p.* FROM pages p WHERE ${scope}${options.createdBy ? " AND p.created_by=?" : ""} ORDER BY p.updated_at DESC LIMIT 500`,
       ...scopeArgs,

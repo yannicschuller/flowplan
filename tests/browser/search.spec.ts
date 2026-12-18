@@ -60,7 +60,7 @@ test("quick search finds compound words and records, filters by kind and opens e
     name: new RegExp(`Wartung ${tag}`),
   });
   await expect(hit).toBeVisible();
-  await expect(hit.locator("mark")).toHaveCount(1);
+  await expect(hit.locator(".search-snippet mark")).toHaveCount(1);
   // The path to the record and when it was edited (#243).
   await expect(hit.locator(".palette-path")).toContainText(`Suchziel ${tag}`);
   await expect(hit.locator(".palette-date")).toContainText("Bearbeitet");

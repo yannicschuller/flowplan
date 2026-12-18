@@ -29,6 +29,7 @@ const root = await create(lena, "Okapi Projekt");
 const child = await create(lena, "Okapi Plan", { parentId: root });
 const outside = await create(lena, "Okapi Notizen");
 const byTom = await create(tom, "Okapi von Tom");
+const board = await create(lena, "Tafel Projekt", { kind: "whiteboard" });
 const body = await create(lena, "Allgemeines");
 await run("UPDATE documents SET html=? WHERE page_id=?", "<p>Okapi steht nur im Text</p>", body);
 await run("UPDATE pages SET updated_at=? WHERE id=?", "2020-01-01 10:00:00", outside);
@@ -63,6 +64,13 @@ test("title only: no hit that stands in the text only", async () => {
   assert.ok((await titles("Okapi")).includes("Allgemeines"));
   assert.ok(!(await titles("Okapi", { titleOnly: true })).includes("Allgemeines"));
   assert.ok((await titles("Okapi", { titleOnly: true })).includes("Okapi Plan"));
+});
+
+test("without words, whiteboards are listed when a person, a page or a date narrows them", async () => {
+  assert.deepEqual(await titles("", { createdBy: lena.id, kind: "whiteboard" }), ["Tafel Projekt"]);
+  assert.deepEqual(await titles("", { edited: "-7d", kind: "whiteboard" }), ["Tafel Projekt"]);
+  assert.deepEqual(await titles("", { kind: "whiteboard" }), []);
+  assert.ok(board);
 });
 
 test("filters apply to queries with operators too", async () => {

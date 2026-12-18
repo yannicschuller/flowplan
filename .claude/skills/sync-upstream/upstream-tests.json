@@ -4311,7 +4311,7 @@
     },
     "tests/browser/search.spec.ts": {
       "upstream": "e028cad01d500137441efc0bc7c92b7d19414aa0",
-      "fork": "289359597a097d843bb53e83e75c0377f42edb2d"
+      "fork": "283fd05f9f9c08874cd695c885b44fa92df5d313"
     },
     "tests/browser/select-option-rename.spec.ts": {
       "upstream": "95ae197f8ab399ed05693de63f8834baeb49b4c4",

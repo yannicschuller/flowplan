@@ -253,7 +253,8 @@ export function PaletteFilterRow({
   children?: ReactNode;
 }) {
   const t = useT();
-  const kinds = KINDS.filter(([value]) => !commentsHidden || value !== "comment").map(([value, de, en]): [string, string] => [value, t(de, en)]);
+  // Comments and files have no creator of their own: with "Created by" they cannot match, so they are not offered.
+  const kinds = KINDS.filter(([value]) => (!commentsHidden || value !== "comment") && !(narrow.creator && (value === "comment" || value === "file"))).map(([value, de, en]): [string, string] => [value, t(de, en)]);
   const editedChoices: [string, string][] = [["", t("Beliebig", "Any time")], ...EDITED.map(([value, de, en]): [string, string] => [value, t(de, en)])];
   const spaceChoices: [string, string][] = [["", t("Alle Bereiche", "All spaces")], ...spaces.map((s): [string, string] => [s.id, s.name])];
   const kindLabel = kinds.find(([value]) => value === kind)?.[1] ?? "";
@@ -281,7 +282,10 @@ export function PaletteFilterRow({
         <TextAa size={15} aria-hidden="true" />
         <span className="toolbar-chip-text">{t("Nur Titel", "Title only")}</span>
       </button>
-      <PeopleFilter members={members} userId={userId} value={narrow.creator} onChange={(creator) => setNarrow({ creator })} />
+      <PeopleFilter members={members} userId={userId} value={narrow.creator} onChange={(creator) => {
+        if (creator && (kind === "comment" || kind === "file")) setKind("all");
+        setNarrow({ creator });
+      }} />
       <PageFilter pages={pages} spaces={spaces} recordParents={recordParents} value={narrow.inPage} onChange={(inPage) => setNarrow({ inPage })} />
       {kind !== "all" &&
         chip(<Shapes size={15} aria-hidden="true" />, `${t("Typ", "Type")}: ${kindLabel}`, t("Typ", "Type"), <Choices value={kind} onChange={(value) => setKind(KINDS.find(([k]) => k === value)?.[0] ?? "all")} items={kinds} />)}

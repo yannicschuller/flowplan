@@ -663,7 +663,7 @@ function PaletteBody({
           {tagChoices.length > 0 && (
             <SearchTagFilter tags={tagChoices} hint={tagHint} onPick={(tag) => setQuery((q) => `${q.trim()} ${tagToken(tag.name)} `.trimStart())} />
           )}
-          {query.trim() && !query.startsWith(">") && !narrow.inPage && (
+          {query.trim() && !query.startsWith(">") && !narrow.inPage && !(narrow.titleOnly && /[():"|#]|\w:|\b(OR|AND|NOT)\b/.test(query.trim())) && (
             <button
               className="button compact palette-save"
               onClick={() => {
@@ -679,7 +679,7 @@ function PaletteBody({
                 ].filter(Boolean).join(" ");
                 // Title only: one phrase of plain words becomes `title:"…"`.
                 const plain = query.trim();
-                const words = narrow.titleOnly && !/[():"|#]|\w:|\b(OR|AND|NOT)\b/.test(plain) ? `title:"${plain}"` : /\bOR\b|\|/.test(query) ? `(${plain})` : plain;
+                const words = narrow.titleOnly ? `title:"${plain}"` : /\bOR\b|\|/.test(query) ? `(${plain})` : plain;
                 onSaveCollection(extra ? `${words} ${extra}` : words, plain.slice(0, 120));
                 close();
               }}
