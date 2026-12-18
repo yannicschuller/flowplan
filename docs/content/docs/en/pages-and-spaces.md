@@ -105,13 +105,13 @@ Via `…` next to a space → **Edit space …** or **Settings → Spaces**:
 
 ### Order of spaces
 
-Workspace owners set the order of spaces in the sidebar, the same for every member:
+Workspace owners set the order of spaces in the sidebar, same for all members:
 
 - **Drag**: grab a space by its header (name and symbol) and drop it above or below another space. A blue line shows where it lands.
 - **Keyboard and phone**: `…` next to the space → **Move up** or **Move down**. Screen readers announce the new position.
 - **Settings → Spaces** lists the spaces in the same order, with arrows to move them.
 
-Others see the new order within seconds; every list of spaces uses it.
+Others see it within seconds; every list of spaces uses it.
 
 - New spaces go to the end, a **duplicated** space right after its original.
 - A space restored from the **trash** returns to its old place.
@@ -131,11 +131,9 @@ Flowplan remembers what you expanded and collapsed – in your account, per work
 
 ### Tabs in the sidebar {since=0.14.3}
 
-At the top stay **Search** and **Ask AI**, below them the tabs. **Home**: rows as in Notion (**Inbox**, **My tasks**, **Library**, **New page**, where available), then favourites, collections, [chat](/chat) and the spaces with the filter; clicking the chosen Home tab opens the home page. **Meetings** (with calendar or [meetings](/scheduled-meetings) on): month, events, next meetings; a dot for one on now or soon. On phones the rows are chips, without Inbox. {since=0.15.1}
+At the top: **Search** and **Ask AI**, then tabs. **Home**: **Inbox**, **My tasks**, **Library**, **New page** (where available), favourites, collections, [chat](/chat), spaces with filter; clicking the active Home tab opens Home. **Meetings** (with calendar or [meetings](/scheduled-meetings) on): month, events, next meetings; a dot when live or soon. Phones: rows as chips, without Inbox. {since=0.15.1}
 
-<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> (Mac: <kbd>⌥</kbd>) choose; phones: swipe. **+** after the tabs: **Blank tab** (named right away), Meetings or Chat, up to 12; from four on, tabs show only their icon. Right-click (long-press) a tab: **Rename**, **Change icon**, **Delete tab** with its rows, **Show everything stacked**. Drag or <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> reorders, on all your devices. {since=0.15.1}
-
-Point at a row (phones: long-press): ⠿ drags it, the sliders open its menu, × removes it. The menu (also right-click) has **Show** 3, 5, 10 or all for lists, **Move up**/**Move down** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) and **Move to tab**. **Add shortcut**: a place or a page; **Add section**: favourites, Recents, collections, all, private or shared spaces, one space, a database view, Upcoming (meetings, events), chat; on Meetings below the calendar. {since=0.15.1}
+<kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> (Mac: <kbd>⌥</kbd>) choose; phones: swipe. **+** after the tabs: **Blank tab** (named right away), Meetings or Chat, up to 12; from four, icons only. Tab right-click (long-press): **Rename**, **Change icon**, **Delete tab** with its rows, **Show everything stacked**. Drag or <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> reorders, on all your devices. Hover a row (phones: long-press): ⠿ drags it, the sliders open its menu, × removes it. Menu (also right-click): **Show** 3, 5, 10 or all for lists, **Move up**/**Move down** (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>) and **Move to tab**. **Add shortcut**: a place or page; **Add section**: favourites, Recents, collections, all, private or shared spaces, one space, a database view, Upcoming (meetings, events), chat; on Meetings below the calendar. {since=0.15.1}
 
 ### Focus a branch in the sidebar {since=0.9.8}
 

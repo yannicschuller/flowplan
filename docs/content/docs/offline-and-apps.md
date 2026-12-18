@@ -120,7 +120,7 @@ In deinem Eingang zum Erfassen zeigt **Sortieren** einen Eintrag nach dem andere
 
 Lesezeichen landen in der Datenbank **Lesezeichen** des gewählten Bereichs; sie entsteht beim ersten Mal von selbst, mit Link, Website, Ordner, Notiz, Datum und „Gelesen“ sowie den Ansichten Alle, Karten und Ungelesen. Der mitgenommene Artikeltext steht im Eintrag. **Lesezeichen-Datei wählen** importiert die HTML-Datei, die Chrome, Edge, Firefox und Safari beim Exportieren der Lesezeichen erzeugen – samt Ordnern und Datum; Links, die schon da sind, werden übersprungen.
 
-**Links prüfen** findet defekte Links: [Defekte Links finden](/browser-extension#defekte-links-finden). {since=0.15.0}
+[**Links prüfen**](/browser-extension#defekte-links-finden). {since=0.15.0}
 
 ## Hell und dunkel
 
