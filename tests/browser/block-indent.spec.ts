@@ -60,6 +60,9 @@ async function openHandleMenu(page: Page, text: string, mobile: boolean) {
     await editor.getByText(text, { exact: true }).hover();
     await handle.click();
   }
+  // Indent, outdent and "Mehrere auswählen" sit in the "Mehr" level.
+  const more = page.getByRole("menuitem", { name: "Mehr", exact: true });
+  await (mobile ? more.tap() : more.click());
 }
 const tapOrClick = (mobile: boolean) => (locator: import("@playwright/test").Locator) => (mobile ? locator.tap() : locator.click());
 
@@ -189,6 +192,7 @@ fixedToolbarTest("several chosen list items indent at once and come back with on
     const bar = page.getByRole("toolbar", { name: "Ausgewählte Blöcke" });
     await expect(bar).toContainText("2 Blöcke");
     await bar.getByRole("button", { name: "Weitere Aktionen" }).tap();
+    await page.getByRole("menuitem", { name: "Mehr", exact: true }).tap();
     await page.getByRole("menuitem", { name: "Einrücken", exact: true }).tap();
     await expect(bar).toContainText("2 Blöcke");
     await bar.getByRole("button", { name: "Fertig" }).tap();
@@ -200,6 +204,7 @@ fixedToolbarTest("several chosen list items indent at once and come back with on
     await expect(page.locator(".document-block-marked")).toHaveCount(2);
     await page.keyboard.press("/");
     await expect(page.getByRole("menu", { name: "2 Blöcke" })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
     await page.getByRole("menuitem", { name: "Einrücken", exact: true }).click();
     // Still chosen, where they went.
     await expect(page.locator(".document-block-marked")).toHaveCount(2);
