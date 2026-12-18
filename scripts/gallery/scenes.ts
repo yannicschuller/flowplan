@@ -1698,6 +1698,22 @@ const editorScenes: Scene[] = [
       },
     }),
   ),
+  // A query block just inserted: its settings open, a heading typed in
+  // the one-line field (#1344).
+  {
+    id: "query-block-settings",
+    group: "Documents & editor",
+    title: "Query block: settings with a heading",
+    covers: ["components/query-block-view.tsx", "app/query-block.css"],
+    steps: async (page, ctx) => {
+      await slashInsert(page, ctx, "query");
+      const settings = page.locator(".query-block .query-settings");
+      await settings.waitFor();
+      await settings.getByRole("textbox", { name: "Heading", exact: true }).click();
+      await page.keyboard.type("My pages");
+      await ctx.settle();
+    },
+  },
   {
     id: "code-block-menu",
     group: "Documents & editor",
