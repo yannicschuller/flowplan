@@ -59,9 +59,17 @@ export function TrashPopover({
   );
   const needle = query.trim().toLocaleLowerCase();
   const matches = needle ? trashed.filter((p) => (p.title || t("Ohne Titel", "Untitled")).toLocaleLowerCase().includes(needle)) : trashed;
+  // Closing without "Open all" puts focus back on the Trash tool, or on the
+  // "More" button when the tool sits in its popover; the search field unmounts.
+  const closeToTool = () => {
+    onOpenChange(false);
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('[data-sidebar-tool="trash"], .sidebar-tools-toggle')?.focus(),
+    );
+  };
   useEscapeLayer(open && !purging, (event) => {
     event.preventDefault();
-    onOpenChange(false);
+    closeToTool();
   });
   // The trashed sub-pages that go with the page.
   const below = (page: Page) => {
@@ -95,7 +103,11 @@ export function TrashPopover({
           if (details.reason === "escape-key") return details.cancel();
           // The confirmation is a dialog above: a click in it is not "outside".
           if (!next && purging) return details.cancel();
-          if (!next) setQuery("");
+          if (!next) {
+            setQuery("");
+            // Only a keyboard dismissal (focus inside) restores focus; a click elsewhere keeps its target.
+            if (details.reason === "focus-out") return closeToTool();
+          }
           onOpenChange(next);
         }}
       >
