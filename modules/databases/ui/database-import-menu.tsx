@@ -8,9 +8,9 @@
 // it works where nothing can be dragged: phones, tablets and the iOS and
 // Android app. Without `onFiles` (views without that flow) the button
 // opens the table import straight away, as before.
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { Files, Table, UploadSimple } from "@phosphor-icons/react";
+import { CaretRight, Files, Table, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 
@@ -52,18 +52,69 @@ export function DatabaseImportMenu({ onTable, onFiles }: { onTable: () => void; 
           </Dropdown.Content>
         </Dropdown.Portal>
       </Dropdown.Root>
-      <input
-        ref={input}
-        type="file"
-        multiple
-        hidden
-        data-testid="database-import-files"
-        onChange={(e) => {
-          const files = [...(e.target.files || [])];
-          e.target.value = "";
-          if (files.length) onFiles(files);
-        }}
-      />
+      <DatabaseImportInput inputRef={input} onFiles={onFiles} />
     </>
+  );
+}
+
+// The file picker behind "Dateien (je ein Eintrag)": a plain input that stays
+// mounted beside the menu, so the picker's answer reaches it after the menu
+// has closed.
+export function DatabaseImportInput({ inputRef, onFiles }: { inputRef: RefObject<HTMLInputElement | null>; onFiles: (files: File[]) => void }) {
+  return (
+    <input
+      ref={inputRef}
+      type="file"
+      multiple
+      hidden
+      data-testid="database-import-files"
+      onChange={(e) => {
+        const files = [...(e.target.files || [])];
+        e.target.value = "";
+        if (files.length) onFiles(files);
+      }}
+    />
+  );
+}
+
+// "Importieren" as an entry of the "…" menu: a submenu with the two ways, or
+// the table import itself where there is no files flow. The caller renders
+// the <DatabaseImportInput> that `inputRef` points to.
+export function DatabaseImportSub({ onTable, onFiles, inputRef }: { onTable: () => void; onFiles?: (files: File[]) => void; inputRef: RefObject<HTMLInputElement | null> }) {
+  const t = useT();
+  if (!onFiles)
+    return (
+      <Dropdown.Item className="dropdown-item" onSelect={onTable}>
+        <UploadSimple />
+        <span>{t("Importieren …", "Import …")}</span>
+      </Dropdown.Item>
+    );
+  return (
+    <Dropdown.Sub>
+      <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+        <UploadSimple />
+        <span>{t("Importieren", "Import")}</span>
+        <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+      </Dropdown.SubTrigger>
+      <Dropdown.Portal>
+        <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+          <Dropdown.Item className="dropdown-item" onSelect={onTable}>
+            <Table />
+            {t("CSV, Excel, Numbers oder Markdown", "CSV, Excel, Numbers or Markdown")}
+          </Dropdown.Item>
+          <Dropdown.Item
+            className="dropdown-item"
+            onSelect={() => {
+              // Still inside the tap: browsers open a picker only from one.
+              if (inputRef.current) inputRef.current.value = "";
+              inputRef.current?.click();
+            }}
+          >
+            <Files />
+            {t("Dateien (je ein Eintrag)", "Files (one record each)")}
+          </Dropdown.Item>
+        </Dropdown.SubContent>
+      </Dropdown.Portal>
+    </Dropdown.Sub>
   );
 }

@@ -65,7 +65,7 @@ test("import: a relation column links contacts by their e-mail address, with a p
   });
   await page.goto(`/#page=${tickets}`);
   await dismissWelcome(page);
-  await expect(page.getByRole("button", { name: "Importieren", exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Importieren", exact: true }).or(page.getByRole("button", { name: "Weitere Werkzeuge", exact: true }))).toBeVisible({ timeout: 20_000 });
   // Every column has its property, but the e-mail addresses are no titles of
   // contacts: the mapping step comes up all the same.
   await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openGroupSettings } from "./database-controls";
 import type { JsonValue } from "../../modules/shared/json-value";
 
 test("tables and lists nest subgroups that collapse, create and move entries on both levels", async ({
@@ -78,11 +79,7 @@ test("tables and lists nest subgroups that collapse, create and move entries on 
     (await read()).rows.find((r: { id: string }) => r.id === id);
 
   await page.goto(`/#page=${p.id}`);
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
-  const settings = page.getByRole("dialog", {
-    name: "Gruppierung",
-    exact: true,
-  });
+  const settings = await openGroupSettings(page);
   const subSelect = settings.getByLabel("Untergruppen nach", { exact: true });
   // The primary field is not offered as its own subgroup.
   await expect(subSelect.locator("option")).toHaveText([
@@ -206,7 +203,7 @@ test("tables and lists nest subgroups that collapse, create and move entries on 
   });
 
   // Removing the primary grouping clears the subgroup setting.
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
+  await openGroupSettings(page);
   await settings.getByRole("radio", { name: "Keine Gruppierung", exact: true }).check();
   await expect
     .poll(async () => (await read()).database.views[1].subGroupBy)
@@ -276,11 +273,7 @@ test("board swimlanes group cards by a second property and move them across both
   await page.goto(`/#page=${p.id}`);
   await expect(page.locator(".board")).toBeVisible();
   await expect(page.locator(".board-lane")).toHaveCount(0);
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
-  const settings = page.getByRole("dialog", {
-    name: "Gruppierung",
-    exact: true,
-  });
+  const settings = await openGroupSettings(page);
   await settings
     .getByLabel("Swimlanes nach", { exact: true })
     .selectOption("team");

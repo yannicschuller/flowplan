@@ -1,8 +1,10 @@
 import { isMacPlatform } from "@/modules/ui/keymap";
 import { sidebarTabShortcut } from "@/modules/chat/sidebar-tabs";
 import { setSidebarTabsLocal, sidebarTabsPref, useSidebarTabsPref } from "@/modules/chat/sidebar-tabs-pref-client";
-import { SIDEBAR_LAYOUT_MAX, SidebarTabChangedError, isSidebarTabIcon, moveTabOp, newCustomTab, offeredSidebarPresets, presetTab, removableSidebarTab, sidebarTabRowIds, renameTabOp, resolveSidebarTabId, setTabIconOp, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabIcon, type SidebarTabPreset, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
+import { SIDEBAR_LAYOUT_MAX, SidebarTabChangedError, addRowOp, moveRowToTabOp, newDatabaseViewSection, sidebarRowTwin, isSidebarTabIcon, moveTabOp, newCustomTab, offeredSidebarPresets, presetTab, removableSidebarTab, sidebarTabRowIds, renameTabOp, resolveSidebarTabId, setTabIconOp, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabIcon, type SidebarTabPreset, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
+import { showToast } from "@/modules/ui/ui/toast";
+import { watchSidebarViewShortcut, type SidebarViewShortcut } from "@/modules/ui/sidebar-view-shortcut";
 import { useState, useEffectEvent, useRef } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import type { PageDataState } from "../shell-data/use-page-data";
@@ -204,6 +206,20 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     pick(tab);
     return true;
   });
+  // "Add view to sidebar" of a database's view menu: a section in the tab
+  // shown (one already in a tab that shows is left, one kept in a hidden tab
+  // is moved here), as the "+ Add section" dialog does.
+  const addViewShortcut = useEffectEvent((shortcut: SidebarViewShortcut) => {
+    const row = newDatabaseViewSection(shortcut.workspaceId, shortcut.pageId, shortcut.viewId);
+    const twin = sidebarRowTwin(layout, sidebarTab, "sections", row);
+    if (twin && visibleTabs.some((tab) => tab.id === twin.tab.id)) {
+      showToast({ text: t("Diese Ansicht ist schon in der Seitenleiste.", "This view is already in the sidebar.") });
+      return;
+    }
+    editLayout(twin ? moveRowToTabOp(twin.tab.id, twin.row.id, sidebarTab) : addRowOp(sidebarTab, "sections", row));
+    showToast({ text: t("Ansicht in der Seitenleiste abgelegt", "View added to the sidebar") });
+  });
+  useSubscription(() => watchSidebarViewShortcut(addViewShortcut), []);
   return { chatShown, meetingsShown, calendarShown, layout, visibleTabs, tabItems, sidebarTabs, chooseStacked, editLayout, moveTab, tabPresets, addTab, renamingTab, tabRowShown, setRenamingTab, renameTab, setTabIcon, removeTab, sidebarTabsOn, drawerFilter, setDrawerFilter, touchHandles, setTouchHandles, tabsPossible, tabsActive, sidebarTab, tabsVisited, chooseSidebarTab, sidebarTabKey };
 }
 export type SidebarTabsState = ReturnType<typeof useSidebarTabs>;

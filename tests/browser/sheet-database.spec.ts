@@ -76,7 +76,8 @@ test("an .xlsx into a database: the sheet asked for, its rows as records", async
 
   await page.goto(`/#page=${database}`);
   await dismissWelcome(page);
-  const button = page.getByRole("button", { name: "Importieren", exact: true });
+  // The toolbar's Import is an entry of "Weitere Werkzeuge" on a desktop.
+  const button = page.getByRole("button", { name: "Importieren", exact: true }).or(page.getByRole("button", { name: "Weitere Werkzeuge", exact: true }));
   await expect(button).toBeVisible({ timeout: 20_000 });
   await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({ name: "haushalt.xlsx", mimeType: XLSX, buffer: book });
   // Two sheets: which one, the first chosen.

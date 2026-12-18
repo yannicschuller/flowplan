@@ -35,7 +35,18 @@ export function DatabaseTools<Result>({
   databases,
   onAddProperty,
   onCheckLinks,
+  panel: shownPanel,
+  onPanel,
+  exportImport,
 }: {
+  // The dialog shown, when the view holds it: the toolbar's automations icon
+  // and the view settings open the same ones as this menu.
+  panel?: ToolPanel | null;
+  onPanel?: (panel: ToolPanel | null) => void;
+  // "Exportieren" and "Importieren" as submenus (the toolbar keeps only the
+  // icons of Notion's bar; modules/import-export/ui/record-export.tsx,
+  // modules/databases/ui/database-import-menu.tsx).
+  exportImport?: ReactNode;
   // "Links prüfen" of a bookmarks database (#1176, modules/capture/ui/link-check.tsx).
   onCheckLinks?: () => void;
   // "Eigenschaft hinzufügen …" (#853): every view, not only a table's
@@ -53,9 +64,11 @@ export function DatabaseTools<Result>({
   databases?: { id: string; title: string }[];
 }) {
   const t = useT();
-  const [panel, setPanelState] = useState<ToolPanel | null>(null);
+  const [ownPanel, setPanelState] = useState<ToolPanel | null>(null);
+  const panel = shownPanel === undefined ? ownPanel : shownPanel;
   // Mounted with the first dialog and kept (closing animations, state).
   const [used, setUsed] = useState(false);
+  if (panel && !used) setUsed(true);
   const [calendarSync, setCalendarSync] = useState(false);
   // Calendar sync and the time report follow the blocks (#836).
   const hiddenModules = useHiddenModules();
@@ -63,6 +76,7 @@ export function DatabaseTools<Result>({
   const setPanel = (next: ToolPanel | null) => {
     if (next) setUsed(true);
     setPanelState(next);
+    onPanel?.(next);
   };
   const settings = database.settings || {};
   const item = (icon: ReactNode, label: string, onSelect: () => void, hint?: string) => (
@@ -107,6 +121,8 @@ export function DatabaseTools<Result>({
         </Dropdown.Trigger>
         <Dropdown.Portal>
           <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+            {exportImport}
+            {exportImport && <Dropdown.Separator className="dropdown-separator" />}
             {onAddProperty && item(<Plus />, t("Eigenschaft hinzufügen …", "Add property …"), onAddProperty)}
             {item(<Copy />, t("Datensatzvorlagen", "Record templates"), onTemplates)}
             {onCheckLinks && item(<LinkBreak />, t("Links prüfen", "Check links"), onCheckLinks)}

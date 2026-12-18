@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openGroupSettings, escapeViewSettings } from "./database-controls";
 import { withTaskFilters } from "./my-tasks-filters";
 import { createdResult } from "../helpers/created-result";
 
@@ -78,8 +79,7 @@ test("a database groups with one tap on a property", async ({ page }) => {
   });
   for (const [title, status] of [["Eins", "Offen"], ["Zwei", "Erledigt"]]) await command({ action: "row.create", pageId: id, cells: { title, status } });
   await page.goto(`/#page=${id}`);
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
-  const panel = page.getByRole("dialog", { name: "Gruppierung", exact: true });
+  const panel = await openGroupSettings(page);
   await expect(panel.getByRole("radio", { name: "Keine Gruppierung", exact: true })).toBeChecked();
   // Before grouping only the choices; the options of a grouping follow.
   await expect(panel.getByLabel("Untergruppen nach", { exact: true })).toHaveCount(0);
@@ -87,10 +87,10 @@ test("a database groups with one tap on a property", async ({ page }) => {
   await expect.poll(async () => (await read()).views[0].groupBy).toBe("status");
   await expect(panel.getByRole("radio", { name: "Status", exact: true })).toBeChecked();
   await expect(panel.getByRole("checkbox", { name: "Leere Gruppen ausblenden" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await escapeViewSettings(page, panel);
   await expect(page.getByRole("rowgroup", { name: "Gruppe Offen", exact: true })).toBeVisible();
   // And back in one tap.
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
+  await openGroupSettings(page);
   await panel.getByRole("radio", { name: "Keine Gruppierung", exact: true }).click();
   await expect.poll(async () => (await read()).views[0].groupBy || "").toBe("");
   expect(errors).toEqual([]);

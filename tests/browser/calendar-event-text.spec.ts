@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openViewSettings } from "./database-controls";
 
 // "Termine in Kalender-Apps" in the settings of a calendar view (#844):
 // properties chosen for the event title (click to add, arrows or drag to
@@ -35,9 +36,7 @@ test("choosing properties and style for calendar events", async ({ page }, info)
   const stored = async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.views[0].eventText;
 
   await page.goto(`/#page=${db.id}`);
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).first().click();
-  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
-  await settings.getByRole("tab", { name: "Datum", exact: true }).click();
+  const settings = await openViewSettings(page, "date");
   await expect(settings.getByRole("heading", { name: "Termine in Kalender-Apps" })).toBeVisible();
   const title = settings.getByRole("group", { name: "Im Termin-Titel", exact: true });
   const description = settings.getByRole("group", { name: "In der Beschreibung", exact: true });

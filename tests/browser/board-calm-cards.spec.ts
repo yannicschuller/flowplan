@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openViewSettings, escapeViewSettings } from "./database-controls";
 
 // #1014: calmer board cards. Columns are tinted with their option's colour
 // by default ("Spalten einfärben" turns it off, kept with the view); cards
@@ -135,13 +136,12 @@ test("#1014: tinted columns, card lines, grey relations, neutral chips", async (
   }
 
   // Off in "Ansicht konfigurieren": no tint, kept with the view.
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
+  const settings = await openViewSettings(page, "more");
   const tint = settings.getByRole("checkbox", { name: "Spalten einfärben", exact: true });
   await expect(tint).toBeChecked();
   await tint.uncheck();
   await expect.poll(async () => (await read(db.id)).database.views[0].tintColumns).toBe(false);
-  await page.keyboard.press("Escape");
+  await escapeViewSettings(page, settings);
   await expect(board).not.toHaveClass(/board-tinted/);
   await expect(planned).not.toHaveClass(/column-tinted/);
   await page.reload();

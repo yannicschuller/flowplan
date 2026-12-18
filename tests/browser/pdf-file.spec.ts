@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openExportMenu } from "./database-controls";
 import type { JsonValue } from "../../modules/shared/json-value";
 
 // "PDF herunterladen" (#1205): the print dialog in its download mode, then a
@@ -67,7 +68,7 @@ test("Download PDF of a view's records from the database's export menu", async (
   await page.goto(`/#page=${db}`);
   await closeWelcome(page);
   await expect(page.getByText("Gamma KG").first()).toBeVisible();
-  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await openExportMenu(page);
   await page.getByRole("menuitem", { name: "PDF (aktuelle Ansicht)" }).click();
   const dialog = page.getByRole("dialog", { name: "PDF herunterladen" });
   await expect(dialog.getByRole("checkbox", { name: "Inhaltsverzeichnis" })).toBeChecked();

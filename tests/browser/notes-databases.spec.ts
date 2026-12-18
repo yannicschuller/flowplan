@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { openExportMenu } from "./database-controls";
 import { test, expect } from "@playwright/test";
 
 // Databases as note collections (issues #26, #27, #28): the kind on
@@ -132,7 +133,7 @@ test("a page moves into a database; records and databases export from their menu
   await page.locator(".topbar .breadcrumb-path").getByRole("link", { name: `Wissen ${stamp}` }).click();
 
   // The database toolbar has one export menu with CSV and Markdown.
-  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await openExportMenu(page);
   await expect(page.getByRole("menuitem", { name: "CSV (aktuelle Ansicht)" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Markdown mit Dateien (.zip)" })).toBeVisible();
   await page.keyboard.press("Escape");

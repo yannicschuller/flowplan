@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openViewSettings } from "./database-controls";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -122,8 +123,7 @@ test("record pages get their own permissions and layout options", async ({
   await expect(entry).toHaveClass(/modal-side/);
   // A view may open its records differently from the database default.
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-  const viewSettings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
+  const viewSettings = await openViewSettings(page, "layout");
   await viewSettings.getByLabel("Einträge öffnen als", { exact: true }).selectOption("center");
   await expect.poll(async () => (await read()).database.views[0].recordOpen).toBe("center");
   await viewSettings.getByRole("button", { name: "Schließen", exact: true }).click();

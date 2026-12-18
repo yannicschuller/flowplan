@@ -36,6 +36,7 @@ export function ChipPopover({
   panelClassName = "",
   open: controlledOpen,
   onOpenChange,
+  tooltip = false,
 }: {
   icon: ReactNode;
   // The text on the chip and, when it differs, the accessible name
@@ -49,6 +50,8 @@ export function ChipPopover({
   panelClassName?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // The chip's name as a tooltip of its own (app/globals.css .tip) instead of the browser's title.
+  tooltip?: boolean;
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
   const open = controlledOpen ?? ownOpen;
@@ -136,12 +139,13 @@ export function ChipPopover({
       <button
         ref={setChip}
         type="button"
-        className={`toolbar-chip${active ? " active" : ""}${open ? " open" : ""}`}
+        className={`toolbar-chip${active ? " active" : ""}${open ? " open" : ""}${tooltip ? " tip" : ""}`}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={open ? id : undefined}
         aria-label={name && name !== label ? name : undefined}
-        title={name}
+        title={tooltip ? undefined : name}
+        data-tip={tooltip ? name || label : undefined}
         onClick={() => setOpen(!open)}
       >
         {icon}

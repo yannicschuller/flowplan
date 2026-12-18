@@ -14,7 +14,7 @@ export type ContextMenuItem =
 
 // A small menu at the pointer (right-click): arrow keys move, Escape,
 // scrolling or a click elsewhere close it.
-export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void }) {
+export function ContextMenu({ x, y, label, items, onClose, className = "" }: { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void; className?: string }) {
   const menu = useRef<HTMLDivElement>(null);
   const closeFromListener = useEffectEvent(onClose);
   useSubscription(() => {
@@ -42,7 +42,7 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
   const left = Math.max(8 + safe.left, Math.min(x, (typeof window === "undefined" ? 1200 : window.innerWidth) - 240 - safe.right));
   const top = Math.max(8 + safe.top, Math.min(y, (typeof window === "undefined" ? 800 : window.innerHeight) - height - 16 - safe.bottom));
   return (
-    <div ref={menu} className="dropdown record-menu" role="menu" aria-label={label} style={{ position: "fixed", left, top }}>
+    <div ref={menu} className={`dropdown record-menu${className ? ` ${className}` : ""}`} role="menu" aria-label={label} style={{ position: "fixed", left, top }}>
       {items.map((item, index) =>
         item === "separator" ? (
           <div key={index} className="dropdown-separator" />
