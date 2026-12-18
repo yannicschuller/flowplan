@@ -2074,7 +2074,8 @@ const editorScenes: Scene[] = [
       const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
       await ctx.open(`#page=${id}`);
       await documentReady(page);
-      await selectText(page, "after the beta has run for four weeks");
+      // selectText finds the whole paragraph text (exact match).
+      await selectText(page, "We ship the new version in the autumn, after the beta has run for four weeks.");
       await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
       const form = page.locator(".inline-comment-new").filter({ visible: true });
       await form.getByLabel("Comment on the passage", { exact: true }).fill("Four weeks or three?");
