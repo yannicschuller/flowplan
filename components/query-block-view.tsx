@@ -449,7 +449,7 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
       </div>
       <label className="query-settings-row">
         <span className="query-settings-label">{t("Überschrift", "Heading")}</span>
-        <input className="query-input" value={config.title} maxLength={120} placeholder={config.mode === "tasks" ? t("Aufgaben-Abfrage", "Task query") : t("Abfrage", "Query")} onChange={(e) => set({ title: e.target.value })} />
+        <HeadingInput value={config.title} placeholder={config.mode === "tasks" ? t("Aufgaben-Abfrage", "Task query") : t("Abfrage", "Query")} onChange={(title) => set({ title })} />
       </label>
       {config.mode === "items" ? <ItemSettings config={config} options={options} set={set} t={t} /> : <TaskSettings config={config} options={options} setTasks={setTasks} t={t} />}
       <div className="query-settings-row">
@@ -768,4 +768,25 @@ export function mountQueryBlock(element: HTMLElement, pageId: string) {
     </LocaleProvider>,
   );
   return { destroy: () => root.unmount() };
+}
+
+// The heading as typed (#1344): the saved config trims it, which would take
+// the space away before the next word. What is typed stays while the field
+// has the focus; the saved, trimmed value comes back on blur.
+function HeadingInput({ value, placeholder, onChange }: { value: string; placeholder: string; onChange: (value: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      className="query-input"
+      value={draft ?? value}
+      maxLength={120}
+      placeholder={placeholder}
+      onFocus={() => setDraft(value)}
+      onBlur={() => setDraft(null)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onChange(e.target.value);
+      }}
+    />
+  );
 }
