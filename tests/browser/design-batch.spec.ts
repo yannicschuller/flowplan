@@ -106,7 +106,7 @@ test("the page menu is a flat list with a search, appearance and more as submenu
   await page.locator(".ProseMirror").first().waitFor();
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   const menu = page.getByRole("menu").last();
-  for (const name of ["Link kopieren", "Duplizieren", "Verschieben", "Versionsverlauf", "In den Papierkorb"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+  for (const name of ["Link kopieren", "Duplizieren", "Verschieben", "Versionsverlauf", "In den Papierkorb"]) await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
   if (info.project.name === "mobile") {
     // The sheet: appearance and more are sections of their own, no second level.
     await expect(menu.getByRole("group", { name: "Darstellung & Layout", exact: true }).getByRole("menuitemcheckbox", { name: "Lesemodus" })).toBeVisible();

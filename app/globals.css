@@ -2274,6 +2274,8 @@ a.icon-button {
   width: var(--heading-icon-size);
   height: var(--heading-icon-size);
   margin: 0 0 var(--heading-icon-gap);
+  /* Level with the actions beside it, also when they wrap (a phone). */
+  align-self: center;
   color: #7d96b6;
 }
 .page-title {
@@ -2358,6 +2360,11 @@ a.icon-button {
 @media (hover: none), (pointer: coarse) {
   .add-cover {
     opacity: 1;
+  }
+  /* Wrapped onto a second line (a phone), the buttons' 44 px hit areas
+     (app/mobile-ux.css) do not overlap. */
+  .add-cover.header-actions {
+    row-gap: 12px;
   }
   /* Keep the extended hit area clear of the title below it. */
   :is(.document-header, .sk-heading) {

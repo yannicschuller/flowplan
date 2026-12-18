@@ -224,9 +224,11 @@ test("touches outside an active drawing block are ignored until Done", async ({ 
   await expect(shield).toHaveCount(0);
   await expect(block).not.toHaveClass(/is-active/);
 
-  // Now the top bar link works.
+  // Now a tap on the top bar reaches it (the page title takes the click).
   await page.touchscreen.tap(homeBox.x + homeBox.width / 2, homeBox.y + homeBox.height / 2);
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#home");
+  await expect
+    .poll(() => page.evaluate(() => (window as Window & { __hits?: string[] }).__hits?.some((h) => h.startsWith("click:") && h.includes("breadcrumb")) ?? false))
+    .toBe(true);
   expect(errors).toEqual([]);
 });
 

@@ -41,7 +41,7 @@ test("Download PDF of a page: the options dialog, then a PDF file", async ({ pag
   await page.keyboard.type("Ein Absatz für das PDF.");
 
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
-  await searchPageMenu(page, "Drucken / PDF");
+  await searchPageMenu(page, "PDF");
   // Next to the browser's print, which stays.
   await expect(page.getByRole("menuitem", { name: "Drucken / PDF" })).toBeVisible();
   await page.getByRole("menuitem", { name: "PDF herunterladen" }).click();

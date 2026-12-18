@@ -110,7 +110,8 @@ test("the quick way adds the domain; the whole way checks it and says what it se
     await expect(share.locator(".publication-domain")).toContainText(quick);
     expect((await (await page.request.get(`/api/domains?page=${pageId}`)).json()).domain.host).toBe(quick);
     // Close the share dialog: the whole way opens it afresh.
-    await share.getByRole("button", { name: "Fertig" }).click();
+    // The share dialog has no "Fertig" any more: Escape closes it.
+    await page.keyboard.press("Escape");
     await expect(share).toBeHidden();
     await command({ action: "domain.remove", pageId });
     // The whole way.

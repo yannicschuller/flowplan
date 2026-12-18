@@ -18,6 +18,18 @@ export async function searchPageMenu(page: Page, text: string) {
   await page.getByRole("searchbox", { name: "Aktionen suchen", exact: true }).fill(text);
 }
 
+// The comments panel: the top bar's button shows only while there are open
+// comments; the page menu always has "Kommentare" (with their count).
+export async function openCommentsPanel(page: Page) {
+  const button = page.getByTitle("Kommentare", { exact: true });
+  if (!phoneTopBar(page) && (await button.isVisible())) {
+    await button.click();
+    return;
+  }
+  await openPageMenu(page);
+  await page.getByRole("menuitem", { name: /^Kommentare( \(\d+\))?$/ }).click();
+}
+
 // "Teilen" from the top bar, or from the ⋯ menu on phones.
 export async function openShare(page: Page) {
   if (phoneTopBar(page)) await (await openPageMenu(page)).getByRole("menuitem", { name: "Teilen", exact: true }).click();
