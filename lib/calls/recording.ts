@@ -544,27 +544,11 @@ export async function processRecording(rid: string, now = Date.now()) {
     const user = await requester(r);
     if (!user) return await fail("the person who asked for it is gone");
     if (!mainPath) return await fail(r.error || "no file from the egress");
-    const target = targetFor(r.context_kind);
-    const info = { title: r.title, startedAt: r.started_at ?? r.requested_at };
-    const ext = r.kind === "audio" ? "ogg" : "mp4";
-    const { ct } = await import("../content-locale");
-    const name = `${ct("Aufzeichnung", "Recording")}${r.title ? ` ${r.title.replace(/[\\/:*?"<>|]/g, " ").slice(0, 80)}` : ""} ${when(info.startedAt)}.${ext}`;
-    const stored = await target.store(user, r.context_id, { path: mainPath, name, mime: r.kind === "audio" ? "audio/ogg" : "video/mp4", size: statSync(mainPath).size }, info);
-    const { instanceSettings } = await import("../instance-settings");
-    const settings = await instanceSettings();
-    await run("UPDATE call_recordings SET file_id=?,page_id=?,delete_at=? WHERE id=?", stored.fileId, stored.pageId, recordingDeleteAt(now, settings.callRecordingDays), rid);
-    if (r.transcript) {
-      try {
-        const results = await transcriptAndSummary(user, r, audioPath ?? (r.kind === "audio" ? mainPath : null), settings.callTranscription);
-        if (results) {
-          const page = await target.results(user, r.context_id, { ...info, fileId: stored.fileId, ...results });
-          if (page.pageId) await run("UPDATE call_recordings SET page_id=? WHERE id=?", page.pageId, rid);
-        }
-      } catch (error) {
-        console.error("Transcript of a recording failed", (error as Error)?.message || error);
-        await run("UPDATE call_recordings SET error=? WHERE id=?", `transcript: ${String((error as Error)?.message || error)}`.slice(0, 500), rid);
-      }
-    }
+    // Outside a request: names, headings and the summary in the language of
+    // the person who asked (#1317), not always German.
+    const { userLocale } = await import("../user-locale");
+    const { withContentLocale } = await import("../content-locale");
+    await withContentLocale(await userLocale(user.id), () => storeAndTranscribe(r, user, mainPath, audioPath, now));
     await run("UPDATE call_recordings SET status='done' WHERE id=?", rid);
   } catch (error) {
     await fail(String((error as Error)?.message || error));
@@ -578,6 +562,39 @@ export async function processRecording(rid: string, now = Date.now()) {
           // The folder must be Flowplan's (docker/entrypoint.sh gives it over).
           console.error("A recording stays in LIVEKIT_EGRESS_DIR – Flowplan may not delete there:", (error as Error)?.message || error);
         }
+  }
+}
+
+// The file into its place, then transcript, summary and – with the
+// workspace's results set to "automatically" – suggested results for the
+// person who asked (#1317, lib/ai/results.ts; nothing is written).
+async function storeAndTranscribe(r: RecordingRow, user: Identity, mainPath: string, audioPath: string | null, now: number) {
+  const rid = r.id;
+  const target = targetFor(r.context_kind);
+  const info = { title: r.title, startedAt: r.started_at ?? r.requested_at };
+  const ext = r.kind === "audio" ? "ogg" : "mp4";
+  const { ct } = await import("../content-locale");
+  const name = `${ct("Aufzeichnung", "Recording")}${r.title ? ` ${r.title.replace(/[\\/:*?"<>|]/g, " ").slice(0, 80)}` : ""} ${when(info.startedAt)}.${ext}`;
+  const stored = await target.store(user, r.context_id, { path: mainPath, name, mime: r.kind === "audio" ? "audio/ogg" : "video/mp4", size: statSync(mainPath).size }, info);
+  const { instanceSettings } = await import("../instance-settings");
+  const settings = await instanceSettings();
+  await run("UPDATE call_recordings SET file_id=?,page_id=?,delete_at=? WHERE id=?", stored.fileId, stored.pageId, recordingDeleteAt(now, settings.callRecordingDays), rid);
+  if (r.transcript) {
+    try {
+      const results = await transcriptAndSummary(user, r, audioPath ?? (r.kind === "audio" ? mainPath : null), settings.callTranscription);
+      if (results) {
+        const page = await target.results(user, r.context_id, { ...info, fileId: stored.fileId, ...results });
+        if (page.pageId) {
+          await run("UPDATE call_recordings SET page_id=? WHERE id=?", page.pageId, rid);
+          const { resultSettings, prepareResults } = await import("../ai/results");
+          if ((await resultSettings(r.workspace_id)).mode === "auto")
+            await prepareResults(user, r.workspace_id, { kind: "page", pageId: page.pageId }).catch((error) => console.warn("Results of a recording skipped", (error as Error)?.message || error));
+        }
+      }
+    } catch (error) {
+      console.error("Transcript of a recording failed", (error as Error)?.message || error);
+      await run("UPDATE call_recordings SET error=? WHERE id=?", `transcript: ${String((error as Error)?.message || error)}`.slice(0, 500), rid);
+    }
   }
 }
 
@@ -609,7 +626,11 @@ async function summarize(user: Identity, workspaceId: string, title: string, tra
   const resolved = await resolveAi(user, "summarize", { workspaceId });
   if (!resolved.ok) return null;
   const chunk = isLocalProvider(resolved.config) ? SUMMARY_LIMITS.chunkChars.local : SUMMARY_LIMITS.chunkChars.remote;
-  const plan = { kind: "transcript" as const, content: transcript, title, locale: "de" as const };
+  const { contentLocale } = await import("../content-locale");
+  const { aiLocale } = await import("../i18n");
+  const wanted = aiLocale(contentLocale());
+  const locale = (["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "hi"] as const).find((l) => l === wanted) ?? "en";
+  const plan = { kind: "transcript" as const, content: transcript, title, locale };
   const reduced = await reduceContent(plan, chunk, (input) => aiComplete(user, "summarize", input, { workspaceId }));
   const answer = await aiComplete(user, "summarize", summaryPrompt({ ...plan, content: reduced.content, partial: reduced.partial, language: reduced.language }), { workspaceId });
   return cleanAnswer(answer);

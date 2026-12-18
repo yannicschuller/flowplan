@@ -1,0 +1,116 @@
+/* Results from transcripts and texts (#1317, components/ai-results.tsx):
+   one card per kind of result, each item editable in one row, the target
+   of tasks and decisions above them. */
+.ai-results-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+.ai-results-card {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  min-width: 0;
+}
+.ai-results-card > header label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-results-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--surface);
+}
+.ai-results-target > label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ai-results-target > label.ai-results-remember {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+.ai-results-target select {
+  max-width: 100%;
+}
+.ai-results-target p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.ai-results-items {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ai-results-items > li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ai-results-items > li.blocked {
+  opacity: 0.7;
+}
+.ai-results-items p {
+  margin: 0 0 0 26px;
+}
+.ai-results-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ai-results-fields {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.ai-results-fields > input,
+.ai-results-fields > select {
+  min-width: 0;
+}
+.ai-results-fields > .ai-results-text {
+  flex: 1 1 220px;
+}
+.ai-results-source {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.ai-results-items .ai-action-cells,
+.ai-results-items .ai-action-text {
+  margin-left: 26px;
+}
+.ai-results-items textarea.ai-action-text {
+  width: calc(100% - 26px);
+  resize: vertical;
+}
+@media (max-width: 600px) {
+  .ai-results-row {
+    align-items: flex-start;
+  }
+  .ai-results-fields > .ai-results-text {
+    flex-basis: 100%;
+  }
+  .ai-results-target > label:not(.ai-results-remember) {
+    flex: 1 1 100%;
+  }
+}

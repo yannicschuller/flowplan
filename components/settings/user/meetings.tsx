@@ -3,7 +3,8 @@
 // default instructions of new meeting blocks, what happens to the audio
 // after the transcript, whether recording needs everyone's consent and the
 // glossary the speech recognition gets (names, acronyms) and the languages
-// the meetings are held in (#778).
+// the meetings are held in (#778), and the results suggested from
+// transcripts (#1317, lib/ai/results.ts).
 // Members read, owners change.
 import { useEffect, useMemo, useState } from "react";
 import { Info } from "@phosphor-icons/react";
@@ -13,6 +14,7 @@ import { Select } from "../../select";
 import { useUserSettings } from "../user-context";
 import { MEETING_LANGUAGES, MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, type MeetingLanguage } from "@/lib/meeting-core";
 import { getJson, postJson } from "@/lib/meeting-recorder";
+import { RESULT_TYPES, type ResultSettings, type ResultType } from "@/lib/ai/results-core";
 
 type Settings = {
   instructions: string;
@@ -23,6 +25,7 @@ type Settings = {
   consentText: string;
   glossary: string;
   languages: MeetingLanguage[];
+  results: ResultSettings;
   defaultConsentText: string;
   transcription: boolean;
   transcriptionLanguageFixed?: boolean;
@@ -62,6 +65,16 @@ export default function MeetingsSection() {
       onError((e as Error).message);
     }
   };
+  const typeLabel = (type: ResultType) =>
+    ({
+      task: t("Aufgaben", "Tasks"),
+      decision: t("Entscheidungen", "Decisions"),
+      record: t("Einträge in Datenbanken", "Records in databases"),
+      followup: t("Folgetermine", "Follow-ups"),
+      page: t("Seiten", "Pages"),
+      database: t("Neue Datenbanken", "New databases"),
+    })[type];
+  const databases = boot.pages.filter((p) => p.kind === "database" && !p.deleted_at);
   if (!settings)
     return (
       <p className="settings-loading" role="status">
@@ -152,6 +165,62 @@ export default function MeetingsSection() {
             })}
           </ul>
         </SettingRow>
+      </SettingGroup>
+      <SettingGroup
+        id="results"
+        title={t("Ergebnisse", "Results")}
+        description={t(
+          "Aufgaben, Entscheidungen, Einträge und Folgetermine aus Besprechungen und Aufzeichnungen vorschlagen. Geschrieben wird nur, was jemand prüft und annimmt – mit den eigenen Rechten.",
+          "Suggest tasks, decisions, records and follow-ups from meetings and recordings. Only what someone reviews and accepts is written – with their own permissions.",
+        )}
+      >
+        <SettingRow label={t("Ergebnisse aus Transkripten vorschlagen", "Suggest results from transcripts")} id="meeting-results">
+          <Select id="meeting-results" value={settings.results.mode} disabled={!owner} onChange={(e) => void save({ results: { ...settings.results, mode: e.target.value as ResultSettings["mode"] } })}>
+            <option value="off">{t("Aus", "Off")}</option>
+            <option value="button">{t("Auf Knopfdruck", "On a button")}</option>
+            <option value="auto">{t("Automatisch nach der Verarbeitung", "Automatically after processing")}</option>
+          </Select>
+        </SettingRow>
+        {settings.results.mode !== "off" && (
+          <>
+            <SettingRow
+              label={t("Arten von Ergebnissen", "Kinds of results")}
+              wide
+              description={settings.results.mode === "auto" ? t("Automatisch heißt: vorbereiten und im Eingang Bescheid geben – nie selbst schreiben.", "Automatically means: prepare them and say so in the inbox – never write anything.") : undefined}
+            >
+              <ul className="meeting-languages" aria-label={t("Arten von Ergebnissen", "Kinds of results")}>
+                {RESULT_TYPES.map((type) => (
+                  <li key={type}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={settings.results.types.includes(type)}
+                        disabled={!owner}
+                        onChange={(e) => void save({ results: { ...settings.results, types: RESULT_TYPES.filter((x) => (x === type ? e.target.checked : settings.results.types.includes(x))) } })}
+                      />
+                      <span>{typeLabel(type)}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </SettingRow>
+            <SettingRow label={t("Aufgaben standardmäßig in", "Tasks go to by default")} id="meeting-results-tasks">
+              <Select
+                id="meeting-results-tasks"
+                value={settings.results.taskDatabaseId || ""}
+                disabled={!owner}
+                onChange={(e) => void save({ results: { ...settings.results, taskDatabaseId: e.target.value || null } })}
+              >
+                <option value="">{t("Die Besprechung oder Seite", "The meeting or page")}</option>
+                {databases.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.title || t("Ohne Titel", "Untitled")}
+                  </option>
+                ))}
+              </Select>
+            </SettingRow>
+          </>
+        )}
       </SettingGroup>
       <SettingGroup
         id="glossary"

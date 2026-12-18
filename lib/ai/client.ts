@@ -238,6 +238,27 @@ export async function runAiActions(workspaceId: string, actions: unknown[]) {
   return (await postJson<{ results: ActionResult[] }>("/api/ai/actions/run", { workspaceId, actions })).results;
 }
 
+// ---- Results (POST /api/ai/results/{propose,run}, lib/ai/results.ts, #1317) ----
+
+export type { ResultsProposal, ResultRunItem, ResultSourceInput } from "./results";
+import type { ResultsProposal, ResultRunItem, ResultSourceInput } from "./results";
+const localDay = () => {
+  const local = new Date();
+  return `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
+};
+// The suggestions of a source (or the ones prepared after processing): nothing is written yet.
+export async function proposeAiResults(workspaceId: string, source: ResultSourceInput, options: { fresh?: boolean; signal?: AbortSignal } = {}) {
+  return await postJson<ResultsProposal>("/api/ai/results/propose", { workspaceId, source, today: localDay(), ...(options.fresh ? { fresh: true } : {}) }, options.signal);
+}
+// Writes the accepted (and edited) results, checked again on the server.
+export async function runAiResults(body: Record<string, unknown>) {
+  return await postJson<{ results: ResultRunItem[]; told: number }>("/api/ai/results/run", {
+    ...body,
+    today: localDay(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  });
+}
+
 // Flashcards (lib/ai/flashcards.ts): suggestions to review, nothing added yet.
 export async function proposeAiFlashcards(body: Record<string, unknown>, signal?: AbortSignal) {
   return await postJson<import("./flashcards-shared").ProposeCardsResult>("/api/ai/flashcards/propose", body, signal);

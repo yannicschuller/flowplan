@@ -46,6 +46,21 @@ Liest die KI eine Seite mit Datenbanktabellen als Kontext, stehen in Spalten mit
 
 Grenzen: höchstens 3 Datenbanken und 200 Einträge pro Anfrage und etwa 40 000 Zeichen (mit einem Modell auf dem eigenen Server im Schreibassistenten etwa 8 000). Passt nicht alles hinein, steht das in den Daten („… und 57 weitere Einträge“), und die KI weist darauf hin. Die Apple-KI auf dem Gerät liest keine Datenbanken.
 
+## Ergebnisse aus Transkripten und Texten {since=0.15.1}
+
+**Ergebnisse** macht aus einer Besprechung, einer Anrufaufzeichnung, einer Sprachnotiz, einer Seite oder einer Auswahl Vorschläge: Aufgaben (mit Person und Termin), Entscheidungen, Einträge in Datenbanken, Folgetermine, Seiten und neue Datenbanken. Sie erscheinen als Karten – **Aufgaben**, **Entscheidungen**, **Einträge**, **Folgetermine**, **Seiten** –, jede mit der Stelle in der Quelle (etwa `03:21`).
+
+- **Öffnen:** im [Besprechungsblock](/meetings) über das Zahnrad → **Ergebnisse …** oder **Ergebnisse prüfen**, auf einer Seite (auch der Seite einer Anrufaufzeichnung) im Seitenmenü **⋯ → Ergebnisse ableiten**, für markierten Text im Textmenü **Ergebnisse** und nach einer Sprachnotiz mit Transkript.
+- **Prüfen:** Jeden Vorschlag kannst du bearbeiten, einzeln oder pro Karte annehmen oder verwerfen. Erst **Annehmen** schreibt etwas – in deinem Namen, mit deinen Rechten, jede Aktion noch einmal geprüft. Angelegtes lässt sich direkt zurücknehmen, das Protokoll vermerkt `ai.results`.
+- **Eine Aufgabenliste:** In einer Besprechung kommen Aufgaben und Entscheidungen aus der Zusammenfassung, nicht doppelt. **In der Zusammenfassung lassen** benachrichtigt beim Annehmen die Zuständigen; landen die Aufgaben in einer Datenbank, verschwinden sie aus der Zusammenfassung und ein Satz sagt, wo sie jetzt stehen.
+- **Ziel:** Für Aufgaben und Entscheidungen wählst du die Zusammenfassung, eine Liste auf der Seite oder eine Datenbank samt Eigenschaften (Titel, Zuständig, Fällig, Begründung, Datum). **Für diese Quelle merken** gilt für die Terminserie, die Seite oder alle Aufzeichnungen dieser Person.
+- **Termine und Personen:** „nächsten Freitag“ rechnet die KI vom Tag der Besprechung oder Aufzeichnung, nicht von heute. Unbekannte Personen bleiben ohne Zuständigkeit.
+- **Nichts doppelt:** Was du aus einer Quelle schon übernommen hast, steht beim nächsten Mal als **Schon hinzugefügt** da.
+
+Unter **Einstellungen → Arbeitsbereich → Besprechungen → Ergebnisse** schalten Owner **Ergebnisse aus Transkripten vorschlagen** ein (Standard: aus). **Auf Knopfdruck** zeigt die Knöpfe in Besprechungen und auf Aufzeichnungen; **Automatisch nach der Verarbeitung** bereitet die Vorschläge vor und meldet sie der Person, die aufgenommen hat, im Eingang – geschrieben wird auch dann nichts. Dort stehen auch die erlaubten Arten von Ergebnissen und eine Datenbank, in die Aufgaben standardmäßig gehen.
+
+Es gelten die KI-Funktion **KI-Aktionen**, [KI-Kontingente](/ai-quotas) und die Modellvorgaben. Seiten, die [für die KI gesperrt](/ai#seiten-und-bereiche-fuer-die-ki-sperren) sind, und Ende-zu-Ende-verschlüsselte Bereiche bleiben außen vor.
+
 ## Pläne aus KI fragen {since=0.11.5}
 
 Gibst du in [KI fragen](/ask-ai#anweisungen-geben) eine Anweisung, schlägt die KI einen Plan aus mehreren, aufeinander aufbauenden Schritten vor. Zusätzlich zu den Aktionen oben gibt es:

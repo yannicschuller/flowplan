@@ -1111,6 +1111,9 @@ export default function WorkspaceApp({
   // file-like title (components/page-chrome.tsx). Not for encrypted pages:
   // the server builds the prompt from the stored content.
   const titleRoute = useAiRoute("titles", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
+  // "Ergebnisse ableiten" (#1317): the editor of the page opens the panel
+  // (components/ai-results.tsx). Not for encrypted pages.
+  const resultsRoute = useAiRoute("actions", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted, enabled: false });
   // The drop target of a page or record dragged over the tree: in a store
   // the rows read themselves, so a new target re-renders two rows, not the
   // workspace (#777, components/page-tree-row.tsx).
@@ -7761,6 +7764,19 @@ export default function WorkspaceApp({
                           <Sparkle />
                           {t("Titel mit KI vorschlagen", "Suggest a title with AI")}
                           {titleRoute.availability === "blocked" && (
+                            <small className="dropdown-hint">{t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page")}</small>
+                          )}
+                        </PageMenu.Item>
+                      )}
+                      {data.page.kind === "document" && editable && !data.locked && !data.draft && !data.encrypted && resultsRoute.availability !== "hidden" && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          disabled={resultsRoute.availability === "blocked"}
+                          onSelect={() => window.dispatchEvent(new CustomEvent("flowplan:extract-results", { detail: { pageId: data.page.id } }))}
+                        >
+                          <ListChecks />
+                          {t("Ergebnisse ableiten", "Extract results")}
+                          {resultsRoute.availability === "blocked" && (
                             <small className="dropdown-hint">{t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page")}</small>
                           )}
                         </PageMenu.Item>

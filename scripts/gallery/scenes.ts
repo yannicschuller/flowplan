@@ -2059,6 +2059,67 @@ const editorScenes: Scene[] = [
       await menu(page).waitFor();
     },
   },
+  // Results from a transcript (#1317, components/ai-results.tsx): tasks
+  // with their target database and its properties, decisions, a record, a
+  // follow-up meeting and a page – the proposal mocked, nothing written.
+  {
+    id: "ai-results",
+    group: "Dialogs",
+    title: "Results from a transcript",
+    covers: ["components/ai-results.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Weekly sync", html: "<p>[00:12] Ben sends the offer by Friday.</p><p>[01:23] We start in May.</p>" });
+      const db = "00000000-0000-4000-8000-0000000000d1";
+      const members = [
+        { id: "00000000-0000-4000-8000-0000000000a1", name: "Ada Lovelace" },
+        { id: "00000000-0000-4000-8000-0000000000b1", name: "Ben Becker" },
+      ];
+      const item = (n: number, rest: Record<string, unknown>) => ({ id: String(n).padStart(32, "0"), ...rest });
+      await page.route("**/api/ai/results/propose", (route) =>
+        route.fulfill({
+          json: {
+            source: { key: `page:${id}`, kind: "recording", title: "Weekly sync", date: "2026-11-11", pageId: id, summarized: false, pendingAssignees: false },
+            items: [
+              item(1, { type: "task", text: "Send the offer to the customer", assignee: members[1].id, due: "2026-11-13", source: { start: 12 } }),
+              item(2, { type: "task", text: "Book a room for the workshop", assignee: null, due: null, source: { start: 95 } }),
+              item(3, { type: "task", text: "Share the slides", assignee: members[0].id, due: null, source: { start: 130 }, done: true }),
+              item(4, { type: "decision", text: "We start in May", reason: "The budget is approved then.", source: { start: 83 } }),
+              item(5, { type: "record", text: "Call Contoso about the renewal", databaseId: db, cells: { title: "Call Contoso about the renewal", owner: members[1].id }, source: { start: 150 } }),
+              item(6, { type: "followup", text: "Weekly sync", start: "2026-11-18T09:30", duration: 45, attendees: [members[1].id], source: { start: 170 } }),
+              item(7, { type: "page", text: "Launch concept", markdown: "# Launch concept\n\n- Beta in October\n- Release in May" }),
+            ],
+            targets: { tasks: { kind: "database", databaseId: db, fields: { title: "title", assignee: "owner", due: "due" } }, decisions: { kind: "page", pageId: id } },
+            remembered: { tasks: true, decisions: false },
+            catalog: {
+              spaces: [{ id: ctx.ids.spaceId, name: "Product" }],
+              databases: [
+                {
+                  id: db,
+                  title: "Action items",
+                  fields: [
+                    { id: "title", name: "Task", type: "text" },
+                    { id: "owner", name: "Owner", type: "person" },
+                    { id: "due", name: "Due", type: "date" },
+                  ],
+                },
+              ],
+              currentPage: { id, title: "Weekly sync" },
+              records: [],
+              members,
+            },
+            spaceId: ctx.ids.spaceId,
+            types: ["task", "decision", "record", "followup", "page", "database"],
+            prepared: 1,
+          },
+        }),
+      );
+      await ctx.open(`#page=${id}`);
+      await documentReady(page);
+      await page.evaluate((pageId) => window.dispatchEvent(new CustomEvent("flowplan:extract-results", { detail: { pageId } })), id);
+      await page.locator(".ai-results-card").first().waitFor();
+      await ctx.settle();
+    },
+  },
   {
     // The submenu "Appearance" of the page menu (design review).
     id: "page-menu-appearance",

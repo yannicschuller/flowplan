@@ -95,6 +95,17 @@ export function notificationLine(
       return { category, subtype, actor, title: t(`Abgesagt: ${p.meeting || untitled}`, `Cancelled: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
     case "meeting_reminder":
       return { category, subtype, title: t(`Gleich: ${p.meeting || untitled}`, `Starting soon: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    // Results prepared after processing (#1317, lib/ai/results.ts).
+    case "results_ready": {
+      const count = Number(p.count) || 0;
+      return {
+        category,
+        subtype,
+        title: count === 1 ? t("1 Ergebnis wartet auf deine Prüfung", "1 result waits for your review") : t(`${count} Ergebnisse warten auf deine Prüfung`, `${count} results wait for your review`),
+        place: page,
+        plain: false,
+      };
+    }
     case "meeting_guest":
       return { category, subtype, title: t(`Gast wartet: ${p.guest || "Gast"}`, `Guest waiting: ${p.guest || "Guest"}`), detail: p.meeting || undefined, plain: false };
     case "call_ring":
@@ -213,6 +224,7 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
     case "content_report":
       return t("Zur Meldung", "View report");
     case "approval":
+    case "results_ready":
       return t("Prüfen", "Review||action");
     case "assignment":
     case "task_due":
