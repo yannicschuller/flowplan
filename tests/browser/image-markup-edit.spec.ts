@@ -75,6 +75,15 @@ async function openMarkup(page: Page, mobile: boolean) {
   const dialog = page.getByRole("dialog", { name: "Bild markieren" });
   const canvas = dialog.getByLabel("Bild zum Markieren");
   await expect(canvas).toBeVisible();
+  // Measured only once the canvas has its size and the dialog has scaled
+  // in (globals.css: modal-in starts at --motion-scale, 98 %). Measured in
+  // the first frame, the box was 2 % small and pulled towards the dialog's
+  // centre: 696 px read as 682.08, so 120 screen pixels were expected as
+  // 211.1 image pixels instead of 206.9 (#1249), and a text placed at
+  // x 200 landed at 208 (0.02 × 348 px to the centre ÷ fit 0.58 = 12 px
+  // too far right of the 196 the shrunken box gave).
+  await expect(canvas).toHaveAttribute("style", /width/);
+  await canvas.evaluate((el) => Promise.all((el.closest(".modal")?.getAnimations() ?? []).map((a) => a.finished.catch(() => null))));
   const box = (await canvas.boundingBox())!;
   const fit = box.width / W;
   // The screen point of an image point (unzoomed).
