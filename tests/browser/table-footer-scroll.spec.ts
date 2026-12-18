@@ -135,15 +135,17 @@ function check(s: Step, label: string) {
   for (let i = 1; i < s.rows.length; i++) expect(s.rows[i][0], `${label}: row ${i} overlaps the one before`).toBeGreaterThanOrEqual(s.rows[i - 1][1] - 1.5);
   // The footer never covers the header.
   expect(s.footTop, `${label}: footer over the header`).toBeGreaterThanOrEqual(s.headBottom - 1);
+  // What a failure needs to be told apart (it shows only in the message).
+  const last = s.rows[s.rows.length - 1];
+  const at = `line ${s.line}, footer ${s.footTop}–${s.footBottom}, table bottom ${s.tableBottom}, header ${s.headTop}–${s.headBottom}, ${s.rows.length} rows, last ${last?.join("–")}, scrollTop ${s.scrollTop}`;
   if (s.tableBottom > s.line + 1) {
     // The table goes on below: the footer, with the stand-in scrollbar
     // below it, ends at the pane's bottom – no row shows below it.
-    expect(s.footBottom, `${label}: footer below the pane's bottom`).toBeLessThanOrEqual(s.line + 0.5);
-    expect(s.footBottom, `${label}: rows show below the footer`).toBeGreaterThanOrEqual(s.line - s.barHeight - 1.5);
+    expect(s.footBottom, `${label}: footer below the pane's bottom (${at})`).toBeLessThanOrEqual(s.line + 0.5);
+    expect(s.footBottom, `${label}: rows show below the footer (${at})`).toBeGreaterThanOrEqual(s.line - s.barHeight - 1.5);
   } else {
     // The table ends in view: the footer comes after the last row.
-    const last = s.rows[s.rows.length - 1];
-    expect(s.footTop, `${label}: footer above the last row`).toBeGreaterThanOrEqual(last[1] - 1);
+    expect(s.footTop, `${label}: footer above the last row (${at})`).toBeGreaterThanOrEqual(last[1] - 1);
   }
   // The header sticks to the pane's top while the table's top is above it
   // (nothing else sticks there on a database page).
