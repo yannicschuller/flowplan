@@ -159,7 +159,9 @@ test("copying a code block and text shows that it worked or failed (#707)", asyn
   for (let i = 0; i < 8; i++) await page.keyboard.press("Shift+ArrowLeft");
   const menu = page.locator(".text-menu.selection");
   await expect(menu).toBeVisible();
-  await menu.getByRole("menuitem", { name: "Kopieren", exact: true }).click();
+  // The compact panel keeps copying in its "Weitere Formatierungen" list.
+  await menu.getByRole("button", { name: "Weitere Formatierungen", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Kopieren", exact: true }).click();
   await expect(page.getByText("Kopiert", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Kopieren");
 });
