@@ -9,18 +9,24 @@
 // bubble, filter "Resolved", modules/comments/ui/comment-hub.tsx), which open them
 // here. A record has no such overview, so there the button stays while any
 // thread exists – the count is always the open ones.
+// In the fork a new comment typed and left unsent stays as a draft in this
+// tab (modules/comments/comment-drafts.ts): the button stays while one
+// waits, so the draft can be reopened.
 export function textCommentsButtonShown({
   open,
   threads,
   overview,
+  draft = false,
 }: {
   // The panel is open.
   open: boolean;
   threads: readonly { resolved?: number | boolean | null }[];
   // The page's comments list the resolved threads too (pages, not records).
   overview: boolean;
+  // A new comment of this page or record waits as a draft.
+  draft?: boolean;
 }): boolean {
-  if (open) return true;
+  if (open || draft) return true;
   if (threads.some((t) => !t.resolved)) return true;
   return !overview && threads.length > 0;
 }

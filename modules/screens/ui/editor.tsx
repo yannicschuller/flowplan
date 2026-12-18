@@ -607,8 +607,8 @@ function TiptapSession({
     action.catch(actionFailed);
   }, [actionFailed]);
   // The swatches' names, translated (#1294).
-  const colorNames = blockColorLabels(t);
   const keyHints = useKeyboardHints();
+  const colorNames = blockColorLabels(t);
   const locale = useLocale();
   // On a phone the toolbar docks above the on-screen keyboard; a button at
   // its end closes the keyboard to see what it covered (#120).
