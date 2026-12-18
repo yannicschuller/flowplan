@@ -21,8 +21,10 @@
 }
 .ai-results-card > header label {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 8px;
+  margin: 0;
 }
 .ai-results-target {
   display: flex;
@@ -36,12 +38,14 @@
 .ai-results-target > label {
   display: grid;
   gap: 2px;
+  margin: 0;
   min-width: 0;
   color: var(--muted);
   font-size: 12.5px;
 }
 .ai-results-target > label.ai-results-remember {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
   color: var(--text);
