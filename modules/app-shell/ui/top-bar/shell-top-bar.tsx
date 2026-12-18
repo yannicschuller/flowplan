@@ -14,7 +14,7 @@ import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases"
 import { requestPrint } from "@/modules/import-export/ui/print-dialog";
 import { downloadPdf } from "@/modules/import-export/ui/export-download";
 import { exportName } from "@/modules/shared/export-name";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback } from "react";
 import { useLeaving } from "@/modules/ui/ui/motion";
 import * as PageMenu from "@/modules/documents/ui/page-menu";
 import { guardChromeTouches } from "../mobile-tab-bar";
@@ -62,14 +62,12 @@ function TasksMenuItem({ readHtml, onSelect }: { readHtml: () => string; onSelec
     </PageMenu.Item>
   );
 }
-// "Edited 2 h ago" next to the actions. The clock is only read in the
-// browser: the first render (server, hydration) shows nothing.
-const loadedAt = Date.now();
-const noClock = () => () => {};
-function EditedLabel({ updatedAt }: { updatedAt: string }) {
+// "Edited 2 h ago" next to the actions. The shell's clock ticks every minute
+// and is null until the browser has mounted: the first render (server,
+// hydration) shows nothing.
+function EditedLabel({ updatedAt, clock }: { updatedAt: string; clock: number | null }) {
   const t = useT();
   const locale = useLocale();
-  const clock = useSyncExternalStore(noClock, () => loadedAt, () => null);
   if (clock === null || !updatedAt) return null;
   return (
     <span className="page-edited topbar-phone-hidden">
@@ -133,8 +131,11 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
   const copyContents = async () => {
     if (!data) return;
     try {
-      const { markdown } = await api<{ markdown: string }>("/api/command", { action: "document.markdown", pageId: data.page.id, html: readHtml() });
-      await navigator.clipboard.writeText(markdown);
+      const { markdown, blocks } = await api<{ markdown: string; blocks: { html: string }[] }>("/api/command", { action: "document.markdown", pageId: data.page.id, html: readHtml() });
+      // A block Markdown cannot hold is a marker line in the source text; its content is
+      // in `blocks`. Put it back as HTML so the copy keeps it.
+      const whole = markdown.replace(/^<!-- flowplan:block (\d{1,5})(?: [^\n]*?)? -->[ \t]*$/gm, (marker, index: string) => blocks[Number(index)]?.html ?? marker);
+      await navigator.clipboard.writeText(whole);
       notify(t("Seiteninhalt kopiert", "Page contents copied"));
     } catch (error) {
       notifyError(error);
@@ -195,7 +196,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                 saved (nor while a page that just opened checks in). Offline
                 the icon before it is the one indicator (#332). */}
             <SaveStatusBadge store={saveStatus} online={online} />
-            {!recordFull && !data.encrypted && <EditedLabel updatedAt={data.page.updated_at} />}
+            {!recordFull && !data.encrypted && <EditedLabel updatedAt={data.page.updated_at} clock={env.clock} />}
             <PresenceAvatars users={data.present.filter((u) => u.id !== boot.user.id).slice(0, 3)} />
             {!recordFull && !signedOut && <CallButton pageId={data.page.id} self={{ id: boot.user.id, name: boot.user.name }} />}
             {/* A record as a page (#231) has its own actions above it;
