@@ -53,7 +53,7 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   await page.goto("/#home");
   const sidebar = page.locator("aside.sidebar");
   const shortcuts = sidebar.locator("[data-sidebar-shortcuts]");
-  await expect(shortcuts.locator('[data-shortcut="inbox"]')).toBeVisible({ timeout: 30_000 });
+  await expect(shortcuts.locator('[data-shortcut="tasks"]')).toBeVisible({ timeout: 30_000 });
 
   // Outside the edit mode: no add rows, no tools.
   await expect(sidebar.getByRole("button", { name: "Verknüpfung hinzufügen" })).toHaveCount(0);
@@ -71,10 +71,10 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   // A page, through the page picker.
   await sidebar.getByRole("button", { name: "Verknüpfung hinzufügen" }).click();
   await dialog.locator('[data-add-choice="page"]').click();
-  const picker = page.getByRole("dialog", { name: "Seite als Verknüpfung" });
+  // (The picker replaces the popover's list; choosing a page adds it at once.)
+  const picker = page.getByRole("dialog", { name: "Verknüpfung hinzufügen" });
   await picker.getByRole("combobox", { name: "Seite suchen" }).fill(title);
   await picker.getByRole("option", { name: title }).click();
-  await picker.getByRole("button", { name: "Hinzufügen" }).click();
   const pageRow = shortcuts.locator('[data-shortcut="page"]', { hasText: title });
   await expect(pageRow).toBeVisible();
   await expect.poll(async () => (await homeTab(page)).shortcuts.some((row) => row.kind === "page")).toBe(true);
@@ -88,11 +88,11 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   await expect.poll(async () => (await homeTab(page)).shortcuts.some((row) => row.action === "newPage")).toBe(false);
 
   // Alt + ↑ moves the focused row up.
-  await shortcuts.locator('[data-shortcut="tasks"]').focus();
+  await shortcuts.locator('[data-shortcut="library"]').focus();
   await page.keyboard.press("Alt+ArrowUp");
   await expect
     .poll(async () => (await homeTab(page)).shortcuts.map((row) => row.action ?? row.kind).slice(0, 4))
-    .toEqual(["tasks", "inbox", "library", "graph"]);
+    .toEqual(["library", "tasks", "graph", "page"]);
 
   // Dragging My tasks by its handle below Graph.
   await shortcuts.locator('[data-shortcut="tasks"]').hover();
@@ -106,7 +106,7 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   await page.mouse.up();
   await expect
     .poll(async () => (await homeTab(page)).shortcuts.map((row) => row.action ?? row.kind).slice(0, 4))
-    .toEqual(["inbox", "library", "graph", "tasks"]);
+    .toEqual(["library", "graph", "tasks", "page"]);
 
   await doneCustomizing(page);
   await page.reload();
@@ -115,7 +115,7 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   await expect(shortcuts.locator('[data-shortcut="newPage"]')).toHaveCount(0);
   const order = await shortcuts.locator("[data-shortcut]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-shortcut")));
   // (Library only where it is on.)
-  expect(order.filter((row) => row !== "library").slice(0, 4)).toEqual(["inbox", "graph", "tasks", "page"]);
+  expect(order.filter((row) => row !== "library").slice(0, 3)).toEqual(["graph", "tasks", "page"]);
 });
 
 test("sections: Show N, moved to the Meetings tab, added again; kept after a reload", async ({ page }, info) => {

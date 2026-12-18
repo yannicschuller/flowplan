@@ -7,7 +7,7 @@ import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { libraryHash } from "@/modules/document-model/library";
-import { CaretRight, ArrowUp, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey } from "@phosphor-icons/react";
+import { CaretRight, ArrowUp, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey, SlidersHorizontal } from "@phosphor-icons/react";
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { Collapse } from "@/modules/ui/ui/motion";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
@@ -17,6 +17,8 @@ import { takeDropped } from "@/modules/files/dropped-files";
 import { shownLimit } from "@/modules/shared/sidebar-layout";
 import { browseHash } from "@/modules/ui/browse-location";
 import { ViewAllRow } from "./section-parts";
+import { openSidebarCustomize } from "./sidebar-customize";
+import { closePagesFilter, openPagesFilter, useShowPagesFilter } from "./pages-filter";
 import { runWorkspaceAction } from "../background-tasks";
 import { PageSelectionBar } from "../page-selection/page-selection-bar";
 import type { ShellModel } from "../shell-model";
@@ -30,6 +32,10 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
   const { filterMatches } = spaceTree;
   const { branchPage } = treeBranchState;
   const { setTreeFilter, treeFilter } = treeUi;
+  const opened = useShowPagesFilter();
+  const phone = !!shell.sidebarModel.chipNav;
+  // Folded unless asked for (or holding text); the phone's drawer keeps it.
+  if (!phone && !opened && !treeFilter) return null;
   return (
     <>
       <div className="tree-filter position-sticky top-[0] z-4 flex items-center gap-fixed-7 p-[0_theme(--spacing-fixed-9)] text-muted-foreground [box-shadow:0_theme(--spacing-fixed-6)_theme(--spacing-fixed-8)_calc(-1*theme(--spacing-fixed-6))_var(--sidebar)]" id="sidebar-filter">
@@ -37,12 +43,18 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
         <input
           type="search"
           value={treeFilter}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- "Filter pages" opened the field to type in it
+          autoFocus={opened}
           onChange={(e) => setTreeFilter(e.target.value)}
+          onBlur={(e) => {
+            if (!e.currentTarget.value) closePagesFilter();
+          }}
           onKeyDown={(e) => {
             if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
             e.preventDefault();
             e.stopPropagation();
             setTreeFilter("");
+            closePagesFilter();
             // Done filtering: leave the field (phones close the keyboard).
             e.currentTarget.blur();
           }}
@@ -69,7 +81,7 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
 export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { shell: ShellModel; only?: string; among?: ReadonlySet<string>; exclude?: ReadonlySet<string>; limit?: number; branch?: boolean }) {
   "use no memo";
   const { addPageFlow, core, dialogs, docListPlace, env, frames, offlineSetup, pageSelection, places, selection, spaceOrder: spaceOrderState, spaceTree, treeBranchState, treeFolds, treeUi, view } = shell;
-  const { addPage, fileDrop, pickFilePages, setFileDrop, uploadFilePages } = addPageFlow;
+  const { addPage, createLibraryPage, fileDrop, pickFilePages, setFileDrop, subPageCreator, uploadFilePages } = addPageFlow;
   const { boot, screen } = core;
   const { setContentManager, setNewSpace, setSpaceExport, setSpaceKeys, setSpaceManager } = dialogs;
   const { docPlaceChosen, placeFromTree } = docListPlace;
@@ -225,21 +237,18 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
             ) : null}
             {canCreate && (
               <button
-                className={`icon-button ${selecting ? "active" : ""}`}
-                title={t("Seiten auswählen", "Select pages")}
-                aria-pressed={selecting}
-                onClick={() =>
-                  selecting ? clearSelection() : setSelecting(true)
-                }
-              >
-                <CheckSquare size={14} />
-              </button>
-            )}
-            {canCreate && (
-              <button
                 className="icon-button"
                 title={t(`Seite in ${space.name} hinzufügen`, `Add page in ${space.name}`)}
-                onClick={() => addPage("document", null, space.id)}
+                // An untitled page at once, opened with its title focused;
+                // Alt+click asks for the kind first.
+                onClick={(e) => {
+                  if (e.altKey) return addPage("document", null, space.id);
+                  runWorkspaceAction(
+                    createLibraryPage(space.id, null, t("Ohne Titel", "Untitled")).then((id) => {
+                      if (id) subPageCreator.open(id, null);
+                    }),
+                  );
+                }}
               >
                 <Plus size={14} />
               </button>
@@ -252,7 +261,20 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                   <DotsThree size={16} />
                 </Dropdown.Trigger>
                 <Dropdown.Portal>
-                  <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end">
+                  <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown sidebar-row-menu" align="end">
+                    {canCreate && (
+                      <>
+                        <Dropdown.Item className="dropdown-item" onSelect={() => (selecting ? clearSelection() : setSelecting(true))}>
+                          <CheckSquare />
+                          {selecting ? t("Auswahl beenden", "Stop selecting") : t("Seiten auswählen", "Select pages")}
+                        </Dropdown.Item>
+                        <Dropdown.Item className="dropdown-item" onSelect={openPagesFilter}>
+                          <FunnelSimple />
+                          {t("Seiten filtern", "Filter pages")}
+                        </Dropdown.Item>
+                        <Dropdown.Separator className="dropdown-separator" />
+                      </>
+                    )}
                     {(boot.workspace.role === "owner" || (canCreate && space.owner_id === boot.user.id)) && (
                       <>
                         <Dropdown.Item className="dropdown-item" onSelect={() => setSpaceManager({ space })}>
@@ -348,6 +370,11 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                         </Dropdown.Item>
                       </>
                     )}
+                    <Dropdown.Separator className="dropdown-separator" />
+                    <Dropdown.Item className="dropdown-item" onSelect={openSidebarCustomize}>
+                      <SlidersHorizontal />
+                      {t("Seitenleiste anpassen", "Customize sidebar")}
+                    </Dropdown.Item>
                   </Dropdown.Content>
                 </Dropdown.Portal>
               </Dropdown.Root>

@@ -2695,7 +2695,7 @@
     },
     "tests/browser/chrome-cursor.spec.ts": {
       "upstream": "b601cad7e77177e2480193a956400b5202f24d0f",
-      "fork": "881476df714832fbddc7b034bbe2cf7871090c8c"
+      "fork": "a8b6307f7a07e0d0f7db8072677daee48dba8864"
     },
     "tests/browser/chunked-upload.spec.ts": {
       "upstream": "23ed6c2a1e93fdd62b55c71a414a74c33ffb2cb8",
@@ -2979,7 +2979,7 @@
     },
     "tests/browser/e2ee.spec.ts": {
       "upstream": "5fd228ee9d6891295421b7aa3b8acdf0ca117f61",
-      "fork": "3b153d71aa330d9ab5d35b946a9fef12d6f72c9e"
+      "fork": "8a84f396b0a364139e9c8eedb3563e872634cc8a"
     },
     "tests/browser/edge-swipe-overlay.spec.ts": {
       "upstream": "cee1c18800f9561ace8b5a96a2a501b7edc320fd",
@@ -3831,7 +3831,7 @@
     },
     "tests/browser/offline-create-copy.spec.ts": {
       "upstream": "1d99b4254765357203661e2976929dd67ef9c254",
-      "fork": "72c3d7629b908dcefde889095b8dcf334af132f2"
+      "fork": "5606a3e2ce4e969450fe86a993d71bc1fcb8370a"
     },
     "tests/browser/offline-create-record.spec.ts": {
       "upstream": "46e98e67a2ac5fd810823786f1c78a03f9aa11a1",
@@ -3847,7 +3847,7 @@
     },
     "tests/browser/offline-journal.spec.ts": {
       "upstream": "f8bf0e6bfff0f842967cd0b3db7fd6257cea4a97",
-      "fork": "31ca99bff675658d2942687d075e9625a02938fa"
+      "fork": "9ab374444f0d4b019d277ceffd729c69c90d0c28"
     },
     "tests/browser/offline-keep.spec.ts": {
       "upstream": "c3cabdb63b401a56faa6f529dd21017d3b554c29",
@@ -4419,7 +4419,7 @@
     },
     "tests/browser/sidebar-and-records.spec.ts": {
       "upstream": "acb34be3b65a5f2f77c6fd30546212c711419b69",
-      "fork": "e38d0bc6f39128fd292457e0c29bf9cf2e5702de"
+      "fork": "2e943df22539985d15450fcc53553652482f970f"
     },
     "tests/browser/sidebar-branch-focus.spec.ts": {
       "upstream": "0cb4988ec753e754eee48e9e0e591726a2a1ccf2",
@@ -4439,7 +4439,7 @@
     },
     "tests/browser/sidebar-nav-fold.spec.ts": {
       "upstream": "2eaa83533a76937e153752a94b506de5b8276810",
-      "fork": "0f6b5f0b1eeb45e4a25fe05851de2cbdbe139212"
+      "fork": "750eb2dbbe867d04c9d5022878c3482614c92e28"
     },
     "tests/browser/sidebar-nav-toggle.spec.ts": {
       "upstream": "7c5d3a5e9ea4d0084d9c8f91e587d39ce48d922a",
@@ -4459,7 +4459,7 @@
     },
     "tests/browser/sidebar-tabs.spec.ts": {
       "upstream": "3ebe0a91abe511f8c2f0626d694b06f6750ec6bb",
-      "fork": "0ce50b49536d9916238cff83e9a87bc29da59323"
+      "fork": "5640a7f71254b0b12df420f21b53508a9e4c01b0"
     },
     "tests/browser/sidebar-tap-no-scroll.spec.ts": {
       "upstream": "32917115079d8fa4e72f3605b04e2e577b590c18",

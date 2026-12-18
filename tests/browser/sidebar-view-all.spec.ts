@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
+import { showPagesFilter } from "./sidebar-filter";
 
 // Show N of the favourites, Recents and a space (modules/app-shell/ui/sidebar/sidebar-section-preview.tsx):
 // the first N entries, the open page past them, and "View all", which opens the
@@ -162,10 +163,11 @@ test("a space: Show 3 of its top pages, the open page past them, every match whi
   }
 
   // While filtering every match shows, without View all.
-  await page.locator("#sidebar-filter input").fill(prefix);
+  const filter = await showPagesFilter(page);
+  await filter.fill(prefix);
   for (const id of ids) await expect(tree.locator(`[data-page-id="${id}"]`)).toBeVisible();
   await expect(viewAll).toHaveCount(0);
-  await page.locator("#sidebar-filter input").fill("");
+  await filter.fill("");
 
   await viewAll.click();
   await expect(page).toHaveURL(new RegExp(`#browse/all/${spaceId}$`));

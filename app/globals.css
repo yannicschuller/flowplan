@@ -634,7 +634,7 @@ a.icon-button {
 .sidebar-toolbar {
   padding: 4px 8px 2px;
 }
-.sidebar-toolbar > button {
+.sidebar-toolbar button {
   width: var(--sidebar-list-height);
   height: var(--sidebar-list-height);
   padding: 0;
@@ -670,7 +670,7 @@ a.icon-button {
   font-weight: 500;
 }
 .main-nav > button > svg,
-.sidebar-toolbar > button > svg,
+.sidebar-toolbar button > svg,
 .sidebar-account :is(.sidebar-tools, .sidebar-tools-toggle) svg {
   width: var(--sidebar-list-icon-size);
   height: var(--sidebar-list-icon-size);
@@ -685,6 +685,22 @@ a.icon-button {
   border: 1px solid color-mix(in srgb, var(--text) 13%, transparent);
   min-height: 32px;
   color: var(--muted);
+}
+/* The inbox in the top row: its unread count sits on the bell's corner. */
+.sidebar-inbox {
+  position: relative;
+}
+.sidebar-inbox .sidebar-inbox-count {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  min-width: 15px;
+  line-height: 15px;
+  padding-inline: 3px;
+  font-size: 10px;
+}
+.main-nav.sidebar-search-nav > button:first-child {
+  border-radius: 8px;
 }
 .main-nav .keycap {
   flex: none;
@@ -840,6 +856,34 @@ a.icon-button {
   justify-content: center;
   border-radius: var(--sidebar-action-radius);
 }
+/* "Customize sidebar": every row shows its grip all the time, the row under
+   the pointer a rounded fill with the settings and × over it (the count
+   badges step aside). */
+.sidebar[data-customizing] [data-row-list] > [data-row-id] {
+  position: relative;
+  border-radius: var(--sidebar-list-radius);
+}
+.sidebar[data-customizing] [data-row-list] > [data-row-id]::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 8px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: radial-gradient(circle, var(--muted) 1px, transparent 1.4px) 0 0 / 4px 4px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.sidebar[data-customizing] [data-row-list] > [data-row-active] {
+  background: var(--sidebar-list-hover);
+}
+.sidebar[data-customizing] [data-row-active] .notification-count {
+  visibility: hidden;
+}
+.sidebar[data-customizing] .sidebar-row-actions {
+  background: transparent;
+}
 .sidebar-section-row[data-row-active] .nav-section-title {
   padding-right: 60px;
 }
@@ -861,6 +905,12 @@ a.icon-button {
   /* The sidebar font's space is narrow: "1 more" read as "1more". */
   word-spacing: 0.2em;
 }
+.sidebar-row-menu {
+  min-width: 220px;
+}
+.sidebar-row-menu .dropdown-item {
+  min-height: 30px;
+}
 .sidebar-row-menu-value {
   margin-left: auto;
   padding-left: 12px;
@@ -870,12 +920,48 @@ a.icon-button {
   display: inline-block;
   width: 1em;
 }
-.sidebar-add-dialog .sidebar-add-search {
+/* "+ Add shortcut" / "+ Add section": a popover at the clicked row (a sheet
+   on the phone, where the same list sits in a dialog). */
+.sidebar-add-popover {
+  position: fixed;
+  z-index: 1000;
+  width: 260px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-add-popover .sidebar-add-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+.sidebar-add-popover .move-target-picker {
+  min-height: 0;
+  max-height: 300px;
+}
+.sidebar-add-search {
   width: 100%;
+  margin-bottom: 4px;
+}
+.sidebar-add-dialog .sidebar-add-search {
   margin-bottom: 8px;
 }
-.sidebar-add-dialog .sidebar-add-choice {
+.sidebar-add-choice {
   width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+.sidebar-add-group {
+  padding: 8px 8px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.sidebar-add-back {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  color: var(--muted);
 }
 .sidebar :is(.sidebar-toolbar, .main-nav, .sidebar-account, .sidebar-tools) button:focus-visible {
   outline-offset: -2px;
@@ -896,7 +982,7 @@ a.icon-button {
   font-weight: 600;
 }
 @media (hover: hover) {
-  .sidebar :is(.sidebar-toolbar > button, .main-nav > button, .workspace-switch, .sidebar-tools-toggle, .page-nav, .favorite-nav):hover {
+  .sidebar :is(.sidebar-toolbar button, .main-nav > button, .workspace-switch, .sidebar-tools-toggle, .page-nav, .favorite-nav):hover {
     background: var(--sidebar-list-hover);
     color: var(--text);
   }
@@ -1469,7 +1555,7 @@ a.icon-button {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin: 1px var(--sidebar-list-inset);
+  margin: 0 var(--sidebar-list-inset);
   border-radius: var(--sidebar-list-radius);
   height: var(--sidebar-list-height);
   color: var(--sidebar-list-text);
@@ -5430,6 +5516,15 @@ tr:hover .row-open,
   font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+/* A page row's menu (modules/app-shell/ui/page-context-menu.tsx): when the
+   page was last edited, as a read-only line at its foot. */
+.page-context-menu .page-menu-footer {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  cursor: default;
+  pointer-events: none;
 }
 .page-menu-sub-trigger[data-state="open"] {
   background: var(--hover);
@@ -25536,6 +25631,21 @@ td.ai-filled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+/* A section's heading is a small muted label; its tools ("+", "…") show only
+   while the pointer or the focus is on it (touch keeps them in view). */
+@media (hover: hover) and (pointer: fine) {
+  .sidebar .nav-section-title {
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .sidebar .nav-section-title > .nav-section-tools {
+    opacity: 0;
+  }
+  .sidebar .nav-section-title:is(:hover, :focus-within) > .nav-section-tools,
+  .sidebar .nav-section-title > .nav-section-tools:has([aria-expanded="true"]) {
+    opacity: 1;
+  }
 }
 /* The bottom tools never cover the last entry ("Add space"). */
 .sidebar-scroll {

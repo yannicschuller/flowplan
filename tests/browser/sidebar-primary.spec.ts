@@ -23,8 +23,10 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   const search = nav.getByRole("button", { name: /^Suchen/ });
   // No Startseite row: the Start tab names it.
   await expect(rows.getByRole("button", { name: "Startseite", exact: true })).toHaveCount(0);
-  const inbox = rows.locator('[data-shortcut="inbox"]');
+  // The inbox is a button of the top row, not a row below the tabs.
+  const inbox = toolbar.locator(".sidebar-inbox");
   const tasks = rows.locator('[data-shortcut="tasks"]');
+  await expect(rows.locator('[data-shortcut="inbox"]')).toHaveCount(0);
   await expect(inbox).toBeVisible();
   const frame = (await nav.boundingBox())!;
   const field = (await search.boundingBox())!;
@@ -33,7 +35,7 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   const bar = (await toolbar.boundingBox())!;
   expect(bar.y + bar.height).toBeLessThan(field.y);
   let end = bar.x;
-  for (const control of [toolbar.locator(".sidebar-new-page"), toolbar.locator(".sidebar-hide")]) {
+  for (const control of [toolbar.locator(".sidebar-hide"), toolbar.locator(".sidebar-inbox"), toolbar.locator(".sidebar-new-page")]) {
     await control.click({ trial: true });
     const box = (await control.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(end);
@@ -46,7 +48,7 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
     // Every row in its order (Library only where it is on).
     const all = await rows.locator("[data-shortcut]").all();
     expect(all.length).toBeGreaterThanOrEqual(3);
-    await expect(rows.locator("[data-shortcut]").first()).toHaveAttribute("data-shortcut", "inbox");
+    await expect(rows.locator("[data-shortcut]").first()).toHaveAttribute("data-shortcut", "tasks");
     for (const row of all) {
       await expect(row).toBeVisible();
       const box = (await row.boundingBox())!;
@@ -64,7 +66,7 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   const name = favorites.locator(".space-name");
   const caret = favorites.locator(".space-caret");
   const heading = (await name.boundingBox())!;
-  await expect(name).toHaveCSS("font-size", "14px");
+  await expect(name).toHaveCSS("font-size", "12px");
   await expect(caret).toHaveCSS("opacity", "0");
   await favorites.hover();
   await expect(caret).toHaveCSS("opacity", "0.7");

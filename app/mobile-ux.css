@@ -944,7 +944,7 @@ label.hit-check {
     padding: 0 8px;
     container-type: inline-size;
   }
-  .sidebar-toolbar > button {
+  .sidebar-toolbar button {
     width: 44px;
     height: 44px;
   }

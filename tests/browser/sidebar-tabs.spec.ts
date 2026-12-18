@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { switchOn } from "./workspace-modules";
+import { showPagesFilter } from "./sidebar-filter";
 
 // #1082 as the fork shows it: the person's sidebar layout, two tabs below
 // Search, Start (its shortcut rows, then favourites, collections, chat and
@@ -50,13 +51,14 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   const rows = pagesPanel.getByRole("navigation", { name: "Verknüpfungen" });
   // No Startseite row: the Start tab names it (chosen again, it opens it).
   await expect(rows.getByRole("button", { name: "Startseite" })).toHaveCount(0);
-  await expect(rows.getByRole("button", { name: /^Posteingang/ })).toBeVisible();
+  // The inbox is a button of the top row.
+  await expect(sidebar.locator(".sidebar-toolbar").getByRole("button", { name: /^Posteingang/ })).toBeVisible();
+  await expect(rows.getByRole("button", { name: /^Meine Aufgaben/ })).toBeVisible();
   await expect(pagesPanel.locator(".sidebar-divider")).toHaveCount(1);
   await expect(pagesPanel.locator("[data-chat-nav]")).toBeVisible({ timeout: 60_000 });
 
-  // The page filter is always shown and keeps its text while another tab shows.
-  const filter = pagesPanel.getByRole("searchbox", { name: "Seiten filtern" });
-  await expect(filter).toBeVisible();
+  // The page filter (opened from the space's menu) keeps its text while another tab shows.
+  const filter = await showPagesFilter(page);
   await filter.fill("zzz");
 
   // Arrow keys within the row (roving focus), Home and End.

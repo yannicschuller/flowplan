@@ -57,7 +57,7 @@ test("offline: a new document opens in the editor although the copy of the app's
   await context.route("**/*", (route) => route.abort("internetdisconnected"));
   await expect(page.locator(".topbar .offline-status-button")).toBeVisible({ timeout: 15_000 });
   const dialog = page.getByRole("dialog", { name: "Neue Seite" });
-  await page.getByTitle(`Seite in ${space.name} hinzufügen`).first().click();
+  await page.getByTitle(`Seite in ${space.name} hinzufügen`).first().click({ modifiers: ["Alt"] });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("textbox", { name: "Name" }).fill("Test offline");
   await dialog.getByRole("textbox", { name: "Name" }).press("Enter");

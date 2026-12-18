@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { newRecordButton } from "./database-controls";
 import { showSidebarTools } from "./sidebar-tools";
+import { showPagesFilter } from "./sidebar-filter";
 import { createdResult } from "../helpers/created-result";
 
 // A tap before the workspace has hydrated reaches no handler (as in
@@ -141,17 +142,21 @@ test("the page filter in the sidebar finds nested pages and keeps their parents"
   await hydrated(page);
   if (info.project.name === "mobile") await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
   const sidebar = page.locator(".sidebar");
-  await sidebar.getByRole("searchbox", { name: "Seiten filtern" }).fill(`kind ${stamp}`);
+  const filter = await showPagesFilter(page);
+  await filter.fill(`kind ${stamp}`);
   await expect(sidebar.locator(".page-nav")).toHaveCount(2);
   await expect(sidebar.locator(".page-nav", { hasText: `Elternseite ${stamp}` })).toBeVisible();
   await expect(sidebar.locator(".page-nav", { hasText: `Gesuchtes Kind ${stamp}` })).toBeVisible();
-  await sidebar.getByRole("searchbox", { name: "Seiten filtern" }).fill(`nichts ${stamp}`);
+  await filter.fill(`nichts ${stamp}`);
   await expect(sidebar.getByText("Keine Seite heißt so.")).toBeVisible();
-  await sidebar.getByRole("searchbox", { name: "Seiten filtern" }).press("Escape");
+  await filter.press("Escape");
   await expect(sidebar.locator(".page-nav").first()).toBeVisible();
-  await expect(sidebar.getByRole("searchbox", { name: "Seiten filtern" })).toHaveValue("");
-  await expect(sidebar.getByRole("searchbox", { name: "Seiten filtern" })).not.toBeFocused();
   const mobile = info.project.name === "mobile";
+  // Emptied and left; the wide sidebar folds the field again.
+  if (mobile) {
+    await expect(filter).toHaveValue("");
+    await expect(filter).not.toBeFocused();
+  } else await expect(filter).toHaveCount(0);
   if (mobile) await sidebar.getByRole("button", { name: "Mehr", exact: true }).click();
   const places = mobile ? page.getByRole("dialog", { name: "Mehr" }) : await showSidebarTools(page);
   for (const name of ["Vorlagen", "Medien", "Papierkorb"])
