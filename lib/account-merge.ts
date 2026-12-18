@@ -269,6 +269,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "search_visits.user_id": "move",
   "page_edits.user_id": "move",
   "page_view_prefs.user_id": "move",
+  // Personal filters on views (#1347): where both have them, the target's stay.
+  "view_personal_filters.user_id": "move",
   "page_ink.updated_by": "move",
   "page_ink_versions.created_by": "move",
   "notebook_recordings.created_by": "move",

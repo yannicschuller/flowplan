@@ -2494,6 +2494,58 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // Reading mode with a filter of one's own (#1347): filter, sort and search
+  // as plain icons beside the tabs, the filter icon highlighted, its badges
+  // ("Packed: not checked") below the tabs with "Add filter".
+  {
+    id: "linked-database-personal-filter",
+    group: "Databases",
+    title: "Linked database in reading mode with a personal filter",
+    covers: ["components/personal-filters.tsx", "components/linked-database.tsx"],
+    steps: async (page, ctx) => {
+      const { db, views } = await packingList(ctx);
+      const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+      const blockId = crypto.randomUUID();
+      const block = `<div data-linked-database="${blockId}" data-linked-source="${db}" data-linked-version="1" data-linked-views="${attr(JSON.stringify(views))}">Linked database</div>`;
+      const doc = await ctx.fixture({ title: "Weekend hike", html: `<p>Everything for Saturday, packed the evening before.</p>${block}<p>Leave at seven.</p>` });
+      await ctx.command({
+        action: "view.personalFilters",
+        pageId: doc,
+        blockId,
+        viewId: "packing",
+        filters: { kind: "group", join: "and", rules: [{ kind: "condition", field: "packed", op: "unchecked", value: "" }] },
+      });
+      await ctx.open(`#page=${doc}`);
+      await linkedReady(page);
+      if (ctx.phone) await pageAction(page, "Reading mode");
+      else {
+        await button(page, "Reading mode").click();
+        await button(page, "Edit").first().waitFor();
+      }
+      await page.locator(".linked-database[data-reading]").waitFor();
+      await page.locator(".linked-database .quiet-tool.active").click();
+      await page.locator(".linked-database .personal-filter-bar").waitFor();
+      await ctx.settle();
+    },
+  },
+  // Edit mode: Sort | Filters | Group, Properties and the view's settings,
+  // apart by thin lines; the search at the end of the tabs' row (#1347).
+  {
+    id: "database-toolbar-groups",
+    group: "Databases",
+    title: "Database toolbar in edit mode",
+    covers: ["components/database-toolbar.tsx"],
+    // Phones show the view's tools as a row of their own.
+    devices: ["desktop"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx);
+      await ctx.open(`#page=${db}`);
+      await page.locator(".data-table tbody tr[data-row-id]").first().waitFor({ timeout: 20_000 });
+      await page.locator(".database-toolbar .toolbar-divider").first().waitFor();
+      await loaded(page);
+      await ctx.settle();
+    },
+  },
   // "No border": the header, tabs and toolbar stay, only the frame goes.
   {
     id: "linked-database-borderless",

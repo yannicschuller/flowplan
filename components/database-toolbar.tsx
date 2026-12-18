@@ -47,9 +47,11 @@ import { hasSortByChoice, sortByOf, type SortBy } from "@/lib/sort-by";
 
 type GroupSettings = NonNullable<View["groupSettings"]>;
 
-// The chips of a database view: filter, sort, group, properties and search.
-// Each chip opens a small panel below it that applies changes at once; the
-// view settings dialog keeps what does not fit a chip (name, columns, …).
+// The chips of a database view: sort | filter | group, properties and the
+// view's settings, the groups apart by a thin line (#1347). Each chip opens
+// a small panel below it that applies changes at once; the view settings
+// dialog keeps what does not fit a chip (name, columns, …). The search sits
+// at the end of the row with the view tabs (SearchChip).
 export function DatabaseToolbarChips({
   view,
   fields,
@@ -63,11 +65,6 @@ export function DatabaseToolbarChips({
   saveFilters,
   onAdvancedFilters,
   onConfigure,
-  query,
-  onQuery,
-  searchIn = "",
-  onSearchIn,
-  searchFocus = 0,
   groupOpen,
   onGroupOpenChange,
   me,
@@ -84,13 +81,6 @@ export function DatabaseToolbarChips({
   saveFilters: (group: FilterGroup) => Promise<unknown>;
   onAdvancedFilters: () => void;
   onConfigure: () => void;
-  query: string;
-  onQuery: (query: string) => void;
-  // The one column searched (#1171, "" all of them) and its choice.
-  searchIn?: string;
-  onSearchIn?: (fieldId: string) => void;
-  // Raised to open and focus the search field (⌘F / Ctrl+F, #1171).
-  searchFocus?: number;
   // The Group chip opened from elsewhere (a board's hint, #933).
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
@@ -114,6 +104,18 @@ export function DatabaseToolbarChips({
     chip.active ? `${base} · ${chip.label}` : base;
   return (
     <>
+      {!study && (
+        <ChipPopover
+          icon={<SortAscending size={15} />}
+          label={sort.label}
+          name={name(t("Sortieren", "Sort"), sort)}
+          active={sort.active}
+          panelLabel={t("Sortierung", "Sorting")}
+        >
+          <SortChipBody view={view} fields={fields} editable={editable} updateView={updateView} />
+        </ChipPopover>
+      )}
+      {!study && <span className="toolbar-divider" aria-hidden="true" />}
       <ChipPopover
         icon={<Funnel size={15} />}
         label={filter.label}
@@ -140,17 +142,7 @@ export function DatabaseToolbarChips({
           />
         )}
       </ChipPopover>
-      {!study && (
-        <ChipPopover
-          icon={<SortAscending size={15} />}
-          label={sort.label}
-          name={name(t("Sortieren", "Sort"), sort)}
-          active={sort.active}
-          panelLabel={t("Sortierung", "Sorting")}
-        >
-          <SortChipBody view={view} fields={fields} editable={editable} updateView={updateView} />
-        </ChipPopover>
-      )}
+      {(groupable || propertiesShown || editable) && <span className="toolbar-divider" aria-hidden="true" />}
       {groupable && (
         <ChipPopover
           icon={<Rows size={15} />}
@@ -199,7 +191,6 @@ export function DatabaseToolbarChips({
           )}
         </ChipPopover>
       )}
-      {!study && <SearchChip query={query} onQuery={onQuery} fields={fields} searchIn={searchIn} onSearchIn={onSearchIn} focusRequest={searchFocus} />}
       {editable && (
         <button
           type="button"
@@ -843,9 +834,12 @@ export function SearchChip({
   searchIn = "",
   onSearchIn,
   focusRequest = 0,
+  plain = false,
 }: {
   query: string;
   onQuery: (query: string) => void;
+  // Folded to a plain icon, without the chip's outline (reading mode, #1347).
+  plain?: boolean;
   startOpen?: boolean;
   onFold?: () => void;
   fields?: Pick<Field, "id" | "name">[];
@@ -909,6 +903,18 @@ export function SearchChip({
     // `inside` and `fold` read refs and setters only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expanded]);
+  if (!expanded && plain)
+    return (
+      <button
+        type="button"
+        className="icon-button quiet-tool"
+        aria-label={t("Suchen", "Search")}
+        title={t("Suchen", "Search")}
+        onClick={() => setOpen(true)}
+      >
+        <MagnifyingGlass size={17} />
+      </button>
+    );
   if (!expanded)
     return (
       <button type="button" className="toolbar-chip" onClick={() => setOpen(true)}>
