@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { chooseNewPropertyType } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
 import type { JsonValue } from "../../modules/shared/json-value";
 
@@ -37,7 +38,7 @@ async function setup(page: Page, name: string) {
 }
 
 async function addProperty(page: Page, name: string, type: string, prefix?: string) {
-  await page.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).first().click();
+  await chooseNewPropertyType(page, type === "id" ? "ID (Ticketnummer)" : type);
   const dialog = page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true });
   await dialog.getByLabel("Eigenschaftsname").fill(name);
   await dialog.getByLabel("Eigenschaftstyp").selectOption(type);
@@ -60,6 +61,9 @@ for (const [label, title, withCheck] of [
     if (withCheck) await addProperty(page, "Erledigt", "checkbox");
 
     await page.getByRole("button", { name: "Neue Zeile" }).click();
+    // The row is typed in place; its title button opens the record dialog.
+    await page.keyboard.press("Enter");
+    await page.locator(".data-table tbody tr[data-row-id]").first().locator(".row-title-link").click();
     const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });
     const titleInput = record.getByLabel("Titel des Eintrags");
     await expect(titleInput).toHaveValue("Neuer Eintrag");
@@ -109,7 +113,7 @@ test("#463: the title property cannot become an ID", async ({ page }) => {
   // A new property may be an ID.
   await page.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).first().click();
   const add = page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true });
-  await expect(add.getByLabel("Eigenschaftstyp").locator('option[value="id"]')).toHaveJSProperty("disabled", false);
+  await expect(add.getByRole("button", { name: "ID (Ticketnummer)", exact: true })).toBeEnabled();
   expect((await read()).database.fields[0].type).toBe("text");
   expect(errors).toEqual([]);
 });

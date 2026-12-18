@@ -132,6 +132,8 @@ function CellInputBody({
   field: f,
   value,
   members,
+  me,
+  dateGrid,
   related,
   disabled,
   onChange,
@@ -176,7 +178,12 @@ function CellInputBody({
   commit?: "change" | "blur";
   field: Field;
   value: unknown;
-  members: Pick<MemberProfile, "id" | "name">[];
+  members: (Pick<MemberProfile, "id" | "name"> & Partial<Pick<MemberProfile, "email">>)[];
+  // The reader: "(You)" in the person list, and first.
+  me?: string;
+  // A date in a table cell's popover: the month grid shown at once, "Today" in
+  // its foot instead of "Now".
+  dateGrid?: boolean;
   related: Record<string, RelationRow[]>;
   disabled?: boolean;
   onChange: (v: Row["cells"][string]) => void | Promise<CommandAnswer>;
@@ -244,6 +251,8 @@ function CellInputBody({
         onChange={onChange}
         commit={commit}
         allowTime={!f.noTime}
+        calendar={dateGrid ? "open" : "closed"}
+        now={!dateGrid}
       />
     );
   if (f.type === "number" && f.rollupDisplay === "rating") {
@@ -318,8 +327,10 @@ function CellInputBody({
           ))}
       </Select>
     );
-  // "Mehrere Personen" (#535): the members as chips with ✕ and a search.
-  if (isMultiPerson(f))
+  // "Mehrere Personen" (#535): the members as chips with ✕ and a search; a
+  // person opened in a table cell takes the same list (avatars, search,
+  // "(You)") with one value.
+  if (isMultiPerson(f) || (f.type === "person" && editing))
     return (
       <OptionInput
         field={f}
@@ -327,7 +338,7 @@ function CellInputBody({
         disabled={disabled}
         editing={editing}
         keep={keep}
-        people={members.map((u) => ({ id: u.id, name: u.name }))}
+        people={members.map((u) => ({ id: u.id, name: u.name, email: u.email, you: !!me && u.id === me }))}
         onChange={onChange}
         onCancel={onCancel}
       />

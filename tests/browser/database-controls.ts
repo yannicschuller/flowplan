@@ -12,6 +12,14 @@ import { expect, type Page } from "@playwright/test";
 // in it by name, as before in `.database-tabs`.
 export const viewTabs = (page: Page) => page.locator(".database-tabs, .phone-view-chips");
 
+// The "+" at the end of a table's header opens the type popover; a type with
+// settings of its own (Relation, Rollup, Formel, ID) goes on in the property
+// dialog with that type chosen, any other type adds the property at once.
+export async function chooseNewPropertyType(page: Page, type: string) {
+  await page.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).first().click();
+  await page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true }).getByRole("button", { name: type, exact: true }).click();
+}
+
 // The phone tools' row (only on a table view on a phone).
 export const phoneToolRow = (page: Page) => page.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
 

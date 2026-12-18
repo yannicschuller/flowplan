@@ -1,28 +1,32 @@
 "use client";
 import { nodeOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "./effects";
-import { useEffectEvent, useRef, type ReactNode } from "react";
+import { CaretRight } from "@phosphor-icons/react";
+import { useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { safeInsets } from "./safe-area";
 
 // `checked`: one of a choice (a colour), as a radio item. `hint`: a quieter
 // text at the right (where a postpone option moves a task, #1031).
+// `submenu`: a list that opens to the right on pointing at the item, a click
+// or the right arrow key (`run` does nothing then).
 // `checkbox`: `checked` switches something on or off (a menuitemcheckbox);
 // `keepOpen`: choosing it leaves the menu open (several boxes in a row).
 export type ContextMenuItem =
-  | { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; checkbox?: boolean; keepOpen?: boolean; hint?: string }
+  | { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; checkbox?: boolean; keepOpen?: boolean; hint?: string; submenu?: ContextMenuItem[] }
   | "separator";
 
 // A small menu at the pointer (right-click): arrow keys move, Escape,
 // scrolling or a click elsewhere close it.
 export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void }) {
-  const menu = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null),
+    submenuBox = useRef<HTMLDivElement>(null);
   const closeFromListener = useEffectEvent(onClose);
   useSubscription(() => {
     const shut = () => closeFromListener();
     // Scrolling closes the menu – not the layout settling right after opening.
     const opened = Date.now();
     const scrolled = () => Date.now() - opened > 300 && shut();
-    const away = (e: Event) => !menu.current?.contains(nodeOf(e.target)) && shut();
+    const away = (e: Event) => !menu.current?.contains(nodeOf(e.target)) && !submenuBox.current?.contains(nodeOf(e.target)) && shut();
     const key = (e: KeyboardEvent) => e.key === "Escape" && shut();
     document.addEventListener("mousedown", away, true);
     document.addEventListener("keydown", key);
@@ -36,47 +40,93 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
       window.removeEventListener("resize", shut);
     };
   }, []);
+  // The submenu open at the moment: the item's index and the box it opens beside.
+  const [sub, setSub] = useState<{ index: number; box: DOMRect } | null>(null);
   // Stays inside the window and out of its safe areas (notch, home indicator).
   const height = items.length * 36;
   const safe = safeInsets();
   const left = Math.max(8 + safe.left, Math.min(x, (typeof window === "undefined" ? 1200 : window.innerWidth) - 240 - safe.right));
   const top = Math.max(8 + safe.top, Math.min(y, (typeof window === "undefined" ? 800 : window.innerHeight) - height - 16 - safe.bottom));
+  const openItem = sub ? items[sub.index] : undefined;
+  const subItems = openItem && openItem !== "separator" ? openItem.submenu : undefined;
+  const subHeight = (subItems?.length || 0) * 34 + 12;
+  const wide = typeof window === "undefined" ? 1200 : window.innerWidth;
+  const high = typeof window === "undefined" ? 800 : window.innerHeight;
+  const subLeft = sub ? (sub.box.right + 200 > wide - 8 ? Math.max(8, sub.box.left - 204) : sub.box.right - 2) : 0;
+  const subTop = sub ? Math.max(8 + safe.top, Math.min(sub.box.top - 5, high - subHeight - 16 - safe.bottom)) : 0;
+  const itemList = (list: ContextMenuItem[], nested: boolean) =>
+    list.map((item, index) =>
+      item === "separator" ? (
+        <div key={index} className="dropdown-separator" />
+      ) : (
+        <button
+          key={index}
+          type="button"
+          role={item.checked === undefined ? "menuitem" : item.checkbox ? "menuitemcheckbox" : "menuitemradio"}
+          aria-checked={item.checked}
+          aria-haspopup={item.submenu ? "menu" : undefined}
+          aria-expanded={item.submenu ? !nested && sub?.index === index : undefined}
+          disabled={item.disabled}
+          className={`dropdown-item${item.danger ? " danger" : ""}${item.submenu && !nested && sub?.index === index ? " open" : ""}`}
+          onMouseEnter={(e) => {
+            if (nested) return;
+            if (item.submenu && !item.disabled) setSub({ index, box: e.currentTarget.getBoundingClientRect() });
+            else setSub(null);
+          }}
+          onClick={(e) => {
+            if (item.submenu) {
+              if (!nested) setSub({ index, box: e.currentTarget.getBoundingClientRect() });
+              return;
+            }
+            if (!item.keepOpen) onClose();
+            item.run();
+          }}
+          onKeyDown={(e) => {
+            const all = [...(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>(":scope > [role^=menuitem]:not(:disabled)") || [])];
+            const i = all.indexOf(e.currentTarget);
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              all[(i + 1) % all.length]?.focus();
+            }
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              all[(i - 1 + all.length) % all.length]?.focus();
+            }
+            if (e.key === "ArrowRight" && item.submenu && !nested) {
+              e.preventDefault();
+              e.stopPropagation();
+              setSub({ index, box: e.currentTarget.getBoundingClientRect() });
+              const opener = e.currentTarget;
+              requestAnimationFrame(() => submenuBox.current?.querySelector<HTMLElement>("[role^=menuitem]:not(:disabled)")?.focus() ?? opener.focus());
+            }
+            if ((e.key === "ArrowLeft" || e.key === "Escape") && nested) {
+              e.preventDefault();
+              e.stopPropagation();
+              const at = sub?.index;
+              setSub(null);
+              if (at !== undefined) requestAnimationFrame(() => menu.current?.querySelectorAll<HTMLElement>(":scope > *")[at]?.focus());
+            }
+          }}
+        >
+          {item.icon}
+          <span>{item.label}</span>
+          {item.hint && <span className="dropdown-item-hint ml-auto pl-fixed-16 text-muted-foreground [font-size:var(--text-xs)] [font-variant-numeric:tabular-nums] whitespace-nowrap">{item.hint}</span>}
+          {item.submenu && <CaretRight size={12} className="ml-auto text-muted-foreground" aria-hidden />}
+        </button>
+      ),
+    );
   return (
-    <div ref={menu} className="dropdown record-menu" role="menu" aria-label={label} style={{ position: "fixed", left, top }}>
-      {items.map((item, index) =>
-        item === "separator" ? (
-          <div key={index} className="dropdown-separator" />
-        ) : (
-          <button
-            key={index}
-            type="button"
-            role={item.checked === undefined ? "menuitem" : item.checkbox ? "menuitemcheckbox" : "menuitemradio"}
-            aria-checked={item.checked}
-            disabled={item.disabled}
-            className={`dropdown-item${item.danger ? " danger" : ""}`}
-            onClick={() => {
-              if (!item.keepOpen) onClose();
-              item.run();
-            }}
-            onKeyDown={(e) => {
-              const all = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)") || [])];
-              const i = all.indexOf(e.currentTarget);
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                all[(i + 1) % all.length]?.focus();
-              }
-              if (e.key === "ArrowUp") {
-                e.preventDefault();
-                all[(i - 1 + all.length) % all.length]?.focus();
-              }
-            }}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-            {item.hint && <span className="dropdown-item-hint ml-auto pl-fixed-16 text-muted-foreground [font-size:var(--text-xs)] [font-variant-numeric:tabular-nums] whitespace-nowrap">{item.hint}</span>}
-          </button>
-        ),
+    <>
+      <div ref={menu} className="dropdown record-menu" role="menu" aria-label={label} style={{ position: "fixed", left, top }}>
+        {itemList(items, false)}
+      </div>
+      {/* Beside the menu, not inside it: its opening animation would make it
+          the box a fixed position is measured from. */}
+      {subItems && sub && (
+        <div ref={submenuBox} className="dropdown record-menu context-submenu" role="menu" aria-label={openItem && openItem !== "separator" ? openItem.label : label} style={{ position: "fixed", left: subLeft, top: subTop, maxHeight: high - 16, overflowY: "auto" }}>
+          {itemList(subItems, true)}
+        </div>
       )}
-    </div>
+    </>
   );
 }

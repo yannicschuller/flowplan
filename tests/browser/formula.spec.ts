@@ -4,6 +4,7 @@ import {
   type Page,
   type APIRequestContext,
 } from "@playwright/test";
+import { chooseNewPropertyType } from "./database-controls";
 
 const pendingAreas = new Map<string, { id: string; name: string }>();
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -127,9 +128,7 @@ test("formula suggestions, preview, stable property names and filtered summaries
   page,
 }, info) => {
   const f = await fixture(page, "editor");
-  await page
-    .getByRole("button", { name: "Eigenschaft hinzufügen", exact: true })
-    .click();
+  await chooseNewPropertyType(page, "Formel");
   const dialog = page.getByRole("dialog", {
     name: "Eigenschaft hinzufügen",
     exact: true,

@@ -3,10 +3,11 @@ import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import type { JsonValue } from "../../modules/shared/json-value";
 
-// #608: "Neue Zeile" opens the new record at once – with the id the browser
-// chose – instead of after the server's answer (1–2 s on a slow line).
-// What is typed meanwhile waits behind the creation and is saved; a refused
-// creation closes the record again with the server's message.
+// #608: "Neue Zeile" adds the row at once – with the id the browser chose –
+// instead of after the server's answer (1–2 s on a slow line), its title
+// ready for typing in the table. What is typed meanwhile waits behind the
+// creation and is saved; a refused creation removes the row with the
+// server's message.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function setup(page: Page, name: string) {
@@ -51,47 +52,40 @@ async function holdCreate(page: Page, refuse = false) {
   return { release, sent: () => seen };
 }
 
-test("#608: the new record opens before the server answered, typing is kept", async ({ page }) => {
+test("#608: the new row shows before the server answered, typing is kept", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { titles } = await setup(page, "Sofort 608");
   const create = await holdCreate(page);
   await page.getByRole("button", { name: "Neue Zeile" }).click();
-  const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });
-  const title = record.getByLabel("Titel des Eintrags");
-  // Open and ready for typing while the creation still waits.
+  // The row stands in the table with its title typed at once, no dialog.
+  const row = page.locator(".data-table tbody tr[data-row-id]");
+  await expect(row).toHaveCount(1, { timeout: 2000 });
+  const title = row.locator("input").first();
   await expect(title).toBeFocused({ timeout: 2000 });
   expect(create.sent()).toBe(1);
   expect(await titles()).toEqual([]);
-  // The document waits for the record; the rest of it is there.
-  await expect(record.getByRole("heading", { name: "Inhalt" })).toBeVisible();
   await title.fill("Angebot schreiben");
   await title.press("Enter");
-  // The row shows in the table behind the dialog as well.
-  await expect(page.locator(".data-table tbody tr[data-row-id]")).toHaveCount(1);
+  await expect(row).toHaveCount(1);
   expect(await titles()).toEqual([]);
   create.release();
   // The title waited behind the creation and is saved.
   await expect.poll(titles, { timeout: 15_000 }).toEqual(["Angebot schreiben"]);
-  await expect(title).toHaveValue("Angebot schreiben");
-  // The document is there once the record is.
-  await expect(record.getByLabel("Dokumentinhalt").or(record.locator(".ProseMirror")).first()).toBeVisible({ timeout: 15_000 });
+  await expect(row.first()).toContainText("Angebot schreiben");
+  await expect(page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") })).toHaveCount(0);
   await page.unroute("**/api/command");
   expect(errors).toEqual([]);
 });
 
-test("#608: a refused creation closes the record with the server's message", async ({ page }) => {
+test("#608: a refused creation removes the row with the server's message", async ({ page }) => {
   const { titles } = await setup(page, "Abgelehnt 608");
   const create = await holdCreate(page, true);
   await page.getByRole("button", { name: "Neue Zeile" }).click();
-  const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });
-  await expect(record).toBeVisible({ timeout: 2000 });
-  await record.getByLabel("Titel des Eintrags").fill("Geht nicht");
+  await expect(page.locator(".data-table tbody tr[data-row-id]")).toHaveCount(1, { timeout: 2000 });
   create.release();
-  // The message stays after the dialog closed: a toast, not in the dialog.
+  // The message stays after the row went: a toast.
   await expect(page.getByText(/Berechtigung/).first()).toBeVisible({ timeout: 15_000 });
-  await expect(record).toHaveCount(0);
-  await expect(page.getByText(/Berechtigung/).first()).toBeVisible();
   await expect(page.locator(".data-table tbody tr[data-row-id]")).toHaveCount(0);
   await page.unroute("**/api/command");
   await page.waitForTimeout(500);

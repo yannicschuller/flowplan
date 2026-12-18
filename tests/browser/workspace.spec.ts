@@ -5,7 +5,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 import { openShare } from "./page-top-bar";
 import { formProof } from "./form-proof";
-import { addViewButton, openAdvancedFilter, openView } from "./database-controls";
+import { addViewButton, chooseNewPropertyType, openAdvancedFilter, openView } from "./database-controls";
 import { ensureAccount } from "./sign-in-form";
 
 // The view's search: the "Suchen" chip turns into the field (and folds back
@@ -1391,9 +1391,7 @@ test("rollup property picker, progress display and relation board groups work on
     cells: { title: "Website", tasks: [first.id, second.id] },
   });
   await page.goto(`/#page=${source.id}`);
-  await page
-    .getByRole("button", { name: "Eigenschaft hinzufügen", exact: true })
-    .click();
+  await chooseNewPropertyType(page, "Rollup");
   const property = page.getByRole("dialog", {
     name: "Eigenschaft hinzufügen",
     exact: true,
@@ -1531,9 +1529,7 @@ test("bidirectional relations create an inverse property and synchronize both ed
       cells: { title: "Analyse" },
     });
   await page.goto(`/#page=${source.id}`);
-  await page
-    .getByRole("button", { name: "Eigenschaft hinzufügen", exact: true })
-    .click();
+  await chooseNewPropertyType(page, "Relation");
   const property = page.getByRole("dialog", {
     name: "Eigenschaft hinzufügen",
     exact: true,
