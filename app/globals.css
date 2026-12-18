@@ -1623,11 +1623,10 @@ a.icon-button {
   display: flex;
   flex-direction: column;
   width: min(414px, calc(100vw - 16px));
-  height: min(450px, var(--available-height, 450px));
+  height: min(450px, calc(100vh - 96px));
   min-width: 0;
   padding: 0;
   overflow: hidden;
-  transform-origin: var(--transform-origin);
 }
 .trash-pop-search {
   display: flex;
@@ -34770,7 +34769,7 @@ td > span > .required-missing:only-child {
 }
 .empty-start-chip:hover:not(:disabled),
 .empty-start-chip[aria-expanded="true"] {
-  background: var(--active, var(--border));
+  background: var(--sidebar-list-active);
 }
 .empty-start-chip:disabled {
   opacity: 0.6;

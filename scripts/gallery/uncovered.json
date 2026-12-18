@@ -36,6 +36,7 @@
     "modules/documents/ui/page-activity.tsx",
     "modules/documents/ui/presentation.tsx",
     "modules/documents/ui/status-badge-popover.tsx",
+    "modules/documents/ui/trash-popover.tsx",
     "modules/editor-kit/ui/expand-viewer.tsx",
     "modules/editor-kit/ui/marketplace.tsx",
     "modules/files/ui/file-page-uploads.tsx",
