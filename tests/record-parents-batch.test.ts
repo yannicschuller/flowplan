@@ -188,3 +188,37 @@ test("a grant revoked between two chunks is not answered or remembered", async (
     restore();
   }
 });
+
+// Writes between the chunks of every attempt: the third attempt read its
+// chunks with a write in between as well (here the revocation itself), so
+// no grant it read is answered – the lookup fails with an error the caller
+// retries (HTTP 503), and nothing is remembered.
+test("a lookup that never reads its chunks without a write in between answers no grant", async () => {
+  const { beforeStatements } = await import("./helpers/statement-hook");
+  const { restrictedGrants, restrictedGrantsOf, RightsChangedError } = await import("../modules/workspaces/permissions");
+  const revoked = await record(tasks, "Revoked again", "private");
+  await run("INSERT INTO row_grants(row_id,user_id,group_id,role) VALUES(?,?,?,?)", revoked, viewer.id, "", "viewer");
+  let chunk = 0;
+  const restore = beforeStatements(async (sql) => {
+    if (!/row_grants/.test(sql) || !/\binner join\b/i.test(sql) || ++chunk % 2) return;
+    // Unrelated writes in attempts 1 and 2, the revocation in attempt 3.
+    if (chunk === 6) await run("DELETE FROM row_grants WHERE row_id=?", revoked);
+    else await run("UPDATE pages SET title=title WHERE id=?", tasks);
+  });
+  try {
+    const ids = [tasks, ...Array.from({ length: 500 }, () => id())];
+    await withReadMemo(async () => {
+      let answered: Awaited<ReturnType<typeof restrictedGrantsOf>> | undefined;
+      await assert.rejects(async () => {
+        answered = await restrictedGrantsOf(viewer, ids);
+      }, RightsChangedError);
+      assert.equal(new RightsChangedError().status, 503);
+      assert.equal(answered, undefined, "no grant answered");
+      assert.equal(chunk, 6, "three attempts of two chunks");
+      restore();
+      assert.equal((await restrictedGrants(viewer, tasks)).get(revoked), undefined, "remembered");
+    });
+  } finally {
+    restore();
+  }
+});

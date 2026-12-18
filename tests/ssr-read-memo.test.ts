@@ -154,3 +154,64 @@ test("API: rights that end while the bootstrap runs never show what was written 
   assert.equal(beforeStatement, null, "the change was made during the bootstrap");
   assert.ok(!titles(value).includes("Geheim"), `shown: ${titles(value).join(", ")}`);
 });
+
+// Rights that change again while the bootstrap runs once more: each change
+// late in a pass (the statement that asks whether the person saw the
+// introduction, once per pass), written as by another process.
+function duringPasses(changes: (() => Promise<void>)[]) {
+  let pass = 0;
+  beforeStatement = async (sql) => {
+    if (!sql.includes("onboarded_at") || sql.includes("seen_version")) return;
+    const change = changes[pass++];
+    if (pass >= changes.length) beforeStatement = null;
+    const generation = writes.flowplanWrites;
+    await change();
+    writes.flowplanWrites = generation;
+  };
+}
+const elsewhere = async () => {
+  const other = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", other, other, "Elsewhere", `${other}@example.test`);
+  await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, other, "viewer");
+};
+
+// The reader becomes a guest after the second pass read its membership:
+// that pass already took the full member list (with addresses), which only
+// members may see. No pass with a change of rights in it is answered.
+test("SSR: a reader who becomes a guest during the second pass never gets the members' list", async () => {
+  const rid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", rid, rid, "Later guest", `${rid}@example.test`);
+  await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, rid, "viewer");
+  const later: Identity = { id: rid, name: "Later guest", email: `${rid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  assert.ok((await bootstrap(later, wid)).members.length > 1);
+  const becomeGuest = async () => {
+    await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, rid);
+  };
+  duringPasses([elsewhere, becomeGuest]);
+  let members: string[] = [];
+  await ssr(async () => {
+    members = (await bootstrap(later, wid)).members.map((m) => m.id);
+    return new Response("ok", { headers: { "content-type": "text/html" } });
+  });
+  assert.equal(beforeStatement, null, "both changes were made during the bootstrap");
+  assert.deepEqual(members, [rid]);
+});
+
+// Rights that change in every pass: no answer at all, but an error the app
+// retries (HTTP 503; modules/ui/ui/ui.tsx counts it as a failure of the moment).
+test("API: rights that change in every pass answer a retryable error, never a stale answer", async () => {
+  const { RightsChangedError } = await import("../modules/workspaces/permissions");
+  duringPasses([elsewhere, elsewhere, elsewhere]);
+  let answered = false;
+  await assert.rejects(
+    withReadMemo(() => trackedAnswer(async () => {
+      const value = await bootstrap(reader, wid);
+      answered = true;
+      return value;
+    })),
+    RightsChangedError,
+  );
+  assert.equal(new RightsChangedError().status, 503);
+  assert.equal(beforeStatement, null, "three changes were made");
+  assert.equal(answered, false);
+});

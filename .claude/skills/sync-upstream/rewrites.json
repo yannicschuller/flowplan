@@ -48291,7 +48291,7 @@
       "to": [
         "modules/files/file-text.ts"
       ],
-      "note": "Log the string message returned by errorMessage or a nonempty fallback while keeping the existing recovery path. Store the text without NUL characters (PostgreSQL text rejects them). A failure of the moment while storing (transientFailure: lock or busy timeout, lost connection, serialization failure) is rethrown and nothing is stored, so the next round retries the file; any other refusal marks the file failed, so one file never blocks the queue."
+      "note": "Log the string message returned by errorMessage or a nonempty fallback while keeping the existing recovery path. Store the text without NUL characters (PostgreSQL text rejects them). A failure of the moment while storing (transientFailure: lock or busy timeout, full disk, out of memory, too many connections, lost connection, serialization failure) is rethrown and nothing is stored, so the next round retries the file; any other refusal marks the file failed, so one file never blocks the queue."
     },
     {
       "from": "modules/files/image-placeholders.ts",
@@ -88552,7 +88552,7 @@
       "to": [
         "modules/api/api.ts"
       ],
-      "note": "bootstrap runs its former body (bootstrapOnce) through withSteadyRights (modules/workspaces/permissions.ts): when the version \"roles\" moved while it ran (a change of rights by another process, which the read memo does not see), it runs once more with nothing remembered, so no title written after access ended is shown under remembered rights."
+      "note": "bootstrap runs its former body (bootstrapOnce) through withSteadyRights (modules/workspaces/permissions.ts): only a pass in which the version \"roles\" did not move is answered (a change of rights by another process, which the read memo does not see, or a guest flag read before it changed); otherwise it runs again with nothing remembered, up to three passes, then fails with RightsChangedError (HTTP 503, retried by the app)."
     },
     {
       "from": "modules/import-export/pdf-templates.ts",

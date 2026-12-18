@@ -1940,6 +1940,7 @@
   "Access request": "アクセスリクエスト",
   "Access requests": "アクセスリクエスト",
   "Access requests for others": "他の人のアクセスリクエスト",
+  "Access rights changed just now. Please try again.": "アクセス権がちょうど変更されました。もう一度お試しください。",
   "Access switch": "アクセススイッチ",
   "Access to “{0}” for {1} approved": "{1}の「{0}」へのアクセスを承認しました",
   "Access to “{0}” for {1} declined": "{1}の「{0}」へのアクセスを拒否しました",

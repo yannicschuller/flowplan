@@ -322,20 +322,22 @@ export async function restrictedGrants(user: Identity, pageId: string) {
 // (the sidebar's records, modules/databases/record-pages.ts recordParents).
 // A write while the chunks are read (another request revoking a grant) may
 // have changed what an earlier chunk read: then everything is read again,
-// and only a lookup with no write in between is remembered.
+// and only a lookup with no write in between is answered and remembered.
+// After three attempts with writes in between nothing is answered: the
+// lookup fails with RightsChangedError (HTTP 503, retried by the caller).
 const GRANTS_CHUNK = 500;
+const GRANTS_ATTEMPTS = 3;
 export async function restrictedGrantsOf(user: Identity, pageIds: Iterable<string>): Promise<Map<string, Map<string, RowGrant[]>>> {
   const ids = new Set(pageIds);
-  for (let attempt = 1; ; attempt++) {
+  for (let attempt = 1; attempt <= GRANTS_ATTEMPTS; attempt++) {
     const since = writeGeneration();
     const { out, missing } = await grantsOfOnce(user, ids);
-    if (since === writeGeneration() || attempt === 3) {
+    if (since === writeGeneration()) {
       primeMemo(missing.map((pageId) => [`row-grants:${pageId}:${user.id}`, out.get(pageId)!]), since);
-      // After three attempts with writes in between: as restrictedGrants()
-      // answers then, what was read last, not remembered.
       return out;
     }
   }
+  throw new RightsChangedError();
 }
 async function grantsOfOnce(user: Identity, pageIds: ReadonlySet<string>) {
   const out = new Map<string, Map<string, RowGrant[]>>();
@@ -515,14 +517,33 @@ export async function workspaceRoles(user: Identity, workspace: string): Promise
 // cluster, a script) does not empty that memo: a check could answer from
 // rights read before a title written after they ended. The version "roles"
 // (modules/platform/cache-versions.ts) moves with every change of rights,
-// by any process: when it moved while fn ran, fn runs once more remembering
-// nothing, each check reading the rights of its moment.
+// by any process: when it moved while fn ran, fn runs again remembering
+// nothing, each check reading the rights of its moment. A value fn kept
+// itself (the bootstrap's guest flag) may be outdated as well, so only a
+// pass with no change of rights from start to end is answered – up to
+// three passes, then RightsChangedError (HTTP 503: the app retries it, the
+// SSR start page offers to load again). A RightsChangedError from inside fn
+// (restrictedGrantsOf) counts as such a pass.
+const STEADY_PASSES = 3;
+export class RightsChangedError extends HttpError {
+  constructor() {
+    super(503, "Die Rechte haben sich gerade geändert. Bitte erneut versuchen.");
+  }
+}
 export async function withSteadyRights<T>(fn: () => Promise<T>): Promise<T> {
-  if (!inReadMemo()) return await fn();
-  const before = await readCacheVersion("roles");
-  const value = await withOwnReadMemo(fn);
-  if ((await readCacheVersion("roles")) === before) return value;
-  return await withOwnReadMemo(fn, false);
+  for (let pass = 1; pass <= STEADY_PASSES; pass++) {
+    const before = await readCacheVersion("roles");
+    let value: T;
+    try {
+      // The first pass with the memo of the request (when there is one).
+      value = pass === 1 ? (inReadMemo() ? await withOwnReadMemo(fn) : await fn()) : await withOwnReadMemo(fn, false);
+    } catch (error) {
+      if (error instanceof RightsChangedError) continue;
+      throw error;
+    }
+    if ((await readCacheVersion("roles")) === before) return value;
+  }
+  throw new RightsChangedError();
 }
 // The roles kept from an earlier request, when still current; never
 // computed here (one page is cheaper to check on its own).

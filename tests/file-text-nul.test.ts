@@ -109,10 +109,13 @@ test("failures of the moment, told from failures of what is written", async () =
     { errcode: 5 }, // SQLITE_BUSY
     { errcode: 6 }, // SQLITE_LOCKED
     { errcode: 517 }, // SQLITE_BUSY_SNAPSHOT
+    { errcode: 13 }, // SQLITE_FULL (disk full for the moment)
     { code: "55P03" }, // lock_not_available (lock_timeout)
     { code: "57014" }, // query_canceled (statement_timeout)
     { code: "40001" }, // serialization_failure
     { code: "40P01" }, // deadlock_detected
+    { code: "53100" }, // disk_full
+    { code: "53200" }, // out_of_memory
     { code: "53300" }, // too_many_connections
     { code: "08006" }, // connection_failure
     { code: "57P01" }, // admin_shutdown
