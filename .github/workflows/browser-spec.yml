@@ -4,7 +4,7 @@
 # agent's container has):
 #
 #   gh api -X POST repos/yannicschuller/flowplan/actions/workflows/browser-spec.yml/dispatches \
-#     -f ref=main -f 'inputs[ref]=my-branch' -f 'inputs[specs]=tests/browser/chat*.spec.ts' -f 'inputs[project]=mobile'
+#     -f ref=my-branch -f 'inputs[specs]=tests/browser/chat*.spec.ts' -f 'inputs[project]=mobile'
 #
 # The same production build as browser.yml (job "build": `npm run
 # build:e2e` with draw.io), then only the given specs, desktop, phone or
@@ -12,19 +12,15 @@
 # summary; the Playwright report (HTML, JSON) and the traces of failed tests
 # come as the artifact "browser-spec-report".
 #
-# It runs the code of `ref` with a read-only token and no secret, like a
-# pull request's run; `specs` is checked against tests/browser before it
-# reaches the shell.
+# It runs on the branch it is started on (the dispatch's `ref`, which needs
+# this file, i.e. main merged in), with a read-only token and no secret, so
+# its caches stay that branch's and never reach main; `specs` is checked
+# against tests/browser before it reaches the shell.
 name: Browser spec
 
 on:
   workflow_dispatch:
     inputs:
-      ref:
-        description: Branch, tag or commit to test
-        type: string
-        required: true
-        default: main
       specs:
         description: Spec files or globs below tests/browser, separated by spaces or commas (e.g. "tests/browser/chat*.spec.ts, tests/browser/journal.spec.ts")
         type: string
@@ -39,7 +35,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: browser-spec-${{ github.actor }}-${{ inputs.ref }}
+  group: browser-spec-${{ github.actor }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -47,7 +43,7 @@ env:
 
 jobs:
   specs:
-    # Only the owner may run code from an arbitrary ref here.
+    # Only the owner starts it.
     if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -57,18 +53,13 @@ jobs:
       TEST_EXPECT_TIMEOUT_MS: "10000"
       FLOWPLAN_DATA_DIR: /tmp/flowplan-inline-e2e.ci
     steps:
-      # The inputs, checked before anything uses them: a ref git accepts,
-      # spec paths below tests/browser.
+      # The input, checked before anything uses it: spec paths below
+      # tests/browser.
       - name: Inputs
         env:
-          REF: ${{ inputs.ref }}
           SPECS: ${{ inputs.specs }}
         run: |
           # [[ =~ ]] matches the whole value (a newline can't slip through).
-          if ! [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ ]] || [[ "$REF" == *..* ]]; then
-            echo "::error::ref: a branch, tag or commit (letters, digits, . _ / -)."
-            exit 1
-          fi
           # read -a splits without expanding globs.
           IFS=$', \t' read -r -a list <<< "$SPECS"
           [ "${#list[@]}" -gt 0 ] || { echo "::error::specs: none given."; exit 1; }
@@ -80,7 +71,6 @@ jobs:
           done
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       # The globs against the checked-out tree: only existing *.spec.ts files.
       - name: Spec files
@@ -106,8 +96,8 @@ jobs:
           echo "main=$(wc -l < "$RUNNER_TEMP/main.txt")" >> "$GITHUB_OUTPUT"
           echo "e2ee=$(grep -cx 'tests/browser/e2ee.spec.ts' "$RUNNER_TEMP/specs.txt" || true)" >> "$GITHUB_OUTPUT"
       # The build as in browser.yml's job "build".
-      # Read-only caches: this run builds any ref from the default branch's
-      # context, so it must never write a cache main would restore.
+      # Read-only caches all the same: a hand-started run writes nothing
+      # another run restores.
       - uses: ./.github/actions/chromium
         with:
           save-cache: "false"
@@ -150,7 +140,7 @@ jobs:
       - name: Summary
         if: ${{ !cancelled() }}
         env:
-          REF: ${{ inputs.ref }}
+          REF: ${{ github.ref_name }}
           PROJECT: ${{ inputs.project }}
         run: |
           {
