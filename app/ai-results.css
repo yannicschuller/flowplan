@@ -329,13 +329,14 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "check text discard"
-      ". meta meta";
-    row-gap: 6px;
+      "meta meta meta"
+      ". note note";
+    row-gap: 0;
   }
   .ai-results-row > input[type="checkbox"] {
     grid-area: check;
   }
-  .ai-results-row > .ai-results-textbox {
+  .ai-results-row .ai-results-text {
     grid-area: text;
   }
   .ai-results-row > .icon-button {
@@ -344,6 +345,7 @@
   .ai-results-meta {
     grid-area: meta;
     flex-wrap: wrap;
+    margin-top: 6px;
   }
   .ai-results-meta > :is(.ai-results-person, .ai-results-due, .ai-results-reason) {
     flex: 1 1 0;
@@ -357,21 +359,31 @@
   .ai-results-meta > .ai-results-minutes {
     width: 80px;
   }
-  /* The place in the source sits at the end of the text field. */
-  .ai-results-row > .ai-results-source {
-    grid-area: text;
-    justify-self: end;
-    margin-right: 8px;
-    z-index: 1;
+  .ai-results .ai-results-meta > .ai-results-person {
+    padding: 0 8px;
   }
-  .ai-results .ai-results-row:has(> .ai-results-source) .ai-results-text {
-    padding-right: 72px;
+  .ai-results .ai-results-meta > .ai-results-due {
+    flex: none;
+    width: 128px;
+    padding: 0 6px;
   }
-  .ai-results-row:has(> .ai-results-source) .ai-results-note {
-    right: 72px;
+  /* The place in the source at the end of the second line; "Already
+     added" as a line of its own below. */
+  .ai-results-meta > .ai-results-source {
+    margin-left: auto;
+    font-size: 12px; /* keeps its size on phones */
   }
-  .ai-results .ai-results-row:has(> .ai-results-source) .ai-results-textbox:has(.ai-results-note) > .ai-results-text {
-    padding-right: 180px;
+  .ai-results-row .ai-results-textbox {
+    display: contents;
+  }
+  .ai-results .ai-results-textbox:has(.ai-results-note) > .ai-results-text {
+    padding-right: 10px;
+  }
+  .ai-results-textbox > .ai-results-note {
+    grid-area: note;
+    position: static;
+    translate: none;
+    margin-top: 4px;
   }
   .ai-results-items > li > :not(.ai-results-row) {
     margin: 0 0 0 26px;

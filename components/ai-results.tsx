@@ -310,6 +310,7 @@ export function AiResultsPanel({
               </span>
             </>
           )}
+          {sourceChip(item)}
         </div>
       </>
     );
@@ -424,7 +425,6 @@ export function AiResultsPanel({
                           onChange={(e) => toggle([item.id], e.target.checked)}
                         />
                         {itemEditor(item)}
-                        {sourceChip(item)}
                         <button type="button" className="icon-button" aria-label={t("Verwerfen", "Discard")} title={t("Verwerfen", "Discard")} disabled={phase === "running"} onClick={() => discard(item.id)}>
                           <X size={14} />
                         </button>
