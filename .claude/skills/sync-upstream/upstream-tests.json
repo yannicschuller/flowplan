@@ -8563,11 +8563,11 @@
     },
     "tests/visual/__screenshots__/database-board-dark.png": {
       "upstream": "5b199639bd4fddfaea2ad6ffd15b7deff870dd1e",
-      "fork": "45e1eb6d146be6973f5c0d91db8ad14787de95ad"
+      "fork": "c1780a9d05dc2bffcb483dcc9be0c236fb66c713"
     },
     "tests/visual/__screenshots__/database-board.png": {
       "upstream": "23b923a60ae0c262e49a540cbc196db6d3443d57",
-      "fork": "e7afe71f9634f37aef32d9171323951e80a2cf72"
+      "fork": "4dc06e08afc7c320831a62a4f5ed62aac97a7db2"
     },
     "tests/visual/__screenshots__/database-table-fr.png": {
       "upstream": "d2254a17436c675aafdfec32a5fd566979a74ea5",
