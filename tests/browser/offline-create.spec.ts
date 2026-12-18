@@ -56,7 +56,8 @@ test("offline: pages, a database with records, a board, a notebook, a template p
   // The template gallery once (the template catalog loads on demand,
   // modules/templates/template-catalog-client.ts).
   await openNavigation(page, info);
-  await page.getByTitle(`Seite in ${space.name} hinzufügen`).first().click();
+  // (Online, "+" makes an untitled page at once; Alt asks for the kind.)
+  await page.getByTitle(`Seite in ${space.name} hinzufügen`).first().click({ modifiers: ["Alt"] });
   await page.getByRole("dialog", { name: "Neue Seite" }).getByRole("radio", { name: "Aus Vorlage" }).click();
   await expect(page.getByRole("dialog", { name: "Vorlagen" })).toBeVisible();
   await page.keyboard.press("Escape");

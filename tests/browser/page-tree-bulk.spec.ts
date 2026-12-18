@@ -48,7 +48,9 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
   const title = (name: string) =>
     nav.locator(".page-nav-title").filter({ hasText: name });
   if (mobile) {
-    await nav.getByRole("button", { name: "Seiten auswählen" }).first().click();
+    // In the space's … menu.
+    await nav.getByRole("button", { name: /^Bereich .* verwalten$/ }).first().click();
+    await page.getByRole("menuitem", { name: "Seiten auswählen" }).click();
     await nav.getByRole("checkbox", { name: `Alpha ${tag} auswählen` }).check();
     await nav.getByRole("checkbox", { name: `Beta ${tag} auswählen` }).check();
   } else {
@@ -84,7 +86,9 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
   if ((await fold.getAttribute("aria-label")) === "Unterseiten öffnen")
     await fold.click();
   if (mobile) {
-    await nav.getByRole("button", { name: "Seiten auswählen" }).first().click();
+    // In the space's … menu.
+    await nav.getByRole("button", { name: /^Bereich .* verwalten$/ }).first().click();
+    await page.getByRole("menuitem", { name: "Seiten auswählen" }).click();
     await nav.getByRole("checkbox", { name: `Alpha ${tag} auswählen` }).check();
     await nav.getByRole("checkbox", { name: `Beta ${tag} auswählen` }).check();
   } else {

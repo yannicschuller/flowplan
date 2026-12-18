@@ -112,7 +112,11 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   await expect(inbox.getByText(`Alt 119 ${tag}`)).toBeVisible();
   await expect(inbox.getByRole("button", { name: "Ältere laden" })).toHaveCount(0);
   // The badge counts every unread one, also beyond the first page.
-  if (testInfo.project.name === "desktop") await expect(page.locator(".notification-count").first()).toHaveText("121");
+  if (testInfo.project.name === "desktop") {
+    // The top row's badge stops at 99+; its name has the whole count.
+    await expect(page.locator(".sidebar-inbox .notification-count")).toHaveText("99+");
+    await expect(page.locator(".sidebar-inbox")).toHaveAttribute("aria-label", "Posteingang, 121 ungelesen");
+  }
   expect(errors).toEqual([]);
 });
 
