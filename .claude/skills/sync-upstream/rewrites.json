@@ -4807,7 +4807,7 @@
       "to": [
         "tests/css-tokens.test.ts"
       ],
-      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height)."
+      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The view settings panel's top edge (--view-settings-top) is set from script."
     },
     {
       "from": "modules/workflows/engine.ts",
@@ -27813,17 +27813,6 @@
       "from": "app/globals.css",
       "names": [
         ".chip-panel-alert"
-      ],
-      "to": [
-        "modules/databases/ui/database-toolbar.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".chip-property-list"
       ],
       "to": [
         "modules/databases/ui/database-toolbar.tsx"

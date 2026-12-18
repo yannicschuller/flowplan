@@ -26115,10 +26115,6 @@ td.ai-filled {
   margin: 0;
   font-size: var(--text-sm);
 }
-.chip-property-list .checkbox-label {
-  margin: 0;
-  font-size: var(--text-md);
-}
 /* The tabs beyond the fifth fold into a menu. */
 .database-tabs > .view-tab-more {
   gap: 4px;
