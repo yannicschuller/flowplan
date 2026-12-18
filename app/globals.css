@@ -36787,6 +36787,13 @@ td.ai-filled {
   margin: 0 3px;
   background: var(--border);
 }
+/* Phones: the chips wrap onto several lines, where a divider would dangle
+   at a line's end; the gaps are enough there. */
+@media (max-width: 767.98px) {
+  .toolbar-divider {
+    display: none;
+  }
+}
 /* Below the tabs: the view's own filters, the person's badges and "Filter
    hinzufügen"; or the view's ordering. */
 .personal-filter-bar {
