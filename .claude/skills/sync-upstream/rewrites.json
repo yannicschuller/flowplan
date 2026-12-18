@@ -1780,7 +1780,7 @@
       "to": [
         "tests/push-relay.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): a1fc22ff0 refactor(mobile): app registrations and widget pushes use the Drizzle query builder. Expect the K-Note display name or fork link in the user interface. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include Expo push tokens only when enabled. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Type captured relay requests and fixture documents, check live activity values and compare raw JSON field types without dropping extra keys or altering signed bytes."
+      "note": "Fork-added tests or assertions (upstream's stay): a1fc22ff0 refactor(mobile): app registrations and widget pushes use the Drizzle query builder. Expect the K-Note display name or fork link in the user interface. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include Expo push tokens only when enabled. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Type captured relay requests and fixture documents, check live activity values and compare raw JSON field types without dropping extra keys or altering signed bytes. The Live Activity time stays 24-hour: the fork keeps a fixed 24-hour clock (sync 80bc1288)."
     },
     {
       "from": "tests/push-status.test.ts",
@@ -42404,7 +42404,7 @@
       "to": [
         "tests/due-field.test.ts"
       ],
-      "note": "Use contextual typing to check Field values without casts. Require a string action in due-field act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Use contextual typing to check Field values without casts. Require a string action in due-field act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Range due dates (#1295): typed View and Field builders, no casts (sync 80bc1288)."
     },
     {
       "from": "tests/feature-mcp-tools.test.ts",
@@ -51588,7 +51588,7 @@
       "to": [
         "tests/db-driver.test.ts"
       ],
-      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock (at least two pool connections, a 10 s deadline inside the transaction), the next turn on SQLite. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Fork schema 208 (users.sidebar_layout, sidebar_layout_set: the Notion-style sidebar layout): the migrated version is 208; port an upstream number change as the fork's next one."
+      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock (at least two pool connections, a 10 s deadline inside the transaction), the next turn on SQLite. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Fork schema 208 (users.sidebar_layout, sidebar_layout_set: the Notion-style sidebar layout): the migrated version is 208; port an upstream number change as the fork's next one. Schema 212: upstream 208-211 come after the fork migrations (sync 80bc1288)."
     },
     {
       "from": "tests/number-unit.test.ts",
@@ -88488,7 +88488,7 @@
       "to": [
         "tests/mobile-widgets.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 13642d217 refactor(mobile): widgets, widget actions and quick capture use the Drizzle query builder. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check View[] values without casts. Use guarded spreads to include the row ID, index and key in task completion requests, keeping index zero. Read the widget error status after the assertion that narrows the result to ok=false. Validate widget and route responses with Zod and keep the original payload for permission, ordering and byte checks. Cover malformed task items, clipping without mutation and habit cells with unknown or restricted keys. #1156 (timer instead of the meeting now): the fork types the meeting widget, so the assertions read now?.title and next?.title."
+      "note": "Fork-added tests or assertions (upstream's stay): 13642d217 refactor(mobile): widgets, widget actions and quick capture use the Drizzle query builder. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check View[] values without casts. Use guarded spreads to include the row ID, index and key in task completion requests, keeping index zero. Read the widget error status after the assertion that narrows the result to ok=false. Validate widget and route responses with Zod and keep the original payload for permission, ordering and byte checks. Cover malformed task items, clipping without mutation and habit cells with unknown or restricted keys. #1156 (timer instead of the meeting now): the fork types the meeting widget, so the assertions read now?.title and next?.title. Range due dates and today with overdue (#1295, #1296): zod-read widget answers, ?. instead of !, no casts (sync 80bc1288)."
     },
     {
       "from": "modules/import-export/export-content.ts",
@@ -88964,7 +88964,7 @@
       "to": [
         "tests/browser/table-freeze-pages.spec.ts"
       ],
-      "note": "Strict lint (upstream 6646aa83): the command payload is Record<string, JsonValue | undefined>, the stored database and the page id are parsed with zod, body zoom is set without a cast, and the two raised test timeouts are dropped (anti-slop/no-flake-masking)."
+      "note": "Strict lint (upstream 6646aa83): the command payload is Record<string, JsonValue | undefined>, the stored database and the page id are parsed with zod, body zoom is set without a cast, and the two raised test timeouts are dropped (anti-slop/no-flake-masking). The indeterminate check uses instanceof HTMLInputElement (sync 80bc1288)."
     },
     {
       "from": "modules/import-export/export-typst.ts",
@@ -90920,6 +90920,587 @@
         "tests/browser/sidebar-tabs.spec.ts"
       ],
       "note": "The fork's default Home tab has no Startseite row; the spec checks that the Home tab chosen again opens #home and chosen from the Meetings tab only switches tabs."
+    },
+    {
+      "from": "tests/ai-dashboards.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-dashboards.test.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. sanitizeDashboardProposal cases pass their input through dashboardAnswerSchema; the status helper uses instanceof HttpError."
+    },
+    {
+      "from": "tests/api-ticket-import.test.ts",
+      "names": [],
+      "to": [
+        "tests/api-ticket-import.test.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+    },
+    {
+      "from": "tests/api-ticket-notes.test.ts",
+      "names": [],
+      "to": [
+        "tests/api-ticket-notes.test.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+    },
+    {
+      "from": "tests/browser/dashboard-ai.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/dashboard-ai.spec.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped."
+    },
+    {
+      "from": "tests/browser/form-rich-text.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/form-rich-text.spec.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+    },
+    {
+      "from": "tests/browser/import-relation-match.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/import-relation-match.spec.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped."
+    },
+    {
+      "from": "tests/browser/page-layout-options.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-layout-options.spec.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped in both tests."
+    },
+    {
+      "from": "tests/browser/sla.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sla.spec.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped."
+    },
+    {
+      "from": "tests/browser/table-zebra.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/table-zebra.spec.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+    },
+    {
+      "from": "tests/clock-everywhere-1276.test.ts",
+      "names": [],
+      "to": [
+        "tests/clock-everywhere-1276.test.ts"
+      ],
+      "note": "The fork keeps a fixed 24-hour clock and its own date format (sync 80bc1288): every 12-hour expectation reads the fork's 24-hour output, the timeFormats picker, its column widths and the formatDateValueHere checks are dropped, meetingWhen comes from modules/shared/when-text.ts, the report-once check reads modules/app-shell/ui/preferences/use-shell-preferences.ts; the device clock storage, endpoints, OpenAPI and migration checks stay. Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+    },
+    {
+      "from": "tests/form-rich-text.test.ts",
+      "names": [],
+      "to": [
+        "tests/form-rich-text.test.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+    },
+    {
+      "from": "tests/import-relation-match.test.ts",
+      "names": [],
+      "to": [
+        "tests/import-relation-match.test.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+    },
+    {
+      "from": "tests/page-layout-prefs.test.ts",
+      "names": [],
+      "to": [
+        "tests/page-layout-prefs.test.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. The store and linked pages are in modules/ui (they know no feature)."
+    },
+    {
+      "from": "tests/sla-server.test.ts",
+      "names": [],
+      "to": [
+        "tests/sla-server.test.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+    },
+    {
+      "from": "tests/table-zebra.test.ts",
+      "names": [],
+      "to": [
+        "tests/table-zebra.test.ts"
+      ],
+      "note": "Reads the OpenAPI document as text like the fork's other API tests. Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+    },
+    {
+      "from": "tests/browser/comments-module.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/comments-module.spec.ts"
+      ],
+      "note": "#1284: the open text comment step sits in the fork's commented() setup; the editor is typed via Editor (sync 80bc1288)."
+    },
+    {
+      "from": "modules/ai/dashboard-builder.ts",
+      "names": [
+        "LOCALES",
+        "LANGUAGE",
+        "dashboardAiInput",
+        "dashboardAnswerSchema",
+        "TYPE_ALIAS",
+        "sanitizeDashboardProposal",
+        "proposeDashboard"
+      ],
+      "to": [
+        "modules/ai/dashboard-builder.ts"
+      ],
+      "note": "Adds ja (default ja) to the languages, its own copy of dashboardSources (home imports ai), the model answer parsed by a typed zod schema, alias tables as Maps (sync 80bc1288)."
+    },
+    {
+      "from": "modules/sla/sla-server.ts",
+      "names": [
+        "Cells",
+        "context",
+        "rowOf",
+        "once",
+        "fireRules",
+        "emitSlaEvent",
+        "notifyPeople",
+        "slaInfo",
+        "rowSla",
+        "text",
+        "cellState",
+        "shape"
+      ],
+      "to": [
+        "modules/sla/sla-server.ts",
+        "modules/workflows/automations.ts"
+      ],
+      "note": "Reads the database settings itself (databases imports sla) and reaches workflows through registerSlaWorkflowHooks, registered by modules/workflows/automations.ts; zod and Row cell types instead of casts; shape is named shownStatus (sync 80bc1288)."
+    },
+    {
+      "from": "modules/sla/sla.ts",
+      "names": [
+        "SlaTargetStatus",
+        "SlaStatus",
+        "slaTargets",
+        "slaStatus",
+        "hasTargets"
+      ],
+      "to": [
+        "modules/shared/sla-schema.ts",
+        "modules/sla/sla.ts"
+      ],
+      "note": "The status types live in modules/shared/sla-schema.ts (a record carries them), sla.ts re-exports them; cells typed Row[\"cells\"] (sync 80bc1288)."
+    },
+    {
+      "from": "modules/sla/ui/sla-chip.tsx",
+      "names": [
+        "useNow",
+        "isSlaState"
+      ],
+      "to": [
+        "modules/sla/ui/sla-chip.tsx"
+      ],
+      "note": "useInterval instead of an effect; isSlaState built on slaStateOf (sync 80bc1288)."
+    },
+    {
+      "from": "modules/sla/ui/database-sla.tsx",
+      "names": [
+        "DatabaseSla"
+      ],
+      "to": [
+        "modules/sla/ui/database-sla.tsx"
+      ],
+      "note": "Tailwind: workflow-settings, automation-row and check-grid take the fork's utilities; save takes DatabaseSettings[\"sla\"] (sync 80bc1288)."
+    },
+    {
+      "from": "app/api/me/[action]/handler.ts",
+      "names": [
+        "(module scope)",
+        "failure",
+        "handleGET",
+        "handlePUT",
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/api/me/[action]/handler.ts"
+      ],
+      "note": "Fetch Response instead of next/server, no runtime/dynamic exports, errorMessage instead of a cast; GET answers the fork's fixed 24 hours (sync 80bc1288)."
+    },
+    {
+      "from": "modules/ai/quota.ts",
+      "names": [
+        "resetText",
+        "quotaMessage",
+        "afterQuotaMessage",
+        "requireQuota"
+      ],
+      "to": [
+        "modules/ai/quota.ts"
+      ],
+      "note": "The reset time uses the fork's 24-hour displayDateTime; the reader's clock is accepted and ignored (sync 80bc1288)."
+    },
+    {
+      "from": "modules/platform/db.ts",
+      "names": [
+        "migrateCommentImport",
+        "migrateCommentNotes",
+        "migrateDeviceClock",
+        "migratePageLayoutPrefs"
+      ],
+      "to": [
+        "modules/platform/db.ts"
+      ],
+      "note": "Column checks through pragmaColumnNames instead of casts; upstream's 208 runs after the fork's own 208 (sidebar layout), both check their columns first (sync 80bc1288)."
+    },
+    {
+      "from": "modules/shared/when-text.ts",
+      "names": [
+        "meetingWhen",
+        "meetingWhenParams",
+        "meetingWhenOf"
+      ],
+      "to": [
+        "modules/shared/when-text.ts"
+      ],
+      "note": "Meeting times in the fork's format (2026-12-17 09:00 – 09:30 (Zone)); the language and clock are accepted and ignored (sync 80bc1288)."
+    },
+    {
+      "from": "modules/ui/clock.ts",
+      "names": [
+        "formatClockTime",
+        "reportableHours24",
+        "reportDeviceClock"
+      ],
+      "to": [
+        "modules/ui/clock.ts"
+      ],
+      "note": "Fixed 24 hours; the device clock is read with zod from any host and reported once, a failed report is logged (sync 80bc1288)."
+    },
+    {
+      "from": "modules/mobile/live-activity-push.ts",
+      "names": [
+        "clock"
+      ],
+      "to": [
+        "modules/mobile/live-activity-push.ts"
+      ],
+      "note": "Uses the fork's displayTime (24 hours) (sync 80bc1288)."
+    },
+    {
+      "from": "modules/notifications/user-clock.ts",
+      "names": [
+        "clockRow",
+        "setDeviceClock",
+        "deviceOf"
+      ],
+      "to": [
+        "modules/notifications/user-clock.ts"
+      ],
+      "note": "Drizzle: the device clock read and written with the query builder (sync 80bc1288)."
+    },
+    {
+      "from": "modules/notifications/notification-events.ts",
+      "names": [
+        "viewsOf",
+        "dueItems"
+      ],
+      "to": [
+        "modules/notifications/notification-events.ts"
+      ],
+      "note": "Range due dates with local helpers and zod-read views: notifications may not import database-model (sync 80bc1288)."
+    },
+    {
+      "from": "modules/database-model/field-format.ts",
+      "names": [
+        "timeFormats",
+        "formatFieldDate",
+        "formatTimestamp",
+        "displayText",
+        "numberFormats"
+      ],
+      "to": [
+        "modules/database-model/field-format.ts"
+      ],
+      "note": "The fork keeps a fixed 24-hour clock: no timeFormats picker, the hours and timeFormat arguments are accepted and ignored; numberFormats stays local (sync 80bc1288)."
+    },
+    {
+      "from": "modules/database-model/database-calendar.ts",
+      "names": [
+        "calendarClock"
+      ],
+      "to": [
+        "modules/database-model/database-calendar.ts"
+      ],
+      "note": "24 hours; timeFormat and hours accepted and ignored (sync 80bc1288)."
+    },
+    {
+      "from": "modules/databases/date-reminders.ts",
+      "names": [
+        "processDateReminders"
+      ],
+      "to": [
+        "modules/databases/date-reminders.ts"
+      ],
+      "note": "No time/clock parameters: reminders stay 24-hour (sync 80bc1288)."
+    },
+    {
+      "from": "modules/databases/ui/record-activity.tsx",
+      "names": [
+        "RecordActivity"
+      ],
+      "to": [
+        "modules/databases/ui/record-activity.tsx"
+      ],
+      "note": "Keeps formatDateValue (the fork's ISO date) instead of formatDateValueHere (sync 80bc1288)."
+    },
+    {
+      "from": "modules/databases/ui/rollup-value.tsx",
+      "names": [
+        "RollupValue"
+      ],
+      "to": [
+        "modules/databases/ui/rollup-value.tsx"
+      ],
+      "note": "Keeps formatDateValue instead of formatDateValueHere (sync 80bc1288)."
+    },
+    {
+      "from": "modules/databases/ui/record-repeat.tsx",
+      "names": [
+        "RecordRepeat"
+      ],
+      "to": [
+        "modules/databases/ui/record-repeat.tsx"
+      ],
+      "note": "Keeps formatDateValue instead of formatDateValueHere (sync 80bc1288)."
+    },
+    {
+      "from": "modules/documents/ui/subspace-overview.tsx",
+      "names": [
+        "Cards"
+      ],
+      "to": [
+        "modules/documents/ui/subspace-overview.tsx"
+      ],
+      "note": "Keeps formatDateValue (ISO, 24 hours) instead of formatDateValueHere (sync 80bc1288)."
+    },
+    {
+      "from": "modules/documents/ui/page-properties.tsx",
+      "names": [
+        "PropertyValue",
+        "sqlTime"
+      ],
+      "to": [
+        "modules/documents/ui/page-properties.tsx"
+      ],
+      "note": "Keeps formatDateValue (ISO, 24 hours) instead of formatDateValueHere (sync 80bc1288)."
+    },
+    {
+      "from": "modules/comments/ui/page-comment.tsx",
+      "names": [
+        "PageComment"
+      ],
+      "to": [
+        "modules/comments/ui/page-comment.tsx",
+        "modules/comments/ui/comment-parts.ts"
+      ],
+      "note": "Tailwind: system, internal and imported comment lines as utilities (COMMENT_SYSTEM in comment-parts.ts); the time via formatDateTime (sync 80bc1288)."
+    },
+    {
+      "from": "modules/comments/ui/page-comments-inline.tsx",
+      "names": [
+        "PageCommentsInline"
+      ],
+      "to": [
+        "modules/comments/ui/page-comments-inline.tsx"
+      ],
+      "note": "Render-time reveal and useSubscription instead of an effect; the toggle and label take the utilities of related-pages.tsx (sync 80bc1288)."
+    },
+    {
+      "from": "modules/comments/ui/inline-comments.tsx",
+      "names": [
+        "InlineComments"
+      ],
+      "to": [
+        "modules/comments/ui/inline-comments.tsx"
+      ],
+      "note": "A hidden div keeps reportMargin when the text comments button is hidden (sync 80bc1288)."
+    },
+    {
+      "from": "modules/comments/inline-comments.ts",
+      "names": [
+        "inlineCommentCommand"
+      ],
+      "to": [
+        "modules/comments/inline-comments.ts"
+      ],
+      "note": "slaCommented runs in the fork's addMessage helper (sync 80bc1288)."
+    },
+    {
+      "from": "modules/ui/linked-pages.ts",
+      "names": [
+        "linkedPages"
+      ],
+      "to": [
+        "modules/ui/linked-pages.ts"
+      ],
+      "note": "zod instead of a cast and typeof (sync 80bc1288)."
+    },
+    {
+      "from": "modules/ui/page-layout-prefs-client.ts",
+      "names": [
+        "store",
+        "setSubpageListLocal",
+        "setPageCommentsLocal"
+      ],
+      "to": [
+        "modules/ui/page-layout-prefs-client.ts"
+      ],
+      "note": "Values typed z.JSONType instead of unknown (sync 80bc1288)."
+    },
+    {
+      "from": "modules/shared/page-layout-prefs.ts",
+      "names": [
+        "subpageListOf",
+        "pageCommentsOf"
+      ],
+      "to": [
+        "modules/shared/page-layout-prefs.ts"
+      ],
+      "note": "zod catch instead of includes with casts (sync 80bc1288)."
+    },
+    {
+      "from": "modules/document-model/user-page-layout.ts",
+      "names": [
+        "setUserSubpageList",
+        "setUserPageComments"
+      ],
+      "to": [
+        "modules/document-model/user-page-layout.ts"
+      ],
+      "note": "Setters take the parsed schema output (sync 80bc1288)."
+    },
+    {
+      "from": "modules/document-model/comment-markdown.ts",
+      "names": [
+        "inline",
+        "blocks",
+        "markdownComment"
+      ],
+      "to": [
+        "modules/document-model/comment-markdown.ts"
+      ],
+      "note": "An isMarkedToken guard narrows marked's tokens without casts (sync 80bc1288)."
+    },
+    {
+      "from": "modules/databases/record-import.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/databases/record-import.ts"
+      ],
+      "note": "zod instead of typeof, the control-character regex built with RegExp(String.raw) (sync 80bc1288)."
+    },
+    {
+      "from": "modules/databases/import-relations.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/databases/import-relations.ts"
+      ],
+      "note": "storedFieldsSchema, Row cell types and isCellText (sync 80bc1288)."
+    },
+    {
+      "from": "modules/database-model/form-rich-text.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/database-model/form-rich-text.ts"
+      ],
+      "note": "Row cell types and isCellText instead of unknown and typeof (sync 80bc1288)."
+    },
+    {
+      "from": "modules/forms/ui/form-rich-answer-editor.tsx",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/forms/ui/form-rich-answer-editor.tsx"
+      ],
+      "note": "Tailwind: the toolbar, link row and hint are utilities; editor options once in useState, useLiveRef and useLayoutSync instead of effects (sync 80bc1288)."
+    },
+    {
+      "from": "modules/forms/ui/form-rich-answer.tsx",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/forms/ui/form-rich-answer.tsx"
+      ],
+      "note": "The editor loads through a useSyncExternalStore store, lazy and Suspense instead of an effect (sync 80bc1288)."
+    },
+    {
+      "from": "modules/home/ui/dashboard-ai.tsx",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/home/ui/dashboard-ai.tsx"
+      ],
+      "note": "Tailwind: dashboard-editor-actions takes the utilities of dashboard-view.tsx; errorText instead of a cast (sync 80bc1288)."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "pages",
+        "editorScenes",
+        "databaseScenes",
+        "dialogScenes",
+        "frozenTable",
+        "slaExample"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "zod instead of casts, JsonValue instead of unknown (sync 80bc1288)."
+    },
+    {
+      "from": "app/form-rich-text.css",
+      "names": [],
+      "to": [
+        "modules/forms/ui/form-rich-answer-editor.tsx",
+        "modules/forms/ui/database-form.tsx"
+      ],
+      "note": "Tailwind: the toolbar, link row, hint (form-rich-answer-editor.tsx) and designer row (database-form.tsx) are utilities; the editor content rules stay in the sheet (sync 80bc1288).",
+      "selectors": [
+        ".form-rich-toolbar",
+        ".form-rich-toolbar button",
+        ".form-rich-toolbar button:hover:not(:disabled)",
+        ".form-rich-toolbar button.active",
+        ".form-rich-toolbar button:focus-visible",
+        ".form-rich-toolbar button:disabled",
+        ".form-rich-link",
+        ".form-rich-link input",
+        ".form-rich-hint",
+        ".form-rich-design",
+        ".form-rich-design > label:not(.checkbox-label)",
+        ".form-rich-design > label :is(select, .fp-select)",
+        ".form-rich-design > small"
+      ]
     }
   ]
 }

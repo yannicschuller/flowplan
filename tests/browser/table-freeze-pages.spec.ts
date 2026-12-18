@@ -135,7 +135,7 @@ test("#1172 #1173 #1174: frozen columns stay editable, pages turn, the footer is
   await expect(selectAll).not.toBeChecked();
   // One record of the page: the header box is half ticked.
   await table.locator("tbody tr[data-row-id]").first().getByRole("checkbox").check();
-  expect(await selectAll.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(true);
+  expect(await selectAll.evaluate((el) => el instanceof HTMLInputElement && el.indeterminate)).toBe(true);
   if (process.env.SHOTS) {
     await selectAll.check();
     await page.screenshot({ path: `${process.env.SHOTS}/desktop-light-select-page.png` });

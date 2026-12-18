@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Field, Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-sla-"));
@@ -34,7 +35,9 @@ const wid = await createWorkspace(owner.id, "Support"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, agent.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
+const created = z.object({ id: z.string() });
+const createdId = async <Input extends { action: string }>(body: Input, who = owner) => created.parse(await act(body, who)).id;
 const fields: Field[] = [
   { id: "title", name: "Title", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Open", "In progress", "Waiting", "Done"] },
@@ -42,11 +45,11 @@ const fields: Field[] = [
   { id: "assignee", name: "Assignee", type: "person" },
   { id: "escalated", name: "Escalated", type: "checkbox" },
 ];
-const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Helpdesk" })).id as string;
+const pageId = await createdId({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Helpdesk" });
 await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: (await database(pageId)).views });
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
-const update = async (rid: string, patch: Record<string, unknown>, who = owner) => await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: patch }, who);
+const update = async <Patch extends object>(rid: string, patch: Patch, who = owner) => await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: patch }, who);
 const clock = async (rid: string) => await one<Record<string, number | string | null>>("SELECT * FROM row_sla WHERE row_id=?", rid);
 // Moves a record's clock back: as if it had started `minutes` earlier.
 const age = async (rid: string, minutes: number) => await run("UPDATE row_sla SET started_at=started_at-? WHERE row_id=?", minutes * 60_000, rid);
@@ -63,7 +66,7 @@ const sla = {
   resolution: 480,
   warn: { unit: "percent", value: 25 },
 };
-const before = (await act({ action: "row.create", pageId, cells: { title: "Old", status: "Open" } })).id as string;
+const before = await createdId({ action: "row.create", pageId, cells: { title: "Old", status: "Open" } });
 await run("UPDATE rows SET created_at='2026-01-05 10:00:00' WHERE id=?", before);
 
 test("only who may change the database's settings sets up SLA", async () => {
@@ -90,7 +93,7 @@ test("records from before SLA was switched on have no clock", async () => {
 });
 
 test("a new record starts its clock; a status change is the first response", async () => {
-  const rid = (await act({ action: "row.create", pageId, cells: { title: "Printer", status: "Open", prio: "Low" } })).id as string;
+  const rid = await createdId({ action: "row.create", pageId, cells: { title: "Printer", status: "Open", prio: "Low" } });
   const c = await clock(rid);
   assert.ok(c);
   assert.equal(c.first_status, "Open");
@@ -106,7 +109,7 @@ test("a new record starts its clock; a status change is the first response", asy
 });
 
 test("a comment by a member other than the creator is the first response", async () => {
-  const rid = (await act({ action: "row.create", pageId, cells: { title: "VPN", status: "Open", prio: "Low" } }, agent)).id as string;
+  const rid = await createdId({ action: "row.create", pageId, cells: { title: "VPN", status: "Open", prio: "Low" } }, agent);
   // The creator's own comment: no answer.
   await act({ action: "comment.create", pageId, rowId: rid, body: "Any news?" }, agent);
   assert.equal((await clock(rid))!.responded_at, null);
@@ -115,7 +118,7 @@ test("a comment by a member other than the creator is the first response", async
 });
 
 test("waiting pauses the clock and moves the deadline; done resolves it", async () => {
-  const rid = (await act({ action: "row.create", pageId, cells: { title: "Laptop", status: "Open", prio: "Low" } })).id as string;
+  const rid = await createdId({ action: "row.create", pageId, cells: { title: "Laptop", status: "Open", prio: "Low" } });
   await update(rid, { status: "Waiting" });
   const paused = await clock(rid);
   assert.ok(paused!.paused_since, "paused");
@@ -144,7 +147,7 @@ test("the round announces at risk and missed once, to the people and the owners"
     pageId,
     settings: { automations: [{ id: "esc", name: "Escalate", trigger: { type: "sla", level: "missed", target: "response" }, actions: [{ type: "set", field: "escalated", value: true }] }] },
   });
-  const rid = (await act({ action: "row.create", pageId, cells: { title: "Outage", status: "Open", prio: "High", assignee: agent.id } })).id as string;
+  const rid = await createdId({ action: "row.create", pageId, cells: { title: "Outage", status: "Open", prio: "High", assignee: agent.id } });
   assert.equal(await processSla(), 0);
   // 50 of 60 minutes gone: at risk (the last 25 %).
   await age(rid, 50);
@@ -169,7 +172,7 @@ test("the round announces at risk and missed once, to the people and the owners"
 });
 
 test("a record missed straight away is not first announced as at risk", async () => {
-  const rid = (await act({ action: "row.create", pageId, cells: { title: "Fire", status: "Open", prio: "High" } })).id as string;
+  const rid = await createdId({ action: "row.create", pageId, cells: { title: "Fire", status: "Open", prio: "High" } });
   await age(rid, 90);
   await processSla();
   assert.deepEqual((await notes(rid)).map((n) => n.subtype), ["sla_missed"]);
@@ -189,11 +192,11 @@ test("the state is a filterable value of the SLA property", async () => {
 });
 
 test("the API answers for readers, not for strangers", async () => {
-  const rid = (await act({ action: "row.create", pageId, cells: { title: "Mouse", status: "Open", prio: "Low" } })).id as string;
+  const rid = await createdId({ action: "row.create", pageId, cells: { title: "Mouse", status: "Open", prio: "Low" } });
   const state = await rowSla(reader, pageId, rid);
   assert.ok(state.enabled && "tracked" in state && state.tracked);
   assert.ok("state" in state && state.state === "ok");
-  assert.ok("left" in state && typeof state.left === "number" && state.left > 0);
+  assert.ok("left" in state && state.left !== null && state.left > 0);
   const stranger = await user("stranger");
   await assert.rejects(async () => await rowSla(stranger, pageId, rid), (e: { status?: number }) => e.status === 403 || e.status === 404);
 });
@@ -210,7 +213,7 @@ test("rules and workflows: the SLA trigger", async () => {
 
 test("switched off: nothing runs, the values stay", async () => {
   await act({ action: "database.settings", pageId, settings: { sla: { ...sla, enabled: false } } });
-  const rid = (await act({ action: "row.create", pageId, cells: { title: "Off", status: "Open" } })).id as string;
+  const rid = await createdId({ action: "row.create", pageId, cells: { title: "Off", status: "Open" } });
   assert.equal(await clock(rid), undefined);
   assert.equal(await processSla(), 0);
   const state = await rowSla(owner, pageId, rid);

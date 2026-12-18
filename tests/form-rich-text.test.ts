@@ -8,7 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Row } from "../modules/shared/types";
 import {
   cleanRichAnswer,
   FORM_IMAGES_PER_QUESTION,
@@ -109,6 +109,7 @@ test("only long text questions with the switch on take formatting", () => {
 // The form route as Next.js calls it.
 const { id, one, all, run } = await import("../modules/platform/db");
 const { command, bootstrap, database } = await import("../modules/api/api");
+const { createdResult } = await import("./helpers/created-result");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { formSettings, saveFormSubmission } = await import("../modules/forms/forms");
 const route = await import("../app/api/forms/[token]/handler");
@@ -119,7 +120,7 @@ async function account(name: string) {
     cookie = randomUUID();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", sha(cookie), uid, "[]", Date.now() + 3600_000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   return { user, cookie: `flowplan_session=${cookie}` };
 }
 const owner = await account("rich-owner"),
@@ -127,8 +128,8 @@ const owner = await account("rich-owner"),
 const wid = await createWorkspace(owner.user.id, "Service");
 const sid = (await bootstrap(owner.user, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, member.user.id, "viewer");
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner.user, body);
-const dbId = (await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Tickets" })).id as string;
+const act = async (body: Parameters<typeof command>[1]) => await command(owner.user, body);
+const dbId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Tickets" })).id;
 const d = await database(dbId);
 const title = d.fields[0].id;
 await act({
@@ -148,7 +149,7 @@ const url = `https://flowplan.example.test/api/forms/${formToken}`;
 const ctx = () => ({ params: Promise.resolve({ token: formToken }) });
 const session = { cookie: member.cookie, origin: "https://flowplan.example.test" };
 
-async function multipart(cells: Record<string, unknown>, pictures: Record<string, File[]>) {
+async function multipart(cells: Row["cells"], pictures: Record<string, File[]>) {
   const form = new FormData();
   form.set("payload", JSON.stringify({ cells }));
   for (const [key, files] of Object.entries(pictures)) for (const file of files) form.append(`image:${key}`, file);
@@ -163,9 +164,10 @@ async function multipart(cells: Record<string, unknown>, pictures: Record<string
 const png = () => new File([new Uint8Array(diagramPng(40, 30))], "screen.png", { type: "image/png" });
 const rowByTitle = async (text: string) => {
   const rows = await all<{ id: string; cells: string; content: string }>("SELECT id,cells,content FROM rows WHERE page_id=?", dbId);
-  const row = rows.find((r) => JSON.parse(r.cells)[title] === text);
+  const cellsOf = (stored: string): Row["cells"] => JSON.parse(stored);
+  const row = rows.find((r) => cellsOf(r.cells)[title] === text);
   assert.ok(row, `row ${text}`);
-  return { ...row, cells: JSON.parse(row.cells) as Record<string, unknown> };
+  return { ...row, cells: cellsOf(row.cells) };
 };
 
 test("a formatted answer with a pasted picture becomes the record's document; another into its property", async () => {
@@ -235,7 +237,7 @@ test("without uploads a picture reference is dropped, and a draft keeps the text
 test("a member's in-app form keeps pictures it uploaded to this database, not others", async () => {
   const own = id(),
     other = id();
-  const otherDb = (await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Andere" })).id as string;
+  const otherDb = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title: "Andere" })).id;
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", own, dbId, "a.png", "image/png", 10, owner.user.id);
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", other, otherDb, "b.png", "image/png", 10, owner.user.id);
   const saved = await saveFormSubmission(dbId, owner.user, { [title]: "Intern", desc: `Hier\n\n![a](/api/files/${own})\n\n![b](/api/files/${other})` }, true);

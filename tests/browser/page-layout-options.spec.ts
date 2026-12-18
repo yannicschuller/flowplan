@@ -1,4 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { z } from "zod";
+import { createdResult } from "../helpers/created-result";
 
 // Page layout per person (luizof's #1282, #1283, #1284):
 // - "Unterseiten-Liste" (#1283): by default the list below a page leaves
@@ -11,17 +13,19 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 //   (tests/browser/inline-comments.spec.ts covers the button itself).
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+type TiptapChain = { focus: (position: "end") => TiptapChain; insertContent: (html: string) => TiptapChain; run: () => boolean };
+type Tiptap = { chain: () => TiptapChain };
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const create = async (title: string, parentId?: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId, kind: "document", title })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId, kind: "document", title })).id;
   // Imported here, not at the top: see playwright.config.ts.
   const { htmlState } = await import("../../modules/document-model/document-server");
   const write = async (pageId: string, html: string) => {
@@ -53,7 +57,6 @@ async function above(first: Locator, second: Locator) {
 }
 
 test("the sub-page list leaves out linked sub-pages by default; always show and hide (#1283)", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, create, write } = await setup(page);
@@ -72,7 +75,8 @@ test("the sub-page list leaves out linked sub-pages by default; always show and 
   await expect(list.getByRole("button", { name: "Unterseite hinzufügen" })).toBeVisible();
   // A link typed into the text takes the last one out at once.
   await page.getByLabel("Dokumentinhalt", { exact: true }).evaluate((el, id) => {
-    const editor = (el as HTMLElement & { editor: any }).editor;
+    const { editor }: Element & { editor?: Tiptap } = el;
+    if (!editor) throw new Error("Missing ProseMirror editor");
     editor.chain().focus("end").insertContent(`<p><a href="#page=${id}">Ausstattung</a></p>`).run();
   }, unlinked);
   await expect(entries).toHaveCount(0, { timeout: 10_000 });
@@ -91,7 +95,6 @@ test("the sub-page list leaves out linked sub-pages by default; always show and 
 });
 
 test("page comments above the text: below the properties, the speech bubble brings them into view, many fold (#1282)", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, create, write } = await setup(page);
@@ -139,7 +142,7 @@ test("page comments above the text: below the properties, the speech bubble brin
 test("both choices in Settings → Appearance & language (#1282, #1283)", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "The settings rows are the same on phones.");
   await setup(page);
-  const read = async () => (await (await page.request.get("/api/bootstrap")).json()) as { subpageList: string; pageComments: string };
+  const read = async () => z.object({ subpageList: z.string(), pageComments: z.string() }).parse(await (await page.request.get("/api/bootstrap")).json());
   expect(await read()).toMatchObject({ subpageList: "unlinked", pageComments: "side" });
   await page.goto("/#settings/appearance/subpage-list");
   const list = page.getByRole("radiogroup", { name: "Unterseiten-Liste" });

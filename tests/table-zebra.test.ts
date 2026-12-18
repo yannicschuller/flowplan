@@ -14,6 +14,7 @@ const { command, bootstrap, database } = await import("../modules/api/api");
 const { view: viewSchema } = await import("../modules/databases/database-schema");
 const { openApiDocument } = await import("../modules/api/openapi");
 const { setView } = await import("../modules/mcp/mcp-structure");
+const { createdResult } = await import("./helpers/created-result");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -30,12 +31,14 @@ test("zebra rows: a boolean of the view, in the API document, set by MCP on tabl
   const owner = await user("owner");
   const wid = await createWorkspace(owner.id, "Zebra");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Orders", kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Orders", kind: "database" })).id;
   const table = (await database(pageId)).views.find((v) => v.type === "table")!;
-  let answer = (await setView(owner, { databaseId: pageId, view: table.id, settings: { zebra: true } })) as unknown as { view: { settings?: Record<string, unknown> } };
+  let answer = await setView(owner, { databaseId: pageId, view: table.id, settings: { zebra: true } });
+  assert.ok("view" in answer);
   assert.equal(answer.view.settings?.zebra, true);
   assert.equal((await database(pageId)).views.find((v) => v.id === table.id)?.zebra, true);
-  answer = (await setView(owner, { databaseId: pageId, view: table.id, settings: { zebra: false } })) as unknown as { view: { settings?: Record<string, unknown> } };
+  answer = await setView(owner, { databaseId: pageId, view: table.id, settings: { zebra: false } });
+  assert.ok("view" in answer);
   assert.equal(answer.view.settings?.zebra, undefined);
   assert.equal((await database(pageId)).views.find((v) => v.id === table.id)?.zebra, undefined);
   const other = (await database(pageId)).views.find((v) => v.type !== "table");

@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Comment, Field, Identity } from "../modules/shared/types";
+import { z } from "zod";
+import type { Field, Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ticket-notes-"));
 const { all, one, run, id, SCHEMA_VERSION } = await import("../modules/platform/db");
@@ -19,11 +20,29 @@ const { markdownComment } = await import("../modules/document-model/comment-mark
 const { NOTES_PER_RECORD } = await import("../modules/databases/record-import");
 const { exportMarkdown } = await import("../modules/import-export/markdown-export");
 const { readExportZip } = await import("./helpers/read-export-zip");
+const { createdResult } = await import("./helpers/created-result");
+const { isZodRejection } = await import("./helpers/rejection");
+
+// The answers of the commands and pages this file reads.
+const noteCounts = z.object({ created: z.number(), skipped: z.number() });
+const withNotes = z.object({ id: z.string(), notes: noteCounts });
+const updatedWithNotes = withNotes.extend({ status: z.string() });
+const importWithNotes = z.object({
+  notes: noteCounts,
+  results: z.array(z.object({ index: z.number(), id: z.string(), status: z.string(), notes: noteCounts.optional() })),
+});
+const commentAnswer = z.strictObject({ id: z.string(), skipped: z.boolean().optional() });
+const shownComments = z.object({
+  comments: z.array(
+    z.object({ row_id: z.string().nullish(), body: z.string(), importedAuthor: z.string().optional(), internal: z.boolean().optional(), system: z.boolean().optional() }),
+  ),
+});
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}-${uid}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } as Identity;
+  const person: Identity = { id: uid, name, email: `${name}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false };
+  return person;
 }
 const owner = await user("Owner"),
   guest = await user("Guest");
@@ -38,22 +57,22 @@ const FIELDS: Field[] = [
   { id: "status", name: "Status", type: "select", options: ["Open", "Done"] },
 ];
 async function tickets() {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tickets", kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tickets", kind: "database" })).id;
   const d = await database(pageId);
   await command(owner, { action: "database.update", pageId, version: d.version, views: d.views, fields: FIELDS });
   return pageId;
 }
-const refused = async (promise: Promise<unknown>, status: number, message?: RegExp) =>
+const refused = async (promise: ReturnType<typeof command>, status: number, message?: RegExp) =>
   await assert.rejects(
     promise,
     // An input zod refuses answers 400 as well (modules/api/api.ts).
-    (e: unknown) => (e instanceof HttpError ? e.status === status && (!message || message.test(e.message)) : status === 400 && (e as Error).name === "ZodError"),
+    (cause) => (cause instanceof HttpError ? cause.status === status && (!message || message.test(cause.message)) : status === 400 && isZodRejection(cause)),
   );
 type Stored = { body: string; rich_body: string | null; created_at: string; import_author: string | null; import_ref: string | null; internal: number | null; system: number | null };
 const stored = async (rowId: string) =>
   await all<Stored>("SELECT body,rich_body,created_at,import_author,import_ref,internal,system FROM comments WHERE row_id=? ORDER BY created_at", rowId);
 const shownTo = async (who: Identity, pageId: string, rowId: string) =>
-  ((await pageData(who, pageId)) as unknown as { comments: Comment[] }).comments.filter((c) => c.row_id === rowId);
+  shownComments.parse(await pageData(who, pageId)).comments.filter((c) => c.row_id === rowId);
 
 // The reporter's JSON shape (#1285), mapped to the API.
 const reporterNotes = [
@@ -77,13 +96,13 @@ test("Markdown notes become formatted comments; a text the format refuses stays 
 test("row.create with notes: added in time order with author, flags and external id; nobody notified", async () => {
   const pageId = await tickets();
   await run("DELETE FROM notifications");
-  const made = (await command(token, {
+  const made = withNotes.parse(await command(token, {
     action: "row.create",
     pageId,
     cells: { title: "Account/Zugang anlegen", ext: "1", status: "Done" },
     createdAt: "2026-12-14T13:02:43+01:00",
     notes: reporterNotes,
-  })) as { id: string; notes: { created: number; skipped: number } };
+  }));
   assert.deepEqual(made.notes, { created: 3, skipped: 0 });
   const comments = await stored(made.id);
   assert.deepEqual(
@@ -111,13 +130,13 @@ test("row.create with notes: added in time order with author, flags and external
   );
 
   // A re-run with match: the record is updated, the notes it has are skipped.
-  const again = (await command(token, {
+  const again = updatedWithNotes.parse(await command(token, {
     action: "row.create",
     pageId,
     match: { fieldId: "ext" },
     cells: { title: "Account/Zugang anlegen", ext: "1", status: "Done" },
     notes: [...reporterNotes, { externalId: "n-4", text: "Nachtrag", createdAt: "2026-12-15T08:00:00Z" }],
-  })) as { id: string; status: string; notes: { created: number; skipped: number } };
+  }));
   assert.equal(again.id, made.id);
   assert.deepEqual(again.notes, { created: 1, skipped: 3 });
   assert.equal((await stored(made.id)).length, 4);
@@ -142,8 +161,8 @@ test("notes: API tokens with write access only, sane times, names and limits", a
 
 test("rows.import with notes by index: per-row counts in the report, a re-run adds only new notes", async () => {
   const pageId = await tickets();
-  const call = (notes: unknown[]) =>
-    command(token, {
+  const call = async (notes: z.JSONType[]) =>
+    importWithNotes.parse(await command(token, {
       action: "rows.import",
       pageId,
       match: { fieldId: "ext" },
@@ -155,7 +174,7 @@ test("rows.import with notes by index: per-row counts in the report, a re-run ad
       ],
       createdAt: ["2024-01-01T08:00:00Z", null, null],
       notes,
-    }) as Promise<{ notes: { created: number; skipped: number }; results: { index: number; id: string; status: string; notes?: { created: number; skipped: number } }[] }>;
+    }));
   const first = await call([
     [
       { externalId: "a2", text: "second", createdAt: "2024-01-02T08:00:00Z" },
@@ -194,11 +213,11 @@ test("rows.import with notes by index: per-row counts in the report, a re-run ad
 
 test("comment.create: internal, system and externalId for imports only; a known external id adds nothing", async () => {
   const pageId = await tickets();
-  const rowId = ((await command(token, { action: "row.create", pageId, cells: { title: "T" } })) as { id: string }).id;
-  const made = (await command(token, { action: "comment.create", pageId, rowId, body: "Only for us", internal: true, externalId: 7, authorName: "Jane" })) as { id: string };
-  const again = (await command(token, { action: "comment.create", pageId, rowId, body: "Only for us", internal: true, externalId: "7" })) as { id: string; skipped?: boolean };
+  const rowId = createdResult(await command(token, { action: "row.create", pageId, cells: { title: "T" } })).id;
+  const made = createdResult(await command(token, { action: "comment.create", pageId, rowId, body: "Only for us", internal: true, externalId: 7, authorName: "Jane" }));
+  const again = commentAnswer.parse(await command(token, { action: "comment.create", pageId, rowId, body: "Only for us", internal: true, externalId: "7" }));
   assert.deepEqual(again, { id: made.id, skipped: true });
-  const line = (await command(token, { action: "comment.create", pageId, rowId, body: "Jane closed this request", system: true })) as { id: string };
+  const line = createdResult(await command(token, { action: "comment.create", pageId, rowId, body: "Jane closed this request", system: true }));
   const flags = await one<{ internal: number; system: number | null; import_ref: string }>("SELECT internal,system,import_ref FROM comments WHERE id=?", made.id);
   assert.deepEqual({ ...flags }, { internal: 1, system: null, import_ref: "7" });
   assert.equal((await one<{ system: number }>("SELECT system FROM comments WHERE id=?", line.id))!.system, 1);
@@ -209,8 +228,8 @@ test("comment.create: internal, system and externalId for imports only; a known 
 
 test("internal notes never reach guests, the customer portal or the requester", async () => {
   const pageId = await tickets();
-  const rowId = (
-    (await command(token, {
+  const rowId = createdResult(
+    await command(token, {
       action: "row.create",
       pageId,
       cells: { title: "Shared" },
@@ -218,7 +237,7 @@ test("internal notes never reach guests, the customer portal or the requester", 
         { text: "Public history", createdAt: "2025-01-01T08:00:00Z" },
         { text: "Team only", createdAt: "2025-01-01T09:00:00Z", internal: true },
       ],
-    })) as { id: string }
+    }),
   ).id;
   await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
   await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
@@ -232,8 +251,8 @@ test("internal notes never reach guests, the customer portal or the requester", 
   // A guest's Markdown export with history leaves them out as well.
   const text = async (who: Identity) => {
     const { bytes } = await exportMarkdown(who, { pageId, format: "zip", includeSubpages: true, history: true });
-    const files = await readExportZip(bytes as Buffer);
-    return [...files.entries()].filter(([path]) => path.endsWith(".comments.md")).map(([, b]) => Buffer.from(b as Uint8Array).toString("utf8")).join("\n");
+    const files = await readExportZip(bytes);
+    return [...files.entries()].filter(([path]) => path.endsWith(".comments.md")).map(([, b]) => b.toString("utf8")).join("\n");
   };
   const forOwner = await text(owner);
   assert.match(forOwner, /Team only/);
@@ -244,7 +263,7 @@ test("internal notes never reach guests, the customer portal or the requester", 
 
 test("a record restored from the trash keeps its notes' external ids and flags", async () => {
   const pageId = await tickets();
-  const rowId = ((await command(token, { action: "row.create", pageId, cells: { title: "Trash" }, notes: reporterNotes })) as { id: string }).id;
+  const rowId = createdResult(await command(token, { action: "row.create", pageId, cells: { title: "Trash" }, notes: reporterNotes })).id;
   const before = await stored(rowId);
   await command(owner, { action: "row.delete", pageId, rowId });
   assert.equal((await stored(rowId)).length, 0);

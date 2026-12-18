@@ -16,6 +16,7 @@
 //     person; only editors of the dashboard.
 // Stub provider (tests/helpers/ai.test-utils.ts) – no real model is called.
 import { test, after } from "node:test";
+import type { z } from "zod";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -34,8 +35,10 @@ const { aiStatus } = await import("../modules/ai/resolve");
 const { dashboardTiles } = await import("../modules/document-model/dashboard-tiles");
 const { MAX_TILES } = await import("../modules/shared/dashboard-schema");
 const quota = await import("../modules/ai/quota");
-const { proposeDashboard, sanitizeDashboardProposal, cleanTileText, DASHBOARD_SYSTEM } = await import("../modules/ai/dashboard-builder");
+const { proposeDashboard, sanitizeDashboardProposal, cleanTileText, dashboardAnswerSchema, DASHBOARD_SYSTEM } = await import("../modules/ai/dashboard-builder");
 const { startOllamaMock } = await import("./helpers/ai.test-utils");
+const { createdResult } = await import("./helpers/created-result");
+const { HttpError } = await import("../modules/platform/http-error");
 import type { Field, Identity } from "../modules/shared/types";
 import type { DashboardMeta } from "../modules/ai/dashboard-builder";
 import type { Tile } from "../modules/shared/dashboard-schema";
@@ -56,14 +59,14 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, vic.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, gus.id, "editor");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, gus.id);
-const space = (await bootstrap(admin, wid)).spaces[0].id as string;
+const space = (await bootstrap(admin, wid)).spaces[0].id;
 
 const mock = await startOllamaMock();
 after(() => mock.close());
 const settings = { enabled: true, semanticSearch: false, provider: { kind: "ollama", baseUrl: mock.base, model: "chat", embeddingModel: "" } };
 await command(admin, { action: "admin.ai", settings });
 
-const create = async (kind: string, title: string, spaceId = space) => ((await command(admin, { action: "page.create", workspaceId: wid, spaceId, kind, title })) as { id: string }).id;
+const create = async (kind: string, title: string, spaceId = space) => createdResult(await command(admin, { action: "page.create", workspaceId: wid, spaceId, kind, title })).id;
 async function makeDatabase(title: string, fields: Field[], views: { id: string; name: string }[] = [], spaceId = space) {
   const dbId = await create("database", title, spaceId);
   const current = await one<{ version: number; views: string }>("SELECT version,views FROM databases WHERE page_id=?", dbId);
@@ -81,7 +84,7 @@ const ticketFields: Field[] = [
   { id: "prio", name: "Priorität", type: "select", options: ["Hoch", "Mittel", "Niedrig"] },
   { id: "agent", name: "Bearbeiter", type: "person" },
   { id: "hours", name: "Stunden", type: "number" },
-  { id: "salary", name: "Gehaltsstufe", type: "number", access: { read: "owners" } } as Field,
+  { id: "salary", name: "Gehaltsstufe", type: "number", access: { read: "owners" } },
   { id: "files", name: "Anhänge", type: "files" },
 ];
 const tickets = await makeDatabase("Tickets", ticketFields, [{ id: "open", name: "Offen" }]);
@@ -101,10 +104,11 @@ const status = async (p: Promise<unknown>) => {
     await p;
     return 200;
   } catch (error) {
-    return (error as { status?: number }).status ?? ((error as Error).name === "ZodError" ? 400 : 500);
+    if (error instanceof HttpError) return error.status;
+    return error instanceof Error && error.name === "ZodError" ? 400 : 500;
   }
 };
-const answer = (value: unknown) => () => JSON.stringify(value);
+const answer = (value: z.JSONType) => () => JSON.stringify(value);
 const PROMPT = "Service Desk: offene Tickets nach Priorität, Stunden pro Bearbeiter";
 
 test("the model sees only names and counts of what the person and the AI may read", async () => {
@@ -131,16 +135,17 @@ test("the model sees only names and counts of what the person and the AI may rea
   assert.deepEqual(await dashboardTiles(dashboard), []);
 });
 
+const ticketViews: DashboardMeta["databases"][number]["views"] = [
+  { id: "open", name: "Offen", type: "table" },
+  { id: "form", name: "Formular", type: "form" },
+];
 const meta: DashboardMeta = {
   databases: [
     {
       id: "11111111-1111-4111-8111-111111111111",
       title: "Tickets",
       records: 12,
-      views: [
-        { id: "open", name: "Offen", type: "table" },
-        { id: "form", name: "Formular", type: "form" },
-      ].filter((v) => v.type !== "form") as DashboardMeta["databases"][0]["views"],
+      views: ticketViews.filter((v) => v.type !== "form"),
       fields: [
         { id: "title", name: "Titel", type: "text" },
         { id: "prio", name: "Priorität", type: "select", options: ["Hoch", "Niedrig"] },
@@ -155,7 +160,7 @@ const DB = meta.databases[0].id;
 
 test("validation: unknown types and sources out, wrong views, properties, kinds and sizes repaired", () => {
   const { tiles, dropped, repaired } = sanitizeDashboardProposal(
-    {
+    dashboardAnswerSchema.parse({
       tiles: [
         { type: "kpi", title: "Offene Tickets", source: "tickets", view: "Offen", size: "small", target: "20" },
         { type: "chart", title: "Nach Priorität", source: DB, kind: "pie", xField: "Priorität", size: "gigantic" },
@@ -171,7 +176,7 @@ test("validation: unknown types and sources out, wrong views, properties, kinds 
         { type: "chart", title: "Geheim", source: "Personalakten" },
         { type: "journal", source: "Fremdes Journal" },
       ],
-    },
+    }),
     meta,
   );
   assert.deepEqual(
@@ -184,7 +189,7 @@ test("validation: unknown types and sources out, wrong views, properties, kinds 
     ],
   );
   assert.equal(tiles.length, 9);
-  const [kpi, donut, fallback, average, view, diary, tasks, recent, text] = tiles as Tile[] & Record<string, unknown>[];
+  const [kpi, donut, fallback, average, view, diary, tasks, recent, text] = tiles;
   assert.deepEqual(kpi, { id: kpi.id, type: "number", size: "small", title: "Offene Tickets", source: DB, view: "open", aggregate: "count", field: "", target: 20 });
   assert.deepEqual({ ...donut, id: "" }, { id: "", type: "chart", size: "medium", title: "Nach Priorität", source: DB, view: "", kind: "donut", xField: "prio", aggregate: "count", yField: "" });
   // Files cannot group, text is no number, "radar" no chart: defaults.
@@ -210,20 +215,20 @@ test("validation: unknown types and sources out, wrong views, properties, kinds 
 });
 
 test("validation: at most 48 tiles, ids kept only for current tiles, locked tiles stay", () => {
-  const many = sanitizeDashboardProposal({ tiles: Array.from({ length: 60 }, (_, i) => ({ type: "text", title: `T${i}`, text: "x" })) }, meta);
+  const many = sanitizeDashboardProposal(dashboardAnswerSchema.parse({ tiles: Array.from({ length: 60 }, (_, i) => ({ type: "text", title: `T${i}`, text: "x" })) }), meta);
   assert.equal(many.tiles.length, MAX_TILES);
   assert.equal(many.dropped.filter((d) => d.reason === "limit").length, 60 - MAX_TILES);
   const keep: Tile = { id: "keep1", type: "tasks", size: "medium", title: "Fällig" };
   const locked: Tile = { id: "lock1", type: "chart", size: "large", title: "Gesperrt", source: "33333333-3333-4333-8333-333333333333", view: "", kind: "bar", xField: "", aggregate: "count", yField: "" };
   const refined = sanitizeDashboardProposal(
-    {
+    dashboardAnswerSchema.parse({
       tiles: [
         { id: "keep1", type: "tasks", title: "Heute fällig" },
         { id: "keep1", type: "tasks", title: "Doppelt" },
         { id: "invented", type: "recent" },
         { id: "lock1", type: "text", text: "überschrieben" },
       ],
-    },
+    }),
     meta,
     { tiles: [keep, locked], locked: [locked] },
   );
@@ -238,7 +243,7 @@ test("validation: at most 48 tiles, ids kept only for current tiles, locked tile
   );
   assert.deepEqual(refined.tiles[3], locked, "a locked tile comes back unchanged");
   // Left out by the answer, a locked tile is kept at the end.
-  const omitted = sanitizeDashboardProposal({ tiles: [{ type: "tasks" }] }, meta, { tiles: [locked], locked: [locked] });
+  const omitted = sanitizeDashboardProposal(dashboardAnswerSchema.parse({ tiles: [{ type: "tasks" }] }), meta, { tiles: [locked], locked: [locked] });
   assert.deepEqual(omitted.tiles.at(-1), locked);
   assert.equal(cleanTileText("<b>fett</b> [a](javascript:alert(1))"), "fett a");
   assert.doesNotMatch(cleanTileText("<scr<script>ipt>alert(1)</scr</script>ipt>"), /[<>]/);

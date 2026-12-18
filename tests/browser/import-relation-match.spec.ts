@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
+import { parsedJson, type JsonValue } from "../../modules/shared/json-value";
 
 // The CSV import links relations by another property of the related
 // database (#1268): under a column that goes into a relation, "Verknüpfen
@@ -10,7 +12,7 @@ async function signIn(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -19,19 +21,27 @@ async function signIn(page: Page) {
 }
 const dismissWelcome = async (page: Page) => {
   const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 };
-type Data = { database: { version: number; views: unknown[]; fields: { id: string; name: string; type: string }[] }; rows: { id: string; cells: Record<string, unknown> }[] };
-const pageData = async (page: Page, id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()) as Data;
+// A field keeps all its settings: it goes back with database.update.
+const databasePage = z.object({
+  database: z.object({
+    version: z.number(),
+    views: z.array(parsedJson),
+    fields: z.array(z.object({ id: z.string(), name: z.string(), type: z.string() }).catchall(parsedJson)),
+  }),
+  rows: z.array(z.object({ id: z.string(), cells: z.record(z.string(), parsedJson) })),
+});
+const pageData = async (page: Page, id: string) => databasePage.parse(await (await page.request.get(`/api/pages/${id}`)).json());
+const created = z.object({ id: z.string() });
 
 test("import: a relation column links contacts by their e-mail address, with a preview of what is not found", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signIn(page);
   const stamp = `${info.project.name} ${Date.now()}`;
   const create = async (title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "empty" })).id as string;
+    created.parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "empty" })).id;
   const contacts = await create(`Kontakte ${stamp}`);
   const c = (await pageData(page, contacts)).database;
   await command({ action: "database.update", pageId: contacts, version: c.version, views: c.views, fields: [...c.fields, { id: "mail", name: "E-Mail", type: "email" }] });

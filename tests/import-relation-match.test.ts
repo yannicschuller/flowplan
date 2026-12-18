@@ -10,8 +10,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
-import { isRelationMatchField, type RelationMatchAnswer } from "../modules/databases/import-keys";
+import { z } from "zod";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import { isRelationMatchField } from "../modules/databases/import-keys";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-import-relations-"));
 const { all, one, run, id } = await import("../modules/platform/db");
@@ -22,7 +24,8 @@ const { HttpError } = await import("../modules/platform/http-error");
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}-${uid}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } as Identity;
+  const identity: Identity = { id: uid, name, email: `${name}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false };
+  return identity;
 }
 const owner = await user("Owner"),
   editor = await user("Editor"),
@@ -32,10 +35,10 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 
-async function databasePage(title: string, fields: Field[] | ((pageId: string) => Field[]), records: Record<string, unknown>[] = []) {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })) as { id: string }).id;
+async function databasePage(title: string, fields: Field[] | ((pageId: string) => Field[]), records: Row["cells"][] = []) {
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })).id;
   const d = await database(pageId);
-  await command(owner, { action: "database.update", pageId, version: d.version, views: d.views, fields: typeof fields === "function" ? fields(pageId) : fields });
+  await command(owner, { action: "database.update", pageId, version: d.version, views: d.views, fields: Array.isArray(fields) ? fields : fields(pageId) });
   if (records.length) await command(owner, { action: "rows.import", pageId, rows: records });
   return pageId;
 }
@@ -72,13 +75,17 @@ async function tickets() {
 const cellsOf = async (pageId: string) =>
   new Map(
     (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", pageId)).map((r) => {
-      const cells = JSON.parse(r.cells) as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(r.cells);
       return [String(cells.title), cells] as const;
     }),
   );
 const refused = async (promise: Promise<unknown>, status: number) =>
-  await assert.rejects(promise, (e: unknown) => e instanceof HttpError && e.status === status);
-type Answer = { imported: number; relations?: Record<string, RelationMatchAnswer> };
+  await assert.rejects(promise, (e) => e instanceof HttpError && e.status === status);
+// What rows.import.relations answers, and rows.import per relation property.
+const matchAnswer = z
+  .object({ matched: z.number(), missing: z.number(), ambiguous: z.number(), missingValues: z.array(z.string()), ambiguousValues: z.array(z.string()) })
+  .strict();
+const importAnswer = z.object({ imported: z.number(), relations: z.record(z.string(), matchAnswer).optional() });
 
 test("the properties a relation can be matched by: one value per record", () => {
   assert.deepEqual(
@@ -90,7 +97,7 @@ test("the properties a relation can be matched by: one value per record", () => 
 test("rows.import with relationMatch: one value, several values, not found and not clear", async () => {
   const pageId = await tickets();
   const before = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", contacts))!.n);
-  const answer = (await command(editor, {
+  const answer = importAnswer.parse(await command(editor, {
     action: "rows.import",
     pageId,
     relationMatch: { requester: "mail" },
@@ -103,7 +110,7 @@ test("rows.import with relationMatch: one value, several values, not found and n
       { title: "Case", requester: "ADA@Example.test, mailto:Grace@example.test" },
       { title: "Empty", requester: "" },
     ],
-  })) as Answer;
+  }));
   assert.equal(answer.imported, 6);
   assert.deepEqual(answer.relations, {
     requester: { matched: 3, missing: 1, ambiguous: 0, missingValues: ["nobody@example.test"], ambiguousValues: [] },
@@ -122,7 +129,7 @@ test("rows.import with relationMatch: one value, several values, not found and n
 
 test("ambiguous values link nothing; a value with a comma a record has stays whole; a parent takes one", async () => {
   const pageId = await tickets();
-  const answer = (await command(owner, {
+  const answer = importAnswer.parse(await command(owner, {
     action: "rows.import",
     pageId,
     relationMatch: { requester: "login" },
@@ -130,7 +137,7 @@ test("ambiguous values link nothing; a value with a comma a record has stays who
       { title: "Kim", ref: "T-1", requester: "kim, ada" },
       { title: "Jane", ref: "T-2", requester: "doe, jane" },
     ],
-  })) as Answer;
+  }));
   assert.deepEqual(answer.relations!.requester, { matched: 2, missing: 0, ambiguous: 1, missingValues: [], ambiguousValues: ["kim"] });
   const rows = await cellsOf(pageId);
   assert.deepEqual(rows.get("Kim")!.requester, [await contactId("Ada Lovelace")]);
@@ -150,10 +157,10 @@ test("e-mail addresses ignore letter case: two records with one address in other
   ]);
   const d = await database(pageId);
   await command(owner, { action: "database.update", pageId, version: d.version, views: d.views, fields: [...d.fields, { id: "people", name: "Personen", type: "relation", relationPage: people }] });
-  const byMail = (await command(owner, { action: "rows.import.relations", pageId, fieldId: "people", propertyId: "mail", values: ["JANE.DOE@example.test", "mailto:max@EXAMPLE.test", "Max@example.test"] })) as RelationMatchAnswer;
+  const byMail = matchAnswer.parse(await command(owner, { action: "rows.import.relations", pageId, fieldId: "people", propertyId: "mail", values: ["JANE.DOE@example.test", "mailto:max@EXAMPLE.test", "Max@example.test"] }));
   assert.deepEqual(byMail, { matched: 1, missing: 0, ambiguous: 1, missingValues: [], ambiguousValues: ["jane.doe@example.test"] });
   // A text property (a user name) still counts letter case: "Jane" and "jane" are two.
-  const byLogin = (await command(owner, { action: "rows.import.relations", pageId, fieldId: "people", propertyId: "login", values: ["Jane", "jane", "MAX"] })) as RelationMatchAnswer;
+  const byLogin = matchAnswer.parse(await command(owner, { action: "rows.import.relations", pageId, fieldId: "people", propertyId: "login", values: ["Jane", "jane", "MAX"] }));
   assert.deepEqual(byLogin, { matched: 2, missing: 1, ambiguous: 0, missingValues: ["MAX"], ambiguousValues: [] });
   await command(owner, { action: "rows.import", pageId, relationMatch: { people: "mail" }, rows: [{ title: "M", people: "Mailto:Max@Example.Test" }] });
   const maxId = (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", people)).find((r) => JSON.parse(r.cells).title === "Max")!.id;
@@ -171,13 +178,13 @@ test("ticket numbers match as shown (KON-2) or as the number", async () => {
 
 test("rows.import.relations previews each value once and changes nothing", async () => {
   const pageId = await tickets();
-  const preview = (await command(editor, {
+  const preview = matchAnswer.parse(await command(editor, {
     action: "rows.import.relations",
     pageId,
     fieldId: "requester",
     propertyId: "login",
     values: ["ada, alan", "ada", "kim", "x", ["grace"]],
-  })) as RelationMatchAnswer;
+  }));
   assert.deepEqual(preview, { matched: 3, missing: 1, ambiguous: 1, missingValues: ["x"], ambiguousValues: ["kim"] });
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", pageId))!.n), 0);
 });
@@ -197,15 +204,15 @@ test("permissions: hidden records are not found, an unreadable database refuses"
   // Grace's record is private to the owner: the editor does not find it.
   await run("UPDATE rows SET access='private' WHERE id=?", await contactId("Grace Hopper"));
   try {
-    const preview = (await command(editor, {
+    const preview = matchAnswer.parse(await command(editor, {
       action: "rows.import.relations",
       pageId,
       fieldId: "requester",
       propertyId: "mail",
       values: ["grace@example.test", "ada@example.test"],
-    })) as RelationMatchAnswer;
+    }));
     assert.deepEqual([preview.matched, preview.missing], [1, 1]);
-    const own = (await command(owner, { action: "rows.import.relations", pageId, fieldId: "requester", propertyId: "mail", values: ["grace@example.test"] })) as RelationMatchAnswer;
+    const own = matchAnswer.parse(await command(owner, { action: "rows.import.relations", pageId, fieldId: "requester", propertyId: "mail", values: ["grace@example.test"] }));
     assert.equal(own.matched, 1);
   } finally {
     await run("UPDATE rows SET access='inherit' WHERE id=?", await contactId("Grace Hopper"));
@@ -223,14 +230,14 @@ test("permissions: hidden records are not found, an unreadable database refuses"
     views: d.views,
     fields: [...d.fields, { id: "secret", name: "Geheim", type: "relation", relationPage: secret }],
   });
-  const privateSpace = (await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string };
+  const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true }));
   await run("UPDATE pages SET space_id=? WHERE id=?", privateSpace.id, secret);
   await refused(command(editor, { action: "rows.import.relations", pageId, fieldId: "secret", propertyId: "mail", values: ["s@example.test"] }), 403);
   const count = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", pageId))!.n);
   await assert.rejects(command(editor, { action: "rows.import", pageId, relationMatch: { secret: "mail" }, rows: [{ title: "x", secret: "s@example.test" }] }), HttpError);
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", pageId))!.n), count);
   // The owner reads it.
-  const own = (await command(owner, { action: "rows.import.relations", pageId, fieldId: "secret", propertyId: "mail", values: ["s@example.test"] })) as RelationMatchAnswer;
+  const own = matchAnswer.parse(await command(owner, { action: "rows.import.relations", pageId, fieldId: "secret", propertyId: "mail", values: ["s@example.test"] }));
   assert.equal(own.matched, 1);
 });
 
@@ -242,7 +249,7 @@ test("a property hidden from the person cannot be matched by", async () => {
   try {
     await refused(command(editor, { action: "rows.import.relations", pageId, fieldId: "requester", propertyId: "login", values: ["ada"] }), 400);
     await refused(command(editor, { action: "rows.import", pageId, relationMatch: { requester: "login" }, rows: [{ title: "x", requester: "ada" }] }), 400);
-    const own = (await command(owner, { action: "rows.import.relations", pageId, fieldId: "requester", propertyId: "login", values: ["ada"] })) as RelationMatchAnswer;
+    const own = matchAnswer.parse(await command(owner, { action: "rows.import.relations", pageId, fieldId: "requester", propertyId: "login", values: ["ada"] }));
     assert.equal(own.matched, 1);
   } finally {
     const now = await database(contacts);

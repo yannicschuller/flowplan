@@ -5631,6 +5631,31 @@
       "importers": [
         "modules/notifications/mail-failures.ts"
       ]
+    },
+    {
+      "from": "modules/database-model/database-settings-schema.ts",
+      "to": "modules/shared/done-rule.ts",
+      "names": [
+        "RangeView",
+        "rangeEndOf",
+        "dueDates",
+        "shownDue",
+        "recordDueField"
+      ]
+    },
+    {
+      "from": "modules/calls/meetings.ts",
+      "to": "modules/calls/meeting-minutes.ts",
+      "names": [
+        "whenParams"
+      ]
+    },
+    {
+      "from": "modules/tasks/ui/my-tasks.tsx",
+      "to": "modules/tasks/ui/my-tasks-data.ts",
+      "names": [
+        "deviceZone"
+      ]
     }
   ],
   "packages": [

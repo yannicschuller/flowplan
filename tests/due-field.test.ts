@@ -60,8 +60,16 @@ test("the explicit setting wins; a deleted or changed property falls back to the
 
 test("a range of a calendar or timeline view is due at its end (#1295)", () => {
   const fields = [date("from", "Datum"), date("to", "Ende"), date("made", "Erstellt")];
-  const view = (type: string, dateField: string, endDateField?: string, extra: Partial<View> = {}) =>
-    ({ id: `${type}-${dateField}`, name: type, type, dateField, endDateField, filters: [], sorts: [], ...extra }) as unknown as View;
+  const view = (type: View["type"], dateField: string, endDateField?: string, extra: Partial<View> = {}): View => ({
+    id: `${type}-${dateField}`,
+    name: type,
+    type,
+    dateField,
+    endDateField,
+    filters: [],
+    sorts: [],
+    ...extra,
+  });
   const timeline = view("timeline", "from", "to");
   // Automatic: the first date property is the start of the timeline's range.
   assert.equal(dueField(fields, undefined, [timeline])?.id, "to");
@@ -72,7 +80,7 @@ test("a range of a calendar or timeline view is due at its end (#1295)", () => {
   assert.equal(dueField(fields, undefined, [view("table", "from", "to")])?.id, "from");
   assert.equal(dueField(fields, undefined, [view("timeline", "from", "from")])?.id, "from");
   assert.equal(dueField(fields, undefined, [view("timeline", "from", "gone")])?.id, "from");
-  assert.equal(dueField([date("from", "Datum"), { id: "to", name: "Ende", type: "text" } as Field], undefined, [timeline])?.id, "from");
+  assert.equal(dueField([date("from", "Datum"), { id: "to", name: "Ende", type: "text" }], undefined, [timeline])?.id, "from");
   // A range starting at another property does not move the due date.
   assert.equal(dueField(fields, undefined, [view("timeline", "made", "to")])?.id, "from");
   // The default view's end first, then calendars, then the others.

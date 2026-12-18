@@ -1,5 +1,5 @@
 // Page layout per person: the automatic sub-page list (#1283,
-// modules/documents/linked-pages.ts, "Unterseiten-Liste"), the page's comments above the
+// modules/ui/linked-pages.ts, "Unterseiten-Liste"), the page's comments above the
 // text (#1282, "Seitenkommentare") – both in modules/shared/page-layout-prefs.ts, saved
 // with modules/document-model/user-page-layout.ts – and when "Textkommentare (n)" shows (#1284,
 // modules/comments/text-comments-button.ts).
@@ -9,15 +9,16 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
-import { linkedPages, listedSubPages, NOTHING_LINKED } from "../modules/documents/linked-pages";
+import { linkedPages, listedSubPages, NOTHING_LINKED } from "../modules/ui/linked-pages";
 import { textCommentsButtonShown } from "../modules/comments/text-comments-button";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-layout-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const prefs = await import("../modules/shared/page-layout-prefs");
-const client = await import("../modules/documents/page-layout-prefs-client");
+const client = await import("../modules/ui/page-layout-prefs-client");
 const { commandActions } = await import("../modules/api/openapi");
+const { HttpError } = await import("../modules/platform/http-error");
 
 const A = "11111111-1111-4111-8111-111111111111",
   B = "22222222-2222-4222-8222-222222222222",
@@ -126,10 +127,11 @@ test("Text comments (n) shows only while there is something to open", () => {
 async function account(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const identity: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  return identity;
 }
-const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+const rejects = async (fn: () => ReturnType<typeof command>) =>
+  await assert.rejects(fn, (cause) => (cause instanceof HttpError && cause.status === 400) || (cause instanceof Error && cause.name === "ZodError"));
 
 test("each person saves both choices; values are validated; the commands are documented", async () => {
   const anna = await account("layout-anna"),

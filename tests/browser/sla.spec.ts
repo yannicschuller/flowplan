@@ -5,13 +5,12 @@ import { test, expect } from "@playwright/test";
 // that pauses the clock turns it grey.
 test("SLA: set up in the menu, traffic light in table and record", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The settings dialog and the table run on the desktop; the gallery shows the phone.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
