@@ -32,12 +32,14 @@ test("a right click on a page in the sidebar opens its actions", async ({ page }
   const nav = page.locator(`.page-nav[data-page-id="${host.id}"]`);
   await nav.click({ button: "right" });
   const menu = page.getByRole("menu", { name: `Aktionen für ${title}` });
-  for (const item of ["Link kopieren", "Zu Favoriten", "Teilen", "Duplizieren", "Verschieben", "In den Papierkorb"])
+  for (const item of ["Link kopieren", "Zu Favoriten", "Duplizieren", "Verschieben", "In den Papierkorb"])
     await expect(menu.getByRole("menuitem", { name: item })).toBeVisible();
   await menu.getByRole("menuitem", { name: "Zu Favoriten" }).click();
   await expect(page.locator(".favorite-nav", { hasText: title })).toBeVisible();
   // Dialogs open the page first.
   await nav.click({ button: "right" });
+  // Sharing and the rarer actions are under "Mehr".
+  await menu.getByRole("menuitem", { name: "Mehr" }).click();
   await page.getByRole("menuitem", { name: "Teilen" }).click();
   await expect(page.getByRole("dialog", { name: "Seite teilen" })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(host.id));

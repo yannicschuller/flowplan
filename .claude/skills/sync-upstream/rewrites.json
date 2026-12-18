@@ -31,7 +31,7 @@
       "to": [
         "tests/browser/space-export.spec.ts"
       ],
-      "note": "Wait for sidebar hydration before opening the space export menu with Enter."
+      "note": "Wait for sidebar hydration before opening the space export menu with Enter. The space header has two tools (\"+\" and …): \"Seiten auswählen\" moved into the … menu."
     },
     {
       "from": "modules/editor-kit/editor-bridge.ts",
@@ -43087,7 +43087,7 @@
       "to": [
         "tests/browser/page-tree-bulk-lock.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. \"Seiten auswählen\" is an entry of the space's … menu, not a header button."
     },
     {
       "from": "tests/browser/page-tree-bulk.spec.ts",
@@ -43095,7 +43095,7 @@
       "to": [
         "tests/browser/page-tree-bulk.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. \"Seiten auswählen\" is an entry of the space's … menu, not a header button."
     },
     {
       "from": "tests/browser/pdf-links.spec.ts",
@@ -43143,7 +43143,7 @@
       "to": [
         "tests/browser/sidebar-branch-focus.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Check the first bootstrap space ID and name without copying the space. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Check the first bootstrap space ID and name without copying the space. Require a string action on forwarded command inputs and keep the payload intact. The page row menu keeps \"Im Seitenbaum fokussieren\" under \"Mehr\"."
     },
     {
       "from": "tests/browser/space-library.spec.ts",
@@ -77326,7 +77326,7 @@
       "to": [
         "tests/browser/mobile-text-size.spec.ts"
       ],
-      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. With a mouse the sidebar's section headings are 12 px labels, as in Notion."
     },
     {
       "from": "tests/browser/brand-mark-loading.spec.ts",
@@ -87126,7 +87126,7 @@
       "to": [
         "tests/browser/inbox.spec.ts"
       ],
-      "note": "The fork updates inbox.spec to validate values before consuming them."
+      "note": "The fork updates inbox.spec to validate values before consuming them. The fork's inbox is a button of the sidebar's top row whose badge stops at 99+; its accessible name carries the whole count."
     },
     {
       "from": "tests/browser/inline-comments.spec.ts",
@@ -87550,7 +87550,7 @@
       "to": [
         "tests/browser/offline-create.spec.ts"
       ],
-      "note": "The fork updates offline-create.spec to validate values before consuming them."
+      "note": "The fork updates offline-create.spec to validate values before consuming them. Online, the space's \"+\" makes an untitled page at once, so the template gallery step Alt-clicks it to get the \"Neue Seite\" dialog."
     },
     {
       "from": "tests/browser/offline-journal.spec.ts",
@@ -88022,7 +88022,7 @@
       "to": [
         "tests/browser/sidebar-and-records.spec.ts"
       ],
-      "note": "The fork updates sidebar-and-records.spec to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates sidebar-and-records.spec to use inferred types and checked values at the assertion sites. The page row menu keeps \"Teilen\" under \"Mehr\"."
     },
     {
       "from": "tests/browser/sidebar-phone.spec.ts",

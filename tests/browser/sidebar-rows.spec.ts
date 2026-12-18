@@ -87,12 +87,11 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   await expect(shortcuts.locator('[data-shortcut="newPage"]')).toHaveCount(0);
   await expect.poll(async () => (await homeTab(page)).shortcuts.some((row) => row.action === "newPage")).toBe(false);
 
-  // Alt + ↑ moves the focused row up.
-  await shortcuts.locator('[data-shortcut="library"]').focus();
+  // Alt + ↑ moves the focused row up (Library, only where it is on, aside).
+  const shownOrder = async () => (await homeTab(page)).shortcuts.map((row) => row.action ?? row.kind).filter((row) => row !== "library");
+  await shortcuts.locator('[data-shortcut="page"]', { hasText: title }).focus();
   await page.keyboard.press("Alt+ArrowUp");
-  await expect
-    .poll(async () => (await homeTab(page)).shortcuts.map((row) => row.action ?? row.kind).slice(0, 4))
-    .toEqual(["library", "tasks", "graph", "page"]);
+  await expect.poll(shownOrder).toEqual(["tasks", "page", "graph"]);
 
   // Dragging My tasks by its handle below Graph.
   await shortcuts.locator('[data-shortcut="tasks"]').hover();
@@ -104,9 +103,7 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2, { steps: 12 });
   await page.mouse.move(from.x + from.width / 2, to.y + to.height * 0.7, { steps: 4 });
   await page.mouse.up();
-  await expect
-    .poll(async () => (await homeTab(page)).shortcuts.map((row) => row.action ?? row.kind).slice(0, 4))
-    .toEqual(["library", "graph", "tasks", "page"]);
+  await expect.poll(shownOrder).toEqual(["page", "graph", "tasks"]);
 
   await doneCustomizing(page);
   await page.reload();
@@ -115,7 +112,7 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
   await expect(shortcuts.locator('[data-shortcut="newPage"]')).toHaveCount(0);
   const order = await shortcuts.locator("[data-shortcut]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-shortcut")));
   // (Library only where it is on.)
-  expect(order.filter((row) => row !== "library").slice(0, 3)).toEqual(["graph", "tasks", "page"]);
+  expect(order.filter((row) => row !== "library").slice(0, 3)).toEqual(["page", "graph", "tasks"]);
 });
 
 test("sections: Show N, moved to the Meetings tab, added again; kept after a reload", async ({ page }, info) => {
@@ -299,7 +296,8 @@ test("a branch focused in a space's own section shows there, with its way back, 
   const sidebar = page.locator("aside.sidebar");
   const own = sidebar.locator('[data-section-kind="space"]');
   await own.locator(`.page-nav[data-page-id="${made.id}"]`).click({ button: "right", timeout: 30_000 });
-  await page.getByRole("menu", { name: `Aktionen für ${title}` }).getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
+  await page.getByRole("menu", { name: `Aktionen für ${title}` }).getByRole("menuitem", { name: "Mehr" }).click();
+  await page.getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
   const tree = sidebar.getByRole("tree", { name: `Seiten unter ${title}` });
   await expect(tree).toBeVisible();
   await expect(own.getByRole("tree", { name: `Seiten unter ${title}` })).toBeVisible();

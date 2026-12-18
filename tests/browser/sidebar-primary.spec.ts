@@ -47,7 +47,7 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
     let previousBottom: number | undefined;
     // Every row in its order (Library only where it is on).
     const all = await rows.locator("[data-shortcut]").all();
-    expect(all.length).toBeGreaterThanOrEqual(3);
+    expect(all.length).toBeGreaterThanOrEqual(2);
     await expect(rows.locator("[data-shortcut]").first()).toHaveAttribute("data-shortcut", "tasks");
     for (const row of all) {
       await expect(row).toBeVisible();

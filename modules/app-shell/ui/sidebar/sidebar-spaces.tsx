@@ -49,7 +49,10 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
           autoFocus={opened}
           onChange={(e) => setTreeFilter(e.target.value)}
           onBlur={(e) => {
-            if (!e.currentTarget.value) closePagesFilter();
+            // Folding moves the rows below up: a click on one of them (View
+            // all, a page) would land on the next. Only focus leaving the
+            // sidebar folds an empty field; Escape folds it at once.
+            if (!e.currentTarget.value && !e.currentTarget.closest("aside")?.contains(nodeOf(e.relatedTarget))) closePagesFilter();
           }}
           onKeyDown={(e) => {
             if (e.key !== "Escape" || e.nativeEvent.isComposing) return;

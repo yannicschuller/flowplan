@@ -70,7 +70,8 @@ test("changing the hash before hydration cancels the earlier Home click", async 
 test("a page link still opens when its response arrives after sidebar hydration", async ({ page, isMobile }) => {
   const doc = await createDocument(page, "Delayed document");
   const sidebar = page.locator("aside.sidebar");
-  const search = sidebar.getByRole("button", { name: /^Suchen/ });
+  // (Before hydration the sidebar is inert, out of the accessibility tree.)
+  const search = sidebar.locator(".sidebar-search-nav > button").first();
   const release = Promise.withResolvers<void>();
   let responseHeld = false;
   const matchesPage = (url: URL) => url.pathname === `/api/pages/${doc.id}`;

@@ -3347,7 +3347,7 @@
     },
     "tests/browser/inbox.spec.ts": {
       "upstream": "c81ce3c0a8bfbbbec0da718a9e05f9c0d80771dc",
-      "fork": "39ceea72bb451eaa79c1f8b60cb8505630ebf67e"
+      "fork": "3c3e1d23fa98c61a4ec60292cd62c886fcb62a22"
     },
     "tests/browser/indent.spec.ts": {
       "upstream": "c1c2e4e577ad74f02db7ef19c6bbc6cd4cd4e49e",
@@ -3631,7 +3631,7 @@
     },
     "tests/browser/mobile-text-size.spec.ts": {
       "upstream": "d57723c2f81430b7ed8987326362ee02ef59cd36",
-      "fork": "b3148aa5acc91b4c2c80e51c91e7fbd5ba83b1e7"
+      "fork": "787b787c4b9cd9b4394774d5fc706f74c2823838"
     },
     "tests/browser/mobile-workspace-switch.spec.ts": {
       "upstream": "09080836f40bca85109393fba60fd491d0cb85d2",
@@ -3839,7 +3839,7 @@
     },
     "tests/browser/offline-create.spec.ts": {
       "upstream": "86b913d61016f1f12aefc3e57ac3d13bda73d2eb",
-      "fork": "67e029dcf229fedd863ae5b3a023eb940a3b8ce0"
+      "fork": "600df611316cc33e3b24d39702ce66ad5a2254c6"
     },
     "tests/browser/offline-database.spec.ts": {
       "upstream": "7f5411300d04f3f0a5e97eb44fc2692d15679b1d",
@@ -3987,11 +3987,11 @@
     },
     "tests/browser/page-tree-bulk-lock.spec.ts": {
       "upstream": "7d79ae73c6b9a5f853c6fe53b505daead84d6d31",
-      "fork": "559d013b1e5b66ffb4ed55b2ee836ab7175c021a"
+      "fork": "5d37d15fda967851a5f6dd094008bdb511f2079f"
     },
     "tests/browser/page-tree-bulk.spec.ts": {
       "upstream": "a65a35efe23a8b4dcd3e2677287e37e89ce935e2",
-      "fork": "757248b0490acb837547fa4682eee797fe6b9478"
+      "fork": "65ea2f0efbbceeee6ce7c269ebc12cc491e74600"
     },
     "tests/browser/page-tree-drag-render.spec.ts": {
       "upstream": "d5b9864d23d1a3b15e8c9c31cb78ace929e5f9eb",
@@ -4419,11 +4419,11 @@
     },
     "tests/browser/sidebar-and-records.spec.ts": {
       "upstream": "acb34be3b65a5f2f77c6fd30546212c711419b69",
-      "fork": "2e943df22539985d15450fcc53553652482f970f"
+      "fork": "61f576d87c257a02a77d134eb6626ae54ef050a7"
     },
     "tests/browser/sidebar-branch-focus.spec.ts": {
       "upstream": "0cb4988ec753e754eee48e9e0e591726a2a1ccf2",
-      "fork": "a55e88c17aa8920469043ae71daadce556e94f8b"
+      "fork": "86b2628779aafe6cfbc088ce132cf10a28be2680"
     },
     "tests/browser/sidebar-collapsed-reload.spec.ts": {
       "upstream": "dd72225b47538c10c238fb876c0015062f3b27f6",
@@ -4503,7 +4503,7 @@
     },
     "tests/browser/space-export.spec.ts": {
       "upstream": "aa9863085b4ef2df4c5c4211d4314af755497863",
-      "fork": "ac9b83c1ebe3cbcb971138c13c87a0bd221cbfbe"
+      "fork": "06d1ace47440d298104ee17ca3f616ca01e91633"
     },
     "tests/browser/space-icon-image.spec.ts": {
       "upstream": "ac6e33ef227e419603527d33c14445cef1885644",

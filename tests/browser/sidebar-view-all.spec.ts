@@ -154,12 +154,14 @@ test("a space: Show 3 of its top pages, the open page past them, every match whi
 
   // A Shift range across the hidden fourth page selects only the pages shown.
   if (!mobile) {
-    await section.getByRole("button", { name: "Seiten auswählen" }).click();
+    await section.getByRole("button", { name: /^Bereich .* verwalten$/ }).click();
+    await page.getByRole("menuitem", { name: "Seiten auswählen" }).click();
     await tree.locator(`[data-page-id="${ids[1]}"] .page-nav-title`).first().click();
     await tree.locator(`[data-page-id="${ids[4]}"] .page-nav-title`).first().click({ modifiers: ["Shift"] });
     await expect(page.getByText("3 ausgewählt")).toBeVisible();
     await expect(tree.locator(".multi-selected")).toHaveCount(3);
-    await section.getByRole("button", { name: "Seiten auswählen" }).click();
+    await section.getByRole("button", { name: /^Bereich .* verwalten$/ }).click();
+    await page.getByRole("menuitem", { name: "Auswahl beenden" }).click();
   }
 
   // While filtering every match shows, without View all.
