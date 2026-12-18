@@ -83,7 +83,7 @@ export function SettingsDialogNav({
       </div>
       <div ref={list} className="sv-side-scroll min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-4">
         {results ? (
-          <ul className="m-0 grid list-none gap-0.5 p-0 sv-side-list">
+          <ul className="m-0 display-grid list-none gap-0.5 p-0 sv-side-list">
             {results.length === 0 && <li className="p-1.5 text-md text-muted-foreground">{t("Nichts gefunden.", "Nothing found.")}</li>}
             {results.map((r, i) => (
               <li key={`${r.section.area}-${r.section.id}-${i}`}>
@@ -99,7 +99,7 @@ export function SettingsDialogNav({
                   }}
                 >
                   <r.section.Icon size={16} aria-hidden className="mt-0.5" />
-                  <span className="grid min-w-0">
+                  <span className="display-grid min-w-0">
                     <span className="truncate" title={tx(r.entry?.title ?? r.section.title)}>
                       {tx(r.entry?.title ?? r.section.title)}
                     </span>
@@ -118,7 +118,7 @@ export function SettingsDialogNav({
               <h3 id={`settings-dialog-nav-${g.id}`} className={HEADING}>
                 {titles[g.id]}
               </h3>
-              <ul className="sv-side-list m-0 grid list-none gap-0.5 p-0">
+              <ul className="sv-side-list m-0 display-grid list-none gap-0.5 p-0">
                 {g.id === "instance" && (
                   <li>
                     <a href={settingsHash({ area: "admin" })} data-area="admin" data-section="overview" className={ROW} aria-current={home === "admin" ? "page" : undefined}>

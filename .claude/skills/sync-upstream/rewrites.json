@@ -1868,7 +1868,7 @@
       "to": [
         "tests/settings-level.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is). Use the verified session identity and the shared Zod rejection check for settings changes."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is). Use the verified session identity and the shared Zod rejection check for settings changes. The settings dialog shows no level marks: the card's mark is guarded by `marked`."
     },
     {
       "from": "tests/setup-restore.test.ts",
@@ -76304,7 +76304,7 @@
       "to": [
         "tests/sidebar-tools-pref.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. The workspace menu always has a Settings row now, so the shell no longer calls settingsInMenu."
     },
     {
       "from": "modules/app-shell/ui/workspace-app.tsx",

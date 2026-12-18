@@ -7895,7 +7895,7 @@
     },
     "tests/settings-level.test.ts": {
       "upstream": "f3b5759740d4a96b066a0d20583146553ff9d83d",
-      "fork": "088707b314a3804bbc8fa5234a52d250f8df0d16"
+      "fork": "56e91f0ec78652c85f9ded5d365823e7bab6bc8b"
     },
     "tests/settings-lost-update.test.ts": {
       "upstream": "7f461588ab2bfb60e9e2ad1d13ec177394245d08",
@@ -7983,7 +7983,7 @@
     },
     "tests/sidebar-tools-pref.test.ts": {
       "upstream": "a7e72b8c0142b5133e9b0414dd0dd36304fd490d",
-      "fork": "cc1c2ca5c3989de92f79399fcc4272581ccaaa5e"
+      "fork": "0bc19cdc54120c2481d7cc629f012bce5a65ea1b"
     },
     "tests/sign-in-ways.test.ts": {
       "upstream": "9d3fd0418abb44dd14ce9122b305818eb5f54986",

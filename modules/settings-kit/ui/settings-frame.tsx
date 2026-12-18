@@ -7,13 +7,14 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
+import { TABLET_UP_MEDIA } from "@/modules/ui/phone-media";
 import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
 import { leaveTo, recentPlaces } from "../history-nav";
 import { parseSettingsHash } from "../settings-sections";
 
 // Where the settings are a dialog: the width the sidebar, the nav and one
 // readable column need side by side.
-export const SETTINGS_DIALOG_MEDIA = "(min-width: 768px)";
+export const SETTINGS_DIALOG_MEDIA = TABLET_UP_MEDIA;
 
 // The place the person came from: the last place visited in this tab that
 // is no settings address, else the start page.

@@ -254,3 +254,48 @@
 .settings-dialog-body .setting-control .fp-select.open {
   background: var(--hover);
 }
+/* A row with a tile in front of its text (a connected app). */
+.setting-row-icon {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+.setting-row-tile {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--muted);
+}
+/* "Customize by type" on the notifications page. */
+.settings-disclosure {
+  margin-bottom: 32px;
+}
+.settings-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.settings-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.settings-disclosure > summary > svg {
+  flex: none;
+  color: var(--muted);
+}
+.settings-disclosure[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.settings-disclosure > div {
+  padding-top: 16px;
+}

@@ -68,12 +68,12 @@ export default function NotificationsSection() {
         {query.isError && <p role="alert">{query.error.message}</p>}
         {chatApps && <MessengerSettings overview={messengers} onChange={setMessengers} />}
         {kinds && (
-          <details className="settings-disclosure mb-8" open={opened || undefined}>
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 border-b border-b-border pb-2 text-[1.0625rem] font-semibold [&::-webkit-details-marker]:hidden">
-              <CaretRight size={14} aria-hidden className="shrink-0 text-muted-foreground [details[open]>summary>&]:rotate-90" />
+          <details className="settings-disclosure" open={opened || undefined}>
+            <summary>
+              <CaretRight size={14} aria-hidden />
               {t("Nach Art anpassen", "Customize by type")}
             </summary>
-            <div className="pt-4">{kinds}</div>
+            <div>{kinds}</div>
           </details>
         )}
         <FreeBusySetting />

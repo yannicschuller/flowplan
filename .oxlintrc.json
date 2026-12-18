@@ -1517,7 +1517,7 @@
       }
     },
     {
-      "files": ["modules/settings/ui/settings.tsx", "modules/settings/ui/nav.tsx"],
+      "files": ["modules/settings/ui/settings.tsx", "modules/settings/ui/nav.tsx", "modules/settings/ui/nav-dialog.tsx"],
       "rules": {
         "shadcn/no-unknown-classes": [
           "error",
@@ -1525,7 +1525,7 @@
             "allow": [
               "utility-content", "settings-shell", "settings-page", "admin-page", "settings-search", "button", "compact", "settings-refresh",
               "sv", "sv-main", "sv-mini", "sv-side", "sv-side-scroll", "sv-side-home", "sv-side-fold-all", "sv-side-group", "sv-side-list", "sv-side-text",
-              "sv-side-top", "sv-side-search", "settings-dialog-body", "settings-dialog-pane"
+              "sv-side-top", "sv-side-search", "settings-dialog-body", "settings-dialog-pane", "settings-dialog-nav"
             ]
           }
         ],

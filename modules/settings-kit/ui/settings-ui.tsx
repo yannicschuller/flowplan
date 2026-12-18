@@ -109,8 +109,8 @@ export function SettingRow({
   return (
     <div className={`setting-row${wide ? " wide" : ""}`} id={anchor}>
       {icon ? (
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-hover text-secondary-text" aria-hidden>
+        <div className="setting-row-icon">
+          <span className="setting-row-tile" aria-hidden>
             {icon}
           </span>
           {text}
