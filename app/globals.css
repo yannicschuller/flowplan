@@ -14197,8 +14197,107 @@ details[data-heading] > summary {
   color: var(--muted);
   font-size: 12px;
 }
-/* Touch: only the block with the caret has a handle (no hover), large
-   enough to tap – 44 × 44 px, reaching out into the margin. */
+/* "Blöcke anordnen" (#1315, components/block-arrange.tsx): the page's
+   blocks as compact rows in a sheet – kind and one line of text, ↑/↓ and a
+   large grip on the right (held to drag, the row follows the finger). */
+.block-arrange-sheet .block-arrange-hint {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
+}
+.block-arrange-error {
+  margin: 0 0 8px;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+.block-arrange-list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.block-arrange-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 4px 0 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.block-arrange-row.lifted {
+  position: relative;
+  z-index: 2;
+  translate: 0 var(--arrange-shift, 0px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.block-arrange-list.dragging .block-arrange-row:not(.lifted) {
+  opacity: 0.85;
+}
+.block-arrange-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.block-arrange-kind {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.block-arrange-preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.block-arrange-preview.empty {
+  color: var(--muted);
+  font-style: italic;
+}
+.block-arrange-row .icon-button {
+  min-width: 40px;
+  min-height: 44px;
+}
+.block-arrange-row .icon-button:disabled {
+  opacity: 0.3;
+}
+.block-arrange-grip {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  /* Held to lift (as a block's handle): a swipe over it scrolls the sheet. */
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.block-arrange-grip[data-drag-lifted],
+.block-arrange-row.lifted .block-arrange-grip {
+  background: var(--hover);
+  color: var(--text);
+  cursor: grabbing;
+}
+.block-arrange-drop {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--blue);
+  pointer-events: none;
+}
+/* Touch: every block shows a faint handle (#1315: before, only the block
+   with the caret had one, so moving a block meant tapping into its text and
+   opening the keyboard first); the caret's and a chosen block's stand out.
+   Large enough to tap – 44 × 44 px, reaching out into the margin. A tap
+   opens the block's menu without the keyboard, a hold drags. */
 @media (pointer: coarse) {
   .document-block-handle {
     height: 44px;
@@ -14218,8 +14317,7 @@ details[data-heading] > summary {
     inset: 0 0 0 -20px;
   }
   .block-handle-layer:not(.always-handles) .document-block-handle:not(.active, .selected, :focus-visible) {
-    opacity: 0;
-    pointer-events: none;
+    opacity: 0.3;
   }
   .document-block-handle.active,
   .always-handles .document-block-handle {

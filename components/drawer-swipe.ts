@@ -26,7 +26,11 @@ const DECIDE = 10;
 // page tree by a thumb drifts sideways a little.
 const SLANT = 1.3;
 const IGNORE =
-  "[role=dialog], canvas, .whiteboard, .wb-root, input[type=range], [data-no-edge-swipe], .sidebar-resize";
+  "[role=dialog], canvas, .whiteboard, .wb-root, input[type=range], [data-no-edge-swipe]:not([data-no-edge-swipe=held]), .sidebar-resize";
+// Kept from the drawer only once a finger has held them (a block handle,
+// #1315: one per block on touch screens): a quick swipe from one opens the
+// drawer, a held one drags its block.
+const HELD = "[data-no-edge-swipe=held]";
 
 export function useDrawerSwipe(
   open: boolean,
@@ -70,6 +74,7 @@ export function useDrawerSwipe(
     let last = { x: 0, t: 0 };
     let velocity = 0;
     let pointer: { id: number; target: Element | null } | null = null;
+    let holdable: Element | null = null;
     let unlisten: (() => void) | null = null;
     const parts = () => ({
       sidebar: document.querySelector<HTMLElement>(".app-shell > .sidebar"),
@@ -112,6 +117,7 @@ export function useDrawerSwipe(
       const touch = e.touches[0];
       const target = e.target as Element | null;
       if (target?.closest(IGNORE)) return;
+      holdable = target?.closest(HELD) ?? null;
       const { open } = state.current;
       if (!open && !applies()) return;
       if (open) {
@@ -163,7 +169,8 @@ export function useDrawerSwipe(
         if (
           Math.abs(dy) * SLANT > Math.abs(dx) ||
           (start.open ? dx > 0 : dx < 0) ||
-          !e.cancelable
+          !e.cancelable ||
+          holdable?.hasAttribute("data-drag-lifted")
         ) {
           start = null;
           unlisten?.();

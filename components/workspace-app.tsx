@@ -381,7 +381,8 @@ import { templateCategories, templateKindLabel } from "@/lib/template-categories
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
-import { Archive, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, FilePdf, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { Archive, ArrowsDownUp, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, FilePdf, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { ARRANGE_BLOCKS_EVENT } from "@/lib/block-arrange";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
 import { knownConversation as knownChat } from "./chat/chat-store";
 import { useActivityReport } from "./activity-report";
@@ -7551,6 +7552,21 @@ export default function WorkspaceApp({
                         <ArrowRight />
                         {t("Verschieben", "Move")}
                       </PageMenu.Item>
+                      {/* Phones (#1315): the page's blocks as rows to move
+                          by touch, without the keyboard
+                          (components/block-arrange.tsx). */}
+                      {phone && data.page.kind === "document" && editable && !data.locked && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          onSelect={() =>
+                            // Once the menu's sheet has closed.
+                            setTimeout(() => document.querySelector("main .ProseMirror[contenteditable='true']")?.dispatchEvent(new CustomEvent(ARRANGE_BLOCKS_EVENT)), 60)
+                          }
+                        >
+                          <ArrowsDownUp />
+                          {t("Blöcke anordnen", "Arrange blocks")}
+                        </PageMenu.Item>
+                      )}
                       {/* The sidebar's tree shows this branch (#318); on phones the drawer opens to show it. */}
                       {hasSubPages(data.page.id) && branchRef.current !== data.page.id && (
                         <PageMenu.Item
