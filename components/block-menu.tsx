@@ -1,7 +1,7 @@
 "use client";
 // The menu of a block (components/document-block-controls.tsx): a click on
 // the handle opens it next to the handle; on phones it is a bottom sheet.
-// Entries can open a second level ("Move below …", "Turn into …"); Escape
+// Entries can open a second level ("Move to …", "Turn into …"); Escape
 // or the back button returns to the first one. Other menus use it too (the
 // meeting block's settings, #229): placed below their button, with a value
 // beside an entry, entries that stay open (switches) and levels with a form.

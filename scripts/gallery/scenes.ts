@@ -4471,6 +4471,46 @@ const errorScenes: Scene[] = [
 ];
 
 const mobileScenes: Scene[] = [
+  // Moving blocks on a phone (#1315): a faint handle at every block (no
+  // caret, no keyboard), "Arrange blocks" with its rows and grips, and
+  // "Move to …" listing every place of the page.
+  {
+    id: "phone-block-handles",
+    group: "Mobile-only",
+    title: "Faint block handles on a phone",
+    devices: ["phone"],
+    covers: ["components/document-block-controls.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Handles");
+      await page.getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ }).waitFor();
+    },
+  },
+  {
+    id: "phone-block-arrange",
+    group: "Mobile-only",
+    title: "Arrange blocks",
+    devices: ["phone"],
+    covers: ["components/block-arrange.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Arrange");
+      await page.getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ }).click();
+      await page.getByRole("menuitem", { name: "Arrange blocks", exact: true }).click();
+      await waitDialog(page, "Arrange blocks");
+    },
+  },
+  {
+    id: "phone-block-move-to",
+    group: "Mobile-only",
+    title: "Block menu: move to …",
+    devices: ["phone"],
+    covers: ["components/document-block-controls.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Move to");
+      await page.getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ }).click();
+      await page.getByRole("menuitem", { name: "Move to …", exact: true }).click();
+      await page.getByRole("menuitem", { name: "To the end", exact: true }).waitFor();
+    },
+  },
   {
     id: "phone-drawer",
     group: "Mobile-only",

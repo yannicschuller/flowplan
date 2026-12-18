@@ -1,6 +1,7 @@
 ---
 keywords: block, handle, block menu, move, drag, select, duplicate, indent, text direction, tabs, table of contents, sub-pages, recently updated, status badge
 new: selecting-several-blocks 2026-11-13
+new: moving-blocks-on-a-phone 2026-12-18
 ---
 
 # Working with blocks
@@ -11,7 +12,7 @@ Every block has a handle on its left: drag it to move the block, click it to ope
 
 ## Handle and dragging
 
-**+** and a handle (`⋮⋮`) appear to the left of a block – to keep the page calm, only at the block under the mouse pointer (anywhere on its row, the margin to its left included); while you type, they stay hidden until you move the mouse again. The handle sits where the block's text starts, so an indented paragraph has it next to its text. Blocks inside toggles, callouts and quotes have a handle of their own; the box keeps its handle too. In callouts and quotes the box's handle also stands for its first line; further paragraphs inside have their own. {since=0.9.6} A [meeting block](/meetings) has one handle at its title row for the whole block; the blocks in its summary keep theirs. Blocks inside a closed toggle have no handle until it is opened. You can still reach the handles by keyboard (<kbd>Tab</kbd> outside the text); a handle with keyboard focus always shows, with a ring. On touch devices only the block with the cursor has a handle, large enough to tap – so tap into the block first. Empty paragraphs have no handle unless the cursor is in them. To see every handle, turn on **Settings → Appearance & language → Editor → Always show block handles** (on this device). Reading mode and locked pages have no handles.
+**+** and a handle (`⋮⋮`) appear to the left of a block – to keep the page calm, only at the block under the mouse pointer (anywhere on its row, the margin to its left included); while you type, they stay hidden until you move the mouse again. The handle sits where the block's text starts, so an indented paragraph has it next to its text. Blocks inside toggles, callouts and quotes have a handle of their own; the box keeps its handle too. In callouts and quotes the box's handle also stands for its first line; further paragraphs inside have their own. {since=0.9.6} A [meeting block](/meetings) has one handle at its title row for the whole block; the blocks in its summary keep theirs. Blocks inside a closed toggle have no handle until it is opened. You can still reach the handles by keyboard (<kbd>Tab</kbd> outside the text); a handle with keyboard focus always shows, with a ring. On touch devices every block has a faint handle, large enough to tap; the one of the block with the cursor is stronger ([on a phone](#moving-blocks-on-a-phone)). {since=0.15.1} Empty paragraphs have no handle unless the cursor is in them. To see every handle, turn on **Settings → Appearance & language → Editor → Always show block handles** (on this device). Reading mode and locked pages have no handles.
 
 - **+** adds an empty block below and opens the [block menu with /](/documents#the-block-menu-with) right away; hold <kbd>⌥</kbd>/<kbd>Alt</kbd> to add it above. This works below any block, including tables, images, embeds and columns. Blocks inside columns have no **+** of their own – <kbd>Enter</kbd> and `/` work there. {since=0.9.6}
 - **Dragging** the handle shows an insertion line – also into callouts, quotes or columns. How far left or right you drag picks the level: to the right over a list item the block becomes its sub-item (the line indents), to the left it lands one level up – that's how you nest lists and move blocks into or out of toggles. The block that will receive the drop – a list item, list, toggle, callout, quote or column – is lightly tinted while you drag. At the left or right edge of a block you get columns. Hold <kbd>⌥</kbd>/<kbd>Alt</kbd> when you let go to drop a **copy**; the original stays.
@@ -30,7 +31,7 @@ A click on the handle selects the block and opens the **block menu** (from the b
   **Text** on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}
 - **Colour** – text or background colour for the whole block (see [block colours](/formatting#block-colours))
 - **Add block below** and **Add block above** – an empty block with the block menu with /, also on touch devices {since=0.9.6}
-- **Copy** (++⌘ C++), **Cut** (++⌘ X++) {since=0.9.6}, **Duplicate** (++⌘ D++), **Move** (up, down, below a heading of the page, to the top or to the end), **Comment**, **Ask AI**, **Copy link to block** and **Delete**
+- **Copy** (++⌘ C++), **Cut** (++⌘ X++) {since=0.9.6}, **Duplicate** (++⌘ D++), **Move** (up, down, or with **Move to …** to the top, below any block of the page or to the end {since=0.15.1}), **Comment**, **Ask AI**, **Copy link to block** and **Delete**
 - **Callout type**, **Symbol** and **Colour** (callouts), **Width** (videos and embeds) and **Text direction** where they fit
 - **Compact** and **Full width** for linked databases (see below)
 - **Select several** – the selection mode on touch devices
@@ -48,7 +49,18 @@ Both belong to the block: copying, duplicating, page copies, templates and the a
 
 With a mouse, drag a **rectangle** from the margin or an empty spot: every block it touches is selected and tinted light blue. <kbd>Esc</kbd> in a block or a click on its handle selects it (after the click, <kbd>Esc</kbd> first closes the block menu and the selection stays). ++↑++/++↓++ select the block before or after, ++⇧ ↑++/++⇧ ↓++ or ++⇧++-click on a handle extend the selection, ++⌘ A++ (++Ctrl A++) selects all blocks. In text, the first ++⌘ A++ selects the block's text, the second all blocks. {since=0.9.6} On the selection, <kbd>Delete</kbd>, ++⌘ D++ (duplicate), ++⌘ ⇧ ↑/↓++ (move), <kbd>Tab</kbd>/++⇧ Tab++ (indent), ++⌘ C++/++⌘ X++/++⌘ V++ (copy, cut, paste blocks after it) and `/` (block menu for all) work; dragging any of their handles moves all. Copied or cut blocks are pasted back as blocks, also in another page; other apps get the text. A click into the text or <kbd>Esc</kbd> ends the selection.
 
-On touch devices **Select several** in the block menu starts the **selection mode**: circles take the place of the handles, a tap selects a block, another one extends the selection up to it; when all items of a list are chosen, the whole list is. The bar at the bottom moves, copies, duplicates, moves below a heading or deletes the selection, **⋯** holds the rest of the block menu, **Cut** included. {since=0.9.6} **Done** or <kbd>Esc</kbd> ends the mode.
+On touch devices **Select several** in the block menu starts the **selection mode**: circles take the place of the handles, a tap selects a block, another one extends the selection up to it; when all items of a list are chosen, the whole list is. The bar at the bottom moves, copies, duplicates, moves it elsewhere or deletes the selection, **⋯** holds the rest of the block menu, **Cut** included. {since=0.9.6} **Done** or <kbd>Esc</kbd> ends the mode.
+
+## Moving blocks on a phone {since=0.15.1}
+
+Without a mouse or a keyboard:
+
+- **Tap a handle:** every block shows a faint handle on its left. A tap selects the block and opens the block menu without bringing up the keyboard. **Move up** and **Move down** keep the menu open, so you can tap several times; the block stays in view.
+- **Hold a handle and drag:** after a short hold the block lifts, and the page scrolls along at its top and bottom edge – the closer to the edge, the faster. The tab bar and the keyboard don't count as part of the page. In the iPhone and iPad app the back swipe from the left edge no longer takes a held handle away (with an up-to-date app).
+- **Move to …** in the block menu lists every place on the page: **To the top**, below every block (headings with their level) and **To the end**.
+- **Arrange blocks** (in the block menu and in the page's **⋯** menu) shows every block of the page as a compact row with its kind and one line of text. Hold the grip on the right for a moment and drag the row into place, or tap ++↑++/++↓++. **Done** closes the view.
+
+Every move is a step of its own to undo, and everyone who has the page open sees it right away.
 
 ## Indent
 
