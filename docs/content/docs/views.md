@@ -4,7 +4,7 @@ keywords: Gruppieren nach, Gruppierung, Swimlanes, Spalten, Ansicht, Kanban, Boa
 
 # Ansichten
 
-Eine Datenbank kann beliebig viele Ansichten haben. Jede Ansicht zeigt dieselben Einträge mit eigener Darstellung, eigenen Filtern, Sortierungen und Gruppen.
+Eine Datenbank kann beliebig viele Ansichten haben, jede mit eigener Darstellung, eigenen Filtern, Sortierungen und Gruppen.
 
 {since=0.12.0} Einträge ohne Wert stehen beim Sortieren immer am Ende, auf- wie absteigend.
 
@@ -12,21 +12,21 @@ Eine Datenbank kann beliebig viele Ansichten haben. Jede Ansicht zeigt dieselben
 
 ![Die Datenbank „Projects“ in der Kalenderansicht: oben die Reiter Table, Board, Calendar, Timeline, Gallery, darunter der November 2026 mit Einträgen](/screenshots/calendar.webp "Eine Datenbank in der Kalenderansicht, mit den Reitern der anderen Ansichten.")
 
-Neue Ansicht: **+** neben den Ansichtsreitern, dann eine der {{facts.views|word}} Darstellungen anklicken. {since=0.15.1} **Ansicht und Eigenschaften** steuert, welche Eigenschaften sichtbar sind und in welcher Reihenfolge.
+Neue Ansicht: **+** neben den Ansichtsreitern, dann eine der {{facts.views|word}} Darstellungen anklicken. **Ansicht und Eigenschaften** öffnet **Ansicht konfigurieren** als Seitenfenster neben der Ansicht. {since=0.15.1}
 
-Ein **Rechtsklick** oder Klick auf den gezeigten Ansichtsreiter öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (Einträge bleiben erhalten; die letzte Ansicht ist nicht löschbar). Mit der Maus **per Ziehen umsortieren**, Doppelklick benennt um. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü mit **Nach links** und **Nach rechts**.
+Ein **Rechtsklick** oder Klick auf den gezeigten Ansichtsreiter öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (Einträge bleiben erhalten; die letzte Ansicht bleibt). Per Ziehen umsortieren, Doppelklick benennt um. Auf Touchscreens öffnet langes Drücken das Menü.
 
-**Standardansicht:** Die Ansicht, die beim Öffnen der Datenbank zuerst erscheint – etwa das Board statt der Tabelle. Ohne Einstellung ist es die erste Ansicht. Ein kleiner Stern im Reiter markiert sie; einstellbar auch in den Einstellungen der Ansicht (praktisch auf dem Handy).
+**Standardansicht:** Die Ansicht, die beim Öffnen der Datenbank zuerst erscheint – etwa das Board statt der Tabelle. Ohne Einstellung ist es die erste Ansicht. Ein Stern im Reiter markiert sie; einstellbar auch in den Einstellungen der Ansicht.
 
 ## Einträge per Ziehen ordnen
 
 In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (⋮⋮) an eine andere Stelle ziehen; Karten im Board und in der Galerie auch mit der Maus an der ganzen Karte.
 
-- **Maus:** Erst nach ein paar Pixeln Bewegung beginnt das Ziehen – ein einfacher Klick öffnet weiterhin den Eintrag bzw. am Griff den Dialog **Eintrag verschieben**. Während des Ziehens folgt eine angehobene Kopie dem Zeiger, und eine blaue Linie zeigt, wo der Eintrag landet. Über einer Gruppenüberschrift landet er am Ende dieser Gruppe (und wechselt die Gruppe).
+- **Maus:** Erst nach ein paar Pixeln Bewegung beginnt das Ziehen – ein einfacher Klick öffnet weiterhin den Eintrag bzw. am Griff den Dialog **Eintrag verschieben**. Eine angehobene Kopie folgt dem Zeiger, eine blaue Linie zeigt das Ziel. Über einer Gruppenüberschrift landet er am Ende dieser Gruppe (und wechselt die Gruppe).
 - **Am Rand scrollen:** Nahe am Rand der Tabelle, des Boards oder des Fensters scrollt die Ansicht mit, waagrecht wie senkrecht.
 - **Abbrechen:** <kbd>Esc</kbd> während des Ziehens legt alles zurück, nichts wird geändert.
-- **Touchscreens:** Den Griff kurz halten (etwa 0,3 Sekunden), bis sich der Eintrag abhebt, dann ziehen. Ein schnelles Wischen über den Griff scrollt wie gewohnt; ein kurzes Tippen öffnet **Eintrag verschieben**. Im Board ziehen Griff und Spaltengriff sofort.
-- **Tastatur:** Den Griff fokussieren, <kbd>Leertaste</kbd> hebt den Eintrag an, <kbd>↑</kbd>/<kbd>↓</kbd> verschieben ihn (im Board <kbd>←</kbd>/<kbd>→</kbd> in die Nachbarspalte, <kbd>Pos1</kbd>/<kbd>Ende</kbd> an den Anfang oder das Ende), <kbd>Leertaste</kbd> oder <kbd>Enter</kbd> legt ab, <kbd>Esc</kbd> bricht ab. Screenreader hören jede Position. ++Alt ↑/↓++ verschiebt weiterhin sofort um eine Stelle.
+- **Touchscreens:** Den Griff kurz halten (etwa 0,3 Sekunden), bis sich der Eintrag abhebt, dann ziehen. Schnelles Wischen scrollt; ein kurzes Tippen öffnet **Eintrag verschieben**. Im Board ziehen Griff und Spaltengriff sofort.
+- **Tastatur:** Den Griff fokussieren, <kbd>Leertaste</kbd> hebt den Eintrag an, <kbd>↑</kbd>/<kbd>↓</kbd> verschieben ihn (im Board <kbd>←</kbd>/<kbd>→</kbd> in die Nachbarspalte, <kbd>Pos1</kbd>/<kbd>Ende</kbd> an den Anfang oder das Ende), <kbd>Leertaste</kbd> oder <kbd>Enter</kbd> legt ab, <kbd>Esc</kbd> bricht ab. ++Alt ↑/↓++ verschiebt weiterhin sofort um eine Stelle.
 - Ein Eintrag lässt sich so auch auf eine **Datenbank in der Seitenleiste** ziehen (siehe [Einträge kopieren und verschieben](/databases#eintraege-kopieren-und-verschieben)).
 
 ## Tabelle
@@ -37,8 +37,8 @@ In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (�
 - **Gruppieren:** Chip **Gruppieren** → **Gruppieren nach** (voreingestellt **Keine Gruppierung**) gruppiert die Tabelle, **Untergruppen nach** fügt eine Ebene hinzu und **Weitere Ebenen …** bis zu fünf. Gruppen lassen sich einklappen und zeigen Zusammenfassungen.
 - **Spalten fixieren** {since=0.15.0}: Die Titelspalte bleibt beim seitlichen Scrollen stehen. **Spalte fixieren** im [Spaltenmenü](/properties-and-formulas#menue-der-spaltenueberschrift) hält weitere links fest, **Fixierung lösen** gibt sie frei; ihre Zellen bleiben bearbeitbar. Auf dem Smartphone bleibt nur die erste (höchstens 40 % breit).
 - **Seiten** {since=0.15.0} unter **Ansicht konfigurieren**: 20 bis 200 Einträge pro Seite statt Nachladen beim Scrollen, Blättern in der Fußzeile („1–50 von 65.904“). Neue Suche, Filter und Sortierung beginnen auf Seite 1.
-- Beim Scrollen nach unten bleibt die Kopfzeile mit den Spaltennamen oben stehen – auf der ganzen Seite, in einer Datenbank in einem Dokument, in einem geöffneten Eintrag und in der geteilten Ansicht. Sie scrollt seitlich mit den Zeilen mit und verschwindet erst, wenn das Ende der Tabelle vorbei ist. {since=0.9.7}
-- **Zellen umbrechen** unter **Ansicht konfigurieren** zeigt den ganzen Inhalt jeder Zelle: Text bricht um, Mehrfachauswahlen, Relationen und Personen stehen auf mehreren Zeilen, und jede Zeile wird so hoch wie ihre höchste Zelle – höchstens zehn Zeilen je Zelle, danach folgt „…“. Die Einstellung gehört zur Ansicht und gilt für alle, auch in verknüpften Datenbanken und veröffentlichten Tabellen. Ausgeschaltet bleibt jede Zeile einzeilig. {since=0.12.3}
+- Beim Scrollen nach unten bleibt die Kopfzeile mit den Spaltennamen oben stehen – auch in Dokumenten, geöffneten Einträgen und der geteilten Ansicht. Sie scrollt seitlich mit den Zeilen mit. {since=0.9.7}
+- **Zellen umbrechen** unter **Ansicht konfigurieren** zeigt den ganzen Inhalt jeder Zelle: Text bricht um, Mehrfachauswahlen, Relationen und Personen stehen auf mehreren Zeilen, und jede Zeile wird so hoch wie ihre höchste Zelle – höchstens zehn Zeilen je Zelle, danach folgt „…“. Die Einstellung gehört zur Ansicht und gilt für alle, auch in verknüpften Datenbanken und veröffentlichten Tabellen. {since=0.12.3}
 - **Zeilen abwechselnd hinterlegen** {since=0.15.1} unter **Ansicht konfigurieren** hinterlegt jede zweite Zeile dezent (pro Ansicht, anfangs aus).
 
 ## Board
@@ -46,14 +46,14 @@ In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (�
 Die Kanban-Ansicht gruppiert Karten in Spalten, etwa nach Status, Auswahl, Person oder Relation.
 
 - Karten per Drag and Drop verschieben – in eine andere Spalte ändert das die gruppierende Eigenschaft; die Zielspalte öffnet der Karte eine Lücke.
-- **Neu** am Fuß einer Spalte legt einen Eintrag direkt in dieser Gruppe an.
-- Spalten umsortieren, ausblenden oder einklappen; „Ohne Gruppe“ sammelt Einträge ohne Wert und erscheint nur, wenn es solche gibt – oder während du eine Karte ziehst, um dort ihre Gruppe zu entfernen. {since=0.11.6}
-- **Gruppe hinzufügen** rechts neben den Spalten legt einen eigenen Status an, etwa „Warten auf Kunde“, als neue Option der gruppierenden Auswahl-Eigenschaft und eigene Spalte.
-- Ohne Auswahl-Eigenschaft legt **Gruppe hinzufügen** eine Eigenschaft „Status“ mit deiner Gruppe als erster Option an und gruppiert das Board danach; die Einträge bleiben in „Ohne Gruppe“. Ein Hinweis über dem Board öffnet **Gruppieren nach**. {since=0.13.3}
-- **Spalten und Swimlanes:** Der Chip **Gruppieren** in der Werkzeugleiste öffnet **Gruppieren nach**: **Automatisch** – die Voreinstellung – nimmt die erste Auswahl-Eigenschaft, oder du wählst eine beliebige Eigenschaft. Ist eine Eigenschaft gewählt, teilt **Swimlanes nach** das Board nach einer zweiten in Zeilen (**Keine Swimlanes** entfernt sie); darunter folgen **Leere Gruppen ausblenden** und **Gruppen sortieren**.
-- {since=0.14.1} Karten zeigen jede angehakte Eigenschaft mit Wert, auf festen Zeilen: Titel, Relationen (grau mit Symbol oder Punkt), Personen, Datum, Rest. **Spalten einfärben** unter **Ansicht konfigurieren** (voreingestellt an) tönt jede Spalte in der Farbe ihrer Option.
+- **Neu** am Fuß einer Spalte, eine umrandete Zeile in der Farbe der Spalte, legt einen Eintrag direkt in dieser Gruppe an.
+- Die Überschrift zeigt Namen und Anzahl; **…** klappt die Spalte ein, verschiebt oder blendet sie aus. „Ohne Gruppe“ sammelt Einträge ohne Wert und erscheint nur, wenn es solche gibt – oder beim Ziehen einer Karte, um ihre Gruppe zu entfernen. {since=0.11.6}
+- **Spalten und Swimlanes:** Der Chip **Gruppieren** in der Werkzeugleiste öffnet **Gruppieren nach**: **Automatisch** – die Voreinstellung – nimmt die erste Auswahl-Eigenschaft, oder du wählst eine beliebige Eigenschaft. Ist eine Eigenschaft gewählt, teilt **Swimlanes nach** das Board nach einer zweiten in Zeilen (**Keine Swimlanes** entfernt sie); darunter folgen **Leere Gruppen ausblenden**, **Gruppen sortieren** und **Spalten einfärben**. {since=0.15.1}
+- **Gruppen** in diesem Popover: ▲▼ sortiert um, das Auge blendet eine Spalte aus (die Einträge bleiben), **Alle ausblenden** alle, **Neue Gruppe** legt einen eigenen Status als neue Option und Spalte an. {since=0.15.1}
+- Ohne Auswahl-Eigenschaft bietet das Board **Gruppe hinzufügen**: Es legt eine Eigenschaft „Status“ mit deiner Gruppe als erster Option an und gruppiert das Board danach; die Einträge bleiben in „Ohne Gruppe“. {since=0.13.3}
+- {since=0.14.1} Karten zeigen jede angehakte Eigenschaft mit Wert, auf festen Zeilen: Titel, Relationen (grau mit Symbol oder Punkt), Personen, Datum, Rest, danach die Zahl der Kommentare. **Spalten einfärben** (voreingestellt an) tönt jede Spalte und ihre Karten in der Farbe ihrer Option.
 - Bei Mehrfachauswahl und Relationen kann eine Karte in mehreren Spalten erscheinen; Verschieben ersetzt nur die jeweilige Zuordnung.
-- Griff und Öffnen-Symbol erscheinen mit der Maus beim Darüberfahren oder Fokus. Auf Touchgeräten bleiben sie stehen: Karten am Griff ziehen (Wischen scrollt), Spalten am Griff ⋮⋮ ihrer Überschrift, mit der Maus an der Überschrift. <kbd>Esc</kbd> bricht ab. {since=0.14.1}
+- Mit der Maus erscheinen auf einer Karte beim Darüberfahren oder Fokus ein Stift (an Ort und Stelle umbenennen) und **…** (das Menü des Eintrags), unten rechts der Griff. Auf Touchgeräten bleibt er stehen: Karten am Griff ziehen (Wischen scrollt), Spalten am Griff ⋮⋮ ihrer Überschrift. <kbd>Esc</kbd> bricht ab. {since=0.15.1}
 
 ## Kalender
 
@@ -63,10 +63,11 @@ Monats-, Wochen- und Tagesansicht nach einem Datumsfeld.
 - Termine in 15-Minuten-Schritten verschieben, an den Rändern verlängern oder verkürzen.
 - Ganztägige Einträge (Monatsansicht und Ganztagszeile) mit der Maus auf einen anderen Tag ziehen, auf Touchgeräten am Griff ⋮⋮; der Zieltag ist gestrichelt umrandet, <kbd>Esc</kbd> bricht ab. Mit der Tastatur verschiebt ++Alt ←/→++ einen fokussierten Eintrag um einen Tag, ++Alt ↑/↓++ in der Monatsansicht um eine Woche.
 - Klick auf eine Stunde legt einen Termin an, **Ganztägig +** einen Ganztagseintrag.
-- Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst öffnet **Zeitzone** bei den Optionen das Feld. {since=0.11.0}
-- **Wochenbeginn** (Montag oder Sonntag) lässt sich pro Ansicht festlegen; ohne Einstellung folgt er der Sprache der Person, die den Kalender ansieht – Sonntag in [English (US)](/languages), sonst Montag.
+- Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst hat das Optionen-Fenster das Feld. {since=0.11.0}
+- **Wochenbeginn** (Montag oder Sonntag) pro Ansicht; ohne Einstellung folgt er der Sprache der Person – Sonntag in [English (US)](/languages), sonst Montag.
 - Tastatur: ++Alt ↑/↓++ verschiebt um 15 Minuten, ++Alt ←/→++ um einen Tag.
-- **Auf dem Smartphone** {since=0.11.0}: Oben stehen nur **‹ Heute ›** und der Monat; das Symbol rechts daneben (**Kalenderoptionen**) öffnet Ansicht, Wochenbeginn, Wochenenden, Datum, Zeitzone und **Abonnieren**. Der Monat zeigt alle sieben Tage mit den Titeln als kurze Balken. Tippe auf einen Tag, um seine Einträge darunter zu sehen – mit Griff ⋮⋮ zum Verschieben auf einen anderen Tag, dem Kalendersymbol für den Termin und **+ Neu** für einen Eintrag an diesem Tag. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen.
+- **Kopfzeile:** links **‹ Heute ›** und der Monat, rechts **Monat/Woche/Tag**; das Schiebereglersymbol (**Kalenderoptionen**) öffnet ein Fenster mit Wochenbeginn, Wochenenden, **Gehe zu Datum**, Zeitzone, **Meeting planen** und **Abonnieren**. {since=0.15.1}
+- **Auf dem Smartphone** {since=0.11.0}: Der Monat zeigt alle sieben Tage mit den Titeln als kurze Balken. Tippe auf einen Tag, um seine Einträge darunter zu sehen – mit Griff ⋮⋮ zum Verschieben auf einen anderen Tag, dem Kalendersymbol für den Termin und **+ Neu** für einen Eintrag an diesem Tag. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen.
 
 ### Kalender abonnieren
 

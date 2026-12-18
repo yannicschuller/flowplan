@@ -54,6 +54,8 @@ export function remapViewReferences(
             collapsed: v.groupSettings.collapsed.map(remapKey),
             ...(!!v.groupSettings.order &&
                 { order: v.groupSettings.order.map(remapKey) }),
+            ...(!!v.groupSettings.hidden &&
+                { hidden: v.groupSettings.hidden.map(remapKey) }),
           },
         }),
     ...(!!v.filterGroup &&

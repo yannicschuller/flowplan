@@ -296,6 +296,10 @@ import {
   MagnifyingGlass,
   Repeat,
   PushPin,
+  DotsThree,
+  Eye,
+  EyeSlash,
+  ChatCircle,
 } from "@phosphor-icons/react";
 import { RecordShareDialog } from "@/modules/publishing/ui/record-share-dialog";
 import { RecordSubPages } from "@/modules/databases/ui/record-sub-pages";
@@ -936,6 +940,8 @@ function DatabaseViewBody({
   const [selection, setSelection] = useState<Map<string, number>>(new Map());
   // Right-click on records, and copying or moving them elsewhere.
   const [recordMenu, setRecordMenu] = useState<{ x: number; y: number; rowIds: string[] } | null>(null);
+  // The board or gallery card whose title is edited in place.
+  const [renamingCard, setRenamingCard] = useState<string | null>(null);
   // View tabs: right-click menu, renaming in place, reordering by dragging.
   // On phones the menu is a bottom sheet (`sheet`), opened from the view
   // chips or by a long press on a tab.
@@ -2060,6 +2066,13 @@ function DatabaseViewBody({
     sort: "manual" as const,
     collapsed: [],
   };
+  // The board's group list: every column in its order, the hidden and empty
+  // ones too (they are switched in that list).
+  const listedGroups =
+    view.type === "board"
+      ? configuredGroups(allGroups, { ...view, groupSettings: { ...groupSettings, hideEmpty: false, hidden: [] } })
+      : groups;
+  const hiddenGroups = new Set(groupSettings.hidden);
   const collapsed = (key: string) =>
     !viewEditable &&
     readerCollapsed[JSON.stringify([view.id, view.groupBy, key])] !== undefined
@@ -3996,7 +4009,88 @@ function DatabaseViewBody({
   const galleryImages = new Set((data.images || []).map((image) => image.url));
   // No cover boxes while no record has an image (or a colour) to show.
   const galleryCovers = view.type === "gallery" && galleryShowsCovers(shown, galleryConfig, fields, galleryImages);
+  // Comments per record, for the count at the foot of a card.
+  const commentCounts = new Map<string, number>();
+  for (const c of data.comments || []) if (c.row_id) commentCounts.set(c.row_id, (commentCounts.get(c.row_id) || 0) + 1);
   function card(r: Row, groupKey?: string) {
+    const renaming = renamingCard === r.id;
+    const titleText = recordTitleText(r) || t("Ohne Titel", "Untitled");
+    const renamable = rowEditable(r) && titleMode(fields[0]) === "text" && !fieldLocked(r, fields[0]);
+    const comments = commentCounts.get(r.id) || 0;
+    const body = (
+      <>
+        {galleryCovers && (
+          <GalleryCover
+            key={
+              galleryImage(r, galleryConfig, fields, galleryImages) || "empty"
+            }
+            url={galleryImage(r, galleryConfig, fields, galleryImages)}
+            fit={galleryConfig.fit}
+            color={galleryColor(r, galleryConfig)}
+          />
+        )}
+        <strong>
+          {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
+          {renaming ? (
+            <input
+              className="card-title-input"
+              autoFocus
+              aria-label={t("Titel des Eintrags", "Record title")}
+              defaultValue={cellText(r.cells[fields[0].id])}
+              onFocus={(e) => e.currentTarget.select()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Escape") {
+                  e.currentTarget.value = cellText(r.cells[fields[0].id]);
+                  e.currentTarget.blur();
+                }
+              }}
+              onBlur={(e) => {
+                const title = e.currentTarget.value;
+                setRenamingCard(null);
+                if (title !== cellText(r.cells[fields[0].id])) updateCell(r, fields[0], title).catch(reportError);
+              }}
+            />
+          ) : (
+            titleText
+          )}
+        </strong>
+        {/* Every visible property with a value (#130) – and the view's
+            date, shown even when hidden – in fixed lines (#1014):
+            related records, people, dates, the rest. */}
+        {(() => {
+          const rows = cardRows([
+            ...(dateField && !isEmptyValue(r.cells[dateField.id], dateField.type) ? [dateField] : []),
+            ...cardFields(visibleFields, r.cells, [fields[0].id, dateField?.id]),
+          ]);
+          return (
+            (rows.length > 0 || comments > 0) && (
+              <div className="card-properties">
+                {rows.map((row) => (
+                  <div key={row.kind} className={`card-row card-row-${row.kind}`}>
+                    {row.fields.map((f) => (
+                      <span key={f.id}>{display(r, f, "button")}</span>
+                    ))}
+                  </div>
+                ))}
+                {comments > 0 && (
+                  <div className="card-row card-row-comments">
+                    <span title={t(`${comments} Kommentare`, `${comments} comments`)}>
+                      <ChatCircle size={13} aria-hidden />
+                      {comments}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )
+          );
+        })()}
+        {/* Room for the time tracking button (#963). */}
+        {timerField && <span className="card-bottom flex items-center justify-between gap-fixed-8" aria-hidden="true" />}
+      </>
+    );
     return (
       <div
         key={r.id}
@@ -4004,60 +4098,54 @@ function DatabaseViewBody({
         data-row-id={r.id}
         data-row-group={groupKey}
       >
-        <button
-          className="record-card"
-          // The mouse drags the whole card; fingers scroll over it and use
-          // the handle.
-          onPointerDown={(e) => {
-            if (e.pointerType === "touch") return;
-            if (plainBoard && groupKey !== undefined) beginCardDrag(e, r, groupKey);
-            else beginRowDrag(e, r, groupKey, "none");
-          }}
-          onClick={() => setRowId(r.id)}
-        >
-          {galleryCovers && (
-            <GalleryCover
-              key={
-                galleryImage(r, galleryConfig, fields, galleryImages) || "empty"
-              }
-              url={galleryImage(r, galleryConfig, fields, galleryImages)}
-              fit={galleryConfig.fit}
-              color={galleryColor(r, galleryConfig)}
-            />
-          )}
-          <strong>
-            {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
-            {recordTitleText(r) || t("Ohne Titel", "Untitled")}
-          </strong>
-          {/* Every visible property with a value (#130) – and the view's
-              date, shown even when hidden – in fixed lines (#1014):
-              related records, people, dates, the rest. */}
-          {(() => {
-            const rows = cardRows([
-              ...(dateField && !isEmptyValue(r.cells[dateField.id], dateField.type) ? [dateField] : []),
-              ...cardFields(visibleFields, r.cells, [fields[0].id, dateField?.id]),
-            ]);
-            return (
-              rows.length > 0 && (
-                <div className="card-properties">
-                  {rows.map((row) => (
-                    <div key={row.kind} className={`card-row card-row-${row.kind}`}>
-                      {row.fields.map((f) => (
-                        <span key={f.id}>{display(r, f, "button")}</span>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              )
-            );
-          })()}
-          {/* Room for the time tracking button (#963). */}
-          {timerField && <span className="card-bottom flex items-center justify-between gap-fixed-8" aria-hidden="true" />}
-          <span className="card-open" aria-hidden="true">
-            <ArrowSquareOut size={14} />
+        {renaming ? (
+          <div className="record-card">{body}</div>
+        ) : (
+          <button
+            className="record-card"
+            // The mouse drags the whole card; fingers scroll over it and use
+            // the handle.
+            onPointerDown={(e) => {
+              if (e.pointerType === "touch") return;
+              if (plainBoard && groupKey !== undefined) beginCardDrag(e, r, groupKey);
+              else beginRowDrag(e, r, groupKey, "none");
+            }}
+            onClick={() => setRowId(r.id)}
+          >
+            {body}
+          </button>
+        )}
+        {timerButton(r, titleText)}
+        {!renaming && (
+          // Pencil and "…" at the top right of the card, on hover or focus
+          // (a mouse): the rename in place and the record's menu.
+          <span className="card-actions">
+            {renamable && (
+              <button
+                type="button"
+                className="icon-button"
+                title={t("Titel umbenennen", "Rename")}
+                aria-label={t(`Eintrag umbenennen: ${titleText}`, `Rename record: ${titleText}`)}
+                onClick={() => setRenamingCard(r.id)}
+              >
+                <PencilSimple size={14} aria-hidden />
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-button"
+              title={t("Weitere Aktionen", "More actions")}
+              aria-label={t(`Menü des Eintrags: ${titleText}`, `Record menu: ${titleText}`)}
+              aria-haspopup="menu"
+              onClick={(e) => {
+                const at = e.currentTarget.getBoundingClientRect();
+                setRecordMenu({ x: at.left, y: at.bottom + 4, rowIds: [r.id] });
+              }}
+            >
+              <DotsThree size={16} weight="bold" aria-hidden />
+            </button>
           </span>
-        </button>
-        {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
+        )}
         {editable && orderHandle(r, groupKey)}
       </div>
     );
@@ -4179,10 +4267,26 @@ function DatabaseViewBody({
       groupSettings: { ...groupSettings, collapsed: [...next] },
     });
   }
-  async function moveGroup(key: string, target: number) {
+  // The eye of a group in the group list: its column is left out of the
+  // board while hidden, its records stay.
+  async function hideGroups(keys: string[], value: boolean) {
+    if (!viewEditable) return;
+    const next = new Set(groupSettings.hidden);
+    for (const key of keys) {
+      if (value) next.add(key);
+      else next.delete(key);
+    }
+    if (next.size > 1000) {
+      onError(t("Maximal 1.000 ausgeblendete Gruppen je Ansicht.", "At most 1,000 hidden groups per view."));
+      return;
+    }
+    await updateView({ groupSettings: { ...groupSettings, hidden: [...next] } });
+  }
+  const hideGroup = (key: string, value: boolean) => hideGroups([key], value);
+  async function moveGroup(key: string, target: number, list: DatabaseGroup[] = groups) {
     if (!viewEditable) return;
     const order = moveGroupOrder(
-      groups.map((g) => g.key),
+      list.map((g) => g.key),
       groupSettings.order,
       key,
       target,
@@ -4192,6 +4296,99 @@ function DatabaseViewBody({
       groupSettings: { ...groupSettings, sort: "manual", order },
     });
   }
+  // A board column's "…" at the right of its header, on hover or focus:
+  // fold it, move it sideways (the mouse also drags the header).
+  function boardColumnMenu(group: DatabaseGroup) {
+    const index = groups.findIndex((g) => g.key === group.key);
+    return (
+      <Dropdown.Root>
+        <Dropdown.Trigger asChild>
+          <button
+            type="button"
+            className="icon-button column-menu"
+            title={t("Spalte", "Column")}
+            aria-label={t(`Menü der Gruppe ${group.label}`, `Menu of group ${group.label}`)}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <DotsThree size={16} weight="bold" aria-hidden />
+          </button>
+        </Dropdown.Trigger>
+        <Dropdown.Portal>
+          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+            <Dropdown.Item className="dropdown-item" disabled={schemaBusy} onSelect={() => setGroupsCollapsed([group.key], true).catch(reportError)}>
+              <CaretRight aria-hidden />
+              <span>{t("Spalte einklappen", "Collapse column")}</span>
+            </Dropdown.Item>
+            {viewEditable && (
+              <>
+                <Dropdown.Item className="dropdown-item" disabled={schemaBusy || index <= 0} onSelect={() => moveGroup(group.key, index - 1).catch(reportError)}>
+                  <CaretLeft aria-hidden />
+                  <span>{t("Nach links verschieben", "Move to the left")}</span>
+                </Dropdown.Item>
+                <Dropdown.Item className="dropdown-item" disabled={schemaBusy || index >= groups.length - 1} onSelect={() => moveGroup(group.key, index + 1).catch(reportError)}>
+                  <CaretRight aria-hidden />
+                  <span>{t("Nach rechts verschieben", "Move to the right")}</span>
+                </Dropdown.Item>
+                <Dropdown.Item className="dropdown-item" disabled={schemaBusy} onSelect={() => hideGroup(group.key, true).catch(reportError)}>
+                  <EyeSlash aria-hidden />
+                  <span>{t("Gruppe ausblenden", "Hide group")}</span>
+                </Dropdown.Item>
+              </>
+            )}
+          </Dropdown.Content>
+        </Dropdown.Portal>
+      </Dropdown.Root>
+    );
+  }
+  const groupChip = (g: DatabaseGroup) => (
+    <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)}>
+      {g.value !== null && groupField && isTagField(groupField) && <TagSymbol icon={tagByName(tagOptions.tags, g.label).icon} />}
+      {g.label}
+    </span>
+  );
+  // What the Group chip adds on a board: the colour switch, the list of
+  // columns (reorder, eye, "Hide all") and "+ New group".
+  const canAddGroup =
+    viewEditable &&
+    !!groupField &&
+    (groupField.type === "select" || groupField.type === "multiselect") &&
+    (!isTagField(groupField) || tagOptions.createTags);
+  const boardGroupPanel =
+    view.type === "board" && groupField ? (
+      <BoardGroupList
+        items={listedGroups.map((g) => ({ key: g.key, chip: groupChip(g), label: g.label, hidden: hiddenGroups.has(g.key) }))}
+        editable={viewEditable}
+        busy={schemaBusy}
+        tint={tintColumns}
+        onTint={(on) => updateView({ tintColumns: on ? undefined : false }).catch(reportError)}
+        onHide={(keys, value) => hideGroups(keys, value).catch(reportError)}
+        onMove={(key, target) => moveGroup(key, target, listedGroups).catch(reportError)}
+        add={
+          canAddGroup && groupField ? (
+            <AddBoardGroup
+              row
+              disabled={schemaBusy}
+              existing={groupField.options || []}
+              onAdd={async (name) => {
+                // A new column of the workspace's tags is a new tag (#79).
+                if (isTagField(groupField)) {
+                  const saved = await act({ action: "tag.save", workspaceId: page.workspace_id, name });
+                  if (saved !== null) await onRefresh().catch((error) => reportError(error, { toast: true }));
+                  return saved;
+                }
+                return updateSchema(
+                  fields.map((f) =>
+                    f.id === groupField.id
+                      ? { ...f, options: [...(f.options || []), name] }
+                      : f,
+                  ),
+                );
+              }}
+            />
+          ) : null
+        }
+      />
+    ) : undefined;
   function groupMoveButtons(group: DatabaseGroup, horizontal = false) {
     if (!viewEditable) return null;
     const index = groups.findIndex((g) => g.key === group.key);
@@ -5306,6 +5503,7 @@ function DatabaseViewBody({
               editable={viewEditable}
               groupSettings={groupSettings}
               updateView={updateView}
+              extras={boardGroupPanel}
               onConfigure={() => {
                 setPhoneSheet(null);
                 setViewSection("general");
@@ -5558,6 +5756,7 @@ function DatabaseViewBody({
             searchFocus={searchFocus}
             groupOpen={groupChipOpen}
             onGroupOpenChange={setGroupChipOpen}
+            groupExtras={boardGroupPanel}
           />
         </div>
         <div className="toolbar-right">
@@ -6193,22 +6392,18 @@ function DatabaseViewBody({
                   if (e.pointerType !== "touch") beginColumnDrag(e, g);
                 }}
               >
-                <button
-                  className="icon-button group-toggle"
-                  aria-expanded={!collapsed(g.key)}
-                  aria-label={collapsed(g.key) ? t(`Gruppe ${g.label} ausklappen`, `Expand group ${g.label}`) : t(`Gruppe ${g.label} einklappen`, `Collapse group ${g.label}`)}
-                  disabled={schemaBusy}
-                  onClick={() =>
-                    setGroupsCollapsed([g.key], !collapsed(g.key)).catch(reportError)
-                  }
-                >
-                  <CaretRight
-                    size={14}
-                    style={{
-                      transform: collapsed(g.key) ? undefined : "rotate(90deg)",
-                    }}
-                  />
-                </button>
+                {collapsed(g.key) && (
+                  // Folded, the column is only this strip: the way back.
+                  <button
+                    className="icon-button group-toggle"
+                    aria-expanded={false}
+                    aria-label={t(`Gruppe ${g.label} ausklappen`, `Expand group ${g.label}`)}
+                    disabled={schemaBusy}
+                    onClick={() => setGroupsCollapsed([g.key], false).catch(reportError)}
+                  >
+                    <CaretRight size={14} />
+                  </button>
+                )}
                 <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))}>
                   {g.value !== null && groupField && isTagField(groupField) && <TagSymbol icon={tagByName(tagOptions.tags, g.label).icon} />}
                   {g.label}
@@ -6228,27 +6423,7 @@ function DatabaseViewBody({
                     <DotsSixVertical size={14} />
                   </button>
                 )}
-                {!collapsed(g.key) && groupMoveButtons(g, true)}
-                {editable && !collapsed(g.key) && (
-                  <button
-                    className="icon-button"
-                    title={t(`Eintrag in ${g.label} hinzufügen`, `Add record in ${g.label}`)}
-                    onClick={() =>
-                      createRow(
-                        groupField && canGroupEdit
-                          ? {
-                              [groupField.id]: groupCellValue(
-                                groupField,
-                                g.value,
-                              ),
-                            }
-                          : {},
-                      )
-                    }
-                  >
-                    <Plus size={16} />
-                  </button>
-                )}
+                {!collapsed(g.key) && boardColumnMenu(g)}
               </header>
               {!collapsed(g.key) &&
                 g.rows.slice(0, groupLimits[g.key] ?? ROW_STEP).map((r) => card(r, g.key))}
@@ -6285,31 +6460,6 @@ function DatabaseViewBody({
               )}
             </section>
           ))}
-          {viewEditable &&
-            groupField &&
-            (groupField.type === "select" ||
-              groupField.type === "multiselect") &&
-            (!isTagField(groupField) || tagOptions.createTags) && (
-              <AddBoardGroup
-                disabled={schemaBusy}
-                existing={groupField.options || []}
-                onAdd={async (name) => {
-                  // A new column of the workspace's tags is a new tag (#79).
-                  if (isTagField(groupField)) {
-                    const saved = await act({ action: "tag.save", workspaceId: page.workspace_id, name });
-                    if (saved !== null) await onRefresh().catch((error) => reportError(error, { toast: true }));
-                    return saved;
-                  }
-                  return updateSchema(
-                    fields.map((f) =>
-                      f.id === groupField.id
-                        ? { ...f, options: [...(f.options || []), name] }
-                        : f,
-                    ),
-                  );
-                }}
-              />
-            )}
           {/* Nothing to group by (#933): the first column creates a select
               property ("Status") and groups the board by it. */}
           {viewEditable && optionsEditable && !groupField && (
@@ -6450,7 +6600,7 @@ function DatabaseViewBody({
         />
       )}
       {view.type === "gallery" && (
-        <div className={`gallery gallery-size-${galleryConfig.size}`}>
+        <div className={`gallery gallery-size-${galleryConfig.size}${galleryCovers ? "" : " gallery-plain"}`}>
           {shown.slice(0, rowLimit).map((r) => card(r))}
           {shown.length > rowLimit && (
             <MoreRows auto remaining={shown.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />
@@ -6726,7 +6876,8 @@ function DatabaseViewBody({
           title={t("Ansicht konfigurieren", "Configure view")}
           subtitle={view.name}
           onClose={() => setViewSection(null)}
-          className="view-settings"
+          // Beside the view as a panel on the right (no backdrop); a sheet on phones.
+          className={`view-settings${phoneLayout ? "" : " modal-side"}`}
           sections={viewSettingsSections}
           section={viewSection}
           onSection={setViewSection}
@@ -9603,15 +9754,102 @@ function RelationBacklinks({
   );
 }
 
+// The Group chip's list of a board's columns: reorder, the eye of each, "Hide
+// all", the colour switch and "+ New group".
+function BoardGroupList({
+  items,
+  editable,
+  busy,
+  tint,
+  onTint,
+  onHide,
+  onMove,
+  add,
+}: {
+  items: { key: string; label: string; chip: ReactNode; hidden: boolean }[];
+  editable: boolean;
+  busy: boolean;
+  tint: boolean;
+  onTint: (on: boolean) => void;
+  onHide: (keys: string[], hidden: boolean) => void;
+  onMove: (key: string, target: number) => void;
+  add: ReactNode;
+}) {
+  const t = useT();
+  const allHidden = items.length > 0 && items.every((g) => g.hidden);
+  return (
+    <div className="board-group-list">
+      <label className="checkbox-label">
+        <input type="checkbox" checked={tint} disabled={!editable} onChange={(e) => onTint(e.target.checked)} />
+        {t("Spalten einfärben", "Color columns")}
+      </label>
+      <div className="board-group-list-head">
+        <strong>{t("Gruppen", "Groups")}</strong>
+        {editable && items.length > 0 && (
+          <button type="button" className="text-button" disabled={busy} onClick={() => onHide(items.map((g) => g.key), !allHidden)}>
+            {allHidden ? t("Alle einblenden", "Show all") : t("Alle ausblenden", "Hide all")}
+          </button>
+        )}
+      </div>
+      <ul className="board-group-items">
+        {items.map((g, index) => (
+          <li key={g.key} data-hidden={g.hidden || undefined}>
+            {editable && (
+              <span className="board-group-move">
+                <button
+                  type="button"
+                  className="icon-button"
+                  disabled={busy || index === 0}
+                  title={t("Nach oben", "Move up")}
+                  aria-label={t(`Gruppe ${g.label} nach oben`, `Move group ${g.label} up`)}
+                  onClick={() => onMove(g.key, index - 1)}
+                >
+                  <CaretUp size={12} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="icon-button"
+                  disabled={busy || index === items.length - 1}
+                  title={t("Nach unten", "Move down")}
+                  aria-label={t(`Gruppe ${g.label} nach unten`, `Move group ${g.label} down`)}
+                  onClick={() => onMove(g.key, index + 1)}
+                >
+                  <CaretDown size={12} aria-hidden />
+                </button>
+              </span>
+            )}
+            {g.chip}
+            <button
+              type="button"
+              className="icon-button board-group-eye"
+              disabled={busy || !editable}
+              aria-pressed={!g.hidden}
+              title={g.hidden ? t("Einblenden", "Show") : t("Ausblenden", "Hide")}
+              aria-label={g.hidden ? t(`Gruppe ${g.label} einblenden`, `Show group ${g.label}`) : t(`Gruppe ${g.label} ausblenden`, `Hide group ${g.label}`)}
+              onClick={() => onHide([g.key], !g.hidden)}
+            >
+              {g.hidden ? <EyeSlash size={15} aria-hidden /> : <Eye size={15} aria-hidden />}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {add}
+    </div>
+  );
+}
+
 // A new status (option of the grouping property) straight from the board:
 // it becomes its own column.
 function AddBoardGroup({
   existing,
   disabled,
   onAdd,
+  row,
 }: {
   existing: string[];
   disabled: boolean;
+  // A row of the group list ("+ New group") instead of the dashed box.
+  row?: boolean;
   onAdd: (name: string) => ReturnType<CommandRunner>;
 }) {
   const t = useT();
@@ -9641,7 +9879,7 @@ function AddBoardGroup({
   };
   return open ? (
     <form
-      className="board-add-group self-start open"
+      className={`board-add-group self-start open${row ? " board-add-group-row" : ""}`}
       onSubmit={async (e) => {
         e.preventDefault();
         await submit();
@@ -9682,9 +9920,9 @@ function AddBoardGroup({
       </div>
     </form>
   ) : (
-    <button type="button" className="board-add-group self-start" onClick={() => setOpen(true)}>
+    <button type="button" className={`board-add-group self-start${row ? " board-add-group-row" : ""}`} onClick={() => setOpen(true)}>
       <Plus size={16} />
-      {t("Gruppe hinzufügen", "Add group")}
+      {row ? t("Neue Gruppe", "New group") : t("Gruppe hinzufügen", "Add group")}
     </button>
   );
 }

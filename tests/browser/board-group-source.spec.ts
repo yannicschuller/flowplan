@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { addBoardGroup } from "./database-controls";
 
 // #933: a board in a database without a select property showed one "Ohne
 // Gruppe" column and no way to add another. Now a hint says where columns
@@ -62,10 +63,8 @@ test("a board without a select property: add group creates a column", async ({ p
   expect(status).toMatchObject({ type: "select", options: ["Als Nächstes"] });
   expect(data.database.views[0].groupBy).toBe(status.id);
 
-  // Further columns go on through the usual Add group.
-  await page.locator("button.board-add-group").click();
-  await page.getByLabel("Name der neuen Gruppe").fill("Erledigt");
-  await page.getByLabel("Name der neuen Gruppe").press("Enter");
+  // Further columns go on through the Group chip's "Neue Gruppe".
+  await addBoardGroup(page, "Erledigt");
   await expect(page.getByRole("region", { name: "Gruppe Erledigt" })).toBeVisible();
   await expect
     .poll(async () => (await read()).database.fields.filter((f: { type: string }) => f.type === "select").map((f: { options: string[] }) => f.options))

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { viewTabs } from "./database-controls";
+import { openNewBoardGroup, viewTabs } from "./database-controls";
 import type { JsonValue } from "../../modules/shared/json-value";
 
 test("a new status becomes its own board column; a due date can be removed", async ({ page }, info) => {
@@ -24,7 +24,7 @@ test("a new status becomes its own board column; a due date can be removed", asy
   await viewTabs(page).getByText("Board", { exact: true }).click();
   await expect(page.locator(".board-column").first()).toBeVisible();
   const before = await page.locator(".board-column").count();
-  await page.locator("button.board-add-group").click();
+  await openNewBoardGroup(page);
   // An existing column in other letter case (the template follows the language).
   const existing = (await page.locator(".board-column .tag").first().textContent())!.trim();
   await page.getByLabel("Name der neuen Gruppe").fill(existing.toLowerCase());
@@ -32,6 +32,7 @@ test("a new status becomes its own board column; a due date can be removed", asy
   await expect(page.locator(".board-add-group [role=alert]")).toContainText("gibt es schon");
   await page.getByLabel("Name der neuen Gruppe").fill("Warten auf Kunde");
   await page.getByLabel("Name der neuen Gruppe").press("Enter");
+  await page.keyboard.press("Escape");
   const column = page.getByRole("region", { name: "Gruppe Warten auf Kunde" });
   await expect(column).toBeVisible();
   await expect(page.locator(".board-column")).toHaveCount(before + 1);

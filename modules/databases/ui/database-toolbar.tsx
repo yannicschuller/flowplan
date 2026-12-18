@@ -3,7 +3,7 @@ import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { reportDatabaseError } from "./database-action";
 import { useThisRecord } from "./this-record-context";
 import { resolveThisRecord } from "@/modules/database-model/this-record";
-import { useCallback, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import {
   Columns,
   Funnel,
@@ -72,6 +72,7 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   searchFocus = 0,
   groupOpen,
   onGroupOpenChange,
+  groupExtras,
   me,
 }: {
   view: View;
@@ -96,6 +97,8 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   // The Group chip opened from elsewhere (a board's hint, #933).
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
+  // A board's group list, hide and colour switches (below the group options).
+  groupExtras?: ReactNode;
   // The reader: "Ich" in person filters (modules/database-model/me-filter.ts).
   me?: string;
 }) {
@@ -168,6 +171,7 @@ export function DatabaseToolbarChips<Result, FilterResult>({
               editable={editable}
               groupSettings={groupSettings}
               updateView={updateView}
+              extras={groupExtras}
               onConfigure={() => {
                 close();
                 onConfigure();
@@ -607,6 +611,7 @@ export function GroupChipBody<Result>({
   groupSettings,
   updateView,
   onConfigure,
+  extras,
 }: {
   view: View;
   fields: Field[];
@@ -614,6 +619,7 @@ export function GroupChipBody<Result>({
   groupSettings: GroupSettings;
   updateView: (patch: Partial<View>) => Promise<Result>;
   onConfigure: () => void;
+  extras?: ReactNode;
 }) {
   const t = useT();
   const groupField = fields.find((f) => f.id === view.groupBy);
@@ -624,7 +630,7 @@ export function GroupChipBody<Result>({
       ...((view.subGroupBy === value || !value) && { subGroupBy: undefined, groupLevels: undefined }),
       // A grouped table is no tree any more.
       ...(!!value && view.tree && { tree: undefined }),
-      groupSettings: { ...groupSettings, collapsed: [], order: [] },
+      groupSettings: { ...groupSettings, collapsed: [], order: [], hidden: [] },
     });
   return (
     <fieldset className="chip-panel chip-options group-chip-panel" disabled={!editable}>
@@ -704,6 +710,7 @@ export function GroupChipBody<Result>({
               <option value="desc">{t("Bezeichnung absteigend", "Label descending")}</option>
             </Select>
           </label>
+          {extras}
           <div className="chip-panel-actions items-center">
             {!!groupSettings.order?.length && (
               <button
