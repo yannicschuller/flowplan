@@ -195,6 +195,47 @@ async function occlusionDeck(ctx: SceneContext, title: string) {
   });
   return { db, rowId: row.id as string };
 }
+// A product database whose table wraps its cells (#1311): a Files column
+// with four photos per record (and a PDF in the first), opened.
+async function productPhotos(ctx: SceneContext) {
+  const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
+  const db = await ctx.fixture({ kind: "database", title: "Product photos" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [...database.fields, { id: "photos", name: "Photos", type: "files" }],
+    views: database.views.map((v: { type: string; columnWidths?: Record<string, number> }) =>
+      v.type === "table" ? { ...v, wrapCells: true, columnWidths: { ...v.columnWidths, photos: 340 } } : v,
+    ),
+  });
+  const upload = async (name: string, mimeType: string, buffer: Buffer) => {
+    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: db, file: { name, mimeType, buffer } } });
+    return response.ok() ? ((await response.json()).url as string) : null;
+  };
+  // Each "angle" a different arrangement of the sample picture's regions.
+  const photo = (i: number) =>
+    diagramPng(480, 480, DIAGRAM_REGIONS.map((r, k) => ({ ...r, x: (r.x + i * 0.17 + k * 0.03) % 0.75, y: (r.y + i * 0.11) % 0.7 })));
+  const products = [
+    { title: "Desk lamp", status: "In progress" },
+    { title: "Reading chair", status: "Done" },
+  ];
+  for (const [n, cells] of products.entries()) {
+    const urls: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const url = await upload(`${cells.title} ${i + 1}.png`, "image/png", photo(n * 4 + i));
+      if (url) urls.push(url);
+    }
+    if (n === 0) {
+      const pdf = await upload("Spec sheet.pdf", "application/pdf", Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"));
+      if (pdf) urls.push(pdf);
+    }
+    await ctx.command({ action: "row.create", pageId: db, cells: { ...cells, photos: urls } });
+  }
+  await ctx.open(`#page=${db}`);
+  return db;
+}
 // A few cards rated over the last days, for the statistics and counts.
 async function studied(ctx: SceneContext, db: string) {
   const words = [["hola", "hello"], ["perro", "dog"], ["gato", "cat"], ["casa", "house"]];
@@ -3151,6 +3192,31 @@ const databaseScenes: Scene[] = [
         await ctx.command({ action: "row.create", pageId: db, cells });
       await ctx.open(`#page=${db}`);
       await page.locator(".data-table.wrap-cells tbody tr").nth(2).waitFor();
+    },
+  },
+  // Files cells with "Wrap cells" (#1311): several product photos of a
+  // record as thumbnails side by side, wrapping, as big as the column
+  // allows; a PDF stays a chip after them.
+  {
+    id: "database-table-wrapped-files",
+    group: "Databases",
+    title: "Table with wrapped cells – image thumbnails",
+    covers: ["components/file-thumbnails.tsx"],
+    steps: async (page, ctx) => {
+      await productPhotos(ctx);
+      await page.locator(".data-table.wrap-cells .file-thumb img").nth(5).waitFor();
+    },
+  },
+  // A thumbnail opens the viewer with all of the record's photos (#1311).
+  {
+    id: "database-table-wrapped-files-viewer",
+    group: "Databases",
+    title: "Table with wrapped cells – photos in the viewer",
+    covers: ["components/file-image-viewer.tsx"],
+    steps: async (page, ctx) => {
+      await productPhotos(ctx);
+      await page.locator(".data-table.wrap-cells .file-thumb").nth(1).click();
+      await page.locator(".image-viewer .expand-viewer-count").waitFor();
     },
   },
   // Several frozen columns (#1172) and pages (#1173) of a wide table with
