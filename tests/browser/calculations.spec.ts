@@ -204,6 +204,10 @@ test("column calculations persist per view, follow filters and groups and align 
   // "select all" (#1347).
   const all = page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen", exact: true });
   const mine = group.getByRole("checkbox", { name: "Gruppe Offen auswählen", exact: true });
+  // Its name stays readable beside it, also on phones.
+  const name = group.locator(".group-toggle > span").first();
+  await expect(name).toHaveText("Offen");
+  expect((await name.boundingBox())!.width).toBeGreaterThan(20);
   if (await all.isVisible()) {
     const a = (await all.boundingBox())!,
       g = (await mine.boundingBox())!;

@@ -12177,6 +12177,7 @@ tr.order-drop-after > td {
 }
 .database-group-header .group-toggle {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   color: var(--text);
@@ -12186,7 +12187,11 @@ tr.order-drop-after > td {
   text-align: left;
 }
 .group-toggle > span:first-of-type {
-  max-width: 250px;
+  /* The name keeps its width on narrow screens, where the group's
+     checkbox now takes the selection column (#1347); the totals shorten
+     instead. */
+  flex-shrink: 0;
+  max-width: min(250px, 40vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -12198,9 +12203,16 @@ tr.order-drop-after > td {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
   margin-left: auto;
   color: var(--secondary);
   font-size: 11px;
+}
+.group-summary > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .database-list-group {
   border-bottom: 1px solid var(--border);
