@@ -13,6 +13,16 @@
 # request's code – it only reads PNG files and one JSON file from the
 # artifact, checks their names, and finds the pull request itself from the
 # run's branch and commit.
+#
+# The commit status "screenshots-posted" on the pull request's head tells
+# auto-merge when the screenshots can be looked at: browser.yml sets it to
+# pending when its run starts (job "changes"), this workflow to success once
+# the comment for that commit is posted – or when no interface file
+# changed, so there is nothing to show – and to failure when the scenes
+# were not rendered or could not be posted (re-run Browser specs). A
+# replaced (cancelled) run leaves it pending on its old commit. Listed among
+# the ruleset's required checks, a pull request merges only after its
+# screenshots are on it.
 name: PR screenshots
 
 on:
@@ -30,14 +40,17 @@ concurrency:
 
 jobs:
   comment:
-    if: github.event.workflow_run.event == 'pull_request'
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
       actions: read
+      statuses: write
     steps:
+      # The artifact, if the run has one; and how its jobs "build" and
+      # "screenshots" ended, for the status when it has none.
       - name: Artifact of the run
         id: artifact
         env:
@@ -45,11 +58,17 @@ jobs:
           RUN: ${{ github.event.workflow_run.id }}
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
-          if ! gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name pr-screenshots --dir "$RUNNER_TEMP/shots"; then
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100" --paginate --jq '.jobs[] | select(.name == "build" or .name == "screenshots") | "\(.name)=\(.conclusion // "none")"')
+          echo "$jobs"
+          echo "build=$(echo "$jobs" | sed -n 's/^build=//p' | head -1)" >> "$GITHUB_OUTPUT"
+          echo "screenshots=$(echo "$jobs" | sed -n 's/^screenshots=//p' | head -1)" >> "$GITHUB_OUTPUT"
+          listed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "pr-screenshots" and (.expired | not))] | length')
+          if [ "$listed" = 0 ]; then
             echo "No screenshots in this run (no interface file changed, or the run stopped before)."
             echo "found=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name pr-screenshots --dir "$RUNNER_TEMP/shots"
           echo "found=true" >> "$GITHUB_OUTPUT"
       # The pull request from the run's own data, not from the artifact:
       # the open one whose head is this branch and commit.
@@ -108,6 +127,7 @@ jobs:
           git commit -q -m "Screenshots of open pull requests"
           git push -q -f "$remote" HEAD:refs/heads/pr-screenshots
       - name: Comment
+        id: comment
         if: steps.pr.outputs.number != '' && steps.push.outputs.count != '0'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -132,8 +152,12 @@ jobs:
           const byFile = Object.entries(meta.files || {}).filter(([f]) => /^[\w./()[\]@-]+$/.test(f));
           if (byFile.length) lines.push("<details><summary>Changed files and their scenes</summary>", "", ...byFile.map(([f, ids]) => `- \`${f}\`: ${ids.filter((id) => /^[a-z0-9-]+$/.test(id)).join(", ")}`), "", "</details>", "");
           const dropped = (meta.dropped || []).filter((id) => /^[a-z0-9-]+$/.test(id));
-          if (dropped.length) lines.push(`Not rendered (limit): ${dropped.join(", ")}. \`npm run gallery -- --scene ${dropped.join(",")}\` renders them locally.`, "");
-          lines.push("<sub>Updated on every commit; scenes are chosen from scripts/gallery/scenes.ts (covers) and the files' names.</sub>");
+          if (dropped.length) {
+            const shown = dropped.slice(0, 40);
+            const more = dropped.length > shown.length ? ` and ${dropped.length - shown.length} more` : "";
+            lines.push(`**Not rendered** (limit of ${(meta.scenes || []).length} scenes): ${shown.map((id) => `\`${id}\``).join(", ")}${more}. \`npm run gallery -- --scene ${shown.join(",")}\` renders them locally.`, "");
+          }
+          lines.push("<sub>Updated on every commit; scenes are chosen from scripts/gallery/scenes.ts (covers, and scenes whose definition changed) and the files' names.</sub>");
           console.log(lines.join("\n"));
           JS
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- flowplan-pr-screenshots -->")))][0].id // empty')
@@ -143,3 +167,38 @@ jobs:
             gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
           fi
           echo "Screenshots posted on #$PR." >> "$GITHUB_STEP_SUMMARY"
+      # The commit status for auto-merge (see the top of this file).
+      - name: Status screenshots-posted
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          FOUND: ${{ steps.artifact.outputs.found }}
+          BUILD: ${{ steps.artifact.outputs.build }}
+          SCREENSHOTS: ${{ steps.artifact.outputs.screenshots }}
+          PR_OUTCOME: ${{ steps.pr.outcome }}
+          PR: ${{ steps.pr.outputs.number }}
+          COUNT: ${{ steps.push.outputs.count }}
+          COMMENT: ${{ steps.comment.outcome }}
+        run: |
+          state=failure
+          description="The screenshots were not rendered or not posted: re-run Browser specs."
+          if [ "$FOUND" = true ]; then
+            if [ "$PR_OUTCOME" = success ] && [ -z "$PR" ]; then
+              echo "The pull request moved on from ${SHA::7}: no status."
+              exit 0
+            elif [ "$COMMENT" = success ]; then
+              state=success description="Screenshots posted on the pull request."
+            elif [ "$COUNT" = 0 ]; then
+              description="No scene rendered: see the run's job screenshots."
+            fi
+          elif [ "$FOUND" = false ]; then
+            # No artifact: the job ran and found no interface file, or
+            # nothing a browser sees changed (the build was skipped).
+            if [ "$SCREENSHOTS" = success ] || { [ "$BUILD" = skipped ] && [ "$SCREENSHOTS" = skipped ]; }; then
+              state=success description="No interface file changed: nothing to show."
+            fi
+          fi
+          echo "$state: $description"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$state" -f context=screenshots-posted -f description="$description" -f target_url="$RUN_URL" > /dev/null

@@ -23,8 +23,9 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request (or branch) cancels its run still going.
-# Runs on main are never cancelled: each commit of main has a group of its
+# A newer push to a pull request (or branch) cancels its run still going;
+# the checks "test" and "postgres" then end as cancelled, not failed. Runs
+# on main are never cancelled: each commit of main has a group of its
 # own, so a push no longer cancels the build of the commit before it.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
@@ -155,12 +156,29 @@ jobs:
     needs: [unit, build]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    # Only to cancel its own run (below); the job checks nothing out and
+    # runs no code of the branch.
+    permissions:
+      actions: write
     steps:
       - name: All parts passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "unit: ${{ needs.unit.result }}, build: ${{ needs.build.result }}"
-          test "${{ needs.unit.result }}" = success && test "${{ needs.build.result }}" = success
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          # A failed part fails the check; all passed passes it. A part
+          # cancelled (a newer push replaced this run, or someone cancelled
+          # it) – or skipped after one – ends the check as cancelled, not
+          # failed: no red mark and no failure notification for a run that
+          # was replaced, and never a pass. If the run can't be cancelled
+          # (a fork's read-only token), the check fails as before.
+          if jq -e 'any(.[]; .result == "failure")' <<<"$NEEDS" > /dev/null; then exit 1; fi
+          if jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" > /dev/null; then exit 0; fi
+          echo "::notice::Parts were cancelled: this check ends as cancelled."
+          if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/force-cancel" > /dev/null; then sleep 300; fi
+          exit 1
 
   postgres-tests:
     # The tests once more on PostgreSQL 16 (DATABASE_URL; each test process
@@ -275,14 +293,33 @@ jobs:
       - run: tar -xf "$RUNNER_TEMP/standalone.tar"
       - run: node scripts/check-standalone-postgres.mjs
 
-  # The result of everything on PostgreSQL, under the job's old name.
+  # The result of everything on PostgreSQL, under the job's old name. With
+  # "build" among its parts: a failed build (postgres-standalone skipped)
+  # fails it too, instead of looking like a cancelled run.
   postgres:
-    needs: [postgres-tests, postgres-standalone]
+    needs: [build, postgres-tests, postgres-standalone]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    # Only to cancel its own run (below); the job checks nothing out and
+    # runs no code of the branch.
+    permissions:
+      actions: write
     steps:
       - name: All parts passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "tests: ${{ needs.postgres-tests.result }}, standalone: ${{ needs.postgres-standalone.result }}"
-          test "${{ needs.postgres-tests.result }}" = success && test "${{ needs.postgres-standalone.result }}" = success
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          # A failed part fails the check; all passed passes it. A part
+          # cancelled (a newer push replaced this run, or someone cancelled
+          # it) – or skipped after one – ends the check as cancelled, not
+          # failed: no red mark and no failure notification for a run that
+          # was replaced, and never a pass. If the run can't be cancelled
+          # (a fork's read-only token), the check fails as before.
+          if jq -e 'any(.[]; .result == "failure")' <<<"$NEEDS" > /dev/null; then exit 1; fi
+          if jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" > /dev/null; then exit 0; fi
+          echo "::notice::Parts were cancelled: this check ends as cancelled."
+          if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/force-cancel" > /dev/null; then sleep 300; fi
+          exit 1
