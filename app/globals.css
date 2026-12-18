@@ -20298,7 +20298,6 @@ h3 .block-reactions {
   flex: none;
 }
 .text-menu.compact-selection .text-menu-actions {
-  flex-wrap: nowrap;
   align-items: center;
   gap: var(--action-gap);
   margin-top: 2px;
