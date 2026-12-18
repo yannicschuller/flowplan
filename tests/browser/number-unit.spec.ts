@@ -46,6 +46,7 @@ test("a number property with its own unit shows it in cells and the sum", async 
     const table = page.locator(".data-table");
     await expect(table).toBeVisible();
     await table.locator("thead").getByRole("button", { name: /^\W*Gewicht$/ }).click();
+    await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
     const unit = dialog.getByLabel("Einheit");
     await expect(unit).toHaveAttribute("placeholder", "z. B. kg, m, h");

@@ -49,6 +49,7 @@ test("required property: settings, missing marks, no empty choice, refused clear
 
   // The switch: on, the settings say how many records have no value yet.
   await table.locator("thead").getByRole("button", { name: /^\W*Status$/ }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   const toggle = dialog.getByRole("switch", { name: "Darf nicht leer sein" });
   await expect(toggle).not.toBeChecked();

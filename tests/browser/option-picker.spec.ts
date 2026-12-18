@@ -114,6 +114,7 @@ test("select cells: type to filter, Enter picks, a new option is created and set
     .locator(".data-table thead")
     .getByRole("button", { name: /^\W*Status$/ })
     .click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   await expect(settings.getByLabel("Optionen, durch Komma getrennt")).toHaveValue("Offen, In Arbeit, Erledigt, Café, Wartet auf Kunde");
   await page.keyboard.press("Escape");

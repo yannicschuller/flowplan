@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { endInlineTitle } from "./database-controls";
 
 // Issue #370: offline, new documents, databases (with records), whiteboards,
 // notebooks, pages from a built-in template and pictures are made on the
@@ -130,6 +131,8 @@ test("offline: pages, a database with records, a board, a notebook, a template p
     await newRow.click();
     const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
     if (await entry.isVisible().catch(() => false)) await entry.getByRole("button", { name: "Schließen", exact: true }).click();
+    // In a table the new row's title is typed in place: Escape keeps it.
+    else await endInlineTitle(page);
   }
   await expect(page.locator(".title-cell")).toHaveCount(2);
 

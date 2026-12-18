@@ -47,7 +47,7 @@ Below a record's title, the **Properties** arrow folds the properties into one l
 
 ### Default values {since=0.11.1}
 
-In a property's settings (click the column header), **Default value** sets what a new record gets when it has no value for the property.
+In a property's settings (header → **Edit property**), **Default value** sets what a new record gets when it has no value for the property.
 
 - **Fixed values** for text, number, select (also status), multi-select, checkbox and date – such as “Open” as the status, or checked.
 - **Dynamic:** **Today** for a date without time, **Now** for one with time; **Creator** for a person – whoever creates the record.
@@ -82,7 +82,7 @@ With many options there is no more scrolling: click a select or multi-select cel
 
 Every option of a select or multi-select can have its own colour – grey, blue, green, red, yellow, orange, purple, pink or teal, the same colours as [tags](/page-tags). The colour shows wherever the value appears: table, board columns, list, gallery, feed, groups, filters, in the record, in forms (multi-selects) and on published pages.
 
-- **Changing it:** in the property's settings (click the column header), every option is listed as a chip below the options – click one to pick its colour. Faster, on the value itself: right-click a chip in the table or the header of a board column and choose a colour. It is saved at once; **Undo** in the notice brings the old colour back.
+- **Changing it:** in the property's settings (header → **Edit property**), every option is listed as a chip below the options – click one to pick its colour. Faster, on the value itself: right-click a chip in the table or the header of a board column and choose a colour. It is saved at once; **Undo** in the notice brings the old colour back.
 - **New options** get the next free colour in turn by themselves – whether you type them in the settings, add a board column, [create them while picking](#finding-and-creating-options) or they come in through an import, the API, a template or AI; “Done”, “In progress”, “High” and “Medium” stay green, blue, red and yellow. {since=0.13.2} A renamed option keeps its colour.
 - **Order:** {since=0.14.3} drag an option's handle or press <kbd>Alt</kbd>+arrows; board columns and sorting follow.
 - **Assign colours automatically** colours all options of the property in turn at once (replacing the colours set so far). **Undo** next to it or closing without saving discards it, **Save** keeps it.
@@ -108,7 +108,7 @@ Text properties – all except the title – can contain **bold**, *italic*, ~~s
 
 ### Multi-select with the workspace tags
 
-Instead of its own list, a multi-select can have the **workspace's tags** as its options – the same tags pages carry. In the property's settings (click the column header), under **Options**, choose between **Own list** and **Workspace tags**.
+Instead of its own list, a multi-select can have the **workspace's tags** as its options – the same tags pages carry. In the property's settings (header → **Edit property**), under **Options**, choose between **Own list** and **Workspace tags**.
 
 - The property offers the tags that apply in the database's space – those of the whole workspace and those of the space (see [scope](/page-tags#scope-workspace-or-space)) –, with their colours and in their order; a new tag from a record belongs to the database's space; cells, board columns and cards show the tag colours. In a record you pick with **+ Tag** as on pages: typing suggests matching tags, <kbd>Enter</kbd> takes one.
 - A value that is not a tag yet creates the tag – as on pages, members with edit rights may do that. Readers, guests and read tokens only pick existing tags. On a board, **+ Group** creates a new tag for such a property.

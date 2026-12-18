@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { chooseNewPropertyType } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
@@ -28,7 +29,7 @@ test("same-named databases in two spaces are told apart in the pickers", async (
   await command({ action: "row.create", pageId: source.id, cells: { title: "Umzug" } });
 
   await page.goto(`/#page=${source.id}`);
-  await page.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).click();
+  await chooseNewPropertyType(page, "Relation");
   const property = page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true });
   await property.getByLabel("Eigenschaftsname", { exact: true }).fill("Notizen");
   await property.getByLabel("Eigenschaftstyp", { exact: true }).selectOption("relation");

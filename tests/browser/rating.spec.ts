@@ -50,6 +50,7 @@ test("number properties show and collect star ratings", async ({
     .locator(".data-table thead")
     .getByRole("button", { name: /^\W*Bewertung$/ })
     .click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   await settings.getByLabel("Zahlendarstellung").selectOption("rating");
   await expect(settings.getByLabel("Anzahl Sterne")).toHaveValue("5");
