@@ -37011,6 +37011,54 @@ tr:hover .row-open-mark,
 .data-table.wrap-cells .tag {
   max-width: 100%;
 }
+/* Files cells with "Zellen umbrechen" (#1311, components/file-thumbnails.tsx):
+   the images as square thumbnails, side by side and wrapping, as big as
+   lib/file-thumbnails.ts works out for the column (--file-thumb, 48–160 px);
+   other files stay chips after them. Not clamped to 10 lines like text: the
+   cell shows at most 12 thumbnails and "+N". Each box has its size before
+   its image loads, so the rows do not move. */
+.data-table.wrap-cells .cell-wrap.cell-files {
+  display: block;
+  max-height: none;
+}
+.file-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+/* The published table sizes its columns by their content: the thumbnails
+   stay within the column's width as the view stores it. */
+.data-table:not(.configurable-table) .file-thumbs {
+  max-width: var(--file-thumbs-width, 100%);
+}
+.file-thumb {
+  flex: none;
+  display: block;
+  width: var(--file-thumb, 72px);
+  height: var(--file-thumb, 72px);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.file-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.file-thumb:hover {
+  border-color: var(--focus-border);
+}
+.file-thumb:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 1px;
+}
+.file-thumbs-more {
+  font-size: 12px;
+}
 @media (max-width: 640px) {
   .chip-popover {
     min-width: min(300px, calc(100vw - 16px));

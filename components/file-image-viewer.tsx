@@ -7,21 +7,18 @@
 // window with the bare image and there was no way back. Shift-, ⌘/Ctrl- and
 // middle clicks still open the file as before. Mounted once in the root
 // layout, like the PDF viewer's host (components/pdf-viewer.tsx).
+// The thumbnails of a Files cell (#1311, components/file-thumbnails.tsx)
+// open the viewer with all of the cell's images, to page through.
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, OWN_FILE, fileImageGroup, isViewableImage, type FileImage } from "@/lib/file-image-group";
 // The viewer loads with the first image that opens: every page carries this
 // host (app/layout.tsx), the sign-in page included.
-const ImageViewer = dynamic(() => import("./image-viewer").then((m) => ({ default: m.ImageViewer })), { ssr: false });
+const ImagesViewer = dynamic(() => import("./image-viewer").then((m) => ({ default: m.ImagesViewer })), { ssr: false });
 
-// Marks a link of a Files value that is an image the viewer can show.
-export const FILE_IMAGE_ATTRIBUTE = "data-file-image";
-// Uploaded files of this instance, also through a share.
-const OWN_FILE = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+)$/;
-// What /api/files serves as a picture (lib/file-response.ts); other image
-// types (HEIC, SVG, …) come as a download and keep doing so.
-const VIEWABLE_MIME = /^image\/(png|jpeg|gif|webp|avif)$/i;
+export { FILE_IMAGE_ATTRIBUTE, isViewableImage };
+// Images by name (shared records are rendered without their types).
 const VIEWABLE_NAME = /\.(png|jpe?g|gif|webp|avif)$/i;
-export const isViewableImage = (mime: string | undefined) => !!mime && VIEWABLE_MIME.test(mime);
 // The props for a link of a Files value: the marker when it is an image.
 export const fileImageProps = (mime: string | undefined) => (isViewableImage(mime) ? { [FILE_IMAGE_ATTRIBUTE]: "" } : {});
 
@@ -33,13 +30,15 @@ export function fileImageAt(event: Pick<MouseEvent, "target" | "button" | "metaK
   if (!link || link.hasAttribute("download") || link.closest("[contenteditable=true]")) return null;
   const href = link.getAttribute("href") || "";
   if (!OWN_FILE.test(href)) return null;
-  const name = link.textContent?.trim() || "";
+  // A thumbnail (#1311) has no text, its name is its label.
+  const name = link.getAttribute("aria-label")?.trim() || link.textContent?.trim() || "";
   if (!link.hasAttribute(FILE_IMAGE_ATTRIBUTE) && !VIEWABLE_NAME.test(name)) return null;
-  return { src: href, alt: name, link };
+  const group = fileImageGroup(link.closest(`[${FILE_IMAGES_ATTRIBUTE}]`)?.getAttribute(FILE_IMAGES_ATTRIBUTE), href);
+  return { src: href, alt: name, link, items: group?.items ?? [{ src: href, alt: name }], index: group?.index ?? 0 };
 }
 
 export function FileImageHost() {
-  const [image, setImage] = useState<{ src: string; alt: string; link: Element } | null>(null);
+  const [image, setImage] = useState<{ src: string; link: Element; items: FileImage[]; index: number } | null>(null);
   useEffect(() => {
     // Before the link's own handling, which would open a tab (or, in the
     // desktop app, navigate away).
@@ -54,5 +53,5 @@ export function FileImageHost() {
   }, []);
   const close = useCallback(() => setImage(null), []);
   // Each image a viewer of its own (the place it renders in is chosen once).
-  return image ? <ImageViewer key={image.src} image={image} onClose={close} from={image.link} /> : null;
+  return image ? <ImagesViewer key={image.src} images={image.items} index={image.index} onClose={close} from={image.link} /> : null;
 }
