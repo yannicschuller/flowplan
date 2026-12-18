@@ -61,18 +61,13 @@ jobs:
           npx playwright install chromium
           printf 'Acquire::Retries "1";\nAcquire::http::Timeout "15";\nAcquire::https::Timeout "15";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-timeouts > /dev/null
           timeout 300 npx playwright install-deps chromium || echo "::warning::Chromium's Ubuntu packages could not be installed (Ubuntu mirrors unreachable?); using what the runner image has"
-      # Turbopack's build cache, shared with the visual tests' build
-      # (visual.yml, the same production build).
-      - uses: actions/cache@v6
-        with:
-          path: .next/cache
-          key: next-build-v2-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: next-build-v2-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      # No Turbopack build cache: see ci.yml (job build).
       # The ordinary production build (CI checks the types). The gallery
       # signs up the first account of an empty data directory itself, so
       # it needs no demo sign-in and no e2e switch.
       - run: npm run build
         env:
+          FLOWPLAN_BUILD_CACHE: "off"
           FLOWPLAN_SKIP_TYPECHECK: "1"
       # WebP images, the comparison with last night's site, CNAME and a
       # robots.txt. Failed scenes do not fail the run: they show as red

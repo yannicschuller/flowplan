@@ -24,7 +24,7 @@
 // the layout the previous move's hint dirtied. The release flushes a frame
 // still waiting, so the caller has seen the last position before onDrop.
 import { useCallback, useEffect, useRef } from "react";
-import { nativeApp } from "@/lib/native-app";
+import { holdAppEdge, nativeApp } from "@/lib/native-app";
 import {
   autoScrollStep,
   LONG_PRESS_MS,
@@ -129,8 +129,14 @@ export function liftFeedback(...lifted: (HTMLElement | null | undefined)[]) {
     if (app?.haptic) app.haptic("light");
     else navigator.vibrate?.(8);
   } catch {}
+  // Something kept from the edge swipes (a block handle at the screen's
+  // left edge, #1315): the iOS app's back swipe leaves this finger alone
+  // until it lets go (lib/native-app.ts holdAppEdge).
+  const edge = marked.some((el) => el.closest("[data-no-edge-swipe]"));
+  if (edge) holdAppEdge(true);
   return () => {
     for (const el of marked) el.removeAttribute("data-drag-lifted");
+    if (edge) holdAppEdge(false);
   };
 }
 

@@ -720,8 +720,9 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "workspace",
     icon: "PuzzlePiece",
     title: { de: "Block-Erweiterungen", en: "Block extensions" },
-    description: { de: "Eigene Blocktypen von freigegebenen Webadressen.", en: "Own block types from allowed web addresses." },
-    keywords: { de: "erweiterungen plugins blöcke", en: "extensions plugins blocks" },
+    description: { de: "Flowlets und eigene Blocktypen von freigegebenen Webadressen.", en: "Flowlets and own block types from allowed web addresses." },
+    keywords: { de: "erweiterungen plugins blöcke flowlets eigene blöcke zip", en: "extensions plugins blocks flowlets custom blocks zip" },
+    entries: [{ title: { de: "Flowlets", en: "Flowlets" }, keywords: { de: "hochladen zip versionen eigene blöcke", en: "upload zip versions custom blocks" }, anchor: "flowlets" }],
   },
   {
     id: "data",
@@ -991,6 +992,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen google drive docs maps einbettungen bildbibliothek pexels pixabay openverse fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates google drive docs maps embeds image library pexels pixabay openverse photos cover" },
     entries: [
       { title: { de: "Block-Erweiterungen von jeder HTTPS-Adresse", en: "Block extensions from any HTTPS address" }, anchor: "plugins" },
+      { title: { de: "Flowlets", en: "Flowlets" }, keywords: { de: "eigene blöcke netzwerk sperren", en: "custom blocks network block" }, anchor: "flowlets" },
       { title: { de: "Eigene Domains für Veröffentlichungen", en: "Custom domains for publications" }, anchor: "domains" },
       { title: { de: "Marketplace", en: "Marketplace" }, keywords: { de: "vorlagen veröffentlichen teilen ausschalten", en: "templates publish share switch off" }, anchor: "marketplace" },
       { title: { de: "Google-Einbettungen erlauben", en: "Allow Google embeds" }, keywords: { de: "google drive docs tabellen präsentationen formulare maps karten einbetten datenschutz", en: "google drive docs sheets slides forms maps my maps embed privacy" }, anchor: "google-embeds" },

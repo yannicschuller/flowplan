@@ -269,6 +269,7 @@ export function ReadOnlyDocument({
         blockType: element.dataset.pluginType || "",
         label: element.dataset.pluginLabel || "",
         data: element.dataset.pluginData || "null",
+        bindings: element.dataset.pluginBindings || "",
         editable: false,
         shareToken,
         pageId,

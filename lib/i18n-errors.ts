@@ -6,6 +6,27 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Flowlets (#1318, lib/flowlets.ts, lib/flowlet-bundle.ts).
+  "Das Flowlet-Paket darf höchstens 5 MB groß sein.": "The Flowlet bundle may be at most 5 MB.",
+  "Das entpackte Flowlet-Paket ist größer als 10 MB.": "The unpacked Flowlet bundle is larger than 10 MB.",
+  "Im Paket fehlt flowplan-plugin.json.": "The bundle has no flowplan-plugin.json.",
+  "Das Manifest ist größer als 64 KB.": "The manifest is larger than 64 KB.",
+  "Flowlets brauchen ein Manifest mit „manifestVersion“: 2.": "Flowlets need a manifest with “manifestVersion”: 2.",
+  "Flowlets erstellen dürfen die Eigentümer und Gruppen mit dem Recht „Flowlets erstellen“.": "Owners and groups with the permission “Create Flowlets” may create Flowlets.",
+  "Flowlet nicht gefunden.": "Flowlet not found.",
+  "Höchstens 50 Versionen je Flowlet.": "At most 50 versions per Flowlet.",
+  "Die aktive Version lässt sich nicht löschen.": "The active version can't be deleted.",
+  "Diese Version ist nicht mehr aktiv. Bitte neu laden.": "This version is no longer active. Please reload.",
+  "Unbekannte Datenquelle.": "Unknown data source.",
+  "Unbekannte Eigenschaft in der Verknüpfung.": "Unknown property in the binding.",
+  "Gefiltert werden kann nur nach verknüpften Eigenschaften.": "Only mapped properties can be filtered by.",
+  "Sortiert werden kann nur nach verknüpften Eigenschaften.": "Only mapped properties can be sorted by.",
+  "Geschrieben werden kann nur in verknüpfte Eigenschaften.": "Only mapped properties can be written.",
+  "Flowlets lesen, ändern und legen Datensätze an – löschen können sie nicht.": "Flowlets read, change and create records – they can't delete them.",
+  "Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen.": "This Flowlet waits for its permissions to be approved.",
+  "Für Flowlets nicht verfügbar.": "Not available for Flowlets.",
+  "Flowlets sind auf dieser Instanz ausgeschaltet.": "Flowlets are switched off on this instance.",
+  "Bitte Ursprünge wie https://api.example.org angeben.": "Please give origins like https://api.example.org.",
   // Relations matched by another property in the import (#1268, lib/import-relations.ts).
   "Abgleich nur für Relationen.": "Matching by a property works only for relations.",
   "Die verknüpfte Datenbank ist gesperrt.": "The related database is locked.",
@@ -1964,6 +1985,14 @@ const exact: Record<string, string> = {
   // AI actions, long recordings (lib/ai/actions.ts, lib/transcribe.ts)
   "Die KI hat eine ungültige Aktion vorgeschlagen.": "The AI proposed an invalid action.",
   "Die Aktion ist nicht möglich.": "The action is not possible.",
+  // Results from transcripts and texts (lib/ai/results.ts, #1317)
+  "Ergebnisse aus Transkripten sind in diesem Arbeitsbereich ausgeschaltet.": "Results from transcripts are switched off in this workspace.",
+  "Hier steht noch nichts, woraus sich Ergebnisse ableiten lassen.": "There is nothing here yet to derive results from.",
+  "Kein Termin genannt.": "No date was named.",
+  "Diese Art von Ergebnis ist ausgeschaltet.": "This kind of result is switched off.",
+  "Schon aus dieser Quelle hinzugefügt.": "Already added from this source.",
+  "Kein Ziel gewählt.": "No target chosen.",
+  "Kein Bereich gewählt.": "No space chosen.",
   // Plans in "KI fragen" (lib/ai/plan.ts, #462)
   "Die KI hat einen ungültigen Schritt vorgeschlagen.": "The AI proposed an invalid step.",
   "Der Schritt ist nicht möglich.": "The step is not possible.",
@@ -2329,6 +2358,13 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // Flowlets (#1318).
+  [/^Unzulässiger Dateiname im Paket: (.+)$/s, "A file name in the bundle is not allowed: $1"],
+  [/^Dieser Dateityp ist in Flowlets nicht erlaubt: (.+)$/s, "This file type is not allowed in Flowlets: $1"],
+  [/^Die Datei ist größer als 2 MB: (.+)$/s, "The file is larger than 2 MB: $1"],
+  [/^Die Einstiegsseite fehlt im Paket: (.+)$/s, "The entry page is missing from the bundle: $1"],
+  [/^Die Eigenschaft „(.+)“ passt nicht zum Typ (.+)\.$/s, "The property “$1” does not fit the type $2."],
+  [/^Dieses Flowlet hat die Berechtigung (.+) nicht\.$/s, "This Flowlet does not have the permission $1."],
   // SLA tracking (#1264, lib/sla-server.ts): the notification's text.
   [/^SLA gefährdet: „(.+)“ – Erste Antwort$/s, "SLA at risk: “$1” – first response"],
   [/^SLA gefährdet: „(.+)“ – Lösung$/s, "SLA at risk: “$1” – resolution"],

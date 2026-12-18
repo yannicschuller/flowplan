@@ -114,6 +114,9 @@ const COMMANDS: Record<string, FeatureModule> = {
   "calendar.caldav": "calendar",
   "calendarSync.map": "calendar",
   "plugin.update": "marketplace",
+  // Flowlets (#1318): no new version or approval while it is off.
+  "flowlet.activate": "marketplace",
+  "flowlet.approve": "marketplace",
 };
 export function commandModule(action: string): FeatureModule | undefined {
   return COMMANDS[action] ?? COMMAND_PREFIXES.find(([prefix]) => action.startsWith(prefix))?.[1];

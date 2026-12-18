@@ -51,6 +51,7 @@ import {
   Waveform,
   X,
   BellRinging,
+  ListChecks,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { confirmAsk, confirmDanger } from "./confirm-dialog";
@@ -94,6 +95,8 @@ import { AnchoredPopover } from "./meeting-popover";
 import { layerHost } from "./layer-host";
 import { Avatar, Modal } from "./ui";
 import { AiMarkdown } from "./ai-markdown";
+import { AiResultsPanel, type AiResultsRequest } from "./ai-results";
+import { useAiAvailability } from "./ai-context";
 import type { User } from "@/lib/types";
 
 export type MeetingContext = {
@@ -117,6 +120,8 @@ type Status = {
   summarizedAt?: number | null;
   // People the AI summary gave a task to who are not told yet.
   pendingAssignees?: { id: string; name: string }[];
+  // Results prepared after processing wait for this person (#1317).
+  resultsReady?: boolean;
   consentRequired: boolean;
   transcription: boolean;
   [key: string]: unknown;
@@ -127,6 +132,8 @@ type Settings = {
   defaultConsentText: string;
   transcription: boolean;
   languages?: MeetingLanguage[];
+  // Results from transcripts (#1317): off, on a button, automatically.
+  results?: { mode: "off" | "button" | "auto" };
   // The reader's transcription minutes (#817).
   transcriptionQuota?: TranscriptionQuotaInfo;
   [key: string]: unknown;
@@ -524,6 +531,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     }
     await load();
   };
+  // Results (#1317, components/ai-results.tsx): the summary's tasks and
+  // decisions and what else the meeting led to, in one panel – where the
+  // summary's people are notified, too, once the workspace switched it on.
+  const [resultsRequest, setResultsRequest] = useState<AiResultsRequest | null>(null);
+  const aiActions = useAiAvailability("actions", context.pageId);
+  const resultsOn = canEdit && !!settings?.results && settings.results.mode !== "off" && aiActions === "ok";
+  const openResults = () => setResultsRequest({ source: { kind: "meeting", meetingId } });
   // The summary's tasks tell their people only once someone here confirms
   // (the AI chose them from what was said).
   const [telling, setTelling] = useState(false);
@@ -707,6 +721,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       items: tidy([
         canEdit && transcription && recorded && !live && !busy && { icon: <span className="meeting-menu-dot" aria-hidden />, label: t("Weiter aufnehmen", "Continue recording"), run: () => void begin() },
         canEdit && recorded && !transcriptEmpty && { icon: <ArrowClockwise />, label: t("Zusammenfassung neu erstellen", "Re-generate summary"), run: () => void regenerate(), disabled: busy || live },
+        resultsOn && (!summaryEmpty || !transcriptEmpty) && { icon: <ListChecks />, label: t("Ergebnisse …", "Results …"), run: openResults, disabled: busy || live },
         canEdit && transcription && canRetranscribe(status) && { icon: <ArrowsClockwise />, label: t("Erneut transkribieren", "Transcribe again"), run: () => void retranscribe(), disabled: busy || live },
         "separator",
         canEdit && { icon: <Globe />, label: t("Sprache", "Language"), value: language ? MEETING_LANGUAGE_NAMES[language] : t("Automatisch", "Automatic"), view: "language" },
@@ -1086,7 +1101,29 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             {recorded ? t("Noch keine Zusammenfassung.", "No summary yet.") : t("Die Zusammenfassung erscheint nach der Aufnahme: zuerst die Aufgaben, dann die Themen und offenen Punkte.", "The summary appears after the recording: action items first, then topics and open points.")}
           </p>
         )}
-        {tab === "summary" && canEdit && !summaryEmpty && !busy && !!status?.pendingAssignees?.length && (
+        {tab === "summary" && resultsOn && !summaryEmpty && !busy && (!!status?.pendingAssignees?.length || !!status?.resultsReady) && (
+          <div className="meeting-notice meeting-assignees" role="status">
+            <span>
+              {status?.pendingAssignees?.length
+                ? t(
+                    `Die KI-Zusammenfassung hat Aufgaben an ${names(status.pendingAssignees)} vergeben. Prüfe die Ergebnisse – benachrichtigt wird erst, wenn du sie annimmst.`,
+                    `The AI summary gave tasks to ${names(status.pendingAssignees)}. Review the results – nobody is notified until you accept them.`,
+                  )
+                : t("Ergebnisse dieser Besprechung warten auf deine Prüfung.", "Results of this meeting wait for your review.")}
+            </span>
+            <span className="meeting-assignees-actions">
+              <button type="button" className="button" onClick={openResults}>
+                <ListChecks size={14} aria-hidden /> {t("Ergebnisse prüfen", "Review results")}
+              </button>
+              {!!status?.pendingAssignees?.length && (
+                <button type="button" className="meeting-bar-button" disabled={telling} onClick={() => void confirmAssignees(false)}>
+                  {t("Nicht benachrichtigen", "Don’t notify")}
+                </button>
+              )}
+            </span>
+          </div>
+        )}
+        {tab === "summary" && canEdit && !resultsOn && !summaryEmpty && !busy && !!status?.pendingAssignees?.length && (
           <div className="meeting-notice meeting-assignees" role="status">
             <span>
               {t(
@@ -1239,6 +1276,16 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           {t("Alle, die transkribiert werden, haben zugestimmt", "Everyone being transcribed has agreed")}
         </label>
       </Modal>
+      {resultsRequest && (
+        <AiResultsPanel
+          workspaceId={context.workspaceId}
+          request={resultsRequest}
+          onClose={() => {
+            setResultsRequest(null);
+            void load();
+          }}
+        />
+      )}
     </NodeViewWrapper>
   );
 }

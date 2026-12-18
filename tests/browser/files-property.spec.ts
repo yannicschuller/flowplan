@@ -68,6 +68,11 @@ test("files & media cells upload several files, add links, remove entries and sh
   await expect(group.getByRole("link", { name: "foto.png" })).toBeVisible();
   await expect(group.getByRole("link", { name: "angebot.pdf" })).toBeVisible();
   await expect(group.locator("img.file-thumb")).toHaveCount(1);
+  // The editor's small image, not a table cell's thumbnail (#1311 had made
+  // it 72 px with a frame).
+  await expect
+    .poll(async () => Math.round((await group.locator("img.file-thumb").boundingBox())?.width ?? 0))
+    .toBe(32);
   await group
     .getByLabel("Anhänge: Link einfügen")
     .fill("https://example.com/unterlagen/plan.pdf");

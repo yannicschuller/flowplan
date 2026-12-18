@@ -61,6 +61,7 @@ The apps for iPhone, iPad and Android record the microphone only.
 - **Instructions**: the default for new blocks.
 - **Meeting languages** {since=0.12.4}: the languages your meetings are held in. None selected: the language is detected among all of them (as before). One: the summary is always in that language, without detection, and the speech recognition is told it as well – unless the instance sets `WHISPER_LANGUAGE`, which comes first. Several: only those are detected. The block's language menu then offers only those languages.
 - **Vocabulary → Glossary**: names, acronyms and terms speech recognition should spell right – one per line or separated by commas. Flowplan passes them, together with the instance's `WHISPER_PROMPT`, to Whisper as a hint; Whisper reads only about 224 tokens of it (some 550 characters), the rest is cut after the last whole term.
+- **Results** {since=0.15.1}: suggested tasks, decisions, records and follow-ups from meetings and recordings – off, on a button or prepared automatically; see [results from transcripts](/ai-actions#results-from-transcripts-and-texts).
 - **Keep audio**: *Delete after the transcript* (default), *Delete after some days* or *Keep*. Kept audio counts against the storage.
 - **Consent required** with your own **notice text**: before recording the notice appears with "Everyone being transcribed has agreed"; **Play consent notice** reads it aloud. Who confirmed is stored.
 

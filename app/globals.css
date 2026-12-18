@@ -9015,6 +9015,12 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   }
   .app-shell {
     display: block;
+    /* The drawer's slide and the scrim's fade (#1314): iOS's own curve for
+       sheets – quick off the mark, settling softly. The swipe's release
+       (app/drawer-swipe.css) uses the same. "Reduce motion" ends both at
+       once (below). */
+    --drawer-duration: 280ms;
+    --drawer-ease: cubic-bezier(0.32, 0.72, 0, 1);
   }
   .sidebar {
     position: fixed;
@@ -9041,7 +9047,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
        field in it is focused from elsewhere), only the pointer goes
        through. */
     pointer-events: none;
-    transition: transform 0.18s ease;
+    transition: transform var(--drawer-duration) var(--drawer-ease);
     /* Its own layer for good: WebKit (iOS, the app's web view) otherwise
        drops the layer when the slide ends and stops painting the open
        drawer – the page stays dimmed with nothing beside it. */
@@ -9055,20 +9061,35 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .sidebar .sidebar-scroll {
     touch-action: pan-y;
   }
-  .nav-open .sidebar {
+  /* Open: data-nav on the shell, set with the tap itself
+     (lib/nav-drawer.ts) – not the class nav-open, which comes once the
+     whole app has rendered the open drawer. */
+  .app-shell[data-nav="open"] > .sidebar {
     transform: translate3d(0, 0, 0);
     pointer-events: auto;
   }
+  /* The dimmed page fades in and out with every opening and closing; closed
+     it waits transparent, hidden and without taps. */
   .mobile-scrim,
   .mobile-scrim:hover {
+    display: block;
     position: fixed;
     inset: 0;
     background: #17243850;
     z-index: 41;
     border-radius: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity var(--drawer-duration) var(--drawer-ease),
+      visibility 0s linear var(--drawer-duration);
   }
-  .nav-open .mobile-scrim {
-    display: block;
+  .app-shell[data-nav="open"] > .mobile-scrim {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity var(--drawer-duration) var(--drawer-ease);
   }
   .main {
     height: var(--shell-height, 100dvh);
@@ -14197,29 +14218,132 @@ details[data-heading] > summary {
   color: var(--muted);
   font-size: 12px;
 }
-/* Touch: only the block with the caret has a handle (no hover), large
-   enough to tap – 44 × 44 px, reaching out into the margin. */
+/* "Blöcke anordnen" (#1315, components/block-arrange.tsx): the page's
+   blocks as compact rows in a sheet – kind and one line of text, ↑/↓ and a
+   large grip on the right (held to drag, the row follows the finger). */
+.block-arrange-sheet .block-arrange-hint {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
+}
+.block-arrange-error {
+  margin: 0 0 8px;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+.block-arrange-list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.block-arrange-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 4px 0 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.block-arrange-row.lifted {
+  position: relative;
+  z-index: 2;
+  translate: 0 var(--arrange-shift, 0px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.block-arrange-list.dragging .block-arrange-row:not(.lifted) {
+  opacity: 0.85;
+}
+.block-arrange-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.block-arrange-kind {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.block-arrange-preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.block-arrange-preview.empty {
+  color: var(--muted);
+  font-style: italic;
+}
+.block-arrange-row .icon-button {
+  min-width: 40px;
+  min-height: 44px;
+}
+.block-arrange-row .icon-button:disabled {
+  opacity: 0.3;
+}
+.block-arrange-grip {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  /* Held to lift (as a block's handle): a swipe over it scrolls the sheet. */
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.block-arrange-grip[data-drag-lifted],
+.block-arrange-row.lifted .block-arrange-grip {
+  background: var(--hover);
+  color: var(--text);
+  cursor: grabbing;
+}
+.block-arrange-drop {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--blue);
+  pointer-events: none;
+}
+/* Touch: every block shows a faint handle (#1315: before, only the block
+   with the caret had one, so moving a block meant tapping into its text and
+   opening the keyboard first); the caret's and a chosen block's stand out.
+   Large enough to tap – 44 × 44 px, reaching out into the margin. A tap
+   opens the block's menu without the keyboard, a hold drags.
+   Handles of blocks close together share the room between them, none lies
+   over another's line (#1315, lib/block-handle-reach.ts sets how far each
+   grows beyond its 28 px line: --handle-box-* for the box, --handle-area-*
+   for the invisible area around it in app/mobile-ux.css). */
 @media (pointer: coarse) {
   .document-block-handle {
-    height: 44px;
-    margin-top: -8px;
+    height: calc(28px + var(--handle-box-up, 8px) + var(--handle-box-down, 8px));
+    margin-top: calc(-1 * var(--handle-box-up, 8px));
+    /* The dots stay on the line's middle, however far the box grows. */
+    padding: var(--handle-box-up, 8px) 0 var(--handle-box-down, 8px);
     /* Right next to the text: phones have no margin to spare. */
     margin-left: -25px;
   }
   .document-block-handle.rtl {
     margin-left: 1px;
   }
+  /* The one with the caret or chosen wins where two still touch. */
+  .document-block-handle:is(.active, .selected) {
+    z-index: 3;
+  }
   .document-block-add {
     display: none;
   }
-  .document-block-handle::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 0 -20px;
-  }
   .block-handle-layer:not(.always-handles) .document-block-handle:not(.active, .selected, :focus-visible) {
-    opacity: 0;
-    pointer-events: none;
+    opacity: 0.3;
   }
   .document-block-handle.active,
   .always-handles .document-block-handle {
@@ -36048,7 +36172,7 @@ td.ai-filled {
       visibility 0s linear 0.18s;
     will-change: transform;
   }
-  .app-shell.desktop-collapsed.nav-open > .sidebar {
+  .app-shell.desktop-collapsed[data-nav="open"] > .sidebar {
     visibility: visible;
     transform: translate3d(0, 0, 0);
     transition: transform 0.18s ease;
@@ -36062,7 +36186,7 @@ td.ai-filled {
     z-index: 41;
     border-radius: 0;
   }
-  .app-shell.desktop-collapsed.nav-open > .mobile-scrim {
+  .app-shell.desktop-collapsed[data-nav="open"] > .mobile-scrim {
     display: block;
   }
 }
@@ -37033,7 +37157,10 @@ tr:hover .row-open-mark,
 .data-table:not(.configurable-table) .file-thumbs {
   max-width: var(--file-thumbs-width, 100%);
 }
-.file-thumb {
+/* Scoped to the cell's thumbnails: .file-thumb alone is also the 32 px
+   image of a file in the Files editor (.files-input, components/
+   cell-input.tsx), which these rules made 72 px with a frame. */
+.file-thumbs .file-thumb {
   flex: none;
   display: block;
   width: var(--file-thumb, 72px);
@@ -37043,16 +37170,16 @@ tr:hover .row-open-mark,
   overflow: hidden;
   background: var(--surface);
 }
-.file-thumb img {
+.file-thumbs .file-thumb img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.file-thumb:hover {
+.file-thumbs .file-thumb:hover {
   border-color: var(--focus-border);
 }
-.file-thumb:focus-visible {
+.file-thumbs .file-thumb:focus-visible {
   outline: 2px solid var(--focus-border);
   outline-offset: 1px;
 }

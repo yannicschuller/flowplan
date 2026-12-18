@@ -46,8 +46,8 @@ import { audioBytes, audioLengthBound, AudioSplitError, plausibleAudioDuration, 
 import { assertMinutesLeft, assertRecordingLength, releaseTranscription, reserveTranscription, settleTranscription, type QuotaUser, type TranscriptionReservation } from "./transcription-quota";
 import { releaseStaged, reserveStaged, sweepStaged } from "./staging-quota";
 import { randomUUID } from "node:crypto";
-import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
+import { Agent as HttpAgent, request as httpRequest } from "node:http";
+import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { Readable } from "node:stream";
 import { HttpError } from "./auth";
 import type { Identity } from "./types";
@@ -180,10 +180,24 @@ const TOO_SLOW = "Der Transkriptionsdienst hat nicht rechtzeitig geantwortet.";
 const MAX_RESPONSE = 50 * 1024 * 1024;
 
 type WhisperAnswer = { status: number; body: string };
+// Live captions (#1316) keep their connections to the local service open
+// between chunks instead of a new TCP connection each.
+const keepAlive = { http: new HttpAgent({ keepAlive: true, maxSockets: 16 }), https: new HttpsAgent({ keepAlive: true, maxSockets: 16 }) };
 // One multipart request with node:http(s): its own timer covers the whole
 // request – fetch (undici) would end any answer whose headers take longer
 // than five minutes (headersTimeout), and Whisper sends them only at the end.
-function post(url: URL, fields: [string, string][], audio: Blob, name: string, timeoutMs: number, apiKey = process.env.WHISPER_API_KEY): Promise<WhisperAnswer> {
+// `reuse`: over a kept-alive connection – one the service closed in the
+// meantime is retried once on a fresh one.
+async function post(url: URL, fields: [string, string][], audio: Blob, name: string, timeoutMs: number, apiKey = process.env.WHISPER_API_KEY, reuse = false): Promise<WhisperAnswer> {
+  if (!reuse) return await postOnce(url, fields, audio, name, timeoutMs, apiKey, false);
+  try {
+    return await postOnce(url, fields, audio, name, timeoutMs, apiKey, true);
+  } catch (error) {
+    if ((error as { reused?: boolean }).reused && (error as { code?: string }).code === "ECONNRESET") return await postOnce(url, fields, audio, name, timeoutMs, apiKey, false);
+    throw error;
+  }
+}
+function postOnce(url: URL, fields: [string, string][], audio: Blob, name: string, timeoutMs: number, apiKey: string | undefined, reuse: boolean): Promise<WhisperAnswer> {
   const boundary = `----flowplan${randomUUID().replace(/-/g, "")}`;
   const quote = (value: string) => value.replace(/["\r\n\\]/g, "_");
   const head = fields.map(([key, value]) => `--${boundary}\r\nContent-Disposition: form-data; name="${quote(key)}"\r\n\r\n${value}\r\n`).join("");
@@ -212,7 +226,7 @@ function post(url: URL, fields: [string, string][], audio: Blob, name: string, t
           "content-length": String(body.size),
           ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
         },
-        agent: false,
+        agent: reuse ? (url.protocol === "https:" ? keepAlive.https : keepAlive.http) : false,
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -227,7 +241,7 @@ function post(url: URL, fields: [string, string][], audio: Blob, name: string, t
       },
     );
     const timer = setTimeout(() => req.destroy(Object.assign(new Error(`no answer within ${Math.round(timeoutMs / 1000)} s`), { code: "TIMEOUT" })), timeoutMs);
-    req.on("error", (error) => finish(error));
+    req.on("error", (error) => finish(Object.assign(error, { reused: req.reusedSocket })));
     Readable.fromWeb(body.stream() as never)
       .on("error", (error) => req.destroy(error))
       .pipe(req);
@@ -389,13 +403,21 @@ export type TranscribeOptions = {
   // the audio, the model, the language and the response format go there –
   // no vocabulary (it may hold names).
   endpoint?: { url: string; apiKey?: string; model?: string; uploadMaxBytes?: number };
+  // Live captions (#1316, lib/calls/captions.ts): the caller holds a slot of
+  // the captions' own lane (lib/calls/caption-lane.ts) instead of the
+  // instance-wide queue; plain "json" (no segments needed), `vad_filter`
+  // (faster-whisper skips silence), a kept-alive connection.
+  lane?: "caption";
 };
 
+const CAPTION_TIMEOUT_MS = 30_000;
 // One file to the service (one part): the request, the fallback to plain
 // JSON for old servers, the errors.
 async function transcribeOne(url: URL, provider: WhisperProvider, audio: Blob, name: string, options: TranscribeOptions): Promise<Transcript> {
-  const preferred = provider === "mistral" ? "json" : process.env.WHISPER_RESPONSE_FORMAT?.trim() || "verbose_json";
-  const timeout = transcribeTimeoutMs(audio.size);
+  const caption = options.lane === "caption";
+  const preferred = provider === "mistral" || caption ? "json" : process.env.WHISPER_RESPONSE_FORMAT?.trim() || "verbose_json";
+  // A caption that takes longer is of no use any more: its slot is freed.
+  const timeout = caption ? CAPTION_TIMEOUT_MS : transcribeTimeoutMs(audio.size);
   const endpoint = options.endpoint;
   const fieldsFor = (format: string, bias: boolean): [string, string][] => {
     if (!endpoint) return whisperFields(provider, format, { ...options, bias });
@@ -406,12 +428,14 @@ async function transcribeOne(url: URL, provider: WhisperProvider, audio: Blob, n
       ["response_format", format],
     ];
     if (format !== "json" && format !== "text") fields.push(["timestamp_granularities[]", "segment"]);
+    if (caption) fields.push(["vad_filter", "true"]);
     return fields;
   };
-  const request = (format: string, bias = true) => post(url, fieldsFor(format, bias), audio, name, timeout, endpoint ? endpoint.apiKey : process.env.WHISPER_API_KEY);
+  const request = (format: string, bias = true) => post(url, fieldsFor(format, bias), audio, name, timeout, endpoint ? endpoint.apiKey : process.env.WHISPER_API_KEY, caption);
+  const queue = caption ? <R>(work: () => Promise<R>) => work() : withTranscriptionSlot;
   let response: WhisperAnswer;
   try {
-    response = await withTranscriptionSlot(async () => {
+    response = await queue(async () => {
       let answer = await request(preferred);
       // Servers that only know plain JSON refuse the format: once more without.
       if (provider === "openai" && preferred !== "json" && [400, 415, 422].includes(answer.status)) answer = await request("json");
