@@ -2923,7 +2923,7 @@
     },
     "tests/browser/discovery-folds.spec.ts": {
       "upstream": "e8d8bbd9afbaadc79025b97413c2d3c0429bc2a0",
-      "fork": "eb5de3abf012ce906539e7dd82cee31cf1ead6a4"
+      "fork": "51b47ee58b355eea74a7da70f1864aa0a5831195"
     },
     "tests/browser/document-blocks.spec.ts": {
       "upstream": "80aaef028cfd1ed5e1a2a9d125c1a68ac7e4bafe",

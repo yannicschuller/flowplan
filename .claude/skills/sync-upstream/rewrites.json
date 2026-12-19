@@ -89951,7 +89951,7 @@
       "to": [
         "tests/browser/discovery-folds.spec.ts"
       ],
-      "note": "Lint: command bodies are JSON values, the space and page ids are typed declarations instead of casts, and the 120 s test timeout is dropped (the test runs within the default minute); same assertions."
+      "note": "Lint: command bodies are JSON values, the space and page ids are typed declarations instead of casts, and the 120 s test timeout is dropped (the test runs within the default minute); same assertions. On retries and repeated runs only, reopen panels left folded on the shared demo account by the preceding attempt. The first run checks the untouched defaults."
     },
     {
       "from": "tests/browser/sidebar-touch-highlight.spec.ts",
