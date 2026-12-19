@@ -17,6 +17,7 @@ import {
   sidebarLayoutOf,
   sidebarLayoutSchema,
   sidebarTabChangedFromStart,
+  sidebarTabRows,
   SidebarTabChangedError,
   addRowOp,
   newCustomTab,
@@ -66,8 +67,7 @@ test("reset: a custom tab and a gone tab are left alone; Chat keeps one chat sec
 
 test("a reset confirmed for a tab that got rows since refuses and changes nothing; made again after a 409 it gives the same ids", () => {
   const moved = apply(defaultSidebarLayout(), moveRowToTabOp("home", "sc-tasks", "meetings"), addRowOp("home", "shortcuts", newActionShortcut("graph")));
-  const seen = moved.tabs[0].shortcuts.map((r) => r.id).concat(moved.tabs[0].sections.map((r) => r.id));
-  const op = resetTabOp("home", seen);
+  const op = resetTabOp("home", sidebarTabRows(moved.tabs[0]));
   const once = op.apply(moved);
   assert.deepEqual(op.apply(moved), once, "the same ids each time");
   const later = apply(moved, addRowOp("home", "shortcuts", newActionShortcut("study")));
@@ -75,6 +75,16 @@ test("a reset confirmed for a tab that got rows since refuses and changes nothin
   const refused = op.refused?.(later);
   assert.ok(refused instanceof SidebarTabChangedError);
   assert.equal(refused.change, "reset");
+  // The same rows, but another device set the Favourites' sort, or moved a row:
+  // the reset is refused too instead of removing that change.
+  const sorted = setSidebarRowSort(moved, "home", "sec-favorites", "edited");
+  assert.equal(op.apply(sorted), sorted);
+  assert.ok(op.refused?.(sorted) instanceof SidebarTabChangedError);
+  const home = moved.tabs[0];
+  const reordered: SidebarLayout = { ...moved, tabs: [{ ...home, sections: [...home.sections].reverse() }, ...moved.tabs.slice(1)] };
+  assert.equal(op.apply(reordered), reordered);
+  assert.ok(op.refused?.(reordered) instanceof SidebarTabChangedError);
+  assert.equal(op.refused?.(moved), null, "unchanged: no refusal");
 });
 
 test("hide tab names: stored as true, taken off again; a broken value costs only itself", () => {
@@ -102,4 +112,18 @@ test("sort: last edited is stored on the section, manual takes it off; a later v
   // Only sections, never shortcuts.
   const plain = defaultSidebarLayout();
   assert.equal(setSidebarRowSort(plain, "home", "sc-tasks", "edited"), plain);
+});
+
+test("an older layout with a sort that is no sort (null) keeps its section, without the sort", () => {
+  const start = defaultSidebarLayout();
+  const old = { ...start, tabs: start.tabs.map((tab, i) => (i ? tab : { ...tab, sections: tab.sections.map((row) => (row.kind === "favorites" ? { ...row, sort: null, limit: 5 } : row)) })) };
+  const read = sidebarLayoutOf(old);
+  const favorites = read.tabs[0].sections.find((row) => row.kind === "favorites");
+  assert.ok(favorites, "the Favourites section is kept");
+  assert.equal("sort" in favorites, false);
+  assert.equal(favorites.limit, 5);
+  assert.deepEqual(read.tabs[0].sections.map((row) => row.id), start.tabs[0].sections.map((row) => row.id));
+  assert.ok(sidebarLayoutSchema.safeParse(read).success);
+  // Also as the stored column's text.
+  assert.deepEqual(sidebarLayoutOf(JSON.stringify(old)), read);
 });

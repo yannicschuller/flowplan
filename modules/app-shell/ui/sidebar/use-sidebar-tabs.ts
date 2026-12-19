@@ -1,7 +1,7 @@
 import { isMacPlatform } from "@/modules/ui/keymap";
 import { sidebarTabShortcut } from "@/modules/chat/sidebar-tabs";
 import { setSidebarTabsLocal, sidebarTabsPref, useSidebarTabsPref } from "@/modules/chat/sidebar-tabs-pref-client";
-import { SIDEBAR_LAYOUT_MAX, SidebarTabChangedError, isSidebarTabIcon, isStoredSidebarTab, resetTabOp, resettableSidebarTab, setTabNamesHiddenOp, sidebarTabChangedFromStart, moveTabOp, newCustomTab, offeredSidebarPresets, presetTab, removableSidebarTab, sidebarTabRowIds, renameTabOp, resolveSidebarTabId, setTabIconOp, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabIcon, type SidebarTabPreset, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
+import { SIDEBAR_LAYOUT_MAX, SidebarTabChangedError, isSidebarTabIcon, isStoredSidebarTab, resetTabOp, resettableSidebarTab, sidebarTabRows, setTabNamesHiddenOp, sidebarTabChangedFromStart, moveTabOp, newCustomTab, offeredSidebarPresets, presetTab, removableSidebarTab, sidebarTabRowIds, renameTabOp, resolveSidebarTabId, setTabIconOp, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabIcon, type SidebarTabPreset, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useState, useEffectEvent, useRef } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
@@ -202,7 +202,7 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
       t("Zurücksetzen", "Reset"),
     );
     if (!ok) return;
-    await settleLayout(resetTabOp(tab, sidebarTabRowIds(shown)));
+    await settleLayout(resetTabOp(tab, sidebarTabRows(shown)));
   };
   const setTabNamesHidden = (hidden: boolean) => editLayout(setTabNamesHiddenOp(hidden));
   // Opening a conversation from anywhere (a notification, a link, the

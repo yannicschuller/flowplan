@@ -1046,8 +1046,9 @@ a.icon-button {
   justify-content: flex-end;
 }
 /* With a mouse the "+" beside the tabs shows while the row is hovered or
-   holds the focus (and while its list is open); touch keeps it in view. */
-@media (hover: hover) and (pointer: fine) {
+   holds the focus (and while its list is open); touch keeps it in view,
+   also on a touch screen laptop whose main pointer is a mouse. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .sidebar-tabs:not(.sidebar-tabs-single):not(:hover):not(:focus-within) .sidebar-tab-add:not([aria-expanded="true"]) {
     opacity: 0;
   }

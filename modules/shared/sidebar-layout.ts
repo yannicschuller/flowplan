@@ -255,6 +255,14 @@ const looseTab = tabSchema.extend({
   shortcuts: z.array(parsedJson),
   sections: z.array(parsedJson),
 });
+// A section of an older version may hold any `sort` (null among them): a
+// value that is no sort is left out rather than costing the section.
+function withoutBrokenSort(row: JsonValue): JsonValue {
+  if (row === null || Array.isArray(row) || !z.util.isObject(row) || !("sort" in row)) return row;
+  if (sectionSchema.shape.sort.safeParse(row.sort).success) return row;
+  const { sort: _broken, ...rest } = row;
+  return rest;
+}
 export function sidebarLayoutOf(value: JsonValue | undefined): SidebarLayout {
   let input = value;
   const text = z.string().safeParse(value);
@@ -280,7 +288,7 @@ export function sidebarLayoutOf(value: JsonValue | undefined): SidebarLayout {
       .flatMap((row) => shortcutSchema.safeParse(row).data ?? [])
       .filter((row) => fresh(row.id));
     const sections = tab.sections
-      .flatMap((row) => sectionSchema.safeParse(row).data ?? [])
+      .flatMap((row) => sectionSchema.safeParse(withoutBrokenSort(row)).data ?? [])
       .filter((row) => fresh(row.id));
     tabs.push({
       ...tab,
@@ -801,19 +809,25 @@ export function neighbourSidebarTab(shown: readonly string[], tabId: string): st
 // starts with again; the rows it had are gone. A built-in section that sits
 // in another tab now stays there (the Chat tab keeps the chat), and a
 // default row whose id another tab holds comes back with a new id. Custom
-// tabs have no rows to start with: nothing then. `seen` as for a delete:
-// rows added since the confirmation refuse the reset.
+// tabs have no rows to start with: nothing then. `seen`: the tab's rows
+// when the reset was confirmed; any change to them since (a row added,
+// removed, moved or set otherwise, e.g. its sort) refuses the reset.
 export const resettableSidebarTab = (tab: { kind: string }) => tab.kind === "home" || tab.kind === "meetings" || tab.kind === "chat";
 type StartingRows = Pick<SidebarLayoutTab, "shortcuts" | "sections">;
+export const sidebarTabRows = (tab: SidebarLayoutTab): StartingRows => ({ shortcuts: tab.shortcuts, sections: tab.sections });
+const tabRowsChanged = (layout: SidebarLayout, tabId: string, seen: StartingRows) => {
+  const tab = layout.tabs.find((own) => own.id === tabId);
+  return !!tab && canonical(sidebarTabRows(tab)) !== canonical(seen);
+};
 function startingRows(kind: string): StartingRows {
   if (kind === "home") return defaultSidebarLayout().tabs[0];
   if (kind === "chat") return { shortcuts: [], sections: [section(`${CHAT_TAB_ID}-sec`, "chat")] };
   return { shortcuts: [], sections: [] };
 }
-export function resetSidebarTab(layout: SidebarLayout, tabId: string, fresh: (id: string) => string = () => newSidebarRowId(), seen?: readonly string[]): SidebarLayout {
+export function resetSidebarTab(layout: SidebarLayout, tabId: string, fresh: (id: string) => string = () => newSidebarRowId(), seen?: StartingRows): SidebarLayout {
   const tab = layout.tabs.find((own) => own.id === tabId);
   if (!tab || !resettableSidebarTab(tab)) return layout;
-  if (seen && unseenSidebarRows(layout, tabId, seen)) return layout;
+  if (seen && tabRowsChanged(layout, tabId, seen)) return layout;
   // The layout without this tab's rows: where the others are.
   const others: SidebarLayout = withTab(layout, tabId, (own) => ({ ...own, shortcuts: [], sections: [] }));
   const start = startingRows(tab.kind);
@@ -837,12 +851,12 @@ export const sidebarTabChangedFromStart = (layout: SidebarLayout, tabId: string)
 };
 // Ids for rows made again are chosen when the reset is asked for, so the
 // same reset made again after a 409 gives them the same ids.
-export const resetTabOp = (tabId: string, seen?: readonly string[]): SidebarLayoutOp => {
+export const resetTabOp = (tabId: string, seen?: StartingRows): SidebarLayoutOp => {
   const ids = new Map<string, string>();
   const fresh = (id: string) => ids.get(id) ?? (ids.set(id, newSidebarRowId()), ids.get(id)!);
   return {
     name: "resetTab",
     apply: (layout) => resetSidebarTab(layout, tabId, fresh, seen),
-    refused: (layout) => (seen && unseenSidebarRows(layout, tabId, seen) ? new SidebarTabChangedError(tabId, "reset") : null),
+    refused: (layout) => (seen && tabRowsChanged(layout, tabId, seen) ? new SidebarTabChangedError(tabId, "reset") : null),
   };
 };

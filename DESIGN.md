@@ -152,9 +152,11 @@ Verschachtelte Ebenen rücken je Stufe etwa 18 px ein. Die Zeile erhält bei
 Hover eine Fläche mit 5 % `--text`-Mischung in `--sidebar`, als aktives Ziel
 8 % plus Schriftgewicht 600. Der Tastaturfokus liegt innerhalb der Zeile.
 Das `+` hinter den Tabs der Seitenleiste zeigt sich mit der Maus nur, solange die Tabzeile Zeiger oder Fokus hat (auf
-Touchscreens immer). Seine Liste hat erst ab sechs Einträgen ein Suchfeld.
+Touchscreens immer, auch auf einem Laptop mit Maus und Touchscreen). Seine Liste hat erst ab sechs Einträgen ein Suchfeld.
 Das Menü eines Tabs: Umbenennen, Symbol ändern, Tab löschen; „Tab
-zurücksetzen“ (nur Start, Meetings, Chat, nach Rückfrage); „Tabnamen
+zurücksetzen“ (nur Start, Meetings, Chat, nach Rückfrage; hat ein anderes
+Gerät den Tab seitdem geändert, auch nur eine Sortierung, setzt es nichts
+zurück und fragt erneut); „Tabnamen
 ausblenden“ (nur Symbole, im Layout gespeichert), „Alles untereinander
 anzeigen“, „Seitenleiste anpassen“; Nach links/rechts. Überschriften von
 Favoriten und Zuletzt geöffnet zeigen bei Hover oder Fokus einen Pfeil
