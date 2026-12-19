@@ -173,6 +173,7 @@ export function DatabaseToolbarChips<Result, FilterResult>({
       >
         {(close) => (
           <FilterChipBody
+            key={view.id}
             view={view}
             fields={fields}
             rows={rows}

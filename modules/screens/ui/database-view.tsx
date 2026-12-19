@@ -6527,6 +6527,7 @@ function DatabaseViewBody({
         case "filter":
           return (
             <FilterChipBody
+              key={view.id}
               view={view}
               fields={fields}
               rows={data.rows}
@@ -6656,6 +6657,7 @@ function DatabaseViewBody({
             </>
           ) : sheet === "filter" ? (
             <FilterChipBody
+              key={view.id}
               view={view}
               fields={fields}
               rows={data.rows}
