@@ -878,6 +878,12 @@ a.icon-button {
 .sidebar[data-customizing] [data-row-list] > [data-row-active] {
   background: var(--sidebar-list-hover);
 }
+/* Edit mode lists its rows a little apart (31 px pitch, as Notion). */
+@media (pointer: fine) {
+  .sidebar[data-customizing] [data-row-list] > [data-row-id] {
+    min-height: 31px;
+  }
+}
 .sidebar[data-customizing] [data-row-active] .notification-count {
   visibility: hidden;
 }
@@ -915,10 +921,6 @@ a.icon-button {
   margin-left: auto;
   padding-left: 12px;
   color: var(--muted);
-}
-.sidebar-row-menu-check {
-  display: inline-block;
-  width: 1em;
 }
 /* "+ Add shortcut" / "+ Add section": a popover at the clicked row (a sheet
    on the phone, where the same list sits in a dialog). */
@@ -1042,6 +1044,16 @@ a.icon-button {
 /* One tab to show: only the "+", at the row's right end. */
 .sidebar-tabs-single {
   justify-content: flex-end;
+}
+/* With a mouse the "+" beside the tabs shows while the row is hovered or
+   holds the focus (and while its list is open); touch keeps it in view. */
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-tabs:not(.sidebar-tabs-single):not(:hover):not(:focus-within) .sidebar-tab-add:not([aria-expanded="true"]) {
+    opacity: 0;
+  }
+}
+.sidebar-tab-add-list [role="listbox"]:focus {
+  outline: none;
 }
 .sidebar-tab-add-list {
   z-index: 1000;

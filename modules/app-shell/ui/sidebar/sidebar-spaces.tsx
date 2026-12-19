@@ -8,7 +8,7 @@ import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { libraryHash } from "@/modules/document-model/library";
-import { CaretRight, ArrowUp, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey, SlidersHorizontal } from "@phosphor-icons/react";
+import { CaretRight, ArrowUp, ArrowUpRight, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey, SlidersHorizontal } from "@phosphor-icons/react";
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { Collapse } from "@/modules/ui/ui/motion";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
@@ -279,6 +279,17 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                     <Dropdown.Item className="dropdown-item" onSelect={openPagesFilter}>
                       <FunnelSimple />
                       {t("Seiten filtern", "Filter pages")}
+                    </Dropdown.Item>
+                    {/* The whole space, a level at a time (#browse/all/<space>). */}
+                    <Dropdown.Item
+                      className="dropdown-item"
+                      onSelect={() => {
+                        setMobile(false);
+                        location.hash = browseHash({ tab: "all", spaceId: space.id });
+                      }}
+                    >
+                      <ArrowUpRight />
+                      {t("Im Seitenbrowser öffnen", "Open in the page browser")}
                     </Dropdown.Item>
                     <Dropdown.Separator className="dropdown-separator" />
                     {(boot.workspace.role === "owner" || (canCreate && space.owner_id === boot.user.id)) && (

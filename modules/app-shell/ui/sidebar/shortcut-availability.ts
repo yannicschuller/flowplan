@@ -32,5 +32,8 @@ export function shortcutAvailability(gates: ShortcutGates) {
     journal: placeShown("journal"),
     study: (gates.flashcards && placeShown("study")) || screen === "study",
     graph: placeShown("graph") || screen === "graph",
+    // The template gallery makes pages: for who can create them.
+    templates: gates.canCreate,
+    settings: true,
   } satisfies Record<ShortcutAction, boolean>;
 }

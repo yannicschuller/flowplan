@@ -26,7 +26,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { hiddenTools, profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
   const { accountItems, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
-  const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, visibleTabs } = sidebarTabState;
+  const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, resetTab, setTabNamesHidden, tabNamesHidden, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, visibleTabs } = sidebarTabState;
   const { endTreeHandleWithSidebar } = treeHandle;
   const { treeRoot } = treeUi;
   const { canCreate } = view;
@@ -100,6 +100,9 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             onRenameCancel={() => setRenamingTab(null)}
             onIcon={setTabIcon}
             onRemove={removeTab}
+            onReset={resetTab}
+            namesHidden={tabNamesHidden}
+            onNamesHidden={setTabNamesHidden}
             strip={chipNav}
             // The pages filter is always shown; the magnifier is the
             // conversations filter's.

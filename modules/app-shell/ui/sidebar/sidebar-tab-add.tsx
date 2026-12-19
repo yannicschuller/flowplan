@@ -1,7 +1,8 @@
 "use client";
 // Adding and naming the sidebar's tabs (modules/app-shell/ui/sidebar-tabs.tsx):
-// the "+" after the last tab opens a small searchable list – a blank tab
-// of one's own and the built-in tabs no longer there (Meetings, Chat) –,
+// the "+" after the last tab opens a small list – a blank tab of one's own
+// and the built-in tabs no longer there (Meetings, Chat), with a search
+// field from six choices on –,
 // a tab's name is edited in place, and its icon comes from a small set
 // (modules/shared/sidebar-layout.ts SIDEBAR_TAB_ICONS).
 import { useEffectEvent, useRef, useState } from "react";
@@ -39,6 +40,9 @@ export function useTabIconName() {
   } satisfies Record<SidebarTabIcon, string>;
   return (icon: SidebarTabIcon) => names[icon];
 }
+
+// From this many choices on the list has a search field.
+const SEARCH_FROM = 6;
 
 // The "+" after the tabs and its list.
 export function SidebarTabAdd({ presets, onAdd }: { presets: readonly SidebarTabPreset[]; onAdd: (choice: SidebarTabPreset | "blank") => void }) {
@@ -117,37 +121,56 @@ function TabAddList({
   const needle = query.trim().toLocaleLowerCase();
   const shown = choices.filter((choice) => !needle || choice.label.toLocaleLowerCase().includes(needle));
   const current = Math.min(active, Math.max(0, shown.length - 1));
+  // A short list needs no search field: the list itself takes the keys.
+  const searchable = choices.length >= SEARCH_FROM;
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose(true);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (shown.length) setActive((current + (e.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length);
+    } else if (e.key === "Enter" || (!searchable && e.key === " ")) {
+      e.preventDefault();
+      if (shown.length) onPick(shown[current].id);
+    }
+  };
+  const activeId = shown.length ? `sidebar-tab-add-${shown[current].id}` : undefined;
   return (
     <div ref={box} className="dropdown sidebar-tab-add-list" role="dialog" aria-label={t("Tab hinzufügen", "Add tab")} style={{ position: "fixed", left: at.left, top: at.top }}>
-      <input
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the list opened from the "+" is for typing
-        autoFocus
-        className="sidebar-tab-add-search"
-        type="search"
-        value={query}
-        placeholder={t("Vorlagen suchen …", "Search presets…")}
-        aria-label={t("Vorlagen suchen", "Search presets")}
-        aria-controls="sidebar-tab-add-options"
-        aria-activedescendant={shown.length ? `sidebar-tab-add-${shown[current].id}` : undefined}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setActive(0);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            onClose(true);
-          } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault();
-            if (shown.length) setActive((current + (e.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length);
-          } else if (e.key === "Enter") {
-            e.preventDefault();
-            if (shown.length) onPick(shown[current].id);
-          }
-        }}
-      />
-      <div id="sidebar-tab-add-options" role="listbox" aria-label={t("Tabs", "Tabs")}>
+      {searchable && (
+        <input
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- the list opened from the "+" is for typing
+          autoFocus
+          className="sidebar-tab-add-search"
+          type="search"
+          value={query}
+          placeholder={t("Vorlagen suchen …", "Search presets…")}
+          aria-label={t("Vorlagen suchen", "Search presets")}
+          aria-controls="sidebar-tab-add-options"
+          aria-activedescendant={activeId}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActive(0);
+          }}
+          onKeyDown={keys}
+        />
+      )}
+      <div
+        id="sidebar-tab-add-options"
+        role="listbox"
+        aria-label={t("Tabs", "Tabs")}
+        {...(searchable
+          ? {}
+          : {
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the list opened from the "+" takes the arrow keys
+              autoFocus: true,
+              tabIndex: 0,
+              "aria-activedescendant": activeId,
+              onKeyDown: keys,
+            })}
+      >
         {shown.map((choice, index) => (
           <div
             key={choice.id}

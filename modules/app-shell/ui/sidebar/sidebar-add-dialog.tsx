@@ -104,7 +104,7 @@ export function SidebarAddDialog({ shell, tab, list, rows, anchor, onClose }: { 
       const Icon = row.icon;
       choices.push({
         key: action,
-        group: action === "newPage" ? t("Erstellen", "Create") : t("Gehe zu", "Go to"),
+        group: action === "newPage" || action === "templates" ? t("Erstellen", "Create") : t("Gehe zu", "Go to"),
         label: row.label,
         icon: <Icon size={16} aria-hidden />,
         row: newActionShortcut(action),
@@ -142,7 +142,11 @@ export function SidebarAddDialog({ shell, tab, list, rows, anchor, onClose }: { 
   }
   const words = query.trim().toLocaleLowerCase();
   const found = words ? choices.filter((c) => `${c.label} ${c.group}`.toLocaleLowerCase().includes(words)) : choices;
-  const groups = [...new Set(found.map((c) => c.group))];
+  // "Create" first, as Notion lists it; the others in their order.
+  const create = t("Erstellen", "Create");
+  const groups = [...new Set(found.map((c) => c.group))].sort((a, b) => Number(b === create) - Number(a === create));
+  // Enter takes the first one listed.
+  const first = groups.flatMap((group) => found.filter((c) => c.group === group))[0];
   const choose = (c: Choice) => {
     if (c.page) setPicking(true);
     else if (c.database) {
@@ -192,9 +196,9 @@ export function SidebarAddDialog({ shell, tab, list, rows, anchor, onClose }: { 
         aria-label={databases ? t("Datenbanken suchen", "Search databases") : placeholder}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && found[0] && !databases) {
+          if (e.key === "Enter" && first && !databases) {
             e.preventDefault();
-            choose(found[0]);
+            choose(first);
           }
         }}
       />
