@@ -23,15 +23,21 @@ export function linkPopoverUrl(query: string): string | null {
   return null;
 }
 
+// Only the scheme and hostname are case-insensitive. Keep the rest literal.
+function titleKey(text: string) {
+  return text.trim().replace(/^(?:https?:\/\/)?[a-z0-9.-]+(?=[:/?#]|$)/i, (host) => host.toLowerCase());
+}
+
 export function linkPopoverPages<T extends LinkPopoverPage>(pages: readonly T[], query: string, max = LINK_POPOVER_PAGES): T[] {
   const q = fold(query);
   const live = pages.filter((page) => !page.deleted_at);
   const recent = (a: T, b: T) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0);
   if (!q) return [...live].sort(recent).slice(0, max);
+  const key = titleKey(query);
   const scored = live
-    .map((page) => ({ page, at: fold(page.title).indexOf(q) }))
+    .map((page) => ({ page, exact: titleKey(page.title) === key, at: fold(page.title).indexOf(q) }))
     .filter((entry) => entry.at >= 0)
-    .sort((a, b) => Number(a.at !== 0) - Number(b.at !== 0) || recent(a.page, b.page));
+    .sort((a, b) => Number(b.exact) - Number(a.exact) || Number(a.at !== 0) - Number(b.at !== 0) || recent(a.page, b.page));
   return scored.slice(0, max).map((entry) => entry.page);
 }
 
@@ -42,7 +48,7 @@ export type LinkPopoverRow<T> = { kind: "url" } | { kind: "page"; page: T };
 export function linkPopoverRows<T extends LinkPopoverPage>(hits: readonly T[], query: string, url: string | null): LinkPopoverRow<T>[] {
   const pageRows = hits.map((page): LinkPopoverRow<T> => ({ kind: "page", page }));
   if (!url) return pageRows;
-  const q = fold(query);
-  const exact = pageRows.filter((row) => row.kind === "page" && fold(row.page.title) === q);
+  const q = titleKey(query);
+  const exact = pageRows.filter((row) => row.kind === "page" && titleKey(row.page.title) === q);
   return [...exact, { kind: "url" }, ...pageRows.filter((row) => !exact.includes(row))];
 }

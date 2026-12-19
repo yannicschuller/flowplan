@@ -43,11 +43,26 @@ test("a page title that reads as a domain is still found; an exact title comes b
   const url = linkPopoverUrl("spec.md");
   assert.equal(url, "https://spec.md");
   const hits = linkPopoverPages(pages, "spec.md");
-  assert.deepEqual(hits.map((p) => p.id), ["o", "s"]);
+  assert.deepEqual(hits.map((p) => p.id), ["s", "o"]);
   const rows = linkPopoverRows(hits, "spec.md", url);
   assert.deepEqual(rows.map((row) => (row.kind === "url" ? "url" : row.page.id)), ["s", "url", "o"]);
   // No exact title: the address first, then the matching pages.
   assert.deepEqual(linkPopoverRows(linkPopoverPages(pages, "spec.m"), "spec.m", "https://spec.m").map((row) => (row.kind === "url" ? "url" : row.page.id)), ["url", "o", "s"]);
   // Nothing matching: only the address, no unrelated recent pages.
   assert.deepEqual(linkPopoverRows(linkPopoverPages(pages, "example.com"), "example.com", "https://example.com").map((row) => row.kind), ["url"]);
+});
+
+test("an exact title survives the recent page limit", () => {
+  const pages = Array.from({ length: 9 }, (_, i) => ({ id: String(i), title: i ? `spec.md ${i}` : "spec.md", icon: "", updated_at: String(i) }));
+  const hits = linkPopoverPages(pages, "spec.md");
+  assert.equal(hits.length, 8);
+  assert.equal(hits[0].id, "0");
+});
+
+test("a different URL path, query or fragment keeps the address first", () => {
+  for (const query of ["https://example.org/Path", "example.org/?Q=1", "/#Page", "/café"]) {
+    const title = query.toLowerCase().replace("é", "e");
+    const hits = linkPopoverPages([{ id: "p", title, icon: "", updated_at: "" }], query);
+    assert.deepEqual(linkPopoverRows(hits, query, linkPopoverUrl(query)).map((row) => row.kind), ["url", "page"]);
+  }
 });

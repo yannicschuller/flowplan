@@ -182,6 +182,11 @@ test("Enter that ends an IME composition stays in the link fields", async ({ pag
   await title.evaluate(composingEnter);
   await expect(popover).toBeVisible();
   await expect(editor.locator("a")).toHaveCount(0);
+  // Safari can clear isComposing before dispatching the IME keydown.
+  for (const input of [field, title]) {
+    await input.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true })));
+    await expect(popover).toBeVisible();
+  }
   // A plain Enter links.
   await field.press("Enter");
   await expect(popover).toBeHidden();

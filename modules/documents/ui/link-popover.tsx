@@ -123,7 +123,7 @@ export function LinkPopover({
         }}
         onKeyDown={(event) => {
           // Enter that ends an IME composition (Japanese) only confirms it.
-          if (event.nativeEvent.isComposing) return;
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             if (!rows.length) return;
@@ -142,7 +142,7 @@ export function LinkPopover({
             value={text}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              if (event.key !== "Enter" || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
               event.preventDefault();
               choose(activeRow);
             }}
