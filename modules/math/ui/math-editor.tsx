@@ -420,7 +420,7 @@ export function MathEditorDialog({
           ref={input}
           aria-label={t("LaTeX-Formel", "LaTeX formula")}
           autoFocus={!anchored}
-          className={anchored ? "font-mono" : undefined}
+          className={anchored ? "font-code" : undefined}
           rows={anchored ? (inline ? 1 : 2) : 3}
           value={expression}
           maxLength={MAX_MATH_LENGTH}
