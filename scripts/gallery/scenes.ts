@@ -5362,6 +5362,22 @@ async function touchHold(page: Page, at: { x: number; y: number }) {
   await page.waitForTimeout(200);
 }
 
+// The shared UI building blocks (#1354, components/ui-kit): every block in
+// its variants and states on the page /ui-kit, which only shows them.
+const designSystemScenes: Scene[] = [
+  {
+    id: "ui-kit",
+    group: "Design system",
+    title: "UI building blocks",
+    path: "/ui-kit",
+    fullPage: true,
+    covers: ["components/ui-kit/controls.tsx", "components/ui-kit/rows.tsx", "components/ui-kit/panels.tsx", "components/ui-kit/gallery.tsx", "app/ui-kit.css"],
+    steps: async (page) => {
+      await page.locator(".ui-kit-page").waitFor();
+    },
+  },
+];
+
 export const SCENES: Scene[] = [
   ...pages,
   ...editorScenes,
@@ -5374,4 +5390,5 @@ export const SCENES: Scene[] = [
   ...publicScenes,
   ...errorScenes,
   ...mobileScenes,
+  ...designSystemScenes,
 ];
