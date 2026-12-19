@@ -12,7 +12,7 @@ A database can have as many views as you like, each with its own layout, filters
 
 ![The "Projects" database in the calendar view: the tabs Table, Board, Calendar, Timeline, Gallery at the top and November 2026](/screenshots/calendar.webp "A database in the calendar view, with the tabs of the other views.")
 
-New view: **+** next to the view tabs, then click one of the {{facts.views|word}} layouts. **View and properties** opens **Configure view** as a side panel next to the view. {since=0.15.1}
+New view: **+** next to the tabs, optionally type a name, then click one of the {{facts.views|word}} layouts. **View and properties** opens **Configure view** as a side panel. {since=0.15.1}
 
 A **right-click** or a click on the shown view tab opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (the records are kept; the last view cannot be deleted). Drag tabs to reorder them; a double-click renames. On touch screens a long press opens the menu.
 

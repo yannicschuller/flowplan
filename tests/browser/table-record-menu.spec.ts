@@ -1,0 +1,131 @@
+import { z } from "zod";
+import { test, expect, type Page } from "@playwright/test";
+
+// A table row's right-click menu: "Symbol hinzufügen" (the record icon
+// dialog), "Eigenschaft bearbeiten" (a cell of that row opens in place) and
+// the row's keys beside "Duplizieren" and "Löschen": ⌘D / Ctrl+D and Delete
+// on the focused row. Also the "+" beside the view tabs with a name, the
+// "…" after the header's "+" (visible properties), "Neu"'s caret (templates,
+// empty record) and the select search's wording.
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+async function setup(page: Page, title: string) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const command = async <Input extends { action: string }>(data: Input) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" });
+  const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
+  await command({
+    action: "database.update",
+    pageId: db.id,
+    version: (await read()).database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "short", name: "Kurz", type: "text" },
+      { id: "state", name: "Stand", type: "select", options: ["Offen", "Fertig"] },
+    ],
+    views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
+  });
+  await command({ action: "row.create", pageId: db.id, cells: { title: "Alpha", short: "a" } });
+  const rows = async () => z.array(z.looseObject({ cells: z.looseObject({ title: z.unknown() }) })).parse((await read()).rows).map((r) => String(r.cells.title));
+  const views = async () => z.array(z.looseObject({ name: z.string(), type: z.string() })).parse((await read()).database.views).map((v) => `${v.type}:${v.name}`);
+  return { db, rows, views };
+}
+
+test("row menu: icon, edit a property in place, keys to duplicate and delete", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "right click and keys");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { db, rows } = await setup(page, `Zeilenmenü ${Date.now()}`);
+  await page.goto(`/#page=${db.id}`);
+  const row = page.locator(".data-table tbody tr[data-row-id]");
+  await expect(row).toHaveCount(1, { timeout: 30_000 });
+
+  await row.first().locator(".row-title-text").click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Eintrag" });
+  await expect(menu.getByRole("menuitem", { name: "Symbol hinzufügen" })).toBeVisible();
+  // The keys are shown, but not part of the entries' names.
+  const duplicate = menu.getByRole("menuitem", { name: "Duplizieren", exact: true });
+  await expect(duplicate).toHaveAttribute("aria-keyshortcuts", /D$/);
+  await expect(duplicate.locator("kbd")).toHaveText(/D$/);
+  await expect(menu.getByRole("menuitem", { name: "Löschen", exact: true })).toHaveAttribute("aria-keyshortcuts", "Delete Backspace");
+  await page.screenshot({ path: `test-results/table-record-menu-${info.project.name}.png` });
+
+  // "Eigenschaft bearbeiten" → "Kurz": that cell's editor opens in the row.
+  await menu.getByRole("menuitem", { name: "Eigenschaft bearbeiten" }).click();
+  const sub = page.getByRole("menu", { name: "Eigenschaft bearbeiten" });
+  await expect(sub.getByRole("menuitem")).toHaveText(["Kurz", "Stand"]);
+  await sub.getByRole("menuitem", { name: "Kurz" }).click();
+  await expect(menu).toBeHidden();
+  const editor = row.first().getByRole("textbox", { name: "Kurz" });
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveText("a");
+  await page.keyboard.press("Escape");
+
+  // "Symbol hinzufügen": the record icon dialog.
+  await row.first().locator(".row-title-text").click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Symbol hinzufügen" }).click();
+  const iconDialog = page.getByRole("dialog", { name: "Symbol des Eintrags" });
+  await expect(iconDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(iconDialog).toBeHidden();
+
+  // ⌘D / Ctrl+D on the focused row duplicates it, Delete moves one to the trash.
+  await row.first().locator(".row-title-link").focus();
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(rows).toHaveLength(2);
+  await expect(row).toHaveCount(2);
+  await row.last().locator(".row-title-link").focus();
+  await page.keyboard.press("Delete");
+  await expect.poll(rows).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test("add view with a name, the header's visible properties, New's templates, select wording", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "desktop toolbar");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { db, rows, views } = await setup(page, `Ansicht und Neu ${Date.now()}`);
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".data-table tbody tr[data-row-id]")).toHaveCount(1, { timeout: 30_000 });
+
+  // The shown tab says it opens a menu.
+  await expect(page.locator(".database-tabs").getByRole("button", { name: "Tabelle", exact: true })).toHaveAttribute("aria-haspopup", "menu");
+
+  // "+" beside the tabs: a name typed (letters stay in the field), then a type.
+  await page.locator(".database-tabs").getByRole("button", { name: "Ansicht hinzufügen" }).click();
+  const name = page.getByRole("textbox", { name: "Name der Ansicht" });
+  await name.click();
+  await page.keyboard.type("Board der Woche");
+  await expect(name).toHaveValue("Board der Woche");
+  await page.getByRole("menuitem", { name: /^Board/ }).click();
+  await expect.poll(views).toEqual(["table:Tabelle", "board:Board der Woche"]);
+  await page.locator(".database-tabs").getByRole("button", { name: "Tabelle", exact: true }).click();
+  await expect(page.locator(".data-table")).toBeVisible();
+
+  // "…" after the header's "+": the toolbar's visible properties.
+  await page.locator(".data-table thead").getByRole("button", { name: "Sichtbare Eigenschaften" }).click();
+  await expect(page.getByRole("dialog", { name: "Sichtbare Eigenschaften" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Sichtbare Eigenschaften" })).toBeHidden();
+
+  // "Neu"'s caret: an empty record (its dialog opens), the record templates.
+  await page.getByRole("button", { name: "Neuer Eintrag aus Vorlage" }).click();
+  await expect(page.getByRole("menuitem", { name: "Datensatzvorlagen …" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Leerer Eintrag" }).click();
+  await expect.poll(rows).toHaveLength(2);
+  await page.keyboard.press("Escape");
+
+  // A select cell's search.
+  const cell = page.locator(".data-table tbody tr[data-row-id]").first().locator("td").nth(3);
+  await cell.click();
+  await expect(page.getByPlaceholder("Option wählen oder anlegen")).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(errors).toEqual([]);
+});

@@ -229,3 +229,33 @@ die Trefferflächen mindestens 44 px hoch.
   Akzentschrift.
 - **Leere Zustände und Skelette** nutzen `--surface`/`--hover`, keine
   eigenen Grautöne.
+
+## Datenbankansichten
+
+- **Ansichtsreiter:** Ein Klick auf den gezeigten Reiter öffnet sein Menü,
+  wie ein Rechtsklick (nur wer die Ansicht ändern darf). Am Desktop zeigt
+  ein kleiner Pfeil beim Hover oder Tastaturfokus darauf hin; auf
+  Touchscreens fehlt er, dort öffnet langes Drücken das Menü.
+- **„+“ neben den Reitern** öffnet am Desktop ein Popover am Knopf: oben ein
+  optionales Namensfeld, darunter das Raster der Ansichtstypen; ein Klick legt
+  die Ansicht sofort an (ohne Namen heißt sie wie der Typ). Auf dem Telefon
+  bleibt das Fenster mit Typ und Name.
+- **Tabellenkopf:** Am Ende stehen „+“ (Eigenschaft hinzufügen) und „…“
+  (sichtbare Eigenschaften). „…“ öffnet den Eigenschaften-Chip der
+  Werkzeugleiste und erscheint nur, wo diese Leiste da ist (nicht eingebettet,
+  nicht in der Telefon-Tabelle) und für Bearbeitende.
+- **Menü eines Eintrags** (Rechtsklick): bei einem Eintrag, den man ändern
+  darf, auch „Symbol hinzufügen/ändern“; auf einer Tabellenzeile zusätzlich
+  „Eigenschaft bearbeiten“ als Untermenü der bearbeitbaren sichtbaren
+  Spalten, das die Zelle in der Zeile öffnet. Tastenkürzel stehen rechts im
+  Eintrag (`<kbd>`, nicht Teil des Namens, dafür `aria-keyshortcuts`).
+- **Tasten einer Tabellenzeile:** Auf der fokussierten Zeile oder ihrem
+  Titel dupliziert ⌘D / Strg+D, Entf oder Rücktaste legt sie in den Papierkorb
+  (mit Rückgängig); gehört sie zur Auswahl, gilt es für alle ausgewählten.
+  In Zellen und Eingabefeldern bleiben die Tasten unberührt.
+- **„Neu“** in der Werkzeugleiste ist am Desktop ein geteilter Knopf: links
+  ein Eintrag (mit Standardvorlage), der Pfeil rechts bietet die Vorlagen,
+  „Leerer Eintrag“ und „Datensatzvorlagen …“.
+- **Auswahl- und Mehrfachauswahl-Zellen:** Die Suche heißt „Option wählen
+  oder anlegen“, die Liste ist mindestens 240 px breit; „Anlegen“ steht unter
+  den passenden Optionen.

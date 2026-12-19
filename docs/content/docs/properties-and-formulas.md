@@ -17,7 +17,7 @@ Das **Zeitformat** einer Datumseigenschaft steht auf **Automatisch**: Uhrzeiten 
 
 **Jetzt** daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig, danach änderst du beides wie gewohnt. {since=0.13.2}
 
-Eine neue Eigenschaft legst du in jeder Ansicht über **⋯ → Eigenschaft hinzufügen …** an – auch in Listen, Boards und Galerien, die keine Spaltenköpfe haben; in Tabellen auch mit **+** am Ende der Spaltenköpfe: Es öffnet sich eine Typenliste mit Suche, und ein Klick auf einen Typ legt die Eigenschaft sofort an – benannt nach dem Typ oder nach dem Namen, den du oben getippt hast. {since=0.13.0}
+Eine neue Eigenschaft legst du in jeder Ansicht über **⋯ → Eigenschaft hinzufügen …** an – auch in Listen, Boards und Galerien, die keine Spaltenköpfe haben; in Tabellen auch mit **+** am Ende der Spaltenköpfe ({since=0.15.1} das **⋯** daneben zeigt die sichtbaren Eigenschaften): Es öffnet sich eine Typenliste mit Suche, und ein Klick auf einen Typ legt die Eigenschaft sofort an – benannt nach dem Typ oder nach dem Namen, den du oben getippt hast. {since=0.13.0}
 
 Eine Zahl kann eine eigene **Einheit** haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}
 
