@@ -53,6 +53,7 @@ test("a formula with the format Link shows its address as a link", async ({ page
 
     // Number properties offer no "Link".
     await page.locator('th[data-field-id="betrag"] > button').first().click();
+    await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
     let dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
     await expect(dialog.getByLabel("Zahlenformat").locator('option[value="link"]')).toHaveCount(0);
     // The property dialog has no "Abbrechen": its close button leaves it unsaved.
@@ -61,6 +62,7 @@ test("a formula with the format Link shows its address as a link", async ({ page
 
     // The formula: the preview hints at the format; "Link" hides the unit.
     await page.locator('th[data-field-id="rechnung"] > button').first().click();
+    await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
     dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
     await dialog.getByLabel("Vorschaueintrag").selectOption(ana.id);
     await expect(dialog.getByLabel("Formelergebnis")).toHaveText("https://shop.example/wp-content/uploads/Ana.pdf");

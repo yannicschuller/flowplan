@@ -181,10 +181,12 @@ test("the text menu moves with its selection while the document scrolls (#1186)"
     steps.push(await scrollAndMeasure(page, -29, ".text-menu.selection"));
   follows(steps, "text menu");
   await page.screenshot({ path: `${RESULTS}/text-menu-scrolled.png` });
-  // Settled, it is still above the selection.
+  // Settled, it is still where it opened: the compact panel below the
+  // selection (the gap from the text's top to the menu's top kept).
   const settled = await scrollAndMeasure(page, 0, ".text-menu.selection");
-  expect(settled.menuBottom).toBeLessThanOrEqual(settled.textTop);
-  expect(settled.textTop - settled.menuBottom).toBeLessThan(20);
+  expect(Math.abs(settled.menuTop - settled.textTop - (steps[0].menuTop - steps[0].textTop))).toBeLessThan(1.5);
+  expect(settled.menuTop).toBeGreaterThan(settled.textTop);
+  expect(settled.menuTop - settled.textTop).toBeLessThan(40);
   // Its actions still work after scrolling.
   await menu.getByLabel("Fett", { exact: true }).click();
   await expect(
@@ -283,7 +285,9 @@ test("a block's menu moves with its block while the document scrolls (#1187)", a
     );
   follows(levels, "flyout");
   await page.screenshot({ path: `${RESULTS}/block-menu-scrolled.png` });
-  // And it still does what it says.
+  // And it still does what it says. (The menu moved under the resting
+  // pointer while scrolling: "Umwandeln in …" is pointed at again first.)
+  await menu.getByRole("menuitem", { name: "Umwandeln in …" }).hover();
   await flyout.getByRole("menuitemradio", { name: "Überschrift 2", exact: true }).click();
   await expect(
     editor.locator("h2", { hasText: "Absatz 30 mit" }),

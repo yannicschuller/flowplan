@@ -108,6 +108,8 @@ test("a bar dragged into the title column is unscheduled; Rückgängig restores 
 
   // The context menu: "Termin entfernen" – also a single date.
   await line(f.rows.b.id).locator(".timeline-range-body").click({ button: "right" });
+  // Under "Mehr" in the record's menu.
+  await page.getByRole("menu", { name: "Eintrag" }).getByRole("menuitem", { name: "Mehr" }).click();
   await page.getByRole("menuitem", { name: "Termin entfernen" }).click();
   await expect.poll(() => f.period(f.rows.b.id)).toBe("..");
   await page.locator(".toast").getByRole("button", { name: "Rückgängig" }).click();
@@ -115,6 +117,8 @@ test("a bar dragged into the title column is unscheduled; Rückgängig restores 
   // An undated record has no such entry.
   await line(f.rows.open.id).locator(".timeline-name").click({ button: "right" });
   await expect(page.getByRole("menu", { name: "Eintrag" })).toBeVisible();
+  await page.getByRole("menu", { name: "Eintrag" }).getByRole("menuitem", { name: "Mehr" }).click();
+  await expect(page.getByRole("menu", { name: "Mehr" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Termin entfernen" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
@@ -155,6 +159,8 @@ test("the date dialog unschedules too (phones); readers cannot", async ({ page }
   await page.mouse.up();
   await bar.locator(".timeline-range-body").click({ button: "right" });
   await expect(page.getByRole("menu", { name: "Eintrag" })).toBeVisible();
+  await page.getByRole("menu", { name: "Eintrag" }).getByRole("menuitem", { name: "Mehr" }).click();
+  await expect(page.getByRole("menu", { name: "Mehr" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Termin entfernen" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   expect(await f.period(f.rows.a.id)).toBe(`${key(f.first)}..${key(f.first + 3)}`);

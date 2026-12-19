@@ -17,12 +17,12 @@ import type { ShellModel } from "../shell-model";
 import { SidebarShortcuts } from "./sidebar-shortcuts";
 import { SidebarPagesFilter, SidebarSpaces } from "./sidebar-spaces";
 import { AddRowButton, useRowEditing, type EditableRow } from "./sidebar-rows";
-import { SidebarAddDialog } from "./sidebar-add-dialog";
+import { anchorOf, SidebarAddDialog, type AddAnchor } from "./sidebar-add-dialog";
 import { useSidebarCustomizing } from "./sidebar-customize";
 import { RecentsSection } from "./recents-section";
 import { UpcomingSection } from "./upcoming-section";
 import { DatabaseViewSection } from "./database-view-section";
-import { SectionEmpty, SectionHeading } from "./section-parts";
+import { SectionEmpty, SectionHeading, SectionMenuButton, SectionMenuContext } from "./section-parts";
 
 // One tab's content in the sidebar (#1082): a tabpanel while there are
 // tabs – hidden, not unmounted, when another tab shows (the page tree keeps
@@ -65,6 +65,7 @@ function CollectionsBlock({ shell, section }: SectionProps) {
       folded={groupFolded("collections")}
       onFold={(fold) => foldGroup("collections", fold)}
       limit={section.limit}
+      headingTools={<SectionMenuButton />}
     />
   );
 }
@@ -91,6 +92,7 @@ function ChatBlock({ shell, section }: SectionProps) {
       onNewDirect={() => setNewChat("direct")}
       // Show N; "All" (stored as the cap) lists every one, unset keeps the default.
       directLimit={section.limit === undefined ? undefined : (shownLimit(section.limit) ?? Number.POSITIVE_INFINITY)}
+      headingTools={<SectionMenuButton />}
     />
   );
 }
@@ -266,7 +268,7 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
   const { core, env, view } = shell;
   const { boot } = core;
   const { t } = env;
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<AddAnchor | null>(null);
   const sectionShown = useSectionShown(shell);
   const shownRow = (section: SidebarRow) => (section.kind !== "spaces" || spaces) && sectionShown(section);
   const listed = tab.sections.filter(shownRow);
@@ -295,7 +297,7 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
     }
   };
   const editable: EditableRow[] = listed.map((section) => ({ id: section.id, kind: section.kind, label: labelOf(section), limit: section.limit }));
-  const { editable: editableTab, customizing, listProps, rowProps, tools, rowMenu } = useRowEditing({ shell, tab, list: "sections", rows: editable, shown: shownRow });
+  const { editable: editableTab, customizing, listProps, rowProps, tools, rowMenu, openFor } = useRowEditing({ shell, tab, list: "sections", rows: editable, shown: shownRow });
   return (
     <>
       <div {...listProps} className={customizing ? "sidebar-sections sidebar-sections-customizing" : "sidebar-sections"} aria-label={t("Abschnitte", "Sections")} role="group">
@@ -317,7 +319,9 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
           }
           return (
             <div key={section.id} {...rowProps(section.id)} className="sidebar-section-row" data-section-kind={section.kind}>
-              <Section shell={shell} section={section} label={labelOf(section)} />
+              <SectionMenuContext.Provider value={editableTab ? (button) => openFor(section.id, button) : null}>
+                <Section shell={shell} section={section} label={labelOf(section)} />
+              </SectionMenuContext.Provider>
             </div>
           );
         })}
@@ -325,11 +329,11 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
       </div>
       {rowMenu}
       {editableTab && customizing && (
-      <AddRowButton label={t("Abschnitt hinzufügen", "Add section")} onClick={() => setAdding(true)}>
+      <AddRowButton label={t("Abschnitt hinzufügen", "Add section")} onClick={(e) => setAdding(anchorOf(e.currentTarget))}>
         <Plus size={15} aria-hidden />
       </AddRowButton>
       )}
-      {adding && <SidebarAddDialog shell={shell} tab={tab} list="sections" onClose={() => setAdding(false)} />}
+      {adding && <SidebarAddDialog shell={shell} tab={tab} list="sections" anchor={adding} onClose={() => setAdding(null)} />}
     </>
   );
 }

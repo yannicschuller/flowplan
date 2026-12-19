@@ -38,7 +38,10 @@ test("“+” adds a block below or above with the slash menu, the handle keeps 
   const grip = handle(page, "Bravo mit einem längeren Text");
   await expect(grip).toHaveClass(/hovered/);
   await expect.poll(() => grip.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
-  await expect(grip).toHaveAttribute("title", "Ziehen zum Verschieben · Klicken für Menü");
+  // Its tooltip comes a moment after the pointer rests on it: the action in bold, the other way in grey.
+  await grip.hover();
+  await expect(page.getByRole("tooltip")).toContainText("Ziehen zum Verschieben");
+  await expect(page.getByRole("tooltip")).toContainText("Klicken für Menü");
   const plus = page.getByRole("button", { name: /^Block darunter einfügen: .*Bravo/ });
   await expect(plus).toBeVisible();
   const text = await bravo.evaluate((p) => {
@@ -63,14 +66,16 @@ test("“+” adds a block below or above with the slash menu, the handle keeps 
   await page.mouse.move(c.x - 130, c.y + 6);
   await expect(handle(page, "Charlie")).toHaveClass(/hovered/);
 
-  // "+" adds an empty block below with the slash menu open.
+  // "+" adds an empty block below with the block picker open (no "/" in the text).
   await bravo.hover();
+  await plus.hover();
+  await expect(page.getByRole("tooltip")).toContainText("Klicken: darunter einfügen");
   await plus.click();
   await expect(page.locator(".slash-menu")).toBeVisible();
   await page.keyboard.type("Über");
   await page.keyboard.press("Escape");
   const texts = editor.locator(":scope > p").filter({ hasText: /\S/ });
-  await expect(texts).toHaveText(["Alpha", "Bravo mit einem längeren Text", "/Über", "Charlie"]);
+  await expect(texts).toHaveText(["Alpha", "Bravo mit einem längeren Text", "Über", "Charlie"]);
 
   // ⌥/Alt-click: above.
   await editor.locator(":scope > p", { hasText: "Alpha" }).hover();
@@ -79,7 +84,7 @@ test("“+” adds a block below or above with the slash menu, the handle keeps 
   await page.keyboard.up("Alt");
   await expect(page.locator(".slash-menu")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(texts).toHaveText(["/", "Alpha", "Bravo mit einem längeren Text", "/Über", "Charlie"]);
+  await expect(texts).toHaveText(["Alpha", "Bravo mit einem längeren Text", "Über", "Charlie"]);
 
   // A list item: "+" adds an item below it.
   await editor.getByText("Punkt eins").hover();

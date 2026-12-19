@@ -62,6 +62,7 @@ test("date property without time: cells and forms offer no time, existing times 
   // The property settings: "Mit Uhrzeit" is on by default; off, they say
   // how many records still have a time.
   await table.locator("thead").getByRole("button", { name: /^\W*Fällig$/ }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   const withTime = dialog.getByRole("checkbox", { name: "Mit Uhrzeit", exact: true });
   await expect(withTime).toBeChecked();

@@ -5,7 +5,7 @@ import { createdResult } from "../helpers/created-result";
 // denied permission), a copy button says so and selects the text to copy by
 // hand – the calendar subscription used to report "Link kopiert." anyway.
 test("the calendar subscription does not claim a refused copy", async ({ page }) => {
-  // The calendar's "Abonnieren" is in the view's toolbar on wider screens.
+  // The calendar's "Abonnieren" is in its options panel.
   test.skip((page.viewportSize()?.width ?? 1440) <= 767, "Desktop toolbar.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -25,6 +25,7 @@ test("the calendar subscription does not claim a refused copy", async ({ page })
   const db = createdResult(await created.json()).id;
   await page.goto(`/#page=${db}`);
   await page.locator(".database-tabs").getByRole("button", { name: "Kalender", exact: true }).click();
+  await page.getByRole("button", { name: "Kalenderoptionen", exact: true }).click();
   await page.getByRole("button", { name: "Abonnieren" }).click();
   const dialog = page.getByRole("dialog", { name: "Kalender abonnieren" });
   await dialog.getByRole("button", { name: "Link erzeugen" }).click();

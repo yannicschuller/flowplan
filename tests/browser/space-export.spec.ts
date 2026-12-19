@@ -20,8 +20,8 @@ test("a space is exported as Markdown from the sidebar's … menu", async ({ pag
   await expect(header).toBeVisible({ timeout: 30_000 });
   // The server renders the sidebar before the menu has keyboard handlers.
   await expect(page.locator(".route-pending")).toHaveCount(0, { timeout: 20_000 });
-  // Three tools in the header: …, Seiten auswählen, Seite hinzufügen.
-  await expect(header.locator(".nav-section-tools > button")).toHaveCount(3);
+  // Two tools in the header: Seite hinzufügen and … (Seiten auswählen is in the … menu).
+  await expect(header.locator(".nav-section-tools > button")).toHaveCount(2);
   await expect(page.getByRole("button", { name: `${space.name} als Markdown exportieren` })).toHaveCount(0);
   // With the keyboard: the menu opens with Enter, the entry is reached with the arrows.
   const menuButton = page.getByRole("button", { name: `Bereich ${space.name} verwalten`, exact: true });

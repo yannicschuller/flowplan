@@ -20,12 +20,12 @@ async function clickBeside(page: Page) {
 }
 test.use({ timezoneId: "UTC" });
 
-// Phones fold the calendar's options behind "Kalenderoptionen" (#346).
+// The calendar's options (all but the view) sit behind "Kalenderoptionen".
 async function calendarOption(scope: Page | Locator, label: string) {
   await scope.locator(".calendar-nav").first().waitFor();
+  if (label === "Kalender: Ansicht") return scope.getByLabel(label, { exact: true });
   const toggle = scope.getByRole("button", { name: "Kalenderoptionen", exact: true });
-  if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) !== "true")
-    await toggle.click();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   return scope.getByLabel(label, { exact: true });
 }
 const pendingAreas = new Map<string, { id: string; name: string }>();
@@ -287,13 +287,17 @@ test("timed calendars move and resize with mouse, touch and keyboard and persist
     await (await calendarOption(f.calendar, "Kalender: Ansicht"))
       .selectOption("day");
     await expect(body).toContainText("09:00–10:45");
-    await f.calendar
-      .getByLabel("Kalender: Zeitzone", { exact: true })
+    await (await calendarOption(f.calendar, "Kalender: Zeitzone"))
       .fill("America/New_York");
     await f.calendar
       .getByRole("button", { name: "Übernehmen", exact: true })
       .click();
     await expect(body).toContainText("03:00–04:45");
+    // A zone other than the device's keeps its own row below the header:
+    // with the options panel closed, that row sets it back.
+    const options = f.calendar.getByRole("button", { name: "Kalenderoptionen", exact: true });
+    if ((await options.getAttribute("aria-expanded")) === "true") await options.click();
+    await expect(f.calendar.getByRole("dialog", { name: "Kalenderoptionen" })).toHaveCount(0);
     await f.calendar
       .getByLabel("Kalender: Zeitzone", { exact: true })
       .fill("Europe/Berlin");

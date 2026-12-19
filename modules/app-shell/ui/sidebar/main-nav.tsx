@@ -24,7 +24,7 @@ export function MainNav({
       {!chipNav && (
         <button onClick={() => openSearch()}>
           <MagnifyingGlass size={19} />
-          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Suchen", "Search")}</span>
+          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{canAsk ? t("Suchen oder fragen", "Search or ask") : t("Suchen", "Search")}</span>
           {searchHint && <span className="keycap">{searchHint}</span>}
         </button>
       )}

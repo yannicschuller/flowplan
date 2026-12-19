@@ -46,7 +46,7 @@ fixedToolbarTest("typing / opens a small menu at the caret; /h2 and Enter make a
   const list = menu.getByRole("listbox");
   await expect(list).toBeVisible();
   await expect(menu.locator(".slash-menu-heading").first()).toHaveText("Zuletzt verwendet");
-  await expect(menu.locator(".slash-menu-heading").nth(1)).toHaveText("Text");
+  await expect(menu.locator(".slash-menu-heading").nth(1)).toHaveText("Basisblöcke");
   await expect(menu.getByRole("option", { selected: true })).toContainText("Überschrift 2");
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("option", { selected: true })).toContainText("Text");
@@ -62,13 +62,34 @@ fixedToolbarTest("typing / opens a small menu at the caret; /h2 and Enter make a
   await expect(editor.locator('ul[data-type="taskList"]')).toHaveCount(1);
   await page.keyboard.type("Erledigen");
 
-  // A slash inside a word closes by itself when nothing matches.
+  // A query without a match keeps the menu with "Keine Ergebnisse"; a space
+  // after it ends the "/" word, as do Escape and Backspace past the "/".
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await page.keyboard.type("und/oder weiter");
+  await expect(menu).toContainText("Keine Ergebnisse");
+  await page.keyboard.type(" ");
   await expect(menu).toHaveCount(0);
   await expect(editor).toContainText("und/oder weiter");
-  await page.keyboard.type(" /xyz");
+  await page.keyboard.type("/xyz");
+  await expect(menu).toContainText("Keine Ergebnisse");
+  await expect(menu.getByRole("option")).toHaveCount(0);
+
+  // A typed query shows one flat list under "Gefilterte Ergebnisse".
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("head");
+  await expect(menu.locator(".slash-menu-heading")).toHaveText("Gefilterte Ergebnisse");
+  await expect(menu.getByRole("option").first()).toContainText("Überschrift 1");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(menu).toHaveCount(0);
+  await page.keyboard.type("/xyz");
+  await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 
   // The callout entry opens its kinds as a second level; Left goes back.

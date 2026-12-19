@@ -22,7 +22,6 @@ import {
   CaretLeft,
   CaretRight,
   DotsSixVertical,
-  Globe,
   Plus,
   SlidersHorizontal,
 } from "@phosphor-icons/react";
@@ -31,6 +30,7 @@ import { useMedia } from "@/modules/ui/ui/use-media";
 import { PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { dragCursor, usePointerDrag } from "@/modules/ui/ui/pointer-drag";
 import { CalendarSubscribe } from "@/modules/calendar/ui/calendar-subscribe";
+import { ChipPopover } from "@/modules/ui/ui/chip-popover";
 import { ScheduleButton } from "@/modules/scheduling/ui/schedule-button";
 import DateInput from "@/modules/ui/ui/date-input";
 import {
@@ -96,6 +96,9 @@ type CalendarSchedule = {
   change: CalendarChange | { operation: "clear" };
 };
 
+// The zones offered in the settings' time zone field; any other can be typed.
+const CALENDAR_ZONES = ["UTC", "Europe/Berlin", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Tokyo", "Australia/Sydney"];
+
 export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResult>({
   rows: baseRows,
   fields,
@@ -154,9 +157,6 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
       end: string;
       zone: string;
     } | null>(null),
-    [optionsOpen, setOptionsOpen] = useState(false),
-    [zoneOpen, setZoneOpen] = useState(false);
-  const optionsId = useId(),
     zoneId = useId();
   const config = local ||
       view.calendar || { mode: "month", timeZone: calendarZone },
@@ -715,98 +715,121 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
             })}
           </h3>
         </div>
-        <button
-          className={`icon-button calendar-options-toggle${optionsOpen ? " active" : ""}`}
-          aria-label={t("Kalenderoptionen", "Calendar options")}
-          title={t("Kalenderoptionen", "Calendar options")}
-          aria-expanded={optionsOpen}
-          aria-controls={optionsId}
-          onClick={() => setOptionsOpen((open) => !open)}
+        <Select
+          aria-label={t("Kalender: Ansicht", "Calendar: view")}
+          disabled={busy}
+          value={config.mode}
+          onChange={(e) => {
+            const mode = e.target.value;
+            if (mode === "month" || mode === "week" || mode === "day") configure({ ...config, mode }).catch(reportDatabaseError);
+          }}
         >
-          <SlidersHorizontal />
-        </button>
-        <div
-          id={optionsId}
-          className={`calendar-options${optionsOpen ? " open" : ""}`}
+          <option value="month">{t("Monat", "Month")}</option>
+          <option value="week">{t("Woche", "Week")}</option>
+          <option value="day">{t("Tag", "Day")}</option>
+        </Select>
+        {/* Everything else behind one settings button: week start, weekends,
+            jump to a date, the time zone, planning and subscribing. */}
+        <ChipPopover
+          iconOnly
+          icon={<SlidersHorizontal />}
+          label={t("Kalenderoptionen", "Calendar options")}
+          panelLabel={t("Kalenderoptionen", "Calendar options")}
+          panelClassName="calendar-settings"
         >
-          <Select
-            aria-label={t("Kalender: Ansicht", "Calendar: view")}
-            disabled={busy}
-            value={config.mode}
-            onChange={(e) => {
-              const mode = e.target.value;
-              if (mode === "month" || mode === "week" || mode === "day") configure({ ...config, mode }).catch(reportDatabaseError);
-            }}
-          >
-            <option value="month">{t("Monat", "Month")}</option>
-            <option value="week">{t("Woche", "Week")}</option>
-            <option value="day">{t("Tag", "Day")}</option>
-          </Select>
-          <Select
-            aria-label={t("Kalender: Wochenbeginn", "Calendar: week start")}
-            disabled={busy}
-            value={firstDay}
-            onChange={(e) => {
-              const weekStart = e.target.value;
-              if (weekStart === "monday" || weekStart === "sunday") configure({ ...config, weekStart }).catch(reportDatabaseError);
-            }}
-          >
-            <option value="monday">
-              {t("Woche ab Montag", "Week from Monday")}
-            </option>
-            <option value="sunday">
-              {t("Woche ab Sonntag", "Week from Sunday")}
-            </option>
-          </Select>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              aria-label={t(
-                "Kalender: Wochenenden anzeigen",
-                "Calendar: show weekends",
+          {() => (
+            <div className="calendar-options open">
+              <Select
+                aria-label={t("Kalender: Wochenbeginn", "Calendar: week start")}
+                disabled={busy}
+                value={firstDay}
+                onChange={(e) => {
+                  const weekStart = e.target.value;
+                  if (weekStart === "monday" || weekStart === "sunday") configure({ ...config, weekStart }).catch(reportDatabaseError);
+                }}
+              >
+                <option value="monday">
+                  {t("Woche ab Montag", "Week from Monday")}
+                </option>
+                <option value="sunday">
+                  {t("Woche ab Sonntag", "Week from Sunday")}
+                </option>
+              </Select>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  aria-label={t(
+                    "Kalender: Wochenenden anzeigen",
+                    "Calendar: show weekends",
+                  )}
+                  disabled={busy}
+                  checked={weekends}
+                  onChange={(e) =>
+                    configure({ ...config, showWeekends: e.target.checked })
+                  }
+                />
+                {t("Wochenenden", "Weekends")}
+              </label>
+              <label className="calendar-setting">
+                <span>{t("Gehe zu Datum", "Go to date")}</span>
+                <DatePart
+                  aria-label={t("Kalender: Datum", "Calendar: date")}
+                  type="date"
+                  min="0001-01-01"
+                  max="9999-12-31"
+                  value={anchor}
+                  onChange={(e) => {
+                    if (
+                      /^\d{4}-\d{2}-\d{2}$/.test(e.target.value) &&
+                      dateDay(e.target.value) !== null
+                    )
+                      setAnchor(e.target.value);
+                  }}
+                />
+              </label>
+              {!displayZoneManaged && !foreignZone && (
+                // The zone of the device unless set here: a field with the
+                // usual zones to pick from (a zone that differs from the
+                // device's keeps its own row below the controls).
+                <form
+                  className="calendar-setting calendar-zone-edit"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    configure({ ...config, timeZone: zoneDraft }).catch(reportDatabaseError);
+                  }}
+                >
+                  <span>{t("Zeitzone", "Time zone")}</span>
+                  <span className="calendar-zone-field">
+                    <input
+                      aria-label={t("Kalender: Zeitzone", "Calendar: time zone")}
+                      value={zoneDraft}
+                      onChange={(e) => setZoneDraft(e.target.value)}
+                      disabled={busy}
+                      list={`${zoneId}-zones`}
+                    />
+                    <button className="button compact" disabled={busy || zoneDraft === zone}>
+                      {t("Übernehmen", "Apply")}
+                    </button>
+                  </span>
+                  <datalist id={`${zoneId}-zones`}>
+                    {CALENDAR_ZONES.map((z) => (
+                      <option key={z} value={z} />
+                    ))}
+                  </datalist>
+                </form>
               )}
-              disabled={busy}
-              checked={weekends}
-              onChange={(e) =>
-                configure({ ...config, showWeekends: e.target.checked })
-              }
-            />
-            {t("Wochenenden", "Weekends")}
-          </label>
-          <DatePart
-            aria-label={t("Kalender: Datum", "Calendar: date")}
-            type="date"
-            min="0001-01-01"
-            max="9999-12-31"
-            value={anchor}
-            onChange={(e) => {
-              if (
-                /^\d{4}-\d{2}-\d{2}$/.test(e.target.value) &&
-                dateDay(e.target.value) !== null
-              )
-                setAnchor(e.target.value);
-            }}
-          />
-          {!displayZoneManaged && !foreignZone && (
-            <button
-              className={`button compact calendar-zone-toggle${zoneOpen ? " active" : ""}`}
-              aria-expanded={zoneOpen}
-              aria-controls={zoneId}
-              title={t(`Zeitzone: ${zone}`, `Time zone: ${zone}`)}
-              onClick={() => setZoneOpen((open) => !open)}
-            >
-              <Globe size={15} /> {t("Zeitzone", "Time zone")}
-            </button>
+              <div className="calendar-options-actions">
+                <ScheduleButton pageId={pageId} viewId={view.id} editable={canEdit} />
+                <CalendarSubscribe pageId={pageId} viewId={view.id} />
+              </div>
+            </div>
           )}
-          <ScheduleButton pageId={pageId} viewId={view.id} editable={canEdit} />
-          <CalendarSubscribe pageId={pageId} viewId={view.id} />
-        </div>
+        </ChipPopover>
       </div>
       {/* The time zone matters when it is not the device's own: then its
           row stays; otherwise it opens from "Zeitzone" in the options. */}
-      {!displayZoneManaged && (zoneOpen || foreignZone) && (
+      {!displayZoneManaged && foreignZone && (
         <form
-          id={zoneId}
           className="calendar-zone flex [align-items:end] flex-wrap gap-fixed-8 mb-fixed-12"
           onSubmit={(e) => {
             e.preventDefault();
@@ -824,15 +847,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
             />
           </label>
           <datalist id="calendar-timezones">
-            {[
-              "UTC",
-              "Europe/Berlin",
-              "Europe/London",
-              "America/New_York",
-              "America/Los_Angeles",
-              "Asia/Tokyo",
-              "Australia/Sydney",
-            ].map((z) => (
+            {CALENDAR_ZONES.map((z) => (
               <option key={z} value={z} />
             ))}
           </datalist>
