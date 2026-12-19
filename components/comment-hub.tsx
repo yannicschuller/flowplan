@@ -32,6 +32,7 @@ export function CommentHub({
   userId,
   act,
   time,
+  compact = false,
 }: {
   pageId: string;
   // The signed-in person: their own page comments can be edited and deleted.
@@ -41,6 +42,8 @@ export function CommentHub({
   canResolve: boolean;
   act: (b: Record<string, unknown>) => Promise<unknown>;
   time: (value: string) => string;
+  // The comments above the text (#1332): replies in the compact composer.
+  compact?: boolean;
 }) {
   const t = useT();
   const [threads, setThreads] = useState<InlineThread[]>([]),
@@ -213,7 +216,7 @@ export function CommentHub({
                   </button>
                 )}
               </span>
-              <CommentHubReply pageId={pageId} thread={item.thread} onSent={load} />
+              <CommentHubReply pageId={pageId} thread={item.thread} onSent={load} compact={compact} />
             </div>
           </div>
         ),

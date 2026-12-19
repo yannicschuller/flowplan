@@ -18,7 +18,6 @@ import {
   validDateValue,
   isTimed,
   hasOffset,
-  formatDateValue,
   sqlTimestampToIso,
 } from "./date-values";
 
@@ -248,7 +247,7 @@ export function summaryText(
             }).format(result.value) + (unit && Number.isFinite(result.value) ? UNIT_SPACE + unit : "")
           : field?.type === "date"
             ? formatFieldDate(result.value, field, "UTC")
-            : formatDateValue(result.value, "UTC");
+            : formatFieldDate(result.value, undefined, "UTC");
   return `${label} ${value}${result.errors ? ` (${result.errors} ${tr("fehlerhaft")})` : ""}`;
 }
 

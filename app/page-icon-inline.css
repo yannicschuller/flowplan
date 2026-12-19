@@ -23,7 +23,7 @@
   height: 1.3em;
   margin: 0 0 21px;
   margin-inline-end: 0.3em;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .document-header.icon-inline .large-page-icon:hover {
   background: var(--hover, rgba(127, 127, 127, 0.12));
@@ -52,12 +52,13 @@
   grid-row: 3;
   grid-column: 1 / -1;
 }
-/* "Cover hinzufügen" in a small row of its own above the title line (shown
+/* "Cover hinzufügen" and "Kommentar hinzufügen" (#1332) in a small row of
+   their own above the title line (shown
    on hovering the header, always on phones) – not floating over what is
    above the header, such as a journal day's navigation. Without it (a page
    with a cover, or read only) the row takes no space. Relative, so that
    its larger touch area on phones (app/mobile-ux.css) stays around it. */
-.document-header.icon-inline .add-cover {
+.document-header.icon-inline .page-header-actions {
   position: relative;
   inset: auto;
   grid-row: 1;

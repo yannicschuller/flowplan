@@ -471,7 +471,7 @@ export function NotebookOverview({
                 tabIndex={-1}
                 aria-pressed={!!sheet.bookmark}
                 aria-label={sheet.bookmark ? t(`Lesezeichen von ${name} entfernen`, `Remove bookmark of ${name}`) : t(`${name} als Lesezeichen`, `Bookmark ${name}`)}
-                title={sheet.bookmark ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark")}
+                title={sheet.bookmark ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark||action")}
                 onClick={() => void actions.bookmark([sheet.id], !sheet.bookmark)}
               >
                 <BookmarkSimple size={16} weight={sheet.bookmark ? "fill" : "regular"} />
@@ -587,7 +587,7 @@ export function NotebookOverview({
               <CopySimple size={16} /> {t("Duplizieren", "Duplicate")}
             </button>
             <button type="button" disabled={!count} onClick={bulk((ids) => actions.bookmark(ids, !allBookmarked))}>
-              <BookmarkSimple size={16} weight={allBookmarked ? "fill" : "regular"} /> {allBookmarked ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark")}
+              <BookmarkSimple size={16} weight={allBookmarked ? "fill" : "regular"} /> {allBookmarked ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark||action")}
             </button>
             <button type="button" disabled={!count || onlyBookmarks} onClick={() => count && setMoveTo(String((indexOf.get(chosen[0]) ?? 0) + 1))}>
               <ArrowsDownUp size={16} /> {t("An Stelle …", "To position …")}

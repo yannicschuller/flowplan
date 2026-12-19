@@ -10,7 +10,8 @@ import { all, id as newId, one, run, transaction } from "../db";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "../notification-fields";
 import { contentLocale } from "../content-locale";
 import { userLocale } from "../user-locale";
-import { ensureOccurrencePage, meetingHash, purgeEnded, ruleOf, timeOf, whenText, type MeetingRow } from "./meetings";
+import { ensureOccurrencePage, meetingHash, purgeEnded, ruleOf, timeOf, whenParams, whenText, type MeetingRow } from "./meetings";
+import { userClockHours } from "../user-clock";
 import { dropStale } from "./guests";
 import { occurrenceStarts } from "./time";
 
@@ -54,7 +55,7 @@ export async function schedulingDueRound(now = Date.now()) {
           userId,
           `Gleich: ${m.title}`,
           meetingHash(m.id),
-          ...notificationFields({ subtype: "meeting_reminder", params: { meeting: m.title, when: whenText(m, locale, start) } }),
+          ...notificationFields({ subtype: "meeting_reminder", params: { meeting: m.title, when: whenText(m, locale, start, await userClockHours(userId, locale)), ...whenParams(m, start) } }),
         );
         fired++;
       }

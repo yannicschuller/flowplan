@@ -33,14 +33,40 @@ When the maintainer decides something lasting, add it here in the same commit as
 - The `main` ruleset keeps "require branches up to date" (a merge queue needs a repository owned by
   an organization; flowplan is a personal one). Bring `main` into one green PR at a time, the next
   to merge, not into every open PR after each merge.
-  Pull requests behind main skip the browser and visual specs (their required checks pass
-  without them); the full run comes when main is brought in, so judge a PR only on that run.
+  Pull requests behind main still run the browser and visual specs, on their merge ref (the
+  branch with main of when the event fired), so a failure from the combination shows early.
+  Several PRs that keep falling behind each other: `node scripts/combine-prs.mjs <numbers>`.
+- Auto-merge waits for the commit status `screenshots-posted` (pending until the PR's screenshot
+  comment for its head is posted, or no interface file changed). Cancelled checks of a replaced
+  run are not failures; look only at the newest run.
 - `main` is never force-pushed. The session branch (e.g. `main-tn4u9k`) may be force-pushed.
 - Releases (server, desktop, app), App Store submissions and anything published only with
   Yannic's explicit OK. `/release-all` prepares, he confirms.
 - flowplan-website `main`/`beta`: only with his OK.
 - The server `:beta` image builds on request and automatically at 08:00, 13:00 and 21:00
   (Europe/Berlin), only when `main` changed since the last beta and all checks are green.
+
+## Before pushing UI or schema work
+
+The misses that came back in review and CI again and again:
+
+- A new column referring to a user → `USER_REFERENCES` in `lib/account-merge.ts`
+  (`tests/oidc-linking.test.ts`).
+- No hard-coded brand colours (`tests/accent-literals.test.ts`); new CSS custom properties pass
+  `tests/css-tokens.test.ts`.
+- A `<label>` inside a component inherits the global `label { flex-direction: column;
+  margin-bottom: 18px }`: override it where the label is a row or sits in a toolbar.
+- Changed UI files are in a gallery scene's `covers` (scripts/gallery/scenes.ts), so the PR's
+  screenshots show them.
+- Browser specs never depend on today's date (weekday, month end, "today" in a calendar).
+- A change to phone-only behaviour: review the `mobile` project's specs too. Specs can run
+  without a local build: `browser-spec.yml` (workflow_dispatch, CONTRIBUTING.md).
+- After a feature PR: look at its screenshot comment before it merges.
+
+## CSS
+
+- New CSS uses the scale tokens (`--radius-*`, `--text-*`, colour tokens, `--control-*`,
+  `--space-*`); the css-scale allow-list (`tests/fixtures/css-scale-allowlist.json`) may only shrink.
 
 ## Docs
 

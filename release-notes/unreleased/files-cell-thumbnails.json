@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Bilder in Tabellen vergleichen: Mit „Zellen umbrechen“ zeigt eine Dateien-Spalte ihre Bilder als größere Vorschauen nebeneinander, passend zur Spaltenbreite. Ein Klick öffnet die Bildansicht, in der du durch alle Bilder des Eintrags blätterst. Auch in veröffentlichten Tabellen.",
+  "en": "Compare images in tables: with “Wrap cells”, a Files column shows its images as larger thumbnails side by side that follow the column width. A click opens the image viewer, where you page through all of the record’s images. Also in published tables.",
+  "issues": [1311]
+}

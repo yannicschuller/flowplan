@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Blöcke am Handy verschieben: blasse Griffe an jedem Block, Tipp öffnet das Menü ohne Tastatur. „Nach oben/unten“ lässt es offen, „Verschieben nach …“ kennt jede Stelle, „Blöcke anordnen“ zeigt Zeilen zum Ziehen. Ziehen scrollt gleichmäßig über Tableiste und Tastatur; die iPhone-App lässt den Griff.",
+  "en": "Moving blocks on a phone: faint handles on every block, a tap opens the menu without the keyboard. “Move up/down” keep it open, “Move to …” knows every place, “Arrange blocks” shows rows to drag. Dragging scrolls smoothly above tab bar and keyboard; the iPhone app keeps the handle.",
+  "issues": [1315]
+}

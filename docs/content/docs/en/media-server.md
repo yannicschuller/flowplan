@@ -69,6 +69,17 @@ docker compose --profile calls --profile recording up -d
 - **Retention:** under **Settings → Instance → Name & version → Calls → Keep recordings** (30 days by default, 0 = until someone deletes them). Then Flowplan deletes the file; a transcript stays.
 - **Storage:** the recording counts against the storage of the person who asked for it and the workspace's quota.
 
+### Record is greyed out or does not start {since=0.15.1}
+
+> [!ADMIN]
+> - `LIVEKIT_EGRESS=on` or `LIVEKIT_EGRESS_DIR` (an absolute path) is missing.
+> - Egress is not running: Compose without `--profile recording`, or the container crashed (`docker compose logs egress`). It needs `SYS_ADMIN` and 2–4 cores per recording.
+> - The call runs without the media server: whoever started it has no [media server for calls](/account-limits#media-server-for-calls) (`CALLS_DEFAULT_MEDIA_SERVER=off`).
+> - Encrypted space, or you do not moderate.
+> - No file: LiveKit cannot reach `/api/webhooks/livekit`, or Egress does not see the folder at `/out` (Kubernetes: `LIVEKIT_EGRESS_PATH`).
+>
+> Check: the **Media server** tile of [Monitoring](/monitoring) shows whether recordings are on; then record **Audio only** briefly.
+
 ## Transcript and summary {since=0.14.0}
 
 > [!ADMIN]
@@ -77,12 +88,6 @@ docker compose --profile calls --profile recording up -d
 > - **Local (Whisper):** faster-whisper on your own server – nothing leaves it. The profile `calls` brings the service `whisper` (speaches, model `small`): set `CALLS_WHISPER_URL=http://whisper:8000`. Without that variable, Flowplan uses `WHISPER_URL` when it needs no API key.
 > - **External service:** an OpenAI-compatible service (`POST /v1/audio/transcriptions`) with `CALLS_TRANSCRIBE_URL` (`https://` only), `CALLS_TRANSCRIBE_API_KEY` and `CALLS_TRANSCRIBE_MODEL`. Only the sound goes there – with the model, the language and the format, without names, titles or a word list.
 > - **Off.**
-
-Newer speaches versions do not download models by themselves; download it once, e.g. from the Flowplan container:
-
-```sh
-node -e "fetch('http://whisper:8000/v1/models/Systran/faster-whisper-small',{method:'POST'}).then(r=>console.log(r.status))"
-```
 
 A transcript is made only where the workspace has the AI switched on. The summary is written by the instance's AI with the AI rights of the person who asked for the recording – its switches, access rules and quotas apply. Without an AI, the transcript stays without a summary.
 
@@ -179,7 +184,6 @@ Flowplan never hands out the secret: everyone gets credentials when joining that
 | `TURN_REALM` | `flowplan` | Only for the Compose profile `calls`: coturn's `realm`. |
 
 ## In the call {since=0.14.0}
-
 
 When the instance has a [media server](/media-server) (LiveKit), every browser sends its picture only once, to the media server, which passes it on. The call itself stays the same – the same buttons, the same rights – but:
 

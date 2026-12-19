@@ -53,7 +53,7 @@
 .inbox-filter {
   display: inline-flex;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
 }
@@ -62,8 +62,8 @@
   gap: 6px;
   align-items: center;
   padding: 4px 11px;
-  border-radius: 6px;
-  font-size: var(--text-sm-plus);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
   color: var(--secondary);
 }
 .inbox-filter button[aria-checked="true"] {
@@ -77,7 +77,7 @@
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   align-items: center;
   justify-content: center;
   /* A count badge: keeps its size on phones too (#639). */
@@ -118,7 +118,7 @@
   align-items: center;
   gap: 4px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .inbox .notification-item:hover,
 .inbox .notification-item:focus-within {
@@ -135,7 +135,7 @@
   gap: 11px;
   padding: 8px 10px 8px 4px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   text-align: left;
   font-size: inherit;
 }
@@ -183,13 +183,13 @@
   min-width: 17px;
   height: 17px;
   padding: 0 3px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 2px solid var(--bg);
   /* A micro badge on the avatar: fixed on phones too (#639). */
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--secondary);
   background: var(--surface);
@@ -231,7 +231,7 @@
   gap: 1px;
 }
 .inbox-line {
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   color: var(--secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -254,7 +254,7 @@
 }
 .inbox-detail {
   display: block;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -265,8 +265,8 @@
   align-items: center;
   margin-right: 6px;
   padding: 0 6px;
-  border-radius: 4px;
-  font-size: var(--text-2xs);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;

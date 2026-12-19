@@ -37,6 +37,7 @@ import { aiWriteResponse, WRITE_LIMITS } from "@/lib/ai/write";
 import { aiSummaryResponse, SUMMARY_LIMITS } from "@/lib/ai/summarize";
 import { aiJournalSummaryResponse } from "@/lib/ai/journal-summary";
 import { ACTION_LIMITS, proposeActions, runActions, type ProposeInput } from "@/lib/ai/actions";
+import { RESULT_LIMITS, proposeResults, runResults } from "@/lib/ai/results";
 import { runPlan, undoPlan } from "@/lib/ai/plan";
 import { planResponse } from "@/lib/ai/plan-read";
 import { FLASHCARD_LIMITS, addFlashcards, proposeFlashcards, type ProposeCardsInput } from "@/lib/ai/flashcards";
@@ -47,6 +48,7 @@ import { suggestTitles } from "@/lib/ai/titles";
 import { suggestFeatures } from "@/lib/ai/feature-suggest";
 import { clusterNotes, generateStructure, splitNotes, summarizeBoard } from "@/lib/ai/whiteboard";
 import { aiDraftWorkflow } from "@/lib/workflows/ai-builder";
+import { proposeDashboard } from "@/lib/ai/dashboard-builder";
 import { HANDWRITING_BODY_LIMIT, recognizeHandwriting } from "@/lib/ai/handwriting";
 
 export const runtime = "nodejs";
@@ -254,6 +256,12 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
         return NextResponse.json(await proposeActions(user, (await body(req, ACTION_LIMITS.context * 4 + 100_000)) as ProposeInput, req.signal), noStore);
       if (path[1] === "run") return NextResponse.json(await runActions(user, await body(req, 2_000_000)), noStore);
     }
+    // Results from transcripts and texts (#1317, lib/ai/results.ts): the
+    // suggestions to review, then the accepted ones written as the person.
+    if (path.length === 2 && path[0] === "results") {
+      if (path[1] === "propose") return NextResponse.json(await proposeResults(user, await body(req, RESULT_LIMITS.context * 4 + 100_000), req.signal), noStore);
+      if (path[1] === "run") return NextResponse.json(await runResults(user, await body(req, 2_000_000)), noStore);
+    }
     // Plans in "KI fragen" (#462, lib/ai/plan-read.ts, lib/ai/plan.ts): an
     // instruction read and planned (NDJSON progress, then the checked plan),
     // the confirmed steps run as the person, and "Alles rückgängig".
@@ -302,6 +310,9 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
       return NextResponse.json(await recognizeHandwriting(user, await body(req, HANDWRITING_BODY_LIMIT), req.signal), noStore);
     // The workflow AI builder (lib/workflows/ai-builder.ts): a sentence → a draft graph to review.
     if (path.length === 2 && path[0] === "workflow" && path[1] === "draft") return NextResponse.json(await aiDraftWorkflow(user, await body(req, 20_000), req.signal), noStore);
+    // "Mit KI erstellen" on dashboards (#1277, lib/ai/dashboard-builder.ts):
+    // a description → tiles to review, nothing saved here.
+    if (path.length === 2 && path[0] === "dashboard" && path[1] === "propose") return NextResponse.json(await proposeDashboard(user, await body(req, 100_000), req.signal), noStore);
     // AI in databases.
     if (path.length === 2 && path[0] === "database") {
       if (path[1] === "propose") {

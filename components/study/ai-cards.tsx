@@ -433,7 +433,7 @@ export function StudyAiCards({
                           <textarea rows={2} value={card.front} onChange={(e) => change(card.id, { front: e.target.value })} />
                         </label>
                         <label>
-                          {card.type === "cloze" ? t("Ergänzung (optional)", "Addition (optional)") : t("Rückseite", "Back")}
+                          {card.type === "cloze" ? t("Ergänzung (optional)", "Addition (optional)") : t("Rückseite", "Back||card")}
                           <textarea rows={2} value={card.back} onChange={(e) => change(card.id, { back: e.target.value })} />
                         </label>
                         {card.type === "choice" && (

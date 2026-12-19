@@ -368,9 +368,11 @@ export const LinkedDatabase = Node.create({
       // Block options (#852): "Kompakt" hides the block's header and the
       // view's toolbar for everyone reading the page; "Volle Breite" lets
       // the block span the window. Stored as data-linked-compact="true" /
-      // data-linked-width="full", absent when off.
+      // data-linked-width="full", absent when off. "Ohne Rahmen" (#1347)
+      // hides only the frame: data-linked-border="none".
       compact: { default: false },
       fullWidth: { default: false },
+      borderless: { default: false },
     };
   },
   parseHTML: () => [
@@ -385,6 +387,7 @@ export const LinkedDatabase = Node.create({
           version: el.getAttribute("data-linked-version") || "1",
           compact: el.getAttribute("data-linked-compact") === "true",
           fullWidth: el.getAttribute("data-linked-width") === "full",
+          borderless: el.getAttribute("data-linked-border") === "none",
         };
       },
     },
@@ -398,6 +401,7 @@ export const LinkedDatabase = Node.create({
       "data-linked-version": node.attrs.version,
       ...(node.attrs.compact === true ? { "data-linked-compact": "true" } : {}),
       ...(node.attrs.fullWidth === true ? { "data-linked-width": "full" } : {}),
+      ...(node.attrs.borderless === true ? { "data-linked-border": "none" } : {}),
       class: "linked-database-placeholder",
     },
     "Verknüpfte Datenbank · Zugriff im Arbeitsbereich erforderlich",

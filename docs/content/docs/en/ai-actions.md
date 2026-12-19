@@ -46,6 +46,21 @@ When the AI reads a page with database tables as context, relation, rollup and f
 
 Limits: at most 3 databases and 200 records per request and about 40,000 characters (about 8,000 in the writing assistant with a model on your own server). If not everything fits, the data says so ("… and 57 more records") and the AI points it out. Apple's on-device AI does not read databases.
 
+## Results from transcripts and texts {since=0.15.1}
+
+**Results** turns a meeting, a call recording, a voice note, a page or a selection into suggestions: tasks (with assignee and due date), decisions, records in databases, follow-up meetings, pages and new databases. They appear as cards – **Tasks**, **Decisions**, **Records**, **Follow-ups**, **Pages** – each with its place in the source (such as `03:21`).
+
+- **Opening:** in the [meeting block](/meetings) through the gear → **Results …** or **Review results**, on a page (also the page of a call recording) through the page menu **⋯ → Extract results**, for selected text through **Results** in the text menu, and after a voice note with a transcript.
+- **Reviewing:** you can edit every suggestion, accept or discard it on its own or per card. Only **Accept** writes anything – in your name, with your permissions, each action checked again. What was created can be undone right there; the log records `ai.results`.
+- **One task list:** in a meeting, tasks and decisions come from the summary, never twice. **Keep in the summary** notifies the assignees on accepting; when the tasks go to a database, they leave the summary and a sentence says where they are now.
+- **Target:** for tasks and decisions you choose the summary, a list on the page or a database with its properties (title, assignee, due, reason, date). **Remember for this source** applies to the meeting series, the page or all recordings of that person.
+- **Dates and people:** the AI counts “next Friday” from the day of the meeting or recording, not from today. Unknown people stay unassigned.
+- **Nothing twice:** what you took from a source before shows as **Already added** the next time.
+
+Under **Settings → Workspace → Meetings → Results**, owners switch on **Suggest results from transcripts** (default: off). **On a button** shows the buttons in meetings and on recordings; **Automatically after processing** prepares the suggestions and tells the person who recorded in the inbox – nothing is written then either. There you also set the kinds of results allowed and a database tasks go to by default.
+
+The AI feature **AI actions**, [AI quotas](/ai-quotas) and the model policy apply. Pages [closed to the AI](/ai#close-pages-and-spaces-to-ai) and end-to-end encrypted spaces stay out.
+
 ## Plans from Ask AI {since=0.11.5}
 
 When you give an instruction in [Ask AI](/ask-ai#giving-instructions), the AI proposes a plan of several steps that build on each other. In addition to the actions above there are:

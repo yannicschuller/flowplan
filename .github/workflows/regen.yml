@@ -1,14 +1,18 @@
 # Generated files (npm run regen, scripts/regen.mjs): the SDK, the i18n
 # catalogues, the PostgreSQL schema, facts.json, the feature catalogue …
-# regenerated on every pull request from this repository and every push to
-# main. When something changed:
+# regenerated on every pull request from this repository, and for main
+# every 30 minutes (and by hand) – not on every push: each merge of the
+# bot's pull request puts every open pull request behind main again, so
+# main's changes are collected into one regeneration per half hour. When
+# something changed:
 # - on a pull request the bot commits it to the pull request's branch
 #   (the checks then run again on that commit);
 # - on main it opens (or updates) one pull request from the branch
 #   bot/regen with auto-merge – nothing is pushed to main directly. Only
 #   there the README's translation table is regenerated as well (--all):
 #   its counts move with almost every UI change and would make branches
-#   conflict.
+#   conflict. A run whose main head is the bot's own merge has nothing new
+#   to regenerate and stops early.
 # `npm run check:fast` still fails locally on a stale file.
 #
 # Two jobs: "generate" runs the branch's code without any secret and hands
@@ -22,14 +26,18 @@ name: Generated files
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  schedule:
+    # Every 30 minutes, off the full and half hour.
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 # A newer push to a pull request replaces the run; on main one run at a
 # time, the newest waiting one wins (it sees every earlier commit).
+# (github.ref is main for the schedule; a run by hand on another branch is
+# refused below.)
 concurrency:
   group: regen-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -40,8 +48,8 @@ env:
 jobs:
   generate:
     # Forks get no secret to push with; their CI shows stale files through
-    # the tests.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    # the tests. The schedule and a run by hand: main only.
+    if: (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -52,13 +60,30 @@ jobs:
           # The branch itself, not the merge commit of the pull request.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      # main's head is the bot's own merge: everything was regenerated on
+      # top of what came before it.
+      - id: due
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          subject=$(git log -1 --format=%s)
+          if [ "$EVENT" = schedule ] && [ "${subject#"$BOT_SUBJECT"}" != "$subject" ]; then
+            echo "main's head is the bot's own merge: nothing new to regenerate." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v7
+        if: steps.due.outputs.run == 'true'
         with:
           node-version: 26
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run regen -- ${{ github.event_name == 'push' && '--all' || '' }}
+        if: steps.due.outputs.run == 'true'
+      - run: npm run regen -- ${{ github.event_name != 'pull_request' && '--all' || '' }}
+        if: steps.due.outputs.run == 'true'
       - id: diff
+        if: steps.due.outputs.run == 'true'
         run: |
           git add -A
           if git diff --cached --quiet; then
@@ -135,7 +160,7 @@ jobs:
       # main: never pushed to. The branch bot/regen is set to main plus this
       # commit, and one pull request from it merges itself once green.
       - name: Pull request with auto-merge
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         env:
           BOT_TOKEN: ${{ secrets.FLOWPLAN_BOT_TOKEN }}
           GH_TOKEN: ${{ secrets.FLOWPLAN_BOT_TOKEN }}

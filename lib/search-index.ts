@@ -519,6 +519,8 @@ export async function searchWorkspace(
       snippet = "";
       if (query && !foldText(title).includes(foldText(query)) && !aliases.some((a) => foldText(a).includes(foldText(query)))) return;
     }
+    // Internal notes of a ticket import (#1285) are not for guests.
+    if (guest && key.startsWith("c:") && (await one("SELECT 1 FROM comments WHERE id=? AND internal=1", key.slice(2)))) return;
     const rowId = await recordOf(key),
       type = hitKind(page, key);
     // With tag or property tokens: pages (and their comments and files)

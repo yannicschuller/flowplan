@@ -56,6 +56,8 @@ function slashCommands() {
     "drawioEditor()": ["Wenn die Instanz draw.io anbietet", "When the instance offers draw.io"],
     rowId: ["Nicht in Einträgen einer Datenbank", "Not in database records"],
     "editable && nativeScanAvailable()": ["In den Apps für iPhone, iPad und Android", "In the apps for iPhone, iPad and Android"],
+    // Flowlets (#1318): the entry shows once the workspace has one.
+    "flowletCommands.length": ["Wenn der Arbeitsbereich Flowlets hat", "When the workspace has Flowlets"],
     "editable && canCreatePages && !embedded && !draft?.journal && subPageCreator()": ["Wo du Seiten anlegen darfst; nicht in eingebetteten Seiten und Journal-Entwürfen", "Where you may create pages; not in embedded pages and journal drafts"],
   };
   const labels = read("lib/callout-types.ts");
@@ -146,7 +148,7 @@ function slashCommands() {
     if (!groups[c.group]) fail(`slash group "${c.group}" has no name`);
   }
   if (commands.length < 30 || new Set(commands.map((c) => c.id)).size !== commands.length) fail("fewer than 30 slash entries, or duplicate ids");
-  if (!/pluginCommands\.map/.test(editor.slice(start, end))) fail("the block extensions' entries moved");
+  if (!/pluginCommands\s*(\.filter\([^\n]*\)\s*)?\.map/.test(editor.slice(start, end))) fail("the block extensions' entries moved");
   return { groups, commands };
 }
 

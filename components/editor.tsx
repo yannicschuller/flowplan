@@ -57,7 +57,7 @@ import { ImageTools } from "./image-tools";
 import { TableShortcuts } from "@/lib/table-commands";
 import { AiWriter, blocksFromHtml, type AiWriterRequest } from "./ai-writer";
 import { useAi, useAiAvailability, useAiBlockedHint } from "./ai-context";
-import { AiActionsPanel, type AiActionsRequest } from "./ai-actions";
+import { AiResultsPanel, type AiResultsRequest } from "./ai-results";
 import { transcribeRecording } from "@/lib/transcribe-client";
 import { transcriptHtml, transcriptText } from "@/lib/transcript";
 import { canRecordInApp, recordInApp } from "@/lib/native-voice";
@@ -185,7 +185,7 @@ import { useTagOptions } from "./tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "./format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
 import type { SaveStatus } from "@/lib/save-status";
-import { Fragment, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, type ReactNode, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import {
@@ -271,7 +271,7 @@ import { WorkflowButtonView } from "./workflow-button";
 import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/lib/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/lib/callout-types";
-import { pageLocationHash } from "@/lib/page-location";
+import { pageLocationHash, parsePageLocation } from "@/lib/page-location";
 import { withPdfView } from "./pdf-node";
 import { LiveFileNames } from "./file-live-names";
 import type { Page, User } from "@/lib/types";
@@ -313,7 +313,7 @@ import { Footnote, footnoteText, MAX_FOOTNOTE, type FootnoteEdit } from "@/lib/f
 import { beginUndoStep } from "@/lib/node-target";
 import { applyLinkEdit, linkTarget, removeLink, targetFits, type LinkTarget } from "@/lib/link-edit";
 import { BlockDirectionExtension } from "@/lib/text-direction";
-import { BlockColorAttribute } from "@/lib/block-colors";
+import { BlockColorAttribute, blockColorLabels } from "@/lib/block-colors";
 import { blockForInsert, blockRange, emptyBlockNear } from "@/lib/document-blocks";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ListTidy, TabStaysInText } from "@/lib/list-tidy";
@@ -360,7 +360,12 @@ function emojiIcon(symbol: string) {
   }
   return Icon;
 }
-export default function DocumentEditor({
+// Rendered again only when its props change (#1314): the app around it
+// renders for many reasons – opening the phone's navigation among them –
+// and the editor with its block controls walks the whole document each
+// time. Its parents hand it stable props (components/workspace-app.tsx).
+export default memo(DocumentEditor);
+function DocumentEditor({
   pageId,
   rowId,
   userId,
@@ -424,6 +429,8 @@ export default function DocumentEditor({
   onHtml: (v: string) => void;
 }) {
   const t = useT();
+  // The swatches' names, translated (#1294).
+  const colorNames = blockColorLabels(t);
   const keyHints = useKeyboardHints();
   const locale = useLocale();
   const readOnlyHintRef = useRef(readOnlyHint);
@@ -435,6 +442,23 @@ export default function DocumentEditor({
   // "Formatierungsleiste" (#235, lib/toolbar-pref.ts): hidden, the text
   // menu offers the whole set; the row docked on a phone's keyboard stays.
   const toolbarShown = showsFormattingToolbar(useFormattingToolbar(), touchPhone);
+  // While one works in a linked database of the page (a click or the focus
+  // inside it), the toolbar has nothing to format and rests – out of sight
+  // but keeping its place, so nothing moves (#1347). Back with the next
+  // click or focus in the text. Not on a touch phone: there it is the
+  // keyboard's row (with "hide keyboard").
+  const [toolbarResting, setToolbarResting] = useState(false);
+  const lastPointer = useRef(0);
+  const noteInteraction = (event: SyntheticEvent) => {
+    const target = event.target;
+    // Menus and dialogs in portals are not inside the wrapper: no change.
+    if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
+    if (event.type === "pointerdown") lastPointer.current = performance.now();
+    // A click on a part of the view that takes no focus focuses the text
+    // around it: the click decides, not that focus.
+    else if ((event.type === "focus" || event.type === "focusin") && performance.now() - lastPointer.current < 600) return;
+    setToolbarResting(!!target.closest(".linked-database"));
+  };
   // Its buttons as the person chose them (#292, lib/toolbar-layout.ts).
   const layout = useToolbarLayout();
   // With the keyboard open a record's toolbar docks above it (and offers the
@@ -619,14 +643,30 @@ export default function DocumentEditor({
   // "Lernkarten erstellen" from a selection (components/study/ai-cards.tsx).
   const aiCards = useAiAvailability("flashcards", pageId);
   const aiSummarize = useAiAvailability("summarize", pageId, { device: true });
-  // Tasks and summary from a meeting transcript (components/ai-actions.tsx).
+  // Results of a voice note's transcript, the page or a selection
+  // (components/ai-results.tsx, #1317).
   const aiActions = useAiAvailability("actions", pageId);
   const aiWorkspace = useAi().workspaceId;
   const hiddenModules = useHiddenModules();
   // Comments hidden (#794, by the person or for the instance): no comment
   // bar, margin or highlights and no way to comment.
   const commentsShown = !hiddenModules.includes("comments");
-  const [transcriptActions, setTranscriptActions] = useState<AiActionsRequest | null>(null);
+  const [transcriptActions, setTranscriptActions] = useState<AiResultsRequest | null>(null);
+  // "Ergebnisse ableiten" from the page menu (components/workspace-app.tsx)
+  // and the inbox notice of results prepared after a recording
+  // ("&results=1", lib/page-location.ts).
+  useEffect(() => {
+    if (embedded || rowId || !aiWorkspace) return;
+    const ask = (event: Event) => {
+      if ((event as CustomEvent<{ pageId?: string }>).detail?.pageId === pageId) setTranscriptActions({ source: { kind: "page", pageId } });
+    };
+    window.addEventListener("flowplan:extract-results", ask);
+    if (parsePageLocation(location.hash)?.results && parsePageLocation(location.hash)?.pageId === pageId) {
+      setTranscriptActions({ source: { kind: "page", pageId } });
+      history.replaceState(history.state, "", pageLocationHash({ pageId }));
+    }
+    return () => window.removeEventListener("flowplan:extract-results", ask);
+  }, [embedded, rowId, pageId, aiWorkspace]);
   const aiBlockedHint = useAiBlockedHint();
   const aiWriteRef = useRef(aiWrite);
   aiWriteRef.current = aiWrite;
@@ -970,6 +1010,25 @@ export default function DocumentEditor({
       ),
     [plugins],
   );
+  // Flowlets (#1318): below one "Flowlet" entry of the block menu.
+  const flowletCommands = pluginCommands.filter(({ plugin }) => plugin.kind === "bundle");
+  const pluginSlashItem = (plugin: PluginInfo, block: PluginInfo["blocks"][number], icon: SlashItem["icon"]): SlashItem => ({
+    id: `plugin-${plugin.id}-${block.type}`,
+    group: "extensions",
+    name: block.label,
+    keywords: [plugin.name, block.type, "plugin", "erweiterung", "extension", ...(plugin.kind === "bundle" ? ["flowlet"] : [])],
+    description: block.description || `${plugin.name} ${plugin.version}`,
+    icon,
+    run: () =>
+      editor
+        ?.chain()
+        .focus()
+        .insertContent({
+          type: "pluginBlock",
+          attrs: { pluginId: plugin.id, blockType: block.type, label: block.label, data: "null", text: "", bindings: "" },
+        })
+        .run(),
+  });
   const uploadFile = useRef(async (_file: File, _caption?: { text: string; href: string }) => {});
   // Dropped or pasted files, a package zipped and a folder refused (#799).
   const uploadDropped = useRef((_dropped: Dropped) => {});
@@ -2282,7 +2341,7 @@ export default function DocumentEditor({
         const at = editor.state.selection.from;
         if (summarize) setAiRequest({ kind: "transcript", from: at, to: at, text: transcriptText(data, speaker) });
         if (actions && aiWorkspace)
-          setTranscriptActions({ instruction: t("Aufgaben und Zusammenfassung erzeugen", "Generate tasks and summary"), context: transcriptText(data, speaker), pageId, mode: "transcript" });
+          setTranscriptActions({ source: { kind: "page", pageId, text: transcriptText(data, speaker).slice(0, 120_000), date: todayLocal() } });
         return;
       }
       const paragraphs = String(data.text || "")
@@ -2301,7 +2360,7 @@ export default function DocumentEditor({
           setAiRequest({ kind: "transcript", from: at, to: at, text: paragraphs.join("\n\n") });
         }
         if (actions && aiWorkspace)
-          setTranscriptActions({ instruction: t("Aufgaben und Zusammenfassung erzeugen", "Generate tasks and summary"), context: paragraphs.join("\n\n"), pageId, mode: "transcript" });
+          setTranscriptActions({ source: { kind: "page", pageId, text: paragraphs.join("\n\n").slice(0, 120_000), date: todayLocal() } });
       } else onError(t("In der Aufnahme wurde keine Sprache erkannt.", "No speech was recognised in the recording."));
     } catch (error) {
       onError((error as Error).message);
@@ -3035,23 +3094,25 @@ export default function DocumentEditor({
           } satisfies SlashItem,
         ]
       : []),
-    ...pluginCommands.map(({ plugin, block, icon }): SlashItem => ({
-      id: `plugin-${plugin.id}-${block.type}`,
-      group: "extensions",
-      name: block.label,
-      keywords: [plugin.name, block.type, "plugin", "erweiterung", "extension"],
-      description: block.description || `${plugin.name} ${plugin.version}`,
-      icon,
-      run: () =>
-        editor
-          ?.chain()
-          .focus()
-          .insertContent({
-            type: "pluginBlock",
-            attrs: { pluginId: plugin.id, blockType: block.type, label: block.label, data: "null", text: "" },
-          })
-          .run(),
-    })),
+    ...pluginCommands
+      .filter(({ plugin }) => plugin.kind !== "bundle")
+      .map(({ plugin, block, icon }): SlashItem => pluginSlashItem(plugin, block, icon)),
+    // Flowlets (#1318): one entry "Flowlet" with the blocks of every Flowlet
+    // of the workspace below it.
+    ...(flowletCommands.length
+      ? [
+          {
+            id: "flowlet",
+            group: "extensions" as const,
+            name: "Flowlet",
+            keywords: ["flowlet", "flowlets", "custom block", "eigener block", "erweiterung", "extension", ...flowletCommands.map(({ block }) => block.label)],
+            description: t("Eigene Blöcke des Arbeitsbereichs", "The workspace's own blocks"),
+            icon: PuzzlePiece,
+            run: () => {},
+            children: flowletCommands.map(({ plugin, block, icon }) => pluginSlashItem(plugin, block, icon)),
+          } satisfies SlashItem,
+        ]
+      : []),
   ];
   const commands = allCommands.filter((command) => moduleShownIn(hiddenModules, SLASH_MODULE[command.id]));
   // The sections shown: a second level alone, or recents and groups
@@ -3557,6 +3618,9 @@ export default function DocumentEditor({
     <div
       ref={embedded ? undefined : outline.anchorRef}
       className={`editor-wrapper${embedded ? " embedded" : ""}${!embedded && outline.docked ? " with-outline" : ""}${!embedded && commentMargin ? " with-comment-margin" : ""}${rowId && focusInside ? " focus-inside" : ""}`}
+      onPointerDownCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
+      onFocusCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
+      onKeyDownCapture={editable && !embedded && !touchPhone && toolbarResting ? noteInteraction : undefined}
       onFocus={rowId ? () => setFocusInside(true) : undefined}
       onBlur={
         rowId
@@ -3571,7 +3635,7 @@ export default function DocumentEditor({
           <div
             // An opened record's toolbar docks at the bottom edge on a
             // phone like a document's (app/globals.css, #648).
-            className={`editor-toolbar${rowId && !toolbarInPlace ? " record-toolbar" : ""}`}
+            className={`editor-toolbar${rowId && !toolbarInPlace ? " record-toolbar" : ""}${toolbarResting && !touchPhone ? " editor-toolbar-resting" : ""}`}
             role="toolbar"
             aria-label={t("Textformatierung", "Text formatting")}
             // Buttons keep the caret and selection in the text; fields and
@@ -3773,12 +3837,12 @@ export default function DocumentEditor({
                       >
                         <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
                         <div className="color-swatches">
-                          {textColors.map(([name, color]) => (
+                          {textColors.map(([id, color]) => (
                             <Dropdown.Item
                               key={color}
                               className="color-swatch"
-                              aria-label={t(`Textfarbe ${name}`, `Text colour ${name}`)}
-                              title={name}
+                              aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
+                              title={colorNames[id]}
                               style={{ color }}
                               onSelect={() => colorChain()?.setTextColor(color).run()}
                             >
@@ -3788,12 +3852,12 @@ export default function DocumentEditor({
                         </div>
                         <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
                         <div className="color-swatches">
-                          {highlightColors.map(([name, color]) => (
+                          {highlightColors.map(([id, color]) => (
                             <Dropdown.Item
                               key={color}
                               className="color-swatch"
-                              aria-label={t(`Hintergrund ${name}`, `Background ${name}`)}
-                              title={name}
+                              aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
+                              title={colorNames[id]}
                               style={{ background: color }}
                               onSelect={() =>
                                 editor?.chain().focus().setHighlight({ color }).run()
@@ -4388,6 +4452,8 @@ export default function DocumentEditor({
           cards={aiCards}
           comments={commentsShown}
           onCards={(text) => window.dispatchEvent(new CustomEvent("flowplan:flashcards-ai", { detail: { pageId, rowId: rowId || null, text } }))}
+          results={embedded || rowId || !aiWorkspace ? "hidden" : aiActions}
+          onResults={(text) => setTranscriptActions({ source: { kind: "page", pageId, text: text.slice(0, 120_000) } })}
           tools={{
             inlineMath: openInlineMath,
             suggesting,
@@ -4437,7 +4503,7 @@ export default function DocumentEditor({
           void insertVoice(file, toText, summarize, actions, null, seconds);
         }}
       />
-      {aiWorkspace && <AiActionsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}
+      {aiWorkspace && <AiResultsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}
       <Modal sheet
         open={!!syncedPicker}
         title={t("Synchronisierten Block einfügen", "Insert synced block")}

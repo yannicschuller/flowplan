@@ -149,7 +149,7 @@ test("hint size, error colours, the almost-full colour and quiet status lines, l
     expect(r.warnOnSurface, theme).toBeGreaterThanOrEqual(3);
     expect(r.warnOnTrack, theme).toBeGreaterThanOrEqual(3);
     // #754, #758, #766: quiet status lines and the hint on its own line.
-    expect(r.results).toEqual({ display: "grid", color: r.secondary, size: "12.5px" });
+    expect(r.results).toEqual({ display: "grid", color: r.secondary, size: "12px" });
     expect(r.live).toEqual({ color: r.secondary, size: "13px" });
     expect(r.hint).toEqual({ basis: "100%", size: "13px" });
   }

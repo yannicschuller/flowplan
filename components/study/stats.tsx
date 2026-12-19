@@ -13,6 +13,7 @@ import { api } from "../ui";
 import { BarChart, ChartTable } from "../charts";
 import { formatNumber } from "@/lib/field-format";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { formatClockTime } from "@/lib/clock";
 import { studyZoneNow, type StudyModel } from "./focus";
 
 export type StudyStatsData = {
@@ -130,7 +131,7 @@ export function StudyStats({ stats }: { stats: StudyStatsData }) {
           </strong>
           <span>{stats.streak === 1 ? t("Lerntag in Folge", "study day in a row") : t("Lerntage in Folge", "study days in a row")}</span>
         </section>
-        <section className="study-stat" aria-label={t("Behaltensrate", "Retention")}>
+        <section className="study-stat" aria-label={t("Behaltensrate", "Retention||study")}>
           <h4>{t("Behaltensrate (30 Tage)", "Retention (30 days)")}</h4>
           {fewReviews ? (
             <>
@@ -254,7 +255,7 @@ export function StudyStatsPanel({ pageId, workspaceId, version }: { pageId?: str
   return (
     <>
       <StudyStats stats={stats} />
-      <p className="muted study-stats-note">{t("Nur du siehst diese Zahlen. Ein Lerntag beginnt um 04:00 Uhr.", "Only you see these numbers. A study day starts at 04:00.")}</p>
+      <p className="muted study-stats-note">{t(`Nur du siehst diese Zahlen. Ein Lerntag beginnt um ${formatClockTime("04:00")}.`, `Only you see these numbers. A study day starts at ${formatClockTime("04:00")}.`)}</p>
     </>
   );
 }

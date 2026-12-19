@@ -5,7 +5,7 @@
   padding: 0 4px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--hover);
   color: var(--text);
   font-weight: 500;
@@ -31,7 +31,8 @@
   margin-right: 3px;
 }
 /* The panel's form spaces its own button; not the composer's tools. */
-.comments-panel .comment-composer button {
+.comments-panel .comment-composer button,
+.page-comments-inline .comment-composer button {
   margin-top: 0;
 }
 .comment-input .comment-page-mention::before {
@@ -60,7 +61,7 @@
 .comment-file.uploading {
   padding: 6px 10px;
   border: 1px dashed var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--secondary);
   font-size: 13px;
 }
@@ -83,7 +84,7 @@
   max-width: 100%;
   padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   font-size: 13px;
@@ -101,7 +102,7 @@
   gap: 4px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
@@ -139,7 +140,7 @@
   width: 240px;
   max-width: 100%;
   max-height: 180px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: #000;
 }
 .comment-file-remove {
@@ -179,7 +180,7 @@
   gap: 10px;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   text-decoration: none;
@@ -193,7 +194,7 @@
   width: 64px;
   height: 64px;
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .comment-link-card a > span {
   display: grid;
@@ -249,7 +250,8 @@
   min-height: 64px;
   resize: none;
 }
-.comments-panel .page-comment-field {
+.comments-panel .page-comment-field,
+.page-comments-inline .page-comment-field {
   margin-top: 20px;
 }
 .row-detail .settings-section form.page-comment-form {
@@ -293,7 +295,8 @@
 .page-comment-edit .inline-comment-actions {
   margin-top: 6px;
 }
-.comments-panel .page-comment-edit {
+.comments-panel .page-comment-edit,
+.page-comments-inline .page-comment-edit {
   margin-top: 6px;
 }
 /* Replies to requesters by e-mail (#1093, lib/requester-mail.ts): the mark
@@ -309,6 +312,48 @@
 }
 .comment-kind-reply {
   color: var(--blue);
+}
+/* Notes of a ticket import (#1285): "Intern" on an internal note; a system
+   line of the other tool reads like the record's activity – muted, an icon
+   instead of the avatar, the text first and smaller. */
+.comment-kind-internal {
+  color: var(--warn);
+}
+.comment-internal {
+  border-left: 3px solid var(--border);
+  padding-left: 8px;
+}
+.comment.comment-system {
+  gap: 6px;
+  margin-bottom: 12px;
+  color: var(--secondary);
+}
+.comment-system-icon {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 20px;
+  padding-top: 3px;
+  color: var(--muted);
+}
+.comment.comment-system p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.comment.comment-system strong {
+  display: inline;
+  font-weight: 400;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.comment.comment-system small {
+  display: inline;
+  margin-left: 6px;
+  color: var(--muted);
+}
+.comment.comment-system .comment-kind {
+  margin-left: 6px;
 }
 .comment-external-answer > div > strong {
   overflow-wrap: anywhere;
@@ -332,7 +377,7 @@
   margin: 6px 0 0;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
   white-space: pre-wrap;
@@ -359,7 +404,7 @@
 .record-comment-box.replying .page-comment-form {
   outline: 2px solid var(--blue-light);
   outline-offset: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 /* The review list of an inbound address (#1093, components/inbound-mail-settings.tsx). */
 .inbound-review {
@@ -392,4 +437,237 @@
 }
 .inbound-review-text small {
   color: var(--secondary);
+}
+
+/* The page's comments above its text (#1282, components/page-comments-inline.tsx):
+   below the properties, as wide as the text; folded, one muted line. The
+   toggle is the panels' below a page (.related-pages-toggle, 44 px to touch
+   on phones). */
+.page-comments-inline {
+  margin: 4px 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.page-comments-inline.collapsed {
+  padding-bottom: 6px;
+}
+.page-comments-inline > h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.page-comments-inline .related-pages-toggle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.page-comments-inline .related-pages-toggle:hover {
+  color: var(--text);
+}
+.page-comments-inline .related-pages-label {
+  font-weight: inherit;
+}
+.page-comments-inline .related-pages-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+.page-comments-inline-body {
+  margin-top: 10px;
+}
+.page-comments-inline-body[hidden] {
+  display: none;
+}
+.page-comments-inline textarea {
+  width: 100%;
+}
+.page-comments-inline .page-comment-form > .button {
+  margin-top: 8px;
+}
+/* Only the page's own comments above the text (#1332): the toggle for all
+   threads, filters and resolved ones at the end of the head; avatar, name
+   and time on one line, the message below. */
+.page-comments-inline > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.page-comments-inline > h3 > .related-pages-toggle {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.page-comments-all {
+  margin-left: auto;
+  color: var(--muted);
+}
+.page-comments-all.active {
+  background: var(--hover);
+  color: var(--text);
+}
+.page-comments-inline .comment {
+  margin-bottom: 14px;
+}
+.page-comments-inline .comment > div > strong + small {
+  display: inline;
+  margin: 0 0 0 6px;
+  color: var(--muted);
+}
+/* The composer beside the person's avatar. */
+.page-comment-compose {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 4px;
+}
+.page-comment-compose > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.page-comments-inline .page-comment-compose .page-comment-field {
+  margin-top: 0;
+}
+.page-comment-field.compact textarea {
+  min-height: 0;
+  height: 34px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.page-comment-field.compact textarea:focus {
+  outline: none;
+  border-bottom-color: var(--focus-border);
+}
+
+/* The compact composer (#1332, components/comment-composer.tsx `compact`):
+   no box, one line that grows, a divider below; "Aa" (formatting), "@",
+   attachments and send at the line's end; the toolbar only on request. */
+.comment-composer.compact {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.page-comment-form.compact .comment-composer {
+  margin-top: 0;
+}
+.comment-compact-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.comment-compact-row:focus-within {
+  border-bottom-color: var(--focus-border);
+}
+.comment-compact-row > .comment-drop {
+  flex: 1;
+}
+.comment-composer.compact .comment-input {
+  position: relative;
+  min-height: 0;
+  max-height: 240px;
+  padding: 6px 0;
+}
+.comment-composer.compact .comment-input > :last-child {
+  margin-bottom: 0;
+}
+.comment-composer.compact.empty .comment-input::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: var(--muted);
+  pointer-events: none;
+}
+.comment-composer.compact .comment-format-tools {
+  padding: 0 0 4px;
+  margin-left: -6px;
+  border-bottom: 0;
+}
+.comment-inline-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 3px;
+}
+.comment-inline-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--secondary);
+  cursor: pointer;
+}
+.comment-inline-tools button:hover:not(:disabled),
+.comment-inline-tools button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+.comment-inline-tools button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.comment-inline-tools button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.comment-inline-tools svg {
+  width: 16px;
+  height: 16px;
+}
+.comment-inline-tools .comment-send:not(:disabled),
+.comment-inline-tools .comment-send:hover:not(:disabled) {
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--on-accent);
+}
+.comment-composer.compact :is(.comment-input-hint, .inline-comment-error, .comment-files, .comment-link-cards) {
+  padding-left: 0;
+  padding-right: 0;
+}
+.comment-composer.compact .comment-input-hint {
+  padding-top: 4px;
+}
+.comment-hub-reply form.compact {
+  margin-top: 4px;
+}
+/* The reply in a margin card or the popover (#1332,
+   components/inline-comment-thread.tsx): "Antworten", then the compact
+   line with "Abbrechen" below it. */
+.inline-comment-reply-open {
+  margin-top: 4px;
+}
+form.inline-comment-reply.compact {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+form.inline-comment-reply.compact .comment-composer.compact {
+  margin: 0;
+}
+form.inline-comment-reply.compact > .text-button {
+  justify-self: start;
+}
+@media (max-width: 700px) {
+  .comment-inline-tools button {
+    width: 36px;
+    height: 40px;
+  }
+  .comment-inline-tools .comment-send:not(:disabled) {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media print {
+  .page-comments-inline {
+    display: none;
+  }
 }

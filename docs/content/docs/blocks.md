@@ -1,6 +1,7 @@
 ---
 keywords: Block, Griff, Blockmenü, verschieben, ziehen, auswählen, duplizieren, einrücken, Textrichtung, Tabs, Reiter, Inhaltsverzeichnis, Unterseiten, Zuletzt geändert, Status-Badge
 new: mehrere-bloecke-auswaehlen 2026-11-13
+new: bloecke-am-handy-verschieben 2026-12-18
 ---
 
 # Blöcke bearbeiten
@@ -11,7 +12,7 @@ Jeder Block hat links einen Griff: Daran ziehst du ihn an eine andere Stelle, ei
 
 ## Griff und Ziehen
 
-Links neben einem Block erscheinen **+** und ein Griff (`⋮⋮`) – damit die Seite ruhig bleibt, nur am Block unter dem Mauszeiger (irgendwo in seiner Zeile, auch im Rand links davon); beim Tippen verschwinden sie, bis du die Maus wieder bewegst. Der Griff steht dort, wo der Text des Blocks beginnt, bei einem eingerückten Absatz also direkt neben dem Text. Auch Blöcke in aufklappbaren Blöcken, Hinweisen und Zitaten haben einen eigenen Griff; der Kasten selbst behält seinen. Bei Hinweisen und Zitaten steht der Griff des Kastens zugleich für seine erste Zeile, weitere Absätze darin haben eigene Griffe. {since=0.9.6} Ein [Besprechungsblock](/meetings) hat einen Griff in seiner Titelzeile für den ganzen Block; die Blöcke in seiner Zusammenfassung behalten ihre. Blöcke in einem zugeklappten Block haben keinen Griff, bis er aufgeklappt ist. Mit der Tastatur erreichst du die Griffe weiterhin (<kbd>Tab</kbd> außerhalb des Textes); ein Griff mit Tastaturfokus ist immer sichtbar und umrandet. Auf Touch-Geräten hat nur der Block mit dem Cursor einen Griff, groß genug zum Antippen – tippe also zuerst in den Block. Leere Absätze haben keinen Griff, solange der Cursor nicht darin steht. Wer alle Griffe sehen möchte, schaltet **Einstellungen → Darstellung & Sprache → Editor → Griffe immer anzeigen** ein (auf diesem Gerät). Im Lesemodus und auf gesperrten Seiten gibt es keine Griffe.
+Links neben einem Block erscheinen **+** und ein Griff (`⋮⋮`) – damit die Seite ruhig bleibt, nur am Block unter dem Mauszeiger (irgendwo in seiner Zeile, auch im Rand links davon); beim Tippen verschwinden sie, bis du die Maus wieder bewegst. Der Griff steht dort, wo der Text des Blocks beginnt, bei einem eingerückten Absatz also direkt neben dem Text. Auch Blöcke in aufklappbaren Blöcken, Hinweisen und Zitaten haben einen eigenen Griff; der Kasten selbst behält seinen. Bei Hinweisen und Zitaten steht der Griff des Kastens zugleich für seine erste Zeile, weitere Absätze darin haben eigene Griffe. {since=0.9.6} Ein [Besprechungsblock](/meetings) hat einen Griff in seiner Titelzeile für den ganzen Block; die Blöcke in seiner Zusammenfassung behalten ihre. Blöcke in einem zugeklappten Block haben keinen Griff, bis er aufgeklappt ist. Mit der Tastatur erreichst du die Griffe weiterhin (<kbd>Tab</kbd> außerhalb des Textes); ein Griff mit Tastaturfokus ist immer sichtbar und umrandet. Auf Touch-Geräten hat jeder Block einen blassen Griff, groß genug zum Antippen, der des Blocks mit dem Cursor ist kräftiger ([am Handy](#bloecke-am-handy-verschieben)). {since=0.15.1} Leere Absätze haben keinen Griff, solange der Cursor nicht darin steht. Wer alle Griffe sehen möchte, schaltet **Einstellungen → Darstellung & Sprache → Editor → Griffe immer anzeigen** ein (auf diesem Gerät). Im Lesemodus und auf gesperrten Seiten gibt es keine Griffe.
 
 - **+** fügt darunter einen leeren Block ein und öffnet gleich das [Blockmenü mit /](/documents#das-blockmenue-mit); mit gedrückter <kbd>⌥</kbd>/<kbd>Alt</kbd> darüber. Das geht unter jedem Block, auch unter Tabellen, Bildern, Einbettungen und Spalten. Blöcke in Spalten haben kein eigenes **+** – dort gehen <kbd>Enter</kbd> und `/`. {since=0.9.6}
 - **Ziehen** am Griff zeigt eine Einfügelinie – auch in Hinweise, Zitate oder Spalten hinein. Wie weit links oder rechts du ziehst, bestimmt die Ebene: Nach rechts über einem Listenpunkt wird der Block sein Unterpunkt (die Linie rückt ein), nach links landet er eine Ebene höher – so verschachtelst du Listen und ziehst Blöcke in aufklappbare Blöcke hinein oder heraus. Der Block, der das Abgelegte aufnimmt – Listenpunkt, Liste, aufklappbarer Block, Hinweis, Zitat oder Spalte –, ist beim Ziehen leicht hinterlegt. Am linken oder rechten Rand eines Blocks entstehen Spalten. Mit gedrückter <kbd>⌥</kbd>/<kbd>Alt</kbd> beim Loslassen wird eine **Kopie** eingefügt, das Original bleibt.
@@ -30,25 +31,37 @@ Ein Klick auf den Griff wählt den Block aus und öffnet das **Blockmenü** (am 
   **Text** auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}
 - **Farbe** – Text- oder Hintergrundfarbe für den ganzen Block (siehe [Blockfarben](/formatting#blockfarben))
 - **Block darunter einfügen** und **Block darüber einfügen** – ein leerer Block mit dem Blockmenü mit /, auch auf Touch-Geräten {since=0.9.6}
-- **Kopieren** (++⌘ C++), **Ausschneiden** (++⌘ X++) {since=0.9.6}, **Duplizieren** (++⌘ D++), **Verschieben** (nach oben, nach unten, unter eine Überschrift der Seite, an den Anfang oder ans Ende), **Kommentieren**, **KI fragen**, **Link zum Block kopieren** und **Löschen**
+- **Kopieren** (++⌘ C++), **Ausschneiden** (++⌘ X++) {since=0.9.6}, **Duplizieren** (++⌘ D++), **Verschieben** (nach oben, nach unten oder mit **Verschieben nach …** an den Anfang, unter jeden Block der Seite oder ans Ende {since=0.15.1}), **Kommentieren**, **KI fragen**, **Link zum Block kopieren** und **Löschen**
 - **Hinweistyp**, **Symbol** und **Farbe** (Hinweise), **Breite** (Videos und Einbettungen) und **Textrichtung**, wo sie passen
-- **Kompakt** und **Volle Breite** bei verknüpften Datenbanken (siehe unten)
+- **Kompakt**, **Ohne Rahmen** {since=0.15.1} und **Volle Breite** bei verknüpften Datenbanken (siehe unten)
 - **Mehrere auswählen** – der Auswahlmodus auf Touch-Geräten
 
 ### Verknüpfte Datenbanken: Kompakt und Volle Breite {since=0.13.0}
 
-Das Blockmenü einer [verknüpften Datenbank](/views#verknuepfte-datenbanken) hat zwei Schalter:
+Das Blockmenü einer [verknüpften Datenbank](/views#verknuepfte-datenbanken) hat diese Schalter:
 
-- **Kompakt** blendet den Kopf (*Verknüpfte Datenbank · Quelle ↗ · Entfernen*) und die Leiste der Ansicht aus – Ansichten, Filter, Sortierung, Gruppierung, Eigenschaften, Suche, KI, Export, **Neu** und **⋯**. Alle, die die Seite lesen, sehen nur die Einträge, etwa als saubere Liste zum Einsprechen; Einträge öffnen sich wie bisher. Wer die Seite bearbeitet, erreicht die Optionen über einen kleinen Griff oben rechts im Block – er erscheint beim Darüberfahren und mit <kbd>Tab</kbd>, auf Touch-Geräten immer. Dort und im Blockmenü gibt es **Suchen**, und dort schaltest du **Kompakt** wieder aus. Auf veröffentlichten Seiten fehlen Titelzeile und Suchfeld der Tabelle.
+- **Kompakt** blendet den Kopf (*Verknüpfte Datenbank · Quelle ↗*) und die Leiste der Ansicht aus – Ansichten, Filter, Sortierung, Gruppierung, Eigenschaften, Suche, KI, Export, **Neu** und **⋯**. Alle, die die Seite lesen, sehen nur die Einträge, etwa als saubere Liste zum Einsprechen; Einträge öffnen sich wie bisher. Wer die Seite bearbeitet, erreicht die Optionen über einen kleinen Griff oben rechts im Block – er erscheint beim Darüberfahren und mit <kbd>Tab</kbd>, auf Touch-Geräten immer. Dort und im Blockmenü gibt es **Suchen**, und dort schaltest du **Kompakt** wieder aus. Auf veröffentlichten Seiten fehlen Titelzeile und Suchfeld der Tabelle.
+- **Ohne Rahmen** {since=0.15.1} blendet nur den Rahmen um den Block aus: Kopf, Ansichten und Leiste bleiben, die Ansicht steht bündig mit dem Text darum. Kompakte Blöcke haben ohnehin keinen Rahmen, dort fehlt der Schalter.
 - **Volle Breite** zieht den Block über die ganze Breite des Fensters, auch wenn die Seite selbst normal breit ist; Kommentare und ein offenes Inhaltsverzeichnis behalten ihren Platz. Auf Telefonen bleibt der Block in der Textspalte.
 
-Beide gehören zum Block: Kopieren, Duplizieren, Seitenkopien, Vorlagen und das Archiv behalten sie.
+Die Schalter gehören zum Block: Kopieren, Duplizieren, Seitenkopien, Vorlagen und das Archiv behalten sie. Den Block selbst löschst du wie jeden anderen, mit <kbd>Entf</kbd> oder **Löschen** im Blockmenü; die Quelle bleibt. {since=0.15.1}
 
 ## Mehrere Blöcke auswählen
 
 Mit der Maus ziehst du aus dem Rand oder einer freien Stelle ein **Rechteck** auf: Jeder Block, den es berührt, wird ausgewählt und hellblau hinterlegt. <kbd>Esc</kbd> in einem Block oder ein Klick auf seinen Griff wählt ihn aus (nach dem Klick schließt <kbd>Esc</kbd> zuerst das Blockmenü, die Auswahl bleibt). ++↑++/++↓++ wählen den Block davor oder danach, ++⇧ ↑++/++⇧ ↓++ oder ++⇧++-Klick auf einen Griff erweitern die Auswahl, ++⌘ A++ (++Strg A++) wählt alle Blöcke. Im Text wählt das erste ++⌘ A++ den Text des Blocks, das zweite alle Blöcke. {since=0.9.6} Für die Auswahl gelten <kbd>Entf</kbd>, ++⌘ D++ (duplizieren), ++⌘ ⇧ ↑/↓++ (verschieben), <kbd>Tab</kbd>/++⇧ Tab++ (einrücken), ++⌘ C++/++⌘ X++/++⌘ V++ (Blöcke kopieren, ausschneiden, dahinter einfügen) und `/` (Blockmenü für alle); Ziehen an einem ihrer Griffe verschiebt alle. Kopierte oder ausgeschnittene Blöcke kommen beim Einfügen wieder als Blöcke an, auch in einer anderen Seite; andere Apps erhalten den Text. Ein Klick in den Text oder <kbd>Esc</kbd> beendet die Auswahl.
 
-Auf Touch-Geräten startet **Mehrere auswählen** im Blockmenü den **Auswahlmodus**: Kreise stehen statt der Griffe, ein Tipp wählt einen Block aus, ein weiterer erweitert die Auswahl bis dorthin; sind alle Punkte einer Liste gewählt, gilt die ganze Liste. Die Leiste unten verschiebt, kopiert, dupliziert, verschiebt unter eine Überschrift oder löscht die Auswahl, **⋯** hat den Rest des Blockmenüs, darunter **Ausschneiden**. {since=0.9.6} **Fertig** oder <kbd>Esc</kbd> beendet den Modus.
+Auf Touch-Geräten startet **Mehrere auswählen** im Blockmenü den **Auswahlmodus**: Kreise stehen statt der Griffe, ein Tipp wählt einen Block aus, ein weiterer erweitert die Auswahl bis dorthin; sind alle Punkte einer Liste gewählt, gilt die ganze Liste. Die Leiste unten verschiebt, kopiert, dupliziert, verschiebt an eine andere Stelle oder löscht die Auswahl, **⋯** hat den Rest des Blockmenüs, darunter **Ausschneiden**. {since=0.9.6} **Fertig** oder <kbd>Esc</kbd> beendet den Modus.
+
+## Blöcke am Handy verschieben {since=0.15.1}
+
+Ohne Maus und ohne Tastatur geht es so:
+
+- **Griff antippen:** Jeder Block zeigt links einen blassen Griff. Ein Tipp wählt den Block und öffnet das Blockmenü, ohne dass die Tastatur aufgeht. **Nach oben** und **Nach unten** lassen das Menü offen, du kannst also mehrmals tippen; der Block bleibt dabei im Bild.
+- **Griff halten und ziehen:** Nach einem kurzen Halten hebt sich der Block, die Seite scrollt am oberen und unteren Rand mit – je näher am Rand, desto schneller. Tableiste und Tastatur zählen nicht als Rand. In der iPhone- und iPad-App nimmt die Zurück-Wischgeste vom linken Rand einen gehaltenen Griff nicht mehr weg (mit einer aktuellen App).
+- **Verschieben nach …** im Blockmenü listet jede Stelle der Seite: **An den Anfang**, unter jedem Block (Überschriften mit ihrer Ebene) und **Ans Ende**.
+- **Blöcke anordnen** (im Blockmenü und im Menü **⋯** der Seite) zeigt alle Blöcke der Seite als kompakte Zeilen mit Art und einer Zeile Text. Halte den Griff rechts kurz und zieh die Zeile an ihren Platz, oder tippe auf ++↑++/++↓++. **Fertig** schließt die Ansicht.
+
+Jedes Verschieben ist ein eigener Schritt zum Rückgängigmachen und erscheint bei allen, die die Seite gerade offen haben, sofort.
 
 ## Einrücken
 

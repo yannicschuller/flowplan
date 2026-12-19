@@ -193,6 +193,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-plugin-type",
         "data-plugin-label",
         "data-plugin-data",
+        // A Flowlet's bindings (#1318, lib/flowlet-manifest.ts).
+        "data-plugin-bindings",
         "data-workflow-button",
         "data-label",
         "data-code-wrap",
@@ -213,9 +215,10 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-linked-source",
         "data-linked-views",
         "data-linked-version",
-        // Block options of a linked database (#852).
+        // Block options of a linked database (#852, #1347).
         "data-linked-compact",
         "data-linked-width",
+        "data-linked-border",
         "data-mention",
         // A tag in the text (#984, lib/tag-mention.ts).
         "data-tag",

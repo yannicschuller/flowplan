@@ -6,7 +6,7 @@ import { coloredChoices } from "./option-chips";
 import { LinkFileIcon } from "./link-cell";
 import { linkIconHref, showsLinkIcon } from "@/lib/cell-links";
 import { choiceChipClass, columnTint } from "@/lib/option-colors";
-import { requestLocale, serverT } from "@/lib/i18n-server";
+import { requestClockHours, requestLocale, serverT } from "@/lib/i18n-server";
 import { localeTag } from "@/lib/i18n";
 import { imageFileId } from "@/lib/page-appearance";
 import { isPlainView, splitViewSource } from "@/lib/image-view";
@@ -27,7 +27,7 @@ import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { SHARE_COOKIE, shareState, withShareCookie } from "@/lib/share-access";
 import { SharePasswordForm } from "./share-password-form";
-import { one } from "@/lib/db";
+import { all, one } from "@/lib/db";
 import { database, publicRows as rows } from "@/lib/api";
 import { publicPage, publicFile, publicBoardItem, publishedLinkPages, publicationNotice, shareAppearance } from "@/lib/publication";
 import { PersonalFontStyle } from "./personal-font-style";
@@ -45,6 +45,7 @@ import {
   groupingField,
 } from "@/lib/database-groups";
 import { displayText } from "@/lib/field-format";
+import type { ClockHours } from "@/lib/clock-pref";
 import { isFormattedText } from "@/lib/inline-markdown";
 import { InlineText } from "./inline-text";
 import { PublicationCopy } from "./publication-copy";
@@ -57,6 +58,9 @@ import {
   publicFieldsOf,
 } from "@/lib/shared-content";
 import { fileIdOf, fileUrls } from "@/lib/file-cells";
+import { defaultColumnWidth } from "@/lib/column-widths";
+import { isViewableImage } from "@/lib/file-image-group";
+import { FileThumbnails } from "./file-thumbnails";
 import { cardFields, cardRows } from "@/lib/card-fields";
 import { SharedInteractions } from "./shared-interactions";
 import { SharedCanvas } from "./shared-canvas";
@@ -90,7 +94,8 @@ import { requestBrand } from "@/lib/branding";
 // A property value on a published page; formatted text (#126) with its
 // formatting (no links inside a card that is itself a link; line breaks
 // only in the record's properties).
-function publicValue(f: Field, value: unknown, fields: Field[], options: { links: boolean; block?: boolean }) {
+// `hours`: the reader's clock (#1276) for dates without their own format.
+function publicValue(f: Field, value: unknown, fields: Field[], options: { links: boolean; block?: boolean; hours?: ClockHours }) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
   // "Als Symbol" (#1079): a web address as an icon (a formula's other
@@ -100,7 +105,7 @@ function publicValue(f: Field, value: unknown, fields: Field[], options: { links
     if (href) return <LinkFileIcon href={href} text={typeof value === "string" ? value : href} link={options.links} />;
     if (f.type === "formula") return "";
   }
-  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC");
+  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC", options.hours);
   if (typeof value !== "string" || !value.trim()) return "";
   return <InlineText value={value} links={options.links} oneLine={!options.block} />;
 }
@@ -251,6 +256,44 @@ async function renderPublishedPage({
   };
   const record = rowId && d ? allRecords.find((r) => r.id === rowId) : null;
   if (rowId && !record) notFound();
+  // Files cells of a published table with "Zellen umbrechen" (#1311):
+  // thumbnails of the images. The names and types of the database's own
+  // uploads, read for all rows at once; other files stay names.
+  const filesFields = d && !record && activeView?.wrapCells ? (visible || []).filter((f) => f.type === "files") : [];
+  const tableFiles = new Map<string, { name: string; mime: string }>();
+  if (filesFields.length) {
+    const ids = [...new Set(records.flatMap((r) => filesFields.flatMap((f) => fileUrls(r.cells[f.id]).map(fileIdOf).filter((x): x is string => !!x))))];
+    for (let i = 0; i < ids.length; i += 500) {
+      const part = ids.slice(i, i + 500);
+      for (const file of await all<{ id: string; name: string; mime: string }>(
+        `SELECT id,name,mime FROM files WHERE page_id=? AND deleted_at IS NULL AND id IN (${part.map(() => "?").join(",")})`,
+        page.id,
+        ...part,
+      ))
+        tableFiles.set(file.id, { name: file.name, mime: file.mime });
+    }
+  }
+  const publicFileCell = (f: Field, value: unknown) => {
+    const files = fileUrls(value).flatMap((url) => {
+      const fid = fileIdOf(url);
+      const file = fid ? tableFiles.get(fid) : undefined;
+      if (!fid) return [{ url, name: url, image: false }];
+      return file ? [{ url: `/api/share/${token}/files/${fid}`, name: file.name, image: isViewableImage(file.mime) }] : [];
+    });
+    if (!files.length) return "";
+    return (
+      <FileThumbnails
+        files={files}
+        columnWidth={activeView?.columnWidths?.[f.id] || defaultColumnWidth(f, false)}
+        t={t}
+        chip={(file) => (
+          <a key={file.url} className="file-chip" href={file.url} rel="noopener noreferrer" target="_blank">
+            <span className="file-chip-name">{file.name}</span>
+          </a>
+        )}
+      />
+    );
+  };
   // "Kompakter Kopf" (#1078): a published database follows the setting.
   const compactHead = !!d && !record && compactHeaderOn(page, d.settings);
   const html = record
@@ -290,7 +333,10 @@ async function renderPublishedPage({
     root.public_token === token
       ? await publicationNotice(root.id)
       : undefined;
-  const tag = localeTag(await requestLocale());
+  const readerLocale = await requestLocale();
+  const tag = localeTag(readerLocale);
+  // Times of date properties without their own format (#1276).
+  const hours = await requestClockHours(readerLocale);
   const date = (value: string | null | undefined) =>
     value
       ? new Date(value.replace(" ", "T") + "Z").toLocaleDateString(tag, {
@@ -323,7 +369,7 @@ async function renderPublishedPage({
   const shownPlugins = await publicPluginIds(root.workspace_id);
   // The page's or a record's content, the same way everywhere it is shown (#899).
   const documentHtml = (value: string, row?: string) =>
-    publicDocumentHtml(value, { token, pages, page, row, plugins: shownPlugins, customHost: !!customHost });
+    publicDocumentHtml(value, { token, pages, page, row, plugins: shownPlugins, customHost: !!customHost, hours });
   const children = pages.filter((p) => p.parent_id === page.id);
   // Edit links of whiteboards and notebooks: the app's editor through the
   // link (#280, components/shared-canvas.tsx), the picture until it starts.
@@ -541,7 +587,7 @@ async function renderPublishedPage({
                     .slice(0, 4)
                     .map((f) => (
                       <span key={f.id}>
-                        {f.name}: {publicValue(f, r.cells[f.id], d.fields, { links: true })}
+                        {f.name}: {publicValue(f, r.cells[f.id], d.fields, { links: true, hours })}
                       </span>
                     ))}
                 </p>
@@ -567,7 +613,7 @@ async function renderPublishedPage({
           fields={d.fields}
           view={activeView}
           settings={d.settings}
-          value={(f, r) => publicValue(f, r.cells[f.id], d.fields, { links: false })}
+          value={(f, r) => publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}
           recordLink={(r) => rowHref(r.id)}
         />
       ) : d && !record && activeView?.type === "chart" ? (
@@ -605,7 +651,7 @@ async function renderPublishedPage({
                   {cardRows(cardFields(visible || [], r.cells, [d.fields[0]?.id])).map((row) => (
                     <span key={row.kind} className={`card-row card-row-${row.kind}`}>
                       {row.fields.map((f) => (
-                        <span key={f.id}>{publicValue(f, r.cells[f.id], d.fields, { links: false })}</span>
+                        <span key={f.id}>{publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}</span>
                       ))}
                     </span>
                   ))}
@@ -629,7 +675,7 @@ async function renderPublishedPage({
                   .slice(0, 3)
                   .map((f) => (
                     <span key={f.id}>
-                      {publicValue(f, r.cells[f.id], d.fields, { links: false })}
+                      {publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}
                     </span>
                   ))}
               </span>
@@ -656,12 +702,14 @@ async function renderPublishedPage({
                         <a href={rowHref(r.id)}>
                           {cellText(r.cells[f.id]) || t("Ohne Titel", "Untitled")}
                         </a>
+                      ) : filesFields.includes(f) ? (
+                        publicFileCell(f, r.cells[f.id])
                       ) : (
-                        publicValue(f, r.cells[f.id], d.fields, { links: true, block: !!activeView?.wrapCells })
+                        publicValue(f, r.cells[f.id], d.fields, { links: true, block: !!activeView?.wrapCells, hours })
                       );
                     return (
                       <td key={f.id}>
-                        {activeView?.wrapCells ? <span className="cell-wrap">{value}</span> : value}
+                        {activeView?.wrapCells ? <span className={f.type === "files" ? "cell-wrap cell-files" : "cell-wrap"}>{value}</span> : value}
                       </td>
                     );
                   })}
@@ -693,7 +741,7 @@ async function renderPublishedPage({
                           pageId={page.id}
                         />
                       ) : (
-                        publicValue(f, record.cells[f.id], d.fields, { links: true, block: true }) || "—"
+                        publicValue(f, record.cells[f.id], d.fields, { links: true, block: true, hours }) || "—"
                       )}
                     </dd>
                   </div>
@@ -755,6 +803,7 @@ async function PublicBoard({
   link: (row: Row) => string;
 }) {
   const t = await serverT();
+  const hours = await requestClockHours(await requestLocale());
   const field = groupingField(fields, view);
   // Groups by people or relations would reveal hidden data.
   const groups =
@@ -788,7 +837,7 @@ async function PublicBoard({
                 {cardRows(cardFields(visible, r.cells, [fields[0]?.id, field?.id])).map((row) => (
                   <span key={row.kind} className={`card-row card-row-${row.kind}`}>
                     {row.fields.map((f) => (
-                      <span key={f.id}>{publicValue(f, r.cells[f.id], fields, { links: false })}</span>
+                      <span key={f.id}>{publicValue(f, r.cells[f.id], fields, { links: false, hours })}</span>
                     ))}
                   </span>
                 ))}

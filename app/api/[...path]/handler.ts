@@ -14,6 +14,7 @@ import { pageExcerpts } from "@/lib/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/lib/content-locale";
 import { notePresence } from "@/lib/page-presence";
 import { listPlugins, pluginsForPage, publicPlugin, queryPluginDatabase, registerPlugin } from "@/lib/plugins";
+import { adminFlowlets, bindingOptions, flowletContext, flowletRecords, flowletVersions, uploadFlowlet } from "@/lib/flowlets";
 import { domainAllowed, domainRobots, domainSettings, domainSitemap, verifyDomain } from "@/lib/custom-domains";
 import { aiAllowedUsers, instanceAiSettings } from "@/lib/ai/settings";
 import { teamThread } from "@/lib/service-desk";
@@ -386,6 +387,24 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           : (await listPlugins(user, z.uuid().parse(url.searchParams.get("workspace")))),
         { headers: { "Cache-Control": "no-store" } },
       );
+    // Flowlets (#1318, lib/flowlets.ts): a Flowlet's versions (settings), the
+    // databases and properties a block may be bound to (block settings) and
+    // the context a frame may read (page title, the reader – by grant).
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "versions")
+      return NextResponse.json(await flowletVersions(user, z.uuid().parse(url.searchParams.get("plugin"))), { headers: { "Cache-Control": "no-store" } });
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "bindings")
+      return NextResponse.json(await bindingOptions(user, { pageId: url.searchParams.get("page"), database: url.searchParams.get("database") || undefined }), {
+        headers: { "Cache-Control": "no-store" },
+      });
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "context")
+      return NextResponse.json(await flowletContext(user, { pluginId: url.searchParams.get("plugin"), pageId: url.searchParams.get("page") }), {
+        headers: { "Cache-Control": "no-store" },
+      });
+    // Every Flowlet of the instance, for the administrators' kill switch.
+    if (path.length === 2 && path[0] === "admin" && path[1] === "flowlets") {
+      requireAdmin(user);
+      return NextResponse.json({ flowlets: await adminFlowlets() }, { headers: { "Cache-Control": "no-store" } });
+    }
     // A frame's database query: the reader's own rights, granted databases only.
     if (path.length === 3 && path[0] === "plugins" && path[2] === "query")
       return NextResponse.json(
@@ -2054,6 +2073,21 @@ async function handlePOST(
     // Block extensions: the manifest is fetched and checked (lib/plugins.ts).
     if (path.length === 1 && path[0] === "plugins")
       return NextResponse.json(await registerPlugin(user, await req.json()));
+    // Flowlets (#1318, lib/flowlets.ts): a bundle as a ZIP (a new Flowlet, or
+    // a version of `flowletId`), and a frame's record requests – read,
+    // change, create (never delete) with the reader's own rights.
+    if (path.length === 1 && path[0] === "flowlets") {
+      const data = await readFormData(limitedRequest(req, 6 * 1024 * 1024, "Das Flowlet-Paket darf höchstens 5 MB groß sein."));
+      const file = data.get("file");
+      if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
+      if (file.size > 5 * 1024 * 1024) throw new HttpError(413, "Das Flowlet-Paket darf höchstens 5 MB groß sein.");
+      return NextResponse.json(
+        await uploadFlowlet(user, { workspaceId: data.get("workspaceId"), flowletId: data.get("flowletId") || undefined, zip: Buffer.from(await file.arrayBuffer()) }),
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "records")
+      return NextResponse.json(await flowletRecords(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
     // Custom domains: checks the DNS TXT record (the only proof accepted).
     if (path.length === 2 && path[0] === "domains" && path[1] === "verify")
       return NextResponse.json(await verifyDomain(user, await req.json()));

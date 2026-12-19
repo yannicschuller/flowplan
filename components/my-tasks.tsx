@@ -2728,7 +2728,7 @@ export function MyTasks({
                 </span>
               )}
               {draftRepeat && (
-                <span className="my-tasks-repeat-chip" title={t("Wiederholung", "Repeat")}>
+                <span className="my-tasks-repeat-chip" title={t("Wiederholung", "Repeat||noun")}>
                   <PropertyChipIcon icon={REPEAT_ICON} />
                   {draftRepeat}
                 </span>
@@ -3106,7 +3106,7 @@ export function MyTasks({
           </button>
           <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "done" })}>
             <CheckSquare size={15} aria-hidden="true" />
-            <span className="toolbar-chip-text">{t("Erledigt", "Done")}</span>
+            <span className="toolbar-chip-text">{t("Erledigt", "Done||state")}</span>
           </button>
           <button type="button" className="toolbar-chip" aria-haspopup="dialog" disabled={batchBusy} onClick={assignPicked}>
             <UserPlus size={15} aria-hidden="true" />

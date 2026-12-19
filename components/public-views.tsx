@@ -1,4 +1,4 @@
-import { requestLocale, serverT } from "@/lib/i18n-server";
+import { requestClockHours, requestLocale, serverT } from "@/lib/i18n-server";
 import { localeTag } from "@/lib/i18n";
 import { Temporal } from "@/lib/date-values";
 import { calendarWeekStart, weekdayLabels } from "@/lib/database-calendar";
@@ -263,7 +263,7 @@ export async function PublicChecklist({
   const item = (row: Row, ticked: boolean) => (
     <li key={row.id} className={`checklist-item${ticked ? " checklist-item-done" : ""}`}>
       <span className="checklist-check">
-        <input type="checkbox" checked={ticked} disabled readOnly aria-label={ticked ? t("Erledigt", "Completed") : t("Offen", "Open")} />
+        <input type="checkbox" checked={ticked} disabled readOnly aria-label={ticked ? t("Erledigt", "Completed") : t("Offen", "Open||task status")} />
       </span>
       <a className="checklist-title" href={recordLink(row)}>
         <span className="checklist-title-text">{title(row, fields, untitled)}</span>
@@ -321,8 +321,9 @@ export async function PublicTimeline({
   recordLink: (row: Row) => string;
 }) {
   const t = await serverT();
-  const tag = localeTag(await requestLocale());
-  const { rows, ...data } = publicTimelineData(pageId, records, fields, view, t);
+  const locale = await requestLocale();
+  const tag = localeTag(locale);
+  const { rows, ...data } = publicTimelineData(pageId, records, fields, view, t, await requestClockHours(locale));
   return (
     <section className="public-timeline timeline-view" aria-label={t("Timeline", "Timeline")}>
       <PublicTimelineGrid

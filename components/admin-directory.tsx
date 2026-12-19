@@ -250,7 +250,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
                 <StatusBadge tone={ldap.tlsUnverified ? "warn" : "ok"}>{ldap.tlsUnverified ? t("Nicht geprüft", "Not verified") : t("Geprüft", "Verified")}</StatusBadge>
               </SettingRow>
             )}
-            <SettingRow label={t("Suche", "Search")} description={t(`Gruppen aus ${ldap.groupAttribute}`, `Groups from ${ldap.groupAttribute}`)}>
+            <SettingRow label={t("Suche", "Search||noun")} description={t(`Gruppen aus ${ldap.groupAttribute}`, `Groups from ${ldap.groupAttribute}`)}>
               <code className="admin-break">{ldap.userFilter}</code>
             </SettingRow>
             <SettingRow

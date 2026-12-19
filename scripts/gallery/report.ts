@@ -29,7 +29,7 @@ const assets = join(import.meta.dirname, "assets");
 const TOKENS = [
   "--bg", "--surface", "--sidebar", "--hover", "--border", "--text", "--muted", "--secondary",
   "--blue", "--blue-light", "--accent-strong", "--on-accent", "--focus-ring", "--signal",
-  "--code-inline-fg", "--shadow", "--radius", "--font-ui", "--font-display", "--font-mono",
+  "--code-inline-fg", "--shadow", "--radius-md", "--font-ui", "--font-display", "--font-mono",
 ];
 
 // The first rule with exactly this selector, its custom properties.

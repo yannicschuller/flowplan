@@ -2,6 +2,12 @@
 // Writing a comment or reply (page, record and text comments, #314/#450):
 // formatting, "@" for people and for pages and records, attachments (button,
 // drag & drop, paste) and previews of the first links.
+// `compact` (#1332, the page's comments above the text): one borderless,
+// growing line with "@", attachments and the form's send button at its end;
+// formatting on request (one toolbar, never two); Enter sends, Shift+Enter
+// makes a new line (lib/comment-keys.ts). Everywhere else the composer keeps
+// its toolbar and Ctrl/⌘ + Enter.
+import { commentKeySends } from "@/lib/comment-keys";
 import { postUpload } from "@/lib/upload-progress";
 import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -17,6 +23,7 @@ import {
   useRef,
   useState,
   useId,
+  type ReactNode,
 } from "react";
 import {
   TextB,
@@ -30,6 +37,7 @@ import {
   Link,
   At,
   Paperclip,
+  TextAa,
 } from "@phosphor-icons/react";
 import {
   normalizeCommentContent,
@@ -137,6 +145,10 @@ export function CommentComposer({
   disabled = false,
   attachments = true,
   initialFiles,
+  compact = false,
+  placeholder,
+  send,
+  onEscape,
 }: {
   body: string;
   content?: CommentNode | null;
@@ -151,8 +163,19 @@ export function CommentComposer({
   // Files to attach right away (dropped on the field before it opened).
   // Dropped or pasted on the plain field before (lib/dropped-files.ts).
   initialFiles?: Dropped;
+  // The compact composer (#1332): see above.
+  compact?: boolean;
+  // Shown in the empty field (the compact composer has no visible label).
+  placeholder?: string;
+  // The form's send button, at the end of the compact line.
+  send?: ReactNode;
+  // Escape in the text, once no "@" list or emoji row took it: closes a
+  // field that opened on request (#1332, the reply in a margin card).
+  // ProseMirror marks every Escape as handled, so the form cannot tell.
+  onEscape?: () => void;
 }) {
   const t = useT();
+  const [formatting, setFormatting] = useState(false);
   const keyHints = useKeyboardHints();
   const listId = useId();
   const [error, setError] = useState(""),
@@ -168,8 +191,8 @@ export function CommentComposer({
   const [uploading, setUploading] = useState<string[]>([]);
   const dismissed = useRef(new Set<string>());
   const fileInput = useRef<HTMLInputElement>(null);
-  const live = useRef({ onChange, mention, choices, choice, files, previews, content });
-  live.current = { onChange, mention, choices, choice, files, previews, content };
+  const live = useRef({ onChange, onEscape, mention, choices, choice, files, previews, content });
+  live.current = { onChange, onEscape, mention, choices, choice, files, previews, content };
   // The editor's text with the current attachments and previews.
   const emit = (doc: CommentNode, next: { files?: CommentAttachment[]; previews?: CommentLinkPreview[] } = {}) => {
     const attachments = next.files ?? live.current.files,
@@ -235,6 +258,7 @@ export function CommentComposer({
           : {}),
         "aria-label": label,
         "aria-multiline": "true",
+        ...(placeholder ? { "data-placeholder": placeholder } : {}),
       },
       // Files dropped or pasted into the text become attachments (#450).
       // A dropped package (a Pages document that is a folder) goes up
@@ -271,6 +295,9 @@ export function CommentComposer({
             );
             return true;
           }
+          // The choices still loading: Enter does not send the half
+          // mention (the compact composer sends on Enter).
+          if (compact && event.key === "Enter") return true;
           if (
             state.choices.length &&
             ["ArrowDown", "ArrowUp"].includes(event.key)
@@ -285,8 +312,12 @@ export function CommentComposer({
             return true;
           }
         }
-        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        if (commentKeySends(event, compact)) {
           view.dom.closest("form")?.requestSubmit();
+          return true;
+        }
+        if (event.key === "Escape" && state.onEscape) {
+          state.onEscape();
           return true;
         }
         return false;
@@ -588,84 +619,112 @@ export function CommentComposer({
         },
       ]
     : [];
-  return (
-    <fieldset className="comment-composer" disabled={disabled}>
-      <span className="comment-input-label">{label}</span>
-      <div
-        className="comment-format-tools"
-        role="toolbar"
-        aria-label={`${label}: Formatierung`}
+  // "@" and attachments: in the toolbar, or at the end of the compact line.
+  const inlineTools = (
+    <>
+      <button
+        type="button"
+        aria-label={t("Person oder Seite erwähnen", "Mention a person or page")}
+        title={t("Person oder Seite erwähnen (@)", "Mention a person or page (@)")}
+        disabled={!editor || disabled}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          if (editor) {
+            setLink(null);
+            const { from, to } = editor.state.selection;
+            setMention({ from, to, query: "", manual: true });
+          }
+        }}
       >
-        {actions.map(({ name, icon: Icon, active, run }) => (
+        <At />
+      </button>
+      {attachments && (
+        <>
           <button
             type="button"
-            key={name}
-            aria-label={t(`Kommentar: ${name}`, `Comment: ${name}`)}
-            title={name}
-            aria-pressed={active}
-            disabled={disabled}
+            aria-label={t("Datei anhängen", "Attach file")}
+            title={t("Dateien oder Bilder anhängen (auch per Ziehen oder Einfügen)", "Attach files or images (also by dragging or pasting)")}
+            disabled={!editor || disabled || files.length + uploading.length >= MAX_COMMENT_ATTACHMENTS}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={run}
+            onClick={() => fileInput.current?.click()}
           >
-            <Icon />
+            <Paperclip />
           </button>
-        ))}
-        <button
-          type="button"
-          aria-label={t("Kommentar: Link", "Comment: link")}
-          title="Link"
-          disabled={!editor || disabled}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            setMention(null);
-            setLink(editor?.getAttributes("link").href || "");
-          }}
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            aria-label={t("Dateien zum Anhängen", "Files to attach")}
+            onChange={(e) => {
+              const picked = [...(e.target.files || [])];
+              e.target.value = "";
+              void upload.current(picked);
+            }}
+          />
+        </>
+      )}
+    </>
+  );
+  // The editor, where files can be dropped too.
+  const drop = (
+    <div
+      className="comment-drop"
+      onDragOver={(e) => {
+        if (attachments && !disabled && e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!attachments || disabled || !e.dataTransfer.files.length || e.defaultPrevented) return;
+        e.preventDefault();
+        uploadDropped.current(takeDropped(e.dataTransfer));
+      }}
+    >
+      <EditorContent editor={editor} />
+    </div>
+  );
+  const empty = !!editor && editor.isEmpty;
+  return (
+    <fieldset
+      className={`comment-composer${compact ? " compact" : ""}${compact && empty ? " empty" : ""}${compact && formatting ? " formatting" : ""}`}
+      disabled={disabled}
+    >
+      <span className={compact ? "sr-only" : "comment-input-label"}>{label}</span>
+      {(!compact || formatting) && (
+        <div
+          className="comment-format-tools"
+          role="toolbar"
+          aria-label={`${label}: Formatierung`}
         >
-          <Link />
-        </button>
-        <button
-          type="button"
-          aria-label={t("Person oder Seite erwähnen", "Mention a person or page")}
-          title={t("Person oder Seite erwähnen (@)", "Mention a person or page (@)")}
-          disabled={!editor || disabled}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            if (editor) {
-              setLink(null);
-              const { from, to } = editor.state.selection;
-              setMention({ from, to, query: "", manual: true });
-            }
-          }}
-        >
-          <At />
-        </button>
-        {attachments && (
-          <>
+          {actions.map(({ name, icon: Icon, active, run }) => (
             <button
               type="button"
-              aria-label={t("Datei anhängen", "Attach file")}
-              title={t("Dateien oder Bilder anhängen (auch per Ziehen oder Einfügen)", "Attach files or images (also by dragging or pasting)")}
-              disabled={!editor || disabled || files.length + uploading.length >= MAX_COMMENT_ATTACHMENTS}
+              key={name}
+              aria-label={t(`Kommentar: ${name}`, `Comment: ${name}`)}
+              title={name}
+              aria-pressed={active}
+              disabled={disabled}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => fileInput.current?.click()}
+              onClick={run}
             >
-              <Paperclip />
+              <Icon />
             </button>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              hidden
-              aria-label={t("Dateien zum Anhängen", "Files to attach")}
-              onChange={(e) => {
-                const picked = [...(e.target.files || [])];
-                e.target.value = "";
-                void upload.current(picked);
-              }}
-            />
-          </>
-        )}
-      </div>
+          ))}
+          <button
+            type="button"
+            aria-label={t("Kommentar: Link", "Comment: link")}
+            title="Link"
+            disabled={!editor || disabled}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setMention(null);
+              setLink(editor?.getAttributes("link").href || "");
+            }}
+          >
+            <Link />
+          </button>
+          {!compact && inlineTools}
+        </div>
+      )}
       {link !== null && (
         <div className="comment-link-editor">
           <label>
@@ -727,19 +786,29 @@ export function CommentComposer({
           </button>
         </div>
       )}
-      <div
-        className="comment-drop"
-        onDragOver={(e) => {
-          if (attachments && !disabled && e.dataTransfer.types.includes("Files")) e.preventDefault();
-        }}
-        onDrop={(e) => {
-          if (!attachments || disabled || !e.dataTransfer.files.length || e.defaultPrevented) return;
-          e.preventDefault();
-          uploadDropped.current(takeDropped(e.dataTransfer));
-        }}
-      >
-        <EditorContent editor={editor} />
-      </div>
+      {compact ? (
+        <div className="comment-compact-row">
+          {drop}
+          <span className="comment-inline-tools">
+            <button
+              type="button"
+              className="comment-format-toggle"
+              aria-label={t("Formatierung", "Formatting")}
+              title={t("Formatierung zeigen", "Show formatting")}
+              aria-pressed={formatting}
+              disabled={!editor || disabled}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setFormatting((on) => !on)}
+            >
+              <TextAa />
+            </button>
+            {inlineTools}
+            {send}
+          </span>
+        </div>
+      ) : (
+        drop
+      )}
       <EmojiSuggest suggest={emojiSuggest} />
       {(files.length > 0 || uploading.length > 0) && <CommentFiles files={files} pending={uploading} onRemove={disabled ? undefined : removeFile} />}
       {previews.length > 0 && <CommentPreviews previews={previews} onRemove={disabled ? undefined : removePreview} />}
@@ -856,10 +925,14 @@ export function CommentComposer({
           {error}
         </p>
       )}
-      <small className="comment-input-hint">
-        {body.length.toLocaleString(LOCALE_TAG)} / 5.000
-        {keyHints.visible && ` · ${t(`${keyHints.keys("Mod+Enter")} zum Senden`, `${keyHints.keys("Mod+Enter")} to send`)}`}
-      </small>
+      {/* Compact: the count only near the limit, no key hint (the send
+          button's title has it). */}
+      {(!compact || body.length > 4500) && (
+        <small className="comment-input-hint">
+          {body.length.toLocaleString(LOCALE_TAG)} / 5.000
+          {!compact && keyHints.visible && ` · ${t(`${keyHints.keys("Mod+Enter")} zum Senden`, `${keyHints.keys("Mod+Enter")} to send`)}`}
+        </small>
+      )}
     </fieldset>
   );
 }

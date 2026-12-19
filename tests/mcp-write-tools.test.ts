@@ -1,5 +1,5 @@
 // The MCP tools that change existing content: update_page, move_page,
-// trash_page, trash_record and set_task (lib/mcp.ts).
+// duplicate_page, trash_page, trash_record and set_task (lib/mcp.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -373,4 +373,58 @@ test("Markdown written through MCP keeps only images uploaded here; remote image
   const record = await ok(benWrite, "create_record", { databaseId: db, properties: { [titleField]: "Mit Bild" }, document: "![z](https://evil.example/c.gif)" });
   const doc = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", record.id))!.html;
   assert.doesNotMatch(doc, /<img|evil\.example/);
+});
+
+test("#1304: duplicate_page copies a page with its sub-pages and records, with the rights of the page menu", async () => {
+  assert.ok(mcpToolNames(benWrite).includes("duplicate_page"));
+  assert.equal(mcpToolNames(benRead).includes("duplicate_page"), false);
+  const listed = (
+    (await handleMcpMessage(benWrite, { jsonrpc: "2.0", id: ++seq, method: "tools/list" })) as unknown as {
+      result: { tools: { name: string; annotations: { destructiveHint: boolean; readOnlyHint: boolean } }[] };
+    }
+  ).result.tools;
+  const hint = listed.find((t) => t.name === "duplicate_page")!.annotations;
+  assert.equal(hint.readOnlyHint, false);
+  assert.equal(hint.destructiveHint, false);
+
+  const template = await createPage(wid, teamSpace, ana.id, "Vorlage");
+  await appendToPage(ana, { pageId: template, markdown: "## Ablauf\n\n- [ ] Erster Schritt" });
+  const below = await createPage(wid, teamSpace, ana.id, "Checkliste", "document", template);
+  await appendToPage(ana, { pageId: below, markdown: "Unten drin" });
+  const db = await createPage(wid, teamSpace, ana.id, "Aufgaben", "database", template);
+  await command(ana, { action: "row.create", pageId: db, cells: { title: "Eintrag" } });
+  const pages = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM pages WHERE workspace_id=? AND deleted_at IS NULL", wid))!.n);
+  const before = await pages();
+
+  const copy = await ok(benWrite, "duplicate_page", { pageId: template });
+  assert.notEqual(copy.pageId, template);
+  assert.equal(copy.pages, 3);
+  assert.equal(copy.spaceId, teamSpace);
+  assert.equal(copy.parentId, null);
+  assert.match(copy.title, /^Vorlage \((Kopie|copy)\)$/);
+  assert.equal(copy.url, `https://flowplan.example.test/#page=${copy.pageId}`);
+  assert.equal(await pages(), before + 3);
+  // Right after the original.
+  const order = (await (await import("../lib/db")).all<{ id: string }>("SELECT id FROM pages WHERE space_id=? AND parent_id IS NULL AND deleted_at IS NULL ORDER BY position", teamSpace)).map((p) => p.id);
+  assert.equal(order.indexOf(copy.pageId), order.indexOf(template) + 1);
+  // The content, the sub-pages and the database's records came along.
+  assert.match((await read(benWrite, copy.pageId)).markdown, /Erster Schritt/);
+  const children = await (await import("../lib/db")).all<{ id: string; title: string; kind: string }>("SELECT id,title,kind FROM pages WHERE parent_id=? AND deleted_at IS NULL ORDER BY position", copy.pageId);
+  assert.deepEqual(children.map((c) => c.title).sort(), ["Aufgaben", "Checkliste"]);
+  assert.match((await read(benWrite, children.find((c) => c.title === "Checkliste")!.id)).markdown, /Unten drin/);
+  const copiedDb = children.find((c) => c.kind === "database")!.id;
+  assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", copiedDb))!.n), 1);
+
+  // A reader, a read token, a locked page and an encrypted space: refused, nothing copied.
+  const count = await pages();
+  assert.equal((await call(cleoWrite, "duplicate_page", { pageId: template })).error, true);
+  assert.match((await call(benRead, "duplicate_page", { pageId: template })).text, /only read/);
+  await run("UPDATE pages SET locked=1 WHERE id=?", template);
+  assert.equal((await call(benWrite, "duplicate_page", { pageId: template })).error, true);
+  await run("UPDATE pages SET locked=0 WHERE id=?", template);
+  const vault = id();
+  await run("INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id,encrypted) VALUES(?,?,?,?,?,?,1)", vault, wid, "Tresor 2", "", "private", ana.id);
+  const sealed = await createPage(wid, vault, ana.id, "Geheim");
+  assert.match((await call(anaWrite, "duplicate_page", { pageId: sealed })).text, /verschlüsselt|encrypted/i);
+  assert.equal(await pages(), count + 1);
 });

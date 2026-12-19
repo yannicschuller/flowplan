@@ -206,18 +206,33 @@ services:
       - livekit
     restart: unless-stopped
 
-  # Optional: local speech recognition for call transcripts (faster-whisper
-  # behind an OpenAI-compatible API, speaches). Nothing leaves the server.
-  # Set CALLS_WHISPER_URL=http://whisper:8000 in .env (and choose "Lokal"
-  # under Settings → Instance → Name & version → Calls). Model "small" by default
-  # (CALLS_WHISPER_MODEL); about 15–30 minutes per hour of audio on 4 cores.
-  # If the image does not fetch the model by itself, download it once:
-  #   docker compose exec whisper curl -X POST http://localhost:8000/v1/models/Systran/faster-whisper-small
+  # Optional: local speech recognition for call transcripts and live
+  # captions (faster-whisper behind an OpenAI-compatible API, speaches).
+  # Nothing leaves the server. Set CALLS_WHISPER_URL=http://whisper:8000 in
+  # .env (and choose "Lokal" under Settings → Instance → Name & version →
+  # Calls). Transcripts use "small" (CALLS_WHISPER_MODEL, about 15–30 minutes
+  # per hour of audio on 4 cores), captions "base" (CALLS_CAPTION_MODEL).
+  # speaches 0.8.3 downloads no model by itself: at start the command below
+  # fetches both into the volume (once) and loads them, int8 on the CPU,
+  # kept in memory (WHISPER__TTL=-1) so a caption never waits for a load.
   whisper:
     image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
     profiles: ["calls"]
     environment:
-      PRELOAD_MODELS: '["${CALLS_WHISPER_MODEL:-Systran/faster-whisper-small}"]'
+      WHISPER__COMPUTE_TYPE: int8
+      WHISPER__TTL: "-1"
+      FLOWPLAN_WHISPER_MODELS: "${CALLS_WHISPER_MODEL:-Systran/faster-whisper-small} ${CALLS_CAPTION_MODEL:-Systran/faster-whisper-base}"
+    command:
+      - sh
+      - -c
+      - >-
+        (until curl -sf http://localhost:8000/health >/dev/null; do sleep 2; done;
+        ffmpeg -loglevel error -y -f lavfi -i anullsrc=r=16000:cl=mono -t 1 /tmp/warm.wav;
+        for m in $$FLOWPLAN_WHISPER_MODELS; do
+        curl -sf -X POST "http://localhost:8000/v1/models/$$m" >/dev/null || echo "whisper: could not download $$m";
+        curl -sf -o /dev/null -F file=@/tmp/warm.wav -F "model=$$m" http://localhost:8000/v1/audio/transcriptions || true;
+        done) &
+        exec uvicorn --factory speaches.main:create_app
     volumes:
       - whisper-models:/home/ubuntu/.cache/huggingface/hub
     restart: unless-stopped

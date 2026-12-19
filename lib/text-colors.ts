@@ -4,15 +4,15 @@
 // the class that shows it (.text-color-blue in globals.css) – no style
 // attributes, so the strict CSP of published pages holds.
 export const textColorList = [
-  { id: "gray", de: "Grau", hex: "#8b8a92" },
-  { id: "brown", de: "Braun", hex: "#b5703c" },
-  { id: "orange", de: "Orange", hex: "#ec6c0e" },
-  { id: "yellow", de: "Gelb", hex: "#d9a400" },
-  { id: "green", de: "Grün", hex: "#2f9e44" },
-  { id: "blue", de: "Blau", hex: "#1c7ed6" },
-  { id: "purple", de: "Lila", hex: "#8f4ad9" },
-  { id: "pink", de: "Pink", hex: "#d6336c" },
-  { id: "red", de: "Rot", hex: "#e03131" },
+  { id: "gray", hex: "#8b8a92" },
+  { id: "brown", hex: "#b5703c" },
+  { id: "orange", hex: "#ec6c0e" },
+  { id: "yellow", hex: "#d9a400" },
+  { id: "green", hex: "#2f9e44" },
+  { id: "blue", hex: "#1c7ed6" },
+  { id: "purple", hex: "#8f4ad9" },
+  { id: "pink", hex: "#d6336c" },
+  { id: "red", hex: "#e03131" },
 ] as const;
 export type TextColorId = (typeof textColorList)[number]["id"];
 const ids = new Set<string>(textColorList.map((c) => c.id));
@@ -24,15 +24,15 @@ export const textColorByHex = (hex: string): TextColorId | undefined => textColo
 // highlight's hex colour; `id` names it in the Markdown of MCP
 // ("[text]{.highlight-red}", lib/markdown.ts and lib/markdown-directives.ts).
 export const highlightColorList = [
-  { id: "gray", de: "Grau", hex: "#e2e1dd" },
-  { id: "brown", de: "Braun", hex: "#efd9c7" },
-  { id: "orange", de: "Orange", hex: "#ffd8a8" },
-  { id: "yellow", de: "Gelb", hex: "#ffec99" },
-  { id: "green", de: "Grün", hex: "#c3eecb" },
-  { id: "blue", de: "Blau", hex: "#c5e0fa" },
-  { id: "purple", de: "Lila", hex: "#e3d3fa" },
-  { id: "pink", de: "Pink", hex: "#fcc9dc" },
-  { id: "red", de: "Rot", hex: "#ffcaca" },
+  { id: "gray", hex: "#e2e1dd" },
+  { id: "brown", hex: "#efd9c7" },
+  { id: "orange", hex: "#ffd8a8" },
+  { id: "yellow", hex: "#ffec99" },
+  { id: "green", hex: "#c3eecb" },
+  { id: "blue", hex: "#c5e0fa" },
+  { id: "purple", hex: "#e3d3fa" },
+  { id: "pink", hex: "#fcc9dc" },
+  { id: "red", hex: "#ffcaca" },
 ] as const;
 // Text and highlight colours in Markdown (#1101): a palette colour by its
 // name, any other as "#rrggbb" – nothing else, so no CSS gets through.

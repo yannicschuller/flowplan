@@ -13,11 +13,13 @@ Relations connect databases, rollups calculate across linked records, formulas c
 
 A click on the column header or **View and properties** opens the property dialog: name, type (one of {{facts.fieldTypes}} property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to formulas with a numeric result; date fields show short, long or ISO dates and optionally times. Below the field, **+ Time** shows a time field that starts at 09:00 (on today if there is no date yet); **Remove time** makes it an all-day date again, and **Remove date** clears both date and time. {since=0.9.8}
 
-**Now** beside them fills in today's date and the current time in your time zone with one click – once, so you can still change both afterwards. {since=0.13.2}
+A date's **Time format** **Automatic** follows the reader's [time format](/languages#time-format-24-or-12-hours); **24 hours** or **12 hours** applies to everyone. {since=0.15.1}
+
+**Now** beside them fills in today's date and current time in your time zone – once; you can change both afterwards. {since=0.13.2}
 
 You add a new property in any view with **⋯ → Add property …** – also in lists, boards and galleries, which have no column headers; in tables also with **+** at the end of the column headers. {since=0.13.0}
 
-A number can have its own **Unit** (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. You only type the number; “12 kg” pasted or imported from CSV becomes 12. Values stay numbers, so sorting, filters and sums keep working, and the CSV export and the API give the plain number. Currency and percent have no unit. {since=0.11.6}
+A number can have its own **Unit** (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. You only type the number; “12 kg” pasted or imported from CSV becomes 12. Values stay numbers for sorting, filters, sums, the CSV export and the API. Currency and percent have no unit. {since=0.11.6}
 
 If a date needs no time – for example in a form other people fill in – switch off **With time** in the property dialog. {since=0.10.0} Then **+ Time** no longer appears anywhere for that property: not in the table, the record, forms and surveys, the calendar or quick capture. Values that already have a time keep it and still show it; **Remove time** stays available for them, but no new time can be added. The dialog shows how many records still have a time. The API and MCP refuse a new time; the CSV import, automations ("Now") and quick capture take the date only. Switched on (the default), everything works as before.
 

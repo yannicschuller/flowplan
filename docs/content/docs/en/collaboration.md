@@ -13,7 +13,7 @@ Several people write on the same page at the same time without overwriting each 
 - Documents and record contents are merged with Yjs (CRDT): every change is kept, even when two people type in the same paragraph.
 - Changes reach the others within a fraction of a second: the server pushes every saved change right away to everyone who has the same document open (server-sent events). Only what changed is sent, not the whole document.
 - **Coloured cursors and selections** with names show where others are writing; their movements arrive immediately too.
-- The **sidebar, open databases and the inbox** stay current too, without reloading: when someone creates or renames a page, changes a record in the database you have open, or mentions you, you see it within a few seconds. The server only says *that* something changed – never titles or pages you may not see; your browser then fetches what changed with your permissions. Several tabs share one connection for this. Without that connection (for example behind a proxy that buffers server-sent events), Flowplan syncs every 10 seconds as before. {since=0.11.0}
+- The **sidebar, open databases and the inbox** stay current too, without reloading: when someone creates or renames a page, changes a record in the database you have open, or mentions you, you see it within a few seconds. The server only says *that* something changed – never titles or pages you may not see; your browser then fetches what changed with your permissions. Tabs share one connection. Without that connection (for example behind a proxy that buffers server-sent events), Flowplan syncs every 10 seconds as before. {since=0.11.0}
 - Without a connection you keep working; changes are merged as soon as the network is back.
 - Database changes are checked for version conflicts: if someone changed the same record in the meantime, your change is not silently written over it but refused, and you see the new state.
 - Guests with an edit link also work live and see the members' cursors; members see the guests as "Guest · <link name>". Guest comments are only visible through [share links](/sharing#links-with-their-own-permissions), not on a page published on the web. {since=0.11.5}
@@ -34,12 +34,12 @@ The pen button **Suggest** in the toolbar turns on suggestion mode. Typing then 
 ## Reactions
 
 - **Comments**: below every page and record comment, the smiley adds a reaction (👍 ❤️ 🎉 😄 👀 ✅ 🙏 🔥). A click on an existing reaction joins it or takes your own back; the tooltip shows who reacted. Everyone who may see the page can react.
-- **Paragraphs and headings**: selecting text or right-clicking in the text opens the text menu. At the top are the reactions for the paragraph, below them formatting (bold, italic, underline, strikethrough, highlight, code, link), **Comment** and **Copy**, in tasks also **Due date**. On a right click, **Cut**, **Copy** and **Paste** are in it as small icons. {since=0.15.0} The reactions sit as small pills on the block, are saved in the document and appear for everyone right away; a click on your own takes it back. This works for everyone who may edit the page. <kbd>Shift</kbd> + right-click brings up the browser's menu.
+- **Paragraphs and headings**: selecting text or right-clicking in the text opens the text menu. At the top are the reactions for the paragraph, below them formatting (bold, italic, underline, strikethrough, highlight, code, link), **Comment** and **Copy**, in tasks also **Due date**. On a right click, **Cut**, **Copy** and **Paste** are in it as small icons. {since=0.15.0} The reactions sit as small pills on the block, are saved in the document and appear for everyone right away; a click on your own takes it back. Everyone who may edit can react. <kbd>Shift</kbd> + right-click brings up the browser's menu.
 - Text comments have their own reactions in the thread.
 
 ## Follow pages
 
-The bell at the top of a page (on a phone **Follow** at the top of the `⋯` menu) turns **Follow** on or off. Whoever follows a page gets a notification as soon as someone else changes it – one per page, until you have looked at it again – and for every new comment on it (for a database: also on its records). With e-mail set up, it lands in the e-mail digest. Whoever creates a page follows it automatically. Under **Settings → Notifications**, the kind "Changes to pages you follow" can be switched off for inbox, push and e-mail separately.
+The bell at the top of a page (on a phone **Follow** at the top of the `⋯` menu) turns **Follow** on or off. Whoever follows a page gets a notification as soon as someone else changes it – one per page, until you have looked at it again – and for every new comment on it (for a database: also on its records). With e-mail set up, it lands in the e-mail digest. Whoever creates a page follows it automatically. Under **Settings → Notifications**, "Changes to pages you follow" can be switched off per inbox, push and e-mail.
 
 ## Who has seen the page?
 
@@ -53,9 +53,9 @@ On the home screen, **Recently viewed** lists the pages you opened last; the [qu
 
 ## Page comments
 
-The speech bubble icon in the header opens the page's comments (on a phone it shows there only when there are open comments, with their count, otherwise **Comments** is in the `⋯` menu); comments on database records sit below the record. ++⌘ Enter++ sends. You write page and record comments like text comments: formatted (lists, links, quotes, code), with `@` for people and pages, with [attachments and link previews](#attachments-pages-and-links-in-comments). Clicking into the field opens the toolbar. The API still accepts plain text; there, `@` followed by a member's full name or e-mail address – say `@Anna Berg` – mentions the person. A mentioned person gets a notification, provided they may see the page and the record.
+The speech bubble icon in the header opens the page's comments (on a phone only with open comments and their count, otherwise **Comments** in the `⋯` menu); comments on database records sit below the record. With **Settings → Appearance & language → Editor → Page comments → Above the text** {since=0.15.1} only the page's own comments sit below the properties instead, also on records opened as a page, folded with over three open; text comments stay in the margin. The speech bubble or **All comments and filters** shows every discussion, resolved ones too. There ++Enter++ sends, ++⇧ Enter++ starts a new line and **Aa** shows formatting; without comments, **Add a comment** sits beside **Add cover**. In the panel ++⌘ Enter++ sends. You write page and record comments like text comments: formatted, with `@` for people and pages, with [attachments and link previews](#attachments-pages-and-links-in-comments). Clicking into the field opens the toolbar. Through the API, plain text with `@` and a member's full name or e-mail address (`@Anna Berg`) mentions the person. A mentioned person gets a notification, provided they may see the page and the record.
 
-You can edit or delete your own page and record comments afterwards {since=0.11.4}: the pencil next to the reactions opens the comment in the editor, where you change its text, mentions and attachments; **Save change** applies it, and the comment then shows “edited”. If the comment was changed in the meantime (say, by you in another tab), your draft is kept. People you newly mention in an edit get a notification, nobody else does. The bin deletes the comment with its reactions after asking. Removed attachments, and those of a deleted comment, move to the file trash unless they are used elsewhere. Nobody can edit or delete other people's or guests' comments, not even editors or admins – with one exception in databases with locked comments (see below).
+You can edit or delete your own page and record comments afterwards {since=0.11.4}: the pencil next to the reactions opens the comment in the editor, where you change its text, mentions and attachments; **Save change** applies it, and the comment then shows “edited”. If the comment was changed in the meantime, your draft is kept. People you newly mention in an edit get a notification, nobody else does. The bin deletes the comment with its reactions after asking. Removed attachments, and those of a deleted comment, move to the file trash unless used elsewhere. Nobody can edit or delete other people's or guests' comments, not even editors or admins – with one exception in databases with locked comments (see below).
 
 ### Comments can't be changed after sending {since=0.14.3}
 
@@ -74,7 +74,7 @@ If a record came in through an [inbound address with replies to requesters](/inb
 
 ## Text comments
 
-Below a document and in a database record's content, **Text comments (n)** opens the comment panel with all threads and the **Show** filter. Select text or a block and click **New** at the top of the panel to write a comment; if nothing is selected, Flowplan reminds you to select something first. The speech-bubble icon in the toolbar, in the text menu, or ++⌘/Ctrl ⌥/Alt M++ takes you straight to a new comment. The X or clicking **Text comments** again closes the panel. {since=0.9.8}
+Below a document and in a database record's content, **Text comments (n)** opens the panel with all threads and the **Show** filter – while there are open ones; resolved ones are in the page comments under **Resolved**. {since=0.15.1} To comment, select text or a block and use the speech bubble in the toolbar or text menu, ++⌘/Ctrl ⌥/Alt M++ or **New** in the panel; without a selection Flowplan asks for one. The X or **Text comments** closes the panel. {since=0.9.8}
 
 - The commented text is highlighted; a click on it opens the thread.
 - Replies, emoji reactions, **Resolve** and **Reopen**.
@@ -86,25 +86,27 @@ Below a document and in a database record's content, **Text comments (n)** opens
 
 ### In the margin beside the text {since=0.11.0}
 
-When there is enough room beside the text – with the sidebar open from a window about 1180 pixels wide – open text comments appear as cards in the right margin, each at the height of its passage, on pages and on [records opened as a page](/databases#records). A card shows the start of the first post, who wrote it and how many replies there are. When passages are close together, the cards stack below each other in the order of the text. Comments on images and other blocks sit beside their block.
+When there is enough room beside the text – with the sidebar open from a window about 1180 pixels wide – open text comments appear as cards in the right margin, each at the height of its passage, on pages and on [records opened as a page](/databases#records). A card shows the first post's start, its author and the number of replies. Cards of nearby passages stack in text order. Comments on images and other blocks sit beside their block.
 
 - A click on the highlight or the card opens the thread right in the card, with replies, reactions, mentions and **Resolve thread**; the passage is highlighted more strongly and the page does not jump away. ++Esc++ or a click in the text collapses the card again.
 - A new comment (++⌘/Ctrl ⌥/Alt M++ or **Comment** in the text menu) opens its field right in the margin beside the passage.
-- Resolved threads leave the margin. **Text comments (n)** below the document stays the overview of all threads, with the **Show** filter.
-- While cards are in the margin, the [table of contents](/reading-and-presenting#table-of-contents) folds into its small button at the edge of the text; a click on it opens it as a list.
+- **Reply** opens one line, here and beside the passage: ++Enter++ sends, ++⇧ Enter++ adds a line, ++Esc++ closes it. {since=0.15.1}
+- Resolved threads leave the margin; the [page comments](#page-comments) list them under **Resolved**.
+- Pages then show no **Text comments (n)**; the speech bubble lists every thread. {since=0.15.1}
+- While cards are in the margin, the [table of contents](/reading-and-presenting#table-of-contents) folds into its small button at the text's edge; a click opens it as a list.
 
-Under **Settings → Appearance & language → Editor**, set **Text comments** to **In the margin** (the default) or **Below the document**. With **Below the document**, a click on a highlight opens the thread in the comment panel below the document. The setting applies to your account on all devices.
+Under **Settings → Appearance & language → Editor**, set **Text comments** to **In the margin** (the default) or **Below the document**. With **Below the document**, a click on a highlight opens the thread in the panel there. It applies on all your devices.
 
 ### Beside the passage when there is no margin {since=0.11.4}
 
-When there is too little room beside the text – a narrow window, a record in a dialog, the page comments are open – a click on a highlight or a new comment opens the thread as a window right beside or below the passage, with all replies, the reply field, reactions and **Resolve thread**. On phones the thread comes up as a sheet from the bottom: the passage stays visible above it, the sheet sits on the keyboard while you type, and swiping down closes it.
+When there is too little room beside the text – a narrow window, a record in a dialog, the page comments are open – a click on a highlight or a new comment opens the thread as a window right beside or below the passage, with replies, reactions and **Resolve thread**. On phones the thread comes up as a sheet from the bottom: the passage stays visible above it, the sheet sits on the keyboard while you type, and swiping down closes it.
 
 ### Colour, count and preview {since=0.11.4}
 
-- **Colour:** Whoever starts a text comment picks the highlight colour with the colour dot next to **Cancel** – yellow (the default) or one of the other background colours of the text menu. The author and everyone who may edit the page can change it later (the colour dot in the thread); everyone sees the same colour.
-- **Count:** A small raised number after the highlighted passage shows how many posts the thread has (at the corner of images and blocks). It is not part of the text – copying and exports leave it out.
-- **Preview:** When the mouse pointer rests on a highlight for a moment, a small card shows who commented, the start of the comment, the number of replies and whether the thread is resolved. A click on it opens the thread; ++Esc++ closes the preview.
-- **Replies in the comment panel on the right:** Under every open text comment in the page comments there is a reply field; **Show n replies** shows the replies so far.
+- **Colour:** Whoever starts a text comment picks the highlight colour with the colour dot next to **Cancel**: yellow (the default) or another background colour of the text menu. The author and the page's editors can change it later in the thread; everyone sees the same colour.
+- **Count:** A small raised number after the passage (at the corner of images and blocks) counts the thread's posts; copying and exports leave it out.
+- **Preview:** Resting the pointer on a highlight shows a small card with who commented, the comment's start, the number of replies and whether it is resolved; a click opens the thread, ++Esc++ closes the card.
+- **Replies in the page comments:** **Reply** under an open text comment opens its reply field {since=0.15.1}; **Show n replies** shows the replies so far.
 
 Text comments exist in documents and in the contents of database records, also in exports and content archives.
 
@@ -112,7 +114,7 @@ Text comments exist in documents and in the contents of database records, also i
 
 In page, record and text comments, in replies and in comments on whiteboards:
 
-- **Attachments:** The paperclip, dragging or pasting attaches files and images, up to 10 per comment. Images show a preview and open large, PDFs open in the PDF viewer, videos play in place; other files show their name and size. A comment may consist of attachments only. The usual file limits apply, and attachments count towards your storage. Only people who may read the page – and, for a record, the record – can see them. If you remove an attachment while editing or delete the comment, the file moves to the trash unless it is used elsewhere. Encrypted spaces have no comments and so no attachments.
+- **Attachments:** The paperclip, dragging or pasting attaches files and images, up to 10 per comment. Images show a preview and open large, PDFs open in the PDF viewer, videos play in place; other files show their name and size. A comment may consist of attachments only. Usual file limits apply; attachments count towards your storage. Only people who may read the page – and, for a record, the record – can see them. If you remove an attachment while editing or delete the comment, the file moves to the trash unless it is used elsewhere. Encrypted spaces have no comments and so no attachments.
 - **Mentioning pages:** `@` suggests pages and records you may read as well as people. The mention shows the page's icon and current title; a click opens the page, ++⌘/Ctrl++-click a new tab. People who may not read the page see only "No access". Mentioning a page notifies nobody.
 - **Links:** Addresses become links. The first two get a small preview with title, site and image; in a draft you remove it with ×.
 - Notifications only state the number of attachments ("📎 2 attachments"), never their content.
@@ -129,6 +131,6 @@ The **Inbox** in the sidebar collects mentions, comments and replies that concer
 
 ## Hide comments {since=0.12.4}
 
-If you don't need comments, hide them for yourself with the **Comments** switch under **Settings → Features** ([Show and hide features](/settings#show-and-hide-features)). Unlike the other features, what exists goes as well: no **Text comments (n)** bar, no speech bubble, no highlighted passages, no **Comments** section in records, no comments on whiteboards and no **Comment** in the menus. You no longer get notifications about comments – mentions in comments included. Nothing changes for anyone else: they keep commenting, and you see their comments as soon as you switch comments on again.
+If you don't need comments, hide them for yourself with the **Comments** switch under **Settings → Features** ([Show and hide features](/settings#show-and-hide-features)). Unlike the other features, what exists goes as well: no **Text comments (n)** bar, no speech bubble, no highlighted passages, no **Comments** section in records, no comments on whiteboards and no **Comment** in the menus. You no longer get notifications about comments – mentions in comments included. Nobody else is affected; switched on again, you see their comments.
 
 If admins switched comments off for the whole instance ([Switching comments off](/instance-features#switching-comments-off)), the switch is off and locked: then nobody comments, and **Read and comment** links only allow reading. Everything stays stored.

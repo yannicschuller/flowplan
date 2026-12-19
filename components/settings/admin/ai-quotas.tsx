@@ -488,7 +488,7 @@ function PeopleTable({ view, amount }: { view: AdminQuotaView; amount: (n: numbe
             { key: "used", header: t("Verbraucht", "Used||quota"), align: "end", render: (p) => amount(p.used) },
             { key: "limit", header: t("Grenze", "Limit"), align: "end", render: (p) => (p.exempt ? t("ausgenommen", "exempt") : p.limit === null ? "–" : amount(p.limit)) },
             { key: "left", header: t("Übrig", "Left||remaining"), align: "end", render: (p) => (p.exempt || p.limit === null ? "–" : amount(Math.max(0, p.limit - p.used))) },
-            { key: "source", header: t("Woher", "From"), hideOnPhone: true, render: (p) => (p.after ? `${sourceLabel(p, t)} · ${t(`danach ${p.after}`, `then ${p.after}`)}` : sourceLabel(p, t)) },
+            { key: "source", header: t("Woher", "From||source"), hideOnPhone: true, render: (p) => (p.after ? `${sourceLabel(p, t)} · ${t(`danach ${p.after}`, `then ${p.after}`)}` : sourceLabel(p, t)) },
             { key: "model", header: t("Modell", "Model"), hideOnPhone: true, render: (p) => (p.model ? <span title={p.model.allowed ? `${modelSource(p.model, t)} · ${choiceText(p.model, t)}` : modelSource(p.model, t)}>{p.model.allowed ? upToLabel(p.model.allowed[0], t) : p.model.model}</span> : "–") },
           ]}
         />

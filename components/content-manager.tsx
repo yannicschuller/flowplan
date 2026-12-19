@@ -159,7 +159,7 @@ export default function ContentManager({
       ),
     },
   ];
-  const title = archiveOnly ? t("Archiv", "Archive") : t("Inhaltspflege", "Content upkeep");
+  const title = archiveOnly ? t("Archiv", "Archive||pages") : t("Inhaltspflege", "Content upkeep");
   const subtitle = space ? space.name : t("Alle Bereiche", "All spaces");
   const empty =
     filter === "archived"
@@ -326,7 +326,7 @@ export default function ContentManager({
       sections={archiveOnly ? undefined : filters}
       section={filter}
       onSection={setFilter}
-      navLabel={t("Filter", "Filter")}
+      navLabel={t("Filter", "Filter||noun")}
       footer={actions || undefined}
     >
       {archiveOnly ? (

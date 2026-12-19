@@ -67,19 +67,14 @@ jobs:
       - name: Installed Chromium
         if: runner.environment != 'github-hosted'
         run: echo "CHROMIUM=/opt/pw-browsers/chromium" >> "$GITHUB_ENV"
-      # Turbopack's build cache, shared with the UI gallery and the visual
-      # tests (the same production build).
-      - uses: actions/cache@v6
-        with:
-          path: .next/cache
-          key: next-build-v2-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: next-build-v2-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      # No Turbopack build cache: see ci.yml (job build).
       # The ordinary production build (CI checks the types) instead of the
       # `next dev` in seed.mjs's header: faster pages, no dev overlay. The
       # standalone server gets its static files and public/ next to itself,
       # as in the Docker image.
       - run: npm run build
         env:
+          FLOWPLAN_BUILD_CACHE: "off"
           FLOWPLAN_SKIP_TYPECHECK: "1"
       - run: |
           cp -r .next/static .next/standalone/.next/static

@@ -26,7 +26,7 @@
   margin: 0;
   padding: 0 14px;
   border: 0;
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: none;
   color: var(--secondary);
   font: inherit;
@@ -118,7 +118,7 @@
   container: mon-kpi / inline-size;
   padding: 12px 14px 11px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   text-decoration: none;
@@ -135,7 +135,7 @@
   gap: 6px;
   min-width: 0;
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 .mon-kpi-label svg {
@@ -252,7 +252,7 @@
   gap: 4px;
   padding: 2px 4px 2px 10px;
   border: 1px solid color-mix(in srgb, var(--blue) 40%, var(--border));
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue-light);
   color: var(--text);
 }
@@ -288,7 +288,7 @@
 .mon-errgroup summary:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .mon-error-main {
   display: grid;
@@ -304,7 +304,7 @@
 }
 .mon-error-what {
   overflow: hidden;
-  font-size: 13.5px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -349,7 +349,7 @@
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--text) 4%, var(--bg));
   font: 12px/1.55 var(--font-mono);
   white-space: pre;
@@ -472,7 +472,7 @@
 }
 .mon-comms-chart h4 {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 .mon-comms-chart > .mon-small {

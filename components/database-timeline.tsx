@@ -1328,7 +1328,7 @@ export default function DatabaseTimeline({
           <span className="timeline-range-fields">
             <input
               aria-label={t("Timeline: von", "Timeline: from")}
-              title={t("Von", "From")}
+              title={t("Von", "From||range")}
               type="date"
               min="0001-01-01"
               max={rangeTo || "9999-12-31"}
@@ -1342,7 +1342,7 @@ export default function DatabaseTimeline({
             <span aria-hidden="true">–</span>
             <input
               aria-label={t("Timeline: bis", "Timeline: to")}
-              title={t("Bis", "To")}
+              title={t("Bis", "To||range")}
               type="date"
               min={rangeFrom || "0001-01-01"}
               max="9999-12-31"

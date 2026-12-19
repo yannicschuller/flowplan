@@ -84,6 +84,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { CellSelection } from "@tiptap/pm/tables";
 import { blockToMath, blockToToggle } from "@/lib/block-turn";
 import { highlightColors, textColors } from "@/lib/text-marks";
+import { blockColorLabels } from "@/lib/block-colors";
 import { CLEARED_MARKS, currentTextBlock, sameKind, type TextBlockKind } from "@/lib/text-menu-turn";
 import type { AiAvailability } from "./ai-context";
 import { hasLatexText } from "@/lib/chat-paste";
@@ -165,6 +166,8 @@ export function TextMenu({
   onAi,
   cards = "hidden",
   onCards,
+  results = "hidden",
+  onResults,
   tools,
   comments = true,
 }: {
@@ -183,10 +186,16 @@ export function TextMenu({
   // hidden without the AI feature "flashcards", disabled where the AI may not read.
   cards?: AiAvailability;
   onCards?: (text: string) => void;
+  // "Ergebnisse" from the selection (#1317, components/ai-results.tsx):
+  // hidden without the AI feature "actions", disabled where the AI may not read.
+  results?: AiAvailability;
+  onResults?: (text: string) => void;
   // The toolbar's other actions, for the full menu (#235).
   tools?: TextMenuTools;
 }) {
   const t = useT();
+  // The swatches' names, translated (#1294).
+  const colorNames = blockColorLabels(t);
   const keyHints = useKeyboardHints();
   const locale = useLocale();
   const [place, setPlace] = useState<Place | null>(null);
@@ -886,12 +895,12 @@ export function TextMenu({
                 <div className="color-menu">
                   <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
                   <div className="color-swatches">
-                    {textColors.map(([name, color]) => (
+                    {textColors.map(([id, color]) => (
                       <Dropdown.Item
                         key={color}
                         className="color-swatch"
-                        aria-label={t(`Textfarbe ${name}`, `Text colour ${name}`)}
-                        title={name}
+                        aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
+                        title={colorNames[id]}
                         style={{ color }}
                         onSelect={() => {
                           chain().setTextColor(color).run();
@@ -904,12 +913,12 @@ export function TextMenu({
                   </div>
                   <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
                   <div className="color-swatches">
-                    {highlightColors.map(([name, color]) => (
+                    {highlightColors.map(([id, color]) => (
                       <Dropdown.Item
                         key={color}
                         className="color-swatch"
-                        aria-label={t(`Hintergrund ${name}`, `Background ${name}`)}
-                        title={name}
+                        aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
+                        title={colorNames[id]}
                         style={{ background: color }}
                         onSelect={() => {
                           chain().setHighlight({ color }).run();
@@ -980,7 +989,7 @@ export function TextMenu({
                       ))}
                   <Dropdown.Separator className="dropdown-separator" />
                   {subItem(t("Linksbündig", "Align left"), <TextAlignLeft size={16} />, () => chain().unsetTextAlign().run())}
-                  {subItem(t("Zentrieren", "Centre"), <TextAlignCenter size={16} />, () => chain().setTextAlign("center").run(), editor.isActive({ textAlign: "center" }))}
+                  {subItem(t("Zentrieren", "Centre||action"), <TextAlignCenter size={16} />, () => chain().setTextAlign("center").run(), editor.isActive({ textAlign: "center" }))}
                   {subItem(t("Rechtsbündig", "Align right"), <TextAlignRight size={16} />, () => chain().setTextAlign("right").run(), editor.isActive({ textAlign: "right" }))}
                   <Dropdown.Separator className="dropdown-separator" />
                   {subItem(t("Block nach oben", "Move block up"), <ArrowUp size={16} />, () => tools.moveBlock(-1))}
@@ -1219,6 +1228,23 @@ export function TextMenu({
             }}
           >
             <Cards size={15} /> {t("Lernkarten", "Flashcards")}
+          </button>
+        )}
+        {!empty && results !== "hidden" && onResults && (
+          <button
+            type="button"
+            role="menuitem"
+            aria-disabled={results === "blocked" || undefined}
+            aria-label={t("Ergebnisse ableiten", "Extract results")}
+            title={results === "blocked" ? aiHint : t("Aufgaben, Entscheidungen und mehr aus der Auswahl mit KI ableiten", "Extract tasks, decisions and more from the selection with AI")}
+            onClick={() => {
+              if (results === "blocked") return;
+              const text = editor.state.doc.textBetween(from, to, "\n");
+              close();
+              onResults(text);
+            }}
+          >
+            <ListChecks size={15} /> {t("Ergebnisse", "Results")}
           </button>
         )}
       </div>

@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Check, ClosedCaptioning, Microphone, ShareFat, Stop, VideoCamera, X } from "@phosphor-icons/react";
 import { POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX, type PageShareRole } from "@/lib/calls/feature-rules";
 import { pageLocationHash } from "@/lib/page-location";
+import { chunkStep, newChunk, rms } from "@/lib/calls/caption-chunker";
 import { useT } from "../i18n";
 import { activeCall, serverActiveCall, subscribeActiveCall } from "./call-store";
 import type { CallSession, SessionView } from "./call-session";
@@ -34,7 +35,6 @@ type Ask = { what: "mic" | "cam"; by: string; at: number };
 
 const CAPTION_SHOW_MS = 9000;
 const CAPTION_LINES = 4;
-const CHUNK_MS = 4000;
 const HIDDEN_KEY = "flowplan.calls.captionsHidden";
 const FOLLOW_KEY = "flowplan.calls.followShare";
 
@@ -153,7 +153,12 @@ export function CaptionSender({ view, session }: { view: SessionView; session: C
 }
 
 // While captions are on and the microphone runs: short chunks with speech
-// in them go to the own server (the others get the text).
+// in them go to the own server (the others get the text). A chunk ends at a
+// pause after about 1.5 s of speech, at most after about 3 s
+// (lib/calls/caption-chunker.ts). The next chunk's recorder starts before
+// the last one stops, so no word falls between two chunks.
+const TICK_MS = 50;
+const CAPTION_MAX_BYTES = 32 * 1024;
 function useCaptionRecorder(session: CallSession, active: boolean) {
   useEffect(() => {
     if (!active || typeof MediaRecorder === "undefined") return;
@@ -161,6 +166,32 @@ function useCaptionRecorder(session: CallSession, active: boolean) {
     let context: AudioContext | null = null;
     const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/mp4"].find((m) => MediaRecorder.isTypeSupported?.(m)) ?? "";
     const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+    type Take = { recorder: MediaRecorder; chunks: Blob[]; done: Promise<unknown> };
+    function record(stream: MediaStream): Take | null {
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24_000 });
+      } catch {
+        return null;
+      }
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      const done = new Promise((resolve) => (recorder.onstop = resolve));
+      recorder.start();
+      return { recorder, chunks, done };
+    }
+    // Ends a chunk; sends it when it has speech in it.
+    async function finish(take: Take, send: boolean) {
+      if (take.recorder.state !== "inactive") take.recorder.stop();
+      await take.done;
+      if (!send || stopped) return;
+      const ended = Date.now();
+      const type = take.recorder.mimeType || mime || "audio/webm";
+      const blob = new Blob(take.chunks, { type });
+      if (!blob.size || blob.size > CAPTION_MAX_BYTES) return;
+      const audio = await toBase64(blob);
+      void session.request("caption", { audio, mime: type.replace(/\s+/g, ""), age: Math.max(0, Date.now() - ended) }).catch(() => {});
+    }
     async function loop() {
       while (!stopped) {
         const track = session.micTrack();
@@ -169,45 +200,39 @@ function useCaptionRecorder(session: CallSession, active: boolean) {
           continue;
         }
         const stream = new MediaStream([track]);
-        // Was anything said? A level above the room's hum for a moment.
+        // The level of the microphone, to hear when something is said.
         let analyser: AnalyserNode | null = null;
+        let source: MediaStreamAudioSourceNode | null = null;
         try {
           context ??= new AudioContext();
-          const source = context.createMediaStreamSource(stream);
+          source = context.createMediaStreamSource(stream);
           analyser = context.createAnalyser();
-          analyser.fftSize = 1024;
+          analyser.fftSize = 2048;
           source.connect(analyser);
         } catch {}
-        const chunks: Blob[] = [];
-        let recorder: MediaRecorder;
-        try {
-          recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24_000 });
-        } catch {
-          return;
-        }
-        recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-        const done = new Promise((resolve) => (recorder.onstop = resolve));
-        recorder.start();
-        let loud = 0;
-        const samples = new Float32Array(1024);
-        for (let elapsed = 0; elapsed < CHUNK_MS && !stopped; elapsed += 100) {
-          await wait(100);
-          if (!analyser) {
-            loud++;
-            continue;
+        const samples = new Float32Array(2048);
+        let take = record(stream);
+        if (!take) return;
+        let state = newChunk();
+        while (!stopped && track.readyState === "live" && session.micTrack() === track) {
+          await wait(TICK_MS);
+          let level = 1;
+          if (analyser) {
+            analyser.getFloatTimeDomainData(samples);
+            level = rms(samples);
           }
-          analyser.getFloatTimeDomainData(samples);
-          let sum = 0;
-          for (const s of samples) sum += s * s;
-          if (Math.sqrt(sum / samples.length) > 0.02) loud++;
+          const next = chunkStep(state, level, TICK_MS);
+          state = next.state;
+          if (next.step === "none") continue;
+          // The next chunk records already while this one ends.
+          const following = record(stream);
+          void finish(take, next.step === "send");
+          if (!following) return;
+          take = following;
+          state = newChunk(state.speaking);
         }
-        if (recorder.state !== "inactive") recorder.stop();
-        await done;
-        if (stopped || loud < 3) continue;
-        const blob = new Blob(chunks, { type: recorder.mimeType || mime || "audio/webm" });
-        if (!blob.size || blob.size > 24 * 1024) continue;
-        const audio = await toBase64(blob);
-        void session.request("caption", { audio, mime: (recorder.mimeType || mime || "audio/webm").replace(/\s+/g, "") }).catch(() => {});
+        void finish(take, false);
+        source?.disconnect();
       }
     }
     void loop();

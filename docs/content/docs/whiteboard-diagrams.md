@@ -10,6 +10,21 @@ Auf dem Whiteboard: Mindmaps per Tab, Formenbibliotheken für Flussdiagramme und
 
 Einen Zettel, eine Form oder einen Text auswählen und <kbd>Tab</kbd> drücken: Rechts entsteht ein verbundener Zweig, der sofort beschriftet werden kann. <kbd>Tab</kbd> am neuen Zweig verzweigt weiter, ++⌥ Enter++ legt ein Geschwister an. Die Mindmap ordnet sich dabei selbst: Zweige stehen rechts neben ihrem Elternteil, gleichmäßig verteilt und mittig ausgerichtet. **Mindmap anordnen** in der Leiste eines Elements ordnet den ganzen Baum neu. Tippen auf einem ausgewählten Zettel beginnt direkt mit dem Schreiben.
 
+### Mindmap mit Ebenen {since=0.15.1}
+
+**Mindmap** unter **+** beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema zeigt alle Aktionen, **Tastenkürzel** unten rechts alle Tasten.
+
+| Taste | Wirkung |
+| --- | --- |
+| <kbd>Tab</kbd> / <kbd>Enter</kbd> | Unterthema / Geschwister darunter |
+| <kbd>⇧</kbd> <kbd>Tab</kbd> | Eine Ebene höher |
+| <kbd>⌥</kbd> + Pfeiltasten | Ebene wechseln, Reihenfolge ändern |
+| <kbd>Leertaste</kbd> | Beim Loslassen ein- oder ausklappen; gedrückt halten und ziehen verschiebt das Board |
+| <kbd>F2</kbd> | Text bearbeiten; Tippen ersetzt ihn |
+| <kbd>Entf</kbd> | Den ganzen Ast löschen, mit **Rückgängig** |
+
+Wer das Board nur ansieht, klappt auf dem eigenen Bildschirm ein. Zweige an freien Formen (oben), aus Vorlagen und aus Mermaid bleiben normale Formen ohne Ebenen.
+
 ## Diagramme: Formenbibliotheken
 
 **Formenbibliothek** unter **+** (oder **Weitere Formen …** im Formmenü) öffnet ein durchsuchbares Seitenfeld, auf dem Telefon als Blatt von unten. Ein Klick oder <kbd>Enter</kbd> legt die Form in die Mitte der Ansicht, oder du ziehst sie an die gewünschte Stelle; Pfeiltasten wandern durch die Formen. Gesucht wird auf Deutsch und Englisch („Raute“, „decision“, „Gateway“ …). Die Bibliothek bleibt offen, wenn du zu einer anderen Seite wechselst und zurückkommst – mit der gewählten Kategorie und an derselben Stelle; die Suche beginnt leer. Auf dem Telefon öffnet sie sich nicht von selbst. {since=0.14.0}

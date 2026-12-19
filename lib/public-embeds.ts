@@ -7,6 +7,7 @@ import { availableLinkedViews, parseLinkedAttributes } from "./linked-views";
 import { displayText } from "./field-format";
 import { publicFieldsOf } from "./shared-content";
 import type { Page } from "./types";
+import type { ClockHours } from "./clock-pref";
 import { resolveThisRecord, type ThisRecord } from "./this-record";
 
 export const MAX_EMBED_ROWS = 100;
@@ -23,6 +24,8 @@ export function withPublicEmbeds(
   pages: Page[],
   // A record's content: the record "Relation = this record" stands for (#649).
   host?: ThisRecord,
+  // The reader's clock for dates without their own format (#1276).
+  hours?: ClockHours,
 ) {
   const blocks = new Map<string, Record<string, string>>();
   cleanHtml(original, (tagName, attribs) => {
@@ -76,7 +79,7 @@ export function withPublicEmbeds(
                   ? `<td><a href="${link(r.id)}">${escaped(cellText(r.cells[f.id]) || "Ohne Titel")}</a></td>`
                   : isFormattedText(f, d.fields)
                     ? `<td>${inlineToHtml(r.cells[f.id])}</td>`
-                    : `<td>${escaped(displayText(f, r.cells[f.id], "UTC"))}</td>`,
+                    : `<td>${escaped(displayText(f, r.cells[f.id], "UTC", hours))}</td>`,
               )
               .join("")}</tr>`,
         )

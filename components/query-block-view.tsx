@@ -449,7 +449,7 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
       </div>
       <label className="query-settings-row">
         <span className="query-settings-label">{t("Überschrift", "Heading")}</span>
-        <input className="query-input" value={config.title} maxLength={120} placeholder={config.mode === "tasks" ? t("Aufgaben-Abfrage", "Task query") : t("Abfrage", "Query")} onChange={(e) => set({ title: e.target.value })} />
+        <HeadingInput value={config.title} placeholder={config.mode === "tasks" ? t("Aufgaben-Abfrage", "Task query") : t("Abfrage", "Query")} onChange={(title) => set({ title })} />
       </label>
       {config.mode === "items" ? <ItemSettings config={config} options={options} set={set} t={t} /> : <TaskSettings config={config} options={options} setTasks={setTasks} t={t} />}
       <div className="query-settings-row">
@@ -659,8 +659,8 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
       <label className="query-settings-field">
         <span className="query-settings-label">{t("Status", "Status")}</span>
         <Select value={f.status} onChange={(e) => setTasks({ status: e.target.value as QueryTaskFilter["status"] })}>
-          <option value="open">{t("Offen", "Open")}</option>
-          <option value="done">{t("Erledigt", "Done")}</option>
+          <option value="open">{t("Offen", "Open||task status")}</option>
+          <option value="done">{t("Erledigt", "Done||state")}</option>
           <option value="all">{t("Alle", "All")}</option>
         </Select>
       </label>
@@ -679,11 +679,11 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
       {f.due === "range" && (
         <>
           <label className="query-settings-field">
-            <span className="query-settings-label">{t("Von", "From")}</span>
+            <span className="query-settings-label">{t("Von", "From||range")}</span>
             <input className="query-input" type="date" value={f.from} onChange={(e) => setTasks({ from: e.target.value })} />
           </label>
           <label className="query-settings-field">
-            <span className="query-settings-label">{t("Bis", "To")}</span>
+            <span className="query-settings-label">{t("Bis", "To||range")}</span>
             <input className="query-input" type="date" value={f.to} onChange={(e) => setTasks({ to: e.target.value })} />
           </label>
         </>
@@ -768,4 +768,25 @@ export function mountQueryBlock(element: HTMLElement, pageId: string) {
     </LocaleProvider>,
   );
   return { destroy: () => root.unmount() };
+}
+
+// The heading as typed (#1344): the saved config trims it, which would take
+// the space away before the next word. What is typed stays while the field
+// has the focus; the saved, trimmed value comes back on blur.
+function HeadingInput({ value, placeholder, onChange }: { value: string; placeholder: string; onChange: (value: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      className="query-input"
+      value={draft ?? value}
+      maxLength={120}
+      placeholder={placeholder}
+      onFocus={() => setDraft(value)}
+      onBlur={() => setDraft(null)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onChange(e.target.value);
+      }}
+    />
+  );
 }

@@ -937,13 +937,13 @@ export const csvCell = (value: unknown) => {
   return /[",;\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 export function cablesCsv(rows: CableRow[], t: T) {
-  const head = [t("Beschriftung", "Label"), t("Typ", "Type"), t("Farbe", "Colour"), t("Länge (m)", "Length (m)"), t("Von", "From"), t("Nach", "To"), "VLAN", t("Notizen", "Notes")];
+  const head = [t("Beschriftung", "Label"), t("Typ", "Type"), t("Farbe", "Colour"), t("Länge (m)", "Length (m)"), t("Von", "From||source"), t("Nach", "To||target"), "VLAN", t("Notizen", "Notes")];
   const lines = rows.map((r) => [r.label, cableTypeNames[r.type], r.color, r.length ?? "", r.from, r.to, r.vlan, r.notes].map(csvCell).join(","));
   return [head.map(csvCell).join(","), ...lines].join("\r\n") + "\r\n";
 }
 export function portsCsv(rows: PortRow[], t: T) {
   const head = ["Rack", t("Gerät", "Device"), "Port", t("Typ", "Type"), t("Seite", "Side"), t("Bezeichnung", "Label"), t("Verbunden mit", "Connected to"), t("Kabel", "Cable"), "VLAN", "MAC", "IP"];
-  const lines = rows.map((r) => [r.rack, r.device, r.port, portTypeNames[r.type], r.face === "front" ? t("Vorne", "Front") : t("Hinten", "Rear"), r.label, r.connectedTo, r.cable, r.vlan, r.mac, r.ip].map(csvCell).join(","));
+  const lines = rows.map((r) => [r.rack, r.device, r.port, portTypeNames[r.type], r.face === "front" ? t("Vorne", "Front||rack") : t("Hinten", "Rear"), r.label, r.connectedTo, r.cable, r.vlan, r.mac, r.ip].map(csvCell).join(","));
   return [head.map(csvCell).join(","), ...lines].join("\r\n") + "\r\n";
 }
 
@@ -1212,7 +1212,7 @@ export function racksMarkdown(items: WhiteboardItem[], t: T, esc: (text: string)
     out.push(
       `### ${esc(t("Kabelliste", "Cable list"))}`,
       table(
-        [t("Beschriftung", "Label"), t("Typ", "Type"), t("Von", "From"), t("Nach", "To"), t("Länge", "Length"), t("Farbe", "Colour"), "VLAN", t("Notizen", "Notes")],
+        [t("Beschriftung", "Label"), t("Typ", "Type"), t("Von", "From||source"), t("Nach", "To||target"), t("Länge", "Length"), t("Farbe", "Colour"), "VLAN", t("Notizen", "Notes")],
         cables.map((c) => [c.label, cableTypeNames[c.type], c.from, c.to, c.length !== null ? `${c.length} m` : "", c.color, c.vlan, c.notes]),
       ),
     );

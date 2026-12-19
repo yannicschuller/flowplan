@@ -10,7 +10,7 @@ import { SettingsGroup, SettingsToggle } from "./settings-dialog";
 export function FieldSearchEditor({ draft, disabled, onChange }: { draft: Field; disabled: boolean; onChange: (searchable: boolean) => void }) {
   const t = useT();
   return (
-    <SettingsGroup className="field-search" title={t("Suche", "Search")}>
+    <SettingsGroup className="field-search" title={t("Suche", "Search||noun")}>
       <SettingsToggle
         role="switch"
         label={t("In Suche einbeziehen", "Include in search")}

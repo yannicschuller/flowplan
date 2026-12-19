@@ -166,11 +166,11 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
         {filters.period === "custom" && (
           <>
             <label className="time-report-filter">
-              <span>{t("Von", "From")}</span>
+              <span>{t("Von", "From||range")}</span>
               <input type="date" value={filters.from} onChange={(e) => set({ from: e.target.value })} />
             </label>
             <label className="time-report-filter">
-              <span>{t("Bis", "To")}</span>
+              <span>{t("Bis", "To||range")}</span>
               <input type="date" value={filters.to} onChange={(e) => set({ to: e.target.value })} />
             </label>
           </>

@@ -48,7 +48,7 @@ import { syncDocTasks, writableTaskDocument, sameTaskLine } from "./doc-tasks";
 import { removeTaskAt, restoreTask, taskItemPath, nodeAtPath, type RemovedTask } from "./doc-task-remove";
 import { appendTask, taskItemJson } from "./task-append";
 import { collectTasks, type JsonNode } from "./tasks-to-database";
-import { doneRule, dueField, isDone } from "./database-settings-schema";
+import { doneRule, dueDates, dueField, isDone, recordDueField, shownDue } from "./database-settings-schema";
 import { hiddenFieldsFor } from "./field-access";
 import { cellText } from "./cell-text";
 import { newBlockId, validBlockId } from "./block-ids";
@@ -58,7 +58,7 @@ import { TASK_TEXT_MAX } from "./task-text-max";
 import { journalTargetProblem } from "./my-task-target";
 import { moduleOffIn } from "./workspace-modules";
 import { validZone } from "./date-values";
-import type { Field, Identity, Page, Space as BareSpace } from "./types";
+import type { Field, Identity, Page, Space as BareSpace, View } from "./types";
 
 type Space = BareSpace & { encrypted?: number };
 // lib/api.ts lazily (it imports this module).
@@ -110,11 +110,16 @@ const encryptedRefused = () =>
   new HttpError(409, "Aufgaben in verschlüsselten Bereichen lassen sich nicht verschieben – der Server kann ihren Inhalt nicht lesen.");
 const changed = () => new HttpError(409, "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.");
 
-type Database = { fields: Field[]; settings: Record<string, unknown> | undefined };
+type Database = { fields: Field[]; settings: Record<string, unknown> | undefined; views: View[] };
 async function databaseOf(pageId: string): Promise<Database> {
-  const raw = await one<{ fields: string; settings: string | null }>("SELECT fields,settings FROM databases WHERE page_id=?", pageId);
+  const raw = await one<{ fields: string; settings: string | null; views: string | null }>("SELECT fields,settings,views FROM databases WHERE page_id=?", pageId);
   if (!raw) throw new HttpError(404, "Datenbank nicht gefunden.");
-  return { fields: JSON.parse(raw.fields) as Field[], settings: raw.settings ? JSON.parse(raw.settings) : undefined };
+  let views: View[] = [];
+  try {
+    const parsed = raw.views ? JSON.parse(raw.views) : [];
+    if (Array.isArray(parsed)) views = parsed;
+  } catch {}
+  return { fields: JSON.parse(raw.fields) as Field[], settings: raw.settings ? JSON.parse(raw.settings) : undefined, views };
 }
 // A database counts for My tasks: it knows "done" (a status or checkbox).
 const holdsTasks = (db: Database) => !!doneRule(db.fields, db.settings as never);
@@ -331,12 +336,13 @@ export async function moveMyTask(user: Identity, raw: unknown, afterCommit: (() 
   if (await isEncryptedPage(db)) throw encryptedRefused();
   const target = await checkTarget(user, targetId, db.workspace_id, day);
   if (target.kind !== "document") throw refusedTarget();
-  const { fields, settings } = await databaseOf(db.id);
+  const { fields, settings, views } = await databaseOf(db.id);
   const hidden = await hiddenFieldsFor(user, db, fields);
   const shown = (f: Field | undefined) => (f && !hidden.has(f.id) ? f : undefined);
   const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
   const title = shown(fields[0]) ? cellText(cells[fields[0].id]).replace(/\s+/g, " ").trim() : "";
-  const dueProp = shown(dueField(fields, settings as never));
+  // The date My tasks shows (a range's end, or its start while the end is empty, #1295).
+  const dueProp = recordDueField(shownDue(dueDates(fields, settings as never, views), (f) => !!shown(f)), cells);
   const due = dueProp && typeof cells[dueProp.id] === "string" && /^\d{4}-\d{2}-\d{2}/.test(String(cells[dueProp.id])) ? String(cells[dueProp.id]).slice(0, 10) : null;
   const rule = doneRule(fields, settings as never);
   const done = !!rule && !!shown(rule.field) && isDone(rule, cells);

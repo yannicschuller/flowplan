@@ -19,10 +19,10 @@ import { all, one } from "./db";
 import { HttpError } from "./auth";
 import { ct } from "./content-locale";
 import { requireRow } from "./row-documents";
-import { doneRule, dueField } from "./database-settings-schema";
+import { doneRule, dueDates, recordDueField } from "./database-settings-schema";
 import { isClosedStatus, TASK_STATUSES, type TaskStatus } from "./task-status";
 import { TASK_TEXT_MAX } from "./task-text-max";
-import type { Field, Identity } from "./types";
+import type { Field, Identity, View } from "./types";
 import { mayHear } from "./comment-recipients";
 import { ASSIGN_MAX, recordAssignment } from "./my-task-assign";
 import { NOT_READABLE_MESSAGE } from "./doc-tasks";
@@ -80,8 +80,13 @@ export const tasksBatchUndoInput = z.object({ undo: z.array(undoStep).max(BATCH_
 const skippable = (e: unknown) => e instanceof HttpError && [400, 403, 404, 409, 423].includes(e.status);
 
 async function recordFields(pageId: string) {
-  const raw = (await one<{ fields: string; settings: string | null }>("SELECT fields,settings FROM databases WHERE page_id=?", pageId))!;
-  return { fields: JSON.parse(raw.fields) as Field[], settings: raw.settings ? JSON.parse(raw.settings) : undefined };
+  const raw = (await one<{ fields: string; settings: string | null; views: string | null }>("SELECT fields,settings,views FROM databases WHERE page_id=?", pageId))!;
+  let views: View[] = [];
+  try {
+    const parsed = raw.views ? JSON.parse(raw.views) : [];
+    if (Array.isArray(parsed)) views = parsed;
+  } catch {}
+  return { fields: JSON.parse(raw.fields) as Field[], settings: raw.settings ? JSON.parse(raw.settings) : undefined, views };
 }
 async function stored(task: Extract<Item, { kind: "task" }>) {
   return await one<{ status: string | null; checked: number; due: string | null; repeat: string | null }>(
@@ -202,8 +207,10 @@ async function recordStep(user: Identity, record: Extract<Item, { kind: "record"
     return [{ kind: "row.cells", pageId: page.id, rowId: row.id, cells: { [field.id]: cells[field.id] ?? personCell(field, []) } }];
   }
   if (op.kind === "due") {
-    const { fields, settings } = await recordFields(page.id);
-    const field = dueField(fields, settings);
+    // The property My tasks shows the date from (a range's end, or its
+    // start while the end is empty, #1295).
+    const { fields, settings, views } = await recordFields(page.id);
+    const field = recordDueField(dueDates(fields, settings, views), cells);
     if (!field) throw new HttpError(400, ct("Eigenschaft fehlt.", "Property missing."));
     const due = record.due !== undefined ? record.due : (op.due ?? null);
     await run({ action: "row.update", pageId: page.id, rowId: row.id, version, cells: { [field.id]: due ?? "" } });

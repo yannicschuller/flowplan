@@ -214,7 +214,7 @@ export default function DatabaseChecklist({
             {!folded && (
               <div id={bodyId}>
                 {section.open.length > 0 && (
-                  <ul className="checklist-items" aria-label={grouped ? section.label : t("Offen", "Open")}>
+                  <ul className="checklist-items" aria-label={grouped ? section.label : t("Offen", "Open||task status")}>
                     {section.open.map((r) => line(r, groupKey, false))}
                   </ul>
                 )}

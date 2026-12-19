@@ -3,7 +3,7 @@
   margin: 12px 0;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   font-family: var(--font-ui);
   font-size: 14px;
@@ -33,7 +33,7 @@
 }
 .query-block-count {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .query-block-refresh {
@@ -44,7 +44,7 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   opacity: 0.55;
   transition: opacity var(--motion-fast) var(--ease-standard);
@@ -97,7 +97,7 @@
 .query-group-title {
   margin: 6px 0 2px;
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -144,7 +144,7 @@
 }
 .query-item-meta {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -156,7 +156,7 @@
 .query-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 13px;
 }
 .query-table th,
 .query-table td {
@@ -167,7 +167,7 @@
 }
 .query-table th {
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -184,7 +184,7 @@
   gap: 3px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   min-width: 0;
 }
@@ -193,7 +193,7 @@
 }
 .query-card-field {
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .query-card-label {
@@ -229,7 +229,7 @@
   flex-wrap: wrap;
   gap: 4px 10px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .query-task-where {
   color: inherit;
@@ -252,6 +252,10 @@
 }
 .query-settings-row {
   display: flex;
+  /* Also as a <label> (the heading): not the global label column with its
+     bottom margin, where the input's flex-basis became its height (#1344). */
+  flex-direction: row;
+  margin: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
@@ -273,7 +277,7 @@
   max-width: 100%;
   padding: 5px 8px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
   font: inherit;
@@ -282,7 +286,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 .query-segments button {

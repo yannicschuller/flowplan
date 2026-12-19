@@ -7,7 +7,7 @@ import { withReadMemo } from "./read-memo";
 import { withRowActivity } from "./row-activity-context";
 import { applyImportUpdates, importMatchInput, planImportMatch, previewImportMatch } from "./import-update";
 import { applyRelationMatch, previewRelationMatch, relationMatchInput } from "./import-relations";
-import { importedAuthor, importedTime, keepTicketNumbers, requireImportToken } from "./record-import";
+import { importedAuthor, importedTime, importNotes, keepTicketNumbers, NOTES_PER_CALL, parseNotes, requireImportToken, type ImportNote } from "./record-import";
 import { duplicateNewOptions } from "./option-search";
 import { sidebarPages, withKeptParts, workspaceMembers } from "./bootstrap-pages";
 import { noteRequestAction } from "./request-context";
@@ -26,6 +26,7 @@ import { setUserToolbarLayout, userToolbarLayoutState } from "./user-toolbar-lay
 import { setUserMotion, userMotion } from "./user-motion";
 import { setUserFullWidthPages, userFullWidthPages } from "./user-page-width";
 import { setUserCommentMargin, userCommentMargin } from "./user-comment-margin";
+import { setUserPageComments, setUserSubpageList, userPageLayout } from "./user-page-layout";
 import { setUserStrikeDoneTasks, userStrikeDoneTasks } from "./user-done-strike";
 import { setUserWhiteboardCanvas, userWhiteboardCanvas } from "./user-whiteboard-canvas";
 import { setUserPageOpen, userPageOpen } from "./user-page-open";
@@ -38,7 +39,7 @@ import { setUserTextSize, userTextSize } from "./user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
 import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
-import { setUserClock, userClock } from "./user-clock";
+import { deviceClock, setUserClock, userClock } from "./user-clock";
 import { setUserFoldedGroups, userFoldedGroups } from "./user-my-tasks-folded";
 import { setUserPostponeOptions, userPostponeOptions } from "./user-postpone-options";
 import { feedFolds, setFeedFolds } from "./user-feed-folds";
@@ -61,6 +62,7 @@ import { bannersFor } from "./instance-banners";
 import type { TransactionHook } from "./idempotency";
 import { teamReply } from "./service-desk";
 import { deletePlugin, updatePlugin } from "./plugins";
+import { activateFlowletVersion, approveFlowlet, blockFlowlet, deleteFlowletVersion, setGroupRights } from "./flowlets";
 import { addDomain, removeDomain, savePublicationTheme } from "./custom-domains";
 import { afterEncryptedPageCreate, e2eeCommand, encryptedPageData, guardEncryptedCommand, isEncryptedPage, makeSpaceEncrypted, requirePlaintext } from "./e2ee-server";
 import { emergencyCommand } from "./emergency-access";
@@ -128,6 +130,7 @@ import { OFFLINE_JOURNAL_MAX, offlineEntryHasText } from "./journal-offline";
 import { recentVisits, recordPageEdit, setFollowing } from "./page-activity";
 import { commentRecipients, commentTextMentions, mayHearComment } from "./comment-recipients";
 import { MAX_ARCHIVE_ROWS } from "./archive-limits";
+import { personalFilters, setPersonalFilters } from "./personal-filters-server";
 import { propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed, setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedCollapsed } from "./page-view-prefs";
 import { saveSidebarState, sidebarState } from "./sidebar-state";
 import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "./doc-tasks";
@@ -582,6 +585,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     fullWidthPages: await userFullWidthPages(user.id),
     // "Textkommentare: am Rand / unter dem Dokument" (#387, lib/comment-margin-pref.ts).
     commentMargin: await userCommentMargin(user.id),
+    // "Unterseiten-Liste" (#1283) and "Seitenkommentare" (#1282, lib/page-layout-prefs.ts).
+    ...(await userPageLayout(user.id)),
     // "Erledigte Aufgaben durchstreichen" (#458, lib/done-strike-pref.ts).
     strikeDoneTasks: await userStrikeDoneTasks(user.id),
     // "Whiteboard-Fläche: folgt dem Farbschema / immer hell" (#399, lib/whiteboard-canvas-pref.ts).
@@ -600,6 +605,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     taskDoneSound: await userTaskDoneSound(user.id),
     // "Uhrzeit": automatic, 24 or 12 hours (#986, lib/clock-pref.ts).
     clock: await userClock(user.id),
+    // The device clock the server knows for the person (#1276): the page
+    // reports its own once per session when it differs (PUT /api/me/device-clock).
+    deviceHours24: await deviceClock(user.id),
     // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
     myTasksFolded: await userFoldedGroups(user.id),
     // The postpone options of My tasks (#1031, lib/postpone-options.ts).
@@ -816,6 +824,8 @@ export async function pageData(user: Identity, pid: string, options: { presence?
           recordRelatedCollapsed: await recordRelatedCollapsed(user, data.page.id),
           // The records this person folded in the feed views (#981).
           feedFolds: await feedFolds(user, data.page.id),
+          // This person's own filters on top of the views' (#1347).
+          personalFilters: await personalFilters(user, data.page.id),
         }
       : {};
   const properties = await pageMetaFor(data.page);
@@ -867,17 +877,21 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
   // removed it and when.
   const locking = p.kind === "database" && commentsLockedBy(await databaseSettings(pid));
   let remover: boolean | undefined;
+  const guestReader = await isGuest(user, p.workspace_id);
   // Replies to requesters and their answers (#1093, lib/requester-mail.ts):
   // `kind`, an answer's sender (`external.from`, null once cleared) and,
   // when quoted history was stripped, the whole mail (`external.original`).
   // Both are always locked. Answers have no author: the name is the sender.
-  const comments = await mapAsync((await all<{ id: string; row_id: string | null; author_id: string | null; body: string; rich_body: string | null; removed_by: string | null; removed_at: string | null; locked_at: string | null; kind: string | null; external_from: string | null; mail_original: string | null; import_author: string | null }>(
-    `SELECT c.id,c.page_id,c.row_id,c.author_id,c.body,c.rich_body,c.resolved,c.created_at,COALESCE(u.name,c.external_from,'') name,c.version,c.edited_at,c.removed_by,c.removed_at,c.locked_at,c.kind,c.external_from,c.mail_original,c.import_author FROM comments c LEFT JOIN users u ON u.id=c.author_id WHERE page_id=? AND (u.id IS NOT NULL OR c.kind='external_answer')
-     UNION ALL SELECT id,page_id,row_id,NULL author_id,body,NULL rich_body,resolved,created_at,name || ' (Gast)' name,1 version,NULL edited_at,NULL removed_by,NULL removed_at,NULL locked_at,NULL kind,NULL external_from,NULL mail_original,NULL import_author FROM shared_comments WHERE page_id=? ORDER BY created_at`,
+  const comments = await mapAsync((await all<{ id: string; row_id: string | null; author_id: string | null; body: string; rich_body: string | null; removed_by: string | null; removed_at: string | null; locked_at: string | null; kind: string | null; external_from: string | null; mail_original: string | null; import_author: string | null; internal: number | null; system: number | null }>(
+    `SELECT c.id,c.page_id,c.row_id,c.author_id,c.body,c.rich_body,c.resolved,c.created_at,COALESCE(u.name,c.external_from,'') name,c.version,c.edited_at,c.removed_by,c.removed_at,c.locked_at,c.kind,c.external_from,c.mail_original,c.import_author,c.internal,c.system FROM comments c LEFT JOIN users u ON u.id=c.author_id WHERE page_id=? AND (u.id IS NOT NULL OR c.kind='external_answer')
+     UNION ALL SELECT id,page_id,row_id,NULL author_id,body,NULL rich_body,resolved,created_at,name || ' (Gast)' name,1 version,NULL edited_at,NULL removed_by,NULL removed_at,NULL locked_at,NULL kind,NULL external_from,NULL mail_original,NULL import_author,NULL internal,NULL system FROM shared_comments WHERE page_id=? ORDER BY created_at`,
     pid,
     pid,
   ))
-    .filter((c) => !c.row_id || !hidden.has(c.row_id)), async ({ rich_body, removed_by, removed_at, locked_at, kind, external_from, mail_original, import_author, ...c }) => {
+    .filter((c) => !c.row_id || !hidden.has(c.row_id))
+    // Internal notes of a ticket import (#1285): only for the team, never
+    // for the workspace's guests.
+    .filter((c) => Number(c.internal) !== 1 || !guestReader), async ({ rich_body, removed_by, removed_at, locked_at, kind, external_from, mail_original, import_author, internal, system, ...c }) => {
       const external = kind === "external_reply" || kind === "external_answer";
       const locked = external || (!!c.author_id && (!!locked_at || (locking && !!c.row_id)));
       // An imported comment (#1263): its original author's name, shown as
@@ -887,6 +901,9 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
           ? { kind, ...(kind === "external_answer" ? { external: { from: external_from, ...(mail_original && !removed_at ? { original: mail_original } : {}) } } : {}) }
           : {}),
         ...(import_author ? { importedAuthor: import_author } : {}),
+        // Notes of a ticket import (#1285): "Intern", or a system line.
+        ...(Number(internal) === 1 ? { internal: true } : {}),
+        ...(Number(system) === 1 ? { system: true } : {}),
       };
       if (locked && !removed_at) remover ??= await mayRemoveComments(user, p.workspace_id);
       if (removed_at) return { ...c, ...extra, body: "", content: null, reactions: [], removed: { by: removed_by || "", at: removed_at }, ...(locked ? { locked: true } : {}) };
@@ -1554,6 +1571,14 @@ async function runCommand(
       // Text comments in the margin or below the document (#387, lib/comment-margin-pref.ts).
       case "profile.commentMargin":
         result = await setUserCommentMargin(user, b.commentMargin);
+        break;
+      // The automatic sub-page list: all, only the unlinked or hidden (#1283, lib/page-layout-prefs.ts).
+      case "profile.subpageList":
+        result = await setUserSubpageList(user, b.subpageList);
+        break;
+      // The page's comments in the panel on the right or above the text (#1282, lib/page-layout-prefs.ts).
+      case "profile.pageComments":
+        result = await setUserPageComments(user, b.pageComments);
         break;
       // Done tasks struck through or only ticked (#458, lib/done-strike-pref.ts).
       case "profile.strikeDoneTasks":
@@ -2831,6 +2856,10 @@ async function runCommand(
       case "database.collapseRelated":
         result = await setRecordRelatedCollapsed(user, b);
         break;
+      // A person's own filters on top of a view's (#1347).
+      case "view.personalFilters":
+        result = await setPersonalFilters(user, b);
+        break;
       // Records of a feed view folded or open (#981).
       case "database.feedFolds":
         result = await setFeedFolds(user, b);
@@ -3458,7 +3487,7 @@ async function runCommand(
           if (Array.isArray(data.comments))
             for (const c of data.comments)
               await run(
-                "INSERT INTO comments(id,page_id,row_id,author_id,body,resolved,created_at,rich_body,version,edited_at,import_author) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO comments(id,page_id,row_id,author_id,body,resolved,created_at,rich_body,version,edited_at,import_author,import_ref,internal,system) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 c.id,
                 p.id,
                 c.row_id,
@@ -3473,6 +3502,10 @@ async function runCommand(
                 typeof c.edited_at === "string" ? c.edited_at : null,
                 // Imported comments (#1263); versions before schema 208 have none.
                 typeof c.import_author === "string" ? c.import_author : null,
+                // Notes of a ticket import (#1285); versions before schema 212 have none.
+                typeof c.import_ref === "string" ? c.import_ref : null,
+                Number(c.internal) === 1 ? 1 : null,
+                Number(c.system) === 1 ? 1 : null,
               );
           await restoreRelationPairs(user, p.id, data.relationPairs);
           // Tag-backed properties: values become tags again where allowed (#79).
@@ -3776,6 +3809,10 @@ async function runCommand(
         assertNoNewTimes((await database(pid())).fields, given);
         // Tag-backed properties: tag names, new ones only where allowed (#79).
         Object.assign(given, await tagCells(user, await write(), (await database(pid())).fields, given, true));
+        // The record's notes (#1285, lib/record-import.ts): its comment
+        // history, added as imported comments once the record is there.
+        const notes = b.notes === undefined || b.notes === null ? null : parseNotes(user, b.notes);
+        const withNotes = async (rowId: string) => (notes ? { notes: await importNotes(user, pid(), rowId, notes) } : {});
         // Importing tickets through the API (#1263, lib/record-import.ts):
         // `match` updates the one record whose key property has the key of
         // `cells` instead of adding a second one (as rows.import `match`,
@@ -3793,7 +3830,7 @@ async function runCommand(
           if (step.kind === "update") {
             validateImportedCells(fieldsNow, given, typeof b.timeZone === "string" ? b.timeZone : undefined);
             const changed = await applyImportUpdates(user, await write(), fieldsNow, match.fieldId, [{ id: step.id, cells: given }]);
-            result = { id: step.id, status: changed.changed.has(step.id) ? "updated" : "unchanged" };
+            result = { id: step.id, status: changed.changed.has(step.id) ? "updated" : "unchanged", ...(await withNotes(step.id)) };
             break;
           }
         }
@@ -3852,7 +3889,7 @@ async function runCommand(
             rid,
           );
           if (existing?.page_id === pid()) {
-            result = { id: rid };
+            result = { id: rid, ...(await withNotes(rid)) };
             break;
           }
           if (
@@ -3905,7 +3942,7 @@ async function runCommand(
           );
         await afterContactWrite(pid(), rid);
         await rowCreated(user, await requirePage(user, pid()), rid);
-        result = { id: rid, ...(b.match !== undefined && b.match !== null ? { status: "created" } : {}), ...(number !== null ? { number } : {}) };
+        result = { id: rid, ...(b.match !== undefined && b.match !== null ? { status: "created" } : {}), ...(number !== null ? { number } : {}), ...(await withNotes(rid)) };
         break;
       }
       case "row.document.sync": {
@@ -4068,6 +4105,13 @@ async function runCommand(
         const createdAt = b.createdAt === undefined || b.createdAt === null ? null : z.array(z.string().max(40).nullable()).max(imported.length).parse(b.createdAt);
         if (createdAt?.some((value) => value !== null)) requireImportToken(user);
         const createdTimes = createdAt?.map((value) => (value === null ? null : importedTime(value))) ?? [];
+        // The records' notes (#1285), by index: each record's comment
+        // history, added as imported comments after the records (API tokens
+        // with write access only; at most NOTES_PER_CALL in one call).
+        const notesGiven = b.notes === undefined || b.notes === null ? null : z.array(z.array(z.unknown()).nullable()).max(imported.length).parse(b.notes);
+        if (notesGiven && notesGiven.reduce((n, list) => n + (list?.length ?? 0), 0) > NOTES_PER_CALL)
+          throw new HttpError(413, "Höchstens 10.000 Notizen pro Aufruf.");
+        const notesByIndex: (ImportNote[] | null)[] = notesGiven?.map((list) => (list === null ? null : parseNotes(user, list))) ?? [];
         // Values missing from select properties become options (and a
         // different letter case takes the option's spelling).
         const options = addImportedOptions((await database(pid())).fields, imported);
@@ -4178,6 +4222,27 @@ async function runCommand(
           );
           if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
         }));
+        // The notes (#1285): on each added or updated (or unchanged) record;
+        // with `report`, how many each row got and skipped.
+        if (notesGiven) {
+          const totals = { created: 0, skipped: 0 };
+          const perRow = new Map<number, { created: number; skipped: number }>();
+          for (const [i, list] of notesByIndex.entries()) {
+            const step = plan?.[i];
+            const target = newIds.get(i) ?? (step?.kind === "update" ? step.id : undefined);
+            if (!list?.length || !target) continue;
+            const done = await importNotes(user, pid(), target, list);
+            perRow.set(i, done);
+            totals.created += done.created;
+            totals.skipped += done.skipped;
+          }
+          const answer = result as { results?: { index: number }[] };
+          result = {
+            ...answer,
+            notes: totals,
+            ...(answer.results ? { results: answer.results.map((r) => (perRow.has(r.index) ? { ...r, notes: perRow.get(r.index) } : r)) } : {}),
+          };
+        }
         break;
       }
       case "row.update": {
@@ -4486,14 +4551,33 @@ async function runCommand(
         // time and its author's name ("Name (importiert)", never a member),
         // from an API token with write access. History: nobody is notified,
         // no webhook, workflow or issue sync hears of it, nothing is mailed.
+        // Since #1285 also `internal` (only for the team, marked "Intern"),
+        // `system` (a system line of the other tool) and `externalId` (the
+        // comment's id there: a second import of it changes nothing).
+        const given = (key: string) => b[key] !== undefined && b[key] !== null;
         const imported =
-          (b.createdAt !== undefined && b.createdAt !== null) || (b.authorName !== undefined && b.authorName !== null)
+          given("createdAt") || given("authorName") || given("internal") || given("system") || given("externalId")
             ? (requireImportToken(user), {
-                at: b.createdAt !== undefined && b.createdAt !== null ? importedTime(b.createdAt) : null,
-                author: b.authorName !== undefined && b.authorName !== null ? importedAuthor(b.authorName) : null,
+                at: given("createdAt") ? importedTime(b.createdAt) : null,
+                author: given("authorName") ? importedAuthor(b.authorName) : null,
+                internal: given("internal") ? z.boolean().parse(b.internal) : false,
+                system: given("system") ? z.boolean().parse(b.system) : false,
+                ref: given("externalId") ? z.union([z.string().trim().min(1).max(200), z.number().int().transform(String)]).parse(b.externalId) : null,
               })
             : null;
         if (imported && external) throw new HttpError(400, "Importierte Kommentare werden nicht per E-Mail versendet.");
+        if (imported?.ref != null) {
+          const known = await one<{ id: string }>(
+            "SELECT id FROM comments WHERE page_id=? AND row_id IS NOT DISTINCT FROM ? AND import_ref=?",
+            p.id,
+            b.rowId ? uuid.parse(b.rowId) : null,
+            imported.ref,
+          );
+          if (known) {
+            result = { id: known.id, skipped: true };
+            break;
+          }
+        }
         // Plain text, or formatted like text comments (#450): people and
         // pages mentioned, attachments, link previews (lib/comment-extras.ts).
         const formatted = b.content == null ? null : await messageInput(b, p, user);
@@ -4501,7 +4585,7 @@ async function runCommand(
         const reply = external ? await prepareReply(user, p, uuid.parse(b.rowId), formatted?.content ?? null) : null;
         const commentId = id();
         await run(
-          `INSERT INTO comments(id,page_id,row_id,author_id,body,rich_body,locked_at,kind,import_author${imported?.at != null ? ",created_at" : ""}) VALUES(?,?,?,?,?,?,?,?,?${imported?.at != null ? ",?" : ""})`,
+          `INSERT INTO comments(id,page_id,row_id,author_id,body,rich_body,locked_at,kind,import_author,import_ref,internal,system${imported?.at != null ? ",created_at" : ""}) VALUES(?,?,?,?,?,?,?,?,?,?,?,?${imported?.at != null ? ",?" : ""})`,
           commentId,
           p.id,
           b.rowId ? uuid.parse(b.rowId) : null,
@@ -4513,6 +4597,9 @@ async function runCommand(
           reply ? nowText() : await lockStampFor(p.id, b.rowId ? uuid.parse(b.rowId) : null),
           reply ? "external_reply" : null,
           imported?.author ?? null,
+          imported?.ref ?? null,
+          imported?.internal ? 1 : null,
+          imported?.system ? 1 : null,
           ...(imported?.at != null ? [nowText(imported.at)] : []),
         );
         result = { id: commentId, ...(reply ? { kind: "external_reply" } : {}) };
@@ -4832,6 +4919,20 @@ async function runCommand(
         break;
       case "plugin.delete":
         result = await deletePlugin(user, b);
+        break;
+      // Flowlets (#1318, lib/flowlets.ts); uploading is POST /api/flowlets.
+      case "flowlet.activate":
+        result = await activateFlowletVersion(user, b);
+        break;
+      case "flowlet.version.delete":
+        result = await deleteFlowletVersion(user, b);
+        break;
+      case "flowlet.approve":
+        result = await approveFlowlet(user, b);
+        break;
+      case "admin.flowlet.block":
+        requireAdmin(user);
+        result = await blockFlowlet(user, b);
         break;
       case "form.update": {
         const formPage = await write();
@@ -5305,7 +5406,7 @@ async function runCommand(
       case "group.create": {
         await requireMember(user, wid(), "owner");
         const gid = id();
-        await run("INSERT INTO groups VALUES(?,?,?)", gid, wid(), str.parse(b.name));
+        await run("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)", gid, wid(), str.parse(b.name));
         result = { id: gid };
         break;
       }
@@ -5313,6 +5414,10 @@ async function runCommand(
       // a space (#816, lib/workspace-groups.ts).
       case "group.rename":
         result = await renameGroup(user, b);
+        break;
+      // Group permissions (#1318): "Flowlets erstellen".
+      case "group.rights":
+        result = await setGroupRights(user, b);
         break;
       case "group.delete":
         result = await deleteGroup(user, b);

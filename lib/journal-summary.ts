@@ -126,7 +126,7 @@ export async function summaryHtml(journal: Page, month: string) {
   if (highlights.length || review.done.length) parts.push(`<h2>${escaped(ct("Höhepunkte", "Highlights"))}</h2>`);
   if (highlights.length) parts.push(list(highlights));
   if (review.done.length) {
-    parts.push(`<h3>${escaped(ct("Erledigt", "Done"))}</h3>`);
+    parts.push(`<h3>${escaped(ct("Erledigt", "Done||state"))}</h3>`);
     const shown = review.done.slice(0, MAX_TASKS);
     parts.push(list(shown.map((task) => `✓ ${escaped(task.text)} · ${link(task.dayId, task.date)}`)));
     if (review.done.length > shown.length)
