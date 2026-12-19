@@ -45,7 +45,7 @@
 .card-properties .tag.tag-choice,
 .tag.tag-choice.page-tag-small {
   min-height: 18px;
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 18px;
 }
 
@@ -55,7 +55,7 @@
   flex: none;
   width: 14px;
   height: 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--opt-bg);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--opt-fg) 35%, transparent);
 }
@@ -97,7 +97,7 @@
   padding: 0;
   background: none;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .option-color-button .tag {
   max-width: 220px;
@@ -144,7 +144,7 @@
   min-height: calc(1.5em + 20px);
   padding: 4px 9px 4px 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
   font: inherit;
@@ -286,7 +286,7 @@
 }
 .chat-page-link.mention-colored {
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-weight: 500;
   text-decoration: none;
   box-decoration-break: clone;
@@ -322,7 +322,7 @@
   background: none;
   color: var(--muted);
   cursor: grab;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   touch-action: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;

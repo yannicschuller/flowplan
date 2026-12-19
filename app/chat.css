@@ -130,7 +130,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -205,7 +205,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   color: var(--secondary);
   text-decoration: none;
 }
@@ -403,7 +403,7 @@
 }
 .chat-message-gutter time {
   visibility: hidden;
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--muted);
   line-height: 22px;
 }
@@ -451,7 +451,7 @@
 .chat-mention {
   color: var(--blue);
   background: var(--blue-light);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 2px;
 }
 .chat-mention.self,
@@ -479,7 +479,7 @@
   display: block;
   max-width: min(320px, 100%);
   max-height: 240px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
 }
 .chat-file {
@@ -499,7 +499,7 @@
 .chat-thread-link {
   margin-top: 4px;
   padding: 2px 6px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   color: var(--blue);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -522,7 +522,7 @@
   padding: 2px;
   background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow);
 }
 .chat-message:hover .chat-message-tools,
@@ -547,7 +547,7 @@
 .chat-composer {
   margin: 0 16px 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .chat-composer:focus-within {
@@ -641,7 +641,7 @@
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   padding: 2px 4px;
 }
 .chat-suggest {
@@ -658,7 +658,7 @@
   list-style: none;
   background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow);
 }
 .chat-suggest li {
@@ -666,7 +666,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 .chat-suggest li.active {
@@ -766,7 +766,7 @@
   justify-content: center;
   width: 40px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--muted);
 }
@@ -776,7 +776,7 @@
   }
 }
 .cs-icon-emoji {
-  font-size: 20px;
+  font-size: var(--text-xl);
   line-height: 1;
 }
 .cs-emoji-remove {
@@ -803,7 +803,7 @@
   gap: 8px;
   padding: 6px 6px 6px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--hover);
 }
 .cs-linked-title {
@@ -836,7 +836,7 @@
   padding: 4px;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 .cs-page-results button {
@@ -846,7 +846,7 @@
   width: 100%;
   padding: 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text);
   text-align: left;
@@ -911,7 +911,7 @@
 .cs-person-actions .button {
   padding: 4px 10px;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .cs-block {
   display: grid;
@@ -920,7 +920,7 @@
 }
 .cs-block > small {
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .cs-foot-note {
   margin: 0;
@@ -959,10 +959,10 @@
   max-width: 220px;
   padding: 4px 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--bg);
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .chat-bookmark span {
   overflow: hidden;
@@ -1109,7 +1109,7 @@
   padding: 14px 16px 16px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow);
   color: var(--text);
   animation: menu-in var(--motion-fast) var(--ease-standard) both;
@@ -1149,7 +1149,7 @@
 }
 .chat-call-announce .chat-composer-field {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
 }
 .chat-call-announce .chat-composer-field:focus-within {
@@ -1235,7 +1235,7 @@
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
 }
 .chat-status-dnd legend {
   padding: 0 4px;
@@ -1319,7 +1319,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
   font-size: 18px;
@@ -1328,10 +1328,10 @@
 .chat-webhook-badge {
   align-self: center;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--hover);
   color: var(--secondary);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 16px;
@@ -1353,7 +1353,7 @@
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-left: 4px solid var(--card-stripe);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
 }
 .chat-card.color-green {

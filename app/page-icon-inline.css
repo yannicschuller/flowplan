@@ -25,7 +25,7 @@
   height: 1.3em;
   margin: 0 0 21px;
   margin-inline-end: 0.3em;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .document-header.icon-inline .large-page-icon:hover {
   background: var(--hover, rgba(127, 127, 127, 0.12));

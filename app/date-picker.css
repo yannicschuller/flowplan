@@ -24,7 +24,7 @@
   height: 28px;
   padding: 0;
   justify-content: center;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .dp-head .dp-nav:hover:not(:disabled) {
   background: var(--hover);
@@ -41,7 +41,7 @@
   text-align: center;
 }
 .dp-title strong {
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 600;
   text-transform: capitalize;
   white-space: nowrap;
@@ -51,7 +51,7 @@
 }
 .dp-title small {
   color: var(--muted);
-  font-size: var(--text-xs-plus);
+  font-size: var(--text-xs);
   font-weight: 400;
 }
 .dp-grid {
@@ -81,18 +81,18 @@
   background: var(--blue-light);
 }
 .dp-grid td.range-start {
-  border-radius: 8px 0 0 8px;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
 }
 .dp-grid td.range-end {
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 .dp-grid tr td.in-range:first-child {
-  border-top-left-radius: 8px;
-  border-bottom-left-radius: 8px;
+  border-top-left-radius: var(--radius-md);
+  border-bottom-left-radius: var(--radius-md);
 }
 .dp-grid tr td.in-range:last-child {
-  border-top-right-radius: 8px;
-  border-bottom-right-radius: 8px;
+  border-top-right-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
 }
 .dp-day {
   display: inline-flex;
@@ -102,7 +102,7 @@
   height: 100%;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text);
   font: inherit;
@@ -173,8 +173,8 @@
 }
 .date-picker-foot .text-button {
   padding: 4px 6px;
-  border-radius: 6px;
-  font-size: var(--text-sm-plus);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
 }
 .date-picker-foot .text-button:hover:not(:disabled) {
   background: var(--hover);
@@ -187,7 +187,7 @@
   left: var(--date-picker-left, 0);
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: var(--shadow);
 }
@@ -195,7 +195,7 @@
   flex: 1 1 100%;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 
@@ -217,7 +217,7 @@
   height: 28px;
   padding: 0;
   justify-content: center;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .date-picker-button:hover:not(:disabled),
 .date-picker-button[aria-expanded="true"] {
@@ -237,7 +237,7 @@
 .date-input-calendar {
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .date-calendar-toggle {
   display: inline-flex;

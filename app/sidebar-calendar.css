@@ -8,7 +8,7 @@
   margin: 0 10px 10px;
   padding: 6px 6px 4px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .sidebar-month-head {
   display: flex;
@@ -30,7 +30,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   padding: 3px 4px;
 }
 .sidebar-month-name:hover {

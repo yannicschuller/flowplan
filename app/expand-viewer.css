@@ -19,7 +19,7 @@
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   box-shadow: var(--shadow);
@@ -52,7 +52,7 @@
   min-width: 32px;
   height: 32px;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--secondary);
   font-size: 12px;
   font-weight: 600;
@@ -178,10 +178,10 @@ span.expand-frame[data-align="right"] {
   width: 32px;
   height: 32px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--secondary);
-  font-size: 16px;
+  font-size: var(--text-lg);
   line-height: 1;
   opacity: 0;
   box-shadow: var(--shadow);

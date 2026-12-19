@@ -121,7 +121,7 @@
 .step-dialog-title:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .step-dialog-count {
   color: var(--muted);
@@ -132,10 +132,10 @@
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--danger-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--danger-soft);
   color: var(--danger);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 
 /* ---- Actions */

@@ -19,7 +19,7 @@
   gap: 6px;
   padding: 14px 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--secondary);
   font: inherit;
@@ -50,7 +50,7 @@
   display: block;
   width: 100%;
   max-height: 50vh;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: #000;
 }
 .clip-preview.live {
@@ -86,7 +86,7 @@
   display: block;
   width: 100%;
   max-height: 480px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: #000;
 }
 .clip-speeds {
@@ -98,7 +98,7 @@
   min-width: 44px;
   padding: 2px 8px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--bg);
   color: var(--secondary);
   font: inherit;

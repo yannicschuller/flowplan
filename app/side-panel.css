@@ -55,7 +55,7 @@
 .side-panel-heading:focus-visible {
   outline: 2px solid var(--accent-strong);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .side-panel-actions {
   display: flex;
@@ -265,7 +265,7 @@
 .pdf-panel-page {
   margin-left: auto;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -301,7 +301,7 @@
   padding: 7px 14px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .pdf-panel .pdf-viewer-notice {
   flex: none;
@@ -380,7 +380,7 @@
   margin-top: 6px;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: var(--shadow);
   line-height: normal;

@@ -63,7 +63,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .meetings-item:hover,
 .meetings-item[data-selected="true"] {
@@ -81,7 +81,7 @@
   min-width: 0;
   padding: 9px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: inherit;
   font: inherit;
@@ -183,7 +183,7 @@
   gap: 16px 24px;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .mv-top-text {
@@ -201,7 +201,7 @@
 .mv-status {
   justify-self: start;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--hover);
   color: var(--secondary);
   font-size: var(--text-sm);
@@ -270,7 +270,7 @@
 .mv-badge {
   flex: none;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--hover);
   color: var(--secondary);
   font-size: var(--text-sm);
@@ -433,7 +433,7 @@
 .mp-line-label {
   margin-bottom: -2px;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   font-weight: 500;
   line-height: 20px;
 }
@@ -520,7 +520,7 @@
   min-height: 32px;
   padding: 0 8px 0 4px;
   margin-inline-start: -4px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--secondary);
   font-weight: 600;
   cursor: pointer;
@@ -693,7 +693,7 @@
 }
 .meet-live {
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--ok) 16%, var(--bg));
   color: var(--ok);
   letter-spacing: normal;
@@ -749,7 +749,7 @@
 .meet-error {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--danger-soft);
   color: var(--danger);
   font-size: var(--text-md);
@@ -795,7 +795,7 @@
 .meet-position {
   margin-top: 4px;
   padding: 4px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--hover);
   font-size: var(--text-md);
   font-weight: 500;
@@ -860,7 +860,7 @@
   width: 100%;
   min-height: 70vh;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: #fff;
 }
 .meet-dock {

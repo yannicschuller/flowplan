@@ -22,7 +22,7 @@
   padding-block: 0.25em;
   padding-block: calc((1lh - 0.8em) / 2);
   background-clip: content-box;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .page-skeleton {
   cursor: progress;
@@ -35,7 +35,7 @@
 .sk.sk-page-icon {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .sk-head.icon-inline .sk.sk-page-icon {
   width: 0.8em;
@@ -69,7 +69,7 @@
 .sk-toolbar > .sk {
   width: min(520px, calc(100vw - 80px));
   height: 27px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 .sk-paragraphs {
   min-height: 0;
@@ -126,7 +126,7 @@
 .sk-database .toolbar-left > .sk.sk-toolbar-chip {
   width: 76px;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 .sk-database .toolbar-left > .sk.sk-toolbar-chip:nth-child(2) {
   width: 64px;
@@ -177,7 +177,7 @@
 .sk.sk-board-tool {
   width: 20px;
   height: 20px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .sk-board-card {
   flex-direction: row;
@@ -190,7 +190,7 @@
   flex: none;
   width: 24px;
   height: 24px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .sk.sk-board-card-title {
   width: 140px;
@@ -222,7 +222,7 @@
 /* ---- notebooks, workflows, dashboards; a journal's days ---- */
 .sk.sk-canvas {
   height: min(60vh, 520px);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 
 /* ---- a page whose code still loads below its head ---- */
@@ -238,7 +238,7 @@
 .sk.sk-settings-search {
   height: 36px;
   margin-bottom: 6px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 .sk-settings-nav-group {
   display: grid;
@@ -273,7 +273,7 @@
   flex: none;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 .settings-head-icon.sk-settings-icon {
   background: none;
@@ -301,7 +301,7 @@
 }
 .sk.sk-settings-tile {
   min-height: 74px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 /* A section's cards (components/skeleton.tsx SettingsSkeleton): the
    section's own .setting-group, .setting-row. */
@@ -318,7 +318,7 @@
   gap: 6px;
 }
 .sk-setting-row > .sk {
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 
 /* ---- list screens ---- */

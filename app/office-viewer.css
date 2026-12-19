@@ -33,7 +33,7 @@
   width: 100%;
   padding: 7px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--secondary);
   font: inherit;
@@ -92,7 +92,7 @@
   box-sizing: border-box;
   margin: 0 auto;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent);
@@ -112,7 +112,7 @@
 .office-page {
   max-width: 780px;
   padding: 48px 56px;
-  font-size: 16px;
+  font-size: var(--text-lg);
   line-height: 1.6;
 }
 .office-slide-title {
@@ -216,7 +216,7 @@
   max-width: 100%;
   max-height: 420px;
   margin: 0.6em auto;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   object-fit: contain;
 }
 .office-image-missing {
@@ -238,7 +238,7 @@
   margin: 16px auto 0;
   padding: 10px 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   font-size: 14px;
   line-height: 1.5;
@@ -251,7 +251,7 @@
 .office-notes summary:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .office-notes p {
   margin: 8px 0 0;
