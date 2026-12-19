@@ -92,19 +92,17 @@ fixedToolbarTest("typing / opens a small menu at the caret; /h2 and Enter make a
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 
-  // The callout entry opens its kinds as a second level; Left goes back.
+  // The callout entry makes a plain callout with an emoji; its kinds are
+  // found by name, and inside a callout a kind changes it.
   // (No Esc before: with the menu gone it would choose the block, #237, and
   // Enter would then put the caret back at the block's start.)
   await page.keyboard.press("Enter");
   await page.keyboard.type("/callout");
   await expect(menu.getByRole("option", { selected: true })).toContainText("Callout");
-  await page.keyboard.press("ArrowRight");
-  await expect(menu.getByRole("listbox", { name: "Callout" })).toBeVisible();
-  await expect(menu.getByRole("option")).toHaveCount(5);
-  await page.keyboard.press("ArrowLeft");
-  await expect(menu.getByRole("option", { selected: true })).toContainText("Callout");
   await page.keyboard.press("Enter");
-  await page.keyboard.press("ArrowDown");
+  await expect(editor.locator("aside[data-callout]")).toHaveAttribute("data-callout-icon", "💡");
+  await page.keyboard.type("/Tipp");
+  await expect(menu.getByRole("option", { selected: true })).toContainText("Tipp");
   await page.keyboard.press("Enter");
   await expect(editor.locator("aside[data-callout]")).toHaveAttribute("data-callout", "tip");
   await expect(editor).not.toContainText("/callout");

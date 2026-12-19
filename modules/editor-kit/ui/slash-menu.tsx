@@ -323,6 +323,8 @@ export function SlashMenu({
                       </span>
                       <span className="min-w-0 truncate text-md font-normal">
                         {item.name}
+                        {/* Filtered: the section it comes from, grey after its name. */}
+                        {section.group === "filtered" && item.group && <span className="text-sm text-muted-foreground"> · {groupLabel[item.group]}</span>}
                         {/* The description stays for screen readers (and is the reason of a disabled entry). */}
                         <small className={item.disabled ? "ml-2 text-sm text-muted-foreground" : "sr-only"}> {item.description}</small>
                       </span>
@@ -338,7 +340,8 @@ export function SlashMenu({
             );
           })
         ) : (
-          <p className="m-0 p-2.5 text-md text-muted-foreground" role="status">{t("Keine Ergebnisse", "No results")}</p>
+          // Notion's: only the footer stays; screen readers still hear it.
+          <p className="sr-only" role="status">{t("Keine Ergebnisse", "No results")}</p>
         )}
       </div>
       {/* Notion-style footer: a way out that shows the key. */}

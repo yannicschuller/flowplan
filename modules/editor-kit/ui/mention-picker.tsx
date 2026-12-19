@@ -21,8 +21,14 @@
 // modules/screens/ui/editor.tsx).
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
-import { useCallback, useId, useState, type ComponentProps, type ReactNode } from "react";
-import { CalendarBlank, CalendarDots } from "@phosphor-icons/react";
+import { useCallback, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { CalendarBlank, CalendarDots, FilePlus } from "@phosphor-icons/react";
+import { nodeOf } from "@/modules/ui/dom-target";
+import { useEscapeLayer } from "@/modules/ui/ui/escape-layers";
+import { layerHost } from "@/modules/ui/ui/layer-host";
+import { caretPopoverSpot, type CaretSpot } from "@/modules/ui/ui/caret-popover-spot";
+import { usePhone } from "@/modules/ui/ui/use-phone";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, PageIcon } from "@/modules/ui/ui/ui";
 import { matchedAlias, pageAliases } from "@/modules/shared/aliases";
@@ -93,6 +99,8 @@ export function MentionPicker({
   dates = false,
   peopleFirst = false,
   selfId,
+  anchor,
+  onCreatePage,
 }: {
   open: boolean;
   query: string;
@@ -119,10 +127,21 @@ export function MentionPicker({
   // task line, where a person is who the task is given to).
   peopleFirst?: boolean;
   selfId?: string;
+  // Where the caret is: the picker is a small popover there (Notion's "@"),
+  // not a dialog. Then the dates come first (today and tomorrow while
+  // nothing is typed), then people and pages; records and files only once
+  // something is typed, "New page" last. On a phone it stays a sheet.
+  // `host`: the editor, so the popover stays inside a dialog around it.
+  anchor?: { left: number; top: number; bottom: number; host?: Element | null } | null;
+  // "Neue Seite": a sub-page linked where the "@" was.
+  onCreatePage?: () => void;
 }) {
   const t = useT();
   const locale = useLocale();
   const listId = useId();
+  const phone = usePhone();
+  const popover = !!anchor && !phone;
+  const panel = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
   const term = query.trim().toLowerCase();
   // Pages match by title or by an alias ("Chauffage · PAC"). Only while the
@@ -138,6 +157,8 @@ export function MentionPicker({
         })
         // Journal days after all other pages (a journal has hundreds).
         .sort((a, b) => Number(!!a.page.journal_date) - Number(!!b.page.journal_date));
+  // The popover without a search: a few pages, journal days left out.
+  const pageHits = popover && !term ? found.filter(({ page }) => !page.journal_date).slice(0, 5) : found;
   // "@heute", "@gestern", "@2026-10-27": a link to that day of the journal.
   const day = journalDayQuery(term);
   const journalDays = new Set(open ? pages.filter((p) => p.journal_date).map((p) => p.journal_date) : []);
@@ -150,7 +171,13 @@ export function MentionPicker({
   const peopleItems = people.map((member) => ({ key: `member:${member.id}`, pick: () => onPick({ kind: "person", member }) }));
   const untitled = t("Ohne Titel", "Untitled");
   // The text is a date: first; a word being typed: after the pages.
-  const dateHits = dates && open ? dateChipSuggestions(query, { today: todayLocal(), locale, zone: readerZone() }) : { exact: false, dates: [] };
+  const dateContext = { today: todayLocal(), locale, zone: readerZone() };
+  const dateHits = !dates || !open
+    ? { exact: false, dates: [] }
+    : popover && !term
+      ? // Nothing typed yet: today and tomorrow, as Notion offers them.
+        { exact: true, dates: ["today", "tomorrow"].flatMap((word) => dateChipSuggestions(word, dateContext).dates.slice(0, 1)) }
+      : dateChipSuggestions(query, dateContext);
   const dateItems = dateHits.dates.map((value) => ({ key: `date:${chipIso(value)}`, pick: () => onPick({ kind: "date", value }) }));
   const place = dateChipPlace({ exact: dateHits.exact, journalToday: !!day && dayOpen && day.label === "today" });
   const items: Item[] = [
@@ -158,7 +185,8 @@ export function MentionPicker({
     ...(place === "first" ? dateItems : []),
     ...(day && dayOpen ? [{ key: "day", pick: () => onPick({ kind: "day", date: day.date }) }] : []),
     ...(place === "after-journal" ? dateItems : []),
-    ...found.map(({ page, alias }) => ({
+    ...(popover && !peopleFirst ? peopleItems : []),
+    ...pageHits.map(({ page, alias }) => ({
       key: `page:${page.id}`,
       // Found by an alias: the alias is the link text.
       pick: () => onPick({ kind: "page", page, title: alias || page.title || untitled }),
@@ -169,8 +197,10 @@ export function MentionPicker({
       key: `record:${record.rowId}`,
       pick: () => onPick({ kind: "record", record, title: record.alias || record.title || untitled }),
     })),
-    ...(peopleFirst ? [] : peopleItems),
+    ...(peopleFirst || popover ? [] : peopleItems),
     ...fileHits.map((file) => ({ key: `file:${file.id}`, pick: () => onPick({ kind: "file", file }) })),
+    // "Neue Seite" only before a search: the new page has no title yet.
+    ...(popover && onCreatePage && !term ? [{ key: "new-page", pick: () => onCreatePage() }] : []),
   ];
   // The highlight follows its hit, not its place: records and blocks that
   // arrive later from the server do not move it. It starts at the first hit
@@ -231,15 +261,16 @@ export function MentionPicker({
       ))}
     </div>
   );
-  return (
-    <Modal sheet
-      onCloseAutoFocus={onCloseAutoFocus}
-      open={open}
-      onEscapeKeyDown={() => onUnmatched?.()}
-      onClose={onClose}
-      title={t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person")}
-    >
-      <div className="reference-list">
+  const close = (unmatched: boolean) => {
+    if (unmatched) onUnmatched?.();
+    onClose();
+    if (popover) {
+      const event = new Event("focus", { cancelable: true });
+      onCloseAutoFocus?.(event);
+    }
+  };
+  const content = (
+      <div className={`reference-list${popover ? " reference-popover-list" : ""}`}>
         <input
           className="input"
           autoFocus
@@ -262,9 +293,13 @@ export function MentionPicker({
               const item = items[index];
               if (item) item.pick();
               else onUnmatched?.();
+            } else if (popover && e.key === "Backspace" && !query) {
+              // Back over the "@": the popover goes, as in the text.
+              e.preventDefault();
+              close(false);
             }
           }}
-          placeholder={t("Suchen …", "Search …")}
+          placeholder={popover ? t("Seite, Person oder Datum …", "Page, person or date …") : t("Suchen …", "Search …")}
           aria-label={t("Seiten, Einträge und Personen suchen", "Search pages, records and people")}
         />
         <div id={`${listId}-list`} role="listbox" aria-label={t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person")}>
@@ -288,10 +323,11 @@ export function MentionPicker({
             </div>
           )}
           {place === "after-journal" && dateGroup}
-          {found.length > 0 && (
+          {popover && !peopleFirst && peopleGroup}
+          {pageHits.length > 0 && (
             <div role="group" aria-labelledby={`${listId}-pages`}>
-              <h3 id={`${listId}-pages`} role="presentation">{t("Seiten", "Pages")}</h3>
-              {found.map(({ page: p, alias }) => (
+              <h3 id={`${listId}-pages`} role="presentation">{popover ? t("Link zur Seite", "Link to page") : t("Seiten", "Pages")}</h3>
+              {pageHits.map(({ page: p, alias }) => (
                 <button key={p.id} {...option(`page:${p.id}`)}>
                   <PageIcon name={shownPageIcon(p.icon || "", p.kind || "document")} />
                   {p.title}
@@ -302,8 +338,8 @@ export function MentionPicker({
           )}
           {place === "after-pages" && dateGroup}
           {extra?.render(option)}
-          <RecordReferences hits={records} query={query} labelId={`${listId}-records`} option={option} />
-          {!peopleFirst && peopleGroup}
+          {(!popover || term) && <RecordReferences hits={records} query={query} labelId={`${listId}-records`} option={option} />}
+          {!peopleFirst && !popover && peopleGroup}
           {fileHits.length > 0 && (
             <div role="group" aria-labelledby={`${listId}-files`}>
               <h3 id={`${listId}-files`} role="presentation">{t("Dateien", "Files")}</h3>
@@ -318,8 +354,71 @@ export function MentionPicker({
               ))}
             </div>
           )}
+          {popover && onCreatePage && !term && (
+            <div role="group" aria-label={t("Neu", "New")} className="reference-new">
+              <button {...option("new-page")}>
+                <FilePlus />
+                {t("Neue Seite", "New page")}
+              </button>
+            </div>
+          )}
         </div>
       </div>
+  );
+  // The popover: under the caret, above it without room; a press elsewhere
+  // or Escape closes it (Escape types the "@" and the search back).
+  const [spot, setSpot] = useState<CaretSpot | null>(null);
+  useLayoutSync(() => {
+    if (!popover || !open || !anchor) return;
+    const el = panel.current;
+    if (!el) return;
+    // Under the caret, above it without room, else on the side with more
+    // room and no taller than it.
+    const place = () => setSpot(caretPopoverSpot(anchor, { width: el.offsetWidth, height: el.offsetHeight }, 4));
+    place();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    observer?.observe(el);
+    return () => observer?.disconnect();
+  }, [popover, open, anchor]);
+  const onOutside = useEffectEvent((event: PointerEvent) => {
+    if (!panel.current?.contains(nodeOf(event.target))) close(false);
+  });
+  useSubscription(() => {
+    if (!popover || !open) return () => {};
+    const outside = (event: PointerEvent) => onOutside(event);
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [popover, open]);
+  useEscapeLayer(popover && open, (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    close(true);
+  });
+  if (popover) {
+    if (!open || typeof document === "undefined") return null;
+    return createPortal(
+      <div
+        ref={panel}
+        data-layer=""
+        role="dialog"
+        aria-label={t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person")}
+        className="mention-popover"
+        style={{ position: "fixed", left: spot?.left ?? -9999, top: spot?.top ?? 0, maxHeight: spot?.maxHeight }}
+      >
+        {content}
+      </div>,
+      layerHost(anchor?.host),
+    );
+  }
+  return (
+    <Modal sheet
+      onCloseAutoFocus={onCloseAutoFocus}
+      open={open}
+      onEscapeKeyDown={() => onUnmatched?.()}
+      onClose={onClose}
+      title={t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person")}
+    >
+      {content}
     </Modal>
   );
 }

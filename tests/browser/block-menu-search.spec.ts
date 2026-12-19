@@ -115,7 +115,7 @@ test("search, flyouts, all block types, colours and shortcuts in the block menu"
   await expect(editor.locator('p[data-block-color="green-background"]')).toHaveText("Charlie");
   await open("Charlie");
   await page.getByRole("menuitem", { name: "Farbe" }).hover();
-  await colours.getByRole("menuitemradio", { name: "Rot", exact: true }).click();
+  await colours.getByRole("menuitemradio", { name: "Rot (Text)", exact: true }).click();
   await expect(editor.locator('p[data-block-color="red"]')).toHaveText("Charlie");
   expect(await editor.locator('p[data-block-color="red"]').evaluate((p) => getComputedStyle(p).color)).not.toBe(
     await editor.getByText("Ende", { exact: true }).evaluate((p) => getComputedStyle(p).color),

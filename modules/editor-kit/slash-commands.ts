@@ -42,6 +42,9 @@ export type SlashCommand = {
   // The markdown that makes the same block while typing ("#", "-", "1."),
   // shown grey at the right of its row.
   shortcut?: string;
+  // Listed only while filtering (the callout kinds: "/tip" finds the tip
+  // callout, the plain menu shows one Callout).
+  searchOnly?: boolean;
   // A second level: choosing the entry shows these instead of inserting
   // (the callout kinds). They are also found directly when typing.
   children?: SlashCommand[];
@@ -114,7 +117,7 @@ export function slashSections<T extends Omit<SlashCommand, "children">>(
     if (recent.length) sections.push({ group: "recent", items: recent });
     for (const group of SLASH_GROUPS) {
       const items = commands
-        .filter((command) => (command.group || "advanced") === group)
+        .filter((command) => (command.group || "advanced") === group && !command.searchOnly)
         .map((command, index) => ({ command, index }))
         .sort((a, b) => orderOf(a.command) - orderOf(b.command) || a.index - b.index)
         .map((entry) => entry.command);
