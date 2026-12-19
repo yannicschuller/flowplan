@@ -146,7 +146,7 @@ test.afterEach(() => {
   if (hook) rmSync(hook, { force: true });
 });
 
-test("⌘D on a selected row duplicates every selected record, also those not loaded, with undo", async ({ page }, info) => {
+for (const trigger of ["⌘D", "toolbar"]) test(`${trigger} duplicates every selected record, also those not loaded, with undo`, async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "keys");
   test.skip(!hook, "needs the server's data folder (FLOWPLAN_DATA_DIR) for the threshold hook");
   writeFileSync(hook!, "50");
@@ -167,7 +167,8 @@ test("⌘D on a selected row duplicates every selected record, also those not lo
   await expect(bar).toContainText("Alle 250 ausgewählt");
 
   await row.first().locator(".row-title-link").focus();
-  await page.keyboard.press("ControlOrMeta+d");
+  if (trigger === "toolbar") await bar.getByRole("button", { name: "Duplizieren", exact: true }).click();
+  else await page.keyboard.press("ControlOrMeta+d");
   // Undone with Mod+Z while the notice shows: the reload of 500 records
   // keeps the page too busy for a pointer to settle on the notice in time.
   const notice = page.getByRole("status").filter({ hasText: "250 Einträge dupliziert" });

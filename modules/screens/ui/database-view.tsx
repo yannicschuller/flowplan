@@ -1536,7 +1536,7 @@ function DatabaseViewBody({
     if (result) {
       setSelection(new Map());
       setBulk(null);
-      if (!undoShownSince(since))
+      if (toastSerial() === since)
         showToast({
           text:
             operation === "update"
