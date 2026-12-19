@@ -15,7 +15,7 @@ const database = () => {
   return db;
 };
 // A signed-in administrator, and two people: one live, one open but idle
-// for nine minutes.
+// for nine minutes. Returns when each was last active.
 async function seed(page: Page, stamp: string) {
   const db = database();
   const uid = randomUUID(),
@@ -34,6 +34,7 @@ async function seed(page: Page, stamp: string) {
     db.close();
   }
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
+  return { lina: now - 5_000, ida: now - 9 * 60_000 };
 }
 
 test("users: Live, Heute aktiv and Aktiv (30 Tage), DAU / WAU / MAU, a green dot only when live", async ({ browser }, info) => {
@@ -46,7 +47,7 @@ test("users: Live, Heute aktiv and Aktiv (30 Tage), DAU / WAU / MAU, a green dot
     const page = await context.newPage();
     page.on("pageerror", (e) => errors.push(e.message));
     const stamp = Date.now().toString(36);
-    await seed(page, stamp);
+    const activeAt = await seed(page, stamp);
     await page.goto(`${origin}/#settings/instance/users`);
     const filters = page.locator(".admin-user-filters");
     await expect(filters).toBeVisible({ timeout: 30_000 });
@@ -71,13 +72,18 @@ test("users: Live, Heute aktiv and Aktiv (30 Tage), DAU / WAU / MAU, a green dot
     const dot = await idle.locator("i").evaluate((i) => getComputedStyle(i).backgroundColor);
     expect(dot).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
 
-    // Live keeps only Lina; Heute aktiv both.
+    // Live keeps only Lina; Heute aktiv both – "today" is since midnight in
+    // the browser's time zone, so in the first minutes after midnight Ida
+    // (and for five seconds Lina) were last active yesterday.
     await filters.getByRole("button", { name: /^Live/ }).click();
     await expect(row(`Lina Live ${stamp}`)).toBeVisible();
     await expect(row(`Ida Idle ${stamp}`)).toHaveCount(0);
+    const midnight = await page.evaluate(() => new Date().setHours(0, 0, 0, 0));
     await filters.getByRole("button", { name: /^Heute aktiv/ }).click();
-    await expect(row(`Lina Live ${stamp}`)).toBeVisible();
-    await expect(row(`Ida Idle ${stamp}`)).toBeVisible();
+    await expect(filters.getByRole("button", { name: /^Heute aktiv/ })).toHaveAttribute("aria-pressed", "true");
+    for (const [name, at] of [[`Lina Live ${stamp}`, activeAt.lina], [`Ida Idle ${stamp}`, activeAt.ida]] as const)
+      if (at >= midnight) await expect(row(name)).toBeVisible();
+      else await expect(row(name)).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await context.close();
