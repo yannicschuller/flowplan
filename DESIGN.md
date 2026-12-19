@@ -158,6 +158,46 @@ vertikalem Innenabstand in der 30-px-Zeile; jede Aktion erhält ihren eigenen
 Hoverzustand, ohne die Zeilenfläche zu färben. Auf groben Zeigegeräten bleiben
 die Trefferflächen mindestens 44 px hoch.
 
+## Editor
+
+- **Kleine Fenster statt Dialoge:** Link, „@“ und Formeln öffnen am
+  Desktop ein Popover an der Auswahl bzw. am Cursor (ohne Platz darunter
+  darüber). Ein Klick daneben oder Escape schließt es, der Fokus geht in den
+  Text zurück. Auf dem Telefon bleiben es Bottom Sheets, Formeln in schmalen
+  Fenstern ein Dialog.
+- **Link-Popover:** ein Feld „Link einfügen oder Seiten suchen“, darunter die
+  zuletzt bearbeiteten Seiten bzw. Treffer; Pfeiltasten und Enter wählen.
+  Nur http(s)-, mailto- und relative Adressen; sonst eine Meldung, das
+  Popover bleibt offen.
+- **„@“-Popover:** leer zeigt es heute und morgen, Personen und fünf Seiten;
+  „Neue Seite“ nur, wer im Bereich Seiten anlegen darf (nicht in
+  eingebetteten Editoren und im Journal). Rücktaste im leeren Feld schließt es.
+- **Datum im Text:** graue Inline-Schrift mit vorangestelltem „@“, ohne
+  Rahmen und Fläche.
+- **Codeblock:** graue Fläche ohne Rahmen. Sprache, Zeilenumbruch und
+  Kopieren schweben oben rechts und erscheinen bei Hover oder Fokus; auf
+  Touchgeräten sind sie immer sichtbar.
+- **Hinweis („/callout“):** heller Kasten mit Emoji links; ein Klick auf das
+  Emoji öffnet die Symbolauswahl. Die fünf Hinweisarten findet die Suche.
+- **Textmenü kompakt:** „Umwandeln in“ und „…“ öffnen das Blockmenü des
+  Blocks; „…“ bringt dort die Ansicht „Formatieren“ mit. Die Farbauswahl
+  bleibt nach einer Wahl offen. Blockfarben nennen ihre Art („Rot (Text)“)
+  und die zuletzt genutzte steht oben.
+- **Blockhinweise** (Tooltips der Griffe) sind dunkel: Fläche `--text`,
+  Schrift `--bg`.
+- **„/“ ohne Suchtext** zeigt grau „Tippen zum Suchen …“ in der Zeile; nur
+  Darstellung, nicht Teil des Dokuments. Gefilterte Zeilen nennen ihre Gruppe.
+- **Spalten:** 46 px Abstand, ohne Rahmen; beim Bearbeiten ein schwacher
+  Umriss nur bei Hover oder Fokus.
+- **Zitat** mit Balken in 80 % `--text`; **Aufklappblock** mit gefülltem
+  Dreieck.
+- **Tabellen:** neue Tabellen ohne Kopfzeile; Kopfzeile, Kopfspalte und „In
+  Datenbank umwandeln“ stehen im Blockmenü (nur beim Bearbeiten).
+- **Bildleiste:** Kommentar, Beschriftung, Zuschneiden, Markieren,
+  Herunterladen, Vergrößern und „…“ (Ersetzen, Duplizieren, Drehen).
+  Größengriffe sind graue Pillen innen am linken und rechten Rand; sie
+  mischen festes Schwarz, weil sie über dem Bild liegen.
+
 ## Logo
 
 - **Bildmarke:** eine massive Planfläche oben, darunter zwei Ebenen, die
