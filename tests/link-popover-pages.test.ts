@@ -66,3 +66,10 @@ test("a different URL path, query or fragment keeps the address first", () => {
     assert.deepEqual(linkPopoverRows(hits, query, linkPopoverUrl(query)).map((row) => row.kind), ["url", "page"]);
   }
 });
+
+test("a full title ignoring case and accents outranks eight newer prefixes", () => {
+  const pages = Array.from({ length: 9 }, (_, i) => ({ id: String(i), title: i ? `Café Notes ${i}` : "Café Notes", icon: "", updated_at: String(i) }));
+  const hits = linkPopoverPages(pages, "cafe notes");
+  assert.equal(hits[0].id, "0");
+  assert.equal(hits.length, 8);
+});

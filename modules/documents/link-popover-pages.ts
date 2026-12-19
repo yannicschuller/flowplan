@@ -33,9 +33,10 @@ export function linkPopoverPages<T extends LinkPopoverPage>(pages: readonly T[],
   const live = pages.filter((page) => !page.deleted_at);
   const recent = (a: T, b: T) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0);
   if (!q) return [...live].sort(recent).slice(0, max);
-  const key = titleKey(query);
+  const exactKey = linkPopoverUrl(query) ? titleKey : fold;
+  const key = exactKey(query);
   const scored = live
-    .map((page) => ({ page, exact: titleKey(page.title) === key, at: fold(page.title).indexOf(q) }))
+    .map((page) => ({ page, exact: exactKey(page.title) === key, at: fold(page.title).indexOf(q) }))
     .filter((entry) => entry.at >= 0)
     .sort((a, b) => Number(b.exact) - Number(a.exact) || Number(a.at !== 0) - Number(b.at !== 0) || recent(a.page, b.page));
   return scored.slice(0, max).map((entry) => entry.page);
