@@ -7,7 +7,7 @@
 .editor-columns {
   --columns-count: 2;
   --column-share: 50;
-  --columns-gap: 22px;
+  --columns-gap: 46px;
   /* Side by side only while every column gets at least this much: three
      columns at normal page width (the dashboard template), stacked on
      phones even for two. */
@@ -34,9 +34,19 @@
   flex: var(--column-width, var(--column-share)) 1
     calc((var(--columns-count) * var(--column-min) + (var(--columns-count) - 1) * var(--columns-gap) - 100%) * 999);
   min-width: 0;
-  padding: 4px;
-  border: 1px dashed var(--border);
   border-radius: 4px;
+}
+/* No frame of its own: a faint outline only while the pointer or the caret
+   is in a column of an editable page, so its edge can be found. */
+.ProseMirror[contenteditable="true"] .editor-column:focus-within {
+  outline: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  outline-offset: 4px;
+}
+@media (hover: hover) {
+  .ProseMirror[contenteditable="true"] .editor-column:hover {
+    outline: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    outline-offset: 4px;
+  }
 }
 .editor-column[data-width="20"] {
   --column-width: 20;

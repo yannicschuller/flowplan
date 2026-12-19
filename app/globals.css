@@ -2515,13 +2515,14 @@ a.icon-button {
   font-variant-numeric: tabular-nums;
 }
 .document-editor blockquote {
-  border-left: 3px solid #b9ccec;
-  margin: 22px 0;
+  /* A dark bar in the text colour and body text, as in Notion. */
+  border-left: 3px solid color-mix(in srgb, var(--text) 80%, transparent);
+  margin: 4px 0;
   /* Border and padding of 25 px: the handle of the paragraph inside then
      sits next to the quote's own handle, not partly on it (each a 24 px
      target, WCAG 2.5.8). */
   padding: 4px 0 4px 22px;
-  color: var(--secondary);
+  color: var(--text);
 }
 .document-editor blockquote p {
   margin: 0;
@@ -3284,7 +3285,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 }
 .document-editor summary {
   cursor: pointer;
-  font-weight: 600;
+  /* Body weight, as a paragraph; only toggle headings are bold. */
+  font-weight: 400;
 }
 .document-editor details > div {
   padding-block: 4px 0;
@@ -24733,7 +24735,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .document-editor blockquote[dir="rtl"],
 .document-editor [dir="rtl"] blockquote:not([dir="ltr"]) {
   border-left: 0;
-  border-right: 3px solid #b9ccec;
+  border-right: 3px solid color-mix(in srgb, var(--text) 80%, transparent);
   padding: 4px 22px 4px 0;
 }
 :is(.editor-callout, aside[data-callout]):is([dir="rtl"], [dir="rtl"] :not([dir="ltr"])) {
