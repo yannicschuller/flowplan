@@ -63,7 +63,7 @@ export function useShortcutRows(shell: ShellModel) {
     home: { label: t("Startseite", "Home"), icon: House, shown: shown.home, inBar: true, selected: screen === "home", ...opening("home", () => go("home")) },
     search: { label: t("Suchen", "Search"), icon: MagnifyingGlass, shown: shown.search, inBar: true, run: () => paletteHandle.openSearch() },
     ask: { label: t("KI fragen", "Ask AI"), icon: Sparkle, shown: shown.ask, run: () => sidePanels.openAsk("") },
-    newPage: { label: t("Neue Seite", "New page"), icon: NotePencil, shown: shown.newPage, inBar: true, run: () => addPageFlow.newPageFromNavigation() },
+    newPage: { label: t("Neue Seite", "New page"), icon: NotePencil, shown: shown.newPage, inBar: true, run: (e) => addPageFlow.newPageFromNavigation(e.shiftKey) },
     meetings: { label: t("Meetings", "Meetings"), icon: CalendarCheck, shown: shown.meetings, selected: screen === "meetings", run: () => go("meetings") },
     library: { label: t("Bibliothek", "Library"), icon: Books, shown: shown.library, selected: libraryHome, ...opening(LIBRARY_HOME, openLibraryHome) },
     inbox: {

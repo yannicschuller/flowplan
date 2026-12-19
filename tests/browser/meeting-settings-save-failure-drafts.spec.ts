@@ -68,7 +68,7 @@ for (const field of cases) {
 
       // A failed request must leave the user's text in the editor. The server
       // must still report its pre-request value.
-      await expect(page.locator('.toast-live[role="alert"]')).toContainText("Synthetic save failure");
+      await expect(page.getByRole("alert").filter({ hasText: "Synthetic save failure" })).toBeVisible();
       await expect.soft(input).toHaveValue(field.draft);
       const stored = await readSettings();
       expect(stored[field.field]).toBe(before[field.field]);

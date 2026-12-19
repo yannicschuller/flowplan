@@ -53,8 +53,8 @@ fixedToolbarTest("the link dialog sets and changes the text with the address, in
   await selectWord(page, paragraph, "Welt");
   await linkButton.click();
   let dialog = page.getByRole("dialog", { name: "Link einfügen" });
-  const text = dialog.getByLabel("Text", { exact: true });
-  const address = dialog.getByLabel("Adresse", { exact: true });
+  const text = dialog.getByLabel("Linktext", { exact: true });
+  const address = dialog.getByRole("combobox", { name: "Link einfügen oder Seiten suchen" });
   await expect(text).toHaveValue("Welt");
   await expect(address).toHaveValue("");
   await text.fill("schöne Welt");
@@ -71,10 +71,10 @@ fixedToolbarTest("the link dialog sets and changes the text with the address, in
   await page.keyboard.press("ArrowLeft");
   await linkButton.click();
   dialog = page.getByRole("dialog", { name: "Link bearbeiten" });
-  await expect(dialog.getByLabel("Text", { exact: true })).toHaveValue("Altlink");
-  await expect(dialog.getByLabel("Adresse", { exact: true })).toHaveValue("https://example.com/");
-  await dialog.getByLabel("Text", { exact: true }).fill("Neuer Link");
-  await dialog.getByLabel("Text", { exact: true }).press("Enter");
+  await expect(dialog.getByLabel("Linktext", { exact: true })).toHaveValue("Altlink");
+  await expect(dialog.getByRole("combobox", { name: "Link einfügen oder Seiten suchen" })).toHaveValue("https://example.com/");
+  await dialog.getByLabel("Linktext", { exact: true }).fill("Neuer Link");
+  await dialog.getByLabel("Linktext", { exact: true }).press("Enter");
   await expect(dialog).toBeHidden();
   await expect(content.locator('a[href="https://example.com/"]')).toHaveText("Neuer Link");
   await expect(paragraph).toHaveText("Hallo schöne Welt und Neuer Link Ende");
@@ -83,7 +83,7 @@ fixedToolbarTest("the link dialog sets and changes the text with the address, in
   await selectWord(page, paragraph, "Hallo");
   await linkButton.click();
   dialog = page.getByRole("dialog", { name: "Link einfügen" });
-  await dialog.getByLabel("Text", { exact: true }).fill("Weg");
+  await dialog.getByLabel("Linktext", { exact: true }).fill("Weg");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(paragraph).toHaveText("Hallo schöne Welt und Neuer Link Ende");

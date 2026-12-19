@@ -88,8 +88,8 @@ Eine Seite mit Kennzahlen und Diagrammen, die mehrere Personen gemeinsam ansehen
 
 ::: steps
 
-1. Neben einem Bereich in der Seitenleiste auf **+** klicken oder auf der Startseite **Neue Seite** wählen.
-2. Oben einen Namen eingeben und darunter die Art wählen: **Dokument**, **Datenbank**, **Whiteboard**, **Journal**, **Dashboard**, **Notizbuch**, **Workflow** oder **Aus Vorlage** (mit den Pfeiltasten geht es auch per Tastatur). Eine Zeile darunter beschreibt die gewählte Art, bei Datenbank und Notizbuch folgen gleich dort ihre Optionen; **Bereich** legt fest, wo die Seite entsteht.
+1. In der Seitenleiste oder auf der Startseite **Neue Seite** wählen: Ein Dokument ohne Titel öffnet sich, der Titel ist markiert {since=0.15.1}. **+** neben einem Bereich, <kbd>Umschalt</kbd>-Klick oder das runde **+** des Telefons öffnet stattdessen das Fenster **Neue Seite**.
+2. Dort oben einen Namen eingeben und darunter die Art wählen: **Dokument**, **Datenbank**, **Whiteboard**, **Journal**, **Dashboard**, **Notizbuch**, **Workflow** oder **Aus Vorlage** (mit den Pfeiltasten geht es auch per Tastatur). Eine Zeile darunter beschreibt die gewählte Art, bei Datenbank und Notizbuch folgen gleich dort ihre Optionen; **Bereich** legt fest, wo die Seite entsteht.
 3. **Seite erstellen** (auf dem Telefon bleiben die Knöpfe über der Bildschirmtastatur) und losschreiben. Gespeichert wird automatisch, auch ohne Verbindung.
 
 :::

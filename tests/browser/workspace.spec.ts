@@ -33,12 +33,8 @@ fixedToolbarTest("workspace, documents, databases and mobile navigation", async 
     path: `test-results/${testInfo.project.name}-home.png`,
     fullPage: true,
   });
+  // The idea opens as a new untitled page at once.
   await page.getByRole("button", { name: /Eine Idee festhalten/ }).click();
-  const title = `Test ${testInfo.project.name} ${Date.now()}`;
-  await page.getByPlaceholder("Wie heißt deine Seite?").fill(title);
-  await page
-    .getByRole("button", { name: "Seite erstellen", exact: true })
-    .click();
   await expect(page.locator(".tiptap")).toBeVisible();
   await page.locator(".tiptap").click();
   await page.keyboard.type("Gemeinsam planen und Ideen festhalten.");

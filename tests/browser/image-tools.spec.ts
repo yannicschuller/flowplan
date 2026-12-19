@@ -64,7 +64,7 @@ test("images: a corner toolbar with caption, download, full screen and more", as
   expect(bar.x + bar.width).toBeGreaterThan(pic.x + pic.width - 20);
   expect(bar.y).toBeGreaterThanOrEqual(pic.y);
   expect(bar.y).toBeLessThan(pic.y + 20);
-  for (const name of ["Kommentieren", "Beschriftung", "Bild ersetzen", "Herunterladen", "Bild vergrößern", "Weitere Bildaktionen"])
+  for (const name of ["Kommentieren", "Beschriftung", "Herunterladen", "Bild vergrößern", "Weitere Bildaktionen"])
     await expect(toolbar.getByRole("button", { name }), name).toBeVisible();
   // No "Add caption" button below the image any more; the resize handles stay.
   await expect(editor.locator(".block-caption-add:visible")).toHaveCount(0);
@@ -95,7 +95,7 @@ test("images: a corner toolbar with caption, download, full screen and more", as
   await showToolbar();
   await toolbar.getByRole("button", { name: "Weitere Bildaktionen" }).click();
   const more = page.getByRole("menu", { name: "Bild" }).or(page.locator(".block-menu-sheet"));
-  for (const name of ["Links", "Mitte", "Rechts", "Bild markieren", "Bild kopieren", "Link zum Block kopieren", "Löschen"])
+  for (const name of ["Links", "Mitte", "Rechts", "Bild ersetzen", "Duplizieren", "Bild markieren", "Bild kopieren", "Link zum Block kopieren", "Löschen"])
     await expect(more.getByRole("menuitem", { name, exact: true }).or(more.getByRole("menuitemradio", { name, exact: true })), name).toHaveCount(1);
   await more.getByRole("menuitemradio", { name: "Mitte", exact: true }).click();
   await expect(editor.locator("img[data-align='center']")).toHaveCount(1);
@@ -103,10 +103,11 @@ test("images: a corner toolbar with caption, download, full screen and more", as
     text = (await editor.boundingBox())!;
   expect(Math.abs(centred.x + centred.width / 2 - (text.x + text.width / 2))).toBeLessThan(30);
 
-  // Replace: a new picture in the same place; the caption stays.
+  // Replace (in "…"): a new picture in the same place; the caption stays.
   await showToolbar();
   const chooser = page.waitForEvent("filechooser");
-  await toolbar.getByRole("button", { name: "Bild ersetzen" }).click();
+  await toolbar.getByRole("button", { name: "Weitere Bildaktionen" }).click();
+  await more.getByRole("menuitem", { name: "Bild ersetzen", exact: true }).click();
   await (await chooser).setFiles({ name: "rot.png", mimeType: "image/png", buffer: other });
   await expect(editor.locator("img[alt='rot.png']")).toHaveCount(1, { timeout: 15_000 });
   await expect(editor.locator("img[data-align='center']")).toHaveCount(1);

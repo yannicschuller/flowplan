@@ -186,7 +186,7 @@ fixedToolbarTest("customizing the toolbar: preview, dividers, blocks as buttons,
     await preview.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `test-results/toolbar-layout-preview-${info.project.name}.png` });
 
-    // In the page: "Tabelle" inserts a table, "Callout" opens its kinds.
+    // In the page: "Tabelle" inserts a table, "Callout" a plain callout.
     await page.goto(`/#page=${host.id}`);
     const bar = page.getByRole("toolbar", { name: "Textformatierung" });
     await expect(bar).toBeVisible({ timeout: 30_000 });
@@ -197,9 +197,6 @@ fixedToolbarTest("customizing the toolbar: preview, dividers, blocks as buttons,
     await expect(content.locator("p", { hasText: "Ein Absatz" })).toHaveCount(1);
     await content.locator("p", { hasText: "Ein Absatz" }).click();
     await bar.getByRole("button", { name: "Callout", exact: true }).click();
-    const kinds = page.getByRole("listbox", { name: "Callout" });
-    await expect(kinds.getByRole("option")).toHaveCount(5);
-    await kinds.getByRole("option").first().click();
     await expect(content.locator("[data-callout]")).not.toHaveCount(0);
 
     // Reset: nothing customized any more, Reset disabled again.

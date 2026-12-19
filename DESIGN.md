@@ -185,6 +185,50 @@ Ansicht sofort anlegt. Am Telefon öffnet das Menü als Sheet und das Umbenennen
 als Dialog; nur die Tabellenansicht einer geöffneten Datenbank (Karten oder
 Tabelle) legt Ansichten über den Dialog mit Name und Typ an.
 
+## Editor
+
+- **Kleine Fenster statt Dialoge:** Link, „@“ und Formeln öffnen am
+  Desktop ein Popover an der Auswahl bzw. am Cursor (ohne Platz darunter
+  darüber; passt es auf keine Seite, auf die mit mehr Platz, nur so hoch wie
+  dieser, die Liste scrollt). Ein Klick daneben oder Escape schließt es, der Fokus geht in den
+  Text zurück. Auf dem Telefon bleiben es Bottom Sheets, Formeln in schmalen
+  Fenstern ein Dialog.
+- **Link-Popover:** ein Feld „Link einfügen oder Seiten suchen“, darunter die
+  zuletzt bearbeiteten Seiten bzw. Treffer; Pfeiltasten und Enter wählen.
+  Nur http(s)-, mailto- und relative Adressen (Schema auch in Großbuchstaben,
+  gespeichert klein); sonst eine Meldung, das Popover bleibt offen. Sieht die
+  Eingabe wie eine Adresse aus („spec.md“), stehen die passenden Seiten
+  trotzdem in der Liste, eine Seite mit genau diesem Titel vor der Adresse.
+  Enter, das eine IME-Eingabe (Japanisch) abschließt, wählt nichts.
+- **„@“-Popover:** leer zeigt es heute und morgen, Personen und fünf Seiten;
+  „Neue Seite“ nur, wer im Bereich Seiten anlegen darf (nicht in
+  eingebetteten Editoren und im Journal). Rücktaste im leeren Feld schließt es.
+- **Datum im Text:** graue Inline-Schrift mit vorangestelltem „@“, ohne
+  Rahmen und Fläche.
+- **Codeblock:** graue Fläche ohne Rahmen. Sprache, Zeilenumbruch und
+  Kopieren schweben oben rechts und erscheinen bei Hover oder Fokus; auf
+  Touchgeräten stehen sie immer sichtbar als Zeile über dem Code.
+- **Hinweis („/callout“):** heller Kasten mit Emoji links; ein Klick auf das
+  Emoji öffnet die Symbolauswahl. Die fünf Hinweisarten findet die Suche.
+- **Textmenü kompakt:** „Umwandeln in“ und „…“ öffnen das Blockmenü des
+  Blocks; „…“ bringt dort die Ansicht „Formatieren“ mit. Die Farbauswahl
+  bleibt nach einer Wahl offen. Blockfarben nennen ihre Art („Rot (Text)“)
+  und die zuletzt genutzte steht oben.
+- **Blockhinweise** (Tooltips der Griffe) sind dunkel: Fläche `--text`,
+  Schrift `--bg`.
+- **„/“ ohne Suchtext** zeigt grau „Tippen zum Suchen …“ in der Zeile; nur
+  Darstellung, nicht Teil des Dokuments. Gefilterte Zeilen nennen ihre Gruppe.
+- **Spalten:** 46 px Abstand, ohne Rahmen; beim Bearbeiten ein schwacher
+  Umriss nur bei Hover oder Fokus.
+- **Zitat** mit Balken in 80 % `--text`; **Aufklappblock** mit gefülltem
+  Dreieck.
+- **Tabellen:** neue Tabellen ohne Kopfzeile; Kopfzeile, Kopfspalte und „In
+  Datenbank umwandeln“ stehen im Blockmenü (nur beim Bearbeiten).
+- **Bildleiste:** Kommentar, Beschriftung, Zuschneiden, Markieren,
+  Herunterladen, Vergrößern und „…“ (Ersetzen, Duplizieren, Drehen).
+  Größengriffe sind graue Pillen innen am linken und rechten Rand; sie
+  mischen festes Schwarz, weil sie über dem Bild liegen.
+
 ## Logo
 
 - **Bildmarke:** eine massive Planfläche oben, darunter zwei Ebenen, die
@@ -271,3 +315,16 @@ damit sich die 44-px-Trefferflächen nicht überlappen.
   Akzentschrift.
 - **Leere Zustände und Skelette** nutzen `--surface`/`--hover`, keine
   eigenen Grautöne.
+
+## Leere Seite und neue Seite
+
+- **Neue Seite** in der Seitenleiste legt sofort eine Seite ohne Titel an
+  und setzt den Cursor in den Titel; Umschalt-Klick öffnet die Auswahl
+  (Art, Bereich, Vorlage).
+- **Start-Chips** unter dem Text einer leeren Seite: Pillen (32 px hoch,
+  Radius 16 px, `--hover`-Fläche, Hover und geöffnet
+  `--sidebar-list-active`), 48 px Abstand nach oben, 8 px dazwischen,
+  darüber eine gedämpfte Beschriftung in `--text-sm`. „Mehr“ öffnet ein
+  Dropdown nach oben (mind. 200 px breit). Sichtbar nur, solange die Seite
+  leer ist und keine Unterseiten hat; ein deaktivierter Chip ist zu 60 %
+  deckend.

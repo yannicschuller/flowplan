@@ -224,7 +224,7 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     // "Neue Seite": no whiteboard; flashcards are there.
     await page.goto(`${origin}/`);
     if (mobile) await page.locator(".mobile-tab-bar").getByRole("button", { name: "Neue Seite" }).tap();
-    else await page.getByRole("button", { name: /Neue Seite/ }).first().click();
+    else await page.locator(".sidebar-new-page").click({ modifiers: ["Shift"] });
     const dialog = page.getByRole("dialog", { name: "Neue Seite", exact: true });
     await expect(dialog.getByRole("radio", { name: "Journal" })).toBeVisible();
     await expect(dialog.getByRole("radio", { name: "Whiteboard" })).toHaveCount(0);

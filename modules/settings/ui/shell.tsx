@@ -18,6 +18,7 @@ import { Sparkline } from "@/modules/ui/ui/sparkline";
 import type { SectionDef } from "@/modules/settings/ui/section-definition";
 import { useHistorySteps } from "@/modules/settings-kit/ui/history-buttons";
 import { goToStep } from "@/modules/settings-kit/history-nav";
+import { useSettingsDialog } from "@/modules/settings-kit/ui/settings-frame";
 
 // What a tile says about its section besides the title. Optional and only
 // on wide tiles: a figure with its label (`value` + `valueLabel`), a trend
@@ -259,6 +260,9 @@ export function Tile({
 export function SettingsDetail({ title, groupName, detailActions, section, anchor, Wrap, level, describePlace }: DetailProps) {
   const t = useT();
   const tx = useText();
+  // The dialog (wide screens) has no breadcrumb, back bar, icon tile or
+  // level marks: a title with its line of explanation, then the sections.
+  const dialog = useSettingsDialog();
   const heading = useRef<HTMLHeadingElement>(null);
   // Levels (#294): "Trotzdem zeigen" shows this section up to a higher
   // level for now; another section starts at the person's level again.
@@ -275,8 +279,10 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
   const { Component, Icon } = section;
   const destination = useMemo(() => ({ section: section.id, anchor, viewLevel }), [section.id, anchor, viewLevel]);
   useLayoutSync(() => {
-    if (!destination.anchor) heading.current?.focus({ preventScroll: true });
-  }, [destination]);
+    // The dialog keeps the focus where it is: the search at its start, the
+    // sidebar's link after a click.
+    if (!destination.anchor && !dialog) heading.current?.focus({ preventScroll: true });
+  }, [destination, dialog]);
   useSubscription(() => {
     // The anchor may appear once the section has loaded its data.
     let tries = 0;
@@ -318,13 +324,13 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
   return (
     <div className="settings-detail" data-detail={section.id}>
       {/* Phones: a sticky bar with "back" instead of the breadcrumb. */}
-      <div className="settings-detail-bar hidden main-narrow:flex main-narrow:position-sticky main-narrow:top-0 main-narrow:z-5 main-narrow:-mx-4 main-narrow:-mt-4 main-narrow:mb-3 main-narrow:px-2 main-narrow:py-1 main-narrow:border-b main-narrow:border-b-border main-narrow:bg-background">
+      {!dialog && <div className="settings-detail-bar hidden main-narrow:flex main-narrow:position-sticky main-narrow:top-0 main-narrow:z-5 main-narrow:-mx-4 main-narrow:-mt-4 main-narrow:mb-3 main-narrow:px-2 main-narrow:py-1 main-narrow:border-b main-narrow:border-b-border main-narrow:bg-background">
         <button type="button" className="settings-back main-narrow:gap-1.5 main-narrow:min-h-11 main-narrow:px-2.5 main-narrow:py-0 main-narrow:text-primary main-narrow:text-lg main-narrow:font-medium" onClick={back}>
           <ArrowLeft size={18} aria-hidden />
           <span>{backTitle}</span>
         </button>
-      </div>
-      <nav className="settings-breadcrumb flex flex-wrap items-center gap-1.5 mb-3.5 text-muted-foreground text-md main-narrow:hidden" aria-label={t("Pfad", "Path")}>
+      </div>}
+      {!dialog && <nav className="settings-breadcrumb flex flex-wrap items-center gap-1.5 mb-3.5 text-muted-foreground text-md main-narrow:hidden" aria-label={t("Pfad", "Path")}>
         <a className="text-secondary-text" href={settingsHash({ area: "settings" })}>
           {title}
         </a>
@@ -332,7 +338,7 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
         <span>{groupName}</span>
         <CaretRight size={12} aria-hidden />
         <span aria-current="page">{tx(section.title)}</span>
-      </nav>
+      </nav>}
       {/* The section's siblings are in the settings' sidebar (#532). Users
           (app/admin-users.css): the table takes the width, no gap. Hooks of
           the old CSS's rules: settings-detail-layout, -main, -head, -actions
@@ -342,15 +348,17 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
         {/* Panels never widen the page: the track and its children shrink. */}
         <div className="settings-detail-main min-w-0">
           <header className="settings-detail-head flex items-center gap-3.5 mb-5.5 main-narrow:flex-wrap main-narrow:gap-3 main-narrow:mb-4">
-            <span className={HEAD_ICON} aria-hidden>
-              <Icon size={22} />
-            </span>
+            {!dialog && (
+              <span className={HEAD_ICON} aria-hidden>
+                <Icon size={22} />
+              </span>
+            )}
             <div className="main-narrow:flex-1 main-narrow:min-w-0">
-              <h1 ref={heading} tabIndex={-1} className="mt-0 mx-0 mb-0.5 text-[1.625rem] leading-[1.2] focus:[outline:none] main-narrow:text-[1.375rem]">
+              <h1 ref={heading} tabIndex={-1} className={dialog ? "mt-0 mx-0 mb-1 text-[1.5rem] font-medium leading-tight focus:[outline:none]" : "mt-0 mx-0 mb-0.5 text-[1.625rem] leading-[1.2] focus:[outline:none] main-narrow:text-[1.375rem]"}>
                 {tx(section.title)}
               </h1>
-              {level && <LevelDot level={lowest} />}
-              <p className="m-0 text-secondary-text text-base">{tx(section.description)}</p>
+              {level && !dialog && <LevelDot level={lowest} />}
+              <p className={dialog ? "m-0 text-secondary-text text-[1rem]" : "m-0 text-secondary-text text-base"}>{tx(section.description)}</p>
             </div>
             {/* Alone, "Aktualisieren" sits in the title's row – centred on its
                 first line, not on the block with the description. */}

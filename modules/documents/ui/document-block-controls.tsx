@@ -24,6 +24,7 @@ import {
   ListChecks,
   Code,
   Columns,
+  Database,
   Tabs as TabsIcon,
   Rectangle,
   Copy,
@@ -58,6 +59,7 @@ import {
   TextOutdent,
   TextT,
   Trash,
+  TextAa,
 } from "@phosphor-icons/react";
 import {
   useCallback,
@@ -122,6 +124,9 @@ import EmojiPicker from "@/modules/ui/ui/emoji-picker";
 import { TEXT_DIRECTION_TYPES, setBlockDirection, textDirection, type BlockDirection } from "@/modules/document-model/text-direction";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
+import { registerBlockMenuOpener, type BlockMenuRequest } from "@/modules/documents/block-menu-request";
+import { lastBlockColor, rememberBlockColor } from "@/modules/documents/recent-colors";
+import { tableAt, tableHeaders, toggleHeaderLine } from "@/modules/documents/table-commands";
 import { usePhone } from "@/modules/ui/ui/use-phone";
 import { showToast } from "@/modules/ui/ui/toast";
 import { layerHost } from "@/modules/ui/ui/layer-host";
@@ -319,6 +324,7 @@ export function DocumentBlockControls({
   onTurnIntoPage,
   onAskAi,
   onSheetToTable,
+  onTableToDatabase,
   onRenameFile,
   comments = false,
 }: {
@@ -339,6 +345,8 @@ export function DocumentBlockControls({
   comments?: boolean;
   // "In Tabelle umwandeln" (#790) for the spreadsheet card at this position.
   onSheetToTable?: (pos: number) => void;
+  // "In Datenbank umwandeln" for the table at `pos`.
+  onTableToDatabase?: (pos: number) => void;
   // "Umbenennen" (#1138) for the uploaded file of the block at this
   // position (a file card, a player or an image).
   onRenameFile?: (pos: number) => void;
@@ -362,7 +370,7 @@ export function DocumentBlockControls({
     [error, setError] = useState("");
   // The menu of a block (a click on its handle) and the selection mode
   // ("Select" in it): circles in place of the handles and a bar of actions.
-  const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string; pointer?: boolean; chip?: number } | null>(null),
+  const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string; pointer?: boolean; chip?: number; format?: BlockMenuItem[] } | null>(null),
     [picking, setPicking] = useState(false);
   const pickingRef = useRef(false);
   // Choosing blocks with the mouse and the keyboard (#237), like Notion:
@@ -404,6 +412,42 @@ export function DocumentBlockControls({
       if (button.isConnected) setTip({ kind, left: button.offsetLeft, top: button.offsetTop + button.offsetHeight + 4 });
     }, 300);
   };
+  // The emoji of a callout is a button (Notion's): a click on it, in the
+  // callout's padding where the ::after symbol sits, opens the symbol
+  // dialog. The block menu's "Symbol" reaches the same by keyboard.
+  useSubscription(() => {
+    if (!editor) return () => {};
+    const dom = editor.view.dom;
+    const iconOf = (event: MouseEvent) => {
+      if (!editor.isEditable || event.button !== 0) return null;
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.matches("aside[data-callout][data-callout-icon]")) return null;
+      const box = target.getBoundingClientRect();
+      const rtl = getComputedStyle(target).direction === "rtl";
+      const x = rtl ? box.right - event.clientX : event.clientX - box.left;
+      const y = event.clientY - box.top;
+      return x >= 8 && x <= 44 && y >= 8 && y <= 44 ? target : null;
+    };
+    const down = (event: MouseEvent) => {
+      if (iconOf(event)) event.preventDefault();
+    };
+    const click = (event: MouseEvent) => {
+      const aside = iconOf(event);
+      if (!aside) return;
+      event.preventDefault();
+      const pos = editor.view.posAtDOM(aside, 0) - 1;
+      const node = editor.state.doc.nodeAt(pos);
+      if (node?.type.name !== "callout") return;
+      setOwnSymbol(calloutIcon(node.attrs.icon) || "");
+      setSymbolFor(pos);
+    };
+    dom.addEventListener("mousedown", down);
+    dom.addEventListener("click", click);
+    return () => {
+      dom.removeEventListener("mousedown", down);
+      dom.removeEventListener("click", click);
+    };
+  }, [editor]);
   // The caret counts once the document has been in use (focused): a page
   // just opened shows no handle at its first block.
   const [engaged, setEngaged] = useState(false);
@@ -1050,7 +1094,8 @@ export function DocumentBlockControls({
   // The menu was opened by a click on a handle, which chose its block
   // (#264): the choice ends with the menu, unless Esc closed it.
   const menuChose = useRef(false);
-  function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect, chip?: number) {
+  // `format`: the text menu's rarer formatting, when its "…" opened the menu.
+  function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect, chip?: number, format?: BlockMenuItem[]) {
     if (menu?.handle === handle && !at) return closeMenu();
     // A handle of chosen blocks (#237): the menu for all of them. Another
     // handle chooses its block, like Notion (#264): the keys (⇧↑/↓, ⌘A,
@@ -1062,7 +1107,7 @@ export function DocumentBlockControls({
         menuChose.current = true;
       }
     }
-    setMenu({ anchor: at || handle.getBoundingClientRect(), handle, view, pointer: !!at, chip });
+    setMenu({ anchor: at || handle.getBoundingClientRect(), handle, view, pointer: !!at, chip, format: format?.length ? format : undefined });
   }
   // A right click on a file card (#796: a spreadsheet's, an HTML, Office or
   // 3D file's – a PDF's has a menu of its own, images and videos keep the
@@ -1104,6 +1149,27 @@ export function DocumentBlockControls({
     if (event.buttons) window.addEventListener("mouseup", open, { once: true, capture: true });
     else open();
   });
+  // The text menu asks for the menu of the block its selection is in
+  // (modules/documents/block-menu-request.ts): the innermost block around
+  // the selection's start that shows a handle, at the text menu's button.
+  const onMenuRequest = useEffectEvent((request: BlockMenuRequest) => {
+    if (!editor?.isEditable || picking || !surface.current) return false;
+    const from = editor.state.selection.from;
+    const around = all
+      .filter((b) => b.pos < from && from < b.end)
+      .sort((a, b) => b.pos - a.pos);
+    for (const block of around) {
+      const handle = surface.current.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${block.pos}"]`);
+      if (!handle) continue;
+      openMenu(handle, block, request.view, request.anchor, undefined, request.format);
+      return true;
+    }
+    return false;
+  });
+  useSubscription(() => {
+    if (!editor) return () => {};
+    return registerBlockMenuOpener(editor.view.dom, (request) => onMenuRequest(request));
+  }, [editor]);
   useSubscription(() => {
     const context = (event: MouseEvent) => onCardMenu(event);
     document.addEventListener("contextmenu", context, true);
@@ -1955,29 +2021,44 @@ export function DocumentBlockControls({
       if (!editor?.isEditable) return;
       const tr = editor.state.tr;
       if (!setBlockColors(tr, blocks.map((b) => b.pos), value)) return;
+      rememberBlockColor(value);
       editor.view.dispatch(tr.setMeta(BLOCK_SELECTION_META, [...selected.current]));
       setTick((n) => n + 1);
     };
-    const entry = (value: string | null, background: boolean): BlockMenuItem => {
+    // `recent`: the "Last used" entry, named so for screen readers and search.
+    const entry = (value: string | null, background: boolean, recent = false): BlockMenuItem => {
       const name = BLOCK_COLOR_NAMES.find((name) => name === value?.replace("-background", ""));
+      const label = background
+        ? name
+          ? t(`${labels[name]} (Hintergrund)`, `${labels[name]} background`)
+          : t("Standardhintergrund", "Default background")
+        : name
+          ? t(`${labels[name]} (Text)`, `${labels[name]} text`)
+          : t("Standardtext", "Default text");
+      const keywords = `${name || "default"} ${background ? "background hintergrund" : "text colour color farbe"}`;
       return {
         icon: (
           <span className={`block-menu-color inline-grid place-items-center w-fixed-20 h-fixed-20 [font-size:var(--text-fixed-sm)] [font-weight:600] [line-height:1]${background ? " background" : ""}`} data-block-color-swatch={name || "default"} aria-hidden>
             A
           </span>
         ),
-        label: name ? labels[name] : t("Standard", "Default"),
-        ariaLabel: background ? (name ? t(`${labels[name]} (Hintergrund)`, `${labels[name]} background`) : t("Standardhintergrund", "Default background")) : undefined,
-        keywords: `${name || "default"} ${background ? "background hintergrund" : "text colour color farbe"}`,
+        // Named with what they colour, as Notion's: "Red text", "Red background".
+        label,
+        ariaLabel: recent ? t(`Zuletzt verwendet: ${label}`, `Last used: ${label}`) : undefined,
+        keywords: recent ? `last used ${keywords}` : keywords,
         checked: current === value,
         run: paint(value),
       };
     };
+    // The colour applied last from this menu, one click away.
+    const last = lastBlockColor();
+    const lastEntry: BlockMenuItem[] = last === undefined ? [] : [{ heading: t("Zuletzt verwendet", "Last used") }, entry(last, !!last?.endsWith("-background"), true)];
     return [
+      ...lastEntry,
       { heading: t("Textfarbe", "Text colour") },
       entry(null, false),
       ...BLOCK_COLOR_NAMES.map((name) => entry(name, false)),
-      { heading: t("Hintergrund", "Background") },
+      { heading: t("Hintergrundfarbe", "Background colour") },
       entry(null, true),
       ...BLOCK_COLOR_NAMES.map((name) => entry(`${name}-background`, true)),
     ];
@@ -2079,6 +2160,11 @@ export function DocumentBlockControls({
       items.push({ icon: <Palette />, label: t("Farbe", "Colour"), keywords: "colour color farbe background hintergrund", view: "blockColor" });
       views.blockColor = { title: t("Farbe", "Colour"), items: colorItems(chosenBlocks) };
     }
+    // From the text menu's "…": its rarer formatting (superscript, align …).
+    if (menu?.format) {
+      items.push({ icon: <TextAa />, label: t("Formatieren", "Format"), keywords: "format formatieren superscript subscript align", view: "format" });
+      views.format = { title: t("Formatieren", "Format"), items: menu.format };
+    }
     if (only?.node.type.name === "callout") {
       const labels = calloutLabels(t);
       items.push({ icon: <Info />, label: t("Hinweistyp", "Callout type"), view: "callout" });
@@ -2091,7 +2177,8 @@ export function DocumentBlockControls({
           run: () => setAttribute(only, { type }),
         })),
       };
-      // Its own symbol and colour (issue #72); the kind stays its title.
+      // Its own symbol and colour (issue #72). With a symbol it is a plain
+      // box with that emoji; without one, the kind's title and icon.
       const icon = calloutIcon(only.node.attrs.icon),
         color = calloutColor(only.node.attrs.color),
         colorLabels = calloutColorLabels(t);
@@ -2114,7 +2201,7 @@ export function DocumentBlockControls({
             run: () => setAttribute(only, { icon: null }),
           },
         ],
-        note: t("Ohne eigenes Symbol zeigt der Hinweis das Symbol seines Typs.", "Without a symbol of its own, the callout shows the icon of its type."),
+        note: t("Ohne eigenes Symbol zeigt der Hinweis Titel und Symbol seines Typs.", "Without a symbol of its own, the callout shows the title and icon of its type."),
       };
       items.push({ icon: <Palette />, label: t("Farbe", "Colour"), view: "calloutColor" });
       views.calloutColor = {
@@ -2134,6 +2221,25 @@ export function DocumentBlockControls({
           })),
         ],
       };
+    }
+    // A table (Notion's block menu): its header row and column as switches,
+    // and turning it into a database.
+    if (only?.node.type.name === "table" && editor.isEditable) {
+      const table = tableAt(editor.state.doc, only.pos);
+      if (table) {
+        const headers = tableHeaders(table);
+        const toggle = (kind: "row" | "column") => () => {
+          if (!editor.isEditable) return;
+          toggleHeaderLine(only.pos, kind)(editor.state, editor.view.dispatch);
+          setTick((n) => n + 1);
+        };
+        items.push(
+          { icon: <Rows />, label: t("Kopfzeile", "Header row"), keywords: "header row kopfzeile überschrift", checked: headers.row, stay: true, run: toggle("row") },
+          { icon: <Columns />, label: t("Kopfspalte", "Header column"), keywords: "header column kopfspalte", checked: headers.column, stay: true, run: toggle("column") },
+        );
+        if (onTableToDatabase)
+          items.push({ icon: <Database />, label: t("In Datenbank umwandeln", "Convert to database"), keywords: "database datenbank convert umwandeln", run: () => onTableToDatabase(only.pos) });
+      }
     }
     // A spreadsheet card (.csv, .xlsx, .numbers) as an embedded table (#790); not an
     // .xls, which Flowplan cannot read (its card says "download only").
@@ -2941,6 +3047,22 @@ export function DocumentBlockControls({
               </button>
             </div>
           </form>
+          {calloutIcon(editor.state.doc.nodeAt(symbolFor)?.attrs.icon) && (
+            <button
+              type="button"
+              className="button callout-symbol-remove"
+              onClick={() => {
+                const pos = symbolFor;
+                setSymbolFor(null);
+                const node = editor.state.doc.nodeAt(pos);
+                if (!editor.isEditable || node?.type.name !== "callout") return;
+                editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, icon: null }));
+                setTick((t) => t + 1);
+              }}
+            >
+              {t("Symbol entfernen", "Remove symbol")}
+            </button>
+          )}
           {ownSymbol.trim() && !calloutIcon(ownSymbol) && (
             <p className="muted" role="status">
               {t("Nur ein einzelnes Emoji oder Symbolzeichen – keine Buchstaben, Ziffern, Satzzeichen oder Leerzeichen.", "Only a single emoji or symbol character – no letters, digits, punctuation or spaces.")}

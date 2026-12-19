@@ -89,7 +89,9 @@ test("logging out removes the offline copies", async ({ page }, testInfo) => {
   await page.goto("/#settings/devices");
   await madeAvailable(page);
   expect(await cached(page)).not.toEqual([]);
-  // Signing out is in the workspace menu (#565).
+  // Close Settings to reach the workspace menu (#565).
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".settings-modal")).toHaveCount(0);
   await page.locator(".sidebar .workspace-switch").click();
   await page.getByRole("menuitem", { name: "Abmelden" }).click();
   await page.waitForURL((url) => url.hash === "");
