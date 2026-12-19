@@ -26,7 +26,7 @@
   display: flex;
   justify-content: center;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--sidebar, #f4f4f2);
 }
 .image-crop-frame {

@@ -83,7 +83,7 @@
 .viewer-state .view-unavailable {
   padding: 28px 24px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .viewer-state .view-unavailable svg {

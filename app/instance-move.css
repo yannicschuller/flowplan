@@ -110,7 +110,7 @@
   gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-size: var(--text-md);
 }
 .move-check .status-badge {
@@ -151,7 +151,7 @@
   max-width: min(680px, calc(100vw - 32px));
   padding: 8px 14px;
   border: 1px solid #ead7a8;
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: #fbf1dc;
   color: #4d3f17;
   box-shadow: var(--shadow);

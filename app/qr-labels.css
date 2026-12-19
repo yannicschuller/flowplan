@@ -36,7 +36,7 @@
   margin-bottom: 4px;
   padding: 0;
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .qr-labels-skip {
   width: 80px;
@@ -51,7 +51,7 @@
   max-width: 100%;
   padding: 10px;
   overflow: auto;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .qr-labels-preview .qrl-root {

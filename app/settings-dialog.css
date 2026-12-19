@@ -41,7 +41,7 @@
   min-height: 36px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--secondary);
   font-size: var(--text-md);
@@ -102,24 +102,24 @@
 .sd-note {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--hover);
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .sd-group {
   display: grid;
   min-width: 0;
   margin: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
 }
 .sd-group-title {
   margin: 0;
   padding: 12px 16px 4px;
   color: var(--muted);
-  font-size: var(--text-xs-plus);
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -151,12 +151,12 @@
   display: block;
   margin: 0;
   color: var(--text);
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 500;
 }
 .sd-row-text > small {
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 .sd-row-control {
@@ -190,7 +190,7 @@
 .sd-block > .muted {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 /* A switch: a native checkbox drawn as one (track and knob as gradients,
@@ -204,7 +204,7 @@ input.sd-switch {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background:
     radial-gradient(circle at 11px 50%, var(--bg) 7.5px, transparent 8.5px),
     var(--hover);
@@ -237,13 +237,13 @@ input.sd-switch:focus-visible {
   justify-content: flex-end;
   gap: 8px;
   padding: 12px 16px;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   background: var(--bg);
 }
 .sd-footer-text {
   margin-right: auto;
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* The dialog's own footer: at the foot of the dialog, over the content
    while it scrolls (it reaches into the dialog's bottom padding). */
@@ -290,7 +290,7 @@ input.sd-switch:focus-visible {
   padding: 4px 8px;
   margin-left: -8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--secondary);
   font-size: var(--text-md);
@@ -325,7 +325,7 @@ input.sd-switch:focus-visible {
   gap: 6px;
   padding: 24px 16px;
   border: 1px dashed var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   text-align: center;
 }
 .sd-empty > svg {
@@ -357,7 +357,7 @@ input.sd-switch:focus-visible {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   font-weight: inherit;
   cursor: pointer;
@@ -468,7 +468,7 @@ input.sd-switch:focus-visible {
     width: auto;
     gap: 6px;
     padding: 8px 12px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
   }
   .sd-row:not(.inline) {
     grid-template-columns: minmax(0, 1fr);
@@ -518,7 +518,7 @@ input.sd-switch:focus-visible {
   margin: 0 0 4px;
   padding: 0;
   color: var(--text);
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 500;
   letter-spacing: normal;
   text-transform: none;

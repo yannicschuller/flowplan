@@ -20,7 +20,7 @@
 .sh-root {
   display: flex;
   flex-direction: column;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
 }
 .sh-root svg {
   flex-shrink: 0;
@@ -90,7 +90,7 @@
   min-width: 0;
   margin: 0;
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--secondary);
@@ -112,7 +112,7 @@
 .sh-count {
   min-width: 18px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--border);
   font-size: var(--text-xs);
   line-height: 17px;
@@ -135,7 +135,7 @@
 .sh-panel:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* Section label with a small (i) instead of a paragraph. */
@@ -182,7 +182,7 @@
   inset-inline-start: 0;
   width: min(320px, 100%);
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--text);
   color: var(--bg);
   font-size: var(--text-sm);
@@ -246,7 +246,7 @@
   gap: 11px;
   padding: 7px 6px;
   margin: 0 -6px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 @media (hover: hover) {
   .sh-list .sh-row:hover {
@@ -268,7 +268,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -308,14 +308,14 @@
 .sh-empty {
   position: relative;
   margin: 10px 0 0;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--muted);
 }
 .sh-empty {
   padding: 14px;
   border: 1px dashed var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   text-align: center;
 }
 .sh-inherit {
@@ -325,7 +325,7 @@
   gap: 4px 8px;
   margin: 12px 0 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   font-size: var(--text-md);
   color: var(--secondary);
@@ -370,7 +370,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--secondary);
@@ -417,7 +417,7 @@
   margin: 8px 0 4px;
   padding: 12px 14px 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .sh-link-form {
@@ -429,7 +429,7 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
 }
 .sh-box-head .icon-button {
   width: 26px;
@@ -448,12 +448,12 @@
 .sh-root :is(.sh-grid-2, .sh-panel-box, .sh-appearance-body) :is(label, .field-group) {
   margin-bottom: 10px;
   gap: 5px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   color: var(--secondary);
 }
 .sh-root :is(.sh-panel-box, .sh-appearance-body, .sh-opt-panel) :is(input, .fp-select) {
   padding: 7px 10px;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   color: var(--text);
 }
 .sh-form-actions {
@@ -488,7 +488,7 @@
   gap: 12px;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 /* Why the switch is greyed out (#524). */
 .sh-publish-reason {
@@ -526,7 +526,7 @@
   flex: 1;
   padding: 7px 10px;
   font-family: var(--font-mono);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   color: var(--secondary);
 }
 .sh-url .button {
@@ -541,7 +541,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .sh-url a.icon-button:hover {
   background: var(--hover);
@@ -585,7 +585,7 @@
   gap: 4px;
   max-width: 60%;
   padding: 4px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: var(--text-md);
   text-align: end;
@@ -630,7 +630,7 @@ button.sh-value:hover {
   min-height: 44px;
   list-style: none;
   cursor: pointer;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
 }
 .sh-appearance > summary::-webkit-details-marker {
   display: none;
@@ -638,7 +638,7 @@ button.sh-value:hover {
 .sh-appearance > summary:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .sh-appearance > summary .sh-caret {
   color: var(--muted);
@@ -672,7 +672,7 @@ button.sh-value:hover {
   height: 34px;
   padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   cursor: pointer;
 }
@@ -681,14 +681,14 @@ button.sh-value:hover {
 }
 .sh-color input[type="color"]::-webkit-color-swatch {
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .sh-color input[type="color"]::-moz-color-swatch {
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .sh-color code {
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   color: var(--secondary);
 }
 .sh-web-note {
@@ -804,7 +804,7 @@ button.sh-value:hover {
 .record-share-dialog .sh-record-private {
   margin: -6px 0 14px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
 }
