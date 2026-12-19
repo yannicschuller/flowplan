@@ -2,7 +2,7 @@
 // address it links and which pages it lists (modules/documents/link-popover-pages.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { linkPopoverPages, linkPopoverUrl } from "../modules/documents/link-popover-pages";
+import { linkPopoverPages, linkPopoverRows, linkPopoverUrl } from "../modules/documents/link-popover-pages";
 
 test("an address is linked as typed, a bare domain gets https", () => {
   assert.equal(linkPopoverUrl("https://example.org/a?b=1"), "https://example.org/a?b=1");
@@ -26,4 +26,28 @@ test("pages: recent first while empty, title prefix before other matches, no tra
   assert.deepEqual(linkPopoverPages(pages, "plan").map((p) => p.id), ["b", "a"]);
   assert.deepEqual(linkPopoverPages(pages, "uber").map((p) => p.id), ["d"]);
   assert.deepEqual(linkPopoverPages(pages, "", 1).map((p) => p.id), ["b"]);
+});
+
+test("a scheme in capitals is linked in small letters", () => {
+  assert.equal(linkPopoverUrl("HTTPS://Example.com/Path"), "https://Example.com/Path");
+  assert.equal(linkPopoverUrl("MAILTO:a@example.com"), "mailto:a@example.com");
+  assert.equal(linkPopoverUrl("Http://x.de"), "http://x.de");
+});
+
+test("a page title that reads as a domain is still found; an exact title comes before the address", () => {
+  const pages = [
+    { id: "s", title: "spec.md", icon: "", updated_at: "2026-01-01" },
+    { id: "o", title: "spec.md notes", icon: "", updated_at: "2026-12-01" },
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, title: `Recent ${i}`, icon: "", updated_at: `2026-12-1${i}` })),
+  ];
+  const url = linkPopoverUrl("spec.md");
+  assert.equal(url, "https://spec.md");
+  const hits = linkPopoverPages(pages, "spec.md");
+  assert.deepEqual(hits.map((p) => p.id), ["o", "s"]);
+  const rows = linkPopoverRows(hits, "spec.md", url);
+  assert.deepEqual(rows.map((row) => (row.kind === "url" ? "url" : row.page.id)), ["s", "url", "o"]);
+  // No exact title: the address first, then the matching pages.
+  assert.deepEqual(linkPopoverRows(linkPopoverPages(pages, "spec.m"), "spec.m", "https://spec.m").map((row) => (row.kind === "url" ? "url" : row.page.id)), ["url", "o", "s"]);
+  // Nothing matching: only the address, no unrelated recent pages.
+  assert.deepEqual(linkPopoverRows(linkPopoverPages(pages, "example.com"), "example.com", "https://example.com").map((row) => row.kind), ["url"]);
 });

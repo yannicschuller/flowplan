@@ -8,14 +8,14 @@ import { nodeOf } from "@/modules/ui/dom-target";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useEscapeLayer } from "@/modules/ui/ui/escape-layers";
 import { layerHost } from "@/modules/ui/ui/layer-host";
-import { safeInsets } from "@/modules/ui/ui/safe-area";
+import { caretPopoverSpot, type CaretSpot } from "@/modules/ui/ui/caret-popover-spot";
 import { Modal, PageIcon } from "@/modules/ui/ui/ui";
 import { usePhone } from "@/modules/ui/ui/use-phone";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LinkBreak, LinkSimple } from "@phosphor-icons/react";
 import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { linkPopoverPages, linkPopoverUrl, type LinkPopoverPage } from "@/modules/documents/link-popover-pages";
+import { linkPopoverPages, linkPopoverRows, linkPopoverUrl, type LinkPopoverPage } from "@/modules/documents/link-popover-pages";
 
 export function LinkPopover({
   anchor,
@@ -52,9 +52,11 @@ export function LinkPopover({
   const [active, setActive] = useState(0);
   const [error, setError] = useState("");
   const url = linkPopoverUrl(query);
-  // With an address typed, its row comes first; then the pages.
-  const hits = linkPopoverPages(pages, url ? "" : query);
-  const rows = [...(url ? [{ kind: "url" as const }] : []), ...hits.map((page) => ({ kind: "page" as const, page }))];
+  // The pages whose title matches what is typed, also when it reads as an
+  // address ("spec.md"); the address's row after a page of exactly that
+  // title, before the others.
+  const hits = linkPopoverPages(pages, query);
+  const rows = linkPopoverRows(hits, query, url);
   const activeRow = rows.length ? Math.min(active, rows.length - 1) : -1;
   // Without text to link (an empty selection), a page links with its title.
   const apply = (href: string, label = "") => {
@@ -70,23 +72,15 @@ export function LinkPopover({
     else if (row.kind === "page") apply(`/#page=${row.page.id}`, row.page.title);
   };
 
-  // Placed under the selection's end, above it without room; kept inside
-  // the window.
-  const [spot, setSpot] = useState<{ left: number; top: number } | null>(null);
+  // Placed under the selection's end, above it without room, else on the
+  // side with more room and no taller than it; kept inside the window.
+  const [spot, setSpot] = useState<CaretSpot | null>(null);
   useLayoutSync(() => {
     if (phone) return;
     const el = panel.current;
     if (!el) return;
-    const place = () => {
-      const safe = safeInsets();
-      const width = el.offsetWidth,
-        height = el.offsetHeight;
-      const maxX = window.innerWidth - safe.right - 8 - width;
-      const left = Math.max(safe.left + 8, Math.min(anchor.left, maxX));
-      const below = anchor.bottom + 6;
-      const top = below + height > window.innerHeight - safe.bottom - 8 && anchor.top - 6 - height > safe.top + 8 ? anchor.top - 6 - height : below;
-      setSpot({ left, top });
-    };
+    const at = { left: anchor.left, top: anchor.top, bottom: anchor.bottom };
+    const place = () => setSpot(caretPopoverSpot(at, { width: el.offsetWidth, height: el.offsetHeight }, 6));
     place();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     observer?.observe(el);
@@ -128,6 +122,8 @@ export function LinkPopover({
           setError("");
         }}
         onKeyDown={(event) => {
+          // Enter that ends an IME composition (Japanese) only confirms it.
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             if (!rows.length) return;
@@ -146,7 +142,7 @@ export function LinkPopover({
             value={text}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
               event.preventDefault();
               choose(activeRow);
             }}
@@ -159,7 +155,7 @@ export function LinkPopover({
         </p>
       )}
       <div id={`${id}-list`} role="listbox" aria-label={t("Seiten", "Pages")} className="link-popover-list">
-        {!url && hits.length > 0 && (
+        {hits.length > 0 && (!url || rows[0]?.kind === "page") && (
           <div className="link-popover-heading" aria-hidden="true">
             {query.trim() ? t("Seiten", "Pages") : t("Zuletzt bearbeitet", "Recents")}
           </div>
@@ -218,7 +214,7 @@ export function LinkPopover({
       role="dialog"
       aria-label={editing ? t("Link bearbeiten", "Edit link") : t("Link einfügen", "Insert link")}
       className="link-popover"
-      style={{ position: "fixed", left: spot?.left ?? -9999, top: spot?.top ?? 0 }}
+      style={{ position: "fixed", left: spot?.left ?? -9999, top: spot?.top ?? 0, maxHeight: spot?.maxHeight }}
     >
       {body}
     </div>,

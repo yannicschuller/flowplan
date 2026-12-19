@@ -161,3 +161,65 @@ test("table block menu switches the header row", async ({ page }, testInfo) => {
   await expect(menu.getByRole("menuitem", { name: "In Datenbank umwandeln" })).toBeVisible();
   await page.keyboard.press("Escape");
 });
+
+test("Enter that ends an IME composition stays in the link fields", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Phones get a sheet.");
+  const { editor } = await newPage(page, "Link IME");
+  await page.keyboard.type("Flowplan Seite");
+  await page.keyboard.down("Shift");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.up("Shift");
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  const popover = page.getByRole("dialog", { name: "Link einfügen" });
+  const field = popover.getByRole("combobox", { name: "Link einfügen oder Seiten suchen" });
+  await field.fill("https://example.org/ime");
+  // The Enter that confirms a composition (isComposing) is the IME's.
+  const composingEnter = (el: HTMLElement | SVGElement) =>
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", isComposing: true, bubbles: true, cancelable: true }));
+  await field.evaluate(composingEnter);
+  await expect(popover).toBeVisible();
+  const title = popover.getByRole("textbox", { name: "Linktext" });
+  await title.evaluate(composingEnter);
+  await expect(popover).toBeVisible();
+  await expect(editor.locator("a")).toHaveCount(0);
+  // A plain Enter links.
+  await field.press("Enter");
+  await expect(popover).toBeHidden();
+  await expect(editor.locator('a[href="https://example.org/ime"]')).toHaveCount(1);
+});
+
+test("in a short window the link popover and the @ picker keep their last rows on screen", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Phones get a sheet.");
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const { editor } = await newPage(page, "Kurz");
+  // Enough recent pages to fill the link popover's list.
+  const boot = z.object({ workspace: z.object({ id: z.string() }), spaces: z.array(z.object({ id: z.string() })) }).parse(await (await page.request.get("/api/bootstrap")).json());
+  for (let i = 0; i < 8; i++)
+    await page.request.post("/api/command", { headers: { origin }, data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Füllseite ${i}`, kind: "document" } });
+  // The caret about in the middle of the window.
+  for (let i = 0; i < 30; i++) {
+    const box = await editor.locator("p").last().boundingBox();
+    if (box && box.y > 260) break;
+    await page.keyboard.press("Enter");
+  }
+  const inWindow = async (name: string) => {
+    const box = await page.getByRole("dialog", { name }).boundingBox();
+    if (!box) throw new Error(`no ${name}`);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(600);
+  };
+  await page.keyboard.type("Seite");
+  await page.keyboard.down("Shift");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.up("Shift");
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Link einfügen" }).getByRole("option")).not.toHaveCount(0);
+  await inWindow("Link einfügen");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" @");
+  await expect(page.getByPlaceholder("Seite, Person oder Datum …")).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Seite, Eintrag oder Person erwähnen" }).getByText("Neue Seite")).toBeAttached();
+  await inWindow("Seite, Eintrag oder Person erwähnen");
+  await page.keyboard.press("Escape");
+});

@@ -27,7 +27,7 @@ import { CalendarBlank, CalendarDots, FilePlus } from "@phosphor-icons/react";
 import { nodeOf } from "@/modules/ui/dom-target";
 import { useEscapeLayer } from "@/modules/ui/ui/escape-layers";
 import { layerHost } from "@/modules/ui/ui/layer-host";
-import { safeInsets } from "@/modules/ui/ui/safe-area";
+import { caretPopoverSpot, type CaretSpot } from "@/modules/ui/ui/caret-popover-spot";
 import { usePhone } from "@/modules/ui/ui/use-phone";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, PageIcon } from "@/modules/ui/ui/ui";
@@ -367,20 +367,14 @@ export function MentionPicker({
   );
   // The popover: under the caret, above it without room; a press elsewhere
   // or Escape closes it (Escape types the "@" and the search back).
-  const [spot, setSpot] = useState<{ left: number; top: number } | null>(null);
+  const [spot, setSpot] = useState<CaretSpot | null>(null);
   useLayoutSync(() => {
     if (!popover || !open || !anchor) return;
     const el = panel.current;
     if (!el) return;
-    const place = () => {
-      const safe = safeInsets();
-      const width = el.offsetWidth,
-        height = el.offsetHeight;
-      const left = Math.max(safe.left + 8, Math.min(anchor.left, window.innerWidth - safe.right - 8 - width));
-      const below = anchor.bottom + 4;
-      const room = window.innerHeight - safe.bottom - 8;
-      setSpot({ left, top: below + height > room && anchor.top - 4 - height > safe.top + 8 ? anchor.top - 4 - height : below });
-    };
+    // Under the caret, above it without room, else on the side with more
+    // room and no taller than it.
+    const place = () => setSpot(caretPopoverSpot(anchor, { width: el.offsetWidth, height: el.offsetHeight }, 4));
     place();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     observer?.observe(el);
@@ -409,7 +403,7 @@ export function MentionPicker({
         role="dialog"
         aria-label={t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person")}
         className="mention-popover"
-        style={{ position: "fixed", left: spot?.left ?? -9999, top: spot?.top ?? 0 }}
+        style={{ position: "fixed", left: spot?.left ?? -9999, top: spot?.top ?? 0, maxHeight: spot?.maxHeight }}
       >
         {content}
       </div>,

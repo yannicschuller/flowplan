@@ -4982,7 +4982,7 @@ function TiptapSession({
           textEditable={!!linkEdit?.textEditable}
           editing={!!linkEdit?.href}
           onApply={({ href, text }) => {
-            if (!(/^https?:\/\//.test(href) || href.startsWith("mailto:") || href.startsWith("/"))) {
+            if (!(/^https?:\/\//i.test(href) || /^mailto:/i.test(href) || href.startsWith("/"))) {
               onError(t("Bitte eine gültige URL eingeben.", "Please enter a valid URL."));
               return false;
             }

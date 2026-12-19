@@ -188,13 +188,17 @@ Tabelle) legt Ansichten über den Dialog mit Name und Typ an.
 
 - **Kleine Fenster statt Dialoge:** Link, „@“ und Formeln öffnen am
   Desktop ein Popover an der Auswahl bzw. am Cursor (ohne Platz darunter
-  darüber). Ein Klick daneben oder Escape schließt es, der Fokus geht in den
+  darüber; passt es auf keine Seite, auf die mit mehr Platz, nur so hoch wie
+  dieser, die Liste scrollt). Ein Klick daneben oder Escape schließt es, der Fokus geht in den
   Text zurück. Auf dem Telefon bleiben es Bottom Sheets, Formeln in schmalen
   Fenstern ein Dialog.
 - **Link-Popover:** ein Feld „Link einfügen oder Seiten suchen“, darunter die
   zuletzt bearbeiteten Seiten bzw. Treffer; Pfeiltasten und Enter wählen.
-  Nur http(s)-, mailto- und relative Adressen; sonst eine Meldung, das
-  Popover bleibt offen.
+  Nur http(s)-, mailto- und relative Adressen (Schema auch in Großbuchstaben,
+  gespeichert klein); sonst eine Meldung, das Popover bleibt offen. Sieht die
+  Eingabe wie eine Adresse aus („spec.md“), stehen die passenden Seiten
+  trotzdem in der Liste, eine Seite mit genau diesem Titel vor der Adresse.
+  Enter, das eine IME-Eingabe (Japanisch) abschließt, wählt nichts.
 - **„@“-Popover:** leer zeigt es heute und morgen, Personen und fünf Seiten;
   „Neue Seite“ nur, wer im Bereich Seiten anlegen darf (nicht in
   eingebetteten Editoren und im Journal). Rücktaste im leeren Feld schließt es.

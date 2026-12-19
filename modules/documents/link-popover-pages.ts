@@ -12,11 +12,12 @@ const fold = (text: string) =>
     .trim();
 
 // An address to link, or null: http(s), mailto, an app path, or a bare
-// domain ("example.com/x" → https://example.com/x). No spaces.
+// domain ("example.com/x" → https://example.com/x). No spaces. A scheme in
+// capitals ("HTTPS://", "MAILTO:") comes back in small letters.
 export function linkPopoverUrl(query: string): string | null {
   const value = query.trim();
   if (!value || /\s/.test(value)) return null;
-  if (/^https?:\/\/[^/]+/i.test(value) || /^mailto:[^@]+@.+/i.test(value)) return value;
+  if (/^https?:\/\/[^/]+/i.test(value) || /^mailto:[^@]+@.+/i.test(value)) return value.replace(/^[a-z]+:/i, (scheme) => scheme.toLowerCase());
   if (value.startsWith("/") && !value.startsWith("//")) return value;
   if (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(?::\d+)?(?:[/?#].*)?$/i.test(value)) return `https://${value}`;
   return null;
@@ -32,4 +33,16 @@ export function linkPopoverPages<T extends LinkPopoverPage>(pages: readonly T[],
     .filter((entry) => entry.at >= 0)
     .sort((a, b) => Number(a.at !== 0) - Number(b.at !== 0) || recent(a.page, b.page));
   return scored.slice(0, max).map((entry) => entry.page);
+}
+
+// The rows of the list: the address (when what is typed reads as one) and
+// the matching pages; a page whose title is exactly what is typed comes
+// first, so Enter links the page rather than an address made of its title.
+export type LinkPopoverRow<T> = { kind: "url" } | { kind: "page"; page: T };
+export function linkPopoverRows<T extends LinkPopoverPage>(hits: readonly T[], query: string, url: string | null): LinkPopoverRow<T>[] {
+  const pageRows = hits.map((page): LinkPopoverRow<T> => ({ kind: "page", page }));
+  if (!url) return pageRows;
+  const q = fold(query);
+  const exact = pageRows.filter((row) => row.kind === "page" && fold(row.page.title) === q);
+  return [...exact, { kind: "url" }, ...pageRows.filter((row) => !exact.includes(row))];
 }
