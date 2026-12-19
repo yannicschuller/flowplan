@@ -8599,7 +8599,7 @@
     },
     "tests/visual/__screenshots__/phone-document.png": {
       "upstream": "3a762102b8bfe63bfe9606e4ac715997069a09d2",
-      "fork": "c28b9bcc74552e049ce7abb98101131beb32279f"
+      "fork": "0685f1129d9add44c8041bc05a0c7d615c81cfc0"
     },
     "tests/visual/__screenshots__/phone-drawer-dark.png": {
       "upstream": "627e33609c2eaa93803f2d9c47345cbfaf4bb752",
