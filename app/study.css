@@ -138,7 +138,7 @@
   gap: 2px 0;
   padding: 4px 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--secondary);
   font: inherit;
@@ -152,7 +152,7 @@
   white-space: nowrap;
 }
 .study-focus-count b {
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 650;
   padding-bottom: 1px;
   border-bottom: 2px solid transparent;
@@ -176,7 +176,7 @@
 }
 .study-count-chip {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--border);
   white-space: nowrap;
 }
@@ -260,7 +260,7 @@
   gap: 14px;
   padding: 28px 28px 30px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow);
   touch-action: none;
@@ -316,7 +316,7 @@
   font-size: 30px;
   line-height: 1.2;
   padding: 6px 22px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   border: 2.5px solid currentColor;
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -348,7 +348,7 @@
 .study-side:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .study-front .study-text {
   font-size: 26px;
@@ -388,7 +388,7 @@
   color: var(--secondary);
 }
 .study-extra .study-text {
-  font-size: 16px;
+  font-size: var(--text-lg);
 }
 /* Wider screens: card and answer bar together in the middle; on phones
    the bar stays at the bottom, in reach of the thumb. */
@@ -413,7 +413,7 @@
 .study-reveal {
   width: 100%;
   padding: 13px 14px;
-  font-size: 16px;
+  font-size: var(--text-lg);
 }
 .study-reveal kbd,
 .study-rate kbd {
@@ -508,7 +508,7 @@
   gap: 2px;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   text-align: left;
 }
@@ -534,7 +534,7 @@
   display: block;
   width: 100%;
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
   background: color-mix(in srgb, var(--text) 14%, transparent);
 }
@@ -558,7 +558,7 @@
   align-items: center;
   gap: 2px;
   padding: 8px 4px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--rating) 10%, transparent);
 }
 .study-spread-legend strong {
@@ -703,7 +703,7 @@
 /* The editor's cloze mark (lib/cloze-mark.ts) outside a session: covered
    like a spoiler until clicked; while writing tinted, with its number. */
 [data-cloze] {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   padding: 0 2px;
@@ -743,14 +743,14 @@
   display: inline-block;
   min-width: 3ch;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--study-new) 14%, transparent);
   color: var(--study-new);
   font-weight: 600;
 }
 .cloze-answer {
   padding: 0 4px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--study-new) 18%, transparent);
   color: var(--text);
   font-weight: 600;
@@ -761,7 +761,7 @@
   font-size: var(--text-lg);
 }
 .study-context .study-text {
-  font-size: 16px;
+  font-size: var(--text-lg);
 }
 .study-typed {
   display: flex;
@@ -775,7 +775,7 @@
   font-size: 18px;
   padding: 10px 12px;
   text-align: center;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .study-typed-result {
   text-align: center;
@@ -885,7 +885,7 @@
 }
 .study-typed-settings {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 8px 12px;
   margin: 8px 0;
   display: flex;
@@ -974,7 +974,7 @@
 }
 .study-import-errors {
   border: 1px solid color-mix(in srgb, var(--study-hard) 50%, var(--border));
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 8px 12px;
   font-size: var(--text-md);
 }
@@ -1023,7 +1023,7 @@
 /* A note type: its name as the group's heading, not a small label. */
 .study-anki-notetype .sd-group-title {
   color: var(--text);
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   letter-spacing: normal;
   text-transform: none;
   overflow-wrap: anywhere;
@@ -1092,7 +1092,7 @@
 }
 .study-ai-gap {
   padding: 0 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--blue-light);
   color: inherit;
 }
@@ -1118,7 +1118,7 @@
   align-items: start;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .study-ai-list li:not(.picked) {
   opacity: 0.7;
@@ -1133,7 +1133,7 @@
 .study-ai-type {
   font-size: var(--text-sm);
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--border);
   color: var(--secondary);
   white-space: nowrap;
@@ -1188,7 +1188,7 @@
 }
 .study-stat {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 10px 12px;
   display: grid;
   gap: 2px;
@@ -1305,12 +1305,12 @@
   gap: 5px;
   font-weight: 600;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--border);
 }
 .study-screen-total {
   margin: 0 0 12px;
-  font-size: 16px;
+  font-size: var(--text-lg);
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1356,7 +1356,7 @@
   font-weight: 550;
   text-align: left;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .study-deck-name:hover {
   background: var(--hover);
@@ -1507,7 +1507,7 @@
   max-height: min(58vh, 640px);
   width: auto;
   height: auto;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -1529,7 +1529,7 @@
 }
 .occlusion-frame.zoomable {
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   touch-action: none;
 }
 .occlusion-frame.zoomable.is-zoomed {
@@ -1596,7 +1596,7 @@
   touch-action: none;
   cursor: crosshair;
   outline: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .occlusion-edit-layer:focus-visible {
   box-shadow: 0 0 0 2px var(--focus-border);
@@ -1680,7 +1680,7 @@ polyline.occlusion-draft {
   margin: 0;
   padding: 8px 10px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .occlusion-mode legend {
   padding: 0 4px;
@@ -1708,7 +1708,7 @@ polyline.occlusion-draft {
   align-items: center;
   gap: 6px;
   padding: 3px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .occlusion-list li.selected {
   background: var(--blue-light);
@@ -1743,7 +1743,7 @@ polyline.occlusion-draft {
 }
 .occlusion-pick {
   padding: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 .occlusion-badge {
   display: inline-grid;
@@ -1751,7 +1751,7 @@ polyline.occlusion-draft {
   min-width: 26px;
   height: 26px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--occlusion-other);
   color: #3a2c05;
   font-weight: 700;
@@ -1830,7 +1830,7 @@ polyline.occlusion-draft {
   min-height: 150px;
   padding: 18px 18px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow);
   cursor: pointer;
@@ -1894,7 +1894,7 @@ polyline.occlusion-draft {
   margin: 8px auto 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   font-size: 0.92rem;
 }
@@ -1928,7 +1928,7 @@ polyline.occlusion-draft {
 .study-optimize-few,
 .study-anki-empty {
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
 }
@@ -1988,7 +1988,7 @@ polyline.occlusion-draft {
   justify-items: start;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .study-optimize-retention p {
   margin: 0;
@@ -2116,7 +2116,7 @@ body:has(.modal.study-over) .modal-overlay {
 .study-badge {
   display: inline-block;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--border);
   font-size: 12px;
   color: var(--muted);
@@ -2219,7 +2219,7 @@ body:has(.modal.study-over) .modal-overlay {
   margin: 10px 0 0;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .study-list-count {
@@ -2264,7 +2264,7 @@ body:has(.modal.study-over) .modal-overlay {
 }
 .study-deck-options {
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   padding: 10px 12px;
   margin: 12px 0;
   min-width: 0;
@@ -2377,7 +2377,7 @@ body:has(.modal.study-over) .modal-overlay {
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   box-shadow: var(--shadow);
   cursor: default;
@@ -2408,7 +2408,7 @@ body:has(.modal.study-over) .modal-overlay {
 .study-list-sort:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .study-list-column-check {
   margin-left: auto;
@@ -2469,7 +2469,7 @@ body:has(.modal.study-over) .modal-overlay {
   gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 .study-custom-mode:has(input:checked) {

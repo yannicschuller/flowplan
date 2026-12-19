@@ -20,7 +20,7 @@
   gap: 8px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--muted);
 }
@@ -51,7 +51,7 @@
   overscroll-behavior: contain;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .move-target-group {
@@ -82,7 +82,7 @@
   min-height: 34px;
   padding: 5px 8px;
   padding-inline-start: calc(8px + var(--move-level) * var(--move-step));
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   user-select: none;
 }

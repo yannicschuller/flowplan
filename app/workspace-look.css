@@ -25,7 +25,7 @@
   margin: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
@@ -52,7 +52,7 @@
   align-items: center;
   gap: 5px;
   padding: 4px 7px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
@@ -87,7 +87,7 @@
 }
 .look-preview-page code {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   font: 12px var(--font-mono);
 }
@@ -99,17 +99,17 @@
 }
 .look-preview-button {
   padding: 4px 11px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--blue);
   color: var(--on-accent);
   font-weight: 500;
 }
 .look-preview-tag {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue-light);
   color: var(--blue);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -169,10 +169,10 @@
   gap: 8px;
   margin: 0;
   padding: 9px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 .look-adjusted > svg {
@@ -209,9 +209,9 @@
   gap: 6px;
   padding: 6px 6px 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 .look-background.active {
@@ -223,7 +223,7 @@
   grid-template-columns: 14px 34px 14px 34px;
   height: 30px;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   box-shadow: inset 0 0 0 1px #0002;
 }
 .look-background-sample > span:nth-child(2n) {
@@ -253,7 +253,7 @@
 }
 .look-upload-name {
   overflow: hidden;
-  font-size: 16px;
+  font-size: var(--text-lg);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

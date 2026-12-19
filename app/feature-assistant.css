@@ -49,7 +49,7 @@
 }
 .assistant-count {
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* Questions with the AI's field beside them (below on phones). */
 .assistant-layout {
@@ -82,12 +82,12 @@
 .assistant-question h3:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .assistant-hint {
   margin: 4px 0 10px;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.45;
 }
 .assistant-tiles {
@@ -110,7 +110,7 @@
   min-height: 64px;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   font-size: var(--text-md);
@@ -160,7 +160,7 @@
 }
 .assistant-tile.wide small {
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   font-weight: 400;
   line-height: 1.4;
 }
@@ -170,7 +170,7 @@
   gap: 8px;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .assistant-ai h3 {
@@ -185,7 +185,7 @@
   color: var(--blue);
 }
 .assistant-ai label {
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   font-weight: 550;
 }
 .assistant-ai textarea {
@@ -234,7 +234,7 @@
 .assistant-checklist {
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .assistant-checklist ul {
@@ -255,7 +255,7 @@
   padding: 0;
   list-style: none;
   color: var(--blue);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.4;
 }
 .feature-card.off .feature-card-notes {
@@ -267,7 +267,7 @@
   gap: 4px;
   margin-right: 6px;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--blue) 14%, transparent);
   color: var(--blue);
   font-size: var(--text-sm);
@@ -328,7 +328,7 @@
   margin: 0 0 14px;
   padding: 12px 14px;
   border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--warn) 10%, var(--bg));
   line-height: 1.45;
 }
@@ -342,13 +342,13 @@
 .setup-link-banner p + p {
   margin-top: 2px;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .setup-link-notes {
   margin: 6px 0 0;
   padding-left: 18px;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .assistant-export {
   display: grid;
@@ -400,7 +400,7 @@
   gap: 5px;
   padding: 3px 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--surface);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }

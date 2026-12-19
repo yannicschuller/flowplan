@@ -4,7 +4,7 @@
   min-width: 0;
   border: 1px solid var(--border);
   border-left: 3px solid var(--blue);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 .page-embed-loading {
@@ -61,7 +61,7 @@ a.page-embed-source:hover .page-embed-title {
   width: 28px;
   height: 28px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   opacity: 0.55;
   transition: opacity var(--motion-fast) var(--ease-standard);
@@ -138,7 +138,7 @@ a.page-embed-source:hover .page-embed-title {
   gap: 8px;
   margin: 8px 0;
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   font-family: var(--font-ui);
   font-size: 14px;
@@ -150,7 +150,7 @@ a.page-embed-source:hover .page-embed-title {
 }
 .page-embed-label {
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 .page-embed-hits {
@@ -180,7 +180,7 @@ a.page-embed-source:hover .page-embed-title {
   min-height: 34px;
   padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text);
   font: inherit;

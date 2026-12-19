@@ -8,7 +8,7 @@
   min-width: 0;
   padding: 12px 14px;
   border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--warn) 12%, var(--bg));
   color: var(--text);
   animation: waiting-banner-in 0.25s var(--ease-out, ease-out);
@@ -26,7 +26,7 @@
 .waiting-banner-title {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 600;
 }
 .waiting-banner-list {

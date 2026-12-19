@@ -53,7 +53,7 @@
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",
     "@mediapipe/tasks-vision": "1.2.3",
-    "@mlightcad/libredwg-web": "0.8.4",
+    "@mlightcad/libredwg-web": "0.9.12",
     "@myriaddreamin/typst-ts-renderer": "^0.7.0",
     "@myriaddreamin/typst-ts-web-compiler": "^0.7.0",
     "@myriaddreamin/typst.ts": "^0.7.0",

@@ -91,7 +91,7 @@
 .issue-state-badge {
   --issue-color: var(--issue-open);
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--issue-color);
   color: #ffffff;
   font-weight: 600;
@@ -140,7 +140,7 @@
   overflow: hidden;
   padding: 0 7px;
   border: 1px solid color-mix(in srgb, var(--issue-label) 55%, transparent);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--issue-label) 18%, var(--bg));
   color: color-mix(in srgb, var(--issue-label) 70%, var(--text));
   font-size: 11px;

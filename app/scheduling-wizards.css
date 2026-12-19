@@ -72,10 +72,10 @@
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.45;
 }
 .mw-info svg {
@@ -94,16 +94,16 @@
   gap: 6px;
   margin: 0;
   color: var(--ok);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .cw-note {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .cw-facts {
   display: grid;
@@ -134,7 +134,7 @@
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   min-width: 0;
 }
@@ -145,7 +145,7 @@
 .mw-badge {
   justify-self: start;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue-light);
   color: var(--blue);
   font-size: var(--text-sm);
@@ -172,7 +172,7 @@
 }
 .mw-card dd {
   margin: 0 0 0 21px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 .mw-note {
@@ -197,7 +197,7 @@
 .mw-agenda {
   margin: 0;
   padding-inline-start: 20px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .cw-done p {
   display: flex;
