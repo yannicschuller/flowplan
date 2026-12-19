@@ -2755,43 +2755,52 @@ function TiptapSession({
       icon: Quotes,
       run: () => editor?.chain().focus().toggleBlockquote().run(),
     },
-    // One callout entry; its kinds (the five GitHub alerts) are the second
-    // level. Inside a callout a kind changes the callout instead.
+    // One callout entry (Notion's): a plain box with a light bulb. The kinds
+    // (the five GitHub alerts) are found by typing their name; inside a
+    // callout a kind changes the callout instead.
     {
       id: "callout",
       group: "basic",
       name: t("Callout", "Callout"),
       keywords: ["callout", "hinweis", "note", "info", "alert", "admonition", "box"],
-      description: t("Hervorgehobener Kasten: Hinweis, Tipp, Wichtig, Warnung oder Achtung", "Highlighted box: note, tip, important, warning or caution"),
+      description: t("Hervorgehobener Kasten mit einem Emoji", "Highlighted box with an emoji"),
       icon: Info,
-      run: () => {},
-      children: CALLOUT_TYPES.map((type) => ({
-        id: `callout-${type}`,
-        group: "basic" as const,
-        name: calloutLabel[type],
-        keywords: {
-          note: ["info", "note", "hinweis"],
-          tip: ["tip", "tipp", "hint"],
-          important: ["important", "wichtig"],
-          warning: ["warning", "warnung"],
-          caution: ["caution", "danger", "achtung", "gefahr"],
-        }[type],
-        description: calloutDescription[type],
-        icon: { note: Info, tip: Lightbulb, important: ChatCenteredText, warning: Warning, caution: WarningOctagon }[type],
-        run: () => {
-          if (editor?.isActive("callout")) {
-            editor.chain().focus().updateAttributes("callout", { type }).run();
-            return;
-          }
-          // An empty paragraph (the placeholder invites typing), never sample text.
-          editor
-            ?.chain()
-            .focus()
-            .insertContent({ type: "callout", attrs: { type }, content: [{ type: "paragraph" }] })
-            .run();
-        },
-      })),
+      run: () => {
+        if (editor?.isActive("callout")) return;
+        editor
+          ?.chain()
+          .focus()
+          .insertContent({ type: "callout", attrs: { type: "note", icon: "💡" }, content: [{ type: "paragraph" }] })
+          .run();
+      },
     },
+    ...CALLOUT_TYPES.map((type) => ({
+      id: `callout-${type}`,
+      group: "basic" as const,
+      searchOnly: true,
+      name: calloutLabel[type],
+      keywords: {
+        note: ["info", "note", "hinweis"],
+        tip: ["tip", "tipp", "hint"],
+        important: ["important", "wichtig"],
+        warning: ["warning", "warnung"],
+        caution: ["caution", "danger", "achtung", "gefahr"],
+      }[type],
+      description: calloutDescription[type],
+      icon: { note: Info, tip: Lightbulb, important: ChatCenteredText, warning: Warning, caution: WarningOctagon }[type],
+      run: () => {
+        if (editor?.isActive("callout")) {
+          editor.chain().focus().updateAttributes("callout", { type, icon: null }).run();
+          return;
+        }
+        // An empty paragraph (the placeholder invites typing), never sample text.
+        editor
+          ?.chain()
+          .focus()
+          .insertContent({ type: "callout", attrs: { type }, content: [{ type: "paragraph" }] })
+          .run();
+      },
+    })),
     {
       id: "toggle",
       group: "basic",

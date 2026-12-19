@@ -404,6 +404,42 @@ export function DocumentBlockControls({
       if (button.isConnected) setTip({ kind, left: button.offsetLeft, top: button.offsetTop + button.offsetHeight + 4 });
     }, 300);
   };
+  // The emoji of a callout is a button (Notion's): a click on it, in the
+  // callout's padding where the ::after symbol sits, opens the symbol
+  // dialog. The block menu's "Symbol" reaches the same by keyboard.
+  useSubscription(() => {
+    if (!editor) return () => {};
+    const dom = editor.view.dom;
+    const iconOf = (event: MouseEvent) => {
+      if (!editor.isEditable || event.button !== 0) return null;
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.matches("aside[data-callout][data-callout-icon]")) return null;
+      const box = target.getBoundingClientRect();
+      const rtl = getComputedStyle(target).direction === "rtl";
+      const x = rtl ? box.right - event.clientX : event.clientX - box.left;
+      const y = event.clientY - box.top;
+      return x >= 8 && x <= 44 && y >= 8 && y <= 44 ? target : null;
+    };
+    const down = (event: MouseEvent) => {
+      if (iconOf(event)) event.preventDefault();
+    };
+    const click = (event: MouseEvent) => {
+      const aside = iconOf(event);
+      if (!aside) return;
+      event.preventDefault();
+      const pos = editor.view.posAtDOM(aside, 0) - 1;
+      const node = editor.state.doc.nodeAt(pos);
+      if (node?.type.name !== "callout") return;
+      setOwnSymbol(calloutIcon(node.attrs.icon) || "");
+      setSymbolFor(pos);
+    };
+    dom.addEventListener("mousedown", down);
+    dom.addEventListener("click", click);
+    return () => {
+      dom.removeEventListener("mousedown", down);
+      dom.removeEventListener("click", click);
+    };
+  }, [editor]);
   // The caret counts once the document has been in use (focused): a page
   // just opened shows no handle at its first block.
   const [engaged, setEngaged] = useState(false);
@@ -2091,7 +2127,8 @@ export function DocumentBlockControls({
           run: () => setAttribute(only, { type }),
         })),
       };
-      // Its own symbol and colour (issue #72); the kind stays its title.
+      // Its own symbol and colour (issue #72). With a symbol it is a plain
+      // box with that emoji; without one, the kind's title and icon.
       const icon = calloutIcon(only.node.attrs.icon),
         color = calloutColor(only.node.attrs.color),
         colorLabels = calloutColorLabels(t);
@@ -2114,7 +2151,7 @@ export function DocumentBlockControls({
             run: () => setAttribute(only, { icon: null }),
           },
         ],
-        note: t("Ohne eigenes Symbol zeigt der Hinweis das Symbol seines Typs.", "Without a symbol of its own, the callout shows the icon of its type."),
+        note: t("Ohne eigenes Symbol zeigt der Hinweis Titel und Symbol seines Typs.", "Without a symbol of its own, the callout shows the title and icon of its type."),
       };
       items.push({ icon: <Palette />, label: t("Farbe", "Colour"), view: "calloutColor" });
       views.calloutColor = {
@@ -2941,6 +2978,22 @@ export function DocumentBlockControls({
               </button>
             </div>
           </form>
+          {calloutIcon(editor.state.doc.nodeAt(symbolFor)?.attrs.icon) && (
+            <button
+              type="button"
+              className="button callout-symbol-remove"
+              onClick={() => {
+                const pos = symbolFor;
+                setSymbolFor(null);
+                const node = editor.state.doc.nodeAt(pos);
+                if (!editor.isEditable || node?.type.name !== "callout") return;
+                editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, icon: null }));
+                setTick((t) => t + 1);
+              }}
+            >
+              {t("Symbol entfernen", "Remove symbol")}
+            </button>
+          )}
           {ownSymbol.trim() && !calloutIcon(ownSymbol) && (
             <p className="muted" role="status">
               {t("Nur ein einzelnes Emoji oder Symbolzeichen – keine Buchstaben, Ziffern, Satzzeichen oder Leerzeichen.", "Only a single emoji or symbol character – no letters, digits, punctuation or spaces.")}

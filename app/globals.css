@@ -3242,21 +3242,37 @@ aside[data-callout] p:last-child {
 [data-theme="dark"] [data-callout="true"] {
   --callout: #4493f8;
 }
-/* A callout's own symbol (an emoji or a character such as ★) in place of
-   the kind's icon, and its own colour from the text palette (issue #72). */
+/* A callout with its own symbol (an emoji or a character such as ★) is
+   Notion's plain callout: a light grey box, the symbol at the start of the
+   first line, no title. Its own colour from the text palette (issue #72)
+   tints the box. In the editor the symbol is a button
+   (modules/documents/ui/document-block-controls.tsx). */
+aside[data-callout][data-callout-icon] {
+  padding: 16px 16px 16px 48px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 4%, var(--bg));
+}
+aside[data-callout][data-callout-icon][data-callout-color] {
+  background: color-mix(in srgb, var(--callout) 10%, var(--bg));
+}
+aside[data-callout][data-callout-icon]::before {
+  content: none;
+}
 aside[data-callout][data-callout-icon]::after {
   content: attr(data-callout-icon);
-  width: 18px;
-  height: 18px;
-  top: 12px;
-  left: 17px;
+  width: 24px;
+  height: 24px;
+  top: 16px;
+  left: 14px;
+  border-radius: var(--radius-control);
   background: none;
   mask: none;
-  color: var(--callout, var(--blue));
-  font-size: 15px;
-  line-height: 18px;
+  color: var(--callout, var(--text));
+  font-size: 18px;
+  line-height: 24px;
   text-align: center;
 }
+
 aside[data-callout][data-callout-color="gray"] { --callout: #8b8a92; }
 aside[data-callout][data-callout-color="brown"] { --callout: #b5703c; }
 aside[data-callout][data-callout-color="orange"] { --callout: #ec6c0e; }
@@ -24814,6 +24830,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 :is(.editor-callout, aside[data-callout]):is([dir="rtl"], [dir="rtl"] :not([dir="ltr"]))::after {
   left: auto;
   right: 18px;
+}
+aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="ltr"])) {
+  border-right: 0;
+  padding: 16px 48px 16px 16px;
+}
+aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="ltr"]))::after {
+  right: 14px;
 }
 .block-editor-surface.with-block-handles.with-rtl-blocks {
   padding-right: var(--block-editor-inset, 26px);
