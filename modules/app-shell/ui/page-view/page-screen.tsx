@@ -7,7 +7,6 @@ import { OfflineFailedUploads, OfflinePageNotice } from "@/modules/offline/ui/of
 import { parsePageLocation, pageLocationHash } from "@/modules/ui/page-location";
 import { BookNav, BookNext } from "@/modules/documents/ui/book-nav";
 import { contextOf } from "@/modules/document-model/page-properties";
-import { X } from "@phosphor-icons/react";
 import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
 import { appCache, pageKey } from "@/modules/shared/swr-cache";
 import { lastViewTypeOf } from "@/modules/ui/ui/skeleton";
@@ -524,17 +523,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
               <AiSummaryPanel target={aiSummary} onClose={() => setAiSummary(null)} />
             )}
             {comments && commentsShown && !recordFull && !commentsAbove && (
-              <aside className="comments-panel">
-                <header>
-                  <h3>{t("Kommentare", "Comments")}</h3>
-                  <button
-                    className="icon-button"
-                    aria-label={t("Kommentare schließen", "Close comments")}
-                    onClick={() => setComments(false)}
-                  >
-                    <X />
-                  </button>
-                </header>
+              <aside className="comments-panel" aria-label={t("Kommentare", "Comments")}>
                 <CommentHub
                   key={data.page.id}
                   pageId={data.page.id}
@@ -544,9 +533,13 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                   userId={boot.user.id}
                   act={act}
                   time={(value) => relativeTime(value, clock, locale)}
+                  onClose={() => setComments(false)}
+                  author={{ id: boot.user.id, name: boot.user.name }}
+                  following={data.following}
+                  onFollow={(follow) => runWorkspaceAction(act({ action: "page.follow", pageId: data.page.id, follow }))}
                 />
                 {/* Formatted, with attachments and page mentions (#450). */}
-                <PageCommentField pageId={data.page.id} act={act} placeholder={t("Schreibe einen Kommentar …", "Write a comment …")} />
+                <PageCommentField pageId={data.page.id} act={act} author={{ id: boot.user.id, name: boot.user.name }} placeholder={t("Kommentar hinzufügen …", "Add a comment …")} />
               </aside>
             )}
           </div>

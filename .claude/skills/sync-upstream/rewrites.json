@@ -10,6 +10,14 @@
       "note": "Allow Tailwind utilities alongside the ai-md-code class while checking the code block and copy button structure."
     },
     {
+      "from": "tests/browser/a11y-state-names.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/a11y-state-names.spec.ts"
+      ],
+      "note": "The inbox row has no unread dot any more (the title is bold): the dot check is gone."
+    },
+    {
       "from": "tests/browser/link-preview.spec.ts",
       "names": [],
       "to": [
@@ -4807,7 +4815,7 @@
       "to": [
         "tests/css-tokens.test.ts"
       ],
-      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The view settings panel's top edge (--view-settings-top) is set from script."
+      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The view settings panel's top edge (--view-settings-top) is set from script. The compact comment composer sets --comment-placeholder while empty."
     },
     {
       "from": "modules/workflows/engine.ts",
@@ -21645,7 +21653,7 @@
       "to": [
         "tests/browser/sidebar-nav-fold.spec.ts"
       ],
-      "note": "Old navigation folds must leave the primary labels visible after reload. The inbox is a button of the sidebar's top row (aria-label and title \"Posteingang\"), no row of the Home tab."
+      "note": "Old navigation folds must leave the primary labels visible after reload. The inbox is the bell in the sidebar's head, no row of the navigation; the spec folds the labels of the My tasks row instead. The inbox is a button of the sidebar's top row (aria-label and title \"Posteingang\"), no row of the Home tab."
     },
     {
       "from": "tests/browser/sidebar-more.spec.ts",
@@ -21878,7 +21886,7 @@
       "to": [
         "tests/browser/view-transitions.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Check the replacement view transition function against the DOM method on assignment. The existing object guard narrows the transition options. Keep the page creation result type on the helper return signature. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the view transition observer and await every original finished promise in teardown so clearing samples cannot hide a failed transition. Let welcome visibility errors fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Check the replacement view transition function against the DOM method on assignment. The existing object guard narrows the transition options. Keep the page creation result type on the helper return signature. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the view transition observer and await every original finished promise in teardown so clearing samples cannot hide a failed transition. Let welcome visibility errors fail the test. A screen without a page is #tasks: on wide screens #inbox opens a panel, no screen."
     },
     {
       "from": "tests/browser/task-nested-lists.spec.ts",
@@ -37275,7 +37283,7 @@
       "to": [
         "tests/browser/reactions.spec.ts"
       ],
-      "note": "Select paragraph text with a drag relative to the text. Open the desktop reaction popup from the compact menu and keep the direct checkbox action on mobile. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Select paragraph text with a drag relative to the text. Open the desktop reaction popup from the compact menu and keep the direct checkbox action on mobile. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. The panel opens through openCommentsPanel (the button's Discussions popover on wide windows)."
     },
     {
       "from": "tests/browser/space-icon-image.spec.ts",
@@ -42913,7 +42921,7 @@
       "to": [
         "tests/browser/idempotency.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. The comments panel opens from the Discussions popover (the button, then See all); its field's placeholder is Kommentar hinzufügen."
     },
     {
       "from": "tests/browser/integrations.spec.ts",
@@ -43413,7 +43421,7 @@
       "to": [
         "tests/browser/comment-edit.spec.ts"
       ],
-      "note": "Use guarded object spreads for the upload row ID and comment attachment attributes in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use guarded object spreads for the upload row ID and comment attachment attributes in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/form-suggestion-lists.spec.ts",
@@ -43573,7 +43581,7 @@
       "to": [
         "tests/browser/comment-attachments.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The comments panel's field says \"Kommentar hinzufügen …\"."
     },
     {
       "from": "tests/browser/comment-hub.spec.ts",
@@ -43581,7 +43589,7 @@
       "to": [
         "tests/browser/comment-hub.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. The panel's kind and status filters are check items in a filter popover (\"Kommentare filtern\"); the resolve button is in the comment's hover pill; the panel opens through openCommentsPanel."
     },
     {
       "from": "tests/browser/content-reports.spec.ts",
@@ -43999,7 +44007,7 @@
       "to": [
         "tests/browser/reaction-picker-dismiss.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. The panel opens through openCommentsPanel (the button's Discussions popover on wide windows)."
     },
     {
       "from": "tests/browser/record-appearance.spec.ts",
@@ -49698,7 +49706,7 @@
       "to": [
         "tests/browser/key-sequences.spec.ts"
       ],
-      "note": "Settle the initial body click separately so focus setup stays optional and key sequence assertions remain mandatory."
+      "note": "Settle the initial body click separately so focus setup stays optional and key sequence assertions remain mandatory. G I opens the inbox as a panel over the place (the address keeps that place) instead of #inbox."
     },
     {
       "from": "tests/browser/sessions.spec.ts",
@@ -75027,7 +75035,7 @@
       "to": [
         "tests/browser/comment-popover.spec.ts"
       ],
-      "note": "Click the loaded image and verify its node selection. Opening the thread can scroll the editor, so scroll the image to the top afterwards and check that the popover follows directly below it without overlap. Crop both media shots to the image and comment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Tiptap editor HTML root when reading its innerText. Check the Tiptap editor and text nodes before selecting the word for a popover comment. Drop an unused declaration or parameter (eslint/no-unused-vars). The comments panel opens through openCommentsPanel: the top bar's button shows only with open page comments."
+      "note": "Click the loaded image and verify its node selection. Opening the thread can scroll the editor, so scroll the image to the top afterwards and check that the popover follows directly below it without overlap. Crop both media shots to the image and comment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Tiptap editor HTML root when reading its innerText. Check the Tiptap editor and text nodes before selecting the word for a popover comment. Drop an unused declaration or parameter (eslint/no-unused-vars). The comments panel opens from the Discussions popover: the top bar's button, then See all. The comments panel opens through openCommentsPanel: the top bar's button shows only with open page comments."
     },
     {
       "from": "tests/browser/file-pages.spec.ts",
@@ -77406,7 +77414,7 @@
       "to": [
         "tests/browser/motion.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. The CSSAnimation filter already narrows the animation list. Keep the page creation result type on the helper return signature. Check the replacement view transition function against the DOM method on assignment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the opening animation samples and view transition counter separately in each page. Type the page menu HTML container for the mobile sheet animation measurement. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. The CSSAnimation filter already narrows the animation list. Keep the page creation result type on the helper return signature. Check the replacement view transition function against the DOM method on assignment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the opening animation samples and view transition counter separately in each page. Type the page menu HTML container for the mobile sheet animation measurement. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/sheet-database-import.spec.ts",
@@ -78183,7 +78191,7 @@
       "to": [
         "tests/browser/notification-format.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The inbox opens by a fresh load (the panel is not kept in the address)."
     },
     {
       "from": "tests/browser/notification-sound.spec.ts",
@@ -78271,7 +78279,7 @@
       "to": [
         "tests/browser/settings-back-from-elsewhere.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the simulated app bridge and require the navigation API when sending a back action. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the simulated app bridge and require the navigation API when sending a back action. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Wide screens: the inbox is a panel over the start page, so back leads to #home and the panel is closed before the top bar's back arrow; the incident button is found by its own incident (an admin's sign-in may add another)."
     },
     {
       "from": "tests/browser/share-request.spec.ts",
@@ -78279,7 +78287,7 @@
       "to": [
         "tests/browser/share-request.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and workspace.create return a string ID. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The share panel's add button is Einladen, and it has no Fertig button: Esc closes it."
+      "note": "Use createdResult in Playwright setup to check that page.create and workspace.create return a string ID. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The share panel's add button is Einladen, and it has no Fertig button: Esc closes it. The inbox opens by a fresh load (wide screens: the panel is not kept in the address)."
     },
     {
       "from": "tests/browser/split-page-chrome.spec.ts",
@@ -78673,7 +78681,7 @@
       "to": [
         "tests/browser/comments-module.spec.ts"
       ],
-      "note": "Give the Playwright send helper a generic input type that requires a string action and infers the remaining fields. Settle the module reset in teardown so restoring the comments module preserves the scenario outcome. Splits the instance switch and the person's own switch into two tests sharing commented() setup, instead of one test under a raised timeout."
+      "note": "Give the Playwright send helper a generic input type that requires a string action and infers the remaining fields. Settle the module reset in teardown so restoring the comments module preserves the scenario outcome. Splits the instance switch and the person's own switch into two tests sharing commented() setup, instead of one test under a raised timeout. The comments panel opens from the Discussions popover: the top bar's button, then See all."
     },
     {
       "from": "tests/browser/cover-unused.spec.ts",
@@ -78809,7 +78817,7 @@
       "to": [
         "tests/browser/image-comment-columns.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the Tiptap editor and use typed descendants, reading the current optional selection node again after focus settles. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The comments panel opens through openCommentsPanel: the top bar's button shows only with open page comments."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the Tiptap editor and use typed descendants, reading the current optional selection node again after focus settles. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The comments panel opens from the Discussions popover: the top bar's button, then See all. The comments panel opens through openCommentsPanel: the top bar's button shows only with open page comments."
     },
     {
       "from": "tests/browser/large-database.spec.ts",
@@ -79401,7 +79409,7 @@
       "to": [
         "tests/browser/sidebar-tabs.spec.ts"
       ],
-      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The fork always shows the pages filter, so the spec types into it without opening it. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): two tabs of the person's layout, Start and Meetings (ids home and meetings, panel #sidebar-panel-home), Chat listed in Start; the places (Startseite, Posteingang …) are Start's shortcut rows (navigation \"Verknüpfungen\") with a gap (no line, like Notion) before the sections, Search alone stays at the top. Upstream's Pages/Chat/Calendar steps become these. The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. The pages filter is opened from a space's menu first (tests/browser/sidebar-filter.ts `showPagesFilter`). The sidebar tabs are buttons as wide as their names: no equal-width check."
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The fork always shows the pages filter, so the spec types into it without opening it. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): two tabs of the person's layout, Start and Meetings (ids home and meetings, panel #sidebar-panel-home), Chat listed in Start; the places (Startseite, Posteingang …) are Start's shortcut rows (navigation \"Verknüpfungen\") with a gap (no line, like Notion) before the sections, Search alone stays at the top. Upstream's Pages/Chat/Calendar steps become these. The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. The inbox is the bell in the sidebar's head, no row; the spec uses #tasks for the place the Start tab leaves alone. The pages filter is opened from a space's menu first (tests/browser/sidebar-filter.ts `showPagesFilter`). The sidebar tabs are buttons as wide as their names: no equal-width check."
     },
     {
       "from": "tests/browser/sidebar-tap-no-scroll.spec.ts",
@@ -86673,7 +86681,7 @@
       "to": [
         "tests/browser/comment-edit.spec.ts"
       ],
-      "note": "The fork updates comment-edit.spec to validate values before consuming them. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). On a computer the panel opens through openCommentsPanel (the page menu's item carries the open count)."
+      "note": "The fork updates comment-edit.spec to validate values before consuming them. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). On a computer the panel opens through openCommentsPanel (the page menu's item carries the open count). In the comments panel a comment's tools are a pill at its corner: edit and delete are in its ⋯ menu (\"Weitere Aktionen\")."
     },
     {
       "from": "tests/browser/confirm-dialog.spec.ts",
@@ -87121,7 +87129,7 @@
       "to": [
         "tests/browser/inbox.spec.ts"
       ],
-      "note": "The fork updates inbox.spec to validate values before consuming them. The fork's inbox is a button of the sidebar's top row whose badge stops at 99+; its accessible name carries the whole count."
+      "note": "The fork updates inbox.spec to validate values before consuming them. The inbox is a panel beside the sidebar: its filter (Status menu) and bulk actions (the ⋯ menu) replace the radio group and the button, its unread count is the bell's badge, and a row has a settings tool beside mark and remove. The fork's inbox is a button of the sidebar's top row whose badge stops at 99+; its accessible name carries the whole count. Under \"Ungelesen\" the menu's \"Gelesene entfernen\" is disabled (nothing read is shown). Wide screens keep no inbox address (a panel): a fresh load opens it again; the switch-off link stands in the action row, the three tools on one line at the top."
     },
     {
       "from": "tests/browser/inline-comments.spec.ts",
@@ -87129,7 +87137,7 @@
       "to": [
         "tests/browser/inline-comments.spec.ts"
       ],
-      "note": "The fork updates inline-comments.spec to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+      "note": "The fork updates inline-comments.spec to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source. Back from a notification leads to the place under the inbox panel (wide screens), not an inbox screen."
     },
     {
       "from": "tests/browser/instance-ai.ts",
@@ -87697,7 +87705,7 @@
       "to": [
         "tests/browser/phone-top-bar.spec.ts"
       ],
-      "note": "The fork updates phone-top-bar.spec to validate values before consuming them."
+      "note": "The fork updates phone-top-bar.spec to validate values before consuming them. The comments panel's field says \"Kommentar hinzufügen …\"."
     },
     {
       "from": "tests/browser/pointer-drag.spec.ts",
@@ -90914,7 +90922,7 @@
       "to": [
         "tests/browser/home-scroll-top.spec.ts"
       ],
-      "note": "The fork's default sidebar has no Startseite row (the Home tab names it): the start page is opened by choosing the already chosen Home tab again."
+      "note": "The fork's default sidebar has no Startseite row (the Home tab names it): the start page is opened by choosing the already chosen Home tab again. On wide screens the inbox is a panel over the page, no screen of its own: left out of the screen list there."
     },
     {
       "from": "tests/browser/meetings.spec.ts",
@@ -90978,7 +90986,7 @@
       "to": [
         "tests/browser/dashboard-ai.spec.ts"
       ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped."
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped. The \"Bearbeiten\" button is matched exactly: another spec's page in the shared demo workspace may be titled \"Bearbeiten …\"."
     },
     {
       "from": "tests/browser/form-rich-text.spec.ts",
@@ -91002,7 +91010,7 @@
       "to": [
         "tests/browser/page-layout-options.spec.ts"
       ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped in both tests."
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped in both tests. The inline comments' own toggle is matched without the new \"Kommentare filtern\" button."
     },
     {
       "from": "tests/browser/sla.spec.ts",
@@ -91074,7 +91082,7 @@
       "to": [
         "tests/browser/comments-module.spec.ts"
       ],
-      "note": "#1284: the open text comment step sits in the fork's commented() setup; the editor is typed via Editor (sync 80bc1288)."
+      "note": "#1284: the open text comment step sits in the fork's commented() setup; the editor is typed via Editor (sync 80bc1288). The panel opens through openCommentsPanel (the button's Discussions popover on wide windows)."
     },
     {
       "from": "modules/ai/dashboard-builder.ts",
@@ -91535,7 +91543,7 @@
       "to": [
         "tests/browser/page-top-bar.ts"
       ],
-      "note": "Notion-like page menu: searchPageMenu narrows the flat menu with its search field; toggleReadingMode uses the Lesemodus switch under Darstellung & Layout (Bearbeiten in the top bar turns it off). openCommentsPanel opens the comments from the top bar's button or the page menu."
+      "note": "Notion-like page menu: searchPageMenu narrows the flat menu with its search field; toggleReadingMode uses the Lesemodus switch under Darstellung & Layout (Bearbeiten in the top bar turns it off). openCommentsPanel opens the comments from the top bar's button or the page menu. openCommentsPanel follows the comments button's Discussions popover on wide windows: its \"Alle anzeigen\" opens the panel."
     },
     {
       "from": "modules/documents/ui/page-activity.tsx",
