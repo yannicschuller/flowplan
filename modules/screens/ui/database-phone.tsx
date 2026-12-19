@@ -12,7 +12,7 @@ import type { Row } from "@/modules/shared/types";
 // swipe goes, what it changes) are pure and live in modules/database-model/database-phone.ts.
 // Desktop never renders any of this: the view asks only in the phone layout
 // (modules/ui/phone-media.ts).
-import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   ArrowRight,
@@ -793,6 +793,14 @@ export function useLongPress(onPress: (id: string, at: { x: number; y: number })
       onPointerMove: (e: ReactPointerEvent) => {
         const s = state.current;
         if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) stop();
+      },
+      // The sheet can open under the finger before release. Cancel the
+      // synthesized click even when it would target an item in that sheet.
+      onTouchEnd: (event: ReactTouchEvent) => {
+        if (swallow.current && event.cancelable) {
+          event.preventDefault();
+          swallow.current = false;
+        }
       },
       onPointerUp: stop,
       onPointerCancel: stop,

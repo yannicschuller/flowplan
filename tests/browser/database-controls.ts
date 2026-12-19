@@ -154,7 +154,11 @@ const settingsPages = {
 // (its tab). Returns what holds the controls: the panel, or the dialog.
 export async function openViewSettings(page: Page, section: keyof typeof settingsPages = "more") {
   const phone = await page.evaluate(() => window.matchMedia("(max-width: 767.98px)").matches);
-  await page.getByRole("button", { name: "Ansichtseinstellungen", exact: true }).first().click();
+  if (phone && (await showsPhoneTools(page))) {
+    await phoneToolRow(page).getByRole("button", { name: "Ansicht und Eigenschaften", exact: true }).click();
+  } else {
+    await page.getByRole("button", { name: "Ansichtseinstellungen", exact: true }).first().click();
+  }
   if (phone) {
     const dialog = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
     await expect(dialog).toBeVisible();
@@ -231,6 +235,9 @@ export async function addBoardGroup(page: Page, name: string) {
   await page.getByLabel("Name der neuen Gruppe").fill(name);
   await page.getByLabel("Name der neuen Gruppe").press("Enter");
   await expect(page.getByRole("region", { name: `Gruppe ${name}` })).toBeVisible();
+  await closeBoardGroup(page, settings);
+}
+export async function closeBoardGroup(page: Page, settings: Locator) {
   if ((await settings.evaluate((el) => el.tagName)) === "ASIDE") await closeViewSettings(settings);
   else await closeChipPanel(page);
 }

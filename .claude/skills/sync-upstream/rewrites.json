@@ -20579,7 +20579,7 @@
       "to": [
         "tests/browser/database-controls.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. Helpers for the docked view settings panel, the grouping settings and the Export and Import entries of the tools menu. Notion parity: helpers add a board group through the Group chip popover. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). The fork's addBoardGroup waits for the new column and closes the Group chip's panel through closeChipPanel, which presses Escape once the focus is back in the panel. New helper chooseNewPropertyType: the header's + opens the property type popover and one click on a type adds the property. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). endInlineTitle ends the in-place title edit of a new table row with Escape. A board's \"Neue Gruppe\" is reached through the grouping settings (the panel's Gruppieren page, the Group chip on a phone)."
+      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. Helpers for the docked view settings panel, the grouping settings and the Export and Import entries of the tools menu. Notion parity: helpers add a board group through the Group chip popover. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). The fork's addBoardGroup waits for the new column and closes the Group chip's panel through closeChipPanel, which presses Escape once the focus is back in the panel. New helper chooseNewPropertyType: the header's + opens the property type popover and one click on a type adds the property. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). endInlineTitle ends the in-place title edit of a new table row with Escape. A board's \"Neue Gruppe\" is reached through the grouping settings (the panel's Gruppieren page, the Group chip on a phone). Use the phone table's View and properties button and close board grouping in the panel or chip that opened it."
     },
     {
       "from": "tests/browser/database-phone.spec.ts",
@@ -43717,7 +43717,7 @@
       "to": [
         "tests/browser/group-order.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Notion parity: columns move through the column header menu."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Notion parity: columns move through the column header menu. Escape goes back from grouping before closing the desktop panel."
     },
     {
       "from": "tests/browser/guest-live-editing.spec.ts",
@@ -44071,7 +44071,7 @@
       "to": [
         "tests/browser/subgroups.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Escape returns to the settings root before closing the panel."
     },
     {
       "from": "tests/browser/table-caption-toolbar.spec.ts",
@@ -73814,7 +73814,7 @@
       "to": [
         "tests/browser/board-add-group.spec.ts"
       ],
-      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost."
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost. Close the grouping panel on desktop and the grouping chip on phones."
     },
     {
       "from": "tests/browser/setup-wizards.ts",
@@ -78567,7 +78567,7 @@
       "to": [
         "tests/browser/board-calm-cards.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Notion parity: cards show a hover action group (pencil, menu) instead of the open arrow."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Notion parity: cards show a hover action group (pencil, menu) instead of the open arrow. Check the active group colour in the desktop settings panel or the phone toolbar."
     },
     {
       "from": "tests/browser/board-card-properties.spec.ts",
@@ -86745,7 +86745,7 @@
       "to": [
         "tests/browser/database-phone-view-menu.spec.ts"
       ],
-      "note": "The fork updates database-phone-view-menu.spec to validate values before consuming them."
+      "note": "The fork updates database-phone-view-menu.spec to validate values before consuming them. Verify the shared view menu order including copy link and add to sidebar after long press."
     },
     {
       "from": "tests/browser/database-phone.spec.ts",
@@ -87969,7 +87969,7 @@
       "to": [
         "tests/browser/sheet-database-import.spec.ts"
       ],
-      "note": "The fork updates sheet-database-import.spec to validate values before consuming them and check declared types at their source. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "The fork updates sheet-database-import.spec to validate values before consuming them and check declared types at their source. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Wait for the Import button on phones and the tools menu on desktop."
     },
     {
       "from": "tests/browser/sheet-database.spec.ts",
@@ -87977,7 +87977,7 @@
       "to": [
         "tests/browser/sheet-database.spec.ts"
       ],
-      "note": "The fork updates sheet-database.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "The fork updates sheet-database.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Wait for the Import button on phones and the tools menu on desktop."
     },
     {
       "from": "tests/browser/sheet-numbers.spec.ts",
@@ -90778,7 +90778,7 @@
       "to": [
         "tests/visual/__screenshots__/database-board-dark.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel."
     },
     {
       "from": "tests/visual/__screenshots__/database-board.png",
@@ -90786,7 +90786,7 @@
       "to": [
         "tests/visual/__screenshots__/database-board.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel."
     },
     {
       "from": "tests/visual/__screenshots__/database-table-fr.png",
@@ -90794,7 +90794,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table-fr.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel."
     },
     {
       "from": "tests/visual/__screenshots__/database-table.png",
@@ -90802,7 +90802,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel."
     },
     {
       "from": "tests/visual/__screenshots__/document-en.png",
@@ -90994,7 +90994,7 @@
       "to": [
         "tests/browser/import-relation-match.spec.ts"
       ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Wait for the Import button on phones and the tools menu on desktop."
     },
     {
       "from": "tests/browser/page-layout-options.spec.ts",

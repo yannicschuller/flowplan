@@ -49,10 +49,22 @@ export function ViewSettingsPanel({
       const top = Math.min(Math.max(bottom, 56), Math.max(56, window.innerHeight - 240));
       el.style.setProperty("--view-settings-top", `${Math.round(top)}px`);
     };
+    // Disabling or removing a control during a save can blur it while React
+    // is committing. Listen directly so Escape still reaches the panel.
+    const keepFocus = (event: FocusEvent) => {
+      const target = event.target;
+      if (event.relatedTarget || !(target instanceof HTMLElement)) return;
+      const disabled = target.matches(":disabled");
+      queueMicrotask(() => {
+        if ((disabled || !target.isConnected) && el.isConnected && document.activeElement === document.body) el.focus({ preventScroll: true });
+      });
+    };
+    el.addEventListener("focusout", keepFocus);
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => {
+      el.removeEventListener("focusout", keepFocus);
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
@@ -62,6 +74,7 @@ export function ViewSettingsPanel({
       ref={root}
       className="view-settings-panel"
       aria-label={t("Ansichtseinstellungen", "View settings")}
+      tabIndex={-1}
       onKeyDown={(e) => {
         // A list inside (a select) that only closed itself keeps the panel.
         if (e.key !== "Escape" || e.defaultPrevented) return;

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openGroupSettings } from "./database-controls";
+import { escapeViewSettings, openGroupSettings } from "./database-controls";
 import type { JsonValue } from "../../modules/shared/json-value";
 
 test("tables and lists nest subgroups that collapse, create and move entries on both levels", async ({
@@ -92,7 +92,7 @@ test("tables and lists nest subgroups that collapse, create and move entries on 
   await expect
     .poll(async () => (await read()).database.views[0].subGroupBy)
     .toBe("prio");
-  await page.keyboard.press("Escape");
+  await escapeViewSettings(page, settings);
   await expect(settings).toHaveCount(0);
 
   const open = page.getByRole("rowgroup", { name: "Gruppe Open", exact: true });
@@ -280,7 +280,7 @@ test("board swimlanes group cards by a second property and move them across both
   await expect
     .poll(async () => (await read()).database.views[0].subGroupBy)
     .toBe("team");
-  await page.keyboard.press("Escape");
+  await escapeViewSettings(page, settings);
   await expect(settings).toHaveCount(0);
   const web = page.getByRole("region", { name: "Swimlane Web", exact: true }),
     app = page.getByRole("region", { name: "Swimlane App", exact: true });

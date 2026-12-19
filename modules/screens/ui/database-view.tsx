@@ -6857,6 +6857,7 @@ function DatabaseViewBody({
                 beginViewDrag(e, v.id);
               }}
               onPointerMove={pressTab.bind(v.id).onPointerMove}
+              onTouchEnd={pressTab.bind(v.id).onTouchEnd}
               onPointerUp={pressTab.bind(v.id).onPointerUp}
               onPointerCancel={pressTab.bind(v.id).onPointerCancel}
             >
