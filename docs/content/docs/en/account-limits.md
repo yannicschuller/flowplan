@@ -86,7 +86,7 @@ Example for a hosted instance: `CALLS_DEFAULT_MEDIA_SERVER=off`; Plus, Pro and T
 
 Against abuse of public pages – phishing, spam – on instances anyone can sign up to. Under **Limits & retention → Public sharing**:
 
-- **Minimum account age** (days): publishing, links from the **Links** tab and public forms only this many days after the account was created, and only with a confirmed e-mail address. 0 = right away, without confirmation (default). For a hosted instance with open sign-up: 7.
+- **Minimum account age** (days): publishing, links from **Advanced** and public forms only this many days after the account was created, and only with a confirmed e-mail address. 0 = right away, without confirmation (default). For a hosted instance with open sign-up: 7.
 - **New public links per day**: publications, public links and public forms a person may newly create within 24 hours. 0 = unlimited (default). Changing an existing publication or a form that stays public doesn't count.
 
 Both also appear under [Limits per group](#limits-per-group) (**Public sharing after (days)**, **Public links per day**) and per account. As with storage: the account's own value, else the most generous of its groups – fewer days, more links, 0 –, else the default. Admins are not limited. A paid plan group with 0 and 0 lifts both for its members. The server checks every way to make something public – the app, the API and MCP; the share dialog tells the person from when it is possible.

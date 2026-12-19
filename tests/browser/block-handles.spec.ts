@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { toggleReadingMode } from "./page-top-bar";
 
 // Fewer block handles (#138): with a mouse the ⠿ handle shows at the block
 // under the pointer and a handle with keyboard focus (not the block with
@@ -86,7 +87,7 @@ test("block handles show at the hovered block and with keyboard focus – or alw
   await expect.poll(() => opacity(page, "Absatz · Charlie")).toBeCloseTo(0.25, 2);
   await page.evaluate(() => localStorage.removeItem("flowplan.block-handles-always"));
   // Reading mode: no handles at all.
-  await page.getByRole("button", { name: "Lesemodus", exact: true }).click();
+  await toggleReadingMode(page);
   await expect(handles).toHaveCount(0);
   await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   expect(errors).toEqual([]);

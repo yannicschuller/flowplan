@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { searchPageMenu } from "./page-top-bar";
 
 // Protected pages (#950): a space's protection password, "Seite schützen"
 // in the page menu, the lock in the sidebar, "Jetzt sperren", the lock
@@ -38,12 +39,14 @@ test("protect a page and unlock it with the space's password", async ({ page }, 
   await expect(content).toContainText("Geheimer Inhalt der Seite", { timeout: 30_000 });
   // "Seite schützen" in the page menu: the sidebar shows the lock.
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+  await searchPageMenu(page, "Seite schützen");
   await page.getByRole("menuitem", { name: "Seite schützen" }).click();
   // (On phones the sidebar is closed.)
   if (info.project.name === "desktop")
     await expect(page.locator(".page-nav-title").filter({ hasText: title }).first().locator(".tree-protected")).toBeVisible({ timeout: 15_000 });
   // Who set the password has the space open in this session: "Jetzt sperren".
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+  await searchPageMenu(page, "Jetzt sperren");
   await page.getByRole("menuitem", { name: "Jetzt sperren" }).click();
   await expect(page.getByRole("heading", { name: "Diese Seite ist geschützt" })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".split-primary .ProseMirror")).toHaveCount(0);
@@ -122,6 +125,7 @@ test("an open tab shows the lock screen when another tab or the API locks", asyn
   await dismissWelcome(second);
   await expect(editor(second)).toContainText("Vertraulicher Inhalt", { timeout: 30_000 });
   await second.getByRole("button", { name: "Seitenaktionen" }).first().click();
+  await searchPageMenu(second, "Jetzt sperren");
   await second.getByRole("menuitem", { name: "Jetzt sperren" }).click();
   await expect(heading(second)).toBeVisible({ timeout: 15_000 });
   await expect(heading(page)).toBeVisible({ timeout: 8_000 });
