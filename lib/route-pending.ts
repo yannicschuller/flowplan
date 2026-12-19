@@ -44,9 +44,11 @@ export function routeShapeFor(fragment: string, store: Pick<Storage, "getItem"> 
   }
 }
 
-// The same rules as routePendingFor() and routeShapeFor(), written out
-// (tests/route-pending.test.ts checks they agree).
-export const ROUTE_PENDING_SCRIPT = `(function(){try{var f=location.hash.slice(1),k=/^page=/.test(f)?"page":/^(settings|admin)(\\/|$)/.test(f)?"settings":/^(inbox|tasks|graph|trash|media|tags|collection|library)(\\/|$)/.test(f)?"list":null;if(!k)return;var d=document.documentElement;d.setAttribute(${JSON.stringify(ROUTE_PENDING_ATTRIBUTE)},k);var m=/^page=([^&]+)/.exec(f),s=m&&JSON.parse(sessionStorage.getItem(${JSON.stringify(PAGE_SHAPE_KEY)})||"{}")[decodeURIComponent(m[1])];if(typeof s==="string"&&/^(database|whiteboard|canvas|list)$/.test(s))d.setAttribute(${JSON.stringify(ROUTE_SHAPE_ATTRIBUTE)},s)}catch(e){}})()`;
+// The same rules as routePendingFor() and routeShapeFor(), written out with
+// the attribute names and the storage key as literals, so the script is one
+// fixed string (tests/route-pending.test.ts runs it and checks it agrees
+// with these functions and constants).
+export const ROUTE_PENDING_SCRIPT = `(function(){try{var f=location.hash.slice(1),k=/^page=/.test(f)?"page":/^(settings|admin)(\\/|$)/.test(f)?"settings":/^(inbox|tasks|graph|trash|media|tags|collection|library)(\\/|$)/.test(f)?"list":null;if(!k)return;var d=document.documentElement;d.setAttribute("data-route-pending",k);var m=/^page=([^&]+)/.exec(f),s=m&&JSON.parse(sessionStorage.getItem("flowplan:page-shape")||"{}")[decodeURIComponent(m[1])];if(typeof s==="string"&&/^(database|whiteboard|canvas|list)$/.test(s))d.setAttribute("data-route-shape",s)}catch(e){}})()`;
 
 /** The workspace shows the place in the address: the placeholder goes. */
 export function routePendingDone() {
