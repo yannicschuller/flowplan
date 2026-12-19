@@ -216,12 +216,14 @@ die Trefferflächen mindestens 44 px hoch.
 
 ## Seitenkopf
 
-Die obere Leiste einer Seite zeigt „Bearbeitet …“, Teilen, Link kopieren,
-Stern und „…“. Teilen öffnet ein verankertes Popover
-(`modules/ui/ui/anchored-panel.tsx`), auf dem Telefon ein Bottom Sheet; der
-Fokus springt erst nach der Platzierung hinein, Escape gibt ihn an den
-Auslöser zurück. Das Seitenmenü „…“ ist eine flache, durchsuchbare Liste;
-Darstellung und Layout liegen in einem Untermenü. Über dem Titel erscheint
+Ab 768 px Breite zeigt die obere Leiste einer Seite „Bearbeitet …“,
+Teilen, Link kopieren, Stern und „…“; schmaler bleibt nur „…“. Teilen
+öffnet ein verankertes Popover (`modules/ui/ui/anchored-panel.tsx`), auf
+dem Telefon ein Bottom Sheet; der Fokus springt erst nach der Platzierung
+hinein, Escape gibt ihn an den Auslöser zurück. Über 600 px ist das
+Seitenmenü „…“ eine flache, durchsuchbare Liste mit dem Untermenü
+„Darstellung & Layout“; bis 600 px öffnet es als Bottom Sheet ohne Suche,
+Darstellung und Layout stehen dort als Abschnitt. Über dem Titel erscheint
 bei Hover eine Zeile mit Symbol, Cover und Kommentar hinzufügen; auf
 Touchscreens bleibt sie sichtbar, umbrochene Zeilen halten 12 px Abstand,
 damit sich die 44-px-Trefferflächen nicht überlappen.
