@@ -162,6 +162,8 @@
 }
 .option-picker > input {
   width: 100%;
+  /* A narrow column cuts the search's long placeholder with an ellipsis. */
+  text-overflow: ellipsis;
 }
 .inline-cell .option-picker > input {
   max-width: none;
