@@ -6,10 +6,11 @@
 // inside a tab opens that tab (the settings shell then scrolls to the card).
 // Only the chosen tab's content is drawn. On narrow screens the row scrolls
 // sideways by itself, never the page.
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { parseSettingsHash, settingsHash } from "@/modules/settings-kit/settings-sections";
 import { tabOfAnchor, type SectionTabs } from "@/modules/settings/settings-tabs";
+import { useSettingsDialog } from "@/modules/settings-kit/ui/settings-frame";
 
 const FRAME = "min-w-0 [.security-center_&]:display-grid [.security-center_&]:gap-4.5";
 const LIST = "relative flex gap-0.5 mb-4 border-b border-b-border overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden at-sm:-mx-0.5 [.security-center_&]:mb-0";
@@ -49,6 +50,7 @@ export function SettingsTabs({
   label,
   names,
   children,
+  merge = false,
 }: {
   def: SectionTabs;
   // The tab list's name for screen readers ("Bereiche von KI").
@@ -57,7 +59,11 @@ export function SettingsTabs({
   names: Record<string, string>;
   // The chosen tab's content.
   children: (tab: string) => ReactNode;
+  // In the settings dialog (wide screens) the tabs are sections of one
+  // scrolling page: every tab's content one after the other, no tab row.
+  merge?: boolean;
 }) {
+  const dialog = useSettingsDialog();
   const [tab, open] = useSettingsTab(def);
   const ids = def.tabs.map((x) => x.id);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -86,6 +92,14 @@ export function SettingsTabs({
     open(ids[next]);
     refs.current[ids[next]]?.focus();
   };
+  if (merge && dialog)
+    return (
+      <div className={FRAME} data-tabs={def.section} data-merged="true">
+        {def.tabs.map((x) => (
+          <Fragment key={x.id}>{children(x.id)}</Fragment>
+        ))}
+      </div>
+    );
   return (
     <div className={FRAME} data-tabs={def.section}>
       <div className={LIST} ref={list} role="tablist" aria-label={label} onKeyDown={onKey}>

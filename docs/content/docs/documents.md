@@ -11,6 +11,10 @@ Der Editor arbeitet mit Blöcken: Jeder Absatz, jede Liste, Tabelle oder Einbett
 
 **Mehr zum Thema:** [Blöcke bearbeiten](/blocks) · [Markdown im Editor](/markdown-editor) · [Formatieren, Hinweise und Beschriftungen](/formatting) · [Aufgaben in Dokumenten](/tasks-in-documents) · [Bilder, Dateien und Sprachnotizen](/media-and-files) · [Formeln, Diagramme, Code und Rechnen](/math-and-code) · [Links, Erwähnungen und Graph](/links-and-mentions) · [Fußnoten, Zitate und Literatur](/academic-writing) · [Lesen, Präsentieren und Überblick](/reading-and-presenting) · [Drucken und PDF](/print-and-pdf)
 
+## Start-Chips auf einer leeren Seite {since=0.15.1}
+
+Ein leeres Dokument ohne Unterseiten zeigt unter dem Text **Erste Schritte mit**: **Datenbank** macht die Seite zu einer Datenbank mit Tabelle, **Vorlagen** öffnet die Galerie, **Import** den Import-Assistenten, **…** listet die Ansichtsarten (Tabelle, Board, Liste, Zeitleiste, Kalender, Galerie). Die alte Seite geht in den Papierkorb, **Rückgängig** holt sie zurück. Mit dem ersten Zeichen verschwinden die Chips.
+
 ## Das Blockmenü mit /
 
 Am Zeilenanfang oder nach einem Leerzeichen öffnet `/` das Blockmenü direkt an der Schreibmarke. Weitertippen filtert: `/h2`, `/todo`, `/code`, `/tab`. Pfeiltasten wählen, <kbd>Enter</kbd> oder <kbd>Tab</kbd> fügt ein, <kbd>Esc</kbd> schließt.

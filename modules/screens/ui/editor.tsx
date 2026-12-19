@@ -488,6 +488,9 @@ type DocumentEditorProps = {
   // Why task boxes cannot be ticked while not editable (#278): "Im
   // Lesemodus nicht änderbar"; without it a general note.
   readOnlyHint?: string;
+  // Shown below the text while the document is empty (the start chips of a
+  // new page, modules/documents/ui/empty-page-start.tsx); gone with the first character.
+  emptyStart?: ReactNode;
   onSourceClose?: () => void;
   // The server turns voice notes into text (Whisper).
   transcription?: boolean;
@@ -589,6 +592,7 @@ function TiptapSession({
   source = false,
   sourceNotice,
   readOnlyHint,
+  emptyStart,
   onSourceClose,
   draft,
   captionNumbers = false,
@@ -3569,6 +3573,7 @@ function TiptapSession({
       : { ...current.attrs, src: result.original, original: null, annotations: null };
     editor.view.dispatch(editor.state.tr.setNodeMarkup(target.pos, undefined, attrs));
   }
+  const documentEmpty = useEditorState({ editor, selector: ({ editor: current }) => !!current && current.isEmpty });
   const activeFormats = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -4599,6 +4604,7 @@ function TiptapSession({
               <EditorContent editor={editor} />
             </DocumentBlockControls>
           )}
+          {emptyStart && documentEmpty && editable && !source && !embedded && emptyStart}
         </div>
         <TaskStatusMenu editor={editor} target={statusMenu} onClose={() => setStatusMenu(null)} />
         {sheetToTable && editor && (

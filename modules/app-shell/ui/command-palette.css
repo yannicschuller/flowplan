@@ -8,8 +8,10 @@
   --palette-action: 32px;
   display: flex;
   flex-direction: column;
-  width: min(1000px, 94vw);
-  height: min(76dvh, 700px);
+  width: min(1006px, 94vw);
+  height: min(78dvh, 700px);
+  /* Near the top of the window, like a launcher, not in its middle. */
+  margin: 9dvh auto auto;
   border-radius: calc(var(--radius) + var(--radius-control));
   overflow: hidden;
 }
@@ -59,6 +61,17 @@
 }
 .command-palette .command-search .icon-button:is([aria-pressed="true"], [aria-expanded="true"]) {
   color: var(--blue);
+  background: var(--blue-light);
+}
+/* Escape and a click outside close the search; the phone, which has no
+   Escape, keeps the button. */
+@media (min-width: 768px) and (min-height: 481px) {
+  .command-palette > .modal-heading .icon-button {
+    display: none;
+  }
+  .command-palette .command-search {
+    padding-right: calc(var(--palette-inset) + 6px);
+  }
 }
 .palette-preview-icon {
   transform: scaleX(-1);
@@ -70,56 +83,158 @@
 .command-palette .search-tokens {
   flex: none;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
   margin: 0;
   padding: 2px var(--palette-inset) 6px;
-  gap: var(--action-gap);
+  gap: 2px var(--action-gap);
+}
+.command-palette .search-tokens {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  overscroll-behavior-x: contain;
 }
 .command-palette .search-filters > *,
 .command-palette .search-tokens > * {
   flex: none;
 }
-.command-palette .search-filters [role="radiogroup"] {
-  gap: var(--action-gap);
-  flex-wrap: nowrap;
-}
-.command-palette .search-filters :is(.chip, .button, .fp-select, select),
-.command-palette .palette-results-head :is(.fp-select, select),
-.command-palette .search-tag-filter > input {
+/* Quiet chips without a border: grey text, blue and tinted once they hold a value. */
+.command-palette .search-filters .toolbar-chip,
+.command-palette .search-filters .button,
+.command-palette .search-tag-filter > input,
+.command-palette .palette-results-head .palette-sort {
   min-height: var(--palette-action);
-  height: auto;
-  padding: 4px 8px;
+  height: var(--palette-action);
+  padding: 0 8px;
   font-size: var(--text-md);
+  font-weight: 500;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
   box-shadow: none;
-  color: var(--secondary);
+  color: var(--muted);
   white-space: nowrap;
 }
-.command-palette .search-filters :is(.fp-select, select) {
-  max-width: 176px;
+.command-palette .search-filters .toolbar-chip {
+  gap: 6px;
+  max-width: 220px;
+}
+.command-palette .search-filters .toolbar-chip.active {
+  background: var(--blue-light);
+  color: var(--blue);
+}
+.command-palette .search-filters .toolbar-chip.palette-add-filter {
+  gap: 4px;
 }
 .command-palette .search-filters .search-tag-filter > input {
   width: 100px;
   padding-right: 28px;
 }
-.command-palette .search-filters :is(.chip, .button, .fp-select, select, input):hover,
-.command-palette .palette-results-head :is(.fp-select, select):hover {
-  background: var(--hover);
+.command-palette .search-filters .palette-save {
+  margin-left: auto;
 }
-.command-palette .search-filters .chip.active {
+.command-palette .search-filters :is(.toolbar-chip, .button, input):hover,
+.command-palette .search-filters .toolbar-chip.open,
+.command-palette .palette-results-head .palette-sort:hover {
   background: var(--hover);
   color: var(--text);
-  font-weight: 600;
 }
-.command-palette .search-filters :focus-visible {
+.command-palette .search-filters .toolbar-chip.active:hover,
+.command-palette .search-filters .toolbar-chip.active.open {
+  background: var(--blue-light);
+  color: var(--blue);
+}
+.command-palette .search-filters :focus-visible,
+.command-palette .palette-results-head .palette-sort:focus-visible {
   outline: 2px solid var(--focus-border);
   outline-offset: -2px;
+}
+.command-palette .palette-results-head .palette-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  min-height: 0;
+  font-weight: 400;
+}
+/* The people and page lists of "Created by" and "In". */
+.command-palette .chip-popover.palette-chip-panel {
+  min-width: 0;
+  width: 260px;
+  max-height: min(340px, var(--chip-popover-room, 340px));
+}
+.command-palette .palette-chip-panel .chip-popover-body {
+  padding: 6px;
+}
+.palette-picker input {
+  width: 100%;
+  height: 30px;
+  margin: 0 0 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  font-size: var(--text-md);
+}
+.palette-picker input:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--blue-light);
+}
+.palette-picker-list {
+  display: grid;
+  gap: 1px;
+}
+.palette-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  text-align: left;
+}
+.palette-pick:is(:hover, :focus-visible) {
+  background: var(--hover);
+  outline: none;
+}
+.palette-pick > svg:last-child {
+  flex: none;
+  margin-left: auto;
+  color: var(--blue);
+}
+.palette-pick-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-pick-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.palette-pick-you,
+.palette-pick-clear {
+  color: var(--muted);
+}
+.palette-pick-empty {
+  margin: 0;
+  padding: 8px;
+  color: var(--muted);
+}
+.palette-menu-check {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--blue);
 }
 .palette-body {
   min-height: 0;
@@ -145,8 +260,9 @@
 }
 .palette-body .palette-option {
   min-height: var(--palette-row);
-  padding: 5px 8px;
+  padding: 6px 8px;
   gap: 10px;
+  align-items: flex-start;
   font-size: var(--text-base);
   font-weight: 550;
   color: var(--secondary);
@@ -157,28 +273,91 @@
 }
 .palette-body .palette-option > :is(svg, img, .page-emoji) {
   flex: none;
+  margin-top: 2px;
+}
+.palette-body .palette-option > .palette-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+/* The line under the title is as wide as the row (not the 350px of other hit lists). */
+.palette-body .palette-option small {
+  max-width: none;
+  margin-top: 0;
 }
 .palette-body .palette-option > span:not(.page-emoji) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.palette-body .palette-option .palette-path {
-  display: inline;
-  margin: 0;
-  font-weight: 400;
-}
-.palette-body .palette-option .palette-path:not([data-no-path])::before {
-  content: " — ";
-}
-.palette-body .palette-option > .palette-date {
-  font-weight: 400;
+.palette-body .palette-title {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* The grey line under the title: where it is, who made it, when it changed. */
+.palette-body .palette-meta {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1.4;
   white-space: nowrap;
 }
-.palette-body .palette-recent .palette-option:not(.active) > .palette-date {
+.palette-body .palette-meta > span {
+  flex: none;
+  max-width: 100%;
+}
+.palette-body .palette-meta > .palette-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.palette-body .palette-meta > span + span::before {
+  content: "•";
+  margin: 0 6px;
+}
+.palette-body .palette-pill {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--text-xs, 0.6875rem);
+  font-weight: 500;
+  vertical-align: 1px;
+}
+.palette-body .palette-ask-query {
+  color: var(--muted);
+  font-weight: 400;
+}
+/* Nothing typed: one line, the title and its place after a dash. */
+.palette-body .palette-recent .palette-text {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+.palette-body .palette-recent .palette-title {
+  flex: 0 1 auto;
+  max-width: 70%;
+}
+.palette-body .palette-recent .palette-meta {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.palette-body .palette-recent .palette-meta > :not(.palette-path) {
   display: none;
+}
+.palette-body .palette-recent .palette-meta > .palette-path::before {
+  content: "— ";
+}
+/* The words searched for, in blue; no background behind them. */
+.command-palette .palette-body mark {
+  background: transparent;
+  color: var(--blue);
+  font-weight: inherit;
 }
 .palette-body .palette-option :is(.search-snippet, .search-context) {
   white-space: nowrap;
@@ -188,6 +367,12 @@
 }
 .palette-shortcuts {
   display: flex;
+}
+.palette-shortcuts .palette-settings {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
 }
 .palette-shortcuts kbd {
   background: transparent;
@@ -209,6 +394,7 @@
     --palette-inset: 8px;
     width: 100%;
     height: 100dvh;
+    margin: 0;
     overflow-y: auto;
   }
   .command-palette .palette-body {
@@ -222,15 +408,8 @@
   .command-palette .search-filters .search-tag-filter > input {
     font-size: var(--text-field);
   }
-  .palette-shortcuts {
+  /* Phones: no keyboard, so no hints; the settings button stays. */
+  .palette-shortcuts .palette-hint {
     display: none;
-  }
-  .palette-body .palette-option .palette-path {
-    display: block;
-    text-overflow: ellipsis;
-    overflow: hidden;
-  }
-  .palette-body .palette-option .palette-path:not([data-no-path])::before {
-    content: none;
   }
 }

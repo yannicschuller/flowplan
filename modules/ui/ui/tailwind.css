@@ -1778,6 +1778,7 @@
  * page and the previews (part 2), the tiles and a section's page (part 3). */
 @source "../../settings/ui/settings.tsx";
 @source "../../settings/ui/nav.tsx";
+@source "../../settings/ui/nav-dialog.tsx";
 @source "../../settings/ui/start.tsx";
 @source "../../settings/ui/previews.tsx";
 @source "../../settings/ui/shell.tsx";

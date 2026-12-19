@@ -134,8 +134,8 @@ test("windows with a mouse keep the desktop sizes", async ({ page }, info) => {
 
   await page.goto("/#settings/account");
   await expect(page.locator(".settings-detail .setting-group").first()).toBeVisible({ timeout: 30_000 });
-  expect(await fontSize(page, ".setting-text > small")).toBe("14px");
-  expect(await fontSize(page, ".setting-group > header p")).toBe("14px");
+  expect(await fontSize(page, ".settings-dialog-body .setting-text > small")).toBe("13px");
+  expect(await fontSize(page, ".settings-dialog-body .setting-group > header p")).toBe("13px");
 
   // A narrow window with a mouse is not a phone in the hand either.
   await page.setViewportSize({ width: 390, height: 844 });

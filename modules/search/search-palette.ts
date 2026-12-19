@@ -57,3 +57,21 @@ export function groupByDay<T extends { visitedAt: number }>(items: readonly T[],
   }
   return groups;
 }
+
+// The same entries in the groups the quick search shows with nothing typed:
+// today, yesterday, the rest of the last seven days, earlier – newest first,
+// empty groups left out.
+export type AgeGroup<T> = { bucket: "today" | "yesterday" | "week" | "earlier"; items: T[] };
+export function groupByAge<T extends { visitedAt: number }>(items: readonly T[], now = Date.now(), timeZone?: string): AgeGroup<T>[] {
+  const ordinal = (ms: number) => {
+    const [y, m, d] = localDayOf(ms, timeZone).split("-").map(Number);
+    return Date.UTC(y, m - 1, d) / 86_400_000;
+  };
+  const today = ordinal(now);
+  const buckets: AgeGroup<T>[] = (["today", "yesterday", "week", "earlier"] as const).map((bucket) => ({ bucket, items: [] }));
+  for (const item of [...items].sort((a, b) => b.visitedAt - a.visitedAt)) {
+    const age = today - ordinal(item.visitedAt);
+    buckets[age <= 0 ? 0 : age === 1 ? 1 : age < 7 ? 2 : 3].items.push(item);
+  }
+  return buckets.filter((group) => group.items.length);
+}

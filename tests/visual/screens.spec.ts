@@ -43,8 +43,8 @@ test.describe("before any page is opened", () => {
   });
 
   test("settings: landing page", async ({ page }) => {
-    await openApp(page, "#settings");
-    await expect(page.getByRole("link", { name: /^Konto & Sicherheit/ })).toBeVisible();
+    await openApp(page, "#settings/overview");
+    await expect(page.locator(".sv-start-account").getByRole("heading", { name: "Konto & Sicherheit" })).toBeVisible();
     await settle(page);
     await shot(page, "settings-home");
   });

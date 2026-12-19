@@ -4,7 +4,7 @@ keywords: ask ai, questions, chat, answers, sources, semantic search, related pa
 
 # Ask your workspace
 
-**Ask AI** (sidebar, ++⌘ ⌥ A++ or ++Ctrl Alt A++, ++⌘ K++ → "Ask AI …" or the button in search) answers questions about your pages and databases – such as "When is the next heating maintenance due?" or "What did we decide about onboarding?".
+**Ask AI** (sidebar, ++⌘ ⌥ A++ or ++Ctrl Alt A++, ++⌘ K++ → "Ask AI …" or the first row of a typed question in search) answers questions about your pages and databases – such as "When is the next heating maintenance due?" or "What did we decide about onboarding?".
 
 ![Ask AI as a panel to the right of the page "Launch plan": at the top the scope "Whole workspace" and the provider, below the question about the launch and an answer with numbered source chips, then the list of sources with links to their pages](/screenshots/ask-ai.webp "Ask AI as a panel beside the page: an answer with sources.")
 
