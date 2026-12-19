@@ -2092,7 +2092,7 @@
       "to": [
         "tests/visual/screens.spec.ts"
       ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages."
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Open the desktop settings overview explicitly because the settings dialog starts on appearance."
     },
     {
       "from": "tests/whiteboard-export.test.ts",
@@ -90885,7 +90885,7 @@
       "to": [
         "tests/visual/__screenshots__/settings-account.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop settings section now opens in a dialog with its own navigation (Linux visual workflow)."
     },
     {
       "from": "tests/visual/__screenshots__/settings-home.png",
@@ -90901,7 +90901,7 @@
       "to": [
         "tests/visual/__screenshots__/settings-workspace.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop settings section now opens in a dialog with its own navigation (Linux visual workflow)."
     },
     {
       "from": "tests/visual/__screenshots__/sign-in.png",

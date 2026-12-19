@@ -284,7 +284,7 @@ const PAGES = [
   // The start page with its widgets; customizing loads on demand
   // (modules/home/ui/home-editor.tsx).
   { path: "/#home", name: "home", signedIn: true, measuredKb: 1307.6, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1379.8, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#settings/overview", name: "settings", signedIn: true, measuredKb: 1379.8, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
   { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1446.7, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
