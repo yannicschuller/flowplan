@@ -201,7 +201,8 @@ Typ an.
   Eintrag (`<kbd>`, nicht Teil des Namens, dafür `aria-keyshortcuts`).
 - **Tasten einer Tabellenzeile:** Auf der fokussierten Zeile oder ihrem
   Titel dupliziert ⌘D / Strg+D, Entf oder Rücktaste legt sie in den Papierkorb,
-  beides mit Rückgängig; gehört sie zur Auswahl, gilt es für alle
+  beides mit Rückgängig (eine Kopie, die seitdem jemand geändert hat, bleibt,
+  und die Meldung nennt sie); gehört sie zur Auswahl, gilt es für alle
   ausgewählten, auch die eines „Alle auswählen“, die nicht geladen sind, und
   mit dem Stand beim Auswählen (wie die Leiste der Auswahl).
   In Zellen und Eingabefeldern bleiben die Tasten unberührt.

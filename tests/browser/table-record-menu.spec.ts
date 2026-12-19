@@ -208,3 +208,27 @@ test("the add-view popover opened with the keyboard starts in its name field", a
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await views()).at(-1)).toMatch(/:Liste A$/);
 });
+
+test("undo of a duplicate keeps a copy edited since", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "keys");
+  const { db } = await setup(page, `Kopie geändert ${Date.now()}`);
+  await page.goto(`/#page=${db.id}`);
+  const row = page.locator(".data-table tbody tr[data-row-id]");
+  await expect(row).toHaveCount(1, { timeout: 30_000 });
+  const original = await row.first().getAttribute("data-row-id");
+  await row.first().locator(".row-title-link").focus();
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect(row).toHaveCount(2);
+  const notice = page.getByRole("status").filter({ hasText: "1 Eintrag dupliziert" });
+  await expect(notice).toBeVisible();
+  // Another session edits the copy; the table shows it.
+  const answer = z.object({ rows: z.array(z.looseObject({ id: z.string(), version: z.number() })) }).parse(await (await page.request.get(`/api/pages/${db.id}`)).json());
+  const copy = answer.rows.find((r) => r.id !== original)!;
+  const edit = await page.request.post("/api/command", { headers: { origin }, data: { action: "row.update", pageId: db.id, rowId: copy.id, version: copy.version, cells: { short: "geändert" } } });
+  expect(edit.ok(), await edit.text()).toBe(true);
+  await expect(page.locator(`.data-table tbody tr[data-row-id="${copy.id}"]`)).toContainText("geändert");
+  await notice.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Nicht rückgängig gemacht: 1 Eintrag seitdem geändert." })).toBeVisible();
+  const after = z.object({ rows: z.array(z.looseObject({ id: z.string() })) }).parse(await (await page.request.get(`/api/pages/${db.id}`)).json());
+  expect(after.rows.map((r) => r.id)).toContain(copy.id);
+});

@@ -1,6 +1,6 @@
 // "Rückgängig" for duplicated records (modules/app-shell/undo.ts, rows.bulk
-// "duplicate"): the copies the server answered with go to the trash, on the
-// version they have after the reload.
+// "duplicate"): the copies the server answered with go to the trash on the
+// version they were made with; a copy edited since stays.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { undoFor, type UndoState } from "../modules/app-shell/undo";
@@ -21,16 +21,26 @@ const state = (rows: Row[]): UndoState => ({
   data: { page, database: { page_id: "db", version: 1, fields: [{ id: "title", name: "Name", type: "text" }], views: [] }, rows },
 });
 
-test("duplicated records go to the trash again", () => {
+test("duplicated records go to the trash again on the version they were made with", () => {
   const command = { action: "rows.bulk", pageId: "db", operation: "duplicate", rows: [{ id: "r1", version: 1 }, { id: "r2", version: 1 }] };
   // Without the server's ids there is nothing to take back.
   assert.equal(undoFor(command, state([row("r1"), row("r2")])), null);
   const plan = undoFor(command, state([row("r1"), row("r2")]), null, { count: 2, snapshotId: "s", ids: ["c1", "c2"] })!;
   assert.equal(plan.message, "2 Einträge dupliziert");
-  // c1 was changed once after the reload; c2 is not loaded (a paged window).
-  assert.deepEqual(plan.commands(state([row("r1"), row("r2"), row("c1", 2)])), [
-    { action: "rows.bulk", pageId: "db", operation: "delete", rows: [{ id: "c1", version: 2 }, { id: "c2", version: 1 }] },
+  // Both copies as made (c2 not loaded, a paged window): both on version 1.
+  const untouched = state([row("r1"), row("r2"), row("c1")]);
+  assert.deepEqual(plan.commands(untouched), [
+    { action: "rows.bulk", pageId: "db", operation: "delete", rows: [{ id: "c1", version: 1 }, { id: "c2", version: 1 }] },
   ]);
+  assert.equal(plan.done?.(untouched), undefined, "the plain notice");
+  // Someone edited c1 since: it stays, never deleted on its new version; the notice says so.
+  const edited = state([row("r1"), row("r2"), row("c1", 2)]);
+  assert.deepEqual(plan.commands(edited), [{ action: "rows.bulk", pageId: "db", operation: "delete", rows: [{ id: "c2", version: 1 }] }]);
+  assert.equal(plan.done?.(edited), "Rückgängig gemacht. 1 Eintrag seitdem geändert und behalten.");
+  // Every copy edited: no command, and the notice says nothing was undone.
+  const all = state([row("c1", 2), row("c2", 3)]);
+  assert.deepEqual(plan.commands(all), []);
+  assert.equal(plan.done?.(all), "Nicht rückgängig gemacht: 2 Einträge seitdem geändert.");
   const one = undoFor({ ...command, rows: [{ id: "r1", version: 1 }] }, state([row("r1")]), null, { count: 1, snapshotId: "s", ids: ["c1"] })!;
   assert.equal(one.message, "1 Eintrag dupliziert");
 });

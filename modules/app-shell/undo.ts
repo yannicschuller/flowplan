@@ -24,6 +24,8 @@ export type UndoPlan = {
   commands: (now: UndoState) => Command[];
   // The page that was open and is gone: it opens again after undoing.
   reopen?: string;
+  // The notice after undoing, when it is not plain "Rückgängig gemacht".
+  done?: (now: UndoState) => string | undefined;
 };
 
 const title = (page?: Pick<Page, "title">) => page?.title?.trim() || tr("Ohne Titel", "Untitled");
@@ -60,6 +62,8 @@ function topmost(pages: Page[], ids: string[]) {
   return ids.filter((id) => !below.has(id));
 }
 
+// A record's version when it is made (rows.version's default).
+const COPY_VERSION = 1;
 const rowsLabel = (n: number) => (n === 1 ? tr("1 Eintrag", "1 record") : tr(`${n} Einträge`, `${n} records`));
 const pagesLabel = (n: number) => (n === 1 ? tr("1 Seite", "1 page") : tr(`${n} Seiten`, `${n} pages`));
 
@@ -162,18 +166,31 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
           message: tr(`${rowsLabel(ids.length)} in den Papierkorb gelegt`, `${rowsLabel(ids.length)} moved to the trash`),
           commands: () => ids.map((id) => ({ action: "row.trash.restore", trashId: id })),
         };
-      // Duplicated: the copies the server made go to the trash, unless
-      // someone changed one since (their version then no longer matches).
+      // Duplicated: the copies go to the trash on the version they were
+      // made with (1), never one read later, so a copy someone changed since
+      // stays: a loaded one is left out and named in the notice, one not
+      // loaded makes the server refuse the whole undo (409, nothing removed).
       if (b.operation === "duplicate") {
         const done = z.object({ ids: z.array(z.string()) }).safeParse(result).data;
         if (!done?.ids.length) return null;
         const copies = done.ids;
+        const changedSince = (now: UndoState) => {
+          const rows = now.data?.page.id === pageId ? now.data.rows : undefined;
+          return copies.filter((id) => (rows?.find((r) => r.id === id)?.version ?? COPY_VERSION) !== COPY_VERSION);
+        };
         return {
           message: tr(`${rowsLabel(copies.length)} dupliziert`, `${rowsLabel(copies.length)} duplicated`),
           commands: (now) => {
-            const rows = now.data?.page.id === pageId ? now.data.rows : undefined;
-            const version = (id: string) => rows?.find((r) => r.id === id)?.version ?? 1;
-            return [{ action: "rows.bulk", pageId, operation: "delete", rows: copies.map((id) => ({ id, version: version(id) })) }];
+            const kept = changedSince(now);
+            const free = copies.filter((id) => !kept.includes(id));
+            return free.length ? [{ action: "rows.bulk", pageId, operation: "delete", rows: free.map((id) => ({ id, version: COPY_VERSION })) }] : [];
+          },
+          done: (now) => {
+            const kept = changedSince(now).length;
+            if (!kept) return undefined;
+            return kept === copies.length
+              ? tr(`Nicht rückgängig gemacht: ${rowsLabel(kept)} seitdem geändert.`, `Not undone: ${rowsLabel(kept)} changed since.`)
+              : tr(`Rückgängig gemacht. ${rowsLabel(kept)} seitdem geändert und behalten.`, `Undone. ${rowsLabel(kept)} changed since and kept.`);
           },
         };
       }
