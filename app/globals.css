@@ -3667,7 +3667,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   background: color-mix(in srgb, var(--text) 8%, var(--bg)) !important;
 }
 /* The shown tab's caret: a click opens the view's menu. It keeps its room
-   and appears on hover or keyboard focus; touch screens hold the tab. */
+   (the tab is as wide on touch screens) and appears on hover or keyboard
+   focus. */
 .view-tab-caret {
   margin-left: -2px;
   color: var(--muted);
@@ -3680,11 +3681,6 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 @media (hover: hover) {
   .database-tabs > button:hover .view-tab-caret {
     opacity: 1;
-  }
-}
-@media (hover: none) {
-  .view-tab-caret {
-    display: none;
   }
 }
 .database-tabs > .icon-button {

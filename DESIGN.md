@@ -233,9 +233,10 @@ die Trefferflächen mindestens 44 px hoch.
 ## Datenbankansichten
 
 - **Ansichtsreiter:** Ein Klick auf den gezeigten Reiter öffnet sein Menü,
-  wie ein Rechtsklick (nur wer die Ansicht ändern darf). Am Desktop zeigt
-  ein kleiner Pfeil beim Hover oder Tastaturfokus darauf hin; auf
-  Touchscreens fehlt er, dort öffnet langes Drücken das Menü.
+  wie ein Rechtsklick (nur wer die Ansicht ändern darf). Ein kleiner Pfeil
+  zeigt beim Hover oder Tastaturfokus darauf hin; sein Platz bleibt immer
+  frei, damit der Reiter überall gleich breit ist. Auf Touchscreens öffnet
+  auch langes Drücken das Menü.
 - **„+“ neben den Reitern** öffnet am Desktop ein Popover am Knopf: oben ein
   optionales Namensfeld, darunter das Raster der Ansichtstypen; ein Klick legt
   die Ansicht sofort an (ohne Namen heißt sie wie der Typ). Auf dem Telefon
@@ -243,7 +244,8 @@ die Trefferflächen mindestens 44 px hoch.
 - **Tabellenkopf:** Am Ende stehen „+“ (Eigenschaft hinzufügen) und „…“
   (sichtbare Eigenschaften). „…“ öffnet den Eigenschaften-Chip der
   Werkzeugleiste und erscheint nur, wo diese Leiste da ist (nicht eingebettet,
-  nicht in der Telefon-Tabelle) und für Bearbeitende.
+  nicht in der Telefon-Tabelle), für Bearbeitende und nicht auf Touchscreens
+  (dort wäre er schmaler als ein Finger; der Chip bleibt).
 - **Menü eines Eintrags** (Rechtsklick): bei einem Eintrag, den man ändern
   darf, auch „Symbol hinzufügen/ändern“; auf einer Tabellenzeile zusätzlich
   „Eigenschaft bearbeiten“ als Untermenü der bearbeitbaren sichtbaren
