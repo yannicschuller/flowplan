@@ -4,8 +4,9 @@
 // formatted composer (modules/comments/ui/page-comment-form.tsx) loads and
 // takes its place with what was typed or dropped. So pages and records open
 // without the comment editor. The plain field keeps taking keys until the
-// composer has loaded, no IME composition is running and the caret is at
-// the end of the text (the composer starts with its caret there).
+// composer's editor exists; then the editor takes the latest text and the
+// focus in one task (not during an IME composition or with the caret
+// before the text's end: then at the next chance).
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useRef, useState, type DragEvent } from "react";
 import { loadView } from "@/modules/ui/ui/view-fallback";
@@ -13,6 +14,7 @@ import { Avatar, reportError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { takeDropped, type Dropped } from "@/modules/files/dropped-files";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { FieldTakeOver } from "@/modules/editor-kit/ui/comment-composer";
 import type { JsonValue } from "@/modules/shared/json-value";
 
 const loadForm = () => loadView(() => import("./page-comment-form"));
@@ -42,24 +44,27 @@ export function PageCommentField({
   // Folders kept apart (#799): the composer zips a package, refuses a folder.
   const [start, setStart] = useState<{ text: string; files: Dropped } | null>(null);
   const [draft, setDraft] = useState("");
+  // The composer, mounted out of sight once the field is used and loaded,
+  // takes the field over when its editor exists (FieldTakeOver).
+  const [formShown, setFormShown] = useState(false);
+  const [taken, setTaken] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
-  const loaded = useRef(false);
   const pressed = useRef(false);
-  // The composer takes over once it can keep what was typed and where the
-  // caret is; focus alone (Tab) only loads it.
-  const handOver = () => {
-    const el = field.current;
-    if (!loaded.current || composing.current || !el || (!el.value && !pressed.current)) return;
-    if (document.activeElement !== el || el.selectionStart !== el.value.length || el.selectionEnd !== el.value.length) return;
-    setStart({ text: el.value, files: [] });
-  };
+  const attempt = useRef<() => void>(() => {});
+  const [takeOver] = useState<FieldTakeOver>(() => ({
+    field,
+    composing,
+    done: () => setTaken(true),
+    bind: (run) => {
+      attempt.current = run;
+    },
+  }));
   const use = () => {
     formLoaded ??= loadForm();
     formLoaded
       .then(() => {
-        loaded.current = true;
-        handOver();
+        if (field.current?.value || pressed.current) setFormShown(true);
       })
       // Not loaded (offline): the plain field keeps what is typed.
       .catch((error) => {
@@ -76,7 +81,15 @@ export function PageCommentField({
     event.preventDefault();
     setStart({ text: draft, files: takeDropped(event.dataTransfer) });
   };
+  const form = formShown && (
+    <div className={taken ? "contents" : "pointer-events-none absolute size-px overflow-hidden opacity-0"}>
+      <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} extra={extra} author={author} placeholder={placeholder} takeOver={takeOver} />
+    </div>
+  );
+  if (taken) return form;
   return (
+    <>
+    {form}
     <div data-new-comment="" className={`mt-3 [.comments-panel_&]:mt-4 [.page-comments-inline_&]:mt-5${extra ? "" : " flex items-start gap-2"}`}>
       {!extra && author && (
         <span className="mt-1 flex-none [&_.avatar]:size-6 [&_.avatar]:text-[0.625rem]">
@@ -98,14 +111,15 @@ export function PageCommentField({
         onChange={(e) => {
           setDraft(e.target.value);
           use();
+          attempt.current();
         }}
-        onSelect={handOver}
+        onSelect={() => attempt.current()}
         onCompositionStart={() => {
           composing.current = true;
         }}
         onCompositionEnd={() => {
           composing.current = false;
-          handOver();
+          attempt.current();
         }}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes("Files")) e.preventDefault();
@@ -118,5 +132,6 @@ export function PageCommentField({
         }}
       />
     </div>
+    </>
   );
 }

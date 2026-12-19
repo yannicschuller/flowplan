@@ -22,7 +22,10 @@ test("typing right after focusing the comment field keeps every key while the co
   await (await openPageMenu(page)).getByRole("menuitem", { name: "Kommentare", exact: true }).click();
   const plain = page.getByPlaceholder("Kommentar hinzufügen …");
   await expect(plain).toBeVisible({ timeout: 20_000 });
-  // Every script from now on waits until all keys are typed: the composer's chunk is still loading meanwhile.
+  // Every script from now on waits until the first keys are typed: the
+  // composer's chunk is still loading meanwhile. Then the typing goes on,
+  // key by key without waiting, while the chunk arrives and the composer
+  // takes the field over.
   let release = () => {};
   const typed = new Promise<void>((resolve) => {
     release = resolve;
@@ -32,12 +35,13 @@ test("typing right after focusing the comment field keeps every key while the co
     await route.continue();
   });
   await plain.focus();
-  await page.keyboard.type("Schnell getippt, kein Zeichen fehlt");
+  await page.keyboard.type("Schnell getippt, ");
   release();
+  await page.keyboard.type("auch während der Übergabe fehlt kein Zeichen", { delay: 15 });
   const field = page.locator(".comments-panel .comment-input");
   await expect(field).toBeFocused({ timeout: 20_000 });
-  await expect(field).toHaveText("Schnell getippt, kein Zeichen fehlt");
-  // Typing goes on in the composer, after the handed-over text.
-  await page.keyboard.type("!");
-  await expect(field).toHaveText("Schnell getippt, kein Zeichen fehlt!");
+  await expect(field).toHaveText("Schnell getippt, auch während der Übergabe fehlt kein Zeichen");
+  // The plain field is gone; the composer is shown.
+  await expect(plain).toHaveCount(0);
+  await expect(field).toBeVisible();
 });

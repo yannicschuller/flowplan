@@ -132,6 +132,17 @@ type MentionRange = {
   query: string;
   manual: boolean;
 };
+// A plain field typed into while the composer loaded (modules/comments/ui/page-comment-field.tsx):
+// once the editor exists, it takes the field's latest text, and its focus
+// when the field had it, in one task – so no key is left without a target.
+// Not while an IME composition runs or the caret is not at the text's end:
+// the field calls the attempt again then (`bind`).
+export type FieldTakeOver = {
+  field: { current: HTMLTextAreaElement | null };
+  composing: { current: boolean };
+  done: () => void;
+  bind: (attempt: () => void) => void;
+};
 export function CommentComposer({
   body,
   content,
@@ -146,7 +157,9 @@ export function CommentComposer({
   compact = false,
   trailing,
   placeholder,
+  takeOver,
 }: {
+  takeOver?: FieldTakeOver;
   body: string;
   content?: CommentNode | null;
   onChange: (body: string, content: CommentNode) => void;
@@ -309,6 +322,21 @@ export function CommentComposer({
     },
     onCreate: ({ editor }) => {
       editor.view.dom.classList.remove("tiptap");
+      if (takeOver) {
+        const attempt = () => {
+          const el = takeOver.field.current;
+          if (editor.isDestroyed || !el) return;
+          const focused = document.activeElement === el;
+          if (takeOver.composing.current || (focused && (el.selectionStart !== el.value.length || el.selectionEnd !== el.value.length))) return;
+          editor.commands.setContent(plainCommentContent(el.value), { emitUpdate: true });
+          editor.view.dispatch(editor.view.state.tr.setSelection(Selection.atEnd(editor.view.state.doc)));
+          if (focused) editor.view.focus();
+          takeOver.done();
+        };
+        takeOver.bind(attempt);
+        attempt();
+        return;
+      }
       // The caret at the end, the focus a frame later (the field may only
       // just have been placed, e.g. in the margin) – as Tiptap's
       // focus("end"), except that a field focused in the meantime keeps

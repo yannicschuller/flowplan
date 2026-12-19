@@ -10,7 +10,7 @@
 import { useState } from "react";
 import { ArrowCircleUp } from "@phosphor-icons/react";
 import { Avatar } from "@/modules/ui/ui/ui";
-import { CommentComposer } from "@/modules/editor-kit/ui/comment-composer";
+import { CommentComposer, type FieldTakeOver } from "@/modules/editor-kit/ui/comment-composer";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { Dropped } from "@/modules/files/dropped-files";
 import { commentReady, commentSendScope, plainCommentContent, type CommentNode } from "@/modules/document-model/comment-content";
@@ -28,7 +28,10 @@ export default function PageCommentForm({
   extra,
   author,
   placeholder,
+  takeOver,
 }: {
+  // Typed into the plain field while this loaded: the composer takes it over.
+  takeOver?: FieldTakeOver;
   pageId: string;
   rowId?: string;
   act: (body: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
@@ -92,7 +95,8 @@ export default function PageCommentForm({
         body={draft.body}
         content={draft.content}
         onChange={(body, content) => setDraft({ body, content })}
-        autoFocus
+        autoFocus={!takeOver}
+        takeOver={takeOver}
         initialFiles={initialFiles}
       />
       {!compact && (
