@@ -89,6 +89,9 @@ test("the / menu stays at the / while the page scrolls", async ({ page }, info) 
   page.on("pageerror", (e) => errors.push(e.message));
   const editor = await longDocument(page, `Menüs beim Scrollen ${Date.now()}`);
   const line = editor.locator('p:text-is("Absatz 30")');
+  // The menu is up to 392 px tall: a window where it keeps its room below the
+  // / at every step, so it never has a reason to turn above it.
+  await page.setViewportSize({ width: 1440, height: 1100 });
   await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await line.click();
   await page.keyboard.press("End");

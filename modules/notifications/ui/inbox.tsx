@@ -571,7 +571,7 @@ export function Inbox(props: InboxProps) {
               <Dropdown.Item className="dropdown-item" disabled={unreadTotal === 0 || loading || markingAll} onSelect={markAll}>
                 <Checks aria-hidden /> {t("Alle als gelesen markieren", "Mark all as read")}
               </Dropdown.Item>
-              <Dropdown.Item className="dropdown-item" disabled={!items.some((i) => !i.unread)} onSelect={removeRead}>
+              <Dropdown.Item className="dropdown-item" disabled={!shown.some((i) => !i.unread)} onSelect={removeRead}>
                 <Trash aria-hidden /> {t("Gelesene entfernen", "Remove read")}
               </Dropdown.Item>
             </Dropdown.Content>

@@ -52,6 +52,10 @@ test("the inbox filters unread items and marks or removes single ones", async ({
   await status(page, inbox, /^Ungelesen \(/);
   await expect(item(`Erste ${tag}`)).toHaveCount(0);
   await expect(item(`Zweite ${tag}`)).toBeVisible();
+  // Under "Ungelesen" no read one is shown: "Gelesene entfernen" has nothing to remove.
+  await inbox.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await expect(page.getByRole("menuitem", { name: "Gelesene entfernen" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await tool(page, item(`Zweite ${tag}`), mobile ? "Entfernen" : `Benachrichtigung entfernen: Zweite ${tag}`, mobile);
   await expect(item(`Zweite ${tag}`)).toHaveCount(0);
   await status(page, inbox, "Ungelesen und gelesen");
@@ -119,7 +123,11 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   await expect(inbox.getByText(`Alt 119 ${tag}`)).toBeVisible();
   await expect(inbox.getByRole("button", { name: "Ältere laden" })).toHaveCount(0);
   // The badge counts every unread one, also beyond the first page.
-  if (testInfo.project.name === "desktop") await expect(page.locator("[data-notification-count]")).toHaveText("121");
+  if (testInfo.project.name === "desktop") {
+    // The top row's badge stops at 99+; its name has the whole count.
+    await expect(page.locator(".sidebar-inbox .notification-count")).toHaveText("99+");
+    await expect(page.locator(".sidebar-inbox")).toHaveAttribute("aria-label", "Posteingang, 121 ungelesen");
+  }
   expect(errors).toEqual([]);
 });
 

@@ -15,7 +15,7 @@ import type { ShellModel } from "../shell-model";
 import { shortcutAvailability } from "./shortcut-availability";
 import { runWorkspaceAction } from "../background-tasks";
 import { AddRowButton, useRowEditing, type EditableRow } from "./sidebar-rows";
-import { SidebarAddDialog } from "./sidebar-add-dialog";
+import { anchorOf, SidebarAddDialog, type AddAnchor } from "./sidebar-add-dialog";
 
 type ShortcutRow = {
   label: string;
@@ -137,7 +137,7 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
   const { t } = shell.env;
   const { chipNav } = shell.sidebarModel;
   const rows = useShortcutRows(shell);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<AddAnchor | null>(null);
   const pageOf = (shortcut: SidebarShortcut) => (shortcut.kind === "page" && shortcut.workspaceId === boot.workspace.id ? view.activePages.find((p) => p.id === shortcut.pageId) : undefined);
   const actionOf = (shortcut: SidebarShortcut) => (shortcut.kind === "action" && isShortcutAction(shortcut.action) ? shortcut.action : null);
   const shownRow = (shortcut: SidebarRow) => {
@@ -228,11 +228,11 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
     )}
     {rowMenu}
     {editableTab && customizing && (
-    <AddRowButton label={t("Verknüpfung hinzufügen", "Add shortcut")} onClick={() => setAdding(true)}>
+    <AddRowButton label={t("Verknüpfung hinzufügen", "Add shortcut")} onClick={(e) => setAdding(anchorOf(e.currentTarget))}>
       <Plus size={15} aria-hidden />
     </AddRowButton>
     )}
-    {adding && <SidebarAddDialog shell={shell} tab={tab} list="shortcuts" rows={rows} onClose={() => setAdding(false)} />}
+    {adding && <SidebarAddDialog shell={shell} tab={tab} list="shortcuts" rows={rows} anchor={adding} onClose={() => setAdding(null)} />}
     {divider && <div className={customizing ? "sidebar-divider sidebar-divider-line" : "sidebar-divider"} aria-hidden="true" />}
     </>
   );

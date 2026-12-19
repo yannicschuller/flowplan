@@ -16,6 +16,7 @@ import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { browseHash } from "@/modules/ui/browse-location";
 import { shownLimit } from "@/modules/shared/sidebar-layout";
 import { SidebarSectionPreview } from "./sidebar-section-preview";
+import { SectionMenuButton } from "./section-parts";
 
 type Favorite = { kind: "page"; p: Page; today: boolean } | { kind: "row"; row: NonNullable<Bootstrap["favoriteRows"]>[number] };
 export function FavoritesSection({
@@ -99,6 +100,9 @@ export function FavoritesSection({
             <span className="space-name">{t("Favoriten", "Favourites")}</span>
           </button>
         )}
+        <span className="nav-section-tools">
+          <SectionMenuButton />
+        </span>
       </div>
       <Collapse open={!favFolded} className="space-tree">
       {!favFolded ? (

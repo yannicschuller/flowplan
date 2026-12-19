@@ -225,6 +225,8 @@ export type View = {
     sort: "manual" | "asc" | "desc";
     collapsed: string[];
     order?: string[];
+    // Board: groups switched off in the view's group list (the eye).
+    hidden?: string[];
   };
   dateField?: string;
   endDateField?: string;

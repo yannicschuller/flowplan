@@ -41,6 +41,7 @@ test("options are moved in the property settings and the sorted table follows th
   await expect.poll(() => titles(page), { timeout: 30_000 }).toEqual(["Offen", "In Arbeit", "Erledigt"]);
 
   await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   const handle = (option: string) => dialog.getByRole("button", { name: `„${option}“ verschieben` });
   const chips = async () => (await dialog.locator(".option-colors-list .option-color-button .tag").allInnerTexts()).map((t) => t.trim());

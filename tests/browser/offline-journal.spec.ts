@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { endInlineTitle } from "./database-controls";
 import { holdToShowHandles } from "./tree-handles";
 
 // Issue #333: offline, "Heute" and the "+" next to a journal in the sidebar
@@ -68,13 +69,15 @@ test("offline: today's journal entry opens and is created later, records wait, n
   await newRow.click();
   const entryDialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
   if (await entryDialog.isVisible()) await entryDialog.getByRole("button", { name: "Schließen", exact: true }).click();
+  // In a table the new row's title is typed in place: Escape keeps it.
+  else await endInlineTitle(page);
   await expect(page.locator(".title-cell")).toHaveCount(1);
   await expect(page.locator(".offline-pending")).toContainText("1 Offline-Änderung");
 
   // A new journal needs the server: a calm note in the dialog, no error
   // (documents, databases, boards and notebooks are made offline, #370).
   await openNavigation(page, info);
-  await page.getByTitle(`Seite in ${boot.spaces[0].name} hinzufügen`).first().click();
+  await page.getByTitle(`Seite in ${boot.spaces[0].name} hinzufügen`).first().click({ modifiers: ["Alt"] });
   const newPage = page.getByRole("dialog", { name: "Neue Seite" });
   await newPage.getByRole("radio", { name: "Journal" }).click();
   await newPage.getByRole("button", { name: "Seite erstellen" }).click();

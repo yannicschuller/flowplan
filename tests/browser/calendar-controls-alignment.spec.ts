@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
 test("calendar option checkbox aligns with the compact controls", async ({ page }, info) => {
@@ -33,24 +33,33 @@ test("calendar option checkbox aligns with the compact controls", async ({ page 
     });
     await page.goto(`/#page=${pageId}`);
     await expect(page.locator(".calendar-view")).toBeVisible();
-    const options = page.locator(".calendar-options");
-    await expect(options.locator(".fp-select").first()).toBeVisible();
-    const centers = await options.evaluate((root) => {
-      const box = (selector: string) => {
-        const element = root.querySelector<HTMLElement>(selector);
+    // The header: the view select and the options button on one line with
+    // the month's navigation.
+    const controls = page.locator(".calendar-controls");
+    await expect(controls.locator(":scope > .fp-select")).toBeVisible();
+    const center = (root: Locator, selector: string) =>
+      root.evaluate((el, selector) => {
+        const element = el.querySelector<HTMLElement>(selector);
         if (!element) throw new Error(`missing ${selector}`);
         const rect = element.getBoundingClientRect();
         return rect.top + rect.height / 2;
-      };
-      return {
-        view: box(":scope > .fp-select"),
-        checkbox: box(":scope > .checkbox-label"),
-        checkboxInput: box(":scope > .checkbox-label > input"),
-        date: box(":scope > .date-part"),
-      };
-    });
-    for (const [control, center] of Object.entries(centers))
-      expect(Math.abs(center - centers.view), `${control} center: ${JSON.stringify(centers)}`).toBeLessThanOrEqual(1);
+      }, selector);
+    const header = {
+      view: await center(controls, ":scope > .fp-select"),
+      options: await center(controls, ":scope > .chip-popover-anchor > button"),
+      nav: await center(controls, ":scope > .calendar-nav button"),
+    };
+    for (const [control, y] of Object.entries(header))
+      expect(Math.abs(y - header.view), `${control} center: ${JSON.stringify(header)}`).toBeLessThanOrEqual(1);
+    // In the options panel the checkbox sits on the line of its label.
+    await page.getByRole("button", { name: "Kalenderoptionen", exact: true }).click();
+    const options = page.locator(".calendar-options");
+    await expect(options.locator(".fp-select").first()).toBeVisible();
+    const box = {
+      checkbox: await center(options, ":scope > .checkbox-label"),
+      checkboxInput: await center(options, ":scope > .checkbox-label > input"),
+    };
+    expect(Math.abs(box.checkboxInput - box.checkbox), `checkbox center: ${JSON.stringify(box)}`).toBeLessThanOrEqual(1);
   } finally {
     await command({ action: "page.delete", pageId });
   }

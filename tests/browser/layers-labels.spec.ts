@@ -47,6 +47,7 @@ test("a toast stays readable and clickable during a presentation (#683)", async 
   await expect(editor.getByText("Alpha")).toBeVisible({ timeout: 20_000 });
   await editor.getByText("Alpha").hover();
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
   await page.getByRole("menuitem", { name: "Kopieren", exact: true }).click();
   const toast = page.locator(".toast");
   await expect(toast).toContainText("1 Block kopiert");

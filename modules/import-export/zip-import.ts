@@ -4,7 +4,8 @@ import { mkdirSync, rmSync, statSync } from "node:fs";
 import { posix, resolve } from "node:path";
 import Papa from "papaparse";
 import { eq } from "drizzle-orm";
-import { id, one } from "@/modules/platform/db";
+import { all, id, one } from "@/modules/platform/db";
+import { foldName } from "@/modules/shared/fold-name";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { documentsTable } from "@/modules/platform/db-schema/documents";
@@ -416,6 +417,38 @@ function recordProperties(markdown: string) {
     else break;
   }
   return found;
+}
+// A Notion record page no row took (its database's CSV is not in the
+// export, or no row fits): the property lines below its heading become
+// the page's properties instead of a paragraph of text. Only a paragraph
+// right below the heading made of two or more "Name: value" lines and
+// nothing else: Notion writes each block of a page as its own paragraph,
+// so a page's own first paragraph is one line. A value that is a whole
+// date as Notion writes it ("June 5, 2026 11:24 AM") becomes a date;
+// anything else stays text. `source`: the line that gave each name's value
+// (by its folded name).
+const WHOLE_DATE = /^(?:[A-Z][a-z]+ \d{1,2}, \d{4}(?: (?:1[0-2]|0?[1-9]):[0-5]\d [AP]M)?|\d{4}-\d{2}-\d{2}(?:[T ](?:[01]\d|2[0-3]):[0-5]\d)?)$/;
+function orphanRecordProperties(markdown: string) {
+  const lines = markdown.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
+  if (!/^#\s/.test(lines[0] || "")) return null;
+  let i = 1;
+  while (i < lines.length && !lines[i].trim()) i++;
+  const found: { name: string; value: string; line: string }[] = [];
+  for (; i < lines.length; i++) {
+    const match = /^([^:\n]{1,100}): (.*)$/.exec(lines[i]);
+    if (!match) break;
+    found.push({ name: match[1], value: match[2].trim(), line: lines[i] });
+  }
+  if (found.length < 2 || (i < lines.length && lines[i].trim())) return null;
+  const data: Record<string, string> = {};
+  const source = new Map<string, number>();
+  found.forEach(({ name, value }, index) => {
+    // Names alike but for case or spaces are one property: the first value.
+    if (!value || source.has(foldName(name))) return;
+    data[name] = (WHOLE_DATE.test(value) && notionDate(value)) || value;
+    source.set(foldName(name), index);
+  });
+  return { data, found, source, rest: lines.slice(i).join("\n") };
 }
 
 // Day files of journals in a Flowplan export: <journal folder>/YYYY/MM/
@@ -913,6 +946,23 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       if (node.kind === "document") {
         // Obsidian aliases in the frontmatter become the page's aliases; a
         // frontmatter with nothing else (as Flowplan exports it) is dropped.
+        const orphan = !layout && /\.md$/i.test(node.path) && NOTION_ID.test(posix.basename(node.key)) ? orphanRecordProperties(text(node.path)) : null;
+        if (orphan) {
+          const stored = await batches.step(async () => {
+            const { meta } = await frontmatterMeta(orphan.data, workspaceId, people, { createDefinitions: manageProperties, spaceId });
+            await applyPortableMeta(user, { id: pid, workspace_id: workspaceId, space_id: spaceId }, meta, { createDefinitions: manageProperties });
+            const names = await all<{ name: string }>("SELECT d.name FROM page_property_values v JOIN page_property_defs d ON d.id=v.property_id WHERE v.page_id=?", pid);
+            return new Set(names.map(({ name }) => foldName(name)));
+          });
+          // Only a line whose value was stored leaves the text: a repeated
+          // name, an empty value or a value a property refused stays.
+          const kept = orphan.found.filter(({ name }, index) => orphan.source.get(foldName(name)) !== index || !stored.has(foldName(name))).map(({ line }) => line);
+          const body = [kept.join("\n"), orphan.rest].filter((part) => part.trim()).join("\n\n");
+          const converted = documentAnchors(await markdownToHtmlAsync(body, resolver(node.path, pid, pid), { wholePath: exportPaths(node.path, (path) => entries.has(path), (path) => pageIds.has(nodeKey(path))) }), node.title, false);
+          anchors.set(pid, converted.anchors);
+          documents.push({ pid, html: converted.html });
+          continue;
+        }
         const { data, body: rest } = splitFrontmatter(text(node.path));
         const aliases = frontmatterAliases(data);
         const consumed = await batches.step(async () => {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { endInlineTitle } from "./database-controls";
 
 // Issue #370: offline, new documents, databases (with records), whiteboards,
 // notebooks, pages from a built-in template and pictures are made on the
@@ -56,7 +57,8 @@ test("offline: pages, a database with records, a board, a notebook, a template p
   // The template gallery once (the template catalog loads on demand,
   // modules/templates/template-catalog-client.ts).
   await openNavigation(page, info);
-  await page.getByTitle(`Seite in ${space.name} hinzufügen`).first().click();
+  // (Online, "+" makes an untitled page at once; Alt asks for the kind.)
+  await page.getByTitle(`Seite in ${space.name} hinzufügen`).first().click({ modifiers: ["Alt"] });
   await page.getByRole("dialog", { name: "Neue Seite" }).getByRole("radio", { name: "Aus Vorlage" }).click();
   await expect(page.getByRole("dialog", { name: "Vorlagen" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -129,6 +131,8 @@ test("offline: pages, a database with records, a board, a notebook, a template p
     await newRow.click();
     const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
     if (await entry.isVisible().catch(() => false)) await entry.getByRole("button", { name: "Schließen", exact: true }).click();
+    // In a table the new row's title is typed in place: Escape keeps it.
+    else await endInlineTitle(page);
   }
   await expect(page.locator(".title-cell")).toHaveCount(2);
 

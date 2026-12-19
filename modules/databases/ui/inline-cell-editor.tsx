@@ -26,8 +26,11 @@ export function InlineCellEditor({
   children,
   onClose,
   onClickCapture,
+  selectText,
 }: {
   children: ReactNode;
+  // A new row's title opens with its text selected: typing replaces it.
+  selectText?: boolean;
   // The edit ended (Escape, or the focus went elsewhere).
   onClose: () => void;
   onClickCapture?: (e: MouseEvent<HTMLSpanElement>) => void;
@@ -40,9 +43,13 @@ export function InlineCellEditor({
     // A field marked data-no-autofocus (an option search on a touch screen,
     // #625: the keyboard would cover its list) waits for a tap.
     const field = el && !el.contains(document.activeElement) ? (el.querySelector<HTMLElement>(TYPING) ?? el.querySelector<HTMLElement>(CONTROL)) : null;
-    if (field && !field.hasAttribute("data-no-autofocus")) field.focus({ preventScroll: true });
+    if (field && !field.hasAttribute("data-no-autofocus")) {
+      field.focus({ preventScroll: true });
+    }
+    const typing = el?.contains(document.activeElement) ? document.activeElement : null;
+    if (selectText && typing instanceof HTMLInputElement) typing.select();
     return () => clearTimeout(timer.current);
-  }, []);
+  }, [selectText]);
   const outside = (node: Node | null) => {
     if (!node || box.current?.contains(node)) return false;
     return !(node instanceof Element && node.closest(OWN_LAYER) && !node.closest("tr"));

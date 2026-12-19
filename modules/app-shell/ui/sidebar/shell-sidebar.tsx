@@ -26,7 +26,6 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { hiddenTools, profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
   const { unreadNotifications } = sidebarModel;
-  const { toggleInbox } = shell.sidebarPlaces;
   const { accountItems, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
   const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, visibleTabs } = sidebarTabState;
   const { endTreeHandleWithSidebar } = treeHandle;
@@ -62,9 +61,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           newPageFromNavigation={newPageFromNavigation}
           setMobile={setMobile}
           chooseCollapsed={chooseCollapsed}
-          unread={unreadNotifications}
-          inboxOpen={inboxPanel}
-          toggleInbox={toggleInbox}
+          inbox={chipNav ? undefined : { props: { ...shell.sidebarPlaces.inboxAction, "aria-expanded": inboxPanel }, unread: unreadNotifications, selected: inboxPanel || shell.core.screen === "inbox" }}
         />
         {mainNavShown && (
           <MainNav
