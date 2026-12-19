@@ -3,12 +3,14 @@
    (div.consent-embed > a) – what exports, print and pages without script
    show; the browser turns it into the card with "Load from Google" and,
    after the click, into the frame. */
-.consent-embed {
+.consent-embed,
+.nextcloud-embed {
   margin: 16px 0;
   max-width: 100%;
 }
 /* The stored link, before the card is drawn (and without script). */
-.consent-embed > a {
+.consent-embed > a,
+.nextcloud-embed > a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -146,6 +148,87 @@
   height: min(640px, 75vh);
   border: 0;
   background: #ffffff;
+}
+/* Nextcloud embeds (#1274, components/nextcloud-embed.tsx): the same card;
+   once loaded, the file in Flowplan's own viewers – no frame. The width of
+   a block below 100 % as data-width (no inline style). */
+.nextcloud-embed[data-width="25"] {
+  width: 25%;
+}
+.nextcloud-embed[data-width="50"] {
+  width: 50%;
+}
+.nextcloud-embed[data-width="75"] {
+  width: 75%;
+}
+.nextcloud-embed-password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.nextcloud-embed-password input {
+  min-width: 0;
+  max-width: 220px;
+}
+.nextcloud-embed-meta {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.nextcloud-embed-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.nextcloud-embed-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.nextcloud-embed-live .pdf-inline {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.nextcloud-embed-image {
+  display: block;
+  max-width: 100%;
+  max-height: min(720px, 80vh);
+  margin: 0 auto;
+  object-fit: contain;
+}
+.nextcloud-embed-office,
+.nextcloud-embed-wait {
+  margin: 0;
+  padding: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.nextcloud-embed-text {
+  max-height: min(520px, 70vh);
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--text-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media print {
+  .nextcloud-embed-password,
+  .nextcloud-embed-close {
+    display: none;
+  }
 }
 @media print {
   /* Never printed as a frame: the card with its link. */

@@ -4,13 +4,15 @@
 // their own domain (lib/custom-domains.ts), and whether the instance uses
 // the Flowplan Marketplace (lib/marketplace-config.ts), and the image
 // library for covers (#831, #1128, lib/image-library.ts), and whether Google Drive,
-// Docs and Maps may be embedded (#1095, #1220, lib/embed-providers.ts).
+// Docs and Maps may be embedded (#1095, #1220, lib/embed-providers.ts), and
+// the Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts).
 import { useT } from "../../i18n";
 import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, InstanceSwitch, useDocs } from "./parts";
 import { ImageLibrarySettings, usedProvider } from "./image-library";
+import { NextcloudServers } from "./nextcloud-servers";
 import { FlowletAdminSettings } from "./flowlets";
 
 export default function ExtensionsSection() {
@@ -44,6 +46,9 @@ export default function ExtensionsSection() {
           s.googleEmbeds
             ? { tone: "ok", label: t("Google-Einbettungen an", "Google embeds on") }
             : { tone: "off", label: t("Google-Einbettungen aus", "Google embeds off") },
+          s.nextcloudServers.length
+            ? { tone: "ok", label: t("Nextcloud-Einbettungen an", "Nextcloud embeds on") }
+            : { tone: "off", label: t("Nextcloud-Einbettungen aus", "Nextcloud embeds off") },
           s.imageLibrary && data.imageLibrary && usedProvider(data.imageLibrary, s.imageLibraryProvider)
             ? { tone: "ok", label: t("Bildbibliothek an", "Image library on") }
             : { tone: "off", label: t("Bildbibliothek aus", "Image library off") },
@@ -138,6 +143,19 @@ export default function ExtensionsSection() {
         />
         <SettingRow label={t("Einbettungen", "Embeds")} description={t("Was eingebettet werden kann und was dafür nötig ist.", "What can be embedded and what it needs.")}>
           <FixLink href={docs("media-and-files", "google-einbettungen", "google-embeds")}>{t("Anleitung", "Guide")}</FixLink>
+        </SettingRow>
+      </SettingGroup>
+      <SettingGroup
+        id="nextcloud-embeds"
+        title={t("Nextcloud-Einbettungen", "Nextcloud embeds")}
+        description={t(
+          "Öffentliche Freigabelinks eigener Nextcloud-Server in Seiten. Sie zeigen zuerst eine Karte; erst ein Klick lässt diesen Server die Datei abrufen, angezeigt wird sie in Flowplans eigenen Viewern, ohne Rahmen von Nextcloud.",
+          "Public share links of your own Nextcloud servers in pages. They show a card first; only a click makes this server fetch the file, which shows in Flowplan's own viewers, with no frame from Nextcloud.",
+        )}
+      >
+        <NextcloudServers />
+        <SettingRow label={t("Einbettungen", "Embeds")} description={t("Was eingebettet werden kann und was dafür nötig ist.", "What can be embedded and what it needs.")}>
+          <FixLink href={docs("media-and-files", "nextcloud-einbettungen", "nextcloud-embeds")}>{t("Anleitung", "Guide")}</FixLink>
         </SettingRow>
       </SettingGroup>
       {data.imageLibrary && <ImageLibrarySettings view={data.imageLibrary} />}

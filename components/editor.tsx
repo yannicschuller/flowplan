@@ -100,6 +100,8 @@ import {
   textColors,
 } from "@/lib/text-marks";
 import { embedFromUrl } from "@/lib/embed-providers";
+import { nextcloudShareOf } from "@/lib/nextcloud-links";
+import { nextcloudConsentState } from "@/lib/nextcloud-consent";
 import {
   mermaidNodeView,
   DiagramEditorDialog,
@@ -1228,7 +1230,7 @@ function DocumentEditor({
           onTabDeleted: (title, undo) => showUndo(t(`Tab „${title}“ gelöscht`, `Tab “${title}” deleted`), undo),
         }),
         Tab,
-        withPdfView(Media),
+        withPdfView(Media, { pageId, rowId }),
         // Images and links that name a renamed file show its current name (#1143).
         LiveFileNames,
         LinkCard,
@@ -1299,6 +1301,16 @@ function DocumentEditor({
           if (blockLink && _view.state.selection.$from.parent.type.name !== "codeBlock") {
             event.preventDefault();
             void pasteBlockLink.current(blockLink);
+            return true;
+          }
+          // A Nextcloud share link (#1274) of a listed server, pasted alone
+          // into an empty paragraph: its embed card.
+          const cloudShare = editable && !files.length && /^\S+$/.test(plain.trim()) ? nextcloudShareOf(plain, nextcloudConsentState().servers ?? []) : null;
+          const pasteParent = _view.state.selection.$from.parent;
+          if (cloudShare && pasteParent.type.name === "paragraph" && pasteParent.content.size === 0 && _view.state.selection.empty) {
+            event.preventDefault();
+            const media = _view.state.schema.nodes.media.create({ src: cloudShare.url, kind: "nextcloud", title: cloudShare.file });
+            _view.dispatch(_view.state.tr.replaceSelectionWith(media).scrollIntoView().setMeta("uiEvent", "paste"));
             return true;
           }
           if (
@@ -4853,6 +4865,16 @@ function DocumentEditor({
           onSubmit={async (e) => {
             e.preventDefault();
             try {
+              // A Nextcloud share link of a listed server (#1274): its card.
+              const cloud = nextcloudShareOf(embedUrl, nextcloudConsentState().servers ?? []);
+              if (cloud) {
+                const node = { type: "media", attrs: { src: cloud.url, kind: "nextcloud", title: cloud.file } };
+                const selection = editor?.state.selection;
+                if (selection instanceof NodeSelection) editor?.chain().focus().insertContentAt(selection.to, node).run();
+                else editor?.chain().focus().insertContent(node).run();
+                setEmbed(false);
+                return;
+              }
               const known = embedFromUrl(embedUrl);
               // Other pages are resolved on the server: player or link card.
               const resolved = known

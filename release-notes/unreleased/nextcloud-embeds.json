@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Nextcloud-Einbettungen: Freigabelinks der Nextcloud-Server, die die Administration einträgt, werden zur Karte. „Mit Nextcloud laden“ holt die Datei über Flowplan und zeigt sie in den eigenen Viewern (PDF, Bild, Office, Text), ohne Rahmen; geschützte Freigaben fragen nach dem Passwort.",
+  "en": "Nextcloud embeds: share links of the Nextcloud servers the administrators list become a card. “Load from Nextcloud” fetches the file through Flowplan and shows it in Flowplan's own viewers (PDF, image, Office, text), with no frame; protected shares ask for their password.",
+  "issues": [1274, 1095]
+}

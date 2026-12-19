@@ -1,5 +1,5 @@
 ---
-keywords: Bild, Datei, Anhang, Upload, PDF, Einbettung, YouTube, Google Drive, Google Docs, Google Maps, My Maps, Karte, Medien, Sprachnotiz, Transkription, 3D, CAD, STL, STEP, OBJ, glTF, 3MF, IGES, DXF, DWG, Zeichnung, Layer, Messen
+keywords: Bild, Datei, Anhang, Upload, PDF, Einbettung, YouTube, Google Drive, Google Docs, Google Maps, My Maps, Nextcloud, Karte, Medien, Sprachnotiz, Transkription, 3D, CAD, STL, STEP, OBJ, glTF, 3MF, IGES, DXF, DWG, Zeichnung, Layer, Messen
 ---
 
 # Bilder, Dateien und Sprachnotizen
@@ -42,7 +42,7 @@ In den **Medien** wählst du Dateien über ihr Kästchen aus und legst sie mit *
 - Alte, nicht mehr verwendete Coverbilder einer Seite entfernst du auch direkt unter **Cover ändern**, siehe [Seitenaktionen](/pages-and-spaces#seitenaktionen). {since=0.11.0}
 - Solange eine Datei im Papierkorb liegt, ist sie nirgends mehr abrufbar, auch nicht über Freigaben und Veröffentlichungen. Seiten, die sie noch zeigen, haben an ihrer Stelle einen Platzhalter **Datei fehlt**. Beim Wiederherstellen kommt sie unverändert zurück.
 - Endgültig gelöscht wird sie – auch im Ordner `uploads` und in [Objektspeicher](/storage-and-backups) wie S3 – erst beim Leeren des Papierkorbs, mit **Endgültig löschen** oder nach Ablauf der Frist, siehe [Papierkorb](/pages-and-spaces#papierkorb). Bis dahin zählt sie zum Speicherplatz.
-- **Einbetten** (`/embed`) nimmt eine Adresse entgegen: YouTube, Vimeo, Loom, Spotify, Figma und CodePen erscheinen als Player mit wählbarer Breite, Google Drive, Docs und Maps als [Karte zum Laden](#google-einbettungen), andere Seiten als Linkkarte mit Titel und Vorschaubild.
+- **Einbetten** (`/embed`) nimmt eine Adresse entgegen: YouTube, Vimeo, Loom, Spotify, Figma und CodePen erscheinen als Player mit wählbarer Breite, Google Drive, Docs und Maps als [Karte zum Laden](#google-einbettungen), [Nextcloud-Freigaben](#nextcloud-einbettungen) ebenso, andere Seiten als Linkkarte mit Titel und Vorschaubild.
 - Links auf Seiten und Erwähnungen von Personen zeigen beim Überfahren eine Vorschau.
 - Die maximale Dateigröße legt die Administration fest (Standard 10 MB).
 
@@ -53,6 +53,10 @@ Dateien aus **Google Drive** und **Google Docs, Tabellen, Präsentationen und Fo
 Die Datei muss für **Jeder mit dem Link** freigegeben sein, oder wer liest, ist bei Google angemeldet und hat Zugriff. Unter **Einstellungen → Instanz → Erweiterungen & Domains** schaltet die Administration **Google-Einbettungen erlauben** aus; vorhandene erscheinen dann als Link.
 
 **Google Maps** und **My Maps** gehen genauso: Füge den Code aus **Teilen → Karte einbetten** oder seine Adresse ein, oder den Link deiner Karte aus My Maps. {since=0.15.0}
+
+### Nextcloud-Einbettungen {since=0.15.1}
+
+Öffentliche Freigabelinks der Nextcloud-Server, die die Administration unter **Einstellungen → Instanz → Erweiterungen & Domains → Nextcloud-Server** einträgt, werden zur Karte – allein in eine leere Zeile eingefügt oder mit `/embed`. Erst **Mit Nextcloud laden** lässt Flowplan die Datei abrufen (bis 50 MB) und zeigt sie in den eigenen Viewern: PDF, Bild, Office-Vorschau oder Text. Verlinke eine Datei, auch eine in einem freigegebenen Ordner. Das Passwort einer Freigabe fragt die Karte ab; es geht einmal an Nextcloud und wird nie gespeichert. **Nextcloud-Einbettungen immer laden** wirkt wie bei Google; veröffentlichte Seiten laden nur auf Klick.
 
 ### PDFs anmerken
 

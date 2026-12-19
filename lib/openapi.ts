@@ -17,6 +17,7 @@ import { discoveryPanelsSchema } from "./discovery-panels";
 import { discoveryFoldSchema, discoveryFoldsSchema } from "./discovery-folds";
 import { quoteShortcutSchema } from "./quote-shortcut-pref";
 import { googleEmbedsAutoSchema } from "./google-embeds-pref";
+import { nextcloudEmbedsAutoSchema } from "./nextcloud-embeds-pref";
 import { formattingToolbarSchema } from "./toolbar-pref";
 import { TOOLBAR_BLOCKS, TOOLBAR_BUTTONS, TOOLBAR_DIVIDER, TOOLBAR_ORDER_MAX, toolbarLayoutSchema } from "./toolbar-layout";
 import { motionPrefSchema } from "./motion-pref";
@@ -136,7 +137,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.subpageList", "profile.pageComments", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.subpageList", "profile.pageComments", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto", "profile.nextcloudEmbedsAuto",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -793,6 +794,13 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: whether embedded Google Drive files, Docs, Sheets, Slides, Forms, Google Maps and My Maps load right away (true) or first show a card with \"Load from Google\" (false, the default). Loading contacts Google. Published pages, exports and print never load them on their own. The bootstrap's `googleEmbedsAuto` carries the choice, `instance.googleEmbeds` whether the administrators allow Google embeds at all.",
     input: z.object({ action: z.literal("profile.googleEmbedsAuto"), googleEmbedsAuto: googleEmbedsAutoSchema }),
     result: z.object({ googleEmbedsAuto: googleEmbedsAutoSchema }),
+  },
+  {
+    action: "profile.nextcloudEmbedsAuto",
+    summary: "Load Nextcloud embeds without their card",
+    description: "For the caller, on all devices: whether embedded Nextcloud share links (servers listed by the administrators, `instance.nextcloudServers` in the bootstrap) load right away (true) or first show a card with \"Load from Nextcloud\" (false, the default). Loading makes this server fetch the file from the Nextcloud server. Shares with a password, published pages, exports and print never load on their own. The bootstrap's `nextcloudEmbedsAuto` carries the choice.",
+    input: z.object({ action: z.literal("profile.nextcloudEmbedsAuto"), nextcloudEmbedsAuto: nextcloudEmbedsAutoSchema }),
+    result: z.object({ nextcloudEmbedsAuto: nextcloudEmbedsAutoSchema }),
   },
   {
     action: "profile.formattingToolbar",
@@ -4151,6 +4159,8 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/share/[token]/notebook/handler.ts": "Share links with their own token (guests editing a notebook)",
   "app/api/share/[token]/fonts/[fontId]/handler.ts": "Share links with their own token",
   "app/api/share/[token]/unlock/handler.ts": "Share links with their own token",
+  "app/api/share/[token]/nextcloud/[[...path]]/handler.ts": "Share links with their own token (loading a Nextcloud embed of the link's pages for the viewers, #1274)",
+  "app/api/nextcloud/[[...path]]/handler.ts": "Nextcloud embeds of the browser app (#1274): a share link on a page the caller may read, loaded through this server for the viewers, kept for a few minutes",
   "app/api/tickets/[token]/handler.ts": "Service desk links for customers",
   "app/api/transcribe/[...path]/handler.ts": "Voice notes of the browser app (chunked upload to the transcription service; tokens need “AI and transcription”); GET /api/transcribe/quota is described",
   "app/api/whiteboards/[id]/comments/handler.ts": "Comment pins on whiteboards (titles of mentioned pages, mention notifications, trash for attachments) of the browser app",

@@ -7,6 +7,7 @@ import { hiddenModulesOf } from "./feature-modules";
 import { hiddenModulesSchema } from "./feature-modules-schema";
 import { isDefaultToolbarLayout, parsedToolbarLayout, toolbarLayoutSchema, type ToolbarLayout } from "./toolbar-layout";
 import { MAX_UPLOAD_MB } from "./upload-limit";
+import { nextcloudServersOf } from "./nextcloud-links";
 
 // The instance's default formatting toolbar, as stored: read leniently
 // (a button a later version drops does not void every setting), saved
@@ -98,6 +99,11 @@ export const instanceSettingsSchema = z.object({
   // ones are refused, existing ones show as link cards and the Content
   // Security Policy (proxy.ts) no longer allows Google's frames.
   googleEmbeds: z.boolean().default(true),
+  // "Nextcloud-Server" (#1274, lib/nextcloud.ts): the HTTPS addresses whose
+  // public share links become Nextcloud embeds, loaded through this server.
+  // Empty (the default): no Nextcloud embeds. Read leniently, saved
+  // strictly (checkedNextcloudServers, below).
+  nextcloudServers: z.unknown().transform(nextcloudServersOf),
   // Asking GitHub once a day for a newer release, shown to administrators
   // (lib/update-check.ts); FLOWPLAN_UPDATE_CHECK=off switches it off regardless.
   updateCheck: z.boolean().default(true),
@@ -220,6 +226,7 @@ const defaults: InstanceSettings = {
   imageLibrary: true,
   imageLibraryProvider: "auto",
   googleEmbeds: true,
+  nextcloudServers: [],
   updateCheck: true,
   sessionHours: null,
   sessionRemember: null,
@@ -264,6 +271,10 @@ export async function instanceSettings(): Promise<InstanceSettings> {
 export async function saveInstanceSettings(input: unknown) {
   // The toolbar layout strictly: only known buttons, each once, bounded.
   if (input && typeof input === "object" && "toolbarLayoutDefault" in input) toolbarLayoutSchema.parse((input as { toolbarLayoutDefault: unknown }).toolbarLayoutDefault);
+  // Nextcloud servers strictly: HTTPS, no credentials, no internal
+  // addresses unless NEXTCLOUD_ALLOW_PRIVATE=true (lib/nextcloud.ts).
+  if (input && typeof input === "object" && "nextcloudServers" in input)
+    input = { ...input, nextcloudServers: (await import("./nextcloud")).checkedNextcloudServers((input as { nextcloudServers: unknown }).nextcloudServers) };
   for (const key of ["modulesDefault", "modulesOff"] as const)
     if (input && typeof input === "object" && key in input) hiddenModulesSchema.parse((input as Record<string, unknown>)[key]);
   // Fields a form does not send keep their stored value.

@@ -100,7 +100,7 @@ Under **Settings → Instance**, admins set (see [Administering the instance](/a
 - **Limits & retention**: the default storage quota, storage and own workspaces per person, the maximum upload size, how long versions are kept,
 - **Storage & backup**: the daily or hourly database backup and how many copies are kept,
 - **Maintenance & notices**: a notice banner for everyone and the maintenance notice,
-- **Extensions & domains**: **Custom domains for publications** (off), **Block extensions from any HTTPS address** (off) and **Allow Google embeds** (on) – see [Coolify and reverse proxies](/coolify-and-proxy#custom-domains-for-publications) and [Block extensions](/plugins),
+- **Extensions & domains**: **Custom domains for publications** (off), **Block extensions from any HTTPS address** (off) and **Allow Google embeds** (on) – see [Coolify and reverse proxies](/coolify-and-proxy#custom-domains-for-publications) and [Block extensions](/plugins); **Nextcloud servers** (empty) for [Nextcloud embeds](/media-and-files#nextcloud-embeds), one HTTPS address per line {since=0.15.1},
 - **Monitoring → Statistics**: whether usage statistics are collected (locked with `FLOWPLAN_METRICS=off`).
 
 Empty fields fall back to the environment variables.
