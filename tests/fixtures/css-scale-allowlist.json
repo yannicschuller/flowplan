@@ -243,6 +243,9 @@
     "fontSize": 8,
     "hex": 8
   },
+  "app/ui-kit.css": {
+    "fontSize": 1
+  },
   "app/viewer-state.css": {
     "fontSize": 2
   },
