@@ -60,7 +60,6 @@ export function PageCommentField({
         rows={extra ? 2 : 1}
         value=""
         onPointerDown={() => setStart({ text: "", files: [] })}
-        onFocus={() => setStart({ text: "", files: [] })}
         onChange={(e) => setStart({ text: e.target.value, files: [] })}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes("Files")) e.preventDefault();

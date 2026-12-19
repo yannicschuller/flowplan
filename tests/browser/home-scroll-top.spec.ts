@@ -65,7 +65,8 @@ test("home and other screens after a scrolled document start at their top; back 
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(1900);
 
   // The sidebar's Start tab chosen again, then the other screens: each at its top.
-  for (const hash of ["home", "inbox", "tasks", "graph", "settings"]) {
+  // (Wide screens: the inbox is a panel over the page, no screen of its own.)
+  for (const hash of phone ? ["home", "inbox", "tasks", "graph", "settings"] : ["home", "tasks", "graph", "settings"]) {
     await page.evaluate((h) => (location.hash = `page=${h}`), a);
     await expect(editor.getByText("Scrolldok Absatz 119", { exact: true })).toBeAttached();
     await scrollTo(page, 1800);

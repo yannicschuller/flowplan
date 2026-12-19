@@ -44,8 +44,10 @@ test("the inbox filters unread items and marks or removes single ones", async ({
   const inbox = page.locator(".inbox");
   const item = (text: string) => inbox.locator(".notification-item").filter({ hasText: text });
   await expect(item(`Erste ${tag}`)).toHaveClass(/unread/);
-  // Opening the inbox no longer marks everything as read.
-  await page.reload();
+  // Opening the inbox no longer marks everything as read. (Wide screens:
+  // the inbox is a panel the address does not keep, so it opens again.)
+  await page.goto("about:blank");
+  await page.goto("/#inbox");
   await expect(item(`Zweite ${tag}`)).toHaveClass(/unread/);
   await tool(page, item(`Erste ${tag}`), "Als gelesen markieren", mobile);
   await expect(item(`Erste ${tag}`)).not.toHaveClass(/unread/);
@@ -196,8 +198,8 @@ test("a notification's ⋯ menu works with the keyboard and lies above the rows"
   expect(errors).toEqual([]);
 });
 
-// #1164: "Turn off notifications for due tasks" is a link, the tools beside it
-// are buttons – all four icons sit on one line, centred in the same box.
+// #1164: "Turn off notifications for due tasks" is a link, the tools are
+// buttons – all four icons centred in boxes of the same size.
 test("the switch-off link lines up with the row's tools", async ({ page }, testInfo) => {
   // By touch the row has no tools and its ⋯ menu holds the switch.
   test.skip(testInfo.project.name !== "desktop", "the tools show on hover with a mouse");
@@ -232,10 +234,14 @@ test("the switch-off link lines up with the row's tools", async ({ page }, testI
     });
     boxes.push(box);
   }
-  for (const box of boxes) {
+  // The switch-off link stands in the action row below the text; the three
+  // tools on one line at the row's top. All four in boxes of one size.
+  for (const [n, box] of boxes.entries()) {
     expect(box.height).toBe(boxes[0].height);
-    expect(Math.abs(box.buttonMiddle - boxes[0].buttonMiddle)).toBeLessThanOrEqual(1);
-    expect(Math.abs(box.iconMiddle - boxes[0].iconMiddle)).toBeLessThanOrEqual(1);
+    if (n > 0) {
+      expect(Math.abs(box.buttonMiddle - boxes[1].buttonMiddle)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.iconMiddle - boxes[1].iconMiddle)).toBeLessThanOrEqual(1);
+    }
     // The icon in the middle of its own box, too.
     expect(Math.abs(box.iconMiddle - box.buttonMiddle)).toBeLessThanOrEqual(1);
   }

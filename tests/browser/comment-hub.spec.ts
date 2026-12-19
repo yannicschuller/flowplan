@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openCommentsPanel } from "./page-top-bar";
 
 // One button opens the text comments; "New" in the panel starts a comment
 // on the selection (#314). The button shows only with open text comments
@@ -62,35 +63,43 @@ test("page, guest and text comments share one list with filters", async ({
   await page.getByRole("button", { name: "Kommentar senden" }).click();
   await page.getByRole("button", { name: "Textkommentare schließen" }).click();
 
-  await page.getByTitle("Kommentare", { exact: true }).click();
-  await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
+  await openCommentsPanel(page);
   const panel = page.locator(".comments-panel");
-  const kinds = panel.getByRole("group", { name: "Art der Kommentare" });
-  await expect(kinds.getByRole("button", { name: "Alle (3)" })).toBeVisible();
+  // The filter popover: type, status and person as check items.
+  const filter = async (name: string) => {
+    const trigger = panel.getByRole("button", { name: "Kommentare filtern" });
+    await trigger.click();
+    await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
+    await trigger.click();
+    await expect(page.getByRole("menuitemcheckbox", { name, exact: true })).toHaveCount(0);
+  };
   await expect(panel).toContainText("Allgemeine Rückmeldung");
   await expect(panel).toContainText("Von außen");
   const text = panel.getByRole("group", {
     name: "Textkommentar zu „Diese Zahl prüfen“",
   });
   await expect(text).toContainText("Stimmt das?");
-  // Filter by kind.
-  await kinds.getByRole("button", { name: "Textstellen (1)" }).click();
+  // Filter by kind: passages only, then the page only, then both again.
+  await filter("Seite");
   await expect(panel).not.toContainText("Allgemeine Rückmeldung");
   await expect(text).toBeVisible();
-  await kinds.getByRole("button", { name: "Seite (2)" }).click();
+  await filter("Seite");
+  await filter("Textstellen");
   await expect(text).toHaveCount(0);
-  await kinds.getByRole("button", { name: "Alle (3)" }).click();
+  await expect(panel).toContainText("Allgemeine Rückmeldung");
+  await filter("Textstellen");
   // Opening the text comment shows its thread at the marked text.
   await text.getByRole("link", { name: /Zur Textstelle/ }).click();
   await expect(page).toHaveURL(/thread=/);
   await expect(
     page.getByRole("region", { name: "Textkommentare" }),
   ).toContainText("Stimmt das?");
-  // Resolving a text comment moves it to the resolved filter.
+  // Resolving a text comment (the pill at its corner) moves it to the resolved filter.
+  await text.hover();
   await text.getByRole("button", { name: "Als erledigt markieren" }).click();
   await expect(text).toHaveCount(0);
-  await expect(kinds.getByRole("button", { name: "Alle (2)" })).toBeVisible();
-  await panel.getByLabel("Status der Kommentare").selectOption("resolved");
+  await expect(panel).toContainText("Allgemeine Rückmeldung");
+  await filter("Erledigt");
   await expect(text).toBeVisible();
   await page.screenshot({
     path: `test-results/comment-hub/${testInfo.project.name}.png`,

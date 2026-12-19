@@ -90,7 +90,7 @@ const categoryIcon = {
 const ITEM =
   "group relative flex flex-wrap border-b border-border last:border-b-0 hover:bg-hover focus-within:bg-hover touch-hover:bg-transparent touch-hover:bg-position-[0_0]";
 const ROW =
-  "flex basis-full min-w-0 items-start gap-2.5 pt-3 pr-3 pb-3 pl-3 border-none text-left [font-size:inherit] touch-hover:pr-10";
+  "flex basis-full min-w-0 items-start gap-2.5 pt-3 pr-3 pb-3 pl-3 border-none text-left [font-size:inherit] hover-none:pr-10 pointer-coarse:pr-14";
 const TIME =
   "flex-none pt-0.5 text-muted-foreground text-xs whitespace-nowrap tabular-nums group-hover:hidden hover-hover:group-focus-within:hidden";
 const TEXT = "flex-1 min-w-0 flex flex-col gap-0.5";
@@ -327,7 +327,8 @@ export function Inbox(props: InboxProps) {
           // no controls inside a button: the row opens on a click beside
           // them, the arrow is the button.
           <div
-            className={cn("notification-row", ROW, "cursor-pointer")}
+            // Room for the tools that show at the top-right on hover, so the arrow stays clickable.
+            className={cn("notification-row", ROW, "cursor-pointer group-hover:pr-28 hover-hover:group-focus-within:pr-28")}
             data-notification-formatted
             onClick={(e) => {
               if (!(e.target instanceof Element) || e.target.closest("a, button, [data-mention], .math-inline") || window.getSelection()?.toString()) return;
