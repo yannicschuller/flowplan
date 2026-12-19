@@ -90781,7 +90781,7 @@
       "to": [
         "tests/visual/__screenshots__/command-palette.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Baseline of the fork's search palette (#16): filter row, results with path, author and time, the preview pane."
     },
     {
       "from": "tests/visual/__screenshots__/database-board-dark.png",

@@ -8563,7 +8563,7 @@
     },
     "tests/visual/__screenshots__/command-palette.png": {
       "upstream": "8802a3483341151ca829e7c917775c1ab49e4ecb",
-      "fork": "370a00f4440cbc1e1e63668f933b22d156794fcc"
+      "fork": "21226a60ff6b7329b2a6339c159dba1827f47fee"
     },
     "tests/visual/__screenshots__/database-board-dark.png": {
       "upstream": "5b199639bd4fddfaea2ad6ffd15b7deff870dd1e",
