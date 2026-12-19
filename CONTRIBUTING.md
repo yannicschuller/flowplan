@@ -87,6 +87,23 @@ The page uses the app's own colours and type (the tokens of `app/globals.css`, l
 
 **Changed since the night before.** Every screenshot gets a hash of its pixels in `manifest.json`. At the start the run fetches the published `manifest.json`; a screenshot with the same hash is unchanged. For the others it compares the thumbnails pixel by pixel (YIQ colour distance as in pixelmatch, threshold 0.1, so WebP noise and anti-aliasing do not count) and calls a screenshot changed when at least 12 pixels and more than 0.05 % of the thumbnail differ (`scripts/gallery/compare.ts`, tested in `tests/gallery-compare.test.ts`). The previous images of changed and removed screenshots are copied into the new site (`before/`), so the **Changed** tab still shows before and after – side by side, and in the viewer as a slider, before or after (B toggles) – once last night's site is replaced. New and removed scenes are listed there too. The first run, or one whose previous manifest cannot be read, says so and lists nothing. Locally: `npm run gallery -- --only settings --out /tmp/g1`, change something, then `npm run gallery -- --only settings --compare /tmp/g1 --out /tmp/g2`.
 
+## UI building blocks
+
+The same element should look the same everywhere (#1354). New UI uses the shared blocks of `components/ui-kit` (styles in `app/ui-kit.css`, on the scale of corners `--radius-*`, control heights `--control-*`, spacing `--space-*` and the `--text-*` sizes; colours only through the tokens of `app/globals.css`, so light and dark follow) instead of a class of its own; existing screens move over one area per pull request. All blocks, in every variant and state, are on the page `/ui-kit` (signed in, not linked from the app), which the gallery scene `ui-kit` (group "Design system") records.
+
+| Block | For |
+| --- | --- |
+| `Button` | Every labelled button: `variant` primary (the one main action of a view or dialog), secondary (the others), ghost (quiet actions in toolbars and rows), danger (deleting for good); `size` sm, md, lg; `icon`, `shortcut` (a `<kbd>`, hidden on touch screens), `loading`. `type="button"` unless you pass another. |
+| `IconButton` | A button with only an icon; `label` is required (name and tooltip); `pressed` for toggles, `active` for the open menu or tool. |
+| `Chip` | Filters, tags and toolbar chips: `icon`, `caret` for one that opens a popover, `pressed` when a filter is on, `onRemove` with its own `removeLabel`. |
+| `CountBadge` | A count at the end of a row: quiet by default, `emphasis` for what needs attention (unread). |
+| `ListRow` | A row of icon, title (cut short), `subtitle`, `count` and `actions` (shown on hover and focus, always on touch screens) in the sidebar, settings, inbox, menus and pickers; `active` is the calm grey surface with `aria-current`; `href` makes it a link; `level`, `expanded`/`onToggle` and `leaf` for trees, with a guide line per level. |
+| `SectionHeader` | The small-caps title above a group of rows, with `actions` (+, …) and an optional fold toggle. |
+| `EmptyState` | Nothing to show yet: icon, title, one line of text, an optional action; `size="sm"` in panels and popovers. |
+| `DialogHeader`, `SheetHeader` | The heading of a dialog or bottom sheet with the markup of the shared `Modal` (`components/ui.tsx`): title, subtitle, close button, actions. Prefer the `Modal` itself; use these where a dialog draws its own. |
+
+Each block's props carry the UI text: translate it with `t()` where you use the block. Tests: `tests/ui-kit.test.ts`.
+
 ## Feature media
 
 The cards in **Settings → Features** (and the website's configurator, through `feature-catalog.json`) show a picture of each building block: a still and a short silent loop that plays while the card is hovered or focused, or after a tap (#837). `npm run feature-media` makes them: for every block a scripted demo in `scripts/feature-media/demos.ts` runs on the production build with example content made for it, a fixed clock (Thursday, 15 October 2026, 09:30 in Berlin – the browser's through Playwright, the throwaway server's through `scripts/feature-media/server-clock.cjs`) and no network (the AI demo answers from a local stand-in). Chromium's frames become the loop with ffmpeg, the still with sharp:
