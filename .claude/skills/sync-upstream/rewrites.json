@@ -43489,7 +43489,7 @@
       "to": [
         "tests/browser/block-menu-search.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The block menu's colour items name their kind (\"Rot (Text)\", \"Rot (Hintergrund)\"), so the spec picks \"Rot (Text)\"."
     },
     {
       "from": "tests/browser/block-selection-handle.spec.ts",
@@ -43609,7 +43609,7 @@
       "to": [
         "tests/browser/editor-layers-feedback.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the four test paragraphs. no-test-doubles: the denied clipboard is Chromium's own refusal (clipboard-write=() added to the app page's Permissions-Policy, page reloaded) instead of a replaced navigator.clipboard.writeText. Copy lives in the text toolbar menu \"Weitere Formatierungen\" now (compact Notion-style panel)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the four test paragraphs. no-test-doubles: the denied clipboard is Chromium's own refusal (clipboard-write=() added to the app page's Permissions-Policy, page reloaded) instead of a replaced navigator.clipboard.writeText. Copy lives in the text toolbar menu \"Weitere Formatierungen\" now (compact Notion-style panel); that button opens the block menu, whose \"Formatieren\" view holds \"Kopieren\"."
     },
     {
       "from": "tests/browser/editor-links.spec.ts",
@@ -87094,7 +87094,7 @@
       "to": [
         "tests/browser/image-tools.spec.ts"
       ],
-      "note": "The fork updates image-tools.spec to validate values before consuming them."
+      "note": "The fork updates image-tools.spec to validate values before consuming them. The image bar is smaller: \"Bild ersetzen\" and \"Duplizieren\" moved into its \"Weitere Bildaktionen\" menu, so the spec reads both lists and replaces through the menu."
     },
     {
       "from": "tests/browser/import-bookstack.spec.ts",
