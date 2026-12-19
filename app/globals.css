@@ -2274,9 +2274,12 @@ a.icon-button {
   width: var(--heading-icon-size);
   height: var(--heading-icon-size);
   margin: 0 0 var(--heading-icon-gap);
-  /* Level with the actions beside it, also when they wrap (a phone). */
-  align-self: center;
   color: #7d96b6;
+}
+/* Level with the actions beside it, also when they wrap (a phone). Next to
+   the title (icon-inline) it stays on the title's first line. */
+.document-header:not(.icon-inline) > .large-page-icon {
+  align-self: center;
 }
 .page-title {
   /* The size through --page-title-size (set below for narrower windows,
