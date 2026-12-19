@@ -2900,7 +2900,8 @@ function TiptapSession({
         editor
           ?.chain()
           .focus()
-          .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+          // A plain grid (Notion's): the header row is a switch in its menu.
+          .insertTable({ rows: 3, cols: 3, withHeaderRow: false })
           .run(),
     },
     {
@@ -4548,6 +4549,16 @@ function TiptapSession({
               }
               onCopyLink={bindings.copyLink}
               onTurnIntoPage={editable && canCreatePages && !rowId ? convertBlocksToPage : undefined}
+              onTableToDatabase={
+                editable && canCreatePages && !embedded && !draft
+                  ? (pos) => {
+                      if (!editor || editor.isDestroyed) return;
+                      // The conversion takes the table around the caret.
+                      editor.commands.setTextSelection(Math.min(pos + 4, editor.state.doc.content.size));
+                      runAction(convertTableToDatabase());
+                    }
+                  : undefined
+              }
               onSheetToTable={
                 editable && canCreatePages && !rowId && !draft
                   ? (pos) => {

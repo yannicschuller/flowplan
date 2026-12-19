@@ -24,6 +24,7 @@ import {
   ListChecks,
   Code,
   Columns,
+  Database,
   Tabs as TabsIcon,
   Rectangle,
   Copy,
@@ -125,6 +126,7 @@ import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
 import { registerBlockMenuOpener, type BlockMenuRequest } from "@/modules/documents/block-menu-request";
 import { lastBlockColor, rememberBlockColor } from "@/modules/documents/recent-colors";
+import { tableAt, tableHeaders, toggleHeaderLine } from "@/modules/documents/table-commands";
 import { usePhone } from "@/modules/ui/ui/use-phone";
 import { showToast } from "@/modules/ui/ui/toast";
 import { layerHost } from "@/modules/ui/ui/layer-host";
@@ -322,6 +324,7 @@ export function DocumentBlockControls({
   onTurnIntoPage,
   onAskAi,
   onSheetToTable,
+  onTableToDatabase,
   onRenameFile,
   comments = false,
 }: {
@@ -342,6 +345,8 @@ export function DocumentBlockControls({
   comments?: boolean;
   // "In Tabelle umwandeln" (#790) for the spreadsheet card at this position.
   onSheetToTable?: (pos: number) => void;
+  // "In Datenbank umwandeln" for the table at `pos`.
+  onTableToDatabase?: (pos: number) => void;
   // "Umbenennen" (#1138) for the uploaded file of the block at this
   // position (a file card, a player or an image).
   onRenameFile?: (pos: number) => void;
@@ -2220,6 +2225,25 @@ export function DocumentBlockControls({
           })),
         ],
       };
+    }
+    // A table (Notion's block menu): its header row and column as switches,
+    // and turning it into a database.
+    if (only?.node.type.name === "table" && editor.isEditable) {
+      const table = tableAt(editor.state.doc, only.pos);
+      if (table) {
+        const headers = tableHeaders(table);
+        const toggle = (kind: "row" | "column") => () => {
+          if (!editor.isEditable) return;
+          toggleHeaderLine(only.pos, kind)(editor.state, editor.view.dispatch);
+          setTick((n) => n + 1);
+        };
+        items.push(
+          { icon: <Rows />, label: t("Kopfzeile", "Header row"), keywords: "header row kopfzeile überschrift", checked: headers.row, stay: true, run: toggle("row") },
+          { icon: <Columns />, label: t("Kopfspalte", "Header column"), keywords: "header column kopfspalte", checked: headers.column, stay: true, run: toggle("column") },
+        );
+        if (onTableToDatabase)
+          items.push({ icon: <Database />, label: t("In Datenbank umwandeln", "Convert to database"), keywords: "database datenbank convert umwandeln", run: () => onTableToDatabase(only.pos) });
+      }
     }
     // A spreadsheet card (.csv, .xlsx, .numbers) as an embedded table (#790); not an
     // .xls, which Flowplan cannot read (its card says "download only").
