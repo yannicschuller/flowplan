@@ -133,7 +133,10 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
   valueText,
   titleText,
   readOnlyFields,
+  headerExtra,
 }: {
+  // Beside the month in the header, e.g. "Abonnieren" (calendar apps).
+  headerExtra?: React.ReactNode;
   // A property's value and a record's title as text (modules/database-model/cell-label.ts):
   // people by name, related records by title – the timeline itself has no
   // members or related records.
@@ -1294,6 +1297,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
           zoom; everything else in the settings. */}
       <div className="timeline-controls relative flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-8)] max-phone:gap-x-fixed-4 p-[theme(--spacing-fixed-10)_0]">
         <VisibleMonth frame={frame} tag={LOCALE_TAG} />
+        {headerExtra}
         <label title={t("Maßstab", "Scale")}>
           <span className="timeline-control-name absolute w-fixed-1 h-fixed-1 overflow-hidden [clip-path:inset(50%)] whitespace-nowrap">{t("Maßstab", "Scale")}</span>
           <Select
