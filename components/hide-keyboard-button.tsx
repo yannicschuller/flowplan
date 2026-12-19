@@ -49,14 +49,20 @@ function wanted(fab: Element | null) {
 function revealInSheet(active: HTMLElement) {
   const sheet = active.closest<HTMLElement>(KEYBOARD_SHEETS);
   if (!sheet) return;
-  const target = active.closest("form") ?? active;
-  let scroller: HTMLElement | null = target.parentElement;
+  const form = active.closest("form");
+  let scroller: HTMLElement | null = active.parentElement;
   while (scroller && scroller !== sheet && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
   if (!scroller) return;
   const box = scroller.getBoundingClientRect();
-  const end = box.bottom - (parseFloat(getComputedStyle(scroller).paddingBottom) || 0);
-  const over = target.getBoundingClientRect().bottom - end;
-  if (over > 0) scroller.scrollTop += over;
+  const style = getComputedStyle(scroller);
+  const start = box.top + (parseFloat(style.paddingTop) || 0);
+  const end = box.bottom - (parseFloat(style.paddingBottom) || 0);
+  // The whole form (a reply with its send button) when it fits; else only
+  // the field – a long form (the new-page dialog) keeps its top in view.
+  const formBox = form && scroller.contains(form) ? form.getBoundingClientRect() : null;
+  const target = formBox && formBox.height <= end - start ? formBox : active.getBoundingClientRect();
+  const over = target.bottom - end;
+  if (over > 0) scroller.scrollTop += Math.min(over, Math.max(0, target.top - start));
 }
 
 export function HideKeyboardButton() {
