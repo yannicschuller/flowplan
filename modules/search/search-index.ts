@@ -632,19 +632,12 @@ export async function recentlyVisited(
   return out;
 }
 
-// A query tree with its text conditions checked against a title: true or
-// false, or null when the answer does not depend on the title (the other
-// conditions were already checked by the search).
-export function titleMatch(node: QueryNode | null, title: string): boolean | null {
+// Title only: every text condition of the query becomes a title condition,
+// in its place, so AND, OR and NOT keep their meaning.
+export function titleOnlyQuery(node: QueryNode | null): QueryNode | null {
   if (!node) return null;
-  let out: boolean | null;
-  if (isGroup(node)) {
-    // null stands for "not about the title": in an OR it may be the branch that matched.
-    const parts = node.items.map((item) => titleMatch(item, title));
-    const decided = node.type === "and" ? false : true;
-    out = parts.includes(decided) ? decided : parts.includes(null) ? null : !decided;
-  } else out = node.type === "text" ? title.includes(foldText(node.value)) : null;
-  return out === null || !node.not ? out : !out;
+  if (isGroup(node)) return { ...node, items: node.items.map((item) => titleOnlyQuery(item)!) };
+  return node.type === "text" ? { ...node, type: "title" } : node;
 }
 
 async function queryResults(
@@ -657,7 +650,7 @@ async function queryResults(
   if (kind === "comment" || kind === "file") return [];
   const types: ItemType[] | undefined = kind === "all" ? undefined : [kind === "row" ? "record" : kind];
   const narrowed = !!(options.createdBy || options.inPage || options.edited || options.titleOnly);
-  const { items: found } = await evaluateQuery(user, workspaceId, node, {
+  const { items: found } = await evaluateQuery(user, workspaceId, options.titleOnly ? titleOnlyQuery(node) : node, {
     types,
     spaceId: options.spaceId,
     timeZone: options.timeZone,
@@ -667,14 +660,12 @@ async function queryResults(
   });
   const inside = options.inPage ? await pageTreeIds(workspaceId, options.inPage) : null;
   const range = editedRange(options.edited, options.timeZone);
-  // Title only: each text condition is checked against the title, keeping the query's AND, OR and NOT.
   const items = found
     .filter(
       (item) =>
         (!options.createdBy || item.createdBy === options.createdBy) &&
         (!inside || inside.has(item.pageId)) &&
-        (!range || inDateRange(item.updatedAt, range, options.timeZone || "UTC")) &&
-        (!options.titleOnly || titleMatch(node, foldText(item.title)) !== false),
+        (!range || inDateRange(item.updatedAt, range, options.timeZone || "UTC")),
     )
     .slice(0, SEARCH_LIMIT);
   return items.map((item) => ({

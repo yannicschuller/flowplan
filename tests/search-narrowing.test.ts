@@ -91,6 +91,16 @@ test("title only keeps the query's OR and NOT", async () => {
   assert.ok(!(await titles("Okapi", { titleOnly: true })).includes("Allgemeines"));
 });
 
+test("title only: NOT and OR look at the title, not the text", async () => {
+  // "Plan" only in the text of "Okapi Projekt" does not exclude it.
+  await run("UPDATE documents SET html=? WHERE page_id=?", "<p>Der Plan steht nur im Text</p>", root);
+  await drainSearchIndex();
+  assert.ok(!(await titles("Okapi NOT Plan")).includes("Okapi Projekt"));
+  assert.ok((await titles("Okapi NOT Plan", { titleOnly: true })).includes("Okapi Projekt"));
+  // A text hit ("Okapi" in the text of "Allgemeines") does not pass through an OR with a missing title.
+  assert.ok(!(await titles("Okapi OR title:Missing", { titleOnly: true })).includes("Allgemeines"));
+});
+
 test("recently visited pages carry their author", async () => {
   await run("INSERT INTO search_visits(user_id,page_id,row_id,last_at,visits) VALUES(?,?,?,?,?)", lena.id, byTom, "", Date.now(), 1);
   const recent = await recentlyVisited(lena, wid);
