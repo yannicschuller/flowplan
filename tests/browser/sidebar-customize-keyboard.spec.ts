@@ -15,7 +15,7 @@ test("Customize sidebar: Enter focuses Done, Escape ends it", async ({ page }, i
     } catch {}
   });
   await page.goto("/#home");
-  const sidebar = page.locator("aside.sidebar");
+  const sidebar = page.locator("aside.sidebar:not([inert])");
   const customize = sidebar.getByRole("button", { name: "Seitenleiste anpassen", exact: true }).filter({ visible: true });
   await customize.focus();
   await page.keyboard.press("Enter");

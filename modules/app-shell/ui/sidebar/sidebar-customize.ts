@@ -21,7 +21,7 @@ function focusAfterRender(selector: string, onlyIfLost: boolean) {
   requestAnimationFrame(() => {
     const focused = document.activeElement;
     if (onlyIfLost && focused && focused !== document.body && focused.isConnected) return;
-    document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    document.querySelector<HTMLElement>(selector)?.focus();
   });
 }
 export function openSidebarCustomize() {
