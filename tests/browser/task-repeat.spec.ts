@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
+import { searchPageMenu } from "./page-top-bar";
 
 // #810: a task made recurring from its date picker, ticked off – the next
 // one appears right after it (and in My tasks), undo takes both back; a
@@ -80,6 +81,7 @@ test("set a page reminder and find it under 'Meine Erinnerungen'", async ({ page
   await page.goto(`/#page=${id}`);
   await expect(page.locator(".tiptap")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+  await searchPageMenu(page, "Erinnern");
   await page.getByRole("menuitem", { name: "Erinnern …" }).click();
   const dialog = page.getByRole("dialog", { name: "Erinnern …" });
   await expect(dialog).toBeVisible();

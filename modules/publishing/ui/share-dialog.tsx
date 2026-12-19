@@ -1,11 +1,15 @@
 "use client";
-// "Seite teilen": a one-line summary (space, people, links, published) and
-// three tabs – Personen (who has access to exactly this page), Links (links
-// with their own permissions) and Web (the publication). All three stay
-// mounted while the dialog is open: their counts feed the summary, and a
-// half-filled form survives switching tabs.
+// "Seite teilen": a panel under the top bar's "Teilen" button (a sheet on
+// phones, and wherever the button is not there) with two tabs – Teilen
+// (people with access to exactly this page, the general access) and
+// Veröffentlichen (the publication). "Erweitert" unfolds the links with their own
+// permissions under the general access. Both tabs stay mounted while it
+// is open: a half-filled form survives switching tabs.
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowSquareOut, CaretRight, Check, Copy, FolderSimple, Globe, Link as LinkIcon, Users } from "@phosphor-icons/react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
+import { AnchoredPanel } from "@/modules/ui/ui/anchored-panel";
+import { ArrowSquareOut, CaretDown, CaretRight, Check, Copy, Gear, Globe, Link as LinkIcon, Lock, Users } from "@phosphor-icons/react";
 import type { Page, Role, Space } from "@/modules/shared/types";
 import type { ShareLink } from "@/modules/publishing/share-links";
 import type { PublicAppearance, PublicAppearanceChange } from "@/modules/publishing/public-appearance";
@@ -17,7 +21,7 @@ import { AiBlockToggle } from "@/modules/ai/ui/ai-settings";
 import { publishingError, usePublishingAction } from "./publishing-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ExpiryEditor, PasswordEditor, formatExpiry, type ProtectionPatch, type ShareResult } from "./link-protection";
-import { PagePeople, type Shares } from "@/modules/workspaces/ui/page-people";
+import { PagePeople } from "@/modules/workspaces/ui/page-people";
 import { PublicationDomain } from "./publication-domain";
 import { Hint } from "@/modules/workspaces/ui/share-hint";
 import { ShareLinks, type LinkCommand } from "./share-links";
@@ -28,7 +32,7 @@ import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { HiddenFeatureHint } from "@/modules/feature-modules/ui/hidden-feature-hint";
 
-type Tab = "people" | "links" | "web";
+type Tab = "share" | "web";
 export type SharePublication = {
   includeChildren: boolean;
   // Sub-pages added later join by themselves (modules/publishing/publication.ts).
@@ -82,9 +86,29 @@ export function ShareDialog(props: ShareDialogProps) {
   const opener = useRef<HTMLElement | null>(null);
   // Who may share publicly (#819): asked once per opening.
   const sharing = usePublicSharing(open);
+  // Under the top bar's "Teilen" button where there is one; a sheet on
+  // phones and wherever the button is not shown (the palette, a link).
+  const phone = useMediaQuery("(max-width: 600px)");
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [placed, setPlaced] = useState(false);
+  useLayoutSync(() => {
+    const button = open && !phone ? document.querySelector<HTMLElement>(".page-top-actions .share-button") : null;
+    setAnchor(button && button.getClientRects().length > 0 ? button : null);
+    setPlaced(open);
+  }, [open, phone]);
+  const content = open && page && (
+    <SharePanel key={JSON.stringify([me.id, workspaceId, page.id])} {...props} page={page} sharing={sharing} popover={!!anchor} />
+  );
+  const title = t("Seite teilen", "Share page");
+  if (anchor)
+    return (
+      <AnchoredPanel open={open} onClose={onClose} anchor={anchor} label={title} className="share-panel">
+        {content}
+      </AnchoredPanel>
+    );
   return (
     <Modal
-      open={open}
+      open={open && placed}
       sheet
       onClose={onClose}
       onOpenAutoFocus={() => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
@@ -94,19 +118,16 @@ export function ShareDialog(props: ShareDialogProps) {
           if (document.activeElement === document.body && from?.isConnected) from.focus();
         });
       }}
-      title={t("Seite teilen", "Share page")}
+      title={title}
       className="share-dialog"
     >
-      {open && page && (
-        <SharePanel key={JSON.stringify([me.id, workspaceId, page.id])} {...props} page={page} sharing={sharing} />
-      )}
+      {content}
     </Modal>
   );
 }
 
 function SharePanel({
   sharing,
-  onClose,
   page,
   role,
   editable,
@@ -122,14 +143,15 @@ function SharePanel({
   act,
   onChanged,
   onError,
-}: ShareDialogProps & { page: Page; sharing: ReturnType<typeof usePublicSharing> }) {
+  popover,
+}: ShareDialogProps & { page: Page; sharing: ReturnType<typeof usePublicSharing>; popover: boolean }) {
   const t = useT();
   // Publishing hidden or switched off in this workspace (#836): nothing new
   // goes public; a published page can still be taken down.
   const publishing = moduleShownIn(useHiddenModules(), "publishing");
   const id = useId();
-  const [tab, setTab] = useState<Tab>("people"),
-    [people, setPeople] = useState<number | null>(null),
+  const [tab, setTab] = useState<Tab>("share"),
+    [advanced, setAdvanced] = useState(false),
     [copied, setCopied] = useState<"page" | "public" | null>(null),
     [status, setStatus] = useState(""),
     [protection, setProtection] = useState<"password" | "expiry" | null>(null);
@@ -140,10 +162,9 @@ function SharePanel({
   const links = role !== "viewer";
   const published = !!page?.public_token;
   const publicUrl = page?.public_token ? `${clientPublicBase()}/share/${page.public_token}` : "";
-  const list: { key: Tab; label: string; icon: React.ReactNode; count?: number | null; dot?: boolean }[] = [
-    { key: "people", label: t("Personen", "People"), icon: <Users aria-hidden />, count: people },
-    ...(links ? [{ key: "links" as const, label: t("Links", "Links"), icon: <LinkIcon aria-hidden />, count: shareLinks?.length ?? 0 }] : []),
-    { key: "web", label: t("Web", "Web"), icon: <Globe aria-hidden />, dot: published },
+  const list: { key: Tab; label: string; dot?: boolean }[] = [
+    { key: "share", label: t("Teilen", "Share") },
+    { key: "web", label: t("Veröffentlichen", "Publish"), dot: published },
   ];
   const keyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     const i = list.findIndex((x) => x.key === tab);
@@ -209,29 +230,8 @@ function SharePanel({
     tabIndex: 0,
   });
   return (
-        <div className="sh-root flex flex-col [font-size:var(--text-md-plus)]" data-published={published || undefined}>
-          <p className="sh-summary flex flex-wrap items-center gap-[theme(--spacing-fixed-2)_0] m-[0_0_theme(--spacing-fixed-16)] [font-size:var(--text-md)] text-muted-foreground">
-            {space && (
-              <span className="sh-summary-item inline-flex items-center gap-fixed-5">
-                <FolderSimple aria-hidden />
-                {t(`Bereich ${space.name}`, `Space ${space.name}`)}
-              </span>
-            )}
-            {people !== null && (
-              <span className="sh-summary-item inline-flex items-center gap-fixed-5">{people === 1 ? t("1 Person", "1 person") : t(`${people} Personen`, `${people} people`)}</span>
-            )}
-            {links && (
-              <span className="sh-summary-item inline-flex items-center gap-fixed-5">
-                {shareLinks?.length === 1 ? t("1 Link", "1 link") : t(`${shareLinks?.length ?? 0} Links`, `${shareLinks?.length ?? 0} links`)}
-              </span>
-            )}
-            <span className={`sh-summary-item inline-flex items-center gap-fixed-5${published ? " sh-pub-on" : ""}`}>
-              {published && <i className="sh-live" aria-hidden />}
-              {published ? t("veröffentlicht", "published") : t("nicht veröffentlicht", "not published")}
-            </span>
-          </p>
-
-          <div className="segmented sh-tabs" role="tablist" aria-label={t("Teilen", "Share")} ref={tabs}>
+        <div className={`sh-root flex flex-col [font-size:var(--text-md-plus)]${popover ? " sh-pop" : ""}`} data-published={published || undefined}>
+          <div className="sh-tabs sh-tabs-line" role="tablist" aria-label={t("Teilen", "Share")} ref={tabs}>
             {list.map((x) => (
               <button
                 key={x.key}
@@ -245,15 +245,13 @@ function SharePanel({
                 onClick={() => setTab(x.key)}
                 onKeyDown={keyDown}
               >
-                {x.icon}
                 {x.label}
-                {x.count != null && <span className="sh-count min-w-fixed-18 p-[0_theme(--spacing-fixed-5)] rounded-control [font-size:var(--text-xs)] leading-fixed-17 text-center [font-variant-numeric:tabular-nums]">{x.count}</span>}
                 {x.dot && <i className="sh-tab-dot" title={t("veröffentlicht", "published")} />}
               </button>
             ))}
           </div>
 
-          <section {...panel("people")}>
+          <section {...panel("share")}>
             <PagePeople
               pageId={page.id}
               workspaceId={workspaceId}
@@ -261,8 +259,8 @@ function SharePanel({
               myRole={role}
               members={members}
               onChanged={onChanged}
-              onShares={(s: Shares) => setPeople(s.people.filter((p) => p.id !== me.id).length + s.pending.length)}
               onError={onError}
+              autoFocusInvite={popover}
             />
             {space && (
               <p className="sh-inherit flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-8)] m-[theme(--spacing-fixed-12)_0_0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [font-size:var(--text-md)] text-secondary-text">
@@ -282,13 +280,43 @@ function SharePanel({
               </p>
             )}
             <AiBlockToggle targetId={page.id} kind="page" onError={onError} />
-          </section>
 
-          {links && (
-            <section {...panel("links")}>
-              <ShareLinks key={page.id} pageId={page.id} links={shareLinks || []} act={act} sharing={sharing} />
-            </section>
-          )}
+            {/* Who gets in without being invited: the summary of the links and
+                the publication; the links themselves unfold under it. */}
+            <div className="sh-general">
+              <div className="sh-section-label" id={`${id}-general`}>
+                {t("Allgemeiner Zugriff", "General access")}
+              </div>
+              {(() => {
+                const count = shareLinks?.length ?? 0;
+                const Icon = published ? Globe : count ? LinkIcon : Lock;
+                const head = published ? t("Im Web veröffentlicht", "Published to the web") : count ? (count === 1 ? t("1 Link", "1 link") : t(`${count} Links`, `${count} links`)) : t("Nur eingeladene Personen", "Only people invited");
+                const body = (
+                  <>
+                    <span className="sh-access-icon inline-flex" aria-hidden>
+                      <Icon />
+                    </span>
+                    <span className="sh-who flex min-w-[0]">
+                      <strong>{head}</strong>
+                    </span>
+                    {links && <CaretDown className="sh-caret" aria-hidden />}
+                  </>
+                );
+                return links ? (
+                  <button type="button" className="sh-access" aria-expanded={advanced} aria-controls={`${id}-advanced`} aria-describedby={`${id}-general`} onClick={() => setAdvanced(!advanced)}>
+                    {body}
+                  </button>
+                ) : (
+                  <div className="sh-access">{body}</div>
+                );
+              })()}
+              {links && (
+                <div id={`${id}-advanced`} hidden={!advanced}>
+                  <ShareLinks key={page.id} pageId={page.id} links={shareLinks || []} act={act} sharing={sharing} />
+                </div>
+              )}
+            </div>
+          </section>
 
           <section {...panel("web")}>
             <div className="sh-publish flex items-center gap-fixed-12 p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)]">
@@ -481,16 +509,30 @@ function SharePanel({
           </section>
 
           <div className="sh-footer position-sticky z-5 flex justify-between gap-fixed-8 [background:var(--bg)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
+            {links ? (
+              <button
+                type="button"
+                className="button compact sh-advanced"
+                aria-expanded={advanced}
+                aria-controls={`${id}-advanced`}
+                onClick={() => {
+                  setTab("share");
+                  setAdvanced(!advanced);
+                }}
+              >
+                <Gear aria-hidden />
+                {t("Erweitert", "Advanced")}
+              </button>
+            ) : (
+              <span />
+            )}
             <button
               type="button"
               className="button compact"
               onClick={() => copy("page", `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id })}`)}
             >
               {copied === "page" ? <Check aria-hidden /> : <LinkIcon aria-hidden />}
-              {t("Link zur Seite kopieren", "Copy link to page")}
-            </button>
-            <button type="button" className="button compact primary" onClick={onClose}>
-              {t("Fertig", "Done")}
+              {t("Link kopieren", "Copy link")}
             </button>
           </div>
           <p role="status" className="sr-only">

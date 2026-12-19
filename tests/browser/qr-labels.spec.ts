@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { searchPageMenu } from "./page-top-bar";
 
 // QR codes for every page and record and QR label sheets of a database
 // (#448): the page's ⋯ menu and a record's menu open the form's QR dialog
@@ -58,6 +59,7 @@ test("a page's QR code: from the ⋯ menu, its own address, SVG download and a p
   await stubPrint(page);
 
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "QR-Code");
   await page.getByRole("menuitem", { name: "QR-Code", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "QR-Code der Seite" });
   await expect(dialog).toBeVisible();
