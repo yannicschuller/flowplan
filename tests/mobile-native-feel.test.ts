@@ -133,6 +133,12 @@ test("one sheet: every dialog by default, every dropdown through MenuContent, co
   const context = readFileSync("components/context-menu.tsx", "utf8");
   assert.match(context, /lazy\(\(\) => import\("\.\/context-menu-sheet"\)/);
   assert.doesNotMatch(context, /from "\.\/ui"/, "the Modal stays out of pages that only use the floating menu");
+  // A context menu's sheet has the rows of every menu sheet, no boxed groups.
+  const contextSheet = readFileSync("components/context-menu-sheet.tsx", "utf8");
+  assert.match(contextSheet, /className=\{`dropdown-item\$\{item\.danger \? " danger" : ""\}`\}/);
+  assert.doesNotMatch(contextSheet, /phone-rows|phone-action-sheet/);
+  // A long press's lift does not close or choose in the menu's sheet.
+  assert.match(readFileSync("components/menu-sheet.tsx", "utf8"), /\["mousedown", "mouseup", "click", "contextmenu"\]/);
   // One grab bar for every sheet.
   const before = (file: string) => (readFileSync(file, "utf8").match(/\.sheet-handle::before \{/g) ?? []).length;
   assert.equal(before("app/mobile-ux.css"), 1);

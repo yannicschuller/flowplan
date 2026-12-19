@@ -113,8 +113,16 @@ export function HideKeyboardButton() {
           return box.width && box.height ? box.bottom : null;
         });
         const top = fab.getBoundingClientRect().top;
-        const reaches = sheetReachesFab(bottoms, top, root.classList.contains("hide-keyboard-fab-shown"), STRIP);
+        const before = root.classList.contains("hide-keyboard-fab-shown");
+        const reaches = sheetReachesFab(bottoms, top, before, STRIP);
         root.classList.toggle("hide-keyboard-fab-shown", reaches);
+        // The strip makes the sheet's scrolling part shorter: the field and
+        // its buttons (a reply's send button) come back into view above it.
+        if (reaches && !before) {
+          const active = document.activeElement;
+          if (active instanceof HTMLElement && active !== document.body)
+            requestAnimationFrame(() => (active.closest("form") ?? active).scrollIntoView?.({ block: "nearest" }));
+        }
       });
     };
     check();

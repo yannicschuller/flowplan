@@ -4775,6 +4775,12 @@ export default function WorkspaceApp({
     onMouseDownCapture: (e: React.MouseEvent) => {
       if (press.current?.opened) e.preventDefault();
     },
+    // The lift that ends a long press sends no mouse events: on phones the
+    // menu is a sheet over the row (#1354), where they would land on its
+    // scrim and take the focus out of the menu.
+    onTouchEnd: (e: React.TouchEvent) => {
+      if (press.current?.opened && e.cancelable) e.preventDefault();
+    },
     // The tap that ends a long press must not also open the page.
     onClickCapture: (e: React.MouseEvent) => {
       if (press.current?.opened) {

@@ -29,16 +29,21 @@ async function signIn(page: Page, cards = false) {
 }
 
 type Point = { x: number; y: number };
-// A finger from `from` to `to`; `release: false` keeps it on the screen.
+// A finger from `from` to `to`; `release: false` keeps it on the screen
+// (then `lift` lets go – a touch ends in the session it started in).
 async function touchDrag(page: Page, from: Point, to: Point, { steps = 12, ms = 260, release = true } = {}) {
   const cdp = await page.context().newCDPSession(page);
+  const lift = async () => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+  };
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...from, id: 1 }] });
   for (let i = 1; i <= steps; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps, id: 1 }] });
     await page.waitForTimeout(ms / steps);
   }
-  if (release) await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await cdp.detach();
+  if (release) await lift();
+  return lift;
 }
 const middleTop = async (page: Page, selector: string) => {
   const box = (await page.locator(selector).first().boundingBox())!;
@@ -114,12 +119,10 @@ test("pull to refresh: pulled far enough at the top of the inbox, it loads again
   await page.waitForTimeout(400);
   expect(loads).toBe(0);
   // Far enough: armed while held, loads on letting go, spins meanwhile.
-  await touchDrag(page, start, { x: start.x, y: start.y + 320 }, { release: false });
+  const lift = await touchDrag(page, start, { x: start.x, y: start.y + 320 }, { release: false });
   await expect(page.locator(".pull-refresh[data-armed]")).toHaveCount(1);
   await page.screenshot({ path: `${shots}/pull-armed.png` });
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await cdp.detach();
+  await lift();
   await expect.poll(() => loads).toBeGreaterThan(0);
   await expect(page.locator(".pull-refresh[data-refreshing]")).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -129,7 +132,7 @@ test("pull to refresh in My tasks loads the tasks again", async ({ page }) => {
   const errors = await signIn(page);
   await page.goto("/#tasks");
   await expect(page.getByRole("heading", { name: "Meine Aufgaben" })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1500);
   let loads = 0;
   page.on("request", (r) => {
     if (r.url().includes("/api/tasks?")) loads++;
@@ -145,10 +148,11 @@ async function recordDirections(page: Page) {
   await page.addInitScript(() => {
     const seen: string[] = [];
     (window as unknown as { __directions: string[] }).__directions = seen;
+    // The init script runs before <html> exists: the whole document.
     new MutationObserver(() => {
-      const value = document.documentElement.dataset.viewDirection;
+      const value = document.documentElement?.dataset.viewDirection;
       if (value && seen[seen.length - 1] !== value) seen.push(value);
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-view-direction"] });
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-view-direction"] });
   });
 }
 const directions = (page: Page) => page.evaluate(() => (window as unknown as { __directions: string[] }).__directions);
@@ -157,8 +161,11 @@ test("a page change slides on a phone: forward from the right, back from the lef
   const errors = await signIn(page);
   await recordDirections(page);
   await page.goto("/#home");
-  await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(500);
+  await expect(page.locator(".mobile-tab-bar")).toBeVisible({ timeout: 30_000 });
+  // The drawer holds view transitions while it is open (lib/view-transition.ts).
+  const shade = page.locator(".nav-shade");
+  if (await shade.isVisible()) await shade.click({ position: { x: 300, y: 600 } });
+  await page.waitForTimeout(800);
   await page.evaluate(() => (location.hash = "#tasks"));
   await expect(page.getByRole("heading", { name: "Meine Aufgaben" })).toBeVisible();
   await page.waitForTimeout(500);
@@ -172,8 +179,11 @@ test("reduced motion: a page change does not slide", async ({ page }) => {
   const errors = await signIn(page);
   await recordDirections(page);
   await page.goto("/#home");
-  await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(500);
+  await expect(page.locator(".mobile-tab-bar")).toBeVisible({ timeout: 30_000 });
+  // The drawer holds view transitions while it is open (lib/view-transition.ts).
+  const shade = page.locator(".nav-shade");
+  if (await shade.isVisible()) await shade.click({ position: { x: 300, y: 600 } });
+  await page.waitForTimeout(800);
   await page.evaluate(() => (location.hash = "#tasks"));
   await expect(page.getByRole("heading", { name: "Meine Aufgaben" })).toBeVisible();
   await page.waitForTimeout(500);

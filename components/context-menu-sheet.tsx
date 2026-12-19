@@ -18,49 +18,44 @@ function moveFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
 }
 
 /**
- * The items of a context menu as rows of a bottom sheet (the Modal's sheet,
- * components/ui.tsx), its separators as groups (#1013, #1354). An item that
- * closes the menu runs after the sheet closed: what it opens (a rename
- * sheet, the question before deleting) comes after it.
+ * The items of a context menu as the rows of a menu sheet (#1013, #1354):
+ * the same plain 44 px rows as every menu on a phone (components/menu-
+ * sheet.tsx) – icon and label, a line between groups, deleting in the
+ * danger colour. An item that closes the menu runs after the sheet
+ * closed: what it opens (a rename sheet, the question before deleting)
+ * comes after it.
  */
 export function ContextMenuSheet({ title, items, onClose }: { title: string; items: ContextMenuItem[]; onClose: () => void }) {
-  const groups: Exclude<ContextMenuItem, "separator">[][] = [[]];
-  for (const item of items) {
-    if (item === "separator") groups.push([]);
-    else groups[groups.length - 1].push(item);
-  }
+  // No separator at either end or twice in a row.
+  const rows = items.filter((item, i) => item !== "separator" || (i > 0 && i < items.length - 1 && items[i - 1] !== "separator"));
   return (
-    <Modal open title={title} onClose={onClose} className="phone-action-sheet phone-view-menu context-menu-sheet">
-      <div role="menu" aria-label={title} onKeyDown={moveFocus}>
-        {groups
-          .filter((g) => g.length)
-          .map((g, index) => (
-            <div key={index} className="phone-rows" role="group">
-              {g.map((item, i) => (
-                <button
-                  key={`${item.label}-${i}`}
-                  type="button"
-                  role={item.checked === undefined ? "menuitem" : item.checkbox ? "menuitemcheckbox" : "menuitemradio"}
-                  aria-checked={item.checked}
-                  className={`phone-row phone-row-button${item.danger ? " danger" : ""}`}
-                  aria-disabled={item.disabled || undefined}
-                  onClick={() => {
-                    if (item.disabled) return;
-                    if (item.keepOpen) return item.run();
-                    onClose();
-                    setTimeout(item.run, 0);
-                  }}
-                >
-                  <span className="phone-row-label">
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </span>
-                  {item.hint && <span className="phone-row-hint">{item.hint}</span>}
-                  {item.checked && <Check size={16} weight="bold" className="phone-row-check" aria-hidden />}
-                </button>
-              ))}
-            </div>
-          ))}
+    <Modal open title={title} onClose={onClose} className="context-menu-sheet">
+      <div className="menu-sheet-list" role="menu" aria-label={title} onKeyDown={moveFocus}>
+        {rows.map((item, i) =>
+          item === "separator" ? (
+            <div key={i} className="dropdown-separator" role="separator" />
+          ) : (
+            <button
+              key={`${item.label}-${i}`}
+              type="button"
+              role={item.checked === undefined ? "menuitem" : item.checkbox ? "menuitemcheckbox" : "menuitemradio"}
+              aria-checked={item.checked}
+              className={`dropdown-item${item.danger ? " danger" : ""}`}
+              aria-disabled={item.disabled || undefined}
+              onClick={() => {
+                if (item.disabled) return;
+                if (item.keepOpen) return item.run();
+                onClose();
+                setTimeout(item.run, 0);
+              }}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+              {item.hint && <span className="dropdown-item-hint">{item.hint}</span>}
+              {item.checked && <Check size={16} weight="bold" className="menu-sheet-check" aria-hidden />}
+            </button>
+          ),
+        )}
       </div>
     </Modal>
   );

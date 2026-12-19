@@ -134,8 +134,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* Rows a finger hits (44 px) in the text size of the sheets. */
-  .menu-sheet :is(.dropdown-item, [role^="menuitem"]) {
+  /* Rows a finger hits (44 px) in the text size of the sheets – the same
+     in a dropdown's sheet and a context menu's (components/context-menu-
+     sheet.tsx): icon and label, a line between groups. */
+  :is(.menu-sheet, .context-menu-sheet) :is(.dropdown-item, [role^="menuitem"]) {
     min-height: var(--control-touch);
     font-size: var(--text-base);
   }
@@ -165,6 +167,34 @@
   html.hide-keyboard-fab-shown.keyboard-docked :is(.modal.modal-sheet, .menu-sheet) {
     padding-bottom: 76px;
   }
+}
+/* A context menu's rows are buttons (components/context-menu-sheet.tsx):
+   the look of a menu's items. */
+.menu-sheet-list {
+  display: flex;
+  flex-direction: column;
+}
+.context-menu-sheet button.dropdown-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+}
+.context-menu-sheet .dropdown-item:is(:active, :focus-visible) {
+  background: var(--hover);
+  color: var(--text);
+}
+.context-menu-sheet .dropdown-item.danger {
+  color: var(--danger);
+}
+.context-menu-sheet .dropdown-item[aria-disabled="true"] {
+  opacity: 0.5;
+}
+.menu-sheet-check {
+  flex: none;
+  margin-left: auto;
+  color: var(--blue);
 }
 /* The tools sheet of the whiteboard on phones has a handle as well. */
 .wb-sheet > .sheet-handle {
