@@ -168,7 +168,7 @@ test("opening a page from the tree: only the pane cross-fades, the title appears
   // Screens without a page take part too.
   await page.waitForTimeout(400);
   await forget(page);
-  await page.evaluate(() => (location.hash = "inbox"));
+  await page.evaluate(() => (location.hash = "tasks"));
   await expect.poll(async () => (await seen(page)).map((t) => t.kind)).toEqual(["page"]);
   expect(errors).toEqual([]);
 });

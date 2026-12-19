@@ -41,7 +41,7 @@ test("a page comment with an image, a file, a page mention and a link", async ({
   await page.goto(`/#page=${p.id}`);
   const panel = await openComments(page);
   // The field opens the comment's editor when used.
-  await panel.getByPlaceholder("Schreibe einen Kommentar …").click();
+  await panel.getByPlaceholder("Kommentar hinzufügen …").click();
   const field = panel.locator(".comment-input");
   await expect(field).toBeFocused({ timeout: LOAD });
   // Two files at once, by the paperclip's file field.

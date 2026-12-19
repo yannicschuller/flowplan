@@ -128,7 +128,7 @@ test("page comments above the text: below the properties, the speech bubble brin
   await expect(line).toHaveAttribute("aria-expanded", "false");
   // On phones too: with open comments the speech bubble is in the header.
   await page.locator(".comments-button").click();
-  await expect(section.getByRole("button", { name: /^Kommentare/ })).toHaveAttribute("aria-expanded", "true");
+  await expect(section.getByRole("button", { name: /^Kommentare(?! filtern)/ })).toHaveAttribute("aria-expanded", "true");
   await expect(section).toBeInViewport();
   await expect(page.locator(".comments-panel")).toHaveCount(0);
 

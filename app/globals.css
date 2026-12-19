@@ -3617,10 +3617,10 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   outline-offset: 4px;
 }
 .comments-panel {
-  width: 300px;
+  width: 385px;
   flex-shrink: 0;
   border-left: 1px solid var(--border);
-  padding: 20px;
+  padding: 14px 16px;
   min-height: 100%;
 }
 .comments-panel > header {
