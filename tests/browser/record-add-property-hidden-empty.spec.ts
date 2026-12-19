@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 // A property added from an open record is empty: where empty properties are
 // hidden ("Leere Eigenschaften ausblenden"), it still shows and its value
 // takes the focus.
-test("a property added in a record with hidden empty properties shows and takes the focus", async ({ page }, info) => {
+for (const type of ["Text", "Aliasse (andere Namen)"]) test(`a property (${type}) added in a record with hidden empty properties shows and takes the focus`, async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "Phones add properties elsewhere.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -35,7 +35,12 @@ test("a property added in a record with hidden empty properties shows and takes 
   await expect(entry.getByText("1 leere Eigenschaft anzeigen")).toBeVisible({ timeout: 30_000 });
   await entry.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).click();
   await page.getByRole("textbox", { name: "Eigenschaftsname", exact: true }).fill("Ort");
-  await page.locator(".record-add-property-popover").getByRole("button", { name: "Text", exact: true }).click();
+  await page.locator(".record-add-property-popover").getByRole("button", { name: type, exact: true }).click();
+  if (type !== "Text") {
+    const settings = page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true });
+    await settings.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(settings).toBeHidden();
+  }
   const ort = async () => ((await read()).database.fields as { id: string; name: string }[]).find((f) => f.name === "Ort")?.id;
   await expect.poll(ort, { timeout: 15_000 }).toBeTruthy();
   const added = String(await ort());

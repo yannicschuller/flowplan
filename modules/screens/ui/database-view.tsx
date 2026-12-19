@@ -776,7 +776,7 @@ function DatabaseViewBody({
     [newView, setNewView] = useState(false),
     [rowId, setLocalRowId] = useState<string | null>(record?.id ?? null),
     [fieldDraft, setFieldDraft] = useState<
-      Field & { bidirectional?: boolean; inverseName?: string }
+      Field & { bidirectional?: boolean; inverseName?: string; fromRecord?: string }
     >({
       id: "",
       name: "",
@@ -3563,7 +3563,7 @@ function DatabaseViewBody({
     const id = crypto.randomUUID();
     const needsSettings = !["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "checklist", "person", "created_at", "updated_at", "created_by", "updated_by", "files"].includes(type);
     if (needsSettings) {
-      const draft: typeof fieldDraft = { id, name: unique, type };
+      const draft: typeof fieldDraft = { id, name: unique, type, fromRecord: selected?.id };
       if (type === "id") draft.prefix = suggestedPrefix(page.title);
       setFieldDraft(draft);
       setFieldVersion(data.database.version);
@@ -3574,7 +3574,9 @@ function DatabaseViewBody({
     const created: Field = { id, name: unique, type };
     if (type === "select" || type === "multiselect") created.options = [];
     const saved = await updateSchema([...fields, created]);
-    if (!saved) return;
+    if (saved) await revealRecordProperty(id);
+  }
+  async function revealRecordProperty(id: string) {
     // New, it is empty: shown even where empty properties are hidden.
     setShowEmpty(true);
     // The new row appears with the refreshed data: its value takes the focus.
@@ -7736,6 +7738,7 @@ function DatabaseViewBody({
             const {
               bidirectional: _bidirectional,
               inverseName: _inverseName,
+              fromRecord,
               ...draft
             } = fieldDraft;
             if (draft.type === "formula")
@@ -7825,8 +7828,10 @@ function DatabaseViewBody({
                     ? t("1 Nummer übernommen.", "1 number kept.")
                     : t(`${numbers.taken.toLocaleString(LOCALE_TAG)} Nummern übernommen.`, `${numbers.taken.toLocaleString(LOCALE_TAG)} numbers kept.`),
               });
-            if (r) setNewField(false);
-            else
+            if (r) {
+              setNewField(false);
+              if (fromRecord && fromRecord === selected?.id) await revealRecordProperty(draft.id);
+            } else
               setFieldError(
                 t("Die Eigenschaft konnte nicht gespeichert werden. Dein Entwurf bleibt erhalten.", "The property could not be saved. Your draft is kept."),
               );
