@@ -226,12 +226,16 @@ export async function bulkRows(
       const cells = { ...JSON.parse(row.cells), ...patch };
       if (JSON.stringify(cells).length > 200000)
         throw new HttpError(413, "Datensatz zu groß.");
-      await run(
+      const written = await run(
         "UPDATE rows SET cells=?,updated_at=?,updated_by=?,version=version+1 WHERE id=?",
         JSON.stringify(cells), nowText(),
         user.id,
         row.id,
       );
+      // Deleted while this waited for the record (PostgreSQL, e.g. the undo
+      // of a duplicate holding it): the whole batch is refused, not answered
+      // as saved.
+      if (!written.changes) throw new HttpError(404, "Datensatz fehlt.");
       await rowChanged(user, page, row.id, JSON.parse(row.cells), cells, fields);
     } else if (operation === "delete") {
       await trashRow(user, page, row.id);
