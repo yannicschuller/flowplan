@@ -13,7 +13,7 @@
   color: var(--muted);
 }
 .favorite-nav.library-nav.selected svg {
-  color: var(--blue);
+  color: inherit;
 }
 
 /* ---- Overview and book page ---- */

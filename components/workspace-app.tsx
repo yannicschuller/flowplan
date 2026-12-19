@@ -73,7 +73,6 @@ import { OVERLAY_MAX, OVERLAY_MIN, readOverlayWidth, writeOverlayWidth } from "@
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { activeKeymap, cancelPendingSequence, isMacPlatform, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/lib/keymap";
 import { openPageReview } from "./page-review";
-import { TagView } from "./tag-view";
 import { CollectionView } from "./collection-view";
 import { BookNav, BookNext } from "./book-nav";
 // Built on the device for pages made offline (#370): in the shell, since the
@@ -149,7 +148,6 @@ import {
   type OfflineJournalEntry,
 } from "@/lib/journal-offline";
 import { dayTitle as journalDayTitle } from "@/lib/journal-title";
-import SavedTemplates from "./saved-templates";
 import { TemplateDraftBar, type TemplateDraftInfo } from "./template-draft-bar";
 import { MarketplaceLink, MarketplaceReceiver } from "./marketplace";
 import { startTransition, useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
@@ -314,6 +312,7 @@ import {
   showNotice,
   OfflineNotice,
 } from "./ui";
+import { Button, CountBadge, EmptyState, SectionHeader } from "./ui-kit";
 import type { DatabaseData } from "./database-view";
 import { MovePageDialog } from "./move-page-dialog";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
@@ -338,7 +337,6 @@ import {
 } from "@/lib/journal-nav";
 import HomeScreen from "./home/home";
 import { relativeTime } from "./home/format";
-import TrashView from "./trash-view";
 import { FocusBar } from "./focus-bar";
 import { PageGraph } from "./page-graph";
 import { QuickCapture } from "./quick-capture";
@@ -484,6 +482,11 @@ const DocumentEditor = dynamic(() => loadView(loadEditor), {
 const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loading: () => <PageBodyLoading variant="database" /> });
 // The collection editor with its filter builder (#86): loaded when opened.
 const CollectionEditor = dynamic(() => loadView(() => import("./collection-editor")), { ssr: false });
+// Screens and a dialog part not needed for the first paint of a page (the
+// document page's script budget, #1354): loaded when they first show.
+const TrashView = dynamic(() => loadView(() => import("./trash-view")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
+const TagView = dynamic(() => loadView(() => import("./tag-view").then((m) => ({ default: m.TagView }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
+const SavedTemplates = dynamic(() => loadView(() => import("./saved-templates")), { ssr: false, loading: () => <ListSkeleton rows={3} /> });
 // "Arbeitsbereich erstellen" as a configurator: loads when opened.
 const WorkspaceWizard = dynamic(() => loadView(() => import("./workspace-wizard").then((m) => ({ default: m.WorkspaceWizard }))), { ssr: false });
 // "Importieren" (the quick search, "Erste Schritte"): the import assistant
@@ -5202,7 +5205,11 @@ export default function WorkspaceApp({
                 badge={
                   <>
                     {sub.visibility === "private" && <Lock size={12} className="subspace-lock" aria-label={t("Eigene Rechte", "Own access")} />}
-                    {count > 0 && <span className="nav-count" aria-hidden="true">{count}</span>}
+                    {count > 0 && (
+                      <span className="tree-count" aria-hidden="true">
+                        <CountBadge count={count} max={Infinity} />
+                      </span>
+                    )}
                   </>
                 }
                 onFocus={setTreeFocus}
@@ -6160,7 +6167,7 @@ export default function WorkspaceApp({
   const stackedPress = {
     ...stackedPressAll,
     onPointerDown: (e: React.PointerEvent) => {
-      if ((e.target as HTMLElement).closest(".nav-section-title")) stackedPressAll.onPointerDown(e);
+      if ((e.target as HTMLElement).closest(".nav-section-title, .ui-section-header")) stackedPressAll.onPointerDown(e);
     },
   };
   const hasFavorites = favorites.length > 0 || todayFavorites.length > 0 || !!boot.favoriteRows?.length;
@@ -6171,25 +6178,13 @@ export default function WorkspaceApp({
         className={`nav-section favorites-section${favFolded ? " space-collapsed" : ""}`}
         aria-label={t("Favoriten", "Favourites")}
       >
-        <div className="nav-section-title">
-          {inTab ? (
-            <h2 className="space-toggle chat-nav-tab-title">
-              <span className="space-name">{t("Favoriten", "Favourites")}</span>
-            </h2>
-          ) : (
-          <button
-            type="button"
-            className="space-toggle"
-            aria-expanded={!favFolded}
-            aria-controls="favorites-list"
-            onClick={() => foldGroup("favorites", !favFolded)}
-          >
-            <CaretRight size={10} className="space-caret" aria-hidden="true" />
-            <span className="space-name">{t("Favoriten", "Favourites")}</span>
-            <Star size={13} aria-hidden="true" />
-          </button>
-          )}
-        </div>
+        <SectionHeader
+          heading={inTab ? 2 : undefined}
+          label={t("Favoriten", "Favourites")}
+          collapsed={favFolded}
+          onToggle={inTab ? undefined : () => foldGroup("favorites", !favFolded)}
+          controls="favorites-list"
+        />
         <Collapse open={!favFolded} className="space-tree">
         {!favFolded ? (
         <div id="favorites-list">
@@ -6280,15 +6275,42 @@ export default function WorkspaceApp({
   // places the bar lacks – KI fragen, Bibliothek, Meetings, Meine Aufgaben –
   // as one row of small chips, without the caret that folds it.
   const chipNav = phone;
+  // "Neue Seite" in the sidebar and the "+" of the phone's bottom bar: in the space
+  // of the open page when the reader may edit there, otherwise where "New
+  // page" puts it by default.
+  const newPageHere = canCreate
+    ? () => {
+        closeNav();
+        addPage("document", null, screen === "page" && data && ["editor", "owner"].includes(data.role) ? data.page.space_id : undefined);
+      }
+    : undefined;
+  // The sidebar's head (#1354, the "Quire" sidebar): one main button
+  // "Neue Seite" with its shortcut, and the search as a field with ⌘K – it
+  // opens the quick search. On phones the bottom bar has both.
+  const searchKeys = keyHints.visible ? shortcutHint("search", mac) : "";
+  const sidebarActions = chipNav ? null : (
+    <div className="sidebar-actions">
+      {newPageHere && (
+        <Button
+          variant="primary"
+          className="sidebar-new"
+          icon={<Plus aria-hidden />}
+          shortcut={(keyHints.visible && shortcutHint("newPage", mac)) || undefined}
+          onClick={newPageHere}
+        >
+          {t("Neue Seite", "New page")}
+        </Button>
+      )}
+      {/* Named by its visible text ("Suchen …" and the shortcut). */}
+      <button type="button" className="sidebar-search" aria-haspopup="dialog" onClick={() => openSearch()}>
+        <MagnifyingGlass aria-hidden />
+        <span className="sidebar-search-placeholder">{t("Suchen …", "Search …")}</span>
+        {searchKeys && <kbd className="sidebar-search-kbd">{searchKeys}</kbd>}
+      </button>
+    </div>
+  );
   const mainNav = (
     <nav className={`main-nav${chipNav ? " drawer-chips" : navCompact ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
-      {!chipNav && (
-      <button title={navCompact ? t("Suchen", "Search") : undefined} onClick={() => openSearch()}>
-        <MagnifyingGlass size={19} />
-        <span className="main-nav-label">{t("Suchen", "Search")}</span>
-        {keyHints.visible && shortcutHint("search", mac) && <span className="keycap">{shortcutHint("search", mac)}</span>}
-      </button>
-      )}
       {canAsk && (
         <button title={navCompact ? t("KI fragen", "Ask AI") : undefined} onClick={() => openAsk("")}>
           <Sparkle size={19} />
@@ -6328,11 +6350,7 @@ export default function WorkspaceApp({
       >
         <Bell size={19} />
         <span className="main-nav-label">{t("Posteingang", "Inbox")}</span>
-        {unreadNotifications > 0 && (
-          <span className="notification-count">
-              {unreadNotifications}
-          </span>
-        )}
+        <CountBadge className="inbox-unread" emphasis count={unreadNotifications} max={Infinity} />
       </button>
       )}
       {/* Scheduled meetings (#953): only while switched on. */}
@@ -6353,25 +6371,22 @@ export default function WorkspaceApp({
         <CheckSquare size={19} />
         <span className="main-nav-label">{t("Meine Aufgaben", "My tasks")}</span>
         {/* Given to me by others since I last opened My tasks (#208). */}
-        {!!boot.newTasks && screen !== "tasks" && (
-          <span
-            className="notification-count new-tasks"
-            title={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-            aria-label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-          >
-            {boot.newTasks > 99 ? "99+" : boot.newTasks}
-          </span>
+        {screen !== "tasks" && (
+          <CountBadge
+            className="new-tasks"
+            emphasis
+            count={boot.newTasks || 0}
+            label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
+          />
         )}
         {/* Due today or overdue on the person's day; red while anything
             is overdue, the tooltip names both parts (#1112). */}
         {!!boot.dueTasks && (
-          <span
-            className={`notification-count due-tasks${boot.overdueTasks ? " overdue" : ""}`}
-            title={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
-            aria-label={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
-          >
-            {boot.dueTasks > 99 ? "99+" : boot.dueTasks}
-          </span>
+          <CountBadge
+            className={`due-tasks${boot.overdueTasks ? " overdue" : ""}`}
+            count={boot.dueTasks}
+            label={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
+          />
         )}
       </button>
       )}
@@ -6644,6 +6659,7 @@ export default function WorkspaceApp({
             </Dropdown.Content>
           </Dropdown.Portal>
         </Dropdown.Root>
+        {sidebarActions}
         {/* With tabs (#1082) the navigation and the tab row stay above the
             list; without, the navigation scrolls with it as before. */}
         {(tabsActive || chipNav) && mainNavShown && mainNav}
@@ -6691,7 +6707,7 @@ export default function WorkspaceApp({
             ? {
                 onContextMenu: (e: React.MouseEvent) => {
                   if (e.defaultPrevented) return;
-                  const title = (e.target as HTMLElement).closest(".nav-section-title");
+                  const title = (e.target as HTMLElement).closest(".nav-section-title, .ui-section-header");
                   if (!title) return;
                   e.preventDefault();
                   const r = title.getBoundingClientRect();
@@ -7123,9 +7139,12 @@ export default function WorkspaceApp({
               {hasFavorites ? (
                 favoritesSection(true)
               ) : (
-                <p className="sidebar-empty sidebar-tab-empty">
-                  {t("Noch keine Favoriten. Markiere eine Seite mit dem Stern, damit sie hier steht.", "No favourites yet. Star a page to keep it here.")}
-                </p>
+                <EmptyState
+                  size="sm"
+                  icon={<Star />}
+                  title={t("Noch keine Favoriten", "No favourites yet")}
+                  text={t("Markiere eine Seite mit dem Stern, damit sie hier steht.", "Star a page to keep it here.")}
+                />
               )}
             </SidebarPanel>
           )}
@@ -10207,22 +10226,7 @@ export default function WorkspaceApp({
           closeNav();
           openSearch();
         }}
-        onNew={
-          canCreate
-            ? () => {
-                closeNav();
-                // In the space of the open page when the reader may edit
-                // there, otherwise where "New page" puts it by default.
-                addPage(
-                  "document",
-                  null,
-                  screen === "page" && data && ["editor", "owner"].includes(data.role)
-                    ? data.page.space_id
-                    : undefined,
-                );
-              }
-            : undefined
-        }
+        onNew={newPageHere}
         onInbox={() => go("inbox")}
         onMenu={() => setNav((open) => !open)}
       />

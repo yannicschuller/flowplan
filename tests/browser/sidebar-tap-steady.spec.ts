@@ -208,7 +208,7 @@ test("a tap on a sidebar page or favourite: only that row dims, no row moves (#8
 
   // A favourite (Favoriten starts folded on phones).
   await openDrawer(page);
-  const favourites = page.locator(".sidebar .favorites-section > .nav-section-title > .space-toggle");
+  const favourites = page.locator(".sidebar .favorites-section").getByRole("button", { name: "Favoriten", exact: true });
   if ((await favourites.getAttribute("aria-expanded")) !== "true") await favourites.tap();
   const favourite = page.locator(".sidebar #favorites-list .favorite-nav", { hasText: titles[0] });
   await expect(favourite).toBeVisible();

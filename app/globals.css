@@ -587,21 +587,18 @@ a.icon-button {
   font-size: var(--text-md);
   margin: 1px 0;
 }
-.main-nav .keycap {
-  margin-left: auto;
-}
 /* Folding the navigation (#452): a small caret at its top right folds it
    into one row of icons; the labels stay as the buttons' names (screen
    readers) and tooltips, the counts as small badges on the icons. */
 .main-nav {
   position: relative;
 }
-/* Unfolded, the caret shares the first row's cell ("Suchen"), centred on
+/* Unfolded, the caret shares the first row's cell, centred on
    its height whatever the text size (#1109: it sat at the row's top). It is
    drawn over the row by coming later, without a z-index of its own: one
    would lift its invisible touch area (app/mobile-ux.css, "Hit areas on
    touch screens of any width", z-index: -1 in the navigation's layer) over
-   the row's own box, and "Suchen" would lose its right end to it. */
+   the row's own box, and the row would lose its right end to it. */
 .main-nav:not(.compact) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -630,11 +627,6 @@ a.icon-button {
 .main-nav.compact > .main-nav-toggle {
   opacity: 1;
 }
-/* The caret takes the place of the search shortcut while it shows. */
-.main-nav:hover > button:first-child .keycap,
-.main-nav:has(.main-nav-toggle:focus-visible) > button:first-child .keycap {
-  visibility: hidden;
-}
 @media (hover: none) {
   .main-nav > .main-nav-toggle {
     opacity: 1;
@@ -653,8 +645,7 @@ a.icon-button {
   padding: 6px 8px;
   margin: 0;
 }
-.main-nav.compact .main-nav-label,
-.main-nav.compact .keycap {
+.main-nav.compact .main-nav-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -662,7 +653,7 @@ a.icon-button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.main-nav.compact .notification-count {
+.main-nav.compact .ui-count {
   position: absolute;
   top: 0;
   right: 0;
@@ -874,9 +865,6 @@ a.icon-button {
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--muted);
-}
-.sidebar-tab-empty {
-  padding: 8px 16px;
 }
 /* With tabs the navigation stands outside the list: it keeps its height. */
 .sidebar > .main-nav {
@@ -1333,7 +1321,7 @@ a.icon-button {
   color: var(--muted);
 }
 .favorite-nav.today-favorite.selected > svg {
-  color: var(--blue);
+  color: inherit;
 }
 .add-space {
   justify-content: flex-start;
@@ -44729,14 +44717,6 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   font-size: 11px;
   font-weight: 600;
   line-height: 17px;
-}
-.nav-count {
-  flex: none;
-  margin-left: auto;
-  padding-right: 8px;
-  color: var(--muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
 }
 .journal-tree-item.muted .page-nav-title {
   color: var(--muted);
