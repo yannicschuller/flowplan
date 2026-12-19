@@ -323,6 +323,7 @@ import { CitationDialog } from "@/modules/documents/ui/citation-dialog";
 import { Footnote, footnoteText, MAX_FOOTNOTE, type FootnoteEdit } from "@/modules/document-model/footnotes";
 import { beginUndoStep } from "@/modules/editor-kit/node-target";
 import { applyLinkEdit, linkTarget, removeLink, targetFits, type LinkTarget } from "@/modules/documents/link-edit";
+import { LinkPopover } from "@/modules/documents/ui/link-popover";
 import { BlockDirectionExtension } from "@/modules/document-model/text-direction";
 import { BlockColorAttribute, blockColorLabels } from "@/modules/document-model/block-colors";
 import { blockForInsert, blockRange, emptyBlockNear } from "@/modules/document-model/document-blocks";
@@ -706,6 +707,7 @@ function TiptapSession({
     // The link's text, edited together with its address (#530).
     [linkText, setLinkText] = useState(""),
     [linkEdit, setLinkEdit] = useState<LinkTarget | null>(null),
+    [linkAnchor, setLinkAnchor] = useState<{ left: number; top: number; bottom: number } | null>(null),
     [diagram, setDiagram] = useState<DiagramTarget | null>(null),
     [drawio, setDrawio] = useState<DrawioTarget | null>(null),
     [math, setMath] = useState<MathTarget | null>(null),
@@ -3620,8 +3622,16 @@ function TiptapSession({
     setLinkEdit(target);
     setLinkText(target.text);
     setLinkUrl(target.href || String(editor.getAttributes("link").href || ""));
+    // Under the end of the selection (Notion's link popover).
+    const end = editor.view.coordsAtPos(Math.min(target.to, editor.state.doc.content.size));
+    const start = editor.view.coordsAtPos(Math.min(target.from, editor.state.doc.content.size));
+    setLinkAnchor({ left: start.left, top: Math.min(start.top, end.top), bottom: Math.max(start.bottom, end.bottom) });
     setLink(true);
   };
+  const closeLinkPopover = useCallback(() => {
+    setLink(false);
+    if (editor && !editor.isDestroyed && !editor.isFocused) editor.commands.focus();
+  }, [editor]);
   // The mention dialog's hits in the order they are shown; mouse and
   // keyboard pick through the same list.
   const referenceBlockHits = useBlockReferences(workspaceId, references ? referenceQuery : "", pageId);
@@ -4919,69 +4929,45 @@ function TiptapSession({
           {!linkedShown.length && <p className="muted">{t("Keine passende Datenbank.", "No matching database.")}</p>}
         </div>
       </Modal>
-      <Modal sheet open={link} onClose={() => setLink(false)} title={linkEdit?.href ? t("Link bearbeiten", "Edit link") : t("Link einfügen", "Insert link")}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const href = linkUrl.trim();
-            if (/^https?:\/\//.test(href) || href.startsWith("mailto:") || href.startsWith("/")) {
-              if (editor && !editor.isDestroyed) {
-                // Someone may have edited the text meanwhile: then the
-                // selection decides again.
-                const state = editor.state;
-                const target = linkEdit && targetFits(state, linkEdit) ? linkEdit : linkTarget(state);
-                const tr = applyLinkEdit(state, target, { text: linkText, href });
-                if (tr) {
-                  beginUndoStep(state);
-                  editor.view.dispatch(tr);
-                  beginUndoStep(editor.state);
-                }
-                editor.commands.focus();
-              }
-              setLink(false);
-            } else onError(t("Bitte eine gültige URL eingeben.", "Please enter a valid URL."));
+      {link && linkAnchor && editor && !editor.isDestroyed && (
+        <LinkPopover
+          anchor={linkAnchor}
+          host={editor.view.dom}
+          pages={pages}
+          initialUrl={linkUrl}
+          initialText={linkText}
+          textEditable={!!linkEdit?.textEditable}
+          editing={!!linkEdit?.href}
+          onApply={({ href, text }) => {
+            if (!(/^https?:\/\//.test(href) || href.startsWith("mailto:") || href.startsWith("/"))) {
+              onError(t("Bitte eine gültige URL eingeben.", "Please enter a valid URL."));
+              return false;
+            }
+            if (editor.isDestroyed) return true;
+            // Someone may have edited the text meanwhile: then the
+            // selection decides again.
+            const state = editor.state;
+            const target = linkEdit && targetFits(state, linkEdit) ? linkEdit : linkTarget(state);
+            const tr = applyLinkEdit(state, target, { text, href });
+            if (tr) {
+              beginUndoStep(state);
+              editor.view.dispatch(tr);
+              beginUndoStep(editor.state);
+            }
+            editor.commands.focus();
+            return true;
           }}
-        >
-          {linkEdit?.textEditable && (
-            <label>
-              {t("Text", "Text")}
-              <input
-                value={linkText}
-                onChange={(e) => setLinkText(e.target.value)}
-                placeholder={linkEdit.from === linkEdit.to ? t("Leer: die Adresse", "Empty: the address") : undefined}
-              />
-            </label>
-          )}
-          <label>
-            {t("Adresse", "Address")}
-            <input
-              autoFocus
-              value={linkUrl}
-              onChange={(e) => setLinkUrl(e.target.value)}
-              placeholder="https://…"
-            />
-          </label>
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                if (editor && !editor.isDestroyed) {
-                  const state = editor.state;
-                  const tr = linkEdit && targetFits(state, linkEdit) ? removeLink(state, linkEdit) : null;
-                  if (tr) editor.view.dispatch(tr);
-                  else editor.chain().focus().extendMarkRange("link").unsetLink().run();
-                  editor.commands.focus();
-                }
-                setLink(false);
-              }}
-            >
-              {t("Link entfernen", "Remove link")}
-            </button>
-            <button className="button primary">{linkEdit?.href ? t("Speichern", "Save") : t("Einfügen", "Insert")}</button>
-          </div>
-        </form>
-      </Modal>
+          onRemove={() => {
+            if (editor.isDestroyed) return;
+            const state = editor.state;
+            const tr = linkEdit && targetFits(state, linkEdit) ? removeLink(state, linkEdit) : null;
+            if (tr) editor.view.dispatch(tr);
+            else editor.chain().focus().extendMarkRange("link").unsetLink().run();
+            editor.commands.focus();
+          }}
+          onClose={closeLinkPopover}
+        />
+      )}
       {diagram && (
         <DiagramEditorDialog
           editor={editor}
