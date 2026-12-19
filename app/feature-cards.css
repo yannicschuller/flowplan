@@ -17,7 +17,7 @@
 .feature-group > header p {
   margin: 2px 0 0;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* One row per block: icon, name and sentence, the switch and the arrow
    that opens the picture. Two columns where the settings are wide. */
@@ -41,7 +41,7 @@
 .feature-card {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   transition: border-color 0.18s ease, background 0.18s ease;
 }
@@ -75,7 +75,7 @@
   width: 32px;
   height: 32px;
   margin-top: 1px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--blue-light) 55%, var(--surface));
   color: var(--blue);
 }
@@ -170,7 +170,7 @@
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--secondary);
   cursor: pointer;
@@ -201,7 +201,7 @@
   aspect-ratio: 16 / 10;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--blue);
 }
@@ -232,7 +232,7 @@
 .feature-cards-note {
   margin: 0 16px;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* "Whiteboards sind für dich ausgeblendet – Einschalten" on a page. */
 .hidden-feature-hint {
@@ -243,10 +243,10 @@
   margin-top: 8px;
   padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .hidden-feature-hint .text-button {
   margin-left: auto;

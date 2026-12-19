@@ -1,0 +1,299 @@
+{
+  "app/admin-monitoring.css": {
+    "fontSize": 17,
+    "hex": 10
+  },
+  "app/admin-users.css": {
+    "radius": 1,
+    "fontSize": 35,
+    "hex": 5
+  },
+  "app/ai-results.css": {
+    "fontSize": 1
+  },
+  "app/backup-restore.css": {
+    "hex": 5
+  },
+  "app/block-display.css": {
+    "radius": 1,
+    "fontSize": 5,
+    "hex": 3
+  },
+  "app/branding.css": {
+    "fontSize": 2
+  },
+  "app/call-button.css": {
+    "fontSize": 1
+  },
+  "app/call-features.css": {
+    "fontSize": 1
+  },
+  "app/call-view.css": {
+    "hex": 6
+  },
+  "app/calls.css": {
+    "fontSize": 2,
+    "hex": 3
+  },
+  "app/chat.css": {
+    "fontSize": 3
+  },
+  "app/clips.css": {
+    "hex": 2
+  },
+  "app/collections.css": {
+    "fontSize": 2
+  },
+  "app/comment-content.css": {
+    "fontSize": 10,
+    "hex": 1
+  },
+  "app/comment-margin.css": {
+    "radius": 2,
+    "fontSize": 11,
+    "hex": 11
+  },
+  "app/consent-embed.css": {
+    "fontSize": 5,
+    "hex": 1
+  },
+  "app/contacts.css": {
+    "fontSize": 11
+  },
+  "app/cover-library.css": {
+    "fontSize": 3,
+    "hex": 1
+  },
+  "app/database-phone.css": {
+    "radius": 1,
+    "fontSize": 35,
+    "hex": 2
+  },
+  "app/device-check.css": {
+    "fontSize": 1,
+    "hex": 6
+  },
+  "app/document-list.css": {
+    "fontSize": 1
+  },
+  "app/expand-viewer.css": {
+    "fontSize": 3,
+    "hex": 4
+  },
+  "app/feature-assistant.css": {
+    "radius": 1,
+    "fontSize": 1
+  },
+  "app/flowlets.css": {
+    "fontSize": 4
+  },
+  "app/form-rich-text.css": {
+    "fontSize": 2
+  },
+  "app/globals.css": {
+    "radius": 163,
+    "fontSize": 1187,
+    "hex": 635
+  },
+  "app/group-access.css": {
+    "fontSize": 5
+  },
+  "app/html-viewer.css": {
+    "fontSize": 1,
+    "hex": 2
+  },
+  "app/image-crop.css": {
+    "radius": 1,
+    "hex": 4
+  },
+  "app/inbox-sort.css": {
+    "fontSize": 4
+  },
+  "app/inbox.css": {
+    "fontSize": 5,
+    "hex": 1
+  },
+  "app/instance-move.css": {
+    "hex": 10
+  },
+  "app/issue-links.css": {
+    "fontSize": 4,
+    "hex": 2
+  },
+  "app/library.css": {
+    "fontSize": 3
+  },
+  "app/link-question.css": {
+    "fontSize": 1,
+    "hex": 2
+  },
+  "app/link-rules.css": {
+    "fontSize": 5
+  },
+  "app/marketplace.css": {
+    "fontSize": 12,
+    "hex": 3
+  },
+  "app/media-reuse.css": {
+    "fontSize": 9
+  },
+  "app/mobile-ux.css": {
+    "radius": 4,
+    "fontSize": 7,
+    "hex": 1
+  },
+  "app/move-target-picker.css": {
+    "fontSize": 3
+  },
+  "app/new-page-dialog.css": {
+    "fontSize": 4
+  },
+  "app/notebook-panels.css": {
+    "radius": 23,
+    "fontSize": 31,
+    "hex": 52
+  },
+  "app/notebook-tape.css": {
+    "radius": 2,
+    "fontSize": 1,
+    "hex": 2
+  },
+  "app/notebook-text-style.css": {
+    "radius": 5,
+    "fontSize": 8,
+    "hex": 8
+  },
+  "app/office-viewer.css": {
+    "fontSize": 10
+  },
+  "app/onboarding-migrate.css": {
+    "fontSize": 9,
+    "hex": 6
+  },
+  "app/option-colors.css": {
+    "fontSize": 4
+  },
+  "app/page-embed.css": {
+    "fontSize": 5
+  },
+  "app/page-properties.css": {
+    "fontSize": 1
+  },
+  "app/pdf-links.css": {
+    "radius": 1,
+    "fontSize": 2,
+    "hex": 2
+  },
+  "app/print-options.css": {
+    "fontSize": 10,
+    "hex": 1
+  },
+  "app/protected-pages.css": {
+    "fontSize": 1
+  },
+  "app/qr-labels.css": {
+    "hex": 7
+  },
+  "app/query-block.css": {
+    "fontSize": 12
+  },
+  "app/scheduling-wizards.css": {
+    "fontSize": 1
+  },
+  "app/scheduling.css": {
+    "radius": 1,
+    "fontSize": 13,
+    "hex": 1
+  },
+  "app/settings-dialog.css": {
+    "fontSize": 1
+  },
+  "app/settings-screen.css": {
+    "radius": 4,
+    "fontSize": 11,
+    "hex": 11
+  },
+  "app/settings-sharing.css": {
+    "fontSize": 6
+  },
+  "app/share-dialog.css": {
+    "hex": 1
+  },
+  "app/sheet-viewer.css": {
+    "fontSize": 8
+  },
+  "app/side-panel.css": {
+    "radius": 6,
+    "fontSize": 9,
+    "hex": 9
+  },
+  "app/start-capture.css": {
+    "fontSize": 3
+  },
+  "app/study.css": {
+    "radius": 1,
+    "fontSize": 29,
+    "hex": 7
+  },
+  "app/tabs-block.css": {
+    "fontSize": 4,
+    "hex": 1
+  },
+  "app/timeline.css": {
+    "fontSize": 8,
+    "hex": 8
+  },
+  "app/ui-kit.css": {
+    "fontSize": 1
+  },
+  "app/viewer-state.css": {
+    "fontSize": 2
+  },
+  "app/viewer2d.css": {
+    "fontSize": 4,
+    "hex": 5
+  },
+  "app/viewer3d.css": {
+    "radius": 1,
+    "fontSize": 12,
+    "hex": 3
+  },
+  "app/whiteboard-board.css": {
+    "radius": 39,
+    "fontSize": 41,
+    "hex": 54
+  },
+  "app/whiteboard-diagrams.css": {
+    "radius": 13,
+    "fontSize": 20,
+    "hex": 14
+  },
+  "app/whiteboard-draw.css": {
+    "radius": 1,
+    "fontSize": 4,
+    "hex": 10
+  },
+  "app/whiteboard-facilitation.css": {
+    "radius": 9,
+    "fontSize": 5,
+    "hex": 3
+  },
+  "app/whiteboard-racks.css": {
+    "radius": 26,
+    "fontSize": 31,
+    "hex": 20
+  },
+  "app/whiteboard-title-card.css": {
+    "radius": 2,
+    "fontSize": 5
+  },
+  "app/workflow.css": {
+    "radius": 3,
+    "fontSize": 60,
+    "hex": 2
+  },
+  "app/workspace-look.css": {
+    "fontSize": 6,
+    "hex": 6
+  }
+}

@@ -48,7 +48,7 @@
   height: 64px;
   padding: 6px 4px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--secondary);
   font-size: 12px;
@@ -185,7 +185,7 @@
 .np-prop .fp-select {
   width: 100%;
   padding: 7px 10px;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
 }
 .np-prop input[type="checkbox"] {
   justify-self: start;
@@ -233,7 +233,7 @@
   gap: 5px;
   min-width: max-content;
   padding: 6px 10px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 .np-segmented label svg {
@@ -267,7 +267,7 @@
 /* As tall and in the same type as the space's select below it. */
 .np-kind .np-kind-select.fp-select {
   padding: 7px 10px;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
 }
 .np-pdf {
   margin: 0;
@@ -293,7 +293,7 @@
   width: 100%;
   padding: 7px 10px;
   padding-inline-start: 34px;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
 }
 
 /* The buttons stick to the bottom edge of the dialog. */
@@ -340,7 +340,7 @@
     height: 66px;
   }
   .np-type span {
-    font-size: 11.5px;
+    font-size: 11px;
   }
   .np-segmented label {
     padding: 7px 8px;
@@ -449,11 +449,11 @@
   gap: 4px 10px;
   margin: 0 0 14px;
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .np-upload .text-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
 }

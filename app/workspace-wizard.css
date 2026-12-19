@@ -5,7 +5,7 @@
 .wizard-hint {
   margin: 0;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.45;
 }
 .wizard-name label {
@@ -24,10 +24,10 @@
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--danger-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--danger-soft);
   color: var(--danger);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .wizard-purpose {
   margin: 0;
@@ -54,7 +54,7 @@
 .wizard-tile-text small {
   color: var(--secondary);
   font-weight: 400;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.35;
 }
 .wizard-features {
@@ -134,7 +134,7 @@
   gap: 8px;
   padding: 4px 4px 4px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .wizard-invites small {
   color: var(--muted);
@@ -165,7 +165,7 @@
 }
 .wizard-switch-row small {
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .wizard-places {
   display: flex;
@@ -179,7 +179,7 @@
   margin-bottom: 6px;
   padding: 0;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 
 /* ---- The sidebar preview */
@@ -201,7 +201,7 @@
   gap: 2px;
   padding: 12px 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--sidebar);
   font-size: var(--text-md);
 }
@@ -235,7 +235,7 @@
   gap: 8px;
   min-height: 28px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--secondary);
   overflow: hidden;
   white-space: nowrap;

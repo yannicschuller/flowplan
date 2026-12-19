@@ -177,7 +177,7 @@
   gap: 4px;
   padding: 4px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -239,7 +239,7 @@
   flex: none;
   width: 28px;
   height: 28px;
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .ux-name {
   display: block;
@@ -279,7 +279,7 @@
 }
 .ux-table .status-badge {
   min-height: 20px;
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 /* The whole row opens the panel. Sticky cells need a solid background. */
@@ -329,7 +329,7 @@
   display: block;
   width: 120px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--hover);
   overflow: hidden;
 }
@@ -350,11 +350,11 @@
   background: var(--signal);
 }
 .ux-table td.last {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .ux-created {
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .ux-table .ux-menu {
@@ -365,7 +365,7 @@
 .ux-menu .icon-button {
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .ux-row:not(:hover, .is-open) .ux-menu .icon-button:not([data-state="open"], :focus-visible) {
   color: var(--muted);
@@ -406,7 +406,7 @@
   height: 28px;
   padding: 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--secondary);
   font: inherit;
@@ -519,7 +519,7 @@
     flex: 1 1 100%;
   }
   .ux-table .admin-who small {
-    font-size: 12.5px;
+    font-size: 12px;
   }
   .ux-table td.ux-menu {
     position: absolute;
@@ -536,7 +536,7 @@
     align-items: center;
     gap: 4px;
     padding: 0 !important;
-    font-size: 12.5px;
+    font-size: 12px;
   }
   .ux-card-icon {
     display: inline;
@@ -553,7 +553,7 @@
   }
   .ux-table td.ux-storage .ux-storage-text {
     margin: 0;
-    font-size: 12.5px;
+    font-size: 12px;
   }
   .ux-table td.ux-created {
     display: none;
@@ -661,12 +661,12 @@
 }
 .ux-drawer-who .admin-user-badges {
   margin-top: 6px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .admin-user-note {
   margin: 12px 20px 0;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--blue-light);
   color: var(--text);
   font-size: 13px;
@@ -688,7 +688,7 @@
 }
 .ux-facts dd {
   margin: 1px 0 0;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -749,7 +749,7 @@
   min-width: 0;
 }
 .ux-row-text :is(strong, label) {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 550;
 }
 .ux-row-text small {
@@ -788,7 +788,7 @@
   gap: 6px;
   padding: 10px 0 8px;
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   list-style: none;
   cursor: pointer;
 }
@@ -799,7 +799,7 @@
   color: var(--text);
 }
 .ux-more > summary:focus-visible {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
@@ -1016,7 +1016,7 @@
   gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 .dir-group-text {
   display: grid;

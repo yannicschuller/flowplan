@@ -15,7 +15,7 @@
   place-items: center;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   /* Dark in both themes, like a camera picture. */
   background: #24232b;
   color: #f4f3f0;
@@ -65,7 +65,7 @@
   min-height: 36px;
   padding: 6px 14px;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: rgba(20, 19, 24, 0.62);
   color: #fff;
   font-size: var(--text-md);
@@ -117,10 +117,10 @@
 .dc-note {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--hover);
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .dc-meter {
   display: inline-flex;

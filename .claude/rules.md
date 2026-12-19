@@ -63,6 +63,11 @@ The misses that came back in review and CI again and again:
   without a local build: `browser-spec.yml` (workflow_dispatch, CONTRIBUTING.md).
 - After a feature PR: look at its screenshot comment before it merges.
 
+## CSS
+
+- New CSS uses the scale tokens (`--radius-*`, `--text-*`, colour tokens, `--control-*`,
+  `--space-*`); the css-scale allow-list (`tests/fixtures/css-scale-allowlist.json`) may only shrink.
+
 ## Docs
 
 - Docs content lives in `docs/` of the server repo and changes in the same commit as the code;

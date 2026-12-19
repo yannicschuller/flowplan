@@ -32,7 +32,7 @@
 /* The editor: strip above, the tab shown below. */
 .editor-tabs:has(> .tabs-strip) {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 .tabs-strip {
@@ -68,7 +68,7 @@
   min-height: 34px;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: none;
   color: var(--muted);
   font-size: 14px;
@@ -119,7 +119,7 @@
   margin: 0 2px;
   padding: 0 8px;
   border: 1px solid var(--blue);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
   font-size: 14px;
@@ -135,7 +135,7 @@
   align-self: center;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -159,7 +159,7 @@
   min-width: 190px;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: var(--shadow);
 }
@@ -168,7 +168,7 @@
   width: 100%;
   padding: 7px 10px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text);
   font-size: 14px;

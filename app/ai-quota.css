@@ -19,7 +19,7 @@
   justify-content: space-between;
   gap: 4px 12px;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .ai-quota-bar-text strong {
   color: var(--text);
@@ -30,21 +30,21 @@
   width: 100%;
   height: 6px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--hover);
   overflow: hidden;
   appearance: none;
 }
 .ai-quota-bar progress::-webkit-progress-bar {
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--hover);
 }
 .ai-quota-bar progress::-webkit-progress-value {
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue);
 }
 .ai-quota-bar progress::-moz-progress-bar {
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue);
 }
 .ai-quota-bar.high progress::-webkit-progress-value {
@@ -70,10 +70,10 @@
   gap: 6px;
   margin: 6px 12px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--hover);
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .ai-quota-note.full {
   color: var(--danger);
@@ -160,7 +160,7 @@
 .ai-quota-model-note {
   margin: 0;
   padding: 12px 22px 4px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* "KI" in a person's details (Administration → Benutzer) and in a group's
    dialog (components/settings/admin/ai-rule.tsx). */
@@ -180,7 +180,7 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 600;
 }
 .ai-rule-head svg {
@@ -188,7 +188,7 @@
 }
 .ai-rule-note {
   margin: 4px 0;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .ai-rule-error {
   color: var(--danger);
@@ -208,7 +208,7 @@
   min-width: 0;
 }
 .ai-rule-text label {
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 550;
 }
 .ai-rule-text small {
@@ -253,7 +253,7 @@
 .ai-rule-usage-head {
   margin: 0 0 8px;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 .ai-rule-usage .ai-quota-bars {

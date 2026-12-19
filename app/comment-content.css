@@ -5,7 +5,7 @@
   padding: 0 4px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--hover);
   color: var(--text);
   font-weight: 500;
@@ -61,7 +61,7 @@
 .comment-file.uploading {
   padding: 6px 10px;
   border: 1px dashed var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--secondary);
   font-size: 13px;
 }
@@ -84,7 +84,7 @@
   max-width: 100%;
   padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   font-size: 13px;
@@ -102,7 +102,7 @@
   gap: 4px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
@@ -140,7 +140,7 @@
   width: 240px;
   max-width: 100%;
   max-height: 180px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: #000;
 }
 .comment-file-remove {
@@ -180,7 +180,7 @@
   gap: 10px;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   text-decoration: none;
@@ -194,7 +194,7 @@
   width: 64px;
   height: 64px;
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .comment-link-card a > span {
   display: grid;
@@ -377,7 +377,7 @@
   margin: 6px 0 0;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
   white-space: pre-wrap;
@@ -404,7 +404,7 @@
 .record-comment-box.replying .page-comment-form {
   outline: 2px solid var(--blue-light);
   outline-offset: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 /* The review list of an inbound address (#1093, components/inbound-mail-settings.tsx). */
 .inbound-review {
@@ -601,7 +601,7 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--secondary);
   cursor: pointer;

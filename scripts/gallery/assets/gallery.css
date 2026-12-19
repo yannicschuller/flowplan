@@ -103,7 +103,7 @@ main { padding: 8px 24px 64px; outline: none; }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min, 300px)), 1fr)); }
 .card {
   display: flex; flex-direction: column; min-width: 0;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden;
   scroll-margin-top: calc(var(--header-h) + 16px);
 }
 .card:target, .card.flash { border-color: var(--blue); box-shadow: 0 0 0 3px var(--focus-ring); }
@@ -140,7 +140,7 @@ main { padding: 8px 24px 64px; outline: none; }
 
 /* The "Changed" view: before and after side by side. */
 .summary {
-  margin: 20px 0 4px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius);
+  margin: 20px 0 4px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-md);
   background: var(--surface); color: var(--secondary);
 }
 .summary strong { color: var(--text); }

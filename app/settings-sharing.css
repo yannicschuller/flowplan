@@ -49,11 +49,11 @@
   flex: 1 1 160px;
   max-width: 260px;
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .sharing-note {
   margin: 0 0 10px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .sharing-list,
 .sharing-items {
@@ -67,7 +67,7 @@
 }
 .sharing-row {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   overflow: hidden;
 }
@@ -93,7 +93,7 @@
   color: var(--text);
 }
 .sharing-row-title > small {
-  font-size: 12.5px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .sharing-row-actions {
@@ -137,7 +137,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 10px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .sharing-item-control {
   flex: none;
@@ -180,13 +180,13 @@
   align-content: start;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .my-security-shared strong {
-  font-size: 20px;
+  font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
 }
 .my-security-shared span {
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 12px;
 }
