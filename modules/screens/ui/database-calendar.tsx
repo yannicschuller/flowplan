@@ -26,13 +26,12 @@ import {
   Plus,
   SlidersHorizontal,
 } from "@phosphor-icons/react";
-import { Modal } from "@/modules/ui/ui/ui";
+import { Modal, PageIcon } from "@/modules/ui/ui/ui";
 import { calendarLanes, type CalendarLanes } from "@/modules/database-model/calendar-lanes";
 import { useMedia } from "@/modules/ui/ui/use-media";
 import { PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { dragCursor, usePointerDrag } from "@/modules/ui/ui/pointer-drag";
 import { CalendarSubscribe } from "@/modules/calendar/ui/calendar-subscribe";
-import { PageIcon } from "@/modules/ui/ui/ui";
 import { ChipPopover } from "@/modules/ui/ui/chip-popover";
 import { ScheduleButton } from "@/modules/scheduling/ui/schedule-button";
 import DateInput from "@/modules/ui/ui/date-input";
@@ -1021,9 +1020,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
                             className={`calendar-day-number${day.date === today ? " today calendar-today" : ""}`}
                             aria-current={day.date === today ? "date" : undefined}
                           >
-                            {day.date.endsWith("-01")
-                              ? Temporal.PlainDate.from(day.date).toLocaleString(LOCALE_TAG, { month: "short", day: "numeric" })
-                              : Number(day.date.slice(-2))}
+                            {Number(day.date.slice(-2))}
                           </span>
                         </div>
                       )}

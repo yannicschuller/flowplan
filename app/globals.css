@@ -10186,7 +10186,8 @@ tr.order-drop-after > td {
    take --list-title-width (less where the row is narrower) and the
    properties follow right after them. The handle sits on the titles' edge
    (--list-title-edge) over the whole list. */
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) {
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer),
+.record-list-sized .record-list-item > .record-list-body {
   justify-content: flex-start;
 }
 .record-list-sized .record-list-title {
@@ -10196,7 +10197,8 @@ tr.order-drop-after > td {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child,
+.record-list-sized .record-list-item > .record-list-body > span:last-child {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
@@ -13712,7 +13714,6 @@ tr.row-sliding > td {
   --motion-slow: 200ms;
   /* Menus and popovers: a little slower, from 96 % of their size. */
   --motion-menu: 200ms;
-  --motion-menu-scale: 0.96;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   /* Where entering elements start: 98 % of their size, and the full
      distance of a slide (a factor). */
@@ -13726,7 +13727,6 @@ tr.row-sliding > td {
   --motion-base: 100ms;
   --motion-slow: 120ms;
   --motion-menu: 70ms;
-  --motion-menu-scale: 1;
   --motion-scale: 1;
   --motion-move: 0;
 }
@@ -13822,7 +13822,7 @@ textarea {
 @keyframes menu-in {
   from {
     opacity: 0;
-    scale: var(--motion-menu-scale);
+    scale: var(--motion-scale);
   }
 }
 /* Toasts are placed with transform; they rise with translate. */
@@ -35270,15 +35270,15 @@ td > span > .required-missing:only-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.calendar-controls .calendar-subscribe-button,
-.timeline-controls .calendar-subscribe-button {
+.calendar-controls [data-calendar-subscribe],
+.timeline-controls [data-calendar-subscribe] {
   border-color: transparent;
   background: transparent;
   color: var(--secondary);
 }
 @media (hover: hover) {
-  .calendar-controls .calendar-subscribe-button:hover,
-  .timeline-controls .calendar-subscribe-button:hover {
+  .calendar-controls [data-calendar-subscribe]:hover,
+  .timeline-controls [data-calendar-subscribe]:hover {
     background: var(--hover);
   }
 }

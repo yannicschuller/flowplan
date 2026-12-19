@@ -20,10 +20,9 @@ async function clickBeside(page: Page) {
 }
 test.use({ timezoneId: "UTC" });
 
-// The calendar's options (all but the view) sit behind "Kalenderoptionen".
+// The calendar's options, the view among them, sit behind "Kalenderoptionen".
 async function calendarOption(scope: Page | Locator, label: string) {
   await scope.locator(".calendar-nav").first().waitFor();
-  if (label === "Kalender: Ansicht") return scope.getByLabel(label, { exact: true });
   const toggle = scope.getByRole("button", { name: "Kalenderoptionen", exact: true });
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   return scope.getByLabel(label, { exact: true });

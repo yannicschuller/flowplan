@@ -28,7 +28,7 @@ function Subscribe({ pageId, viewId }: { pageId: string; viewId: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="button compact calendar-subscribe-button" onClick={() => setOpen(true)}>
+      <button className="button compact" data-calendar-subscribe onClick={() => setOpen(true)}>
         <CalendarPlus size={15} /> {t("Abonnieren", "Subscribe")}
       </button>
       <SubscribeDialog pageId={pageId} viewId={viewId} open={open} onClose={() => setOpen(false)} />

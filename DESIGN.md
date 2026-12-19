@@ -158,6 +158,35 @@ vertikalem Innenabstand in der 30-px-Zeile; jede Aktion erhält ihren eigenen
 Hoverzustand, ohne die Zeilenfläche zu färben. Auf groben Zeigegeräten bleiben
 die Trefferflächen mindestens 44 px hoch.
 
+## Datenbankansichten
+
+- **Heute:** `--today` (#d1453b) füllt im Kalender den Kreis um die
+  Tageszahl (weiße Ziffern) und färbt die Heute-Linie der Timeline. Als
+  Schrift (Woche/Tag) gilt `--today-ink`, im dunklen Thema heller.
+- **Kalenderkopf:** links der Monat, rechts „Abonnieren“ (randloser Knopf),
+  ‹ Heute › und ein Optionenknopf. Ansicht, Datumseigenschaft, Öffnen als,
+  Wochenenden, Symbole, Titelumbruch, Wochenbeginn, Datum und Zeitzone
+  stehen im Popover. Auf dem Telefon steht „Abonnieren“ ebenfalls dort.
+- **Monatstag:** Zahl rechts, links ein „+“ (24 px), sichtbar bei Hover
+  oder Tastaturfokus, auf Touchscreens immer. Wochenenden haben
+  `--surface`, Tage anderer Monate `--bg`.
+- **Einträge im Monat:** weiße Karten (28 px, 6 px Radius, 1-px-Ring aus
+  `--border`), Titel 14 px/600. Ein mehrtägiger Eintrag ist je Wochenzeile
+  ein Balken auf fester Spur; der Titel steht nur am Anfang. Der
+  Bearbeiten-Knopf erscheint nur bei feinem Zeiger auf Hover.
+- **Board:** Spalten 276 px breit, 12 px Abstand; nach der letzten Spalte
+  ein randloses „Neue Gruppe“. Das „…“ einer Gruppe bündelt Gruppen
+  bearbeiten, Anzahl ausblenden, Einklappen, Verschieben, Ausblenden und
+  die Optionsfarben.
+- **Galerie:** gruppiert in Abschnitte mit Kopfzeile (Chip, Anzahl; „…“ und
+  „+“ bei Hover). Karten ohne Bild zeigen eine 96 px hohe ruhige Fläche.
+  Eine gestrichelte „+ Neu“-Karte schließt jede Galerie oder jeden Abschnitt ab.
+- **Liste:** Zeilen 34 px, Titel 14 px/600, Hover `--hover`. Der Stift zum
+  Umbenennen erscheint bei Hover oder Fokus; auf Touchscreens fehlt er.
+- **Ansichts-Tabs:** am Desktop so viele, wie in die Breite passen, der
+  Rest unter „Weitere“. Auf dem Telefon bleibt die scrollbare Leiste.
+- Rechte: „+“, Stift, „Neue Gruppe“ und „+ Neu“ nur für Bearbeitende.
+
 ## Logo
 
 - **Bildmarke:** eine massive Planfläche oben, darunter zwei Ebenen, die
@@ -209,6 +238,11 @@ die Trefferflächen mindestens 44 px hoch.
 - **Blöcke, Listen und Tabellen** zeigen beim Ziehen eine Einfügelinie;
   erst nach dem Loslassen gleitet das Element an die neue Stelle, die
   Blockgriffe gleiten in derselben Animation mit.
+- **Menüs und Popover** öffnen in 200 ms (`--motion-menu`) mit
+  Einblenden und `--motion-scale`; reduzierte Bewegung: 70 ms, ohne Skalierung.
+- **Kalendermonat:** der neue Monat gleitet 16 px von der Seite herein,
+  aus der er kommt. Bewegung „reduziert“: nur kurzes Einblenden; „aus“ oder
+  `prefers-reduced-motion`: keine Animation.
 - Animationen mit `fill-mode: both` und `transform` nie auf Vorfahren von
   `position: fixed`-Elementen (Vollbild, Popover) – dafür `backwards`.
 - `prefers-reduced-motion` schaltet Bewegung ab; Zustandswechsel bleiben

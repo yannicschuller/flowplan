@@ -2861,9 +2861,9 @@ function DatabaseViewBody({
     });
   }
   // As many tabs as the strip has room for (modules/databases/ui/view-tab-fit.ts).
-  const tabMeasure = useRef<HTMLDivElement>(null);
-  const tabFit = useViewTabFit(tabMeasure, `${!compact && !phoneTableView}|${views.map((v) => `${v.id}:${v.name}`).join("|")}`);
-  const viewTabs = visibleViewTabs(views, view.id, tabFit);
+  const [tabMeasure, tabFit] = useViewTabFit();
+  // A phone keeps its scrolling strip of up to five tabs.
+  const viewTabs = visibleViewTabs(views, view.id, phoneLayout ? undefined : tabFit);
   function renameView(id: string, name: string) {
     return updateSchema(fields, views.map((v) => (v.id === id ? { ...v, name } : v)));
   }
