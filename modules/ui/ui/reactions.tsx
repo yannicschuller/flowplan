@@ -16,9 +16,15 @@ export function Reactions({
   disabled,
   onToggle,
   label,
+  chips = true,
+  add = true,
 }: {
   reactions: Reaction[];
   disabled?: boolean;
+  // Where the chips and the "add" button stand apart (the comment hub's
+  // hover tools hold "add"): either can be left out.
+  chips?: boolean;
+  add?: boolean;
   onToggle: (emoji: string, active: boolean) => void | Promise<CommandAnswer>;
   label?: string;
 }) {
@@ -38,7 +44,7 @@ export function Reactions({
   }, [open]);
   return (
     <div className="reactions">
-      {reactions.map((r) => (
+      {chips && reactions.map((r) => (
         <button
           type="button"
           key={r.emoji}
@@ -52,7 +58,7 @@ export function Reactions({
           {r.emoji} {r.count}
         </button>
       ))}
-      <span
+      {add && <span
         ref={wrap}
         className="reaction-add relative inline-flex"
         // data-layer: inside a record's dialog, Escape closes the picker
@@ -97,7 +103,7 @@ export function Reactions({
             ))}
           </span>
         )}
-      </span>
+      </span>}
     </div>
   );
 }

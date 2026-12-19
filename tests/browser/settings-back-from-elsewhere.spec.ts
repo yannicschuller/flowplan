@@ -90,8 +90,10 @@ test("an incident opened from the inbox goes back to the inbox", async ({ page }
   await openIncident(page);
   if (mobile) await expect(sectionBack(page)).toHaveText("Posteingang");
   await page.goBack();
-  expect(await hash(page)).toBe("#inbox");
-  await expect(inbox(page)).toBeVisible();
+  // Wide screens: the inbox is a panel over the place the person was at
+  // (here the start page); the address names that place.
+  expect(await hash(page)).toBe(mobile ? "#inbox" : "#home");
+  if (mobile) await expect(inbox(page)).toBeVisible();
 
   if (mobile) {
     // The app's swipe from the left edge.
@@ -114,7 +116,8 @@ test("an incident opened from the inbox goes back to the inbox", async ({ page }
     // The settings dialog's ✕ leads back to the place before it.
     await openIncident(page);
     await page.getByRole("dialog", { name: "Einstellungen & Mitglieder" }).getByRole("button", { name: "Schließen" }).click();
-    await expect.poll(() => hash(page)).toBe("#inbox");
+    await expect.poll(() => hash(page)).toBe("#home");
+    await expect(inbox(page)).toBeVisible();
   }
   expect(errors).toEqual([]);
 });

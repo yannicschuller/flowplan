@@ -2361,6 +2361,10 @@
       "upstream": "49b3d135c4cb936ae1ab867a5684dcdcd6d11b25",
       "fork": "f71049b18a7a9207d2610612299f64388d2e3ae0"
     },
+    "tests/browser/a11y-state-names.spec.ts": {
+      "upstream": "d2bd852e6450251e03f6771bef50840f6c84657a",
+      "fork": "881cfbb51114874b24f6407b01f260d822e9e16d"
+    },
     "tests/browser/account-create.spec.ts": {
       "upstream": "d9a541b41f544cab2062040bdbd94e012edbbf17",
       "fork": "4f495ef758c624393c9fdba71fe6b99db543b081"
@@ -2739,15 +2743,15 @@
     },
     "tests/browser/comment-attachments.spec.ts": {
       "upstream": "4b1eace653b953bab819b2c7da6beca700cd5d35",
-      "fork": "94704850829dfa58dc0b9e9d687d23cf4f8c72a4"
+      "fork": "95332df2aa141f31df208324b0153992be4405d8"
     },
     "tests/browser/comment-edit.spec.ts": {
       "upstream": "478c0d73139437381e7a94288cb263d29c9a5f3b",
-      "fork": "5f924105c324de37939186804f2e3719c70e80dd"
+      "fork": "78503535c02c5c32c1f7c4fa30acc3cb6501be30"
     },
     "tests/browser/comment-hub.spec.ts": {
       "upstream": "8ee7331c37ae4637d06199aea8760869ab82ba5b",
-      "fork": "5e8a098d2084812f5ca085dadcdd6b61985402f7"
+      "fork": "adbf3c1c44711e6b7f333e429d99e313e7621ef1"
     },
     "tests/browser/comment-lock.spec.ts": {
       "upstream": "5e8806d3fb37c4142100f5a82b19730454a91ded",
@@ -2763,7 +2767,7 @@
     },
     "tests/browser/comments-module.spec.ts": {
       "upstream": "caa531c141e74afa127eef324b8b059d0962683f",
-      "fork": "8ddd1e4e2a20c081ad42fa4c37108eba1abf6daa"
+      "fork": "3df48c9a40eabac8e843bc66c7ce88599207bee4"
     },
     "tests/browser/compact-header.spec.ts": {
       "upstream": "ff430857594cf782dc9b090069f8b8ae71a41d01",
@@ -2811,7 +2815,7 @@
     },
     "tests/browser/dashboard-ai.spec.ts": {
       "upstream": "b8563aa8141015bf3e74fca400b6da1bda79c599",
-      "fork": "f2ea124c07782ce16eabd554c490e356d6690860"
+      "fork": "e604800c716ec0218bc158e25f7d4dae780f3a23"
     },
     "tests/browser/dashboard-chart-reader.spec.ts": {
       "upstream": "13ba691e8c369b9160678d3e049b5c3ececbbe0e",
@@ -3263,7 +3267,7 @@
     },
     "tests/browser/home-scroll-top.spec.ts": {
       "upstream": "e10946bb88035e82060e5d864d59999bae649492",
-      "fork": "060c7c60e5974b79e3d0508a9c583e3d1b3f6649"
+      "fork": "fa2bd2960fa44daa6bcd598cb368117f1af379d6"
     },
     "tests/browser/home-tasks-widget.spec.ts": {
       "upstream": "805da1c0573c45d736ec483c91efa7542c76eb74",
@@ -3283,7 +3287,7 @@
     },
     "tests/browser/idempotency.spec.ts": {
       "upstream": "bbdc77be5f64f377b66424f79ce306df9cf4041e",
-      "fork": "bcf0a5ea9b35891e805fec08f4456ae0f9583072"
+      "fork": "0c3eb5a40e8ce17013841f2a7d23615b048c0da4"
     },
     "tests/browser/image-annotate.spec.ts": {
       "upstream": "cbd165bf654b59393816cbd447faf0c665bff20e",
@@ -3347,7 +3351,7 @@
     },
     "tests/browser/inbox.spec.ts": {
       "upstream": "c81ce3c0a8bfbbbec0da718a9e05f9c0d80771dc",
-      "fork": "3c3e1d23fa98c61a4ec60292cd62c886fcb62a22"
+      "fork": "b1d90093f3a436593fc77c8040546e59df62edbc"
     },
     "tests/browser/indent.spec.ts": {
       "upstream": "c1c2e4e577ad74f02db7ef19c6bbc6cd4cd4e49e",
@@ -3355,7 +3359,7 @@
     },
     "tests/browser/inline-comments.spec.ts": {
       "upstream": "71e245dcfad3bf57a50b0c77a8e043220129fc7b",
-      "fork": "48bba75f468c280d80b9725d460d8da914692db0"
+      "fork": "98793228371d8673e60962aec2082693571226fc"
     },
     "tests/browser/instance-ai.ts": {
       "upstream": "4f196e204c1477436252f8b690d1f6b8ba2abb50",
@@ -3431,7 +3435,7 @@
     },
     "tests/browser/key-sequences.spec.ts": {
       "upstream": "e8738d80687ce38ff6ad6c4f84feafb64339aa67",
-      "fork": "ae618d7d7b28bb1b1f5fc5e4a2e642f229ea027d"
+      "fork": "90a02f0ac6e1d2117b1ace94f935b753d68bace6"
     },
     "tests/browser/keyboard-caret.spec.ts": {
       "upstream": "132e5618d8d93d9e5c6395c6a06859a3f567203c",
@@ -3807,7 +3811,7 @@
     },
     "tests/browser/notification-format.spec.ts": {
       "upstream": "63f600204fa8d82adaf5d2623a9513b3b1cb3333",
-      "fork": "e4d2460cb7cac4e5569dcfecc3d453f423ee4f5b"
+      "fork": "1ba2af26b4490c274821d5d851ee0742b103491b"
     },
     "tests/browser/notification-settings.spec.ts": {
       "upstream": "2b3471e887349b43fd0158b637cf975d86eb8ede",
@@ -3955,7 +3959,7 @@
     },
     "tests/browser/page-layout-options.spec.ts": {
       "upstream": "b5d05f33405c3103e7a8d9f65b6f2f441b9538f8",
-      "fork": "b3a8a8dd4fbbfe90293fa3adb6138db264916500"
+      "fork": "bfeb4d5814fde70fdb6d7ed66f93227a4e4253bc"
     },
     "tests/browser/page-mode.spec.ts": {
       "upstream": "a648cc8a1f632fbcefcdace82dd84bb67f70349e",
@@ -3987,7 +3991,7 @@
     },
     "tests/browser/page-top-bar.ts": {
       "upstream": "278f28362e0fe8af9cfc855676964f4a1ff2c558",
-      "fork": "c4bac3e06caa39f2db3212d1d2b3e82e19a3c99d"
+      "fork": "645f8d67df4dfebcd3adc27ae11351208e304297"
     },
     "tests/browser/page-tree-autoscroll.spec.ts": {
       "upstream": "6537ba6f0b553ff3b278f6c9cd859435608335fa",
@@ -4047,7 +4051,7 @@
     },
     "tests/browser/phone-top-bar.spec.ts": {
       "upstream": "5641e44dc5997a599d3ad90fd9f842259378414c",
-      "fork": "36b2d1a3dbe56351dffcc6d07541ecbecb2ba058"
+      "fork": "30e2caf2c4a0271860f9fd1743e476dafe112dee"
     },
     "tests/browser/pointer-drag.spec.ts": {
       "upstream": "b83bbfe3e6009e4c7c21da1cb79871229fae5e6f",
@@ -4159,11 +4163,11 @@
     },
     "tests/browser/reaction-picker-dismiss.spec.ts": {
       "upstream": "979d6a6f16ce87a2d20d985bfc57bd793758d033",
-      "fork": "c63c733f05eb94dd266c31c64380d329ccf8502f"
+      "fork": "8352fcc95906ad9e9784776bc546d9dc69997056"
     },
     "tests/browser/reactions.spec.ts": {
       "upstream": "7419da6c8f25a214f8acfcbe3b0a08d2de2d6e3c",
-      "fork": "b2d3febb6073b09d509d484d1f17cff1a20755e4"
+      "fork": "e7a8f830beb804759f787bc161a46bc6fb2f1c1a"
     },
     "tests/browser/read-mode.spec.ts": {
       "upstream": "062374ab3566f29cfeb79cd9df30bb80e248847b",
@@ -4343,7 +4347,7 @@
     },
     "tests/browser/settings-back-from-elsewhere.spec.ts": {
       "upstream": "7cfaed76ad6496128d932fa7fd67536f5986eab5",
-      "fork": "25744adcf9b6c40ea1f7fcd33883ffd3b375b25e"
+      "fork": "a2baab973f7d6580b0bc1937d8dbd82f520f3044"
     },
     "tests/browser/settings-confirmations.spec.ts": {
       "upstream": "48ba4b888185d36536b38332c60e910a8be18388",
@@ -4399,7 +4403,7 @@
     },
     "tests/browser/share-request.spec.ts": {
       "upstream": "d1d311e2f3d4bfbed8dbb6f5a0bf2c5d9d3c1c95",
-      "fork": "102d5f44eceee15ae9d18498b0336e4750f84bb8"
+      "fork": "0511c87b6848b75bda8e9c9bd903ec970bc94da8"
     },
     "tests/browser/sheet-database-import.spec.ts": {
       "upstream": "acf4395a8e1e3461a418af8c039e087260634474",
@@ -4455,7 +4459,7 @@
     },
     "tests/browser/sidebar-nav-fold.spec.ts": {
       "upstream": "2eaa83533a76937e153752a94b506de5b8276810",
-      "fork": "750eb2dbbe867d04c9d5022878c3482614c92e28"
+      "fork": "90df44767261998ad50473b93cb40025cbaa6553"
     },
     "tests/browser/sidebar-nav-toggle.spec.ts": {
       "upstream": "7c5d3a5e9ea4d0084d9c8f91e587d39ce48d922a",
@@ -4475,7 +4479,7 @@
     },
     "tests/browser/sidebar-tabs.spec.ts": {
       "upstream": "3ebe0a91abe511f8c2f0626d694b06f6750ec6bb",
-      "fork": "bcb78c230b74520b8cd367e80360f97b571759ae"
+      "fork": "6bc98f532f294bcc2a548a707ee6b450d43c54d4"
     },
     "tests/browser/sidebar-tap-no-scroll.spec.ts": {
       "upstream": "32917115079d8fa4e72f3605b04e2e577b590c18",
@@ -4995,7 +4999,7 @@
     },
     "tests/browser/view-transitions.spec.ts": {
       "upstream": "40b2992ac3066bc57362d6dd41da0abd14ab9110",
-      "fork": "88de9c418348644e084656ec4d2c05a47cc4941d"
+      "fork": "04d23e600d26858a0a2bbb07341e21552ebbb343"
     },
     "tests/browser/viewer-dialogs.spec.ts": {
       "upstream": "f1d6bed6968dc3c3607ecbda98a1b85338f64afe",
@@ -5599,7 +5603,7 @@
     },
     "tests/css-tokens.test.ts": {
       "upstream": "69ee4bc0df3a3d5e1a07fda5fd2a5c7f16e9221e",
-      "fork": "8633f28472d135bd39f289f211af7497d20d2124"
+      "fork": "510dac275bceefdd5b485e49d38ddb72f9db266f"
     },
     "tests/cursors.test.ts": {
       "upstream": "a005963aedee123dd577163bd3727b7662e3bf83",

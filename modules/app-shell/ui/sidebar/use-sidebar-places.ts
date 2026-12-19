@@ -7,7 +7,9 @@ import { useActivityReport } from "@/modules/chat/ui/activity-report";
 import { PLAN_MEETING_EVENT, type PlanMeeting } from "@/modules/scheduling/ui/schedule-button";
 import { CONNECT_CALENDAR_EVENT, type ConnectCalendar } from "@/modules/calendar/ui/calendar-wizard-event";
 import type { ChatContext } from "@/modules/chat/ui/chat-view";
+import { isPhoneLayout } from "@/modules/ui/phone-media";
 import type { PageDataState } from "../shell-data/use-page-data";
+import type { ShellDialogs } from "../dialogs/use-shell-dialogs";
 import type { ShellEnvironment } from "../use-shell-environment";
 import type { ShellFrames } from "../frames/use-shell-frames";
 import type { Navigation } from "../navigation/use-navigation";
@@ -15,12 +17,13 @@ import type { Places } from "../navigation/use-places";
 import type { ShellPreferences } from "../preferences/use-shell-preferences";
 import type { SidebarTabsState } from "./use-sidebar-tabs";
 import type { WorkspaceView } from "../shell-data/use-workspace-view";
-export function useSidebarPlaces({ core, env, frames, navigation, places, prefs, sidebarTabState, view }: { core: PageDataState; env: ShellEnvironment; frames: ShellFrames; navigation: Navigation; places: Places; prefs: ShellPreferences; sidebarTabState: SidebarTabsState; view: WorkspaceView }) {
+export function useSidebarPlaces({ core, dialogs, env, frames, navigation, places, prefs, sidebarTabState, view }: { core: PageDataState; dialogs: ShellDialogs; env: ShellEnvironment; frames: ShellFrames; navigation: Navigation; places: Places; prefs: ShellPreferences; sidebarTabState: SidebarTabsState; view: WorkspaceView }) {
   "use no memo";
   const { boot } = core;
   const { t } = env;
   const { setMobile, tabs } = frames;
   const { go } = navigation;
+  const { setInboxPanel } = dialogs;
   const { setConnectingCalendar, setPlanning } = places;
   const { featureShown } = prefs;
   const { chatShown } = sidebarTabState;
@@ -74,20 +77,20 @@ export function useSidebarPlaces({ core, env, frames, navigation, places, prefs,
     const list = (kind: string) => activePages.filter((p) => p.kind === kind && writable(p)).map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") }));
     return { journals: list("journal"), databases: list("database") };
   }, [activePages, writableSpaces, boot.workspace.role, t]);
+  // The inbox is a panel beside the sidebar (the phone: its own screen).
+  const toggleInbox = () => {
+    if (isPhoneLayout()) go("inbox");
+    else setInboxPanel((open) => !open);
+  };
   const inboxAction = {
-    "data-open-place": "",
-    onClick: (e: React.MouseEvent) => {
-      if (tabs.on && openModeOf(e) !== "here" && tabs.openPlace("inbox", openModeOf(e))) return;
-      go("inbox");
-    },
-    onAuxClick: (e: React.MouseEvent) => e.button === 1 && tabs.on && tabs.openPlace("inbox", openModeOf(e)),
+    onClick: () => toggleInbox(),
   };
   const openChatPlace = (place: string, e?: React.MouseEvent) => {
     if (e && tabs.on && openModeOf(e) !== "here" && tabs.openPlace(place, openModeOf(e))) return;
     setMobile(false);
     location.hash = place;
   };
-  return { chatCtx, meetingCtx, meetingDatabases, calendarTargets, inboxAction, openChatPlace };
+  return { chatCtx, meetingCtx, meetingDatabases, calendarTargets, inboxAction, toggleInbox, openChatPlace };
 }
 export type SidebarPlaces = ReturnType<typeof useSidebarPlaces>;
 
