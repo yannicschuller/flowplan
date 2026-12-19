@@ -45,3 +45,34 @@ test("typing right after focusing the comment field keeps every key while the co
   await expect(plain).toHaveCount(0);
   await expect(field).toBeVisible();
 });
+
+test("the hidden composer takes no focus while the caret holds the takeover", async ({ page }, info) => {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const created = createdResult(
+    await (
+      await page.request.post("/api/command", {
+        headers: { origin },
+        data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Versteckt ${info.project.name} ${Date.now()}` },
+      })
+    ).json(),
+  );
+  await page.goto(`/#page=${created.id}`);
+  await (await openPageMenu(page)).getByRole("menuitem", { name: "Kommentare", exact: true }).click();
+  const plain = page.getByPlaceholder("Kommentar hinzufügen …");
+  await expect(plain).toBeVisible({ timeout: 20_000 });
+  await plain.focus();
+  await page.keyboard.type("Entwurf");
+  // The caret before the end keeps the takeover waiting.
+  await page.keyboard.press("ArrowLeft");
+  const field = page.locator(".comments-panel .comment-input");
+  await expect(field).toHaveCount(1, { timeout: 20_000 });
+  await expect(plain).toBeVisible();
+  await page.keyboard.press("Shift+Tab");
+  await expect(field).not.toBeFocused();
+  await plain.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type("!");
+  await expect(field).toBeFocused({ timeout: 20_000 });
+  await expect(field).toHaveText("Entwurf!");
+});

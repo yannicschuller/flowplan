@@ -330,8 +330,8 @@ export function CommentComposer({
           if (takeOver.composing.current || (focused && (el.selectionStart !== el.value.length || el.selectionEnd !== el.value.length))) return;
           editor.commands.setContent(plainCommentContent(el.value), { emitUpdate: true });
           editor.view.dispatch(editor.view.state.tr.setSelection(Selection.atEnd(editor.view.state.doc)));
-          if (focused) editor.view.focus();
           takeOver.done();
+          if (focused) editor.view.focus();
         };
         takeOver.bind(attempt);
         attempt();

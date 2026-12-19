@@ -52,10 +52,15 @@ export function PageCommentField({
   const composing = useRef(false);
   const pressed = useRef(false);
   const attempt = useRef<() => void>(() => {});
+  // Inert until the takeover, so nothing types into the hidden composer.
+  const hidden = useRef<HTMLDivElement>(null);
   const [takeOver] = useState<FieldTakeOver>(() => ({
     field,
     composing,
-    done: () => setTaken(true),
+    done: () => {
+      if (hidden.current) hidden.current.inert = false;
+      setTaken(true);
+    },
     bind: (run) => {
       attempt.current = run;
     },
@@ -82,7 +87,7 @@ export function PageCommentField({
     setStart({ text: draft, files: takeDropped(event.dataTransfer) });
   };
   const form = formShown && (
-    <div className={taken ? "contents" : "pointer-events-none absolute size-px overflow-hidden opacity-0"}>
+    <div ref={hidden} inert={!taken} className={taken ? "contents" : "pointer-events-none absolute size-px overflow-hidden opacity-0"}>
       <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} extra={extra} author={author} placeholder={placeholder} takeOver={takeOver} />
     </div>
   );
