@@ -16,7 +16,6 @@ import { noteOwnAction } from "@/lib/notification-sound-client";
 import { appCopyUnreachable } from "@/lib/offline-store";
 import { useT } from "./i18n";
 import { LibraryIcon } from "./library-icons";
-import { ViewShapeBody, type ViewShape } from "./skeleton";
 import { SHEET_HANDLE, useSheetDrag } from "./sheet-drag";
 import { useImagePlaceholder } from "./image-placeholder";
 import { showToast } from "./toast";
@@ -460,64 +459,6 @@ export function ErrorAlert({
           <X size={16} />
         </button>
       )}
-    </div>
-  );
-}
-// Placeholder while a page opens: the outline of a document or a table
-// with a soft shimmer (still for reduced motion).
-// A database shows the shape of the view it opens with (the one seen last).
-export function PageSkeleton({
-  kind = "document",
-  label,
-  compact = false,
-  view,
-}: {
-  kind?: "document" | "database";
-  label?: string;
-  compact?: boolean;
-  view?: ViewShape;
-}) {
-  const t = useT();
-  return (
-    <div
-      className={`page-skeleton${compact ? " compact" : ""}`}
-      role="status"
-      aria-live="polite"
-    >
-      <span className="page-skeleton-label">
-        <span className="page-skeleton-dots" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        {label ?? t("Seite wird geöffnet …", "Opening page …")}
-      </span>
-      <div aria-hidden="true" className="page-skeleton-body">
-        {!compact && (
-          <>
-            <span className="sk sk-icon" />
-            <span className="sk sk-title" />
-          </>
-        )}
-        {kind === "database" ? (
-          <>
-            <span className="sk sk-tabs" />
-            <ViewShapeBody type={view} />
-          </>
-        ) : (
-          [92, 100, 84, 96, 60, 0, 88, 72].map((w, i) =>
-            w ? (
-              <span
-                key={i}
-                className="sk sk-line"
-                style={{ width: `${w}%` }}
-              />
-            ) : (
-              <span key={i} className="sk-gap" />
-            ),
-          )
-        )}
-      </div>
     </div>
   );
 }
