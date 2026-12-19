@@ -174,7 +174,7 @@
 .nextcloud-embed-meta {
   flex-shrink: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .nextcloud-embed-close {
   display: grid;
@@ -183,7 +183,7 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -211,7 +211,7 @@
   padding: 14px;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .nextcloud-embed-text {
   max-height: min(520px, 70vh);
@@ -220,7 +220,7 @@
   overflow: auto;
   border-top: 1px solid var(--border);
   background: var(--surface);
-  font-size: 13px;
+  font-size: var(--text-md);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
