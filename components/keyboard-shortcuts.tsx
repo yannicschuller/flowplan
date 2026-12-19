@@ -38,6 +38,7 @@ import {
 } from "@/lib/keymap";
 import { shortcutMatches } from "@/lib/shortcut-search";
 import { desktopApp } from "@/lib/native-app";
+import { hardwareKeyboardUsed } from "@/lib/keyboard-hints";
 
 type T = (de: string, en: string) => string;
 // The German and English names as well, for the search (#204).
@@ -559,8 +560,9 @@ export function KeyboardShortcuts({
       wide
       onOpenAutoFocus={(e) => {
         // The search field on desktops; on touch screens the close button as
-        // before, so the on-screen keyboard does not pop up.
-        if (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches) return;
+        // before, so the on-screen keyboard does not pop up – unless a
+        // hardware keyboard is there (an iPad with ⌘/, #1354).
+        if (!hardwareKeyboardUsed() && typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches) return;
         e.preventDefault();
         searchRef.current?.focus();
       }}

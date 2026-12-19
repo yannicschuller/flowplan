@@ -382,8 +382,8 @@ button.ui-chip[aria-expanded="true"] {
   height: 24px;
 }
 /* With a mouse the actions wait for the pointer or the focus; touch
-   screens always show them. */
-@media (hover: hover) {
+   screens always show them – also with a trackpad attached (#1354). */
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .ui-list-row-actions {
     opacity: 0;
   }
