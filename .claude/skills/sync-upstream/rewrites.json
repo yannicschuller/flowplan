@@ -91541,6 +91541,22 @@
         "tests/browser/chrome-cursor.spec.ts"
       ],
       "note": "The pages filter is folded until \"Seiten filtern\" in a space's menu opens it (tests/browser/sidebar-filter.ts `showPagesFilter`), so the spec opens it before it reads its cursor."
+    },
+    {
+      "from": "tests/browser/sidebar-more.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-more.spec.ts"
+      ],
+      "note": "Help & Feedback (\"?\") is pinned in the footer beside Settings (Notion parity round 3), so the desktop popup lists the other places without it."
+    },
+    {
+      "from": "tests/browser/sidebar-tabs-arrange.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tabs-arrange.spec.ts"
+      ],
+      "note": "The tab menu has one switch, \"Tabnamen ausblenden\" (icons only, saved in the layout), so it holds one menuitemcheckbox."
     }
   ]
 }

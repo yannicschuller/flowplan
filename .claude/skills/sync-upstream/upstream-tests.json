@@ -4435,7 +4435,7 @@
     },
     "tests/browser/sidebar-more.spec.ts": {
       "upstream": "bfa058c0eb0e1e6f884971e35e4d1eb9f3bba620",
-      "fork": "700059250e0cf632a6fab3bbf0f0a29d0a008a66"
+      "fork": "9d1e3a8370a13cd959a9ba13345c5de94a67d8a7"
     },
     "tests/browser/sidebar-nav-fold.spec.ts": {
       "upstream": "2eaa83533a76937e153752a94b506de5b8276810",
@@ -4455,7 +4455,7 @@
     },
     "tests/browser/sidebar-tabs-arrange.spec.ts": {
       "upstream": "e9434b407c654a89e631fc8dd4c093710af3f7a7",
-      "fork": "6e8ba0076b4888c4bdc8ee5dbfcecf9747cd1ddf"
+      "fork": "1c144fa7a27005b6b6fb2909ebb575aae304c115"
     },
     "tests/browser/sidebar-tabs.spec.ts": {
       "upstream": "3ebe0a91abe511f8c2f0626d694b06f6750ec6bb",

@@ -123,7 +123,8 @@ test("favourites: Sort by last edited and back; the heading opens them in the pa
   await page.waitForTimeout(1100);
   await command(page, { action: "page.update", pageId: docs[1].id, patch: { title: "Zuletzt geändert" } });
   await page.goto("/#home");
-  const titles = () => section.locator(".favorite-nav > span").allTextContents();
+  // Only these two (other specs on the same account may add favourites).
+  const titles = async () => (await section.locator(".favorite-nav > span").allTextContents()).filter((title) => title === docs[0].title || title === "Zuletzt geändert");
   const section = page.locator("aside.sidebar .favorites-section");
   const heading = section.locator(".nav-section-title");
   await expect(heading).toBeVisible({ timeout: 30_000 });
