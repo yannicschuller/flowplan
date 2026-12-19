@@ -338,6 +338,7 @@ import { z } from "zod";
 import * as Y from "yjs";
 import { todayFavoriteIds, setTodayFavorite } from "@/modules/journal/today-favorites";
 import { all, one, run, id, transaction, transactionKeepingRefusals, audit, nowText, sql, lockMembership } from "@/modules/platform/db";
+import { emptyDocumentHtml } from "@/modules/document-model/empty-document";
 // ---- Drizzle query builder (modules/platform/orm.ts) ----
 import { and, countDistinct, desc, eq, gt, isNull, max, ne, notLike, sql as dsql } from "drizzle-orm";
 import { orm, changes } from "@/modules/platform/orm";
@@ -2730,6 +2731,18 @@ async function runCommand(
       }
       case "page.delete": {
         const p = await write();
+        // "Datenbank" on an empty page (#14): only while it is still empty –
+        // checked here, in the transaction that trashes it. The page's row
+        // is locked so no sub-page joins it meanwhile.
+        if (b.onlyIfEmpty === true) {
+          const current = await one<Page>(`SELECT * FROM pages WHERE id=?${sql.forUpdate()}`, p.id);
+          const meta = await pageMeta(p.id);
+          const doc = await one<{ html: string }>(`SELECT html FROM documents WHERE page_id=?${sql.forUpdate()}`, p.id);
+          const child = await one("SELECT id FROM pages WHERE parent_id=? AND deleted_at IS NULL LIMIT 1", p.id);
+          // An encrypted page's text is not readable here: it never counts as empty.
+          if (!current || current.kind !== "document" || current.protected_at || meta.tags.length || Object.keys(meta.values).length ||
+              (await isEncryptedPage(current)) || !emptyDocumentHtml(doc?.html ?? "") || child) throw new HttpError(412, "Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.");
+        }
         await trashPageTree(user, p.id);
         break;
       }
@@ -5764,7 +5777,7 @@ import { setRowRepeat } from "@/modules/database-model/repeat-records";
 import { parseRepeat } from "@/modules/shared/recurrence";
 import { pageOwnerInput, pageReviewInput, reviewsDue, setPageOwner, setPageReview } from "@/modules/documents/page-review";
 import { parseAliases, setPageAliases } from "@/modules/documents/page-aliases";
-import { applyPortableMeta, canManageScope, frontmatterMeta, memberByName, pagePropertiesCommand, setPageValues, portableMeta, workspaceTaxonomy } from "@/modules/documents/page-properties-server";
+import { applyPortableMeta, canManageScope, frontmatterMeta, memberByName, pageMeta, pagePropertiesCommand, setPageValues, portableMeta, workspaceTaxonomy } from "@/modules/documents/page-properties-server";
 import { prepareTagFields, reconcileTagFields, tagCells } from "@/modules/databases/tag-fields";
 import { applyMovePlan, changeScope, metaUsage, moveForeignMeta, needsPlanMessage, metaPlanInput } from "@/modules/documents/meta-scope-server";
 import { choiceFor } from "@/modules/document-model/meta-scope";

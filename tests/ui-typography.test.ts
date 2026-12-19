@@ -38,7 +38,6 @@ test("UI roles keep their font-size tokens on desktop and touch", async () => {
     [".shortcut-custom, .shortcut-fixed", "xs"],
     [".search-results small", "sm"],
     [".palette-list .palette-path", "sm"],
-    [".palette-list .palette-option > .palette-date", "sm"],
   ]);
   const seen = new Set<string>();
   const columnHeaders: string[] = [];

@@ -33,6 +33,7 @@ import { CodeLanguagePicker } from "./code-language-picker";
 import { CodeBlockMenu } from "./code-block-menu";
 import { showToast } from "@/modules/ui/ui/toast";
 import { z } from "zod";
+import { Check, Copy, TextAlignLeft } from "@phosphor-icons/react";
 
 // Code, preview or both side by side (#92): a switch in the toolbar. Editors
 // store their choice in the block; readers switch for themselves.
@@ -103,6 +104,22 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
     }
     updateAttributes({ view: next });
   };
+  const toggleWrap = () => updateAttributes({ wrap: !node.attrs.wrap });
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(node.textContent);
+      setCopyStatus(t("Code kopiert", "Code copied"));
+      setCopied(true);
+      window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyStatus("");
+      showToast({
+        text: t("Kopieren fehlgeschlagen. Bitte den Code markieren und kopieren.", "Copying failed. Please select the code and copy it."),
+        tone: "error",
+      });
+    }
+  };
   const toggleCollapsed = () => {
     if (editable) updateAttributes({ collapsed: !collapsed });
     else setOwnCollapsed(!collapsed);
@@ -159,7 +176,6 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
     >
       <div className="code-block-toolbar" contentEditable={false}>
         <span className="code-block-language flex items-center gap-fixed-8 min-w-[0]">
-          <span aria-hidden="true">{t("Sprache", "Language")}</span>
           <CodeLanguagePicker value={language} disabled={!editable} onChange={setLanguage} />
         </span>
         {suggestion && plain && editable && (
@@ -182,36 +198,27 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
           {view !== "preview" && (
             <button
               type="button"
+              className="code-block-icon"
               aria-pressed={!!node.attrs.wrap}
+              aria-label={t("Zeilenumbruch", "Line wrap")}
+              title={t("Zeilenumbruch", "Line wrap")}
               disabled={!editable}
-              onClick={() => updateAttributes({ wrap: !node.attrs.wrap })}
+              onClick={toggleWrap}
             >
-              {t("Zeilenumbruch", "Line wrap")}
+              <TextAlignLeft size={16} aria-hidden="true" />
             </button>
           )}
-          {/* Visible feedback (#707): "Copied" on the button for a moment,
+          {/* Visible feedback (#707): a tick on the button for a moment,
               a failure as an error toast; the status below tells screen
               readers about the success. */}
           <button
             type="button"
-            className={copied ? "copied" : undefined}
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(node.textContent);
-                setCopyStatus(t("Code kopiert", "Code copied"));
-                setCopied(true);
-                window.clearTimeout(copiedTimer.current);
-                copiedTimer.current = window.setTimeout(() => setCopied(false), 2000);
-              } catch {
-                setCopyStatus("");
-                showToast({
-                  text: t("Kopieren fehlgeschlagen. Bitte den Code markieren und kopieren.", "Copying failed. Please select the code and copy it."),
-                  tone: "error",
-                });
-              }
-            }}
+            className={`code-block-icon${copied ? " copied" : ""}`}
+            aria-label={copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
+            title={copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
+            onClick={copy}
           >
-            {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
+            {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           </button>
           {editable && (
             <CodeBlockMenu
@@ -219,6 +226,8 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
               numbered={numbered}
               collapsed={collapsed}
               collapsible={collapsible}
+              wrap={view !== "preview" ? !!node.attrs.wrap : null}
+              onCopy={copy}
               onChange={(next) => updateAttributes(next)}
             />
           )}

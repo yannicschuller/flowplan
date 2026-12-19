@@ -3913,6 +3913,8 @@ export type CommandPageMoveResult = {
 export type CommandPageDelete = {
   action: "page.delete";
   pageId: string;
+  /** Only a document without content and without sub-pages, checked in the same transaction; otherwise 412 and the page stays */
+  onlyIfEmpty?: boolean;
 };
 
 export type CommandPageDeleteResult = {

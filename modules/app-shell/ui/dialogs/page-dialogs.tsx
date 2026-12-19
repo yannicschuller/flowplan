@@ -404,7 +404,8 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
           setMobile(false);
           openSearch({ restoreFocus });
         }}
-        onNew={canCreate ? newPageFromNavigation : undefined}
+        // The phone has no Shift: its "+" keeps the window with the kinds.
+        onNew={canCreate ? () => newPageFromNavigation(true) : undefined}
         onInbox={() => go("inbox")}
         onMenu={() => setMobile((open) => !open)}
       />

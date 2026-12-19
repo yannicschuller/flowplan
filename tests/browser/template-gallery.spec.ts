@@ -56,7 +56,7 @@ test("the New page dialog opens the template gallery and comes back to it", asyn
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/#home");
-  await page.getByRole("button", { name: /Neue Seite/ }).first().click();
+  await page.locator("aside.sidebar:not([inert]) .sidebar-new-page").click({ modifiers: ["Shift"] });
   const create = page.getByRole("dialog", { name: "Neue Seite" });
   await create.getByRole("radio", { name: /Aus Vorlage/ }).click();
   const gallery = page.getByRole("dialog", { name: "Vorlagen" });
@@ -150,7 +150,7 @@ test("a page from a template keeps the name typed for it", async ({ page }, info
   const name = create.getByLabel("Name", { exact: true });
 
   // Typed first, then a built-in template: the name stays.
-  await page.getByRole("button", { name: /Neue Seite/ }).first().click();
+  await page.locator("aside.sidebar:not([inert]) .sidebar-new-page").click({ modifiers: ["Shift"] });
   const typed = `Retro KW ${Date.now()}`;
   await name.fill(typed);
   await create.getByRole("radio", { name: /Aus Vorlage/ }).click();
@@ -165,7 +165,7 @@ test("a page from a template keeps the name typed for it", async ({ page }, info
 
   // Nothing typed: the template's name, selected – typing replaces it.
   await page.goto("/#home");
-  await page.getByRole("button", { name: /Neue Seite/ }).first().click();
+  await page.locator("aside.sidebar:not([inert]) .sidebar-new-page").click({ modifiers: ["Shift"] });
   await create.getByRole("radio", { name: /Aus Vorlage/ }).click();
   await gallery.getByRole("button", { name: "Meetings", exact: true }).click();
   await gallery.locator(".template-grid > button", { hasText: "Retrospektive" }).click();
@@ -186,7 +186,7 @@ test("a page from a template keeps the name typed for it", async ({ page }, info
   await page.keyboard.press("Escape");
 
   // A saved template, from the dialog: the typed name as well.
-  await page.getByRole("button", { name: /Neue Seite/ }).first().click();
+  await page.locator("aside.sidebar:not([inert]) .sidebar-new-page").click({ modifiers: ["Shift"] });
   const own = `Protokoll ${Date.now()}`;
   await name.fill(own);
   await create.getByRole("radio", { name: /Aus Vorlage/ }).click();

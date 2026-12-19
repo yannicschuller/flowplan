@@ -108,5 +108,4 @@ test("documented as a command, found in the settings search, and the row has its
   const app = shellSource();
   assert.match(app, /toolRowOf\(sidebarTools, hiddenTools\)/);
   assert.match(app, /moreSheetOf\(sidebarTools, hiddenTools\)/);
-  assert.match(app, /settingsInMenu\(hiddenTools\)/);
 });

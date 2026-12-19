@@ -109,9 +109,12 @@ test("the search leaves journal days out on request and ranks them last", async 
   await expect(results.filter({ hasText: "Notiz" })).toHaveCount(1);
   await expect(results).toHaveCount(2);
   await expect(results.first()).toContainText("Notiz");
+  // The setting sits under the sliders icon at the bottom right; on a phone, which has no footer, in "+ Filter".
   const filter = page.getByRole("button", { name: "Ohne Journaltage" });
-  await expect(filter).toHaveAttribute("aria-pressed", "false");
-  await filter.click();
+  await expect(filter).toHaveCount(0);
+  const settings = page.getByRole("button", { name: "Sucheinstellungen" });
+  await ((await settings.count()) ? settings : page.getByRole("button", { name: "Filter hinzufügen" })).click();
+  await page.getByRole("menuitemcheckbox", { name: "Ohne Journaltage" }).click();
   await expect(filter).toHaveAttribute("aria-pressed", "true");
   await expect(results).toHaveCount(1);
   await info.attach("search", { body: await page.screenshot(), contentType: "image/png" });

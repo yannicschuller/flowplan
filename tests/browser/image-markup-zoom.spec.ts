@@ -117,10 +117,10 @@ test("pinch to zoom while marking up an image: the pen lands on the right spot, 
   const { pageId, src } = await worksheetPage(page);
   await page.goto(`/#page=${pageId}`);
   const { image, bar } = await showBar(page, mobile);
-  // The visible way in: "Markieren" in the bar (spelled out where it fits).
+  // The visible way in: the mark-up button in the bar.
   const markup = bar.getByRole("button", { name: "Bild markieren" });
   await expect(markup).toBeVisible();
-  if (!mobile) await expect(markup).toHaveText("Markieren");
+  if (!mobile) await expect(markup).toHaveAccessibleName("Bild markieren");
   const barBox = (await bar.boundingBox())!,
     picture = (await image.boundingBox())!;
   expect(barBox.x).toBeGreaterThanOrEqual(picture.x - 1);

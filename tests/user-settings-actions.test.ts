@@ -93,14 +93,20 @@ test("a failed appearance save rolls back immediately and a retry saves only the
     if (writes.length === 1) return pending.promise;
     return { ok: true };
   });
-  const off = host.querySelectorAll<HTMLInputElement>('input[name="motion"]')[2];
-  assert.ok(off);
-  await act(async () => off.click());
+  const motion = host.querySelector<HTMLSelectElement>('select[name="motion"]');
+  assert.ok(motion);
+  const chooseOff = () =>
+    act(async () => {
+      motion.value = "off";
+      motion.dispatchEvent(new window.Event("input", { bubbles: true }));
+      motion.dispatchEvent(new window.Event("change", { bubbles: true }));
+    });
+  await chooseOff();
   assert.equal(motionPref(), "off");
   await act(async () => pending.reject(null));
   assert.equal(motionPref(), "normal");
   assert.ok(host.querySelector(".save-state.error")?.textContent);
-  await act(async () => off.click());
+  await chooseOff();
   assert.equal(motionPref(), "off");
   assert.ok(host.querySelector(".save-state.saved"));
   assert.deepEqual(writes, Array(2).fill({ action: "profile.motion", motion: "off" }));

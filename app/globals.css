@@ -1703,6 +1703,127 @@ a.icon-button {
   width: 216px;
   min-width: 0;
 }
+/* The trash as a popover above the footer (modules/documents/ui/trash-popover.tsx). */
+.trash-pop-positioner {
+  z-index: 60;
+}
+.dropdown.trash-pop {
+  display: flex;
+  flex-direction: column;
+  width: min(414px, calc(100vw - 16px));
+  height: min(450px, calc(100vh - 96px));
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.trash-pop-search {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 8px 4px;
+  padding: 0 10px;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+}
+.trash-pop-search:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.trash-pop-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.trash-pop-list {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 6px;
+  overflow-y: auto;
+}
+.trash-pop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.trash-pop-row:hover,
+.trash-pop-row:focus-within {
+  background: var(--hover);
+}
+.trash-pop-icon {
+  display: inline-flex;
+  flex: 0 0 22px;
+  justify-content: center;
+  color: var(--secondary);
+}
+.trash-pop-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.trash-pop-text strong,
+.trash-pop-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trash-pop-text strong {
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.trash-pop-text small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.trash-pop-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  opacity: 0;
+}
+.trash-pop-row:hover .trash-pop-actions,
+.trash-pop-row:focus-within .trash-pop-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .trash-pop-actions {
+    opacity: 1;
+  }
+}
+.trash-pop-empty {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 36px 12px;
+  text-align: center;
+}
+.trash-pop-empty small {
+  color: var(--muted);
+}
+.trash-pop-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
 .sidebar-tool-list {
   display: grid;
   gap: 2px;
@@ -2552,13 +2673,14 @@ a.icon-button {
   font-variant-numeric: tabular-nums;
 }
 .document-editor blockquote {
-  border-left: 3px solid #b9ccec;
-  margin: 22px 0;
+  /* A dark bar in the text colour and body text, as in Notion. */
+  border-left: 3px solid color-mix(in srgb, var(--text) 80%, transparent);
+  margin: 4px 0;
   /* Border and padding of 25 px: the handle of the paragraph inside then
      sits next to the quote's own handle, not partly on it (each a 24 px
      target, WCAG 2.5.8). */
   padding: 4px 0 4px 22px;
-  color: var(--secondary);
+  color: var(--text);
 }
 .document-editor blockquote p {
   margin: 0;
@@ -2976,7 +3098,8 @@ span.task-status-icon[data-status="done"]::after {
   border: 0 solid var(--border);
   border-right-width: 1px;
   border-bottom-width: 1px;
-  padding: 6px 8px;
+  /* 35 px rows, as Notion's. */
+  padding: 5px 8px;
   vertical-align: top;
   min-width: 120px;
   position: relative;
@@ -3002,7 +3125,7 @@ span.task-status-icon[data-status="done"]::after {
    and spacing a coloured paragraph gets. */
 .document-editor :is(td, th)[data-block-color] {
   border-radius: 0;
-  padding: 6px 8px;
+  padding: 5px 8px;
   margin: 0;
 }
 .document-editor .selectedCell:after {
@@ -3278,21 +3401,37 @@ aside[data-callout] p:last-child {
 [data-theme="dark"] [data-callout="true"] {
   --callout: #4493f8;
 }
-/* A callout's own symbol (an emoji or a character such as ★) in place of
-   the kind's icon, and its own colour from the text palette (issue #72). */
+/* A callout with its own symbol (an emoji or a character such as ★) is
+   Notion's plain callout: a light grey box, the symbol at the start of the
+   first line, no title. Its own colour from the text palette (issue #72)
+   tints the box. In the editor the symbol is a button
+   (modules/documents/ui/document-block-controls.tsx). */
+aside[data-callout][data-callout-icon] {
+  padding: 16px 16px 16px 48px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 4%, var(--bg));
+}
+aside[data-callout][data-callout-icon][data-callout-color] {
+  background: color-mix(in srgb, var(--callout) 10%, var(--bg));
+}
+aside[data-callout][data-callout-icon]::before {
+  content: none;
+}
 aside[data-callout][data-callout-icon]::after {
   content: attr(data-callout-icon);
-  width: 18px;
-  height: 18px;
-  top: 12px;
-  left: 17px;
+  width: 24px;
+  height: 24px;
+  top: 16px;
+  left: 14px;
+  border-radius: var(--radius-control);
   background: none;
   mask: none;
-  color: var(--callout, var(--blue));
-  font-size: 15px;
-  line-height: 18px;
+  color: var(--callout, var(--text));
+  font-size: 18px;
+  line-height: 24px;
   text-align: center;
 }
+
 aside[data-callout][data-callout-color="gray"] { --callout: #8b8a92; }
 aside[data-callout][data-callout-color="brown"] { --callout: #b5703c; }
 aside[data-callout][data-callout-color="orange"] { --callout: #ec6c0e; }
@@ -3321,7 +3460,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 }
 .document-editor summary {
   cursor: pointer;
-  font-weight: 600;
+  /* Body weight, as a paragraph; only toggle headings are bold. */
+  font-weight: 400;
 }
 .document-editor details > div {
   padding-block: 4px 0;
@@ -6710,26 +6850,31 @@ mark[data-color],
   width: 8px;
   cursor: ew-resize;
 }
+/* Notion's: grey pills at mid-height on the left and right edge, inside
+   the picture; no corner dots (the corners still resize). */
 .document-editor [data-resize-handle="left"]::after,
 .document-editor [data-resize-handle="right"]::after {
   content: "";
   position: absolute;
   top: 50%;
-  left: 2px;
-  width: 4px;
-  height: 36px;
-  margin-top: -18px;
+  width: 6px;
+  height: 48px;
+  max-height: 50%;
+  transform: translateY(-50%);
   border-radius: 3px;
-  background: var(--blue);
-  box-shadow: 0 0 0 1px #fff;
+  background: color-mix(in srgb, #000 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, #fff 80%, transparent);
+}
+.document-editor [data-resize-handle="left"]::after {
+  left: 10px;
+}
+.document-editor [data-resize-handle="right"]::after {
+  right: 10px;
 }
 .document-editor [data-resize-handle="bottom-left"],
 .document-editor [data-resize-handle="bottom-right"] {
   width: 12px;
   height: 12px;
-  border-radius: 3px;
-  background: var(--blue);
-  box-shadow: 0 0 0 1px #fff;
 }
 .document-editor [data-resize-handle="bottom-left"] {
   cursor: nesw-resize;
@@ -9092,34 +9237,23 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
    shown in the reader's own format; in the editor a click opens its dialog. */
 time.date-chip,
 :is(.document-editor, .shared-rich-editor) time[data-date-chip] {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.94em;
-  line-height: 1.5;
+  display: inline;
+  padding: 0 2px;
+  border-radius: 4px;
+  color: var(--secondary);
+  line-height: inherit;
   white-space: nowrap;
 }
+/* Shown as grey inline text with a leading "@", like a mention; the "@" is not part of the text. */
 time.date-chip::before {
-  content: "";
-  width: 0.9em;
-  height: 0.9em;
-  flex: none;
-  background: var(--secondary);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='1.5' stroke='black' stroke-width='1.4' fill='none'/%3E%3Cpath d='M2 6.5h12M5.5 1.5v3M10.5 1.5v3' stroke='black' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
-    center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='1.5' stroke='black' stroke-width='1.4' fill='none'/%3E%3Cpath d='M2 6.5h12M5.5 1.5v3M10.5 1.5v3' stroke='black' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+  content: "@";
+  opacity: 0.8;
 }
 .document-editor[contenteditable="true"] time.date-chip {
   cursor: pointer;
 }
 .document-editor[contenteditable="true"] time.date-chip:hover {
-  border-color: var(--blue);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 :is(.document-editor, .shared-rich-editor) time.date-chip.ProseMirror-selectednode {
   outline: 2px solid var(--blue);
@@ -11481,23 +11615,88 @@ tr.order-drop-after > td {
 }
 
 .code-block-view {
+  /* A grey box without a frame or a header; the tools float in a small bar
+     at the top right while the block is pointed at or holds the focus. */
+  position: relative;
   margin: 18px 0;
   min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--surface);
   overflow: hidden;
   font-family: var(--font-ui);
 }
 .code-block-toolbar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  justify-content: flex-end;
+  gap: 2px;
+  max-width: calc(100% - 12px);
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--popover-bg, var(--bg));
+  box-shadow: var(--shadow);
   font-size: var(--text-sm);
   color: var(--secondary);
+  /* Hidden only to the eye: a pointer over it hovers the block and shows it. */
+  opacity: 0;
+  transition: opacity 0.12s var(--ease-out);
+}
+.code-block-view:is(:focus-within, :has(.code-language-suggestion)) > .code-block-toolbar {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .code-block-view:hover > .code-block-toolbar {
+    opacity: 1;
+  }
+}
+/* Touch screens have no pointing: the bar stays, as a row above the code,
+   so it never covers the text one taps into. */
+@media (hover: none) {
+  .code-block-view > .code-block-toolbar {
+    position: static;
+    max-width: none;
+    padding: 4px 6px 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-block-toolbar {
+    transition: none;
+  }
+}
+.code-block-toolbar .code-block-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--secondary);
+}
+.code-block-toolbar .code-block-icon:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.code-block-toolbar .code-block-icon.copied {
+  color: var(--ok);
+}
+.code-block-options .code-option-action {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
 }
 .code-block-toolbar label {
   display: flex;
@@ -11603,9 +11802,13 @@ tr.order-drop-after > td {
   gap: 6px;
   max-width: 220px;
   padding: 4px 8px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--bg);
+  background: none;
+  color: var(--secondary);
+}
+.code-block-toolbar .code-language-button:hover {
+  background: var(--hover);
   color: var(--text);
 }
 .code-language-button > span {
@@ -11665,7 +11868,7 @@ tr.order-drop-after > td {
 .code-block-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   margin-left: auto;
 }
 .code-view-switch {
@@ -20418,7 +20621,7 @@ h3 .block-reactions {
 /* Its lists: Turn into, colour, "…". */
 .text-menu-sub {
   z-index: 90;
-  min-width: 200px;
+  min-width: 220px;
   max-height: min(420px, calc(100dvh - 24px));
   overflow-y: auto;
 }
@@ -20430,8 +20633,9 @@ h3 .block-reactions {
 .text-menu-sub .text-menu-sub-item > span {
   flex: 1;
 }
+/* The current entry keeps the body colour; its tick marks it. */
 .text-menu-sub .text-menu-sub-item.active {
-  color: var(--blue);
+  color: var(--text);
 }
 .text-menu-sub-label {
   padding: 4px 10px 2px;
@@ -20672,13 +20876,17 @@ h3 .block-reactions {
 /* The colour panel of the text menu: Recently used, then five to a row. */
 .text-menu-sub .color-menu {
   min-width: 0;
-  width: 208px;
+  width: 190px;
   padding: 6px;
 }
+.text-menu-sub .color-swatches {
+  grid-template-columns: repeat(5, 30px);
+  justify-content: space-between;
+}
 .text-menu-sub .color-swatch {
-  width: 100%;
-  height: 28px;
-  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   font-size: var(--text-md);
 }
 .text-menu-sub .color-swatch.background {
@@ -24955,7 +25163,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .document-editor blockquote[dir="rtl"],
 .document-editor [dir="rtl"] blockquote:not([dir="ltr"]) {
   border-left: 0;
-  border-right: 3px solid #b9ccec;
+  border-right: 3px solid color-mix(in srgb, var(--text) 80%, transparent);
   padding: 4px 22px 4px 0;
 }
 :is(.editor-callout, aside[data-callout]):is([dir="rtl"], [dir="rtl"] :not([dir="ltr"])) {
@@ -24969,6 +25177,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 :is(.editor-callout, aside[data-callout]):is([dir="rtl"], [dir="rtl"] :not([dir="ltr"]))::after {
   left: auto;
   right: 18px;
+}
+aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="ltr"])) {
+  border-right: 0;
+  padding: 16px 48px 16px 16px;
+}
+aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="ltr"]))::after {
+  right: 14px;
 }
 .block-editor-surface.with-block-handles.with-rtl-blocks {
   padding-right: var(--block-editor-inset, 26px);
@@ -25810,35 +26025,13 @@ td.ai-filled {
 .command-actions.palette-group {
   display: block;
 }
-/* Quick search hits and recent visits (#243): the path under the title,
-   the last change at the end of the row; the count and order above. */
+/* Quick search hits and recent visits (#243): a grey line under the title
+   with the path, the creator and the last change; the count and order above
+   (modules/app-shell/ui/command-palette.css). */
 .palette-list .palette-path {
   color: var(--muted);
   font-size: var(--text-sm);
   max-width: none;
-}
-.palette-list .palette-option > .palette-date {
-  display: block;
-  flex-shrink: 0;
-  max-width: 40%;
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.palette-results-head :is(select, .fp-select) {
-  width: auto;
-  font-size: var(--text-field);
-}
-.palette-date-inline {
-  display: none;
-}
-@media (max-width: 767.98px) {
-  .palette-list .palette-option > .palette-date {
-    display: none;
-  }
-  .palette-date-inline {
-    display: inline;
-  }
 }
 .palette-list .empty-state.small {
   padding: 18px 10px;
@@ -35134,6 +35327,51 @@ td > span > .required-missing:only-child {
   gap: 12px;
 }
 
+/* The start chips of an empty page (modules/documents/ui/empty-page-start.tsx). */
+.empty-start {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 48px;
+  padding-inline-start: 26px;
+}
+.empty-start-label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.empty-start-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.empty-start-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--hover);
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 500;
+  cursor: pointer;
+}
+.empty-start-chip:hover:not(:disabled),
+.empty-start-chip[aria-expanded="true"] {
+  background: var(--sidebar-list-active);
+}
+.empty-start-chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.empty-start-more {
+  padding: 0 8px;
+}
+.dropdown.empty-start-menu {
+  min-width: 200px;
+}
 /* ---------- Board and gallery as in Notion: a quiet column header, a coloured
    "+ New" row, cards with a pencil and "…" on hover, the group list in the
    Group chip (modules/screens/ui/database-view.tsx) ---------- */
@@ -35460,4 +35698,187 @@ td > span > .required-missing:only-child {
   padding-inline: 6px;
   border-start-start-radius: 0;
   border-end-start-radius: 0;
+}
+
+/* The editor's link popover (modules/documents/ui/link-popover.tsx):
+   Notion's, one field under the selection and the pages below it. */
+.link-popover {
+  z-index: 420;
+  display: grid;
+  gap: 4px;
+  width: min(330px, calc(100vw - 16px));
+  max-height: min(360px, calc(100vh - 16px));
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover-bg);
+  box-shadow: var(--shadow);
+  font-family: var(--font-ui);
+  color: var(--text);
+  overflow: hidden;
+}
+.link-popover.sheet {
+  width: auto;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+.link-popover-input,
+.link-popover-text input {
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: var(--text-field);
+}
+.link-popover-text {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-weight: 400;
+}
+.link-popover-text span,
+.link-popover-heading {
+  padding: 4px 4px 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.link-popover-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.link-popover-row,
+.link-popover-remove {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+.link-popover-row.active {
+  background: var(--hover);
+}
+.link-popover-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-popover-remove {
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  color: var(--secondary);
+}
+@media (hover: hover) {
+  .link-popover-remove:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.link-popover-empty,
+.link-popover-error {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.link-popover-error {
+  color: var(--danger);
+}
+@media (pointer: coarse) {
+  .link-popover-row,
+  .link-popover-remove {
+    min-height: 44px;
+  }
+}
+/* The "@" picker at the caret (modules/editor-kit/ui/mention-picker.tsx,
+   anchor): Notion's small popover, not a dialog. */
+.mention-popover {
+  z-index: 420;
+  display: flex;
+  flex-direction: column;
+  width: min(330px, calc(100vw - 16px));
+  max-height: min(360px, calc(100vh - 16px));
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover-bg);
+  box-shadow: var(--shadow);
+  font-family: var(--font-ui);
+  color: var(--text);
+}
+.reference-popover-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.reference-popover-list > .input {
+  flex: none;
+  padding: 5px 8px;
+  font-size: var(--text-field);
+}
+.reference-popover-list > [role="listbox"] {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.reference-popover-list h3 {
+  margin: 8px 6px 2px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.reference-popover-list button {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-md);
+}
+.reference-popover-list .reference-new {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+@media (pointer: coarse) {
+  .reference-popover-list button {
+    min-height: 44px;
+  }
+}
+/* The tooltip of "+" and the block handle (document-block-controls.tsx):
+   dark, the action in bold white, the other way lighter (Notion's). */
+.document-block-tip {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: var(--shadow);
+}
+[data-theme="dark"] .document-block-tip {
+  background: color-mix(in srgb, var(--text) 18%, var(--bg));
+  color: var(--text);
+}
+.document-block-tip > :is(strong, span) {
+  color: inherit;
+}
+.document-block-tip > span {
+  opacity: 0.75;
+}
+/* "Type to search …" after a typed "/" (modules/editor-kit/slash-hint-plugin.ts). */
+.ProseMirror .slash-hint {
+  color: var(--muted);
+  pointer-events: none;
+  user-select: none;
 }

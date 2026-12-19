@@ -37,39 +37,41 @@ After the introduction, the **Getting started** list waits in the sidebar with i
 
 ## Settings: overview and search
 
-You open **Settings** in the sidebar. Your personal settings and – if you are an admin – the instance's share one screen: the sidebar with every section on the left, and the start page or the section you opened on the right. {since=0.11.6} Every section has its own link, e.g. `/#settings/notifications`; the instance's sections start with `/#settings/instance/` ([Administering the instance](/administration)).
+On a wide screen **Settings** opens as a dialog in the middle of the page: **Esc** or the ✕ at the top right closes it and takes you back to where you were. {since=0.15.1} Your personal settings and – if you are an admin – the instance's share it: the list of sections on the left, the section you opened on the right. It opens on **Appearance & language**. Every section has its own link, e.g. `/#settings/notifications`; the instance's sections start with `/#settings/instance/` ([Administering the instance](/administration)).
 
 {{screenshot:settings-home-desktop}}
 
-### The sidebar {since=0.11.6}
+### The list of sections {since=0.15.1}
 
-At the very top is **Overview**, the start page. Below it come the sections in the groups **Personal**, **Connections**, **Workspace** and **Help & info** – each up to your [level](#settings-levels). Admins then see the heading **Instance – admins only** with **Overview** ([Instance at a glance](/administration#instance-at-a-glance), {since=0.13.0}) and the groups **People**, **Data**, **Services**, **Security** and **Operations**. A dot next to a section means a warning is waiting there. A click on a group's heading folds and unfolds it, **Expand all** and **Collapse all** do so for every group; your device remembers it, the instance's groups start folded, and the group of the open section always stays open. {since=0.12.3} While a section is open, the sidebar has a search field of its own. There is no separate administration any more; in the command palette (++⌘/Ctrl K++), **Settings: Instance** takes you to the instance's settings.
+A search field ("Search settings") has the focus when the dialog opens; it finds single settings in every section, also those above your [level](#settings-levels), and marks hits from the instance. Below it the sections stand in one flat list with the groups **Account** (with your name and **Overview**), **Workspace**, **Features** and – for admins – **Instance** with its own **Overview** ([Instance at a glance](/administration#instance-at-a-glance)), each up to your level. Nothing folds. A dot next to a section means a warning is waiting there. In the command palette (++⌘/Ctrl K++), **Settings: Instance** takes you to the instance's settings.
 
-### The start page {since=0.11.6}
+On the pages themselves, what used to be tabs is one page with sections, and choices such as theme, animations, whiteboard canvas and text size are dropdowns. **Notifications** is one page by channel: sound, push, e-mail digest and chat apps, then **Customize by type** for the table of kinds.
 
-- **Search** (“Search settings …”): finds single settings in every section, also those above your level (see below); hits from the instance are labelled “Instance”.
-- **For you**: **Account & security** with the address you are signed in with, the kind of account (e-mail, LDAP or SSO) and the way to sign-in & devices and – from level Normal – the **Security check** {since=0.13.0}; **Your setup** with **Appearance** (with a small preview that shows your choice right away), **Notifications** and **This device** (offline use here); your storage and your AI quota as rings ([Storage & AI](/account-limits#storage-ai-in-the-settings)).
+### Overview {since=0.11.6}
+
+**Overview** in the list (`/#settings/overview`) is the start page:
+
+- **Search**: the same search as in the list.
+- **For you**: **Account & security** with the address you are signed in with, the kind of account (e-mail, LDAP or SSO) and the way to sign-in & devices and – from level Normal – the **Security check** {since=0.13.0}; **Your setup** with **Appearance**, **Notifications** and **This device** (offline use here); your storage and your AI quota as rings ([Storage & AI](/account-limits#storage-ai-in-the-settings)).
 - **Workspace at a glance**: your role, members and guests, spaces and pages, each a tile leading into **General**, **Members**, **Spaces** and **Import & export** – up to your level. {since=0.13.0}
-- **Instance** (admins only): one card with the instance's state – problems and notices, version, uptime – and **To the instance overview**, which opens [Instance at a glance](/administration#instance-at-a-glance). {since=0.13.0}
+- **Instance** (admins only): one card with the instance's state – problems and notices, version, uptime – and **To the instance overview**. {since=0.13.0}
 - **Settings level**: the switch for your [level](#settings-levels).
-
-Every tile leads into its section.
 
 ### Previews {since=0.11.6}
 
-What you set, you see at once: **Appearance & language** shows a sample page that picks up theme, accent colour, the place of the page icon, width and struck-through tasks as you change them. **Notifications** shows an example message per channel, labelled “Example”. Sections of the instance have previews too, such as the [features of this instance](/administration#instance) and the usage under [Storage & backup](/administration#storage-backup).
+What you set, you see at once: **Appearance & language** shows a sample page below the settings that picks up theme, accent colour, the place of the page icon, width and struck-through tasks as you change them. **Notifications** shows an example message per channel, labelled "Example". Sections of the instance have previews too, such as the [features of this instance](/administration#instance) and the usage under [Storage & backup](/administration#storage-backup).
 
 ### On a phone {since=0.11.6}
 
-On a phone the start page is stacked: search, **Account & security**, **Your setup**, the rings, the workspace's tiles – two to a row – and for admins the instance's card, then the level switch and **All sections**. Below follows the list of all sections by group, with one line of facts per section and a dot for warnings. A section opens full screen; **← Settings** stays at the top and takes you back.
+On a phone Settings stays a full page, not a dialog. The start page is stacked: search, **Account & security**, **Your setup**, the rings, the workspace's tiles – two to a row – and for admins the instance's card, then the level switch and **All sections**. Below follows the list of all sections by group, with one line of facts per section and a dot for warnings. A section opens full screen; **← Settings** stays at the top and takes you back.
 
 ## Settings levels {since=0.9.7}
 
 So that not everything is there at once at the start, every personal setting belongs to one of three **levels**: **Beginner** (the essentials to start with – such as language, appearance, name, password, passkeys, the basics of notifications and capturing), **Normal** (most settings) and **Expert** (all of them, also those for developers and advanced use – such as API tokens, webhooks, block extensions or customizing the formatting toolbar). You see the settings up to your level; higher ones are hidden.
 
-- **Switch level:** on the settings start page under **Settings level**. {since=0.11.6} The choice applies to your account on all devices.
+- **Switch level:** on **Overview** under **Settings level**. {since=0.11.6} The choice applies to your account on all devices.
 - **Marks:** settings with a level of their own carry a sign – a green circle for Beginner, a yellow diamond for Normal, a red triangle for Expert (the tooltip says "Level: …").
-- **What is missing:** below a section it says how many settings belong to higher levels ("3 more settings belong to higher levels."); **Show anyway** shows them for now. Sections that lie entirely above your level are left out of the start page and the sidebar.
+- **What is missing:** below a section it says how many settings belong to higher levels ("3 more settings belong to higher levels."); **Show anyway** shows them for now. Sections that lie entirely above your level are left out of Overview and the list.
 - **The search finds everything:** settings above your level also appear in the search, with their sign and, for example, "Expert level". When you open one, Flowplan says "This setting belongs to the Expert level." and offers **Switch level: Expert** and **Show anyway**.
 
 New accounts start with the instance's default – **Normal**, unless admins set another one ([Settings level for new accounts](/administration#instance)); the answer in the [introduction](#the-introduction) can adjust it. Accounts that existed before the levels are on **Expert** and so see everything as before. Admins can set a person's level under [Users](/user-management#users). The **Instance**'s sections have no levels: admins always see everything there.
@@ -78,7 +80,7 @@ New accounts start with the instance's default – **Normal**, unless admins set
 
 You choose which symbols sit at the bottom: under **Settings → Appearance & language → Sidebar & opening → Sidebar** {since=0.14.1} with a checkbox per symbol, or right-click a symbol – a long press on touch screens – and pick **Hide from toolbar**. **Customize toolbar…** in the same menu leads to the setting, **Show all** brings everything back. The choice applies to you on all devices.
 
-Hidden places stay reachable through the [quick search](/search-and-notifications). On a phone they are left out under **More** as well; only **Settings** always stays there. If you hide **Settings**, it shows in the workspace menu at the top left. What the workspace hides for everyone (Study, Graph) stays hidden.
+Hidden places stay reachable through the [quick search](/search-and-notifications). On a phone they are left out under **More** as well; only **Settings** always stays there. **Settings** is also always in the workspace menu at the top left, with **Invite members** below it for owners. {since=0.15.1} What the workspace hides for everyone (Study, Graph) stays hidden.
 
 ## Help and feedback {since=0.13.0}
 

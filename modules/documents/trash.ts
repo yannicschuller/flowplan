@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { purgeRecordInk } from "@/modules/notebooks/page-ink-store";
 import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
-import { all, audit, one, transaction, daysAgoText } from "@/modules/platform/db";
+import { all, audit, one, transaction, daysAgoText, sql as dbSql } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { rowTrashTable } from "@/modules/platform/db-schema/row-trash";
@@ -61,9 +61,12 @@ export async function restoreTrashedPage(user: Identity, input: { pageId?: unkno
   const page = await requirePage(user, uuid.parse(input.pageId), true, true);
   await requireUnlocked(user, page);
   const toTop = () => orm.update(pagesTable).set({ parent_id: null, parent_row_id: null }).where(eq(pagesTable.id, page.id));
+  // The parent's row is locked (PostgreSQL): a parent being trashed meanwhile
+  // ("Datenbank" on an empty page checks its sub-pages, then trashes the
+  // tree) finishes first, and its state is read after that.
   if (
     page.parent_id &&
-    (await orm.select({ deleted_at: pagesTable.deleted_at }).from(pagesTable).where(eq(pagesTable.id, page.parent_id)).limit(1))[0]?.deleted_at
+    (await one<{ deleted_at: string | null }>(`SELECT deleted_at FROM pages WHERE id=?${dbSql.forUpdate()}`, page.parent_id))?.deleted_at
   )
     await toTop();
   // Below a record that is not there (in the trash itself): to the top of

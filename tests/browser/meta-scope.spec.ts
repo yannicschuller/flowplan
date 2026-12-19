@@ -91,7 +91,7 @@ test("a template of one space used in another brings its tags along as chosen", 
   await command({ action: "page.properties", pageId: source.id, addTags: [name] });
   const template = await command({ action: "template.save", pageId: source.id, name: `Angebot ${stamp}` });
   await page.goto("/#home");
-  await page.getByRole("button", { name: /Neue Seite/ }).first().click();
+  await page.locator(".sidebar-new-page").click({ modifiers: ["Shift"] });
   const create = page.getByRole("dialog", { name: "Neue Seite" });
   await create.getByRole("combobox", { name: "Bereich", exact: true }).selectOption({ label: other.name });
   await create.getByRole("radio", { name: /Aus Vorlage/ }).click();
