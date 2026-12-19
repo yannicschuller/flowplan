@@ -32,7 +32,7 @@ Welche Einstellungen du siehst, hängt von deiner [Einstellungsstufe](/settings#
 
 ## Die Oberfläche
 
-- **Seitenleiste** links: Arbeitsbereich-Wechsel, Suche, Startseite, Posteingang, deine Bereiche mit dem Seitenbaum, darunter Vorlagen, Medien, Papierkorb und Einstellungen.
+- **Seitenleiste** links: Arbeitsbereich-Wechsel, Suche, Startseite, Posteingang, deine Bereiche mit dem Seitenbaum, darunter Vorlagen, Medien, Papierkorb und Einstellungen. Oben: **Neu** für eine Seite (++⌘ N++) und das Suchfeld (++⌘ K++); **+** und **…** eines Abschnitts erscheinen beim Zeigen mit der Maus. {since=0.15.1}
 - **Startseite**: zuletzt bearbeitete Seiten, Schnellstarts für eine neue Idee oder ein Projekt und alle Seiten deines Arbeitsbereichs – mit Widgets nach deinen Wünschen anpassbar (siehe [Startseite anpassen](#startseite-anpassen)).
 - **Kopfzeile** einer Seite: Pfad, Teilen, Kommentare, Favorit und das Menü **Seitenaktionen** (`…`).
 - **Pfad:** Arbeitsbereich → übergeordnete Seiten → Seite, bei einem geöffneten Eintrag weiter → Datenbank → Eintrag. Jeder Teil ist ein Link (auch in einen neuen Tab). Der Pfad folgt dem Aufbau, nicht dem Weg, auf dem du gekommen bist. Ist er lang, fasst **…** die Mitte zusammen – ein Klick zeigt die ausgelassenen Ebenen; auf dem Smartphone stehen nur **…** und die aktuelle Seite da. Seiten, die du nicht lesen darfst, erscheinen nicht: Gäste sehen den Pfad erst ab der Seite, die mit ihnen geteilt ist.
@@ -88,7 +88,7 @@ Eine Seite mit Kennzahlen und Diagrammen, die mehrere Personen gemeinsam ansehen
 
 ::: steps
 
-1. Neben einem Bereich in der Seitenleiste auf **+** klicken oder auf der Startseite **Neue Seite** wählen.
+1. Neben einem Bereich in der Seitenleiste auf **+** klicken, oben in der Seitenleiste **Neu** {since=0.15.1} oder auf der Startseite **Neue Seite** wählen.
 2. Oben einen Namen eingeben und darunter die Art wählen: **Dokument**, **Datenbank**, **Whiteboard**, **Journal**, **Dashboard**, **Notizbuch**, **Workflow** oder **Aus Vorlage** (mit den Pfeiltasten geht es auch per Tastatur). Eine Zeile darunter beschreibt die gewählte Art, bei Datenbank und Notizbuch folgen gleich dort ihre Optionen; **Bereich** legt fest, wo die Seite entsteht.
 3. **Seite erstellen** (auf dem Telefon bleiben die Knöpfe über der Bildschirmtastatur) und losschreiben. Gespeichert wird automatisch, auch ohne Verbindung.
 

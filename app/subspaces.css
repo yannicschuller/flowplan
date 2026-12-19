@@ -24,7 +24,7 @@
   color: var(--muted);
   flex: none;
 }
-.subspace-row .subspace-lock + .nav-count {
+.subspace-row .subspace-lock + .tree-count {
   margin-left: 4px;
 }
 /* "Unterbereich hinzufügen": a row like the pages above it – the "+" where

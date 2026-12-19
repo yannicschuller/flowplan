@@ -843,7 +843,7 @@ async function givenUpMail(page: Page) {
 }
 
 const pages: Scene[] = [
-  { id: "home", group: "Pages", title: "Start page", path: "#home" },
+  { id: "home", group: "Pages", title: "Start page", path: "#home", covers: ["app/sidebar.css"] },
   { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox" },
   // The chat (#951): switched on for the seeded workspace first.
   {
@@ -1234,6 +1234,7 @@ const pages: Scene[] = [
     id: "sidebar-tab-chat",
     group: "Pages",
     title: "Sidebar – Chat tab with filter and “Unread first”",
+    covers: ["components/chat/chat-nav.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#home");
@@ -1253,6 +1254,39 @@ const pages: Scene[] = [
       await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
       await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
       await page.waitForFunction(() => !document.querySelector("aside.sidebar .sidebar-calendar")?.textContent?.includes("Loading"), undefined, { timeout: 15_000 });
+    },
+  },
+  // The sidebar on the building blocks (#1354): "New" and the search field
+  // at the top, the section titles in small capitals, the open page's row
+  // in calm grey and a guide line per level of the page tree – a page three
+  // levels below "Sandbox", opened so its branch unfolds; on phones in the
+  // drawer.
+  {
+    id: "sidebar-tree",
+    group: "Pages",
+    title: "Sidebar – page tree with nesting",
+    covers: [
+      "app/sidebar.css",
+      "components/page-tree-row.tsx",
+      "components/journal-nav.tsx",
+      "components/record-tree-item.tsx",
+      "components/collections-nav.tsx",
+      "components/sidebar-tasks.tsx",
+    ],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Product roadmap" });
+      const child = async (parentId: string, title: string) =>
+        (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId, kind: "document", title })).id as string;
+      const planning = await child(id, "Q1 planning");
+      await child(id, "Research");
+      const checklist = await child(planning, "Launch checklist");
+      await child(planning, "Retro notes");
+      await ctx.open(`#page=${checklist}`);
+      await documentReady(page);
+      if (ctx.phone) await openDrawer(page);
+      const row = page.locator(`aside.sidebar .page-nav[data-page-id="${checklist}"]`);
+      await row.waitFor();
+      await row.scrollIntoViewIfNeeded();
     },
   },
   { id: "tasks", group: "Pages", title: "My tasks", path: "#tasks" },
@@ -1632,7 +1666,7 @@ const pages: Scene[] = [
       );
     },
   },
-  { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady },
+  { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady, covers: ["app/sidebar.css", "components/page-tree-row.tsx"] },
   {
     id: "document-reading",
     group: "Pages",
@@ -5060,7 +5094,7 @@ const mobileScenes: Scene[] = [
     path: "#home",
     devices: ["phone"],
     // The drawer slides and the page dims with the tap (#1314).
-    covers: ["components/mobile-tab-bar.tsx", "components/drawer-swipe.ts", "app/drawer-swipe.css"],
+    covers: ["components/mobile-tab-bar.tsx", "components/drawer-swipe.ts", "app/drawer-swipe.css", "app/sidebar.css"],
     steps: async (page) => {
       await openDrawer(page);
     },

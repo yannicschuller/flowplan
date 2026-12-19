@@ -55,10 +55,11 @@ test("the My tasks count follows the browser's day, names its parts and turns re
   expect(counts.taskDay).toBe(today);
   expect(counts.overdueTasks).toBeGreaterThanOrEqual(1);
   expect(counts.dueTasks).toBeGreaterThan(counts.overdueTasks);
-  const badge = page.locator(".main-nav .notification-count.due-tasks");
-  await expect(badge).toHaveText(String(counts.dueTasks));
+  // A CountBadge with a label (#1354): the number shown, the label read.
+  const badge = page.locator(".main-nav .ui-count.due-tasks");
+  await expect(badge.locator("[aria-hidden]")).toHaveText(String(counts.dueTasks));
   await expect(badge).toHaveAttribute("title", label(counts.dueTasks, counts.overdueTasks));
-  await expect(badge).toHaveAttribute("aria-label", label(counts.dueTasks, counts.overdueTasks));
+  await expect(badge.locator(".sr-only")).toHaveText(label(counts.dueTasks, counts.overdueTasks));
   // Red while anything is overdue: the danger tokens of the theme.
   await expect(badge).toHaveClass(/\boverdue\b/);
   const colours = await badge.evaluate((el) => {

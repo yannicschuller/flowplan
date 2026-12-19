@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type Keyboar
 import { CalendarBlank, CaretDown, CaretLeft, CaretRight, CalendarCheck } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Collapse } from "./motion";
+import { TreeGuides } from "./page-tree-row";
+import { CountBadge } from "./ui-kit";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { neighbourDays, type DayLike } from "@/lib/journal-nav";
 import { CalendarGrid, type DayState } from "./calendar-grid";
@@ -101,9 +103,9 @@ export function JournalTreeItem({
             activate,
           })
         }
-        style={{ paddingLeft: 12 + level * 14 }}
         {...rowProps}
       >
+        <TreeGuides level={level} />
         {folder ? (
           <button
             className="tree-toggle"
@@ -111,7 +113,7 @@ export function JournalTreeItem({
             aria-label={open ? t(`${label} schließen`, `Collapse ${label}`) : t(`${label} öffnen`, `Expand ${label}`)}
             onClick={() => onToggle!(!open)}
           >
-            <CaretRight size={12} className="nav-caret" style={{ transform: open ? "rotate(90deg)" : undefined }} />
+            <CaretRight size={12} className="nav-caret" />
           </button>
         ) : (
           <span className="tree-toggle" aria-hidden="true" />
@@ -119,7 +121,12 @@ export function JournalTreeItem({
         <button className="page-nav-title" tabIndex={-1} onClick={activate}>
           {icon}
           <span className="page-nav-label">{label}</span>
-          {count !== undefined && <span className="nav-count" aria-hidden="true">{count.toLocaleString(LOCALE_TAG)}</span>}
+          {/* In the row's name already (aria-label above). */}
+          {count !== undefined && (
+            <span className="tree-count" aria-hidden="true">
+              <CountBadge count={count} max={Infinity} showZero />
+            </span>
+          )}
           {badge}
         </button>
         {tools}

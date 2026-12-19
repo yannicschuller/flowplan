@@ -11,7 +11,7 @@ Die Schnellsuche findet Inhalte bis in Dateianhänge hinein. Posteingang und Pus
 
 ## Schnellsuche
 
-++⌘ K++ (Windows/Linux ++Strg K++) oder **Suchen** in der Seitenleiste.
+++⌘ K++ (Windows/Linux ++Strg K++) oder das Suchfeld oben in der Seitenleiste. {since=0.15.1}
 
 Durchsucht werden:
 

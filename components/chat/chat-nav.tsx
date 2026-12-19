@@ -20,10 +20,11 @@ import { useState, useSyncExternalStore } from "react";
 import { MagnifyingGlass, SortDescending } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { At, CaretRight, ChatsCircle, Hash, Lock, PhoneCall, Plus, Smiley, SpeakerHigh, UsersThree } from "@phosphor-icons/react";
+import { At, ChatsCircle, Hash, Lock, PhoneCall, Plus, Smiley, SpeakerHigh, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Collapse } from "../motion";
 import { Avatar } from "../ui";
+import { CountBadge, IconButton, SectionHeader } from "../ui-kit";
 import { safeCollisionPadding } from "../safe-area";
 import { useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
@@ -164,9 +165,8 @@ export default function ChatNav({
           </span>
         )}
         {badge.count > 0 ? (
-          <span className={`notification-count chat-nav-count${badge.strong ? "" : " quiet"}`} aria-hidden="true">
-            {badge.count > 99 ? "99+" : badge.count}
-          </span>
+          // Read out through the row's name (aria-label above).
+          <CountBadge className="chat-nav-count" emphasis={badge.strong} count={badge.count} />
         ) : badge.dot ? (
           <span className="chat-nav-dot" aria-hidden="true" />
         ) : null}
@@ -211,59 +211,58 @@ export default function ChatNav({
   };
   return (
     <section className={`nav-section chat-section${shut ? " space-collapsed" : ""}${inTab ? " chat-section-tab" : ""}`} aria-label={t("Chat", "Chat")} data-chat-nav="">
-      <div className="nav-section-title">
-        {inTab ? (
-          <h2 className="space-toggle chat-nav-tab-title">
-            <span className="space-name">{t("Chat", "Chat")}</span>
-          </h2>
-        ) : (
-        <button type="button" className="space-toggle" aria-expanded={!folded} aria-controls="chat-nav-list" onClick={() => onFold(!folded)}>
-          <CaretRight size={10} className="space-caret" aria-hidden="true" />
-          <span className="space-name">{t("Chat", "Chat")}</span>
-          {folded && total.count > 0 && (
-            <span className="notification-count chat-nav-count" aria-label={t(`${total.count} ungelesen`, `${total.count} unread`)}>
-              {total.count > 99 ? "99+" : total.count}
-            </span>
-          )}
-        </button>
-        )}
-        <span className="nav-section-tools">
-          <a
-            href={`#${chatHash()}`}
-            className={`icon-button chat-nav-overview${current === "" ? " selected" : ""}`}
-            aria-label={t("Alle Unterhaltungen", "All conversations")}
-            title={t("Alle Unterhaltungen", "All conversations")}
-            data-open-place=""
-            onClick={(e) => {
-              e.preventDefault();
-              onOpen(chatHash(), e);
-            }}
-          >
-            <ChatsCircle size={14} />
-          </a>
-          <button type="button" className="icon-button" aria-label={t("Dein Status", "Your status")} title={t("Dein Status", "Your status")} onClick={() => setStatus(true)}>
-            <Smiley size={14} />
-          </button>
-          {callsShown && <CallLogButton workspaceId={workspaceId} onOpen={(id, e) => onOpen(chatHash(id), e)} />}
-          <Dropdown.Root>
-            <Dropdown.Trigger className="icon-button" aria-label={t("Neue Unterhaltung", "New conversation")} title={t("Neue Unterhaltung", "New conversation")}>
-              <Plus size={14} />
-            </Dropdown.Trigger>
-            <Dropdown.Portal>
-              <Dropdown.Content className="dropdown chat-menu" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
-                {onNewChannel && (
-                  <Dropdown.Item className="dropdown-item" onSelect={onNewChannel}>
-                    <Hash /> {t("Neuer Kanal", "New channel")}
+      <SectionHeader
+        heading={inTab ? 2 : undefined}
+        label={
+          <>
+            {t("Chat", "Chat")}
+            {!inTab && folded && total.count > 0 && (
+              <CountBadge className="chat-nav-count" emphasis count={total.count} label={t(`${total.count} ungelesen`, `${total.count} unread`)} />
+            )}
+          </>
+        }
+        collapsed={folded}
+        onToggle={inTab ? undefined : () => onFold(!folded)}
+        controls="chat-nav-list"
+        actions={
+          <>
+            <a
+              href={`#${chatHash()}`}
+              className="ui-icon-button ui-size-sm chat-nav-overview"
+              data-active={current === "" || undefined}
+              aria-current={current === "" ? "page" : undefined}
+              aria-label={t("Alle Unterhaltungen", "All conversations")}
+              title={t("Alle Unterhaltungen", "All conversations")}
+              data-open-place=""
+              onClick={(e) => {
+                e.preventDefault();
+                onOpen(chatHash(), e);
+              }}
+            >
+              <ChatsCircle />
+            </a>
+            <IconButton size="sm" label={t("Dein Status", "Your status")} icon={<Smiley />} onClick={() => setStatus(true)} />
+            {callsShown && <CallLogButton workspaceId={workspaceId} onOpen={(id, e) => onOpen(chatHash(id), e)} />}
+            <Dropdown.Root>
+              <Dropdown.Trigger asChild>
+                <IconButton size="sm" label={t("Neue Unterhaltung", "New conversation")} icon={<Plus />} />
+              </Dropdown.Trigger>
+              <Dropdown.Portal>
+                <Dropdown.Content className="dropdown chat-menu" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+                  {onNewChannel && (
+                    <Dropdown.Item className="dropdown-item" onSelect={onNewChannel}>
+                      <Hash /> {t("Neuer Kanal", "New channel")}
+                    </Dropdown.Item>
+                  )}
+                  <Dropdown.Item className="dropdown-item" onSelect={onNewDirect}>
+                    <At /> {t("Neue Direktnachricht", "New direct message")}
                   </Dropdown.Item>
-                )}
-                <Dropdown.Item className="dropdown-item" onSelect={onNewDirect}>
-                  <At /> {t("Neue Direktnachricht", "New direct message")}
-                </Dropdown.Item>
-              </Dropdown.Content>
-            </Dropdown.Portal>
-          </Dropdown.Root>
-        </span>
-      </div>
+                </Dropdown.Content>
+              </Dropdown.Portal>
+            </Dropdown.Root>
+          </>
+        }
+      />
       {inTab && (
         <div className="chat-nav-tools">
           <div className="tree-filter chat-nav-filter">

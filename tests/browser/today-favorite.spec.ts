@@ -35,7 +35,7 @@ async function setup(page: Page) {
 async function sidebar(page: Page) {
   if (phoneTopBar(page)) {
     await page.locator("button.mobile-menu").click();
-    const toggle = page.locator(".favorites-section .space-toggle");
+    const toggle = page.locator(".favorites-section").getByRole("button", { name: "Favoriten", exact: true });
     if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   }
   return page.locator("#favorites-list");

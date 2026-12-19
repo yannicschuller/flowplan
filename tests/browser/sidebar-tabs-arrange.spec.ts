@@ -66,7 +66,7 @@ test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt 
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).sidebarTabs).toBe(false);
 
   // A section heading of the stacked sidebar: "Als Tabs anzeigen".
-  await sidebar.locator("[data-chat-nav] .nav-section-title").click({ button: "right" });
+  await sidebar.locator("[data-chat-nav] .ui-section-header").click({ button: "right" });
   await page.getByRole("menu", { name: "Seitenleiste" }).getByRole("menuitem", { name: "Als Tabs anzeigen" }).click();
   await expect(tablist.getByRole("tab")).toHaveCount(3);
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).sidebarTabs).toBe(true);

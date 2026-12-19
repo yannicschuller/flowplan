@@ -5,9 +5,10 @@
 // in the account (#97, lib/sidebar-folds.ts: g:collections).
 import { useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { ArrowDown, ArrowUp, CaretRight, Copy, DotsThree, FunnelSimple, PencilSimple, Plus, ShareNetwork, Trash } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, Copy, DotsThree, FunnelSimple, PencilSimple, Plus, ShareNetwork, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Collapse } from "./motion";
+import { IconButton, SectionHeader } from "./ui-kit";
 import type { CollectionInfo } from "@/lib/collections";
 
 // Where this device kept the fold before #97 (taken over once).
@@ -132,17 +133,13 @@ export function CollectionsNav({
   };
   return (
     <section className={`nav-section collections-section${folded ? " space-collapsed" : ""}`} aria-label={t("Sammlungen", "Collections")}>
-      <div className="nav-section-title">
-        <button type="button" className="space-toggle" aria-expanded={!folded} aria-controls="collections-list" onClick={() => fold(!folded)}>
-          <CaretRight size={10} className="space-caret" aria-hidden="true" />
-          <span className="space-name">{t("Sammlungen", "Collections")}</span>
-        </button>
-        <span className="nav-section-tools">
-          <button type="button" className="icon-button" aria-label={t("Neue Sammlung", "New collection")} title={t("Neue Sammlung", "New collection")} onClick={onNew}>
-            <Plus size={14} />
-          </button>
-        </span>
-      </div>
+      <SectionHeader
+        label={t("Sammlungen", "Collections")}
+        collapsed={folded}
+        onToggle={() => fold(!folded)}
+        controls="collections-list"
+        actions={<IconButton size="sm" label={t("Neue Sammlung", "New collection")} icon={<Plus />} onClick={onNew} />}
+      />
       <Collapse open={!folded} className="space-tree">
         {!folded ? (
           <div id="collections-list">

@@ -52,7 +52,8 @@ async function setUp(page: Page) {
 }
 
 const sidebar = (page: Page) => page.locator("aside.sidebar");
-const toggle = (page: Page, section: string) => sidebar(page).locator(`${section} > .nav-section-title > .space-toggle`);
+// The folding title of Favoriten or Sammlungen (a SectionHeader, #1354).
+const toggle = (page: Page, section: string) => sidebar(page).locator(`${section} > .ui-section-header [aria-expanded]`);
 async function openDrawer(page: Page) {
   await page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ }).tap();
   await expect(page.locator(".app-shell.nav-open")).toBeVisible();

@@ -60,7 +60,7 @@ test("hold Ctrl + Alt for the numbers, Ctrl + Alt + 2 opens the 2nd favourite; a
 
     // Folded, the shortcut still opens it.
     await page.goto("/#home");
-    const toggle = page.locator(".favorites-section .space-toggle");
+    const toggle = page.locator(".favorites-section").getByRole("button", { name: "Favoriten", exact: true });
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await page.keyboard.press("Control+Alt+Digit1");

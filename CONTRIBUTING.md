@@ -96,9 +96,9 @@ The same element should look the same everywhere (#1354). New UI uses the shared
 | `Button` | Every labelled button: `variant` primary (the one main action of a view or dialog), secondary (the others), ghost (quiet actions in toolbars and rows), danger (deleting for good); `size` sm, md, lg; `icon`, `shortcut` (a `<kbd>`, hidden on touch screens), `loading`. `type="button"` unless you pass another. |
 | `IconButton` | A button with only an icon; `label` is required (name and tooltip); `pressed` for toggles, `active` for the open menu or tool. |
 | `Chip` | Filters, tags and toolbar chips: `icon`, `caret` for one that opens a popover, `pressed` when a filter is on, `onRemove` with its own `removeLabel`. |
-| `CountBadge` | A count at the end of a row: quiet by default, `emphasis` for what needs attention (unread). |
+| `CountBadge` | A count at the end of a row: quiet by default, `emphasis` for what needs attention (unread); `label` reads out what it counts ("3 due today") in place of the bare number. |
 | `ListRow` | A row of icon, title (cut short), `subtitle`, `count` and `actions` (shown on hover and focus, always on touch screens) in the sidebar, settings, inbox, menus and pickers; `active` is the calm grey surface with `aria-current`; `href` makes it a link; `level`, `expanded`/`onToggle` and `leaf` for trees, with a guide line per level. |
-| `SectionHeader` | The small-caps title above a group of rows, with `actions` (+, …) and an optional fold toggle. |
+| `SectionHeader` | The small-caps title above a group of rows, with `actions` (+, …) and an optional fold toggle; `heading` (2, 3) makes the title a heading (a panel's own title). |
 | `EmptyState` | Nothing to show yet: icon, title, one line of text, an optional action; `size="sm"` in panels and popovers. |
 | `DialogHeader`, `SheetHeader` | The heading of a dialog or bottom sheet with the markup of the shared `Modal` (`components/ui.tsx`): title, subtitle, close button, actions. Prefer the `Modal` itself; use these where a dialog draws its own. |
 

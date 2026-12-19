@@ -119,8 +119,8 @@ test("the shortcut overview writes the keys of the device's system, for the same
     const page = device.page;
     await page.goto("/#home");
     await expect(page.locator("html")).toHaveAttribute("data-keyboard-hints", "on");
-    // The sidebar's search hint follows the own combination.
-    await expect(page.locator(".main-nav .keycap")).toHaveText(own);
+    // The sidebar's search field shows the own combination (#1354).
+    await expect(page.locator(".sidebar-search kbd")).toHaveText(own);
     await page.evaluate(() => window.dispatchEvent(new Event("flowplan:shortcuts")));
     const dialog = page.getByRole("dialog", { name: "Tastenkürzel" });
     await expect(dialog).toBeVisible();
@@ -160,7 +160,7 @@ test("no shortcut hints on a phone without a keyboard – in the browser and in 
   // compact drawer, #1082), without a badge either.
   await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).tap();
   await expect(page.locator(".nav-open .sidebar")).toBeVisible();
-  await expect(page.locator(".sidebar .keycap")).toHaveCount(0);
+  await expect(page.locator(".sidebar :is(.keycap, kbd)")).toHaveCount(0);
   await expect(page.locator(".sidebar .main-nav button", { hasText: "Suchen" })).toHaveCount(0);
   const search = page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: "Suchen" });
   await expect(search).toBeVisible();

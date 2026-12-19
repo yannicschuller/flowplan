@@ -7,6 +7,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { CaretRight, Plus } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Collapse } from "./motion";
+import { TreeGuides } from "./page-tree-row";
 import { PageIcon, SIDEBAR_EMOJI } from "./ui";
 import type { TreeKeyItem } from "./journal-nav";
 
@@ -69,15 +70,15 @@ export function RecordTreeItem({
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
-        style={{ paddingLeft: 12 + level * 14 }}
       >
+        <TreeGuides level={level} />
         <button
           className="tree-toggle"
           tabIndex={-1}
           aria-label={open ? t("Unterseiten schließen", "Collapse sub-pages") : t("Unterseiten öffnen", "Expand sub-pages")}
           onClick={() => onToggle(!open)}
         >
-          <CaretRight size={12} className="nav-caret" style={{ transform: open ? "rotate(90deg)" : undefined }} />
+          <CaretRight size={12} className="nav-caret" />
         </button>
         {/* A real link: ⌘/Ctrl or the middle button open a new tab. */}
         <a className="page-nav-title" tabIndex={-1} href={href} onClick={onOpen}>
