@@ -132,3 +132,24 @@ export async function openViewMenu(page: Page, name: string) {
   await expect(menu).toBeVisible();
   return menu;
 }
+
+// A board's "Neue Gruppe": the Group chip's panel ends with the list of the
+// columns and its "Neue Gruppe" row (the board has no dashed box any more).
+export async function openNewBoardGroup(page: Page) {
+  await page.getByRole("button", { name: /^Gruppieren/ }).first().click();
+  await page.getByRole("button", { name: "Neue Gruppe", exact: true }).click();
+}
+export async function addBoardGroup(page: Page, name: string) {
+  await openNewBoardGroup(page);
+  await page.getByLabel("Name der neuen Gruppe").fill(name);
+  await page.getByLabel("Name der neuen Gruppe").press("Enter");
+  await expect(page.getByRole("region", { name: `Gruppe ${name}` })).toBeVisible();
+  await closeChipPanel(page);
+}
+// Escape closes a toolbar chip's panel once the focus is back in it (a saved
+// "Neue Gruppe" form goes away and the panel takes the focus back).
+export async function closeChipPanel(page: Page) {
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".chip-popover"))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".chip-popover")).toHaveCount(0);
+}
