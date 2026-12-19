@@ -9,6 +9,7 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import type { Field, Page, PageKind, View } from "@/modules/shared/types";
 import { showUndo } from "@/modules/ui/ui/toast";
 import type { StartViewType } from "@/modules/documents/ui/empty-page-start";
+import { pageStillEmpty } from "./empty-page-check";
 import { api, deviceOffline, offlineNotice as offlineNoteText, showNotice, needsConnection } from "@/modules/ui/ui/ui";
 import { encryptTitle, openSpace } from "@/modules/auth/ui/e2ee-store";
 import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
@@ -32,7 +33,7 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
   const { activePages, canCreate, e2eeState, writesIn } = view;
   const { t } = env;
   const { openPage } = pageOpening;
-  const { act, boot, data, notifyError, offlineQueue, refreshInBackground, screen } = core;
+  const { act, boot, data, mutate, notifyError, offlineQueue, refreshInBackground, screen } = core;
   const { setE2eeDialog, setNewSpace } = dialogs;
   const { setMobile, tabs } = frames;
   const { setCreate, setDatabaseChoice, setNewKind, setNewTitle, setParent, setParentRow, setSpaceId } = newPageDraft;
@@ -136,23 +137,49 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
       });
       const id = made?.id ? String(made.id) : null;
       if (!id) return;
+      // Anything that goes wrong from here takes the new database away again
+      // and leaves the page as it is.
+      const dropNew = async () => {
+        const trashNew = { action: "page.delete", pageId: id };
+        undoing.add(trashNew);
+        await act(trashNew);
+      };
       // The new database starts with every view type; keep the chosen one.
       try {
         const { database } = await api<{ database?: { version: number; fields: Field[]; views: View[] } }>(`/api/pages/${id}`);
         const chosen = database?.views.find((v) => v.type === type);
-        if (database && chosen) await act({ action: "database.update", pageId: id, version: database.version, fields: database.fields, views: [{ ...chosen, name: viewName, default: undefined }] });
-        if (page.icon) await act({ action: "page.update", pageId: id, patch: { icon: page.icon } });
+        if (!database || !chosen) throw new Error(t("Die Datenbank konnte nicht eingerichtet werden.", "The database could not be set up."));
+        // mutate, not act: a refusal throws and lands in the catch below.
+        await mutate({ action: "database.update", pageId: id, version: database.version, fields: database.fields, views: [{ ...chosen, name: viewName, default: undefined }] });
+        if (page.icon) await mutate({ action: "page.update", pageId: id, patch: { icon: page.icon } });
+        // Still empty on the server? Someone may have written in it or added
+        // a sub-page since the chips were shown: then it stays.
+        const [current, nav] = await Promise.all([
+          api<{ html?: string }>(`/api/pages/${page.id}`),
+          api<{ pages: { id: string; parent_id: string | null; deleted_at?: string | null }[] }>("/api/bootstrap"),
+        ]);
+        if (!pageStillEmpty(current.html ?? "", nav.pages, page.id)) {
+          await dropNew();
+          showNotice(t("Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.", "The page has content by now and stays as it is."));
+          return;
+        }
       } catch (error) {
+        await dropNew();
         notifyError(error);
+        return;
       }
       // The one notice below says what happened; the page's own "in den Papierkorb gelegt" stays out.
       const trashOld = { action: "page.delete", pageId: page.id };
       undoing.add(trashOld);
-      if (!(await act(trashOld))) return;
+      if (!(await act(trashOld))) {
+        await dropNew();
+        return;
+      }
       runWorkspaceAction(openPage(id));
       showUndo(t("Die Seite ist jetzt eine Datenbank.", "The page is now a database."), async () => {
-        // The old page first, so the database being left has somewhere to go.
-        await act({ action: "page.restore", pageId: page.id });
+        // The old page first, so the database being left has somewhere to go;
+        // without it the database stays.
+        if (!(await act({ action: "page.restore", pageId: page.id }))) return;
         await openPage(page.id);
         const trashNew = { action: "page.delete", pageId: id };
         undoing.add(trashNew);
