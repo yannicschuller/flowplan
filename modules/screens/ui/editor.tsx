@@ -348,6 +348,15 @@ import { useDatabaseEntries } from "@/modules/database-model/ui/database-picker"
 import { useMedia } from "@/modules/ui/ui/use-media";
 import { TOUCH_PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { openFlashcardsAi } from "@/modules/ui/ui/flashcards-ai";
+// The caret's place in the window, for a popover there (the "@" picker).
+function caretAnchor(view: { state: { selection: { from: number } }; coordsAtPos: (pos: number) => { left: number; top: number; bottom: number } }) {
+  try {
+    const at = view.coordsAtPos(view.state.selection.from);
+    return { left: at.left, top: at.top, bottom: at.bottom };
+  } catch {
+    return null;
+  }
+}
 // Blocks of the toolbar (#292) that go in at the caret, not in a block of
 // their own: they belong in the sentence.
 // Delay of a save after a change: with others in the document, and alone (#515).
@@ -742,6 +751,8 @@ function TiptapSession({
   // otherwise at most once a second.
   const htmlStale = useRef(false),
     htmlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Where the caret was when "@" opened the mention picker: a popover there.
+  const [referenceAnchor, setReferenceAnchor] = useState<{ left: number; top: number; bottom: number } | null>(null);
   const [references, setReferences] = useState(false),
     [referenceQuery, setReferenceQuery] = useState(""),
     [embed, setEmbed] = useState(false),
@@ -1236,6 +1247,7 @@ function TiptapSession({
           } else if (menu === "mention") {
             referenceByAt.current = true;
             setReferenceTask(!!taskLineAt(view.state));
+            setReferenceAnchor(caretAnchor(view));
             setReferences(true);
             const drop = (attempt: number) =>
               window.setTimeout(() => {
@@ -1317,6 +1329,7 @@ function TiptapSession({
           if (event.key === "@" && editable && atOpensMention(_view.state)) {
             referenceByAt.current = true;
             setReferenceTask(!!taskLineAt(_view.state));
+            setReferenceAnchor(caretAnchor(_view));
             setReferences(true);
             return true;
           }
@@ -2614,12 +2627,14 @@ function TiptapSession({
     mention: () => {
       referenceByAt.current = false;
       setReferenceTask(false);
+      setReferenceAnchor(editor && !editor.isDestroyed ? caretAnchor(editor.view) : null);
       setReferences(true);
     },
     "page-link-card": () => {
       referenceByAt.current = false;
       setReferenceAsCard(true);
       setReferenceTask(false);
+      setReferenceAnchor(null);
       setReferences(true);
     },
     voice: () => (canRecordInApp() ? runAction(recordVoice()) : setVoice(true)),
@@ -5020,6 +5035,17 @@ function TiptapSession({
         dates
         peopleFirst={referenceTask}
         selfId={userId}
+        anchor={referenceAnchor}
+        onCreatePage={
+          editable && canCreatePages && !embedded && !draft?.journal && subPageCreator()
+            ? () => {
+                referenceByAt.current = false;
+                setReferences(false);
+                setReferenceQuery("");
+                runAction(createSubPage());
+              }
+            : undefined
+        }
         extra={{
           items: referenceBlockItems,
           render: (option) => <BlockReferences hits={referenceBlocks} labelId={`${blocksLabelId}-blocks`} option={option} />,
