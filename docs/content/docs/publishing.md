@@ -33,7 +33,7 @@ Wer den Link hat, kann ihn weitergeben – eine veröffentlichte Seite ist öffe
 
 ### Wer auf dieser Instanz öffentlich teilen darf {since=0.13.0}
 
-Die Administration kann öffentliches Teilen gegen Missbrauch begrenzen ([Grenzen für Konten](/account-limits#oeffentlich-teilen)): Neue Konten dürfen dann erst einige Tage nach dem Anlegen und mit bestätigter E-Mail-Adresse veröffentlichen, Links im Reiter **Links** anlegen und Formulare öffentlich machen, und es kann eine Tagesgrenze für neue öffentliche Links und Veröffentlichungen geben. Der Teilen-Dialog graut Schalter und **+ Neuer Link** dann aus und sagt, warum – mit dem Datum, ab dem es geht. Teilen mit Personen und Formulare nur für Mitglieder betrifft das nicht.
+Die Administration kann öffentliches Teilen gegen Missbrauch begrenzen ([Grenzen für Konten](/account-limits#oeffentlich-teilen)): Neue Konten dürfen dann erst einige Tage nach dem Anlegen und mit bestätigter E-Mail-Adresse veröffentlichen, Links unter **Erweitert** anlegen und Formulare öffentlich machen, und es kann eine Tagesgrenze für neue öffentliche Links und Veröffentlichungen geben. Der Teilen-Dialog graut Schalter und **+ Neuer Link** dann aus und sagt, warum – mit dem Datum, ab dem es geht. Teilen mit Personen und Formulare nur für Mitglieder betrifft das nicht.
 
 ## Links zu fremden Seiten {since=0.13.0}
 
@@ -65,11 +65,11 @@ Ein [Lernkarten-Stapel](/flashcards) zeigt über einen Link mit eigenen Berechti
 
 ## Wie die Seite für andere aussieht {since=0.11.6}
 
-Veröffentlichte und per Link geteilte Seiten sehen so aus, wie du sie siehst: Seitensymbol über oder neben dem Titel, deine Schriftart und ob erledigte Aufgaben durchgestrichen sind, kommen beim Veröffentlichen bzw. Erstellen des Links aus deinen Einstellungen unter **Darstellung & Sprache**. Im Reiter **Web** des Teilen-Dialogs änderst du sie für diese Veröffentlichung (**Seitensymbol**, **Schriftart**, **Erledigte Aufgaben durchstreichen**), ohne deine eigenen Einstellungen zu ändern. Hell/Dunkel und Sprache wählen Besucher selbst.
+Veröffentlichte und per Link geteilte Seiten sehen so aus, wie du sie siehst: Seitensymbol über oder neben dem Titel, deine Schriftart und ob erledigte Aufgaben durchgestrichen sind, kommen beim Veröffentlichen bzw. Erstellen des Links aus deinen Einstellungen unter **Darstellung & Sprache**. Im Reiter **Veröffentlichen** des Teilen-Dialogs änderst du sie für diese Veröffentlichung (**Seitensymbol**, **Schriftart**, **Erledigte Aufgaben durchstreichen**), ohne deine eigenen Einstellungen zu ändern. Hell/Dunkel und Sprache wählen Besucher selbst.
 
 ## Vorschau in Messengern und sozialen Netzwerken {since=0.11.6}
 
-Teilst du die Adresse einer Veröffentlichung in einem Messenger oder sozialen Netzwerk, zeigt die Vorschau den Titel der Seite, den Anfang ihres Textes (etwa 200 Zeichen) und ihr Cover-Bild. Eine Seite ohne Text oder mit einer Cover-Farbe statt eines Bildes zeigt nur den Titel. Steht die Veröffentlichung hinter einem Passwort oder ist sie abgelaufen, zeigt die Vorschau nichts von der Seite, nur die allgemeine von Flowplan. Das gilt auch für benannte Links aus dem Reiter **Links**.
+Teilst du die Adresse einer Veröffentlichung in einem Messenger oder sozialen Netzwerk, zeigt die Vorschau den Titel der Seite, den Anfang ihres Textes (etwa 200 Zeichen) und ihr Cover-Bild. Eine Seite ohne Text oder mit einer Cover-Farbe statt eines Bildes zeigt nur den Titel. Steht die Veröffentlichung hinter einem Passwort oder ist sie abgelaufen, zeigt die Vorschau nichts von der Seite, nur die allgemeine von Flowplan. Das gilt auch für benannte Links aus **Erweitert**.
 
 ## Inhalt melden {since=0.12.4}
 

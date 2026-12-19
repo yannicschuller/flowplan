@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { searchPageMenu } from "./page-top-bar";
 
 // "Symbol entfernen" in the page icon dialog (#787, modules/documents/ui/page-icon-picker.tsx):
 // a page with an icon of its own gets the button (as a record's icon dialog);
@@ -89,11 +90,8 @@ for (const kind of ["database", "whiteboard", "notebook"]) {
     const { id, title } = await create(page, kind, "🚀");
     await page.goto(`/#page=${id}`);
     await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
-    if (info.project.name !== "mobile") {
-      // "Darstellung" is a submenu on desktops.
-      await page.getByRole("menuitem", { name: "Darstellung", exact: true }).focus();
-      await page.keyboard.press("ArrowRight");
-    }
+    // "Mehr" is a submenu on desktops; the search lists it flat.
+    await searchPageMenu(page, "Icon ändern");
     await page.getByRole("menuitem", { name: "Icon ändern" }).click();
     const dialog = page.getByRole("dialog", { name: "Seiten-Icon" });
     await dialog.getByRole("button", { name: "Symbol entfernen" }).click();

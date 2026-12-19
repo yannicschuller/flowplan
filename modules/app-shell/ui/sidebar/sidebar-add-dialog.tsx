@@ -40,11 +40,12 @@ type Choice = {
 // (sidebar-shortcuts.tsx `useShortcutRows`); only for "+ Add shortcut".
 export type ShortcutChoices = Record<ShortcutAction, { label: string; icon: Icon; shown: boolean }>;
 
-// Where the popover opens: the clicked row's box.
-export type AddAnchor = { left: number; top: number; bottom: number; width: number };
+// Where the popover opens: the clicked row's box, and the row itself, which
+// takes the focus back on Escape (Safari does not focus a clicked button).
+export type AddAnchor = { left: number; top: number; bottom: number; width: number; opener: HTMLElement };
 export const anchorOf = (element: HTMLElement): AddAnchor => {
   const box = element.getBoundingClientRect();
-  return { left: box.left, top: box.top, bottom: box.bottom, width: box.width };
+  return { left: box.left, top: box.top, bottom: box.bottom, width: box.width, opener: element };
 };
 
 // The popover has no focus trap (the phone's Modal has): once the search field
@@ -79,7 +80,11 @@ export function SidebarAddDialog({ shell, tab, list, rows, anchor, onClose }: { 
     e.preventDefault();
     e.stopPropagation();
     if (picking || databases) back();
-    else onClose();
+    else {
+      onClose();
+      // Else the focus is lost with the popover's search field.
+      if (anchor.opener.isConnected) anchor.opener.focus();
+    }
   });
   useSubscription(() => {
     const away = (e: Event) => pressed(e);

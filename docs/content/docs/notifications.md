@@ -17,7 +17,7 @@ Der **Posteingang** sammelt:
 - Kommentare und Einträge von Gästen über Freigabelinks,
 - mit dir geteilte Seiten und Arbeitsbereiche,
 - Anfragen, jemandem Zugang zu einer Seite zu geben, die du teilen darfst, und wie über deine eigenen entschieden wurde, {since=0.12.5}
-- Änderungen an Seiten, denen du folgst (eigene Seiten folgst du beim Anlegen automatisch; die Glocke oben rechts schaltet das Folgen um, auf dem Telefon **Folgen** im Menü `⋯`),
+- Änderungen an Seiten, denen du folgst (eigene Seiten folgst du beim Anlegen automatisch; **Benachrichtigen** im Menü `⋯` der Seite schaltet das Folgen um, auf dem Telefon **Folgen**),
 - Meldungen aus Automationen.
 
 ### So ist der Posteingang aufgebaut {since=0.11.6}

@@ -249,7 +249,7 @@ import { FieldDefaultEditor } from "@/modules/databases/ui/field-default-editor"
 import { FieldRequiredEditor, RequiredMark, RequiredMissing } from "@/modules/databases/ui/field-required";
 import { FieldSearchEditor } from "@/modules/databases/ui/field-search";
 import { isMissing, isRequired } from "@/modules/database-model/field-required";
-import { renameDefault } from "@/modules/database-model/field-defaults";
+import { renameDefault, withDefaults } from "@/modules/database-model/field-defaults";
 import { describeRule } from "@/modules/shared/field-access-rules";
 export { CellInput } from "@/modules/databases/ui/cell-input";
 import { AI_OUTPUT_TYPES, AiCellControl, AiFieldEditor, AiFillAll, AiFillDialog, unknownReferences, useAiDatabaseStatus } from "@/modules/ai/ui/ai-database";
@@ -1026,7 +1026,8 @@ function DatabaseViewBody({
     error?: string;
   }>();
   const [orderBusy, setOrderBusy] = useState(false),
-    orderPending = useRef(false);
+    orderPending = useRef(false),
+    orderSaving = useRef<Promise<void> | null>(null);
   const [moveDialog, setMoveDialog] = useState<{
     id: string;
     groupKey?: string;
@@ -1349,7 +1350,8 @@ function DatabaseViewBody({
       setNewField(true);
       return;
     }
-    const filled = data.rows.some((r) => !isEmptyValue(r.cells[f.id]));
+    // A large database (#383) has only some records here: asked always.
+    const filled = !!data.rowsPaged || data.rows.some((r) => !isEmptyValue(r.cells[f.id]));
     const to = t(...fieldNames[type]);
     if (filled && !(await confirmDanger(t(`Typ von „${f.name}“ in „${to}“ ändern? Werte, die nicht passen, können verloren gehen.`, `Change the type of “${f.name}” to “${to}”? Values that do not fit may be lost.`), t("Typ ändern", "Change type")))) return;
     await updateSchema(fields.map((x) => (x.id === f.id ? next : x)));
@@ -2958,10 +2960,12 @@ function DatabaseViewBody({
         setOrderStatus(t(`Reihenfolge in „${view.name}“ gespeichert.`, `Order in “${view.name}” saved.`));
       }
     };
-    await work().finally(() => {
+    const saving = work().finally(() => {
       orderPending.current = false;
       setOrderBusy(false);
     });
+    orderSaving.current = saving;
+    await saving;
   }
   function moveTo(
     row: Row,
@@ -3525,6 +3529,19 @@ function DatabaseViewBody({
     if (result && !keepOpen) setEditingCell((open) => (open && open === session && open.rowId === row.id && open.fieldId === field.id ? null : open));
     return result;
   }
+  // In a linked view filtered by "Relation = this record" (#649) the new
+  // record is related to the record the view sits in – also when the
+  // property is hidden in the view.
+  function creationCells(given: Row["cells"], rawTemplate = false) {
+    const cells = { ...given, ...thisRecordCells(view, fields, data.thisRecord, given, data.readOnlyFields) };
+    // In a filtered view the record gets the values the filters ask for
+    // (#828), so it does not vanish from the view; the server checks them
+    // and leaves out what this person may not set. What is given wins.
+    const filterCells: Row["cells"] = rawTemplate
+      ? {}
+      : Object.fromEntries(Object.entries(cellsFromFilters(fields, resolveMe(view, fields, userId), data.readOnlyFields)).filter(([key]) => !(key in cells)));
+    return { cells, filterCells };
+  }
   async function createRow(
     cells: Row["cells"] = {},
     open = true,
@@ -3541,16 +3558,9 @@ function DatabaseViewBody({
     // (modules/databases/row-queue.ts). Until the server has it, the parts it loads –
     // the document, comments and the like – wait; with a template, which
     // only the server fills in, the whole record does.
-    // In a linked view filtered by "Relation = this record" (#649) the new
-    // record is related to the record the view sits in – also when the
-    // property is hidden in the view.
-    cells = { ...cells, ...thisRecordCells(view, fields, data.thisRecord, cells, data.readOnlyFields) };
-    // In a filtered view the record gets the values the filters ask for
-    // (#828), so it does not vanish from the view; the server checks them
-    // and leaves out what this person may not set. What is given wins.
-    const filterCells = rawTemplate
-      ? {}
-      : Object.fromEntries(Object.entries(cellsFromFilters(fields, resolveMe(view, fields, userId), data.readOnlyFields)).filter(([key]) => !(key in cells)));
+    const prepared = creationCells(cells, rawTemplate);
+    cells = prepared.cells;
+    const filterCells = prepared.filterCells;
     const id = rowIdOverride ?? crypto.randomUUID();
     let reportRefusal: (() => void) | undefined;
     const created = rowChange({
@@ -3598,8 +3608,35 @@ function DatabaseViewBody({
   // sorted or paged table, nor past the rows drawn so far – there the record
   // opens as a dialog, as before.
   const inlineRowShows = !groupField && !view.sorts.length && !pageSize && !paging.window && shown.length < rowLimit;
+  // The new record as the view first sees it (createRow, and the shown
+  // record of modules/app-shell/optimistic-commands.ts): does the search or
+  // a filter its values do not meet hide it?
+  function newRowFound(given: Row["cells"]) {
+    const { cells, filterCells } = creationCells(given);
+    const withTemplate = data.rowTemplates?.some((t) => t.is_default);
+    // A default template's values are the server's: with a search or a
+    // filter they may hide the record, so it opens as a dialog.
+    if (withTemplate && (appliedQuery || activeFilterCount)) return false;
+    const named = withTemplate ? cells : { [fields[0].id]: newRecordTitle, ...cells };
+    const at = new Date().toISOString().replace("T", " ").slice(0, 19);
+    const row: Row = {
+      id: "new",
+      page_id: page.id,
+      cells: withDefaults(fields, { ...filterCells, ...named }, { creator: userId, now: Date.now(), timeZone: browserZone() }),
+      position: Number.MAX_SAFE_INTEGER,
+      created_at: at,
+      updated_at: at,
+      created_by: userId,
+      updated_by: userId,
+      version: 1,
+    };
+    const labels = { members, sprints: data.database.settings?.sprints, me: userId, ...(!!searchField && { searchIn: searchField }) };
+    return queryRows([row], fields, resolveThisRecord(view, fields, data.thisRecord), appliedQuery, related, data.relatedSchemas, new Date(filterNow), labels).length > 0;
+  }
   async function createInlineRow(cells: Row["cells"] = {}) {
-    if (titleMode(fields[0]) !== "text" || phoneLayout || !inlineRowShows) return createRow(cells);
+    // Hidden at once by the search or the filters: the record opens as a
+    // dialog, so what was made is seen.
+    if (titleMode(fields[0]) !== "text" || phoneLayout || !inlineRowShows || !newRowFound(cells)) return createRow(cells);
     const id = crypto.randomUUID();
     setInlineNewRow(id);
     setEditingCell({ rowId: id, fieldId: fields[0].id });
@@ -3618,15 +3655,22 @@ function DatabaseViewBody({
     const groupShows = groupKey === undefined ? inlineRowShows : !!group && group.rows.length < (groupLimits[group.key] ?? ROW_STEP);
     if (titleMode(fields[0]) !== "text" || phoneLayout || !groupShows) return createRow(cells);
     const id = crypto.randomUUID();
-    setInlineNewRow(id);
-    setEditingCell({ rowId: id, fieldId: fields[0].id, groupKey });
-    const created = await createRow(cells, false, undefined, false, id);
+    // Hidden at once by the search or the filters: the record opens as a
+    // dialog, and is still moved below the row once the server has it.
+    const hidden = !newRowFound(cells);
+    if (!hidden) {
+      setInlineNewRow(id);
+      setEditingCell({ rowId: id, fieldId: fields[0].id, groupKey });
+    }
+    const created = await createRow(cells, hidden, undefined, false, id);
     if (!created) {
-      setEditingCell((open) => (open?.rowId === id ? null : open));
+      if (!hidden) setEditingCell((open) => (open?.rowId === id ? null : open));
       return created;
     }
     if (view.sorts.length || groupKey !== undefined) return created;
     for (let i = 0; i < 20 && !currentRow(id); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    // A reorder still saving would drop this move (submitMove): wait for it.
+    while (orderPending.current && orderSaving.current) await Promise.allSettled([orderSaving.current]);
     const row = currentRow(id);
     if (row) await moveTo(row, after.id, "after");
     return created;
@@ -5830,7 +5874,11 @@ function DatabaseViewBody({
                 if (prefersReducedMotion()) setViewId(v.id);
                 else startTransition(() => setViewId(v.id));
               }}
-              onDoubleClick={() => viewEditable && setRenamingView(v.id)}
+              onDoubleClick={() => {
+                if (!viewEditable) return;
+                setViewMenu(null);
+                setRenamingView(v.id);
+              }}
               // A right-click, or a finger held on the tab (touch screens
               // send no right-click; Android's own one comes after it).
               onContextMenu={viewEditable ? pressTab.bind(v.id).onContextMenu : undefined}

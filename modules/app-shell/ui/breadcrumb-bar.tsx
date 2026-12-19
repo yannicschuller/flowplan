@@ -81,6 +81,13 @@ export function BreadcrumbBar({
       >
         <SidebarSimple size={21} />
       </button>
+      {!settingsDialog && (
+        <HistoryButtons
+          backHint={backHint}
+          forwardHint={forwardHint}
+          describe={describeStep}
+        />
+      )}
       {/* The document list (#1010): on or off; on phones, where it is a
           screen of its own, the way back to it. */}
       <button
@@ -97,78 +104,69 @@ export function BreadcrumbBar({
       >
         <ListDashes size={20} />
       </button>
-      {!settingsDialog && (
-        <>
-          <HistoryButtons
-            backHint={backHint}
-            forwardHint={forwardHint}
-            describe={describeStep}
-          />
-          <a className="breadcrumb-workspace" href="#home">{boot.workspace.name}</a>
+      {/* The path of the page only, as in Notion: the workspace is in the
+          sidebar; a page at the top shows just its icon and title. */}
+      {settingsDialog ? null : screen === "page" && data ? (
+        <PageBreadcrumb
+          segments={[
+            // A page in a sub-space (#818): its spaces first.
+            ...spaceCrumbs(data.page.space_id),
+            ...structuralPath(
+              titledPages,
+              { ...data.page, title: titledPages.find((p) => p.id === data.page.id)?.title ?? data.page.title },
+              data.page.kind === "database" ? recordView : null,
+              boot.recordParents,
+            ),
+          ]}
+          room={phone ? 2 : 4}
+        />
+      ) : screen === "subspace" && subspaceId && boot.spaces.some((sp) => sp.id === subspaceId) ? (
+        <PageBreadcrumb segments={spaceCrumbs(subspaceId, true)} room={phone ? 2 : 4} />
+      ) : screen === "library" && librarySpace ? (
+        <span className="library-crumbs inline-flex items-center gap-fixed-6 min-w-[0]">
+          <a href={`#${LIBRARY_HOME}`}>{t("Bibliothek", "Library")}</a>
           <span className="breadcrumb-divider text-muted-foreground">/</span>
-          {screen === "page" && data ? (
-            <PageBreadcrumb
-              segments={[
-                // A page in a sub-space (#818): its spaces first.
-                ...spaceCrumbs(data.page.space_id),
-                ...structuralPath(
-                  titledPages,
-                  { ...data.page, title: titledPages.find((p) => p.id === data.page.id)?.title ?? data.page.title },
-                  data.page.kind === "database" ? recordView : null,
-                  boot.recordParents,
-                ),
-              ]}
-              room={phone ? 2 : 4}
-            />
-          ) : screen === "subspace" && subspaceId && boot.spaces.some((sp) => sp.id === subspaceId) ? (
-            <PageBreadcrumb segments={spaceCrumbs(subspaceId, true)} room={phone ? 2 : 4} />
-          ) : screen === "library" && librarySpace ? (
-            <span className="library-crumbs inline-flex items-center gap-fixed-6 min-w-[0]">
-              <a href={`#${LIBRARY_HOME}`}>{t("Bibliothek", "Library")}</a>
+          {libraryPlace?.bookId ? (
+            <>
+              <a href={`#${libraryHash(librarySpace.id)}`}>{librarySpace.name}</a>
               <span className="breadcrumb-divider text-muted-foreground">/</span>
-              {libraryPlace?.bookId ? (
+              {libraryPlace.chapterId ? (
                 <>
-                  <a href={`#${libraryHash(librarySpace.id)}`}>{librarySpace.name}</a>
+                  <a href={`#${libraryHash(librarySpace.id, libraryPlace.bookId)}`}>{titledPages.find((p) => p.id === libraryPlace.bookId)?.title || t("Buch", "Book")}</a>
                   <span className="breadcrumb-divider text-muted-foreground">/</span>
-                  {libraryPlace.chapterId ? (
-                    <>
-                      <a href={`#${libraryHash(librarySpace.id, libraryPlace.bookId)}`}>{titledPages.find((p) => p.id === libraryPlace.bookId)?.title || t("Buch", "Book")}</a>
-                      <span className="breadcrumb-divider text-muted-foreground">/</span>
-                      <span>{titledPages.find((p) => p.id === libraryPlace.chapterId)?.title || t("Kapitel", "Chapter")}</span>
-                    </>
-                  ) : (
-                    <span>{titledPages.find((p) => p.id === libraryPlace.bookId)?.title || t("Buch", "Book")}</span>
-                  )}
+                  <span>{titledPages.find((p) => p.id === libraryPlace.chapterId)?.title || t("Kapitel", "Chapter")}</span>
                 </>
               ) : (
-                <span>{librarySpace.name}</span>
+                <span>{titledPages.find((p) => p.id === libraryPlace.bookId)?.title || t("Buch", "Book")}</span>
               )}
-            </span>
+            </>
           ) : (
-            <span className={screen === "home" ? "breadcrumb-home" : undefined}>
-              {
-                {
-                  home: t("Startseite", "Home"),
-                  trash: t("Papierkorb", "Trash"),
-                  inbox: t("Posteingang", "Inbox"),
-                  tasks: t("Meine Aufgaben", "My tasks"),
-                  chat: t("Chat", "Chat"),
-                  meetings: t("Meetings", "Meetings"),
-                  tags: t("Tags", "Tags"),
-                  collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
-                  library: t("Bibliothek", "Library"),
-                  browse: t("Alle Seiten", "All pages"),
-                  graph: t("Graph", "Graph"),
-                  media: t("Medien", "Media"),
-                  study: t("Lernen", "Study"),
-                  settings: t("Einstellungen", "Settings"),
-                  subspace: t("Unterbereich", "Sub-space"),
-                  page: missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : t("Seite", "Page"),
-                }[screen]
-              }
-            </span>
+            <span>{librarySpace.name}</span>
           )}
-        </>
+        </span>
+      ) : (
+        <span className={screen === "home" ? "breadcrumb-home" : undefined}>
+          {
+            {
+              home: t("Startseite", "Home"),
+              trash: t("Papierkorb", "Trash"),
+              inbox: t("Posteingang", "Inbox"),
+              tasks: t("Meine Aufgaben", "My tasks"),
+              chat: t("Chat", "Chat"),
+              meetings: t("Meetings", "Meetings"),
+              tags: t("Tags", "Tags"),
+              collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
+              library: t("Bibliothek", "Library"),
+              browse: t("Alle Seiten", "All pages"),
+              graph: t("Graph", "Graph"),
+              media: t("Medien", "Media"),
+              study: t("Lernen", "Study"),
+              settings: t("Einstellungen", "Settings"),
+              subspace: t("Unterbereich", "Sub-space"),
+              page: missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : t("Seite", "Page"),
+            }[screen]
+          }
+        </span>
       )}
     </div>
     </>

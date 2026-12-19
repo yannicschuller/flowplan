@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { openPageMenu, phoneTopBar } from "./page-top-bar";
+import { openPageMenu, phoneTopBar, searchPageMenu } from "./page-top-bar";
 
 test("follow a page, see changes since the last visit and recently viewed pages", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
@@ -43,12 +43,19 @@ test("follow a page, see changes since the last visit and recently viewed pages"
     await expect(follow).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
   } else {
-    const follow = page.getByRole("button", { name: "Nicht mehr folgen" });
-    await expect(follow).toHaveAttribute("aria-pressed", "true");
-    await follow.click();
-    await expect(page.getByRole("button", { name: "Seite folgen" })).toHaveAttribute("aria-pressed", "false");
-    await page.getByRole("button", { name: "Seite folgen" }).click();
-    await expect(page.getByRole("button", { name: "Nicht mehr folgen" })).toBeVisible();
+    // "Benachrichtigen" in the menu: "Bei Änderungen" or "Aus" (the search lists both).
+    const choose = async (name: "Bei Änderungen" | "Aus", followingBefore: boolean) => {
+      await openPageMenu(page);
+      await searchPageMenu(page, "Benachrichtigen");
+      await expect(page.getByRole("menuitemcheckbox", { name: "Bei Änderungen", exact: true })).toHaveAttribute("aria-checked", String(followingBefore));
+      await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
+    };
+    await choose("Aus", true);
+    await choose("Bei Änderungen", false);
+    await openPageMenu(page);
+    await searchPageMenu(page, "Benachrichtigen");
+    await expect(page.getByRole("menuitemcheckbox", { name: "Bei Änderungen", exact: true })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
   }
 
   // Someone else changes the page while we are away.

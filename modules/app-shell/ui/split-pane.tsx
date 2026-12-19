@@ -32,6 +32,7 @@ import { ViewSkeleton } from "@/modules/ui/ui/skeleton";
 import { useOpenMode } from "@/modules/document-model/page-mode-client";
 import { featureModules } from "@/modules/feature-modules/feature-modules-client";
 import { PAGE_KIND_MODULE } from "@/modules/instance/feature-modules";
+import { useSmallTextPages } from "@/modules/document-model/small-text-client";
 import { CompactPageTitle, OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass, type Backlink } from "@/modules/documents/ui/page-chrome";
 import { COMPACT_HEADER_CLASS, compactHeaderOn } from "@/modules/database-model/compact-header";
 import { WhiteboardTitleCard } from "@/modules/whiteboards/ui/title-card";
@@ -256,6 +257,7 @@ export function SplitPane({
   variant?: "split" | "center";
 }) {
   const t = useT();
+  const smallTextPages = useSmallTextPages();
   // The page's kept copy (modules/shared/swr-cache.ts): the one the main frame keeps
   // too, so a page open there shows here at once, also without a server.
   const [data, setData] = useState<PaneData | null>(() => kept(pageId, workspaceId)),
@@ -527,11 +529,11 @@ export function SplitPane({
         {/* The same layout and classes as the main frame's page (#652). */}
         <div className={`page-layout${boardFull ? " board-full" : ""}`}>
           {!data ? (
-            <article className={page ? pageContentClass(page, { fullWidth: showsFullWidth(page.full_width, allPagesWide), blockRoom: page.kind === "document" && !page.locked }) : "page-content"}>
+            <article className={page ? pageContentClass(page, { fullWidth: showsFullWidth(page.full_width, allPagesWide), smallText: smallTextPages.has(page.id), blockRoom: page.kind === "document" && !page.locked }) : "page-content"}>
               <ViewBoundary key={pageId}>{body}</ViewBoundary>
             </article>
           ) : (
-            <article className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom: !!blockRoom, extra: `${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}>
+            <article className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), smallText: smallTextPages.has(data.page.id), blockRoom: !!blockRoom, extra: `${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}>
               {!boardFull && !compactHead && <PageCover page={data.page} images={data.images} onChange={editable ? () => setCoverPicker(true) : undefined} />}
               {!boardFull && !compactHead && pageHead}
               {!boardFull && !compactHead && pageMeta}

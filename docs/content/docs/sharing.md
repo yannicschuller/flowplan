@@ -4,13 +4,15 @@ keywords: Teilen, Link, Freigabelink, Gäste, Einladen, Passwort, Ablaufdatum, R
 
 # Teilen
 
-**Teilen** oben rechts auf jeder Seite (auf dem Telefon oben im Menü `⋯`) öffnet **Seite teilen**. Eine Zeile oben fasst zusammen, wie die Seite gerade geteilt ist – Bereich, Personen, Links und ob sie veröffentlicht ist. Darunter regeln drei Reiter je eine Sache: **Personen** (wer im Arbeitsbereich zugreifen darf), **Links** (benannte Links für Außenstehende; nur für alle, die mehr als lesen dürfen) und **Web** (die Veröffentlichung). Längere Erklärungen stehen hinter dem kleinen **(i)**. Unten kopiert **Link zur Seite kopieren** die Adresse der Seite für alle mit Zugriff, **Fertig** schließt den Dialog.
+**Teilen** oben rechts auf jeder Seite (auf dem Telefon oben im Menü `⋯`) öffnet **Seite teilen** als Fenster unter dem Knopf, auf dem Telefon von unten. Der Reiter **Teilen** zeigt, wer Zugriff hat: Personen lädst du mit ihrer E-Mail-Adresse ein, **Allgemeiner Zugriff** fasst zusammen, wie die Seite sonst geteilt ist – Bereich, Links und ob sie veröffentlicht ist. **Erweitert** klappt die benannten Links für Außenstehende auf (nur für alle, die mehr als lesen dürfen). Der Reiter **Veröffentlichen** regelt die Veröffentlichung. Längere Erklärungen stehen hinter dem kleinen **(i)**. Unten kopiert **Link kopieren** die Adresse der Seite für alle mit Zugriff; Esc oder ein Klick daneben schließt das Fenster.
+
+Die Reiter **Teilen** und **Veröffentlichen** und der Knopf **Erweitert** lösen die früheren Reiter **Personen**, **Links** und **Web** ab. {since=0.15.1}
 
 Eine Seite für alle mit dem Link öffentlich machen: [Im Web veröffentlichen](/publishing).
 
 ## Zugriff im Arbeitsbereich
 
-Seiten erben die Rechte ihres Bereichs und ihrer übergeordneten Seiten; der Reiter **Personen** nennt unter der Liste, wer über den Bereich dazukommt (etwa „Dazu alle 8 Mitglieder des Bereichs Team“, mit **Bereich verwalten** für alle, die das dürfen). Zusätzlich lassen sich einzelnen Personen oder Gruppen Rechte geben:
+Seiten erben die Rechte ihres Bereichs und ihrer übergeordneten Seiten; der Reiter **Teilen** nennt unter der Liste, wer über den Bereich dazukommt (etwa „Dazu alle 8 Mitglieder des Bereichs Team“, mit **Bereich verwalten** für alle, die das dürfen). Zusätzlich lassen sich einzelnen Personen oder Gruppen Rechte geben:
 
 | Rolle | Darf |
 | --- | --- |
@@ -21,7 +23,7 @@ Private Bereiche und Seiten sind nur für Freigegebene sichtbar. Gäste sehen au
 
 ### Eine Seite mit einer Person teilen
 
-Eine Seite oder Datenbank lässt sich mit einer Person teilen, die nicht im Arbeitsbereich ist – ohne sie in den ganzen Arbeitsbereich aufzunehmen. **Teilen → Personen**: E-Mail-Adresse eingeben (Mitglieder werden vorgeschlagen), **Ansehen** oder **Bearbeiten** wählen, **Hinzufügen**.
+Eine Seite oder Datenbank lässt sich mit einer Person teilen, die nicht im Arbeitsbereich ist – ohne sie in den ganzen Arbeitsbereich aufzunehmen. **Teilen**: E-Mail-Adresse eingeben (Mitglieder werden vorgeschlagen), **Ansehen** oder **Bearbeiten** wählen, **Einladen**.
 
 - **Die Person hat schon ein Konto auf dieser Instanz** (mit bestätigter Adresse)**:** Sie hat sofort Zugriff auf die Seite samt Unterseiten und bekommt eine Benachrichtigung im Posteingang („… hat „Seite“ mit dir geteilt“) und – wenn die Instanz E-Mails verschickt – sofort eine E-Mail mit Link zur Seite. Unter **Einstellungen → Benachrichtigungen → Mit dir geteilte Seiten** lässt sich die E-Mail abschalten. Ist sie noch nicht im Arbeitsbereich, kommt sie als **Gast** dazu und sieht nur, was mit ihr geteilt ist.
 - **Noch kein Konto:** Sie bekommt eine Einladung per E-Mail (wenn eingerichtet) und steht als „Eingeladen“ in der Liste. Legt sie mit dieser Adresse ein Konto an, ist die Seite sofort da. Das gilt auch für ein Konto, dessen Adresse noch nicht bestätigt ist – dann öffnet erst der Einladungslink (**Einstellungen → Mitglieder → Ausstehende Einladungen → Link kopieren**) die Seite.
@@ -33,10 +35,10 @@ Eine Freigabe unter **Personen** kann einem Mitglied auf dieser Seite auch *weni
 
 ### Zugang für jemanden anfragen {since=0.12.5}
 
-Darfst du eine Seite nur lesen, kannst du sie trotzdem weitergeben – über eine Anfrage an die, die teilen dürfen. **Teilen → Personen → Zugang für jemanden anfragen**: E-Mail-Adresse eingeben (Mitglieder werden vorgeschlagen), auf Wunsch eine kurze **Nachricht**, dann **Anfrage senden**. Anfragen lässt sich nur **Ansehen** – nie mehr, als du selbst hast.
+Darfst du eine Seite nur lesen, kannst du sie trotzdem weitergeben – über eine Anfrage an die, die teilen dürfen. **Teilen → Zugang für jemanden anfragen**: E-Mail-Adresse eingeben (Mitglieder werden vorgeschlagen), auf Wunsch eine kurze **Nachricht**, dann **Anfrage senden**. Anfragen lässt sich nur **Ansehen** – nie mehr, als du selbst hast.
 
-- **Wer entscheidet:** genau die, die unter **Personen** selbst hinzufügen dürfen – die Eigentümer des Arbeitsbereichs und des Bereichs, sofern sie die Seite sehen. Sie bekommen eine Benachrichtigung der Art **Zugangsanfragen für andere** (Posteingang, Push und E-Mail nach ihren Einstellungen) mit **Genehmigen** und **Ablehnen** und sehen offene Anfragen auch oben im Reiter **Personen**.
-- **Genehmigen** wirkt wie **Personen → Ansehen → Hinzufügen** für diese Adresse: Wer nicht im Arbeitsbereich ist, kommt als Gast dazu, wer kein Konto hat, bekommt die Einladung, und die übliche E-Mail geht hinaus. Wer die Seite schon sehen kann, behält seinen Zugriff unverändert.
+- **Wer entscheidet:** genau die, die unter **Teilen** selbst hinzufügen dürfen – die Eigentümer des Arbeitsbereichs und des Bereichs, sofern sie die Seite sehen. Sie bekommen eine Benachrichtigung der Art **Zugangsanfragen für andere** (Posteingang, Push und E-Mail nach ihren Einstellungen) mit **Genehmigen** und **Ablehnen** und sehen offene Anfragen auch oben im Reiter **Personen**.
+- **Genehmigen** wirkt wie **Teilen → Ansehen → Einladen** für diese Adresse: Wer nicht im Arbeitsbereich ist, kommt als Gast dazu, wer kein Konto hat, bekommt die Einladung, und die übliche E-Mail geht hinaus. Wer die Seite schon sehen kann, behält seinen Zugriff unverändert.
 - Es zählt die erste Entscheidung; die Benachrichtigungen der anderen verschwinden. Du erfährst im Posteingang, ob genehmigt oder abgelehnt wurde.
 - Unter **Deine offenen Anfragen** siehst du deine Anfragen und kannst sie **Zurückziehen**. Fragen mehrere für dieselbe Adresse an, ist das eine Anfrage. Nach 30 Tagen ohne Entscheidung läuft sie ab.
 - Je Seite sind höchstens drei Anfragen gleichzeitig offen, dazu gilt ein Stundenlimit. Wer die Seite sehen kann, erfährst du dabei nicht.
@@ -51,11 +53,11 @@ Für Menschen ohne Konto – Besucher, Kunden, die Familie außerhalb des Arbeit
 
 Auf Instanzen, die öffentliches Teilen begrenzen, dürfen neue Konten solche Links und Veröffentlichungen erst später anlegen – der Dialog sagt, ab wann ([Wer öffentlich teilen darf](/publishing#wer-auf-dieser-instanz-oeffentlich-teilen-darf)). {since=0.13.0}
 
-Beides braucht Bearbeitungsrechte auf der Seite: Den Reiter **Links** sieht nur, wer mehr als lesen darf, und der Schalter unter **Web** bleibt für die anderen ausgegraut mit „Zum Veröffentlichen brauchst du Bearbeitungsrechte auf dieser Seite.“ Darfst du eine Seite nur lesen, bitte jemanden mit Bearbeitungsrechten, den Link anzulegen.
+Beides braucht Bearbeitungsrechte auf der Seite: **Erweitert** sieht nur, wer mehr als lesen darf, und der Schalter unter **Veröffentlichen** bleibt für die anderen ausgegraut mit „Zum Veröffentlichen brauchst du Bearbeitungsrechte auf dieser Seite.“ Darfst du eine Seite nur lesen, bitte jemanden mit Bearbeitungsrechten, den Link anzulegen.
 
 ## Links mit eigenen Berechtigungen
 
-Im Reiter **Links** entstehen mit **+ Neuer Link** beliebig viele benannte Links, z. B. „Feedback vom Kunden“: Name und Berechtigung wählen, auf Wunsch Unterseiten, Passwort und Ablaufdatum, dann **Link erstellen**. Jeder Link in der Liste hat einen Knopf zum Kopieren und ein Menü **⋯**.
+Unter **Erweitert** entstehen mit **+ Neuer Link** beliebig viele benannte Links, z. B. „Feedback vom Kunden“: Name und Berechtigung wählen, auf Wunsch Unterseiten, Passwort und Ablaufdatum, dann **Link erstellen**. Jeder Link in der Liste hat einen Knopf zum Kopieren und ein Menü **⋯**.
 
 | Linkberechtigung | Besucher dürfen |
 | --- | --- |
@@ -82,7 +84,7 @@ Teilst du ein Whiteboard oder ein Notizbuch per Link mit **Lesen, kommentieren u
 
 ### Passwort und Ablaufdatum
 
-Links mit eigenen Berechtigungen und [Veröffentlichungen](/publishing) können ein **Passwort** und ein **Ablaufdatum** haben – beim Erstellen oder später: bei Links über **⋯ → Passwort und Ablaufdatum**, bei der Veröffentlichung im Reiter **Web** unter **Passwort** und **Läuft ab**. Die Liste zeigt „Passwort“ bzw. „läuft ab am …“.
+Links mit eigenen Berechtigungen und [Veröffentlichungen](/publishing) können ein **Passwort** und ein **Ablaufdatum** haben – beim Erstellen oder später: bei Links über **⋯ → Passwort und Ablaufdatum**, bei der Veröffentlichung im Reiter **Veröffentlichen** unter **Passwort** und **Läuft ab**. Die Liste zeigt „Passwort“ bzw. „läuft ab am …“.
 
 - Besucher geben das Passwort einmal pro Gerät ein. Es gilt bis zu 12 Stunden und nur für diesen Link; ein neues Passwort meldet alle Besucher ab.
 - Zehn falsche Versuche in 15 Minuten sperren die Adresse für diesen Link.
