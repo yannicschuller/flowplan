@@ -349,10 +349,10 @@ import { useMedia } from "@/modules/ui/ui/use-media";
 import { TOUCH_PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { openFlashcardsAi } from "@/modules/ui/ui/flashcards-ai";
 // The caret's place in the window, for a popover there (the "@" picker).
-function caretAnchor(view: { state: { selection: { from: number } }; coordsAtPos: (pos: number) => { left: number; top: number; bottom: number } }) {
+function caretAnchor(view: { dom: Element; state: { selection: { from: number } }; coordsAtPos: (pos: number) => { left: number; top: number; bottom: number } }) {
   try {
     const at = view.coordsAtPos(view.state.selection.from);
-    return { left: at.left, top: at.top, bottom: at.bottom };
+    return { left: at.left, top: at.top, bottom: at.bottom, host: view.dom };
   } catch {
     return null;
   }
@@ -752,7 +752,7 @@ function TiptapSession({
   const htmlStale = useRef(false),
     htmlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Where the caret was when "@" opened the mention picker: a popover there.
-  const [referenceAnchor, setReferenceAnchor] = useState<{ left: number; top: number; bottom: number } | null>(null);
+  const [referenceAnchor, setReferenceAnchor] = useState<{ left: number; top: number; bottom: number; host?: Element | null } | null>(null);
   const [references, setReferences] = useState(false),
     [referenceQuery, setReferenceQuery] = useState(""),
     [embed, setEmbed] = useState(false),

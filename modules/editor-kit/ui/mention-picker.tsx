@@ -26,6 +26,7 @@ import { createPortal } from "react-dom";
 import { CalendarBlank, CalendarDots, FilePlus } from "@phosphor-icons/react";
 import { nodeOf } from "@/modules/ui/dom-target";
 import { useEscapeLayer } from "@/modules/ui/ui/escape-layers";
+import { layerHost } from "@/modules/ui/ui/layer-host";
 import { safeInsets } from "@/modules/ui/ui/safe-area";
 import { usePhone } from "@/modules/ui/ui/use-phone";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -130,7 +131,8 @@ export function MentionPicker({
   // not a dialog. Then the dates come first (today and tomorrow while
   // nothing is typed), then people and pages; records and files only once
   // something is typed, "New page" last. On a phone it stays a sheet.
-  anchor?: { left: number; top: number; bottom: number } | null;
+  // `host`: the editor, so the popover stays inside a dialog around it.
+  anchor?: { left: number; top: number; bottom: number; host?: Element | null } | null;
   // "Neue Seite": a sub-page linked where the "@" was.
   onCreatePage?: () => void;
 }) {
@@ -409,7 +411,7 @@ export function MentionPicker({
       >
         {content}
       </div>,
-      document.body,
+      layerHost(anchor?.host),
     );
   }
   return (

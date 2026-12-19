@@ -58,6 +58,7 @@ import {
   TextOutdent,
   TextT,
   Trash,
+  TextAa,
 } from "@phosphor-icons/react";
 import {
   useCallback,
@@ -122,6 +123,8 @@ import EmojiPicker from "@/modules/ui/ui/emoji-picker";
 import { TEXT_DIRECTION_TYPES, setBlockDirection, textDirection, type BlockDirection } from "@/modules/document-model/text-direction";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
+import { registerBlockMenuOpener, type BlockMenuRequest } from "@/modules/documents/block-menu-request";
+import { lastBlockColor, rememberBlockColor } from "@/modules/documents/recent-colors";
 import { usePhone } from "@/modules/ui/ui/use-phone";
 import { showToast } from "@/modules/ui/ui/toast";
 import { layerHost } from "@/modules/ui/ui/layer-host";
@@ -1086,7 +1089,10 @@ export function DocumentBlockControls({
   // The menu was opened by a click on a handle, which chose its block
   // (#264): the choice ends with the menu, unless Esc closed it.
   const menuChose = useRef(false);
+  // The text menu's rarer formatting, while it opened the menu (its "…").
+  const formatItems = useRef<BlockMenuItem[] | null>(null);
   function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect, chip?: number) {
+    formatItems.current = null;
     if (menu?.handle === handle && !at) return closeMenu();
     // A handle of chosen blocks (#237): the menu for all of them. Another
     // handle chooses its block, like Notion (#264): the keys (⇧↑/↓, ⌘A,
@@ -1140,12 +1146,35 @@ export function DocumentBlockControls({
     if (event.buttons) window.addEventListener("mouseup", open, { once: true, capture: true });
     else open();
   });
+  // The text menu asks for the menu of the block its selection is in
+  // (modules/documents/block-menu-request.ts): the innermost block around
+  // the selection's start that shows a handle, at the text menu's button.
+  const onMenuRequest = useEffectEvent((request: BlockMenuRequest) => {
+    if (!editor?.isEditable || picking || !surface.current) return false;
+    const from = editor.state.selection.from;
+    const around = all
+      .filter((b) => b.pos < from && from < b.end)
+      .sort((a, b) => b.pos - a.pos);
+    for (const block of around) {
+      const handle = surface.current.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${block.pos}"]`);
+      if (!handle) continue;
+      openMenu(handle, block, request.view, request.anchor);
+      formatItems.current = request.format?.length ? request.format : null;
+      return true;
+    }
+    return false;
+  });
+  useSubscription(() => {
+    if (!editor) return () => {};
+    return registerBlockMenuOpener(editor.view.dom, (request) => onMenuRequest(request));
+  }, [editor]);
   useSubscription(() => {
     const context = (event: MouseEvent) => onCardMenu(event);
     document.addEventListener("contextmenu", context, true);
     return () => document.removeEventListener("contextmenu", context, true);
   }, []);
   function closeMenu(reason?: BlockMenuClose) {
+    formatItems.current = null;
     const handle = menu?.handle;
     const chose = menuChose.current;
     menuChose.current = false;
@@ -1991,6 +2020,7 @@ export function DocumentBlockControls({
       if (!editor?.isEditable) return;
       const tr = editor.state.tr;
       if (!setBlockColors(tr, blocks.map((b) => b.pos), value)) return;
+      rememberBlockColor(value);
       editor.view.dispatch(tr.setMeta(BLOCK_SELECTION_META, [...selected.current]));
       setTick((n) => n + 1);
     };
@@ -2002,18 +2032,32 @@ export function DocumentBlockControls({
             A
           </span>
         ),
-        label: name ? labels[name] : t("Standard", "Default"),
-        ariaLabel: background ? (name ? t(`${labels[name]} (Hintergrund)`, `${labels[name]} background`) : t("Standardhintergrund", "Default background")) : undefined,
+        // Named with what they colour, as Notion's: "Red text", "Red background".
+        label: background
+          ? name
+            ? t(`${labels[name]} (Hintergrund)`, `${labels[name]} background`)
+            : t("Standardhintergrund", "Default background")
+          : name
+            ? t(`${labels[name]} (Text)`, `${labels[name]} text`)
+            : t("Standardtext", "Default text"),
         keywords: `${name || "default"} ${background ? "background hintergrund" : "text colour color farbe"}`,
         checked: current === value,
         run: paint(value),
       };
     };
+    // The colour applied last from this menu, one click away.
+    const last = lastBlockColor();
+    const lastItem = last === undefined ? null : entry(last, !!last?.endsWith("-background"));
+    const lastEntry: BlockMenuItem[] =
+      lastItem && typeof lastItem === "object" && "label" in lastItem
+        ? [{ heading: t("Zuletzt verwendet", "Last used") }, { ...lastItem, ariaLabel: t(`Zuletzt verwendet: ${lastItem.label}`, `Last used: ${lastItem.label}`), keywords: `last used ${lastItem.keywords ?? ""}` }]
+        : [];
     return [
+      ...lastEntry,
       { heading: t("Textfarbe", "Text colour") },
       entry(null, false),
       ...BLOCK_COLOR_NAMES.map((name) => entry(name, false)),
-      { heading: t("Hintergrund", "Background") },
+      { heading: t("Hintergrundfarbe", "Background colour") },
       entry(null, true),
       ...BLOCK_COLOR_NAMES.map((name) => entry(`${name}-background`, true)),
     ];
@@ -2114,6 +2158,11 @@ export function DocumentBlockControls({
     if (chosenBlocks.length && chosenBlocks.every((b) => colorable(b.node))) {
       items.push({ icon: <Palette />, label: t("Farbe", "Colour"), keywords: "colour color farbe background hintergrund", view: "blockColor" });
       views.blockColor = { title: t("Farbe", "Colour"), items: colorItems(chosenBlocks) };
+    }
+    // From the text menu's "…": its rarer formatting (superscript, align …).
+    if (formatItems.current) {
+      items.push({ icon: <TextAa />, label: t("Formatieren", "Format"), keywords: "format formatieren superscript subscript align", view: "format" });
+      views.format = { title: t("Formatieren", "Format"), items: formatItems.current };
     }
     if (only?.node.type.name === "callout") {
       const labels = calloutLabels(t);

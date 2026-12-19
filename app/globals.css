@@ -20283,7 +20283,7 @@ h3 .block-reactions {
 /* Its lists: Turn into, colour, "…". */
 .text-menu-sub {
   z-index: 90;
-  min-width: 200px;
+  min-width: 220px;
   max-height: min(420px, calc(100dvh - 24px));
   overflow-y: auto;
 }
@@ -20295,8 +20295,9 @@ h3 .block-reactions {
 .text-menu-sub .text-menu-sub-item > span {
   flex: 1;
 }
+/* The current entry keeps the body colour; its tick marks it. */
 .text-menu-sub .text-menu-sub-item.active {
-  color: var(--blue);
+  color: var(--text);
 }
 .text-menu-sub-label {
   padding: 4px 10px 2px;
@@ -20537,13 +20538,17 @@ h3 .block-reactions {
 /* The colour panel of the text menu: Recently used, then five to a row. */
 .text-menu-sub .color-menu {
   min-width: 0;
-  width: 208px;
+  width: 190px;
   padding: 6px;
 }
+.text-menu-sub .color-swatches {
+  grid-template-columns: repeat(5, 30px);
+  justify-content: space-between;
+}
 .text-menu-sub .color-swatch {
-  width: 100%;
-  height: 28px;
-  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   font-size: var(--text-md);
 }
 .text-menu-sub .color-swatch.background {
