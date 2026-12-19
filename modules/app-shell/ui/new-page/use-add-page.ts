@@ -116,8 +116,9 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
   // to the trash; "Rückgängig" brings it back. Nothing else of the page is
   // lost: it has no text and no sub-pages (the chips are shown only then).
   const [converting, setConverting] = useState(false);
+  const canConvert = !!data?.properties && !data.page.protected_at && !data.properties.tags.length && !Object.keys(data.properties.values).length;
   async function emptyPageToDatabase(page: Page, type: StartViewType, viewName: string) {
-    if (converting) return;
+    if (converting || !canConvert || data.page.id !== page.id) return;
     if (deviceOffline()) {
       showNotice(offlineNoteText());
       return;
@@ -343,6 +344,6 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
       }),
     [],
   );
-  return { liveSpaces, currentSpaceId, newBlankPage, emptyPageToDatabase, converting, newPageFromNavigation, addPage, filePagesCreated, filePages, setSheetDatabases, filesDrop, setFilesDrop, dropFilesOnDatabase, sheetDatabases, fileDrop, setFileDrop, fileUploadDialog, setFileUploadDialog, uploadFilePages, pickFilePages, createLibraryPage, subPageImpl, subPageCreator };
+  return { liveSpaces, currentSpaceId, newBlankPage, emptyPageToDatabase: canConvert ? emptyPageToDatabase : undefined, converting, newPageFromNavigation, addPage, filePagesCreated, filePages, setSheetDatabases, filesDrop, setFilesDrop, dropFilesOnDatabase, sheetDatabases, fileDrop, setFileDrop, fileUploadDialog, setFileUploadDialog, uploadFilePages, pickFilePages, createLibraryPage, subPageImpl, subPageCreator };
 }
 export type AddPage = ReturnType<typeof useAddPage>;

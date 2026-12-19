@@ -14,7 +14,7 @@ const { command, bootstrap } = await import("../modules/api/api");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Lena", "lena@example.test");
-const lena = { id: uid, name: "Lena", email: "lena@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
+const lena = { id: uid, unlockKey: id(), name: "Lena", email: "lena@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(uid, "Leer");
 const space = (await bootstrap(lena, wid)).spaces[0].id;
 const create = async (title: string, parentId?: string) =>
@@ -62,4 +62,24 @@ test("without onlyIfEmpty a page with content is trashed as before", async () =>
   await run("UPDATE documents SET html=? WHERE page_id=?", "<p>Inhalt</p>", page);
   await command(lena, { action: "page.delete", pageId: page });
   assert.equal(await trashed(page), true);
+});
+
+test("even an unlocked protected page cannot become an unprotected sibling", async () => {
+  const page = await create("Geschützt");
+  await command(lena, { action: "protection.set", spaceId: space, password: "geheim-123" });
+  await command(lena, { action: "protection.page", pageId: page, protected: true });
+  await refused(page);
+  assert.equal(await trashed(page), false);
+});
+
+test("a page with tags or property values stays", async () => {
+  const tagged = await create("Tag");
+  await command(lena, { action: "page.properties", pageId: tagged, addTags: ["Kunde"] });
+  await refused(tagged);
+  assert.equal(await trashed(tagged), false);
+  const valued = await create("Wert");
+  const field = createdResult(await command(lena, { action: "property.save", workspaceId: wid, name: "Budget", type: "number" })).id;
+  await command(lena, { action: "page.properties", pageId: valued, values: { [field]: 0 } });
+  await refused(valued);
+  assert.equal(await trashed(valued), false);
 });

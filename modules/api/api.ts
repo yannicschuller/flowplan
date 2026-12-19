@@ -2735,11 +2735,13 @@ async function runCommand(
         // checked here, in the transaction that trashes it. The page's row
         // is locked so no sub-page joins it meanwhile.
         if (b.onlyIfEmpty === true) {
-          await one(`SELECT id FROM pages WHERE id=?${sql.forUpdate()}`, p.id);
+          const current = await one<Page>(`SELECT * FROM pages WHERE id=?${sql.forUpdate()}`, p.id);
+          const meta = await pageMeta(p.id);
           const doc = await one<{ html: string }>(`SELECT html FROM documents WHERE page_id=?${sql.forUpdate()}`, p.id);
           const child = await one("SELECT id FROM pages WHERE parent_id=? AND deleted_at IS NULL LIMIT 1", p.id);
           // An encrypted page's text is not readable here: it never counts as empty.
-          if (p.kind !== "document" || (await isEncryptedPage(p)) || !emptyDocumentHtml(doc?.html ?? "") || child) throw new HttpError(412, "Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.");
+          if (!current || current.kind !== "document" || current.protected_at || meta.tags.length || Object.keys(meta.values).length ||
+              (await isEncryptedPage(current)) || !emptyDocumentHtml(doc?.html ?? "") || child) throw new HttpError(412, "Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.");
         }
         await trashPageTree(user, p.id);
         break;
@@ -5771,7 +5773,7 @@ import { setRowRepeat } from "@/modules/database-model/repeat-records";
 import { parseRepeat } from "@/modules/shared/recurrence";
 import { pageOwnerInput, pageReviewInput, reviewsDue, setPageOwner, setPageReview } from "@/modules/documents/page-review";
 import { parseAliases, setPageAliases } from "@/modules/documents/page-aliases";
-import { applyPortableMeta, canManageScope, frontmatterMeta, memberByName, pagePropertiesCommand, setPageValues, portableMeta, workspaceTaxonomy } from "@/modules/documents/page-properties-server";
+import { applyPortableMeta, canManageScope, frontmatterMeta, memberByName, pageMeta, pagePropertiesCommand, setPageValues, portableMeta, workspaceTaxonomy } from "@/modules/documents/page-properties-server";
 import { prepareTagFields, reconcileTagFields, tagCells } from "@/modules/databases/tag-fields";
 import { applyMovePlan, changeScope, metaUsage, moveForeignMeta, needsPlanMessage, metaPlanInput } from "@/modules/documents/meta-scope-server";
 import { choiceFor } from "@/modules/document-model/meta-scope";

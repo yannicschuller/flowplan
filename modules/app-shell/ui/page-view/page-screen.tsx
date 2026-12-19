@@ -496,7 +496,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                     !activePages.some((p) => p.parent_id === data.page.id) ? (
                       <EmptyPageStart
                         busy={converting}
-                        onDatabase={(type, name) => runWorkspaceAction(emptyPageToDatabase(data.page, type, name))}
+                        onDatabase={emptyPageToDatabase && ((type, name) => runWorkspaceAction(emptyPageToDatabase(data.page, type, name)))}
                         onTemplates={openTemplates}
                         onImport={() => setImportWizard(true)}
                       />

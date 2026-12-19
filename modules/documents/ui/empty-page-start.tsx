@@ -19,7 +19,7 @@ export function EmptyPageStart({
   onImport,
   busy,
 }: {
-  onDatabase: (type: StartViewType, name: string) => void;
+  onDatabase?: (type: StartViewType, name: string) => void;
   onTemplates: () => void;
   onImport: () => void;
   busy?: boolean;
@@ -41,10 +41,12 @@ export function EmptyPageStart({
         {t("Erste Schritte mit", "Get started with")}
       </span>
       <div className="empty-start-chips">
-        <button type="button" className="empty-start-chip" disabled={busy} onClick={() => onDatabase("table", names.table)}>
-          <Table size={16} aria-hidden />
-          {t("Datenbank", "Database")}
-        </button>
+        {onDatabase && (
+          <button type="button" className="empty-start-chip" disabled={busy} onClick={() => onDatabase("table", names.table)}>
+            <Table size={16} aria-hidden />
+            {t("Datenbank", "Database")}
+          </button>
+        )}
         <button type="button" className="empty-start-chip" onClick={onTemplates}>
           <SquaresFour size={16} aria-hidden />
           {t("Vorlagen", "Templates")}
@@ -53,7 +55,7 @@ export function EmptyPageStart({
           <DownloadSimple size={16} aria-hidden />
           {t("Import", "Import")}
         </button>
-        <Dropdown.Root open={more} onOpenChange={setMore}>
+        {onDatabase && <Dropdown.Root open={more} onOpenChange={setMore}>
           <Dropdown.Trigger asChild>
             <button type="button" className="empty-start-chip empty-start-more" disabled={busy} aria-label={t("Mehr", "More")} title={t("Mehr", "More")}>
               <DotsThree size={18} weight="bold" aria-hidden />
@@ -77,7 +79,7 @@ export function EmptyPageStart({
               </Dropdown.Item>
             </Dropdown.Content>
           </Dropdown.Portal>
-        </Dropdown.Root>
+        </Dropdown.Root>}
       </div>
     </div>
   );
