@@ -11265,23 +11265,84 @@ tr.order-drop-after > td {
 }
 
 .code-block-view {
+  /* A grey box without a frame or a header; the tools float in a small bar
+     at the top right while the block is pointed at or holds the focus. */
+  position: relative;
   margin: 18px 0;
   min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--surface);
   overflow: hidden;
   font-family: var(--font-ui);
 }
 .code-block-toolbar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  justify-content: flex-end;
+  gap: 2px;
+  max-width: calc(100% - 12px);
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--popover-bg, var(--bg));
+  box-shadow: var(--shadow);
   font-size: var(--text-sm);
   color: var(--secondary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s var(--ease-out);
+}
+.code-block-view:is(:focus-within, :has(.code-language-suggestion)) > .code-block-toolbar {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .code-block-view:hover > .code-block-toolbar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+/* Touch screens have no pointing: the bar stays. */
+@media (hover: none) {
+  .code-block-view > .code-block-toolbar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-block-toolbar {
+    transition: none;
+  }
+}
+.code-block-toolbar .code-block-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--secondary);
+}
+.code-block-toolbar .code-block-icon:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.code-block-toolbar .code-block-icon.copied {
+  color: var(--ok);
+}
+.code-block-options .code-option-action {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
 }
 .code-block-toolbar label {
   display: flex;
@@ -11387,9 +11448,13 @@ tr.order-drop-after > td {
   gap: 6px;
   max-width: 220px;
   padding: 4px 8px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--bg);
+  background: none;
+  color: var(--secondary);
+}
+.code-block-toolbar .code-language-button:hover {
+  background: var(--hover);
   color: var(--text);
 }
 .code-language-button > span {
@@ -11449,7 +11514,7 @@ tr.order-drop-after > td {
 .code-block-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   margin-left: auto;
 }
 .code-view-switch {
