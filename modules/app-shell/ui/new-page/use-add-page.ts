@@ -6,17 +6,20 @@ import { frameOfElement } from "../frame-tabs";
 import { setSubPageCreator, type SubPageCreator } from "@/modules/documents/ui/sub-page-create";
 import { useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import type { Page, PageKind } from "@/modules/shared/types";
-import { api, deviceOffline, offlineNotice as offlineNoteText, showNotice, needsConnection } from "@/modules/ui/ui/ui";
+import type { Field, Page, PageKind, View } from "@/modules/shared/types";
+import { showUndo } from "@/modules/ui/ui/toast";
+import type { StartViewType } from "@/modules/documents/ui/empty-page-start";
+import { api, ApiError, deviceOffline, offlineNotice as offlineNoteText, showNotice, needsConnection } from "@/modules/ui/ui/ui";
 import { encryptTitle, openSpace } from "@/modules/auth/ui/e2ee-store";
 import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
+import { runWorkspaceAction } from "../background-tasks";
 import { useFilePageDrops } from "../use-file-page-drops";
 import type { TitleFocus } from "./use-title-focus";
 import type { WorkspaceView } from "../shell-data/use-workspace-view";
 import type { ShellEnvironment } from "../use-shell-environment";
 import type { PageOpening } from "../navigation/use-open-page";
 import { rememberedDatabaseKind } from "@/modules/databases/ui/database-kind-picker";
-import type { PageDataState } from "../shell-data/use-page-data";
+import { undoing, type PageDataState } from "../shell-data/use-page-data";
 import type { ShellDialogs } from "../dialogs/use-shell-dialogs";
 import type { ShellFrames } from "../frames/use-shell-frames";
 import type { NewPageDraft } from "./use-new-page-draft";
@@ -26,10 +29,10 @@ import type { TreeFolds } from "../sidebar/use-tree-folds";
 export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFlow, pageOpening, titleFocus, treeBranchState, treeFolds, view }: { core: PageDataState; dialogs: ShellDialogs; frames: ShellFrames; newPageDraft: NewPageDraft; newPageFlow: NewPageFlow; treeBranchState: TreeBranch; treeFolds: TreeFolds; pageOpening: PageOpening; env: ShellEnvironment; view: WorkspaceView; titleFocus: TitleFocus }) {
   "use no memo";
   const { focusTitleOf: focusTitleOfRef } = titleFocus;
-  const { activePages, canCreate, e2eeState } = view;
+  const { activePages, canCreate, e2eeState, writesIn } = view;
   const { t } = env;
   const { openPage } = pageOpening;
-  const { act, boot, data, notifyError, offlineQueue, refreshInBackground, screen } = core;
+  const { act, boot, data, mutate, notifyError, offlineQueue, refreshInBackground, screen } = core;
   const { setE2eeDialog, setNewSpace } = dialogs;
   const { setMobile, tabs } = frames;
   const { setCreate, setDatabaseChoice, setNewKind, setNewTitle, setParent, setParentRow, setSpaceId } = newPageDraft;
@@ -49,10 +52,149 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
     liveSpaces.find((sp) => !folds.has(`s:${sp.id}`))?.id ??
     liveSpaces[0]?.id ??
     "";
-  function newPageFromNavigation() {
+  // "New page" (the sidebar, the start page, the phone's bar): an untitled
+  // document in the space one is in, opened with its title selected; the
+  // kind, space and template are chosen on the page or – held Shift – in
+  // the "Neue Seite" dialog (addPage).
+  const creating = useRef(false);
+  async function newBlankPage(preferred?: string) {
+    if (!boot.spaces.length) {
+      setNewSpace(true);
+      return;
+    }
+    const usable = (id?: string) => (id && liveSpaces.some((sp) => sp.id === id) && writesIn(id) ? id : undefined);
+    const sid =
+      usable(preferred) ??
+      usable(currentSpaceId) ??
+      usable(liveSpaces.find((sp) => sp.visibility === "team")?.id) ??
+      usable(liveSpaces.find((sp) => writesIn(sp.id))?.id);
+    // No space to write in here: the dialog says why or lets one choose.
+    if (!sid) return addPage("document");
+    if (creating.current) return;
+    creating.current = true;
+    try {
+      const space = boot.spaces.find((sp) => sp.id === sid);
+      const title = t("Ohne Titel", "Untitled");
+      let id: string | null = null;
+      // Offline the page is made on this device (#370); pages of encrypted
+      // spaces need the connection.
+      if (deviceOffline()) {
+        if (space?.encrypted || space?.encrypt_titles) {
+          showNotice(offlineNoteText());
+          return;
+        }
+        id = crypto.randomUUID();
+        offlineQueue.addPage(
+          pageChange({ id, workspaceId: boot.workspace.id, spaceId: sid, parentId: null, kind: "document", title, newId: () => crypto.randomUUID(), key: newIdempotencyKey(), at: Date.now() }),
+        );
+      } else {
+        const encrypted = !!space?.encrypt_titles;
+        if (encrypted && !e2eeState.unlocked) {
+          setE2eeDialog("unlock");
+          return;
+        }
+        const result = await act({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sid, parentId: null, title: encrypted ? ENCRYPTED_TITLE : title, kind: "document" });
+        id = result?.id ? String(result.id) : null;
+        if (id && encrypted)
+          try {
+            await openSpace(sid);
+            await act({ action: "e2ee.title", pageId: id, cipher: await encryptTitle(sid, id, title) });
+          } catch (error) {
+            notifyError(error);
+          }
+      }
+      if (!id) return;
+      focusTitleOfRef.current = id;
+      runWorkspaceAction(openPage(id));
+    } finally {
+      creating.current = false;
+    }
+  }
+  // "Datenbank" on an empty page (modules/documents/ui/empty-page-start.tsx): the page
+  // becomes a database with one view of the chosen type – a new database in
+  // the same place, with the page's title and icon, and the empty page goes
+  // to the trash; "Rückgängig" brings it back. Nothing else of the page is
+  // lost: it has no text and no sub-pages (the chips are shown only then).
+  const [converting, setConverting] = useState(false);
+  const canConvert = !!data?.properties && !data.page.protected_at && !data.properties.tags.length && !Object.keys(data.properties.values).length;
+  async function emptyPageToDatabase(page: Page, type: StartViewType, viewName: string) {
+    if (converting || !canConvert || data.page.id !== page.id) return;
+    if (deviceOffline()) {
+      showNotice(offlineNoteText());
+      return;
+    }
+    setConverting(true);
+    try {
+      const made = await act({
+        action: "page.create",
+        workspaceId: page.workspace_id,
+        spaceId: page.space_id,
+        parentId: page.parent_id,
+        ...(!!page.parent_id && !!page.parent_row_id && { parentRowId: page.parent_row_id }),
+        title: page.title || t("Ohne Titel", "Untitled"),
+        kind: "database",
+        databaseKind: "tasks",
+      });
+      const id = made?.id ? String(made.id) : null;
+      if (!id) return;
+      // Anything that goes wrong from here takes the new database away again
+      // and leaves the page as it is.
+      const dropNew = async () => {
+        const trashNew = { action: "page.delete", pageId: id };
+        undoing.add(trashNew);
+        await act(trashNew);
+      };
+      // The new database starts with every view type; keep the chosen one.
+      try {
+        const { database } = await api<{ database?: { version: number; fields: Field[]; views: View[] } }>(`/api/pages/${id}`);
+        const chosen = database?.views.find((v) => v.type === type);
+        if (!database || !chosen) throw new Error(t("Die Datenbank konnte nicht eingerichtet werden.", "The database could not be set up."));
+        // mutate, not act: a refusal throws and lands in the catch below.
+        await mutate({ action: "database.update", pageId: id, version: database.version, fields: database.fields, views: [{ ...chosen, name: viewName, default: undefined }] });
+        if (page.icon) await mutate({ action: "page.update", pageId: id, patch: { icon: page.icon } });
+      } catch (error) {
+        await dropNew();
+        notifyError(error);
+        return;
+      }
+      // The one notice below says what happened; the page's own "in den Papierkorb gelegt" stays out.
+      // The server trashes it only while it is still empty (no text, no
+      // sub-page): someone may have written in it since the chips were shown.
+      const trashOld = { action: "page.delete", pageId: page.id, onlyIfEmpty: true };
+      undoing.add(trashOld);
+      try {
+        // Without the reload: a reload failing after the page went must not count as a refusal.
+        await mutate(trashOld, { refresh: false });
+      } catch (error) {
+        // Refused by the server: the page stays, the new database goes. No
+        // answer: it is unknown whether the page went, so both stay.
+        const refused = error instanceof ApiError && !error.transient;
+        if (refused) await dropNew();
+        if (refused && error.status === 412) showNotice(t("Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.", "The page has content by now and stays as it is."));
+        else notifyError(error);
+        return;
+      }
+      refreshInBackground();
+      runWorkspaceAction(openPage(id));
+      showUndo(t("Die Seite ist jetzt eine Datenbank.", "The page is now a database."), async () => {
+        // The old page first, so the database being left has somewhere to go;
+        // without it the database stays.
+        if (!(await act({ action: "page.restore", pageId: page.id }))) return;
+        await openPage(page.id);
+        const trashNew = { action: "page.delete", pageId: id };
+        undoing.add(trashNew);
+        await act(trashNew);
+      });
+    } finally {
+      setConverting(false);
+    }
+  }
+  function newPageFromNavigation(choose = false) {
     setMobile(false);
     // Prefer the open page's space when the reader can edit there.
-    addPage("document", null, screen === "page" && data && ["editor", "owner"].includes(data.role) ? data.page.space_id : undefined);
+    const here = screen === "page" && data && ["editor", "owner"].includes(data.role) ? data.page.space_id : undefined;
+    if (choose) addPage("document", null, here);
+    else runWorkspaceAction(newBlankPage(here));
   }
   function addPage(
     kind: PageKind = "document",
@@ -202,6 +344,6 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
       }),
     [],
   );
-  return { liveSpaces, currentSpaceId, newPageFromNavigation, addPage, filePagesCreated, filePages, setSheetDatabases, filesDrop, setFilesDrop, dropFilesOnDatabase, sheetDatabases, fileDrop, setFileDrop, fileUploadDialog, setFileUploadDialog, uploadFilePages, pickFilePages, createLibraryPage, subPageImpl, subPageCreator };
+  return { liveSpaces, currentSpaceId, newBlankPage, emptyPageToDatabase: canConvert ? emptyPageToDatabase : undefined, converting, newPageFromNavigation, addPage, filePagesCreated, filePages, setSheetDatabases, filesDrop, setFilesDrop, dropFilesOnDatabase, sheetDatabases, fileDrop, setFileDrop, fileUploadDialog, setFileUploadDialog, uploadFilePages, pickFilePages, createLibraryPage, subPageImpl, subPageCreator };
 }
 export type AddPage = ReturnType<typeof useAddPage>;

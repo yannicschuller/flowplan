@@ -11,12 +11,13 @@ import { PageGraph } from "@/modules/documents/ui/page-graph";
 import { BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MeetingScreen, MyTasks } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { openQuickCapture } from "../open-quick-capture";
+import { SettingsFrame } from "@/modules/settings-kit/ui/settings-frame";
 import { PageScreen } from "./page-screen";
 import type { ShellModel } from "../shell-model";
-export function ShellScreens({ shell }: { shell: ShellModel }) {
+export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; settingsDialog: boolean }) {
   "use no memo";
   const { addPageFlow, addressNav, core, dialogs, env, frames, navigation, pageOpening, places, prefs, shortcutActions, sidebarModel, sidebarPlaces, sidebarTabState, spaceTree, view } = shell;
-  const { addPage, createLibraryPage, setFileUploadDialog } = addPageFlow;
+  const { addPage, createLibraryPage, newBlankPage, setFileUploadDialog } = addPageFlow;
   const { switchWorkspace } = addressNav;
   const { act, boot, markTasksSeen, mutate, notify, notifyError, pageId, refresh, refreshInBackground, routeSettled, screen, setBoot } = core;
   const { aiCards, customizeHome, setAiCards, setCapture, setShare, setSpaceManager, setStudyDeck, studyDeck } = dialogs;
@@ -43,7 +44,7 @@ export function ShellScreens({ shell }: { shell: ShellModel }) {
           canCreate={canCreate}
           customize={customizeHome}
           openPage={(id, target) => runWorkspaceAction(openPage(id, target))}
-          addPage={(kind) => addPage(kind)}
+          addPage={(kind) => (!kind || kind === "document" ? runWorkspaceAction(newBlankPage()) : addPage(kind))}
           openCapture={() => openQuickCapture(setCapture)}
           go={go}
           mutate={mutate}
@@ -227,20 +228,22 @@ export function ShellScreens({ shell }: { shell: ShellModel }) {
         </div>
       )}
       {screen === "settings" && (
-        <Settings
-          key={boot.workspace.id}
-          onWorkspaceExit={(id) => {
-            if (id) return switchWorkspace(id);
-            window.location.assign("/");
-          }}
-          onRefresh={refresh}
-          boot={boot}
-          mutate={mutate}
-          onError={notifyError}
-          theme={theme}
-          setTheme={chooseTheme}
-          describePlace={describeStep}
-        />
+        <SettingsFrame wide={settingsDialog}>
+          <Settings
+            key={boot.workspace.id}
+            onWorkspaceExit={(id) => {
+              if (id) return switchWorkspace(id);
+              window.location.assign("/");
+            }}
+            onRefresh={refresh}
+            boot={boot}
+            mutate={mutate}
+            onError={notifyError}
+            theme={theme}
+            setTheme={chooseTheme}
+            describePlace={describeStep}
+          />
+        </SettingsFrame>
       )}
     </>
   );

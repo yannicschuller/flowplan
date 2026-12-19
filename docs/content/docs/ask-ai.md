@@ -4,7 +4,7 @@ keywords: KI fragen, Fragen, Chat, Antworten, Quellen, semantische Suche, verwan
 
 # Fragen an den Arbeitsbereich
 
-**KI fragen** (Seitenleiste, ++⌘ ⌥ A++ bzw. ++Strg Alt A++, ++⌘ K++ → „KI fragen …“ oder der Knopf in der Suche) beantwortet Fragen zu deinen Seiten und Datenbanken – etwa „Wann ist die nächste Wartung der Heizung fällig?“ oder „Was haben wir zum Thema Onboarding beschlossen?“.
+**KI fragen** (Seitenleiste, ++⌘ ⌥ A++ bzw. ++Strg Alt A++, ++⌘ K++ → „KI fragen …“ oder die erste Zeile einer getippten Frage in der Suche) beantwortet Fragen zu deinen Seiten und Datenbanken – etwa „Wann ist die nächste Wartung der Heizung fällig?“ oder „Was haben wir zum Thema Onboarding beschlossen?“.
 
 ![Ask AI als Leiste rechts neben der Seite „Launch plan“: oben der Bereich „Whole workspace“ und der Anbieter, darunter die Frage nach dem Launch und eine Antwort mit nummerierten Quellen-Chips, unten die Liste der Quellen mit Links zu den Seiten](/screenshots/ask-ai.webp "KI fragen als Leiste neben der Seite: eine Antwort mit Quellen.")
 

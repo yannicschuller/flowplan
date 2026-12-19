@@ -2360,6 +2360,7 @@ CommandPageMoveResult = TypedDict("CommandPageMoveResult", {
 CommandPageDelete = TypedDict("CommandPageDelete", {
     "action": Required[Literal["page.delete"]],
     "pageId": Required[str],
+    "onlyIfEmpty": bool,  # Only a document without content and without sub-pages, checked in the same transaction; otherwise 412 and the page stays
 }, total=False)
 
 CommandPageDeleteResult = TypedDict("CommandPageDeleteResult", {

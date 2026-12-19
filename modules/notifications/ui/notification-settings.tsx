@@ -24,6 +24,7 @@ import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { ApiError, friendlyError } from "@/modules/ui/ui/ui";
 import { cn } from "@/modules/ui/cn";
+import { useSettingsDialog } from "@/modules/settings-kit/ui/settings-frame";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 // The matrix (Tailwind, unit U4+): a row per kind, a column per channel; at
@@ -158,6 +159,10 @@ export function NotificationSettings({
   onChange: (kind: NotificationKind, change: Partial<Channels>) => Promise<CommandAnswer>;
 }) {
   const t = useT();
+  // In the settings dialog the matrix sits flat in a block of its own: its
+  // rows take the block's width, and the chat apps are above, not in a tab.
+  const dialog = useSettingsDialog();
+  const row = cn(ROW, dialog && "px-0");
   const { status, enqueue, saving } = useNotificationSaves(refresh?.reload);
   const [draft, setDraft] = useState(prefs);
   const [draftThreshold, setDraftThreshold] = useState(threshold);
@@ -222,7 +227,7 @@ export function NotificationSettings({
       description={`${t(
         "Was dich direkt betrifft, kommt standardmäßig überall an; fällige Aufgaben, Änderungen an Seiten, denen du folgst, und Automationen nur im Posteingang. Per E-Mail kommt eine Zusammenfassung, wenn eine Benachrichtigung zehn Minuten ungelesen bleibt (geteilte Seiten sofort) – sofern die Instanz E-Mails versenden kann.",
         "What concerns you directly arrives everywhere by default; due tasks, changes on pages you follow and automations only in the inbox. By e-mail you get a summary when a notification stays unread for ten minutes (shared pages right away) – if the instance can send e-mail.",
-      )}${messenger ? ` ${t("Chat-Apps bekommen sie sofort, sobald du unter „Kanäle“ eine verbunden hast.", "Chat apps get them right away once you connected one under “Channels”.")}` : ""}`}
+      )}${messenger ? ` ${dialog ? t("Chat-Apps bekommen sie sofort, sobald du oben eine verbunden hast.", "Chat apps get them right away once you connected one above.") : t("Chat-Apps bekommen sie sofort, sobald du unter „Kanäle“ eine verbunden hast.", "Chat apps get them right away once you connected one under “Channels”.")}` : ""}`}
       actions={
         <>
           <SaveState status={status} />
@@ -248,7 +253,7 @@ export function NotificationSettings({
     >
       <div className="notif-matrix display-grid" data-columns={channels.length} role="group" aria-label={t("Benachrichtigungsarten", "Notification kinds")}>
         <div
-          className={cn(ROW, COLUMNS[messenger ? 4 : 3], "py-2.25 text-muted-foreground text-sm font-[550] [&>span:not(:first-child)]:text-center settings-narrow:hidden")}
+          className={cn(row, COLUMNS[messenger ? 4 : 3], "py-2.25 text-muted-foreground text-sm font-[550] [&>span:not(:first-child)]:text-center settings-narrow:hidden")}
           aria-hidden
         >
           <span>{t("Art", "Kind")}</span>
@@ -259,7 +264,7 @@ export function NotificationSettings({
         {kinds.map((kind) => (
           // id: the inbox's "Turn off …" leads to a kind's row (#1040).
           <div
-            className={cn("notif-kind", ROW, COLUMNS[messenger ? 4 : 3], channels.length === 4 ? "settings-narrow:grid-cols-2" : "settings-narrow:grid-cols-3")}
+            className={cn("notif-kind", row, COLUMNS[messenger ? 4 : 3], channels.length === 4 ? "settings-narrow:grid-cols-2" : "settings-narrow:grid-cols-3")}
             key={kind}
             id={`kind-${kind}`}
           >

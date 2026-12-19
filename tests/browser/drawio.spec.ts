@@ -243,7 +243,7 @@ test("the Diagramm-Seite template creates a full-width page with a diagram and o
   const title = `Ablauf ${info.project.name} ${Date.now()}`;
   if (info.project.name === "desktop") {
     await page.goto("/#home");
-    await page.getByRole("button", { name: /Neue Seite/ }).first().click();
+    await page.locator(".sidebar-new-page").click({ modifiers: ["Shift"] });
     const create = page.getByRole("dialog", { name: "Neue Seite" });
     await create.getByRole("radio", { name: /Aus Vorlage/ }).click();
     const gallery = page.getByRole("dialog", { name: "Vorlagen" });

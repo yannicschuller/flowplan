@@ -206,7 +206,7 @@ test("Ask AI is a side panel: the page stays usable while the answer streams", a
     await expect(panel).toBeHidden();
     await page.keyboard.press("ControlOrMeta+KeyK");
     await page.keyboard.type(`Wartung ${tag}`);
-    await page.getByRole("dialog").getByRole("button", { name: "KI fragen" }).click();
+    await page.getByRole("dialog").getByRole("option", { name: /^KI fragen/ }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(field).toHaveValue(`Wartung ${tag}`);
     await expect(field).toBeFocused();

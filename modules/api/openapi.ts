@@ -1551,7 +1551,11 @@ export const commandActions: ActionDoc[] = [
   {
     action: "page.delete",
     summary: "Move a page and its sub-pages to the trash",
-    input: z.object({ action: z.literal("page.delete"), pageId: uuid }),
+    input: z.object({
+      action: z.literal("page.delete"),
+      pageId: uuid,
+      onlyIfEmpty: z.boolean().optional().describe("Only a document without content and without sub-pages, checked in the same transaction; otherwise 412 and the page stays"),
+    }),
     result: okResult,
   },
   {

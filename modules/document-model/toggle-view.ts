@@ -396,7 +396,7 @@ export function focusToggleTitle(view: EditorView, pos: number) {
 }
 
 const CARET =
-  '<svg viewBox="0 0 256 256" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M181.66 133.66l-80 80a8 8 0 0 1-11.32-11.32L164.69 128 90.34 53.66a8 8 0 0 1 11.32-11.32l80 80a8 8 0 0 1 0 11.32Z"/></svg>';
+  '<svg viewBox="0 0 256 256" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M181.66 133.66l-80 80A8 8 0 0 1 88 208V48a8 8 0 0 1 13.66-5.66l80 80a8 8 0 0 1 0 11.32Z"/></svg>';
 
 // Not taken from the node's attributes: the title is the summary (not a
 // tooltip), open is plugin state, classes come from decorations too.
