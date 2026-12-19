@@ -87364,7 +87364,7 @@
       "to": [
         "tests/browser/motion.spec.ts"
       ],
-      "note": "The fork updates motion.spec to narrow DOM elements and event targets. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The fork's compact text panel is anchored at the selection's end and unfolds from that corner (its right edge, its top when below), not from a bottom centre."
+      "note": "The fork updates motion.spec to narrow DOM elements and event targets. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The fork's compact text panel is anchored at the selection's end and unfolds from that corner (its right edge, its top when below), not from a bottom centre. Check the 200 ms opening duration of both selection and right-click text menus against the motion-menu timing in DESIGN.md."
     },
     {
       "from": "tests/browser/move-list-items.spec.ts",
