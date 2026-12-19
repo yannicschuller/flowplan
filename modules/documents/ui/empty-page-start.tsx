@@ -28,7 +28,7 @@ export function EmptyPageStart({
   const [more, setMore] = useState(false);
   const names = {
     table: t("Tabelle", "Table"),
-    board: "Board",
+    board: t("Board", "Board"),
     list: t("Liste", "List"),
     timeline: t("Zeitleiste", "Timeline"),
     calendar: t("Kalender", "Calendar"),

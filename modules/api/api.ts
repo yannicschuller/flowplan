@@ -338,6 +338,7 @@ import { z } from "zod";
 import * as Y from "yjs";
 import { todayFavoriteIds, setTodayFavorite } from "@/modules/journal/today-favorites";
 import { all, one, run, id, transaction, transactionKeepingRefusals, audit, nowText, sql, lockMembership } from "@/modules/platform/db";
+import { emptyDocumentHtml } from "@/modules/document-model/empty-document";
 // ---- Drizzle query builder (modules/platform/orm.ts) ----
 import { and, countDistinct, desc, eq, gt, isNull, max, ne, notLike, sql as dsql } from "drizzle-orm";
 import { orm, changes } from "@/modules/platform/orm";
@@ -2730,6 +2731,15 @@ async function runCommand(
       }
       case "page.delete": {
         const p = await write();
+        // "Datenbank" on an empty page (#14): only while it is still empty –
+        // checked here, in the transaction that trashes it. The page's row
+        // is locked so no sub-page joins it meanwhile.
+        if (b.onlyIfEmpty === true) {
+          await one(`SELECT id FROM pages WHERE id=?${sql.forUpdate()}`, p.id);
+          const doc = await one<{ html: string }>(`SELECT html FROM documents WHERE page_id=?${sql.forUpdate()}`, p.id);
+          const child = await one("SELECT id FROM pages WHERE parent_id=? AND deleted_at IS NULL LIMIT 1", p.id);
+          if (p.kind !== "document" || !emptyDocumentHtml(doc?.html ?? "") || child) throw new HttpError(412, "Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.");
+        }
         await trashPageTree(user, p.id);
         break;
       }

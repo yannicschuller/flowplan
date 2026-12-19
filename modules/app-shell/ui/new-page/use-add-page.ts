@@ -9,8 +9,7 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import type { Field, Page, PageKind, View } from "@/modules/shared/types";
 import { showUndo } from "@/modules/ui/ui/toast";
 import type { StartViewType } from "@/modules/documents/ui/empty-page-start";
-import { pageStillEmpty } from "./empty-page-check";
-import { api, deviceOffline, offlineNotice as offlineNoteText, showNotice, needsConnection } from "@/modules/ui/ui/ui";
+import { api, ApiError, deviceOffline, offlineNotice as offlineNoteText, showNotice, needsConnection } from "@/modules/ui/ui/ui";
 import { encryptTitle, openSpace } from "@/modules/auth/ui/e2ee-store";
 import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
 import { runWorkspaceAction } from "../background-tasks";
@@ -152,29 +151,29 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
         // mutate, not act: a refusal throws and lands in the catch below.
         await mutate({ action: "database.update", pageId: id, version: database.version, fields: database.fields, views: [{ ...chosen, name: viewName, default: undefined }] });
         if (page.icon) await mutate({ action: "page.update", pageId: id, patch: { icon: page.icon } });
-        // Still empty on the server? Someone may have written in it or added
-        // a sub-page since the chips were shown: then it stays.
-        const [current, nav] = await Promise.all([
-          api<{ html?: string }>(`/api/pages/${page.id}`),
-          api<{ pages: { id: string; parent_id: string | null; deleted_at?: string | null }[] }>("/api/bootstrap"),
-        ]);
-        if (!pageStillEmpty(current.html ?? "", nav.pages, page.id)) {
-          await dropNew();
-          showNotice(t("Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.", "The page has content by now and stays as it is."));
-          return;
-        }
       } catch (error) {
         await dropNew();
         notifyError(error);
         return;
       }
       // The one notice below says what happened; the page's own "in den Papierkorb gelegt" stays out.
-      const trashOld = { action: "page.delete", pageId: page.id };
+      // The server trashes it only while it is still empty (no text, no
+      // sub-page): someone may have written in it since the chips were shown.
+      const trashOld = { action: "page.delete", pageId: page.id, onlyIfEmpty: true };
       undoing.add(trashOld);
-      if (!(await act(trashOld))) {
-        await dropNew();
+      try {
+        // Without the reload: a reload failing after the page went must not count as a refusal.
+        await mutate(trashOld, { refresh: false });
+      } catch (error) {
+        // Refused by the server: the page stays, the new database goes. No
+        // answer: it is unknown whether the page went, so both stay.
+        const refused = error instanceof ApiError && !error.transient;
+        if (refused) await dropNew();
+        if (refused && error.status === 412) showNotice(t("Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.", "The page has content by now and stays as it is."));
+        else notifyError(error);
         return;
       }
+      refreshInBackground();
       runWorkspaceAction(openPage(id));
       showUndo(t("Die Seite ist jetzt eine Datenbank.", "The page is now a database."), async () => {
         // The old page first, so the database being left has somewhere to go;
