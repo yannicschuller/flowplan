@@ -3379,7 +3379,7 @@
     },
     "tests/browser/integrations.spec.ts": {
       "upstream": "9979e1708f055ccfc9a148178888bb224419d6f0",
-      "fork": "69d06f0e683821a63c2b96a8c9bf1bacd17e8065"
+      "fork": "18c2e9bb6498c126b4e3cf6e49a3bfad30195f36"
     },
     "tests/browser/invite-link-groups.spec.ts": {
       "upstream": "b535f7d28ec5b532f3ad58c7b7b520d5aaa72d10",

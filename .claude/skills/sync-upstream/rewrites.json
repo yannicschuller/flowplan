@@ -42940,7 +42940,7 @@
       "to": [
         "tests/browser/integrations.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Notion parity: Kalenderoptionen is opened before Abonnieren."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Notion parity: Kalenderoptionen is opened before Abonnieren. Open the notification kinds section before checking the mention email switch in the desktop settings dialog."
     },
     {
       "from": "tests/browser/journal-today-online.spec.ts",
