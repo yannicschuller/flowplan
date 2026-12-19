@@ -21,9 +21,10 @@ import dynamic from "next/dynamic";
 import { ViewBoundary, loadView } from "@/components/view-fallback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
-import { api, ApiError, PageSkeleton, reportError } from "./ui";
+import { api, ApiError, reportError } from "./ui";
 import type { DatabaseData } from "./database-view";
-import { ViewSkeleton } from "./skeleton";
+import { PageBodyLoading, PageLoadingContent, pageLoadingLayoutClass } from "./page-skeleton";
+import { pageSkeletonVariant } from "@/lib/page-skeleton";
 import { useOpenMode } from "@/lib/page-mode-client";
 import { featureModules } from "@/lib/feature-modules-client";
 import { PAGE_KIND_MODULE } from "@/lib/feature-modules";
@@ -43,12 +44,12 @@ import type { Page, Role, User } from "@/lib/types";
 import type { AiStatus } from "@/lib/ai/features";
 import { SPLIT_MAX, SPLIT_MIN, splitAtPointer, splitKeyValue, type SplitDirection, type SplitLimits } from "@/lib/split-layout";
 
-const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false, loading: () => <PageSkeleton compact /> });
-const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false, loading: () => <ViewSkeleton /> });
+const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false, loading: () => <PageBodyLoading variant="document" /> });
+const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false, loading: () => <PageBodyLoading variant="database" /> });
 const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
-const NotebookView = dynamic(() => loadView(() => import("./notebook/notebook-view")), { ssr: false, loading: () => <PageSkeleton compact /> });
+const NotebookView = dynamic(() => loadView(() => import("./notebook/notebook-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 const CoverPicker = dynamic(() => loadView(() => import("./cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
-const Whiteboard = dynamic(() => loadView(() => import("./whiteboard/whiteboard")), { ssr: false, loading: () => <PageSkeleton compact /> });
+const Whiteboard = dynamic(() => loadView(() => import("./whiteboard/whiteboard")), { ssr: false, loading: () => <PageBodyLoading variant="whiteboard" /> });
 const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: false });
 const JournalLockScreen = dynamic(() => import("./journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
 
@@ -383,7 +384,8 @@ export function SplitPane({
   );
   let body: React.ReactNode;
   if (failed) body = <div className="loading-content">{t("Seite nicht verfügbar.", "Page not available.")}</div>;
-  else if (!data) body = <PageSkeleton kind={page?.kind === "database" ? "database" : "document"} />;
+  // While it loads: the page's layout in its kind's shape (#1354).
+  else if (!data) body = null;
   // Locked (#950, a journal PIN): the lock screen, whatever the kind – a
   // locked database comes without its rows.
   else if (data.locked?.protected) body = <ProtectedLockScreen info={data.locked.protected} onUnlocked={reload} />;
@@ -497,8 +499,14 @@ export function SplitPane({
       {tabBar}
       <div className={center ? "center-pane-scroll" : "split-pane-scroll"} {...(center ? {} : { id: panelId, role: "tabpanel" })}>
         {/* The same layout and classes as the main frame's page (#652). */}
-        <div className={`page-layout${boardFull ? " board-full" : ""}`}>
-          {!data ? (
+        <div className={!data && !failed ? pageLoadingLayoutClass(pageSkeletonVariant(page?.kind)) : `page-layout${boardFull ? " board-full" : ""}`}>
+          {!data && !failed ? (
+            <PageLoadingContent
+              page={page}
+              fullWidth={showsFullWidth(page?.full_width, allPagesWide)}
+              editable={!page || openMode({ id: page.id, spaceId: page.space_id, offline: page.offline }) !== "read"}
+            />
+          ) : !data ? (
             <article className="page-content">
               <ViewBoundary key={pageId}>{body}</ViewBoundary>
             </article>

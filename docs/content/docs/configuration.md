@@ -100,7 +100,7 @@ Unter **Einstellungen → Instanz** stellen Admins ein (siehe [Die Instanz verwa
 - **Grenzen & Aufbewahrung**: Standard-Speicherkontingent, Speicher und eigene Arbeitsbereiche je Person, maximale Uploadgröße, Aufbewahrung von Versionen,
 - **Speicher & Sicherung**: tägliche oder stündliche Datenbanksicherung und wie viele Kopien bleiben,
 - **Wartung & Hinweise**: ein Hinweisbanner für alle und der Wartungshinweis,
-- **Erweiterungen & Domains**: **Eigene Domains für Veröffentlichungen** (aus), **Block-Erweiterungen von jeder HTTPS-Adresse** (aus) und **Google-Einbettungen erlauben** (an) – siehe [Coolify und Reverse Proxy](/coolify-and-proxy#eigene-domains-fuer-veroeffentlichungen) und [Block-Erweiterungen](/plugins),
+- **Erweiterungen & Domains**: **Eigene Domains für Veröffentlichungen** (aus), **Block-Erweiterungen von jeder HTTPS-Adresse** (aus) und **Google-Einbettungen erlauben** (an) – siehe [Coolify und Reverse Proxy](/coolify-and-proxy#eigene-domains-fuer-veroeffentlichungen) und [Block-Erweiterungen](/plugins); **Nextcloud-Server** (leer) für [Nextcloud-Einbettungen](/media-and-files#nextcloud-einbettungen), eine HTTPS-Adresse pro Zeile {since=0.15.1},
 - **Überwachung → Statistik**: ob die Nutzungsstatistik erfasst wird (gesperrt mit `FLOWPLAN_METRICS=off`).
 
 Leere Felder fallen auf die Umgebungsvariablen zurück.

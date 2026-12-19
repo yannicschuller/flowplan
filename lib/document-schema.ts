@@ -14,6 +14,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { AddMarkStep } from "@tiptap/pm/transform";
 import type { DOMOutputSpec } from "@tiptap/pm/model";
 import { embedOpenUrl, embedProvider } from "./embed-providers";
+import { storedNextcloudShare } from "./nextcloud-links";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -1301,6 +1302,17 @@ export const Media = Node.create({
         return embedProvider(src)?.consent ? { src, kind: "embed", title: (el as HTMLElement).getAttribute("data-title") || "" } : false;
       },
     },
+    // A Nextcloud share link (#1274, lib/nextcloud-links.ts): a card with
+    // the link; the file is loaded through the server only on request
+    // (components/nextcloud-embed.tsx).
+    {
+      tag: "div[data-nextcloud-embed]",
+      priority: 60,
+      getAttrs: (el) => {
+        const src = (el as HTMLElement).getAttribute("data-nextcloud-embed") || "";
+        return storedNextcloudShare(src) ? { src, kind: "nextcloud", title: (el as HTMLElement).getAttribute("data-title") || "" } : false;
+      },
+    },
     // PDF with a preview of its first page (components/pdf-viewer.tsx).
     {
       tag: "div[data-pdf]",
@@ -1377,6 +1389,19 @@ export const Media = Node.create({
           ...widthStyle(node.attrs.width),
         },
         ["a", { href: embedOpenUrl(src), rel: "noopener noreferrer" }, title || provider.name],
+      ];
+    // A Nextcloud embed (#1274): the card with the share link; nothing loads
+    // on its own (components/nextcloud-embed.tsx).
+    if (kind === "nextcloud" && storedNextcloudShare(src || ""))
+      return [
+        "div",
+        {
+          "data-nextcloud-embed": src,
+          "data-title": title || "",
+          class: "nextcloud-embed",
+          ...widthStyle(node.attrs.width),
+        },
+        ["a", { href: src, rel: "noopener noreferrer" }, title || "Nextcloud"],
       ];
     if (provider)
       return [

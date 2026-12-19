@@ -402,6 +402,31 @@ async function publishedDeck(ctx: SceneContext) {
   const { page } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   return page.public_token as string;
 }
+// A published page with two Nextcloud embeds (#1274): a PDF in a shared
+// folder and a share with a password; the publication's token. The
+// servers are not known on a published page, so the cards offer to load
+// without an instance setting; loading is answered by stand-ins of the
+// link's load route (the server's fetch is tested in
+// tests/nextcloud-embeds.test.ts) – nothing reaches a Nextcloud.
+const NEXTCLOUD_HANDLE = "0123456789abcdef0123456789abcdef";
+async function publishedNextcloud(page: Page, ctx: SceneContext) {
+  const pdf = "https://cloud.example.org/s/AbCdEf123456789?path=%2FReports&amp;files=Q3%20report.pdf";
+  const locked = "https://cloud.example.org/index.php/s/LockToken1234";
+  const id = await ctx.fixture({
+    title: "Quarterly review",
+    html: `<p>The figures for the third quarter, straight from our Nextcloud.</p><div class="nextcloud-embed" data-nextcloud-embed="${pdf}" data-title="Q3 report.pdf"><a href="${pdf}">Q3 report.pdf</a></div><div class="nextcloud-embed" data-nextcloud-embed="${locked}"><a href="${locked}">Nextcloud</a></div>`,
+  });
+  await ctx.command({ action: "page.publish", pageId: id, enabled: true });
+  const token = (await (await ctx.api.get(`/api/pages/${id}`)).json()).page.public_token as string;
+  await page.route(`**/api/share/${token}/nextcloud`, (route) => {
+    const body = route.request().postDataJSON() as { url: string; password?: string };
+    if (body.url.includes("LockToken")) return route.fulfill({ status: 401, json: { error: "password", code: "password" } });
+    return route.fulfill({ json: { src: `/api/share/${token}/nextcloud/${NEXTCLOUD_HANDLE}`, name: "Q3 report.pdf", size: 48_213, mime: "application/pdf", view: "pdf" } });
+  });
+  const { samplePdf } = await import("../../tests/helpers/pdf");
+  await page.route(`**/api/share/${token}/nextcloud/${NEXTCLOUD_HANDLE}`, (route) => route.fulfill({ status: 200, contentType: "application/pdf", body: samplePdf(["Q3 report – revenue up 12 %", "Costs"]) }));
+  return token;
+}
 // The Anki deck of the import tests (tests/helpers/anki-fixture.ts) with
 // English decks and notes: the same note types, cards, reviews and media.
 async function englishAnkiFixture() {
@@ -841,6 +866,49 @@ async function givenUpMail(page: Page) {
     await route.fulfill({ response, json: d });
   });
 }
+
+// While a page opens (#1354): the placeholder in the shape of the page that
+// comes, held on screen by a request that never answers – the page's data,
+// or the instance's data an administration section waits for. Opened from the start page (not by a reload), as
+// a click in the sidebar does.
+async function holdLoading(page: Page, ctx: SceneContext, url: string | RegExp, hash: string, placeholder: string) {
+  await page.route(url, () => {});
+  await ctx.open("#home");
+  await page.evaluate((target) => (location.hash = target), hash);
+  await page.locator(placeholder).first().waitFor({ timeout: 20_000 });
+}
+const pagePlaceholder = (shape: string) => `.page-skeleton[data-skeleton="${shape}"]`;
+const pageData = (id: string) => new RegExp(`/api/pages/${id}(\\?[^/]*)?$`);
+const loadingScenes: Scene[] = [
+  {
+    id: "loading-document",
+    group: "Pages",
+    title: "A document while it opens – its column, head and text as placeholders",
+    covers: ["components/page-skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.documentId), `page=${ctx.ids.documentId}`, pagePlaceholder("document")),
+  },
+  {
+    id: "loading-database",
+    group: "Databases",
+    title: "A database while it opens – head, view tabs, toolbar and table as placeholders",
+    covers: ["components/page-skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.databaseId), `page=${ctx.ids.databaseId}`, pagePlaceholder("database")),
+  },
+  {
+    id: "loading-whiteboard",
+    group: "Whiteboard",
+    title: "A whiteboard while it opens – the canvas with its tool rail and title card",
+    covers: ["components/page-skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.whiteboardId), `page=${ctx.ids.whiteboardId}`, pagePlaceholder("whiteboard")),
+  },
+  {
+    id: "loading-settings",
+    group: "Settings",
+    title: "A settings section while its data loads – its cards below its head, in the pane",
+    covers: ["components/page-skeleton.tsx", "components/skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, /\/api\/admin(\?[^/]*)?$/, "settings/instance/export", ".settings-body .sk-settings-card"),
+  },
+];
 
 const pages: Scene[] = [
   { id: "home", group: "Pages", title: "Start page", path: "#home", covers: ["app/sidebar.css"] },
@@ -2026,6 +2094,57 @@ const editorScenes: Scene[] = [
         "Planning",
       );
       await page.locator(".consent-embed-card").nth(2).waitFor();
+    },
+  },
+  {
+    // #1274: Nextcloud share links on a published page show a card first –
+    // nothing is fetched until someone loads (components/nextcloud-embed.tsx).
+    id: "nextcloud-embed-card",
+    group: "Public",
+    title: "Nextcloud embed before loading",
+    signedOut: true,
+    covers: ["components/nextcloud-embed.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`/share/${await publishedNextcloud(page, ctx)}`);
+      await page.locator(".nextcloud-embed-card").nth(1).waitFor();
+    },
+  },
+  {
+    // #1274: loaded through Flowplan, the PDF in Flowplan's own viewer; the
+    // share with a password asks for it on its card.
+    id: "nextcloud-embed-loaded",
+    group: "Public",
+    title: "Nextcloud embed loaded, and a share's password",
+    signedOut: true,
+    covers: ["components/nextcloud-embed.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`/share/${await publishedNextcloud(page, ctx)}`);
+      const cards = page.locator(".nextcloud-embed-card");
+      await cards.nth(1).waitFor();
+      await cards.nth(1).getByRole("button").first().click();
+      await page.locator(".nextcloud-embed-password input").waitFor();
+      await cards.first().getByRole("button").first().click();
+      await page.locator('.nextcloud-embed-live .pdf-inline[data-state="ready"]').waitFor();
+    },
+  },
+  {
+    // #1274: Settings → Instance → Extensions & domains, the Nextcloud
+    // servers whose share links become embeds (shown from a stand-in of the
+    // administration's data, nothing saved).
+    id: "admin-nextcloud-servers",
+    group: "Admin",
+    title: "Extensions & domains: Nextcloud servers",
+    covers: ["components/settings/admin/nextcloud-servers.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin", async (route) => {
+        const response = await route.fetch();
+        const d = await response.json();
+        d.settings = { ...d.settings, nextcloudServers: ["https://cloud.example.org", "https://example.org/nextcloud"] };
+        await route.fulfill({ response, json: d });
+      });
+      await ctx.open("#settings/instance/extensions");
+      await page.locator("#nextcloud-embeds").scrollIntoViewIfNeeded();
+      await page.locator("#nextcloud-embeds textarea").waitFor();
     },
   },
   {
@@ -5424,5 +5543,6 @@ export const SCENES: Scene[] = [
   ...publicScenes,
   ...errorScenes,
   ...mobileScenes,
+  ...loadingScenes,
   ...designSystemScenes,
 ];
