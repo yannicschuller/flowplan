@@ -43,6 +43,22 @@ function wanted(fab: Element | null) {
   return !toolbarButtonShown(fab);
 }
 
+// Scrolls only the sheet's own scrolling part so the focused field's form
+// ends above the strip: scrollIntoView would also scroll the page behind
+// the sheet (the passage a comment's sheet keeps in sight).
+function revealInSheet(active: HTMLElement) {
+  const sheet = active.closest<HTMLElement>(KEYBOARD_SHEETS);
+  if (!sheet) return;
+  const target = active.closest("form") ?? active;
+  let scroller: HTMLElement | null = target.parentElement;
+  while (scroller && scroller !== sheet && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+  if (!scroller) return;
+  const box = scroller.getBoundingClientRect();
+  const end = box.bottom - (parseFloat(getComputedStyle(scroller).paddingBottom) || 0);
+  const over = target.getBoundingClientRect().bottom - end;
+  if (over > 0) scroller.scrollTop += over;
+}
+
 export function HideKeyboardButton() {
   const t = useT();
   const keyboardOpen = useSoftKeyboard();
@@ -121,7 +137,7 @@ export function HideKeyboardButton() {
         if (reaches && !before) {
           const active = document.activeElement;
           if (active instanceof HTMLElement && active !== document.body)
-            requestAnimationFrame(() => (active.closest("form") ?? active).scrollIntoView?.({ block: "nearest" }));
+            requestAnimationFrame(() => revealInSheet(active));
         }
       });
     };
