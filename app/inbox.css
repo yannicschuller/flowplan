@@ -382,3 +382,36 @@
     margin-left: 14px;
   }
 }
+
+/* Touch targets on a phone (#1354, tests/browser/hit-areas.spec.ts): every
+   control of the inbox can be hit in 44 × 44 px. The filter, "Alle als
+   gelesen markieren" and a row's urgent buttons keep their drawn size and
+   reach up and down invisibly; ⋯ is 44 px with its drawn place kept (the
+   negative margins); the tools of similar ones are 44 px buttons. */
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .inbox-toolbar {
+    row-gap: var(--space-3);
+  }
+  :is(.inbox-filter > button, .inbox-toolbar > .button, .inbox-cta > .button) {
+    position: relative;
+  }
+  :is(.inbox-filter > button, .inbox-toolbar > .button, .inbox-cta > .button)::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2)) 0;
+  }
+  .inbox .inbox-more {
+    width: var(--control-touch);
+    height: var(--control-touch);
+    padding: 12px;
+    margin: -3px -5px -7px -7px;
+  }
+  .inbox .inbox-cluster > .inbox-tools {
+    gap: 0;
+  }
+  .inbox .inbox-cluster > .inbox-tools > .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+    padding: 12px;
+  }
+}
