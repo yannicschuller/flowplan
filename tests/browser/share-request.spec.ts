@@ -121,8 +121,9 @@ test("a reader asks for access for someone, the owner approves in the inbox, the
   // The decline is saved after the dialog drops the request: the inbox may
   // be read before its notice exists, so it is opened again until both are there.
   await expect(async () => {
+    // A fresh load (wide screens: the inbox panel is not kept in the address).
+    await reader.goto("about:blank");
     await reader.goto(`/#inbox`);
-    await reader.reload();
     await expect(reader.locator(".notification-item").filter({ hasText: "hat deine Zugangsanfrage genehmigt" })).toBeVisible({ timeout: 3000 });
     await expect(reader.locator(".notification-item").filter({ hasText: "hat deine Zugangsanfrage abgelehnt" })).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 20_000 });

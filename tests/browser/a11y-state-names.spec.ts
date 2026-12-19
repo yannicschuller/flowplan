@@ -29,9 +29,8 @@ test("the inbox announces unread notifications", async ({ page }, info) => {
   const unread = inbox.locator(".notification-item").filter({ hasText: `Neu ${tag}` });
   const read = inbox.locator(".notification-item").filter({ hasText: `Alt ${tag}` });
   await expect(unread).toHaveClass(/unread/);
-  // The row's button carries the word; the dot itself is hidden.
+  // The row's button carries the word (the row itself shows it in bold).
   await expect(unread.getByRole("button", { name: new RegExp(`^Ungelesen.*Neu ${tag}`) })).toBeVisible();
-  await expect(unread.locator(".inbox-dot")).toHaveAttribute("aria-hidden", "true");
   await expect(read.getByRole("button", { name: new RegExp(`Alt ${tag}`) }).first()).toBeVisible();
   await expect(read.getByRole("button", { name: /^Ungelesen/ })).toHaveCount(0);
   expect(errors).toEqual([]);

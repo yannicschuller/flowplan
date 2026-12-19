@@ -123,8 +123,9 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
 
   // A new record notifies its creator (the demo account).
   await command({ action: "row.create", pageId: base.id, cells: { title: "Vertrag **A**" } });
+  // A fresh load (wide screens: the inbox panel is not kept in the address).
+  await page.goto("about:blank");
   await page.goto("/#inbox");
-  await page.reload();
   const entry = page.locator("[data-notification-formatted]").first();
   await expect(entry).toBeVisible();
   await expect(entry.locator("strong")).toHaveText("Bitte");
@@ -191,8 +192,9 @@ test("a workflow's message: placeholders as chips, the picker, and values that s
 
   expect((await command({ action: "workflow.activate", pageId: workflow })).ok).toBe(true);
   await command({ action: "workflow.run", pageId: workflow, inputs: { name: "**fett** $y$ [x](https://evil.example)" } });
+  // A fresh load (wide screens: the inbox panel is not kept in the address).
+  await page.goto("about:blank");
   await page.goto("/#inbox");
-  await page.reload();
   const entry = page.locator("[data-notification-formatted]", { hasText: "fett" }).first();
   await expect(entry.locator("strong")).toHaveText("Hallo");
   await expect(entry).toContainText("**fett** $y$ [x](https://evil.example)");
