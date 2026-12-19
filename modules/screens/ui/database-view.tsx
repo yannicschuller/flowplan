@@ -1504,8 +1504,9 @@ function DatabaseViewBody({
     if (result) {
       setSelection(new Map());
       // The workspace offers "Rückgängig" (modules/app-shell/undo.ts); this
-      // notice only where it did not.
-      if (!undoShownSince(since))
+      // notice only where no notice came since – not over the undo's own
+      // "Rückgängig gemacht" when it was used before the reload ended.
+      if (toastSerial() === since)
         showToast({
           text:
             operation === "delete"

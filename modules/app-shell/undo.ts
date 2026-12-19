@@ -167,13 +167,18 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
           commands: () => ids.map((id) => ({ action: "row.trash.restore", trashId: id })),
         };
       // Duplicated: the copies go to the trash on the version they were
-      // made with (1), never one read later, so a copy someone changed since
-      // stays: a loaded one is left out and named in the notice, one not
-      // loaded makes the server refuse the whole undo (409, nothing removed).
+      // made with (1), never one read later, and with the fingerprint of
+      // their text then, so a copy someone changed since stays: a loaded
+      // one with a new version is left out and named in the notice; one not
+      // loaded, or with its text changed, makes the server refuse the whole
+      // undo (409, nothing removed).
       if (b.operation === "duplicate") {
-        const done = z.object({ ids: z.array(z.string()) }).safeParse(result).data;
+        const done = z
+          .object({ ids: z.array(z.string()), copies: z.array(z.object({ id: z.string(), document: z.string() })).optional() })
+          .safeParse(result).data;
         if (!done?.ids.length) return null;
         const copies = done.ids;
+        const documents = new Map((done.copies ?? []).map((copy) => [copy.id, copy.document]));
         const changedSince = (now: UndoState) => {
           const rows = now.data?.page.id === pageId ? now.data.rows : undefined;
           return copies.filter((id) => (rows?.find((r) => r.id === id)?.version ?? COPY_VERSION) !== COPY_VERSION);
@@ -183,7 +188,11 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
           commands: (now) => {
             const kept = changedSince(now);
             const free = copies.filter((id) => !kept.includes(id));
-            return free.length ? [{ action: "rows.bulk", pageId, operation: "delete", rows: free.map((id) => ({ id, version: COPY_VERSION })) }] : [];
+            const rows = free.map((id) => {
+              const document = documents.get(id);
+              return { id, version: COPY_VERSION, ...(document !== undefined && { document }) };
+            });
+            return rows.length ? [{ action: "rows.bulk", pageId, operation: "delete", rows }] : [];
           },
           done: (now) => {
             const kept = changedSince(now).length;

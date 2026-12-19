@@ -168,18 +168,21 @@ test("⌘D on a selected row duplicates every selected record, also those not lo
 
   await row.first().locator(".row-title-link").focus();
   await page.keyboard.press("ControlOrMeta+d");
-  await expect.poll(count).toBe(500);
+  // Undone with Mod+Z while the notice shows: the reload of 500 records
+  // keeps the page too busy for a pointer to settle on the notice in time.
   const notice = page.getByRole("status").filter({ hasText: "250 Einträge dupliziert" });
   await expect(notice).toBeVisible();
-  await notice.getByRole("button", { name: "Rückgängig" }).click();
+  expect(await count()).toBe(500);
+  await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(count).toBe(250);
+  await expect(page.getByRole("status").filter({ hasText: "Rückgängig gemacht" })).toBeVisible({ timeout: 20_000 });
 
   // One focused record, nothing selected: its duplicate can be undone too.
   await row.first().locator(".row-title-link").focus();
   await page.keyboard.press("ControlOrMeta+d");
-  await expect.poll(count).toBe(251);
-  const single = page.getByRole("status").filter({ hasText: "1 Eintrag dupliziert" });
-  await single.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 Eintrag dupliziert" })).toBeVisible();
+  expect(await count()).toBe(251);
+  await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(count).toBe(250);
   expect(errors).toEqual([]);
 });
@@ -231,4 +234,32 @@ test("undo of a duplicate keeps a copy edited since", async ({ page }, info) => 
   await expect(page.getByRole("status").filter({ hasText: "Nicht rückgängig gemacht: 1 Eintrag seitdem geändert." })).toBeVisible();
   const after = z.object({ rows: z.array(z.looseObject({ id: z.string() })) }).parse(await (await page.request.get(`/api/pages/${db.id}`)).json());
   expect(after.rows.map((r) => r.id)).toContain(copy.id);
+});
+
+test("undo of a duplicate keeps a copy whose text was written since", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "keys");
+  const { db } = await setup(page, `Kopie Text ${Date.now()}`);
+  await page.goto(`/#page=${db.id}`);
+  const row = page.locator(".data-table tbody tr[data-row-id]");
+  await expect(row).toHaveCount(1, { timeout: 30_000 });
+  const original = await row.first().getAttribute("data-row-id");
+  await row.first().locator(".row-title-link").focus();
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect(row).toHaveCount(2);
+  const notice = page.getByRole("status").filter({ hasText: "1 Eintrag dupliziert" });
+  // Held under the pointer, the notice stays while the other tab writes.
+  await notice.getByRole("button", { name: "Rückgängig" }).hover();
+  const read = async () => z.object({ rows: z.array(z.looseObject({ id: z.string(), content: z.string().nullish() })) }).parse(await (await page.request.get(`/api/pages/${db.id}`)).json()).rows;
+  const copy = (await read()).find((r) => r.id !== original)!;
+  // Another tab writes into the copy's text (no new version of the record).
+  const other = await page.context().newPage();
+  await other.goto(`/#page=${db.id}&row=${copy.id}`);
+  const editor = other.getByRole("dialog", { name: "Eintrag", exact: true }).getByLabel("Dokumentinhalt", { exact: true });
+  await editor.click();
+  await other.keyboard.type("Neuer Text");
+  await expect.poll(async () => (await read()).find((r) => r.id === copy.id)?.content ?? "", { timeout: 15_000 }).toContain("Neuer Text");
+  await other.close();
+  await notice.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByText("Mindestens ein ausgewählter Eintrag wurde geändert.", { exact: false })).toBeVisible();
+  expect((await read()).map((r) => r.id)).toContain(copy.id);
 });
