@@ -5167,7 +5167,7 @@
     },
     "tests/browser/workspace.spec.ts": {
       "upstream": "358389343abe24e629b084ae9d37efe4497b6ccf",
-      "fork": "b890b5fb7df1b3aebac54c9bf9da7d43d15ee262"
+      "fork": "ebad1c8a68f563b20e5dc0d6225743ee8003c703"
     },
     "tests/build-info.test.ts": {
       "upstream": "4dd5997da06a914c964da6edaf0657ea7f5e367f",

@@ -2801,8 +2801,7 @@ test("grouped tables and lists collapse independently, select visible rows and m
   await expect
     .poll(async () => (await read()).database.views[0].groupSettings.sort)
     .toBe("asc");
-  await page.keyboard.press("Escape");
-  await expect(settings).toHaveCount(0);
+  await escapeViewSettings(page, settings);
   await expect(page.locator(".data-table tbody")).toHaveCount(4);
   await expect
     .poll(() =>

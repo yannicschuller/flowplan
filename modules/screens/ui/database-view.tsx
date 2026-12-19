@@ -6482,7 +6482,7 @@ function DatabaseViewBody({
       group = groupChipLabel(view, fields, t);
     const groupable = ["table", "list", "board"].includes(view.type);
     const study = view.type === "study";
-    const propertiesShown = ["table", "board", "gallery", "list", "calendar", "timeline"].includes(view.type);
+    const propertiesShown = ["table", "board", "gallery", "list", "calendar", "timeline", "feed"].includes(view.type);
     const shownCount = fields.length - viewHiddenFields(view, fields).length;
     const titles = {
       root: t("Ansichtseinstellungen", "View settings"),

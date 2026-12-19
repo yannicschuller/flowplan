@@ -632,6 +632,8 @@ export function FilterChipRow<Result>({
           icon={<Funnel size={14} />}
           label={t(`${filterCount(draft)} Bedingungen`, `${filterCount(draft)} conditions`)}
           active
+          open={pickerOpen}
+          onOpenChange={onPickerOpenChange}
           panelLabel={t("Filter", "Filters")}
           panelClassName="chip-popover-filter"
         >
