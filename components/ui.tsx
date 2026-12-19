@@ -150,7 +150,8 @@ export const viewIcons = {
   checklist: ListChecks,
 };
 // Where a Modal with `sheet` is a bottom sheet (app/mobile-ux.css, "Sheets").
-export const SHEET_MEDIA = "(max-width: 600px)";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
+export { SHEET_MEDIA };
 export function Modal({
   open,
   onClose,

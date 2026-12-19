@@ -38,7 +38,7 @@ import { Modal, api } from "./ui";
 import { useRecordExportItems, type RecordExportProps } from "./record-export";
 import { ScrollFade } from "./scroll-fade";
 import { safeCollisionPadding } from "./safe-area";
-import { ContextMenuSheet } from "./context-menu";
+import { ContextMenuSheet } from "./context-menu-sheet";
 import { haptic } from "@/lib/haptics";
 import { appCache, pageKey } from "@/lib/swr-cache";
 import { feedViewFoldsOf, type FeedFolds, type FeedViewFolds } from "@/lib/feed-folds";

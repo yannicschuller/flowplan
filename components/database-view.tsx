@@ -398,7 +398,7 @@ import { downloadExport, downloadPdf } from "./export-download";
 import { requestPrint } from "./print-dialog";
 import { exportName } from "@/lib/export-name";
 import { PDF_MAX_RECORDS } from "@/lib/print-options";
-import { PullToRefresh } from "./pull-to-refresh";
+import { PullToRefresh } from "./pull-to-refresh-lazy";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 // The options of a select in the property settings, with their colours

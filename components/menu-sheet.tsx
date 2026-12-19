@@ -14,7 +14,7 @@ import { useT } from "./i18n";
 import { useMedia } from "./use-media";
 import { useSheetDrag } from "./sheet-drag";
 import { SheetHeader } from "./ui-kit/panels";
-import { SHEET_MEDIA } from "./ui";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { menuSheetTitle } from "@/lib/menu-sheet";
 
 /** The class a menu presented as a sheet carries (app/mobile-ux.css). */

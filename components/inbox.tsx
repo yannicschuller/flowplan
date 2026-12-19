@@ -44,7 +44,7 @@ import { categoryLabel, notificationActionLabel, notificationLine, notificationP
 import { notificationCategories, type NotificationCategory } from "@/lib/notification-kinds";
 import type { Locale } from "@/lib/i18n";
 import type { Bootstrap } from "@/lib/types";
-import { PullToRefresh } from "./pull-to-refresh";
+import { PullToRefresh } from "./pull-to-refresh-lazy";
 
 type Note = Bootstrap["notifications"][number];
 type Item = { n: Note; line: NotificationLine; unread: boolean; date: Date };

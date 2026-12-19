@@ -1,0 +1,19 @@
+"use client";
+// Pull to refresh (components/pull-to-refresh.tsx, #1354) loads only on
+// touch phones, where it does something: desktop pages and the shell's
+// first load do not carry it.
+import { lazy, Suspense, type ComponentProps } from "react";
+import { useMedia } from "./use-media";
+import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
+
+const Pull = lazy(() => import("./pull-to-refresh").then((m) => ({ default: m.PullToRefresh })));
+
+export function PullToRefresh(props: ComponentProps<typeof Pull>) {
+  const phone = useMedia(TOUCH_PHONE_MEDIA);
+  if (!phone) return null;
+  return (
+    <Suspense fallback={null}>
+      <Pull {...props} />
+    </Suspense>
+  );
+}

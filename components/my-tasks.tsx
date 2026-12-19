@@ -238,7 +238,7 @@ import { TaskBell, useBellChoices, type BellTarget } from "./task-bell";
 import { PAGE_REMINDERS_CHANGED } from "./page-reminder-open";
 import { quickReminder, isTaskReminder, recordReminder, reminderLocalDate } from "@/lib/task-reminder-parse";
 import type { PageReminder } from "@/lib/page-reminders";
-import { PullToRefresh } from "./pull-to-refresh";
+import { PullToRefresh } from "./pull-to-refresh-lazy";
 
 type Task = {
   pageId: string;
