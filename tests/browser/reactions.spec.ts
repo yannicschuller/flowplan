@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openCommentsPanel } from "./page-top-bar";
 
 test("react to a comment and to a paragraph", async ({ page }, info) => {
   const errors: string[] = [];
@@ -73,7 +74,7 @@ test("react to a comment and to a paragraph", async ({ page }, info) => {
   }
 
   // The comment.
-  await page.getByRole("button", { name: "Kommentare" }).first().click();
+  await openCommentsPanel(page);
   const comment = page.locator(".comment", { hasText: "Sieht gut aus" });
   await comment.getByRole("button", { name: "Reaktion hinzufügen" }).click();
   await comment.getByRole("button", { name: "Mit 👍 reagieren" }).click();

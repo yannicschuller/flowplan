@@ -21,7 +21,8 @@ test("G, then T / I / H go to My tasks, the inbox and home; not while typing", a
   await expect(page).toHaveURL(/#tasks$/);
   await page.keyboard.press("g");
   await page.keyboard.press("i");
-  await expect(page).toHaveURL(/#inbox$/);
+  // A panel over the place (the phone: its own screen at #inbox).
+  await expect(page.locator("[data-inbox-panel], .inbox").first()).toBeVisible();
   await page.keyboard.press("g");
   await page.keyboard.press("h");
   await expect(page).toHaveURL(/#home$/);

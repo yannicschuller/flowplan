@@ -51,14 +51,16 @@ test("online workspace links bypass the saved shell while offline navigation kee
     const redirect = await page.request.get(link, { maxRedirects: 0 })
     expect(redirect.status()).toBe(307)
     await page.goto(link)
-    await expect(page).toHaveURL(new URL("/" + hash, baseURL).href)
+    // The inbox opens as a panel over the place: the address names that place.
+    if (hash === "#inbox") await expect(page).toHaveURL(new RegExp("/#(inbox|home)$"))
+    else await expect(page).toHaveURL(new URL("/" + hash, baseURL).href)
     expect.soft(await page.locator("html").getAttribute("data-test-shell"), link).toBeNull()
   }
   await context.setOffline(true)
   try {
     await page.goto("/w/inbox")
     await expect(page.locator("html")).toHaveAttribute("data-test-shell", "cached")
-    await expect(page).toHaveURL(new URL("/#inbox", baseURL).href)
+    await expect(page).toHaveURL(new RegExp("/#(inbox|home)$"))
   } finally {
     await context.setOffline(false)
   }

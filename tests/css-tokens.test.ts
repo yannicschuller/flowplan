@@ -25,6 +25,7 @@ const RUNTIME: [string, string[], string][] = [
   ["modules/ui/ui/ui.tsx", ["--avatar-tint", "--modal-heading-bottom"], "an avatar's tint by name; the sticky dialog heading's height"],
   ["modules/documents/content-labels.ts", ["--callout-label-note", "--callout-label-tip", "--callout-label-important", "--callout-label-warning", "--callout-label-caution", "--page-break-label"], "translated CSS content labels"],
   ["modules/editor-kit/collaboration-cursors.ts", ["--cursor-color"], "a collaborator's colour"],
+  ["modules/editor-kit/ui/comment-composer.tsx", ["--comment-placeholder"], "a compact comment field's placeholder text, shown by CSS while it is empty"],
   ["modules/document-model/columns-view.ts", ["--handle-left"], "the column resize handle"],
   ["modules/ai/ui/ai-ask.tsx", ["--ask-field-height", "--ask-vv-height", "--ask-vv-top"], "the ask panel over the on-screen keyboard"],
   ["modules/viewers/ui/viewer3d/dialog.tsx", ["--viewcube-transform", "--viewer3d-menu-x", "--dimension-x", "--dimension-y"], "the 3D viewer's view cube, View menu and dimension labels (#791)"],

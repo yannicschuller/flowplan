@@ -91,16 +91,17 @@ export default function SharedEditor({
   const [math, setMath] = useState<MathTarget | null>(null);
   // The "/" menu (#278), as in the app: typed in the text ("inline", the
   // "/" stays and what follows filters) or opened by the toolbar's "+"
-  // ("button", with its own search field). The handle's "+" types a "/"
-  // into a new block below, which opens it inline.
-  const [slash, setSlash] = useState<{ from: number; mode: "inline" | "button"; query: string } | null>(null);
+  // ("button", with its own search field). The handle's "+" opens it inline
+  // in a new block below without a "/" ("bare": the typed text is the
+  // query), as in the app's editor.
+  const [slash, setSlash] = useState<{ from: number; mode: "inline" | "button"; bare?: boolean; query: string } | null>(null);
   const [slashActive, setSlashActive] = useState(0);
   const slashRef = useLiveRef(slash);
   const lastKey = useRef("");
   const [fileInput, setFileInput] = useState<HTMLInputElement | null>(null);
   const chooseFile = () => fileInput?.click();
-  const openSlash = (from: number, mode: "inline" | "button") => {
-    setSlash({ from, mode, query: "" });
+  const openSlash = (from: number, mode: "inline" | "button", bare?: true) => {
+    setSlash({ from, mode, ...(bare && { bare }), query: "" });
     setSlashActive(0);
   };
   const editor = useEditor({
@@ -227,8 +228,7 @@ export default function SharedEditor({
         role: "textbox",
         "aria-multiline": "true",
       },
-      // "/" typed without a key that names it (Android keyboards) – and the
-      // "/" the handle's "+" types (modules/documents/ui/document-block-controls.tsx).
+      // "/" typed without a key that names it (Android keyboards).
       handleTextInput: (view, from, to, text) => {
         const menu = view.editable ? typedMenu(view.state, from, to, text, lastKey.current) : null;
         lastKey.current = "";
@@ -273,12 +273,13 @@ export default function SharedEditor({
       if (menu?.mode !== "inline") return;
       const { selection, doc } = editor.state;
       const close = () => setSlash(null);
-      if (!selection.empty || selection.from <= menu.from || menu.from > doc.content.size) return close();
+      if (!selection.empty || selection.from < menu.from || (!menu.bare && selection.from === menu.from) || menu.from > doc.content.size) return close();
       if (doc.resolve(menu.from).parent !== selection.$from.parent) return close();
       const typed = doc.textBetween(menu.from, selection.from, "\n", "\ufffc");
-      if (!typed.startsWith("/") || /[\n\ufffc]/.test(typed) || typed.length > 40 || /^\s/.test(typed.slice(1))) return close();
-      if (typed.slice(1) !== menu.query) {
-        setSlash({ ...menu, query: typed.slice(1) });
+      const query = menu.bare ? typed : typed.slice(1);
+      if ((!menu.bare && !typed.startsWith("/")) || /[\n\ufffc]/.test(typed) || typed.length > 40 || /^\s/.test(query)) return close();
+      if (query !== menu.query) {
+        setSlash({ ...menu, query });
         setSlashActive(0);
       }
     };
@@ -344,6 +345,9 @@ export default function SharedEditor({
       menu = slash;
     if (!item || !menu || !editor) return;
     setSlash(null);
+    // Closed for the deletion below too: of a bare query nothing stays, and
+    // following it would open the menu again.
+    slashRef.current = null;
     if (menu.mode === "inline") {
       const to = editor.state.selection.from;
       if (to > menu.from) editor.chain().focus().deleteRange({ from: menu.from, to }).run();
@@ -502,7 +506,7 @@ export default function SharedEditor({
           onClose={() => setMath(null)}
         />
       )}
-      <DocumentBlockControls editor={editor} allowLinkedCopies={false}>
+      <DocumentBlockControls editor={editor} allowLinkedCopies={false} onPickBlock={(pos) => openSlash(pos, "inline", true)}>
         <EditorContent editor={editor} className="document-editor" />
       </DocumentBlockControls>
     </div>
