@@ -3666,6 +3666,8 @@ function DatabaseViewBody({
     }
     if (view.sorts.length || groupKey !== undefined) return created;
     for (let i = 0; i < 20 && !currentRow(id); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    // A reorder still saving would drop this move (submitMove): wait for it.
+    for (let i = 0; i < 50 && orderPending.current; i++) await new Promise((resolve) => setTimeout(resolve, 100));
     const row = currentRow(id);
     if (row) await moveTo(row, after.id, "after");
     return created;
