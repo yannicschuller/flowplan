@@ -149,6 +149,7 @@ function caretBeside(tr: Transaction, pos: number, size: number, inline: boolean
 function MathPopover({
   editor,
   anchor,
+  fallback,
   label,
   onOutside,
   children,
@@ -156,6 +157,8 @@ function MathPopover({
   editor: Editor;
   // The formula's element on screen (null when it is not drawn).
   anchor: () => HTMLElement | null;
+  // Where a new formula goes (the caret), while it has no element yet.
+  fallback?: DOMRect | null;
   label: string;
   onOutside: () => void;
   children: ReactNode;
@@ -165,14 +168,14 @@ function MathPopover({
     if (!el || editor.isDestroyed) return;
     const node = anchor();
     // Not drawn (scrolled away in a long list, say): at the text's top.
-    const box = unionBox([(node ?? editor.view.dom).getBoundingClientRect()]);
+    const box = unionBox([node ? node.getBoundingClientRect() : (fallback ?? editor.view.dom.getBoundingClientRect())]);
     if (!box) return;
     const p = placeCommentPopover({ passage: box, size: { width: el.offsetWidth, height: el.offsetHeight }, viewport: visibleViewport(), beside: false, gap: 6 });
     el.dataset.side = p.side;
     el.style.setProperty("--popover-max-height", `${Math.round(p.maxHeight)}px`);
     // From there it moves with the formula while the page scrolls (#1189).
     placeFixed(el, p.left, p.top, node ?? editor.view.dom);
-  }, [anchor, editor]);
+  }, [anchor, editor, fallback]);
   useLayoutSync(() => {
     const el = root.current;
     place(el);
@@ -249,7 +252,20 @@ export function MathEditorDialog({
   const input = useRef<HTMLTextAreaElement>(null);
   const [narrow] = useState(() => globalThis.window?.matchMedia(NARROW).matches ?? false);
   const [initialCaret] = useState(target.caret);
-  const anchored = !!editor && !!target.getPos && !narrow;
+  // Notion's: a small popover at the formula, also for a new one (at the
+  // caret); the dialog only on narrow screens.
+  const anchored = !!editor && !narrow;
+  const [caretBox] = useState(() => {
+    if (!editor || editor.isDestroyed || target.getPos) return null;
+    try {
+      const at = editor.view.coordsAtPos(editor.state.selection.from);
+      return new DOMRect(at.left, at.top, 1, at.bottom - at.top);
+    } catch {
+      return null;
+    }
+  });
+  // The building blocks, folded away in the popover until asked for.
+  const [palette, setPalette] = useState(false);
   // The caret in the LaTeX: at its start or end when opened from the
   // keyboard, else at the end. Right away (the popover is placed before:
   // its layout effect runs first), so the next key typed lands in the
@@ -355,7 +371,7 @@ export function MathEditorDialog({
     onClose();
   }
   // Esc, "Cancel" and a click beside the dialog.
-  const dismiss = target.getPos ? cancel : onClose;
+  const dismiss = target.getPos || anchored ? cancel : onClose;
   // The formula's element in the text, for the popover.
   const anchorElement = useCallback(() => {
     if (!editor || editor.isDestroyed) return null;
@@ -390,19 +406,22 @@ export function MathEditorDialog({
       }}
     >
       <label>
-        {t("LaTeX-Formel", "LaTeX formula")}
-        <div className="my-1.5 flex flex-wrap gap-1" role="toolbar" aria-label={t("Bausteine", "Building blocks")}>
-          {SNIPPETS.map(([de, en, latex, shown]) => (
-            <button key={latex} type="button" className={SNIPPET} title={t(de, en)} aria-label={t(de, en)} onClick={() => insertSnippet(latex)}>
-              {shown}
-            </button>
-          ))}
-        </div>
+        <span className={anchored ? "sr-only" : undefined}>{t("LaTeX-Formel", "LaTeX formula")}</span>
+        {(!anchored || palette) && (
+          <div className="my-1.5 flex flex-wrap gap-1" role="toolbar" aria-label={t("Bausteine", "Building blocks")}>
+            {SNIPPETS.map(([de, en, latex, shown]) => (
+              <button key={latex} type="button" className={SNIPPET} title={t(de, en)} aria-label={t(de, en)} onClick={() => insertSnippet(latex)}>
+                {shown}
+              </button>
+            ))}
+          </div>
+        )}
         <textarea
           ref={input}
           aria-label={t("LaTeX-Formel", "LaTeX formula")}
           autoFocus={!anchored}
-          rows={anchored ? 2 : 3}
+          className={anchored ? "font-mono" : undefined}
+          rows={anchored ? (inline ? 1 : 2) : 3}
           value={expression}
           maxLength={MAX_MATH_LENGTH}
           onChange={(event) => setExpression(event.target.value)}
@@ -469,6 +488,11 @@ export function MathEditorDialog({
         </p>
       )}
       <div className={anchored ? "modal-actions mt-2.5" : "modal-actions"}>
+        {anchored && (
+          <button type="button" className="button me-auto" aria-expanded={palette} onClick={() => setPalette((open) => !open)}>
+            {t("Bausteine", "Building blocks")}
+          </button>
+        )}
         {target.getPos && (
           <button type="button" className="button" onClick={() => apply("", "after", true)}>
             {t("Formel löschen", "Delete formula")}
@@ -499,6 +523,7 @@ export function MathEditorDialog({
         editor={editor}
         label={title}
         anchor={anchorElement}
+        fallback={caretBox}
         // A click elsewhere saves like leaving the formula (an invalid
         // formula too: it shows as such in the text); the click places the
         // caret itself. Changed meanwhile, it stays open with the draft
