@@ -842,6 +842,48 @@ async function givenUpMail(page: Page) {
   });
 }
 
+// While a page opens (#1354): the placeholder in the shape of the page that
+// comes, held on screen by a request that never answers – the page's data,
+// or the settings' code. Opened from the start page (not by a reload), as
+// a click in the sidebar does.
+async function holdLoading(page: Page, ctx: SceneContext, url: string | RegExp, hash: string, shape: string) {
+  await ctx.open("#home");
+  await page.route(url, () => {});
+  await page.evaluate((target) => (location.hash = target), hash);
+  await page.locator(`.page-skeleton[data-skeleton="${shape}"]`).first().waitFor({ timeout: 20_000 });
+}
+const pageData = (id: string) => new RegExp(`/api/pages/${id}(\\?[^/]*)?$`);
+const loadingScenes: Scene[] = [
+  {
+    id: "loading-document",
+    group: "Pages",
+    title: "A document while it opens – its column, head and text as placeholders",
+    covers: ["components/page-skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.documentId), `page=${ctx.ids.documentId}`, "document"),
+  },
+  {
+    id: "loading-database",
+    group: "Databases",
+    title: "A database while it opens – head, view tabs, toolbar and table as placeholders",
+    covers: ["components/page-skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.databaseId), `page=${ctx.ids.databaseId}`, "database"),
+  },
+  {
+    id: "loading-whiteboard",
+    group: "Whiteboard",
+    title: "A whiteboard while it opens – the canvas with its tool rail and title card",
+    covers: ["components/page-skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.whiteboardId), `page=${ctx.ids.whiteboardId}`, "whiteboard"),
+  },
+  {
+    id: "loading-settings",
+    group: "Settings",
+    title: "Settings while their code loads – the sidebar, a section's head and cards",
+    covers: ["components/page-skeleton.tsx", "components/skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, /\/_next\/static\/chunks\/.*\.js(\?.*)?$/, "settings/appearance", "settings"),
+  },
+];
+
 const pages: Scene[] = [
   { id: "home", group: "Pages", title: "Start page", path: "#home" },
   { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox" },
@@ -5374,4 +5416,5 @@ export const SCENES: Scene[] = [
   ...publicScenes,
   ...errorScenes,
   ...mobileScenes,
+  ...loadingScenes,
 ];

@@ -5,35 +5,8 @@
    the primary action on the right edge); without meetings one empty state;
    the list by day – and, with a meeting open, the list and the meeting side
    by side (on a phone the meeting on its own, with a way back). */
-.meetings-screen {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 40px 48px 80px;
-}
-.meetings-screen[data-selected="false"] {
-  max-width: 860px;
-}
-.meetings-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px 16px;
-}
-.meetings-header h1 {
-  margin: 0;
-  font-size: 28px;
-  line-height: 1.2;
-}
-.meetings-header p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: var(--text-md);
-}
+/* The screen's frame (.meetings-screen, .meetings-header) is in
+   app/page-loading.css: its placeholder uses it before this file loads. */
 .meetings-empty {
   max-width: 520px;
   margin: 24px auto 0;
@@ -170,12 +143,6 @@
   text-decoration: none;
 }
 @media (max-width: 760px) {
-  .meetings-screen {
-    padding: 20px 16px 64px;
-  }
-  .meetings-header h1 {
-    font-size: 24px;
-  }
   /* A meeting open: on its own, the header and list hidden. */
   .meetings-screen[data-selected="true"] .meetings-header,
   .meetings-body[data-split="true"] .meetings-list {

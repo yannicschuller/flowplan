@@ -179,26 +179,37 @@ export function WidgetSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
-// A settings or administration section: heading, groups of fields.
-export function SettingsSkeleton() {
+// The content of a settings or administration section while it loads,
+// below the section's head that is already there (components/settings/
+// shell.tsx): cards of settings in the sections' own card (.setting-group),
+// each with its heading and a few rows. `announce`: false inside a
+// placeholder that speaks for itself (components/page-skeleton.tsx).
+export function SettingsSkeleton({ announce = true }: { announce?: boolean }) {
   const t = useT();
+  const cards = [0, 1].map((group) => (
+    <section className="setting-group sk-settings-card" key={group}>
+      <header>
+        <h2>
+          <span className="sk sk-text sk-setting-heading" />
+        </h2>
+      </header>
+      <div className="setting-rows">
+        {[0, 1, 2].map((i) => (
+          <div className="setting-row" key={i}>
+            <span className="sk-line-text">
+              {bar(`${[45, 60, 35][i]}%`, 13)}
+              {bar(`${[70, 50, 65][i]}%`, 10)}
+            </span>
+            {bar(44, 24)}
+          </div>
+        ))}
+      </div>
+    </section>
+  ));
+  if (!announce) return <div aria-hidden="true" className="skeleton-settings">{cards}</div>;
   return (
     <Frame label={t("Wird geladen …", "Loading …")} className="skeleton-settings">
-      {bar("40%", 20)}
-      {bar("70%", 12)}
-      {[0, 1].map((group) => (
-        <div className="sk-setting-group" key={group}>
-          {[0, 1, 2].map((i) => (
-            <div className="sk-setting" key={i}>
-              <span className="sk-line-text">
-                {bar(`${[45, 60, 35][i]}%`, 13)}
-                {bar(`${[70, 50, 65][i]}%`, 10)}
-              </span>
-              {bar(44, 24)}
-            </div>
-          ))}
-        </div>
-      ))}
+      {cards}
     </Frame>
   );
 }
