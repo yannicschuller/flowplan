@@ -217,7 +217,8 @@ die Trefferflächen mindestens 44 px hoch.
 ## Seitenkopf
 
 Ab 768 px Breite zeigt die obere Leiste einer Seite „Bearbeitet …“,
-Teilen, Link kopieren, Stern und „…“; schmaler bleibt nur „…“. Teilen
+Teilen, Link kopieren, Stern und „…“. Von diesen Aktionen bleibt unter
+768 px nur „…“. Teilen
 öffnet ein verankertes Popover (`modules/ui/ui/anchored-panel.tsx`), auf
 dem Telefon ein Bottom Sheet; der Fokus springt erst nach der Platzierung
 hinein, Escape gibt ihn an den Auslöser zurück. Über 600 px ist das
