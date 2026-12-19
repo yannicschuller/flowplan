@@ -13,7 +13,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const MIN = 14;
 // Text that may stay smaller, each with its reason.
 const ALLOWED: { selector: string; reason: string }[] = [
-  { selector: ".notification-count, .nav-badge, .ui-count, .inbox-count, .inbox-stack, .inbox-face-badge, .mobile-tab-badge, .comments-count", reason: "count badges" },
+  { selector: ".notification-count, .nav-badge, .ui-count, .ui-count > span, .inbox-count, .inbox-stack, .inbox-face-badge, .mobile-tab-badge, .comments-count", reason: "count badges" },
   { selector: ".avatar, .workspace-letter", reason: "initials in a fixed circle or tile" },
   { selector: ".sv-preview-window.small, .sv-preview-window.small *", reason: "a page preview as a thumbnail: the shapes, not the words" },
   { selector: "svg text", reason: "a chart's axis labels" },

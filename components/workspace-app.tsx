@@ -6261,7 +6261,7 @@ export default function WorkspaceApp({
   // places the bar lacks – KI fragen, Bibliothek, Meetings, Meine Aufgaben –
   // as one row of small chips, without the caret that folds it.
   const chipNav = phone;
-  // "Neu" in the sidebar and the "+" of the phone's bottom bar: in the space
+  // "Neue Seite" in the sidebar and the "+" of the phone's bottom bar: in the space
   // of the open page when the reader may edit there, otherwise where "New
   // page" puts it by default.
   const newPageHere = canCreate
@@ -6270,8 +6270,8 @@ export default function WorkspaceApp({
         addPage("document", null, screen === "page" && data && ["editor", "owner"].includes(data.role) ? data.page.space_id : undefined);
       }
     : undefined;
-  // The sidebar's head (#1354, the "Quire" sidebar): one main button for a
-  // new page with its shortcut, and the search as a field with ⌘K – it
+  // The sidebar's head (#1354, the "Quire" sidebar): one main button
+  // "Neue Seite" with its shortcut, and the search as a field with ⌘K – it
   // opens the quick search. On phones the bottom bar has both.
   const searchKeys = keyHints.visible ? shortcutHint("search", mac) : "";
   const sidebarActions = chipNav ? null : (
@@ -6282,13 +6282,13 @@ export default function WorkspaceApp({
           className="sidebar-new"
           icon={<Plus aria-hidden />}
           shortcut={(keyHints.visible && shortcutHint("newPage", mac)) || undefined}
-          aria-label={t("Neue Seite", "New page")}
           onClick={newPageHere}
         >
-          {t("Neu", "New")}
+          {t("Neue Seite", "New page")}
         </Button>
       )}
-      <button type="button" className="sidebar-search" aria-label={t("Suchen", "Search")} aria-haspopup="dialog" onClick={() => openSearch()}>
+      {/* Named by its visible text ("Suchen …" and the shortcut). */}
+      <button type="button" className="sidebar-search" aria-haspopup="dialog" onClick={() => openSearch()}>
         <MagnifyingGlass aria-hidden />
         <span className="sidebar-search-placeholder">{t("Suchen …", "Search …")}</span>
         {searchKeys && <kbd className="sidebar-search-kbd">{searchKeys}</kbd>}

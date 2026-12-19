@@ -5,10 +5,10 @@
    the active row, the section titles, the guide lines – and leaves the
    rows' heights and hit areas (#614, #627, #639) where those files put
    them. Section titles of Favoriten, Sammlungen and Chat are SectionHeader
-   blocks, the counts CountBadges, "Neu" a Button (components/ui-kit,
+   blocks, the counts CountBadges, "Neue Seite" a Button (components/ui-kit,
    app/ui-kit.css). ===== */
 
-/* ---------- Head: "Neu" and the search field ---------- */
+/* ---------- Head: "Neue Seite" and the search field ---------- */
 .sidebar-actions {
   display: flex;
   flex-direction: column;
@@ -132,8 +132,16 @@
   margin: 0 10px;
   padding-inline: var(--space-2) 0;
 }
-.sidebar .ui-section-header-label {
+/* The toggle only as wide as its title: the + and … at the end with room
+   between, so their touch areas do not lie over it. */
+.sidebar .ui-section-header-label,
+.sidebar .ui-section-header-heading {
+  flex: 0 1 auto;
   align-self: stretch;
+}
+.sidebar .ui-section-header-actions {
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
 }
 /* A space's title (its name folds it, owners drag it) in the same small
    capitals; its caret stays on the carets' axis of the pages (#614). */
@@ -162,26 +170,13 @@
   color: var(--muted);
 }
 /* With a mouse the + and … wait for the pointer or the focus (an open
-   menu, page selection on, keep them); touch screens always show them. A
-   space's tools then lie over the end of its name instead of taking room
-   from it while hidden. */
+   menu, page selection on, keep them); touch screens always show them.
+   They keep their room meanwhile: the title is as wide with a mouse as on
+   a touch screen, and nothing lies over it. */
 @media (hover: hover) {
   .sidebar :is(.ui-section-header-actions, .nav-section-title > .nav-section-tools) {
     opacity: 0;
     transition: opacity 0.12s ease;
-  }
-  .sidebar .nav-section-title {
-    position: relative;
-  }
-  .sidebar .nav-section-title > .nav-section-tools {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    inset-inline-end: 10px;
-    z-index: 1;
-    margin-block: auto;
-    padding-inline-start: var(--space-5);
-    background: linear-gradient(to right, transparent, var(--sidebar) var(--space-4));
   }
   .sidebar :is(.ui-section-header, .nav-section-title):is(:hover, :focus-within) > :is(.ui-section-header-actions, .nav-section-tools),
   .sidebar :is(.ui-section-header-actions, .nav-section-tools):has([aria-expanded="true"], [aria-pressed="true"], [data-active]) {

@@ -1,15 +1,16 @@
 import { test, expect } from "@playwright/test";
 
 // The sidebar's head on the building blocks (#1354, the "Quire" sidebar):
-// one main button "Neu" with its shortcut opens "Neue Seite", the search is
-// a field with ⌘K that opens the quick search; the navigation below no
+// one main button "Neue Seite" with its shortcut opens the dialog of that
+// name, the search is a field with ⌘K that opens the quick search; both are
+// named by their visible text (axe: label-content-name-mismatch); the navigation below no
 // longer has a "Suchen" row. Section titles are small capitals whose + and …
 // wait for the pointer; the open page's row is calm grey, not the accent.
 // On a phone the bottom bar has both (the compact drawer, #1082).
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-test("“Neu” and the search field at the top of the sidebar", async ({ page }, info) => {
+test("“Neue Seite” and the search field at the top of the sidebar", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "A window with a mouse; phones use the bottom bar.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -18,8 +19,8 @@ test("“Neu” and the search field at the top of the sidebar", async ({ page }
   await page.goto("/#home");
   const sidebar = page.locator("aside.sidebar");
 
-  // The search field: a button named "Suchen" with the shortcut beside it.
-  const search = sidebar.locator(".sidebar-actions").getByRole("button", { name: "Suchen", exact: true });
+  // The search field: a button named by its text "Suchen …" and the shortcut.
+  const search = sidebar.locator(".sidebar-actions").getByRole("button", { name: /^Suchen …/ });
   await expect(search).toBeVisible({ timeout: 30_000 });
   await expect(search).toHaveAttribute("aria-haspopup", "dialog");
   await expect(search.locator("kbd")).toHaveText(/K$/);
@@ -30,9 +31,9 @@ test("“Neu” and the search field at the top of the sidebar", async ({ page }
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
 
-  // "Neu": the one primary button, named "Neue Seite", with ⌘N / Ctrl + N.
-  const create = sidebar.locator(".sidebar-actions").getByRole("button", { name: "Neue Seite", exact: true });
-  await expect(create).toHaveText(/^Neu/);
+  // "Neue Seite": the one primary button, with ⌘N / Ctrl + N.
+  const create = sidebar.locator(".sidebar-actions").getByRole("button", { name: /^Neue Seite/ });
+  await expect(create).toHaveText(/^Neue Seite/);
   await expect(create).toHaveClass(/\bui-button-primary\b/);
   await expect(create.locator("kbd")).toHaveText(/N$/);
   await create.click();
