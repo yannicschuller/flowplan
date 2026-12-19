@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
-import { ROUTE_PENDING_ATTRIBUTE, ROUTE_PENDING_SCRIPT, routePendingFor } from "../lib/route-pending";
+import { ROUTE_PENDING_ATTRIBUTE, ROUTE_PENDING_SCRIPT, ROUTE_SHAPE_ATTRIBUTE, routePendingFor, routeShapeFor } from "../lib/route-pending";
+import { PAGE_SHAPE_KEY } from "../lib/page-skeleton";
 
 const ID = "0b9c6a4e-3f1d-4c55-9b8e-6f0a1d2c3b4a";
 const FRAGMENTS: [string, string | null][] = [
@@ -32,13 +33,17 @@ const FRAGMENTS: [string, string | null][] = [
   [`library/${ID}`, "list"],
 ];
 
-function runScript(fragment: string) {
+function runScriptAttributes(fragment: string, session?: Record<string, string>) {
   const attributes = new Map<string, string>();
   runInNewContext(ROUTE_PENDING_SCRIPT, {
     location: { hash: fragment ? `#${fragment}` : "" },
     document: { documentElement: { setAttribute: (name: string, value: string) => attributes.set(name, value) } },
+    ...(session ? { sessionStorage: { getItem: (key: string) => session[key] ?? null } } : {}),
   });
-  return attributes.get(ROUTE_PENDING_ATTRIBUTE) ?? null;
+  return attributes;
+}
+function runScript(fragment: string) {
+  return runScriptAttributes(fragment).get(ROUTE_PENDING_ATTRIBUTE) ?? null;
 }
 
 test("the head script marks the places routePendingFor() names", () => {
@@ -46,6 +51,35 @@ test("the head script marks the places routePendingFor() names", () => {
     assert.equal(routePendingFor(fragment), expected, fragment);
     assert.equal(runScript(fragment), expected, fragment);
   }
+});
+
+// A page this tab opened before waits in its shape (#1354): the script and
+// routeShapeFor() read the same kept shapes (lib/page-skeleton.ts).
+test("the head script marks the shape this tab saw a page in, as routeShapeFor() does", () => {
+  const OTHER = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+  const session: Record<string, string> = { [PAGE_SHAPE_KEY]: JSON.stringify({ [ID]: "database", [OTHER]: "<b>x</b>" }) };
+  const store = { getItem: (key: string) => session[key] ?? null };
+  const cases: [string, Record<string, string> | undefined, string | null][] = [
+    [`page=${ID}`, session, "database"],
+    [`page=${ID}&row=${OTHER}`, session, "database"],
+    // Not a shape: ignored (the document placeholder shows).
+    [`page=${OTHER}`, session, null],
+    [`page=0b9c6a4e-0000-4c55-9b8e-6f0a1d2c3b4a`, session, null],
+    [`page=${ID}`, undefined, null],
+    ["settings/appearance", session, null],
+    ["inbox", session, null],
+  ];
+  for (const [fragment, given, expected] of cases) {
+    const attributes = runScriptAttributes(fragment, given);
+    assert.equal(attributes.get(ROUTE_SHAPE_ATTRIBUTE) ?? null, expected, fragment);
+    assert.equal(routeShapeFor(fragment, given ? store : null), expected, fragment);
+    // The kind of place is marked either way.
+    assert.equal(attributes.get(ROUTE_PENDING_ATTRIBUTE) ?? null, routePendingFor(fragment), fragment);
+  }
+  // Unreadable kept shapes: the place is still marked, without a shape.
+  const broken = runScriptAttributes(`page=${ID}`, { [PAGE_SHAPE_KEY]: "{not json" });
+  assert.equal(broken.get(ROUTE_PENDING_ATTRIBUTE), "page");
+  assert.equal(broken.get(ROUTE_SHAPE_ATTRIBUTE), undefined);
 });
 
 test("the head script never throws", () => {

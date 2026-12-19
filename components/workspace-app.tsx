@@ -178,8 +178,10 @@ import { localToday } from "@/lib/task-due";
 import { dueTasksLabel } from "@/lib/task-badge-label";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
 import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
-import { ListSkeleton, SettingsSkeleton, ViewSkeleton, viewShapeOf } from "./skeleton";
+import { ListSkeleton, viewShapeOf } from "./skeleton";
 import { RoutePendingPlaceholder } from "./route-pending";
+import { MeetingsLoading, MyTasksLoading, PageBodyLoading, PageLoading, PageLoadingContent, pageLoadingLayoutClass, SettingsScreenLoading } from "./page-skeleton";
+import { pageSkeletonVariant, rememberPageShape } from "@/lib/page-skeleton";
 import { PageMissing } from "./page-missing";
 import { classifyError } from "@/lib/error-kinds";
 import { routePendingDone } from "@/lib/route-pending";
@@ -302,7 +304,6 @@ import {
   apiIfChanged,
   ApiError,
   isTransient,
-  PageSkeleton,
   endedSession,
   heldBySession,
   reportError,
@@ -456,15 +457,10 @@ import { CallButton } from "./calls/call-button";
 import { CallHost } from "./calls/call-host";
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "./calls/other-device-call";
-// Shown while the parts load (they use the reader's language).
+// Shown while the parts load, in the shape of the part (#1354): the
+// editor's toolbar and text below the page's head, the board's canvas.
 function Loading({ what }: { what: "document" | "whiteboard" }) {
-  const t = useT();
-  return (
-    <PageSkeleton
-      compact
-      label={what === "document" ? t("Dokument wird geöffnet …", "Opening document …") : t("Whiteboard wird geöffnet …", "Opening whiteboard …")}
-    />
-  );
+  return <PageBodyLoading variant={what} />;
 }
 // The views a page made offline opens (#370), loaded through one function
 // each: next/dynamic gives an import() written inside its call a loader of
@@ -486,7 +482,7 @@ const DocumentEditor = dynamic(() => loadView(loadEditor), {
 // Databases with their views, toolbar, tools and records: loaded with the
 // first database (started together with the page's data, below, and on
 // hover by the prefetch), not with every page.
-const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loading: () => <ViewSkeleton /> });
+const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loading: () => <PageBodyLoading variant="database" /> });
 // The collection editor with its filter builder (#86): loaded when opened.
 const CollectionEditor = dynamic(() => loadView(() => import("./collection-editor")), { ssr: false });
 // "Arbeitsbereich erstellen" as a configurator: loads when opened.
@@ -518,7 +514,9 @@ const SplitPane = dynamic(() => loadView(() => import("./split-pane").then((m) =
   ssr: false,
   loading: () => (
     <section className="split-pane">
-      <PageSkeleton compact />
+      <div className="split-pane-scroll">
+        <PageLoading />
+      </div>
     </section>
   ),
 });
@@ -540,9 +538,9 @@ const SheetDatabaseUpload = dynamic(() => loadDatabaseView().then((m) => m.loadS
 // "Lernen: <Stapel>" of the command palette: a session started from there.
 const StudyFocus = dynamic(() => import("./study/focus").then((m) => m.StudyFocus), { ssr: false });
 // Notebooks bring the ink engine: loaded with the first notebook.
-const NotebookView = dynamic(() => loadView(loadNotebookView), { ssr: false, loading: () => <PageSkeleton compact /> });
+const NotebookView = dynamic(() => loadView(loadNotebookView), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 // Workflows bring the canvas (xyflow): loaded with the first workflow page.
-const WorkflowView = dynamic(() => loadView(() => import("./workflow/workflow-view")), { ssr: false, loading: () => <PageSkeleton compact /> });
+const WorkflowView = dynamic(() => loadView(() => import("./workflow/workflow-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 // The introduction (with its import and admin steps) and the checklist
 // "Erste Schritte": loaded only for the people who see them.
 const Onboarding = dynamic(() => import("./onboarding").then((m) => m.Onboarding), { ssr: false });
@@ -562,11 +560,9 @@ const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
 });
 // The settings with the instance's sections (#532; each section loads with
 // its page, components/settings/registry.tsx): loaded when opened.
-const SettingsLoading = () => (
-  <div className="settings-loading">
-    <SettingsSkeleton />
-  </div>
-);
+// In the settings' own layout: the sidebar, a section's head and cards –
+// or the start page's head and tiles (#1354).
+const SettingsLoading = () => <SettingsScreenLoading home={typeof location !== "undefined" && !/^#(settings|admin)\/[^/]/.test(location.hash)} />;
 const Settings = dynamic(() => loadView(() => import("./settings")), { ssr: false, loading: SettingsLoading });
 // "Aufgaben in Datenbank verschieben …" (#420), loaded when it opens.
 const TasksToDatabase = dynamic(() => import("./tasks-to-database"), { ssr: false });
@@ -599,12 +595,12 @@ const SidebarTasks = dynamic(() => import("./sidebar-tasks"), { ssr: false });
 const ChatNewDialogs = dynamic(() => import("./chat/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
 // Scheduled meetings (#953, components/scheduling/): the screen (#meetings,
 // #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
-const MeetingScreen = dynamic(() => loadView(() => import("./scheduling/meeting-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+const MeetingScreen = dynamic(() => loadView(() => import("./scheduling/meeting-view")), { ssr: false, loading: () => <MeetingsLoading /> });
 const MeetingWizard = dynamic(() => import("./scheduling/meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
 // "Kalender verbinden" (components/calendar-wizard.tsx): settings, the
 // database's calendar sync, the command palette.
 const CalendarWizard = dynamic(() => import("./calendar-wizard").then((m) => ({ default: m.CalendarWizard })), { ssr: false });
-const MyTasks = dynamic(() => loadView(() => import("./my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+const MyTasks = dynamic(() => loadView(() => import("./my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <MyTasksLoading /> });
 type PageData = DatabaseData & {
   whiteboard?: { state: string; generation: string };
   workflow?: import("./workflow/model").WorkflowState;
@@ -3595,6 +3591,15 @@ export default function WorkspaceApp({
   // Links in documents show the icons of these pages (#96) and follow
   // their changes like titles do (components/page-link-icons.tsx).
   useEffect(() => setLinkTargetPages(activePages), [activePages]);
+  // The page that is opening, as the page tree knows it: its placeholder
+  // has its kind's shape (#1354). The shape of each page opened is kept for
+  // the placeholder of a reload (lib/page-skeleton.ts, lib/route-pending.ts).
+  const openingPage = screen === "page" && !data && pageId ? boot.pages.find((p) => p.id === pageId) : undefined;
+  const openedKind = data?.page.kind,
+    openedId = data?.page.id;
+  useEffect(() => {
+    if (openedId && openedKind) rememberPageShape(openedId, pageSkeletonVariant(openedKind));
+  }, [openedId, openedKind]);
   // Tags in the text (#984, components/tag-mention-view.tsx): their look and where they lead.
   useEffect(() => setMentionTags(boot.taxonomy?.tags ?? []), [boot.taxonomy]);
   // Editors deep below read whether pages may be created here (#118).
@@ -8047,13 +8052,13 @@ export default function WorkspaceApp({
           )}
           {screen === "page" && (busy || !data) ? (
             busy ? (
-              <div className="page-content">
-                <PageSkeleton
-                  kind={
-                    boot.pages.find((p) => p.id === pageId)?.kind === "database"
-                      ? "database"
-                      : "document"
-                  }
+              // In the page's own layout and shape (#1354); the same
+              // .page-layout element stays when the page arrives.
+              <div className={pageLoadingLayoutClass(pageSkeletonVariant(openingPage?.kind))}>
+                <PageLoadingContent
+                  page={openingPage}
+                  fullWidth={showsFullWidth(openingPage?.full_width, allPagesWide)}
+                  editable={!!openingPage && writesIn(openingPage.space_id) && openMode({ id: openingPage.id, spaceId: openingPage.space_id, offline: openingPage.offline }) !== "read"}
                   view={viewShapeOf(pageId)}
                 />
               </div>

@@ -842,6 +842,49 @@ async function givenUpMail(page: Page) {
   });
 }
 
+// While a page opens (#1354): the placeholder in the shape of the page that
+// comes, held on screen by a request that never answers – the page's data,
+// or the instance's data an administration section waits for. Opened from the start page (not by a reload), as
+// a click in the sidebar does.
+async function holdLoading(page: Page, ctx: SceneContext, url: string | RegExp, hash: string, placeholder: string) {
+  await page.route(url, () => {});
+  await ctx.open("#home");
+  await page.evaluate((target) => (location.hash = target), hash);
+  await page.locator(placeholder).first().waitFor({ timeout: 20_000 });
+}
+const pagePlaceholder = (shape: string) => `.page-skeleton[data-skeleton="${shape}"]`;
+const pageData = (id: string) => new RegExp(`/api/pages/${id}(\\?[^/]*)?$`);
+const loadingScenes: Scene[] = [
+  {
+    id: "loading-document",
+    group: "Pages",
+    title: "A document while it opens – its column, head and text as placeholders",
+    covers: ["components/page-skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.documentId), `page=${ctx.ids.documentId}`, pagePlaceholder("document")),
+  },
+  {
+    id: "loading-database",
+    group: "Databases",
+    title: "A database while it opens – head, view tabs, toolbar and table as placeholders",
+    covers: ["components/page-skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.databaseId), `page=${ctx.ids.databaseId}`, pagePlaceholder("database")),
+  },
+  {
+    id: "loading-whiteboard",
+    group: "Whiteboard",
+    title: "A whiteboard while it opens – the canvas with its tool rail and title card",
+    covers: ["components/page-skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.whiteboardId), `page=${ctx.ids.whiteboardId}`, pagePlaceholder("whiteboard")),
+  },
+  {
+    id: "loading-settings",
+    group: "Settings",
+    title: "A settings section while its data loads – its cards below its head, in the pane",
+    covers: ["components/page-skeleton.tsx", "components/skeleton.tsx"],
+    steps: (page, ctx) => holdLoading(page, ctx, /\/api\/admin(\?[^/]*)?$/, "settings/instance/export", ".settings-body .sk-settings-card"),
+  },
+];
+
 const pages: Scene[] = [
   { id: "home", group: "Pages", title: "Start page", path: "#home" },
   { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox" },
@@ -5290,7 +5333,7 @@ const mobileScenes: Scene[] = [
     group: "Mobile-only",
     title: "A view's context menu as the sheet (long press)",
     devices: ["phone"],
-    covers: ["components/context-menu.tsx"],
+    covers: ["components/context-menu.tsx", "components/context-menu-sheet.tsx"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
       const chip = page.locator('.phone-view-chip[aria-current="true"]');
@@ -5480,5 +5523,6 @@ export const SCENES: Scene[] = [
   ...publicScenes,
   ...errorScenes,
   ...mobileScenes,
+  ...loadingScenes,
   ...designSystemScenes,
 ];

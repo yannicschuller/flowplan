@@ -117,6 +117,7 @@ button.page-tag:focus-visible,
 }
 
 /* ---- The bar under the title ---- */
+.sk-page-properties,
 .page-properties {
   display: grid;
   gap: 6px;
@@ -139,6 +140,7 @@ button.page-tag:focus-visible,
   color: var(--muted);
   flex: none;
 }
+.sk-prop-add,
 .page-properties-add {
   min-height: 26px;
   padding: 2px 6px;
@@ -245,6 +247,7 @@ button.page-tag:focus-visible,
   .page-properties-list {
     grid-template-columns: minmax(90px, 38%) minmax(0, 1fr);
   }
+  .sk-prop-add,
   .page-properties-add {
     min-height: 32px;
   }

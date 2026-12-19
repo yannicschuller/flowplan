@@ -12,6 +12,7 @@ import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThr
 import { useT } from "../i18n";
 import { Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
+import { ListSkeleton } from "../skeleton";
 import { confirmDanger } from "../confirm-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { meetingListed, meetingLive } from "@/lib/sidebar-month";
@@ -181,6 +182,9 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
         </div>
       ) : (
         <div className="meetings-body" data-split={selected && any ? "true" : "false"}>
+          {/* The list loads: the same rows as the screen's placeholder
+              (components/page-skeleton.tsx MeetingsLoading). */}
+          {items === null && !selected && <ListSkeleton rows={4} />}
           {any && (
             <nav className="meetings-list" aria-label={t("Meetings", "Meetings")}>
               {polls.length > 0 && (

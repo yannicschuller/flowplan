@@ -5,12 +5,14 @@
    stays above it. The icon is as high as a line of the title, so it follows
    the title's size: 38 px, 31 px on narrower windows and phones, 24 pt in
    print (app/globals.css). ===== */
+.sk-head.icon-inline,
 .document-header.icon-inline {
   --page-title-size: 38px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
 }
+.sk-head.icon-inline .sk-icon-box,
 .document-header.icon-inline .large-page-icon {
   grid-row: 2;
   grid-column: 1;
@@ -43,6 +45,7 @@
   align-items: center;
   justify-content: center;
 }
+.sk-head.icon-inline .sk-title-box,
 .document-header.icon-inline .page-title {
   grid-row: 2;
   grid-column: 2;
@@ -67,14 +70,18 @@
   margin: 0 0 2px;
 }
 @media (max-width: 1200px) {
+  .sk-head.icon-inline,
   .document-header.icon-inline {
     --page-title-size: 31px;
   }
 }
 @media (max-width: 767.98px) {
+  .sk-head.icon-inline,
   .document-header.icon-inline {
     --page-title-size: 31px;
   }
+  .sk-head.icon-inline .sk-icon-box,
+  .sk-head.icon-inline .sk-title-box,
   .document-header.icon-inline .large-page-icon,
   .document-header.icon-inline .page-title {
     margin-bottom: 23px;
@@ -86,6 +93,7 @@
   }
 }
 @media print {
+  .sk-head.icon-inline,
   .document-header.icon-inline {
     --page-title-size: 24pt;
   }

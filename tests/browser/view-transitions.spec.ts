@@ -141,6 +141,9 @@ test("opening a page from the tree: only the pane cross-fades, the title appears
     // Only the main pane animates, by opacity, in about 100 ms.
     const animations = await page.evaluate(() => (window as unknown as { __vtAnimations: { pseudo: string; properties: string[]; duration: number }[] }).__vtAnimations);
     expect(animations.some((a) => a.pseudo === "::view-transition-new(fp-main)")).toBe(true);
+    // The page before goes at once: no two pages' content through each
+    // other (#1354).
+    expect(animations.some((a) => a.pseudo === "::view-transition-old(fp-main)")).toBe(false);
     for (const a of animations) {
       expect(a.pseudo).toMatch(/\((fp-main|root)\)$/);
       if (/-(old|new)\(/.test(a.pseudo)) expect(a.properties).toEqual(["opacity"]);
