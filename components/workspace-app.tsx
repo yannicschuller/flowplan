@@ -73,7 +73,6 @@ import { OVERLAY_MAX, OVERLAY_MIN, readOverlayWidth, writeOverlayWidth } from "@
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { activeKeymap, cancelPendingSequence, isMacPlatform, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/lib/keymap";
 import { openPageReview } from "./page-review";
-import { TagView } from "./tag-view";
 import { CollectionView } from "./collection-view";
 import { BookNav, BookNext } from "./book-nav";
 // Built on the device for pages made offline (#370): in the shell, since the
@@ -149,7 +148,6 @@ import {
   type OfflineJournalEntry,
 } from "@/lib/journal-offline";
 import { dayTitle as journalDayTitle } from "@/lib/journal-title";
-import SavedTemplates from "./saved-templates";
 import { TemplateDraftBar, type TemplateDraftInfo } from "./template-draft-bar";
 import { MarketplaceLink, MarketplaceReceiver } from "./marketplace";
 import { startTransition, useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
@@ -339,7 +337,6 @@ import {
 } from "@/lib/journal-nav";
 import HomeScreen from "./home/home";
 import { relativeTime } from "./home/format";
-import TrashView from "./trash-view";
 import { FocusBar } from "./focus-bar";
 import { PageGraph } from "./page-graph";
 import { QuickCapture } from "./quick-capture";
@@ -485,6 +482,11 @@ const DocumentEditor = dynamic(() => loadView(loadEditor), {
 const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loading: () => <PageBodyLoading variant="database" /> });
 // The collection editor with its filter builder (#86): loaded when opened.
 const CollectionEditor = dynamic(() => loadView(() => import("./collection-editor")), { ssr: false });
+// Screens and a dialog part not needed for the first paint of a page (the
+// document page's script budget, #1354): loaded when they first show.
+const TrashView = dynamic(() => loadView(() => import("./trash-view")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
+const TagView = dynamic(() => loadView(() => import("./tag-view").then((m) => ({ default: m.TagView }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
+const SavedTemplates = dynamic(() => loadView(() => import("./saved-templates")), { ssr: false, loading: () => <ListSkeleton rows={3} /> });
 // "Arbeitsbereich erstellen" as a configurator: loads when opened.
 const WorkspaceWizard = dynamic(() => loadView(() => import("./workspace-wizard").then((m) => ({ default: m.WorkspaceWizard }))), { ssr: false });
 // "Importieren" (the quick search, "Erste Schritte"): the import assistant
