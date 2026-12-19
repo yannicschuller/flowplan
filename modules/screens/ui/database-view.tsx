@@ -1487,25 +1487,34 @@ function DatabaseViewBody({
     await updateSchema([...fields, { id: crypto.randomUUID(), name: t("Erledigt", "Done"), type: "checkbox" }]);
   }
   // Duplicate or delete the records of the right-click menu.
+  // Selected records go with the version they had when selected – also
+  // those of a paged "select all" that are not loaded (as the bulk bar).
   async function recordsAction(rowIds: string[], operation: "duplicate" | "delete") {
-    const list = data.rows.filter((r) => rowIds.includes(r.id));
+    const loaded = new Map(data.rows.map((r) => [r.id, r.version]));
+    const list = rowIds.flatMap((id) => {
+      const version = selection.get(id) ?? loaded.get(id);
+      return version === undefined ? [] : [{ id, version }];
+    });
     // All or nothing on the server, up to ROWS_BULK_MAX records (#675).
     if (list.length > ROWS_BULK_MAX) return onError(t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`));
     if (operation === "delete" && list.length > 1 && !(await confirmDanger(t(`${list.length} Einträge löschen?`, `Delete ${list.length} records?`), t("Löschen", "Delete")))) return;
     const since = toastSerial();
     if (operation === "delete") setSelection(new Map());
-    const result = await act({ action: "rows.bulk", operation, rows: list.map((r) => ({ id: r.id, version: r.version })) });
+    const result = await act({ action: "rows.bulk", operation, rows: list });
     if (result) {
       setSelection(new Map());
-      // The workspace offers "Rückgängig" for the deletion itself.
-      if ((list.length > 1 || operation === "delete") && !undoShownSince(since))
+      // The workspace offers "Rückgängig" (modules/app-shell/undo.ts); this
+      // notice only where it did not.
+      if (!undoShownSince(since))
         showToast({
           text:
             operation === "delete"
               ? list.length === 1
                 ? t("1 Eintrag in den Papierkorb gelegt.", "1 record moved to the trash.")
                 : t(`${list.length} Einträge in den Papierkorb gelegt.`, `${list.length} records moved to the trash.`)
-              : t(`${list.length} Einträge dupliziert.`, `${list.length} records duplicated.`),
+              : list.length === 1
+                ? t("1 Eintrag dupliziert.", "1 record duplicated.")
+                : t(`${list.length} Einträge dupliziert.`, `${list.length} records duplicated.`),
         });
     }
   }
@@ -5981,6 +5990,7 @@ function DatabaseViewBody({
                 <Dropdown.Label className="view-add-menu-title">{t("Neue Ansicht", "Add a new view")}</Dropdown.Label>
                 <input
                   className="view-add-name"
+                  data-menu-autofocus=""
                   aria-label={t("Name der Ansicht", "View name")}
                   placeholder={t("Name (optional)", "Name (optional)")}
                   maxLength={80}
@@ -5993,7 +6003,18 @@ function DatabaseViewBody({
                     if (e.key !== "Escape" && e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Tab") e.stopPropagation();
                   }}
                 />
-                <div className="view-add-grid">
+                <div
+                  className="view-add-grid"
+                  // ArrowUp on the first type goes back into the name field.
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowUp" || e.target !== e.currentTarget.querySelector('[role="menuitem"]')) return;
+                    const name = e.currentTarget.parentElement?.querySelector<HTMLInputElement>(".view-add-name");
+                    if (!name) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    name.focus();
+                  }}
+                >
                   {offeredViewTypes().map((type) => {
                     const Icon = viewIcons[type];
                     return (

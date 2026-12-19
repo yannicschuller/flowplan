@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 // A table row's right-click menu: "Symbol hinzufügen" (the record icon
 // dialog), "Eigenschaft bearbeiten" (a cell of that row opens in place) and
@@ -35,7 +37,12 @@ async function setup(page: Page, title: string) {
   await command({ action: "row.create", pageId: db.id, cells: { title: "Alpha", short: "a" } });
   const rows = async () => z.array(z.looseObject({ cells: z.looseObject({ title: z.unknown() }) })).parse((await read()).rows).map((r) => String(r.cells.title));
   const views = async () => z.array(z.looseObject({ name: z.string(), type: z.string() })).parse((await read()).database.views).map((v) => `${v.type}:${v.name}`);
-  return { db, rows, views };
+  // Above the page threshold the page comes without records, with their number.
+  const count = async () => {
+    const answer = z.looseObject({ rows: z.array(z.unknown()), rowsPaged: z.object({ total: z.number() }).optional() }).parse(await read());
+    return answer.rowsPaged?.total ?? answer.rows.length;
+  };
+  return { db, rows, views, count };
 }
 
 test("row menu: icon, edit a property in place, keys to duplicate and delete", async ({ page }, info) => {
@@ -128,4 +135,76 @@ test("add view with a name, the header's visible properties, New's templates, se
   await expect(page.getByPlaceholder("Option wählen oder anlegen")).toBeVisible();
   await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
+});
+
+// Review round: the row's keys act on every selected record (also those of a
+// paged "select all" not loaded), a duplicate can be undone, and the "+"
+// beside the tabs opened with the keyboard starts in its name field.
+const dataDir = process.env.FLOWPLAN_DATA_DIR;
+const hook = dataDir ? join(dataDir, "test-rows-page-threshold") : null;
+test.afterEach(() => {
+  if (hook) rmSync(hook, { force: true });
+});
+
+test("⌘D on a selected row duplicates every selected record, also those not loaded, with undo", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "keys");
+  test.skip(!hook, "needs the server's data folder (FLOWPLAN_DATA_DIR) for the threshold hook");
+  writeFileSync(hook!, "50");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { db, count } = await setup(page, `Auswahl ${Date.now()}`);
+  const response = await page.request.post("/api/command", {
+    headers: { origin },
+    data: { action: "rows.import", pageId: db.id, rows: Array.from({ length: 249 }, (_, i) => ({ title: `Zeile ${i + 1}` })) },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  await page.goto(`/#page=${db.id}`);
+  const row = page.locator(".data-table tbody tr[data-row-id]");
+  await expect(row).toHaveCount(200, { timeout: 30_000 });
+  const bar = page.getByRole("toolbar", { name: "Ausgewählte Einträge" });
+  await page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" }).check();
+  await bar.getByRole("button", { name: "Alle 250 auswählen", exact: true }).click();
+  await expect(bar).toContainText("Alle 250 ausgewählt");
+
+  await row.first().locator(".row-title-link").focus();
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(count).toBe(500);
+  const notice = page.getByRole("status").filter({ hasText: "250 Einträge dupliziert" });
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Rückgängig" }).click();
+  await expect.poll(count).toBe(250);
+
+  // One focused record, nothing selected: its duplicate can be undone too.
+  await row.first().locator(".row-title-link").focus();
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(count).toBe(251);
+  const single = page.getByRole("status").filter({ hasText: "1 Eintrag dupliziert" });
+  await single.getByRole("button", { name: "Rückgängig" }).click();
+  await expect.poll(count).toBe(250);
+  expect(errors).toEqual([]);
+});
+
+test("the add-view popover opened with the keyboard starts in its name field", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "keys");
+  const { db, views } = await setup(page, `Ansicht Tasten ${Date.now()}`);
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".data-table tbody tr[data-row-id]")).toHaveCount(1, { timeout: 30_000 });
+  await page.locator(".database-tabs").getByRole("button", { name: "Ansicht hinzufügen" }).focus();
+  await page.keyboard.press("Enter");
+  const name = page.getByRole("textbox", { name: "Name der Ansicht" });
+  await expect(name).toBeFocused();
+  await page.keyboard.type("Liste A");
+  // Down to the types, up again into the field.
+  await page.keyboard.press("ArrowDown");
+  const first = page.locator(".view-add-grid [role=menuitem]").first();
+  await expect(first).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(name).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".view-add-grid [role=menuitem]").nth(1)).toBeFocused();
+  const type = await page.locator(".view-add-grid [role=menuitem]").nth(1).getAttribute("title");
+  expect(type).toBeTruthy();
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await views()).at(-1)).toMatch(/:Liste A$/);
 });

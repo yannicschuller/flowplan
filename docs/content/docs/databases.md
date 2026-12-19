@@ -94,7 +94,7 @@ Um einen Eintrag anderswo zu zeigen, etwa auf einem Whiteboard ([Seite verknüpf
 
 ### Einträge kopieren und verschieben
 
-Ein **Rechtsklick** auf einen Eintrag – in Tabelle, Board, Liste, Galerie, Kalender oder Zeitleiste – öffnet sein Menü: **Zu Favoriten**, **Symbol hinzufügen**, **Öffnen in**, **Link kopieren**, **Duplizieren**, **Verschieben nach …**, **Löschen** und **Mehr** (**Kopieren nach …**, **QR-Code**, **Erinnern …**, **In Seite umwandeln …**). {since=0.15.1} In der Tabelle öffnet **Eigenschaft bearbeiten** eine Zelle der Zeile; ++⌘ D++ dupliziert die markierte Zeile, ++Entf++ löscht sie. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl hat auch **Verschieben / kopieren nach …**.
+Ein **Rechtsklick** auf einen Eintrag – in Tabelle, Board, Liste, Galerie, Kalender oder Zeitleiste – öffnet sein Menü: **Zu Favoriten**, **Symbol hinzufügen**, **Öffnen in**, **Link kopieren**, **Duplizieren**, **Verschieben nach …**, **Löschen** und **Mehr** (**Kopieren nach …**, **QR-Code**, **Erinnern …**, **In Seite umwandeln …**). {since=0.15.1} In der Tabelle öffnet **Eigenschaft bearbeiten** eine Zelle der Zeile; ++⌘ D++ dupliziert die markierte Zeile, ++Entf++ löscht sie, beides mit **Rückgängig**. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl hat auch **Verschieben / kopieren nach …**.
 
 **Einträge kopieren:** Wähle Einträge in der Tabelle aus und dann **Kopieren** in der Leiste der Auswahl (oder ++⌘/Strg C++, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile in die Zwischenablage: in Excel, Numbers oder Google Sheets eine Zelle je Wert, in einem Dokument eine Tabelle.
 

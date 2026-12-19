@@ -94,7 +94,7 @@ To show a record elsewhere, such as on a whiteboard ([Link page](/whiteboards#im
 
 ### Copy and move records
 
-A **right-click** on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: **Add to favourites**, **Add icon**, **Open in**, **Copy link**, **Duplicate**, **Move to …**, **Delete** and **More** (**Copy to …**, **QR code**, **Remind me …**, **Turn into page …**). {since=0.15.1} In a table, **Edit property** opens one of the row's cells; ++⌘ D++ duplicates the focused row, ++Delete++ deletes it. With several records selected, it applies to all.
+A **right-click** on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: **Add to favourites**, **Add icon**, **Open in**, **Copy link**, **Duplicate**, **Move to …**, **Delete** and **More** (**Copy to …**, **QR code**, **Remind me …**, **Turn into page …**). {since=0.15.1} In a table, **Edit property** opens a cell; ++⌘ D++ duplicates the focused row, ++Delete++ deletes it, both with **Undo**. With several records selected, it applies to all.
 
 **Copying records:** select records and choose **Copy** in the selection bar (or ++⌘/Ctrl C++ with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.
 

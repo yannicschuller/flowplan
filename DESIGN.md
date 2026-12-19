@@ -183,7 +183,8 @@ gezeigten Tab erscheint beim Hover oder Tastaturfokus; sein Platz bleibt
 immer frei, damit der Tab überall gleich breit ist. Das „+“ neben den Tabs
 öffnet ein verankertes Popover (360 px): oben ein optionales Namensfeld,
 darunter ein Raster mit 4 Spalten, dessen Eintrag die Ansicht sofort anlegt
-(ohne Namen heißt sie wie der Typ). Am Telefon öffnet das Menü als Sheet und
+(ohne Namen heißt sie wie der Typ). Mit der Tastatur geöffnet steht der Fokus
+im Namensfeld; ↓ führt ins Raster, ↑ auf dem ersten Typ zurück ins Feld. Am Telefon öffnet das Menü als Sheet und
 das Umbenennen als Dialog; nur die Tabellenansicht einer geöffneten
 Datenbank (Karten oder Tabelle) legt Ansichten über den Dialog mit Name und
 Typ an.
@@ -199,8 +200,10 @@ Typ an.
   Spalten, das die Zelle in der Zeile öffnet. Tastenkürzel stehen rechts im
   Eintrag (`<kbd>`, nicht Teil des Namens, dafür `aria-keyshortcuts`).
 - **Tasten einer Tabellenzeile:** Auf der fokussierten Zeile oder ihrem
-  Titel dupliziert ⌘D / Strg+D, Entf oder Rücktaste legt sie in den Papierkorb
-  (mit Rückgängig); gehört sie zur Auswahl, gilt es für alle ausgewählten.
+  Titel dupliziert ⌘D / Strg+D, Entf oder Rücktaste legt sie in den Papierkorb,
+  beides mit Rückgängig; gehört sie zur Auswahl, gilt es für alle
+  ausgewählten, auch die eines „Alle auswählen“, die nicht geladen sind, und
+  mit dem Stand beim Auswählen (wie die Leiste der Auswahl).
   In Zellen und Eingabefeldern bleiben die Tasten unberührt.
 - **„Neu“** in der Werkzeugleiste ist am Desktop ein geteilter Knopf: links
   ein Eintrag (mit Standardvorlage), der Pfeil rechts bietet die Vorlagen,

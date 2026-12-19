@@ -162,6 +162,21 @@ export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: stri
           message: tr(`${rowsLabel(ids.length)} in den Papierkorb gelegt`, `${rowsLabel(ids.length)} moved to the trash`),
           commands: () => ids.map((id) => ({ action: "row.trash.restore", trashId: id })),
         };
+      // Duplicated: the copies the server made go to the trash, unless
+      // someone changed one since (their version then no longer matches).
+      if (b.operation === "duplicate") {
+        const done = z.object({ ids: z.array(z.string()) }).safeParse(result).data;
+        if (!done?.ids.length) return null;
+        const copies = done.ids;
+        return {
+          message: tr(`${rowsLabel(copies.length)} dupliziert`, `${rowsLabel(copies.length)} duplicated`),
+          commands: (now) => {
+            const rows = now.data?.page.id === pageId ? now.data.rows : undefined;
+            const version = (id: string) => rows?.find((r) => r.id === id)?.version ?? 1;
+            return [{ action: "rows.bulk", pageId, operation: "delete", rows: copies.map((id) => ({ id, version: version(id) })) }];
+          },
+        };
+      }
       const changed = storedObject.safeParse(b.cells).data;
       if (b.operation === "update" && changed && data?.rows) {
         const fieldIds = Object.keys(changed);
