@@ -10,7 +10,7 @@ import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-search-narrowing-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
-const { command, bootstrap } = await import("../modules/api/api");
+const { command, bootstrap, database } = await import("../modules/api/api");
 const { searchWorkspace, recentlyVisited, drainSearchIndex } = await import("../modules/search/search-index");
 
 async function person(name: string): Promise<Identity> {
@@ -105,4 +105,23 @@ test("recently visited pages carry their author", async () => {
   await run("INSERT INTO search_visits(user_id,page_id,row_id,last_at,visits) VALUES(?,?,?,?,?)", lena.id, byTom, "", Date.now(), 1);
   const recent = await recentlyVisited(lena, wid);
   assert.equal(recent.find((r) => r.id === byTom)?.author, "Tom");
+});
+
+test("tag-only record searches respect the page tree and the record creator", async () => {
+  await command(lena, { action: "page.properties", pageId: outside, addTags: ["Kunde"] });
+  const pageId = await create(lena, "Kunden", { kind: "database", parentId: root });
+  const schema = await database(pageId);
+  await command(lena, {
+    action: "database.update",
+    pageId,
+    version: schema.version,
+    fields: [...schema.fields, { id: "themen", name: "Themen", type: "multiselect", options: [], tagOptions: true }],
+    views: schema.views,
+  });
+  for (const who of [lena, tom])
+    await command(who, { action: "row.create", pageId, cells: { [schema.fields[0].id]: who.name, themen: ["Kunde"] } });
+  assert.deepEqual(await titles("#Kunde", { kind: "row", inPage: root }), ["Lena", "Tom"]);
+  assert.deepEqual(await titles("#Kunde", { kind: "row", inPage: outside }), []);
+  assert.deepEqual(await titles("#Kunde", { kind: "row", createdBy: tom.id }), ["Tom"]);
+  assert.deepEqual(await titles("#Kunde", { kind: "row", createdBy: lena.id, inPage: root }), ["Lena"]);
 });

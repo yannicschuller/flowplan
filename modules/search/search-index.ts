@@ -417,10 +417,12 @@ export async function searchWorkspace(
       if (done()) break;
     }
     // #tag alone: the records with the tag follow the pages.
-    if ((kind === "all" || kind === "row") && !options.createdBy && tokens.tags.some((f) => !f.exclude)) {
+    if ((kind === "all" || kind === "row") && tokens.tags.some((f) => !f.exclude)) {
       const databases = new Map<string, Page>();
       for (const r of tagged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
         if (done()) break;
+        if (scoped && !scoped.has(r.pageId)) continue;
+        if (options.createdBy && options.createdBy !== r.createdBy) continue;
         if (options.spaceId && r.spaceId !== options.spaceId) continue;
         if (options.spaceIds && !options.spaceIds.includes(r.spaceId)) continue;
         if (!databases.has(r.pageId)) databases.set(r.pageId, (await one<Page>("SELECT * FROM pages WHERE id=?", r.pageId))!);
