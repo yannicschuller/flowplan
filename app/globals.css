@@ -35489,3 +35489,27 @@ td > span > .required-missing:only-child {
     min-height: 44px;
   }
 }
+/* The tooltip of "+" and the block handle (document-block-controls.tsx):
+   dark, the action in bold white, the other way lighter (Notion's). */
+.document-block-tip {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: var(--shadow);
+}
+[data-theme="dark"] .document-block-tip {
+  background: color-mix(in srgb, var(--text) 18%, var(--bg));
+  color: var(--text);
+}
+.document-block-tip > :is(strong, span) {
+  color: inherit;
+}
+.document-block-tip > span {
+  opacity: 0.75;
+}
+/* "Type to search …" after a typed "/" (modules/editor-kit/slash-hint-plugin.ts). */
+.ProseMirror .slash-hint {
+  color: var(--muted);
+  pointer-events: none;
+  user-select: none;
+}
