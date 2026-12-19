@@ -5905,7 +5905,11 @@ function DatabaseViewBody({
                 if (prefersReducedMotion()) setViewId(v.id);
                 else startTransition(() => setViewId(v.id));
               }}
-              onDoubleClick={() => viewEditable && setRenamingView(v.id)}
+              onDoubleClick={() => {
+                if (!viewEditable) return;
+                setViewMenu(null);
+                setRenamingView(v.id);
+              }}
               // A right-click, or a finger held on the tab (touch screens
               // send no right-click; Android's own one comes after it).
               onContextMenu={viewEditable ? pressTab.bind(v.id).onContextMenu : undefined}

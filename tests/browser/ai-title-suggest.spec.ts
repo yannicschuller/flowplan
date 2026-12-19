@@ -4,6 +4,7 @@ import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
 import { createdResult } from "../helpers/created-result";
 import { tcpAddress } from "../helpers/tcp-address";
+import { searchPageMenu } from "./page-top-bar";
 
 keepInstanceAi();
 
@@ -80,6 +81,7 @@ test("the page menu suggests titles: pick one, change it, apply", async ({ page 
     // A real title: no chip.
     await expect(page.getByRole("button", { name: "Besseren Titel vorschlagen?" })).toHaveCount(0);
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
+    await searchPageMenu(page, "Titel mit KI vorschlagen");
     await page.getByRole("menuitem", { name: "Titel mit KI vorschlagen" }).click();
     const popover = page.getByRole("dialog", { name: "Titel mit KI vorschlagen" });
     await expect(popover).toBeVisible();
@@ -105,6 +107,7 @@ test("the page menu suggests titles: pick one, change it, apply", async ({ page 
 
     // Dismissed: nothing changes.
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
+    await searchPageMenu(page, "Titel mit KI vorschlagen");
     await page.getByRole("menuitem", { name: "Titel mit KI vorschlagen" }).click();
     await expect(popover.getByRole("group", { name: "Vorschläge" })).toBeVisible({ timeout: 30_000 });
     await popover.getByRole("button", { name: "Verwerfen" }).last().click();
@@ -159,6 +162,7 @@ test("the chip is dismissed per page and stays hidden after a reload", async ({ 
     await expect(chip).toHaveCount(0);
     // The page menu still offers it.
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
+    await searchPageMenu(page, "Titel mit KI vorschlagen");
     await expect(page.getByRole("menuitem", { name: "Titel mit KI vorschlagen" })).toBeVisible();
     await page.keyboard.press("Escape");
     expect(sent).toEqual([]);

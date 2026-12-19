@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { toggleReadingMode } from "./page-top-bar";
 
 // #524: "Im Web veröffentlichen" works in reading mode, and a greyed-out
 // switch says why (here: the page is locked).
@@ -17,10 +18,10 @@ test("publish switch: usable in reading mode, a reason when the page is locked",
   await page.goto(`/#page=${created.id}`);
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible();
   // Reading mode is only a view: the switch stays usable.
-  await page.getByRole("button", { name: /^Lesemodus/ }).first().click();
+  await toggleReadingMode(page);
   await page.getByRole("button", { name: "Teilen" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Seite teilen" });
-  await dialog.getByRole("tab", { name: /Web/ }).click();
+  await dialog.getByRole("tab", { name: /Veröffentlichen/ }).click();
   const toggle = dialog.getByRole("switch", { name: "Im Web veröffentlichen" });
   await expect(toggle).toBeEnabled();
   await expect(dialog.locator(".sh-publish-reason")).toHaveCount(0);
@@ -29,7 +30,7 @@ test("publish switch: usable in reading mode, a reason when the page is locked",
   await command({ action: "page.update", pageId: created.id, patch: { locked: true } });
   await page.reload();
   await page.getByRole("button", { name: "Teilen" }).first().click();
-  await dialog.getByRole("tab", { name: /Web/ }).click();
+  await dialog.getByRole("tab", { name: /Veröffentlichen/ }).click();
   await expect(toggle).toBeDisabled();
   await expect(dialog.locator(".sh-publish-reason")).toContainText("Die Seite ist gesperrt");
 });

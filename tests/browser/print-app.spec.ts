@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { searchPageMenu } from "./page-top-bar";
 
 // The iPhone/iPad and Android app (#424): their web views ignore
 // window.print(), so "Print / PDF" hands the lean copy – styles and pictures
@@ -25,6 +26,7 @@ test("print in the app hands the lean copy to the app", async ({ page }) => {
   await editor.click();
   await page.keyboard.type("Ein Absatz zum Drucken in der App.");
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "Drucken / PDF");
   await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
   await page.getByRole("dialog", { name: "Drucken / PDF" }).getByRole("button", { name: "Drucken", exact: true }).click();
   await expect.poll(() => page.evaluate(() => {

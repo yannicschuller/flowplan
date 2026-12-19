@@ -1865,9 +1865,6 @@ a.icon-button {
   padding: 2px 1px;
   line-height: 1.15;
 }
-.breadcrumb-workspace {
-  color: var(--muted);
-}
 /* A journal day that is only a draft (#49). */
 .journal-draft-hint {
   border: 1px dashed var(--border);
@@ -2279,6 +2276,11 @@ a.icon-button {
   margin: 0 0 var(--heading-icon-gap);
   color: #7d96b6;
 }
+/* Level with the actions beside it, also when they wrap (a phone). Next to
+   the title (icon-inline) it stays on the title's first line. */
+.document-header:not(.icon-inline) > .large-page-icon {
+  align-self: center;
+}
 .page-title {
   /* The size through --page-title-size (set below for narrower windows,
      phones, a journal day and print) and !important: the iPhone/iPad app
@@ -2329,12 +2331,43 @@ a.icon-button {
   opacity: 0;
 }
 .document-header:hover .add-cover,
-.add-cover:focus {
+.add-cover:focus-within {
   opacity: 1;
+}
+/* "Icon hinzufügen", "Cover hinzufügen" and "Kommentar hinzufügen" in a row
+   (modules/documents/ui/page-chrome.tsx, PageHeader). */
+.add-cover.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+}
+.add-cover.header-actions > .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--heading-action-height);
+  padding: 0 var(--heading-action-inset);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.add-cover.header-actions > .text-button:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--text);
+}
+.add-cover.header-actions > .text-button svg {
+  flex: none;
 }
 @media (hover: none), (pointer: coarse) {
   .add-cover {
     opacity: 1;
+  }
+  /* Wrapped onto a second line (a phone), the buttons' 44 px hit areas
+     (app/mobile-ux.css) do not overlap. */
+  .add-cover.header-actions {
+    row-gap: 12px;
   }
   /* Keep the extended hit area clear of the title below it. */
   :is(.document-header, .sk-heading) {
@@ -2354,6 +2387,10 @@ a.icon-button {
 }
 .font-mono .document-editor {
   font-family: var(--font-mono);
+}
+/* "Kleine Schrift" in the page menu (modules/document-model/small-text-client.ts). */
+.page-content.small-text .document-editor {
+  font-size: calc(14px * var(--text-scale, 1));
 }
 .locked-notice {
   display: flex;
@@ -5554,6 +5591,160 @@ tr:hover .row-open,
   box-sizing: content-box;
   color: var(--muted);
 }
+/* The page menu is one flat list with a search field on top and the page's
+   last change below (modules/documents/ui/page-menu.tsx). */
+.dropdown.page-menu {
+  min-width: min(256px, calc(100vw - 24px));
+}
+.page-menu-search {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px -4px 4px;
+  padding: 8px 12px;
+  background: var(--popover-bg);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.page-menu-search > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.page-menu-search > input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: var(--text-menu-row);
+  outline: none;
+}
+.page-menu-search > input::placeholder {
+  color: var(--muted);
+}
+.page-menu-shortcut {
+  margin-left: auto;
+  padding: 0 0 0 16px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.page-menu-sub-value {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.page-menu-sub-value + svg.page-menu-sub-caret {
+  margin-left: 0;
+}
+.dropdown-item.page-menu-switch-row {
+  gap: 8px;
+}
+.page-menu-switch {
+  flex: none;
+  position: relative;
+  margin-left: auto;
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+.page-menu-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.page-menu-switch[data-on] {
+  background: var(--blue);
+}
+.page-menu-switch[data-on]::after {
+  transform: translateX(12px);
+}
+.page-menu-switch-row[data-disabled] .page-menu-switch {
+  opacity: 0.55;
+}
+.page-menu-switch-row .dropdown-hint {
+  margin-left: 0;
+}
+/* Font style: three tiles in a row, the chosen one marked. */
+.page-menu-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 2px 6px 6px;
+}
+.dropdown-item.page-menu-tile {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  border: 1px solid var(--border);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+}
+.dropdown-item.page-menu-tile[data-state="checked"] {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--blue-light);
+}
+.page-menu-tile-glyph {
+  font-size: 20px;
+  line-height: 1;
+}
+.page-menu-tile-serif .page-menu-tile-glyph {
+  font-family: var(--font-page-serif);
+}
+.page-menu-tile-mono .page-menu-tile-glyph {
+  font-family: var(--font-mono);
+}
+.page-menu-footer {
+  display: grid;
+  gap: 1px;
+  margin: 4px -4px -4px;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+.page-menu-footer-label {
+  font-weight: 600;
+}
+/* "Edited 2 h ago" and the readers as a facepile in the top bar. */
+.page-edited {
+  align-self: center;
+  margin: 0 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.facepile {
+  display: inline-flex;
+}
+.facepile .avatar {
+  margin-left: -6px;
+  border: 2px solid var(--bg);
+}
+.facepile .avatar:first-child {
+  margin-left: 0;
+}
 /* The workspace menu (#565): who is signed in on top, the account's entries
    below the workspaces, signing out last and apart. */
 .workspace-menu {
@@ -8351,7 +8542,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     font-size: var(--text-sm);
     gap: 6px;
   }
-  .breadcrumb-workspace,
   .breadcrumb-divider {
     display: none;
   }
@@ -8646,7 +8836,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 /* The content of the main area as on phones whenever it is that narrow
    (the phone shell itself stays above: drawer, top bar, docked toolbar). */
 @container main (max-width: 767.98px) {
-  .breadcrumb-workspace,
   .breadcrumb-divider {
     display: none;
   }
@@ -31051,11 +31240,6 @@ html[data-route-pending] .breadcrumb-home {
   opacity: 0;
   animation: route-pending-show 0s linear 6s forwards !important;
 }
-/* A rule of its own: a browser without :has() keeps the rule above. */
-html[data-route-pending] .breadcrumb-divider:has(+ .breadcrumb-home) {
-  visibility: hidden;
-  animation: route-pending-show 0s linear 6s forwards !important;
-}
 /* Home is not where the address leads: not highlighted meanwhile. */
 html[data-route-pending] .main-nav > button.selected {
   background: transparent !important;
@@ -34390,14 +34574,6 @@ sup.meeting-cite:hover,
 
 /* The path of the open page in the top bar (#231, modules/documents/ui/page-breadcrumb.tsx):
    ancestors, database and record as links; "…" folds the middle. */
-.breadcrumb a.breadcrumb-workspace {
-  color: var(--muted);
-  text-decoration: none;
-  flex-shrink: 0;
-}
-.breadcrumb a.breadcrumb-workspace:hover {
-  color: var(--text);
-}
 .breadcrumb-path ol {
   display: flex;
   align-items: center;
