@@ -148,9 +148,11 @@
      resolves bottom: against the height from before the keyboard (#120) –
      and is never taller than the visible area. `translate`, not
      `transform`, which dragging the sheet down sets. Not for sheets with a
-     docked toolbar (fixed inside, #75) or their own placement (the new-page
-     dialog, app/new-page-dialog.css). */
-  html.keyboard-docked :is(.modal.modal-sheet:not(.np-dialog, :has(.editor-toolbar)), .menu-sheet) {
+     docked toolbar (fixed inside, #75), with rich-text fields (their
+     formatting bar is fixed at the selection: `translate` would move it
+     off the field) or their own placement (the new-page dialog,
+     app/new-page-dialog.css). */
+  html.keyboard-docked :is(.modal.modal-sheet:not(.np-dialog, :has(.editor-toolbar, .rich-text-field)), .menu-sheet) {
     top: var(--keyboard-visible-end);
     bottom: auto;
     translate: 0 -100%;

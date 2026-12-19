@@ -146,7 +146,7 @@ test("one sheet: every dialog by default, every dropdown through MenuContent, co
   for (const file of ["app/globals.css", "app/comment-margin.css", "app/side-panel.css"]) assert.equal(before(file), 0, file);
   const css = readFileSync("app/mobile-ux.css", "utf8");
   assert.match(css, /\[data-radix-popper-content-wrapper\]:has\(> \.menu-sheet\)/);
-  assert.match(css, /html\.keyboard-docked :is\(\.modal\.modal-sheet:not\(\.np-dialog, :has\(\.editor-toolbar\)\), \.menu-sheet\) \{\s*top: var\(--keyboard-visible-end\);/);
+  assert.match(css, /html\.keyboard-docked :is\(\.modal\.modal-sheet:not\(\.np-dialog, :has\(\.editor-toolbar, \.rich-text-field\)\), \.menu-sheet\) \{\s*top: var\(--keyboard-visible-end\);/);
 });
 
 test("a phone's chunk falls back instead of failing offline (#1354)", async () => {
