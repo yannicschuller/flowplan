@@ -179,9 +179,10 @@ wenn er verloren war.
 Wer die Ansichten bearbeiten darf: Ein Klick auf den gezeigten Ansichts-Tab
 öffnet dasselbe Menü wie ein Rechtsklick, unter dem Tab verankert; ein
 Doppelklick schließt es und benennt im Tab um. Das „+“ neben den Tabs öffnet
-am Desktop ein verankertes Popover (360 px, Raster mit 4 Spalten), dessen
-Eintrag die Ansicht sofort anlegt; am Telefon bleibt der Dialog mit Name und
-Typ.
+ein verankertes Popover (360 px, Raster mit 4 Spalten), dessen Eintrag die
+Ansicht sofort anlegt. Am Telefon öffnet das Menü als Sheet und das Umbenennen
+als Dialog; nur die Tabellenansicht einer geöffneten Datenbank (Karten oder
+Tabelle) legt Ansichten über den Dialog mit Name und Typ an.
 
 ## Logo
 
