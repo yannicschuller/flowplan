@@ -37,10 +37,10 @@ export function DatabaseViewPicker({ shell, tab, query, onChoose }: { shell: She
     const databases = view.activePages.filter((p) => p.kind === "database" && (!words || (p.title || "").toLocaleLowerCase().includes(words)));
     return (
       <div role="group" aria-label={t("Datenbank", "Database")}>
-        <div className="collection-nav-heading text-muted-foreground text-sm font-semibold">{t("Datenbank wählen", "Choose a database")}</div>
+        <div className="sidebar-add-group">{t("Datenbank wählen", "Choose a database")}</div>
         {!databases.length && <p className="sidebar-empty">{t("Keine Datenbank gefunden.", "No database found.")}</p>}
         {databases.map((p) => (
-          <button key={p.id} type="button" className="favorite-nav flex justify-start sidebar-add-choice" data-add-database={p.id} onClick={() => setDatabase(p)}>
+          <button key={p.id} type="button" className="dropdown-item sidebar-add-choice" data-add-database={p.id} onClick={() => setDatabase(p)}>
             <Database size={16} aria-hidden />
             <span>{p.title || t("Ohne Titel", "Untitled")}</span>
           </button>
@@ -51,7 +51,7 @@ export function DatabaseViewPicker({ shell, tab, query, onChoose }: { shell: She
   const listed = views && views !== "failed" ? (views.views ?? []) : [];
   return (
     <div role="group" aria-label={t("Ansicht", "View")}>
-      <div className="collection-nav-heading text-muted-foreground text-sm font-semibold">{database.title || t("Ohne Titel", "Untitled")}</div>
+      <div className="sidebar-add-group">{database.title || t("Ohne Titel", "Untitled")}</div>
       {views === null && <p className="sidebar-empty">{t("Lädt …", "Loading…")}</p>}
       {views === "failed" && <p className="sidebar-empty">{t("Die Ansichten konnten nicht geladen werden.", "The views could not be loaded.")}</p>}
       {views && views !== "failed" && (views.locked || views.encrypted) && <p className="sidebar-empty">{t("Diese Datenbank ist gesperrt.", "This database is locked.")}</p>}
@@ -65,7 +65,7 @@ export function DatabaseViewPicker({ shell, tab, query, onChoose }: { shell: She
             <button
               key={v.id}
               type="button"
-              className="favorite-nav flex justify-start sidebar-add-choice"
+              className="dropdown-item sidebar-add-choice"
               data-add-view={v.id}
               disabled={shown}
               onClick={() => onChoose(twin ? moveRowToTabOp(twin.tab.id, twin.row.id, tab.id) : addRowOp(tab.id, "sections", row))}

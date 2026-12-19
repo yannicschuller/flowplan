@@ -1,5 +1,6 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
+import { addViewOfType } from "./database-controls";
 async function fixture(page: Page, suffix: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -148,26 +149,17 @@ fixedToolbarTest("linked databases insert, filter independently, edit source rec
     "Beta",
     "Gamma",
   ]);
-  await first.getByTitle("Ansicht hinzufügen", { exact: true }).click();
-  const add = page.getByRole("dialog", {
-    name: "Ansicht hinzufügen",
-    exact: true,
-  });
-  await add.getByLabel("Name", { exact: true }).fill("Lokale Liste");
-  await add.getByRole("radio", { name: /^Liste/ }).check();
-  await add
-    .getByRole("button", { name: "Ansicht erstellen", exact: true })
-    .click();
+  await addViewOfType(page, first.getByTitle("Ansicht hinzufügen", { exact: true }), "Liste");
   await expect(first.locator(".record-list-item")).toHaveCount(3);
   await expect(
-    second.getByRole("button", { name: "Lokale Liste", exact: true }),
+    second.getByRole("button", { name: "Liste", exact: true }),
   ).toHaveCount(0);
   expect((await f.read(f.source.id)).database.views).toHaveLength(1);
   await page.reload();
   // The embeds' database view loads its code on demand: after a reload on
   // a busy dev server that takes longer than an assertion's 5 s.
   await expect(
-    first.getByRole("button", { name: "Lokale Liste", exact: true }),
+    first.getByRole("button", { name: "Liste", exact: true }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(first.locator(".title-cell")).toHaveText(["Gamma"]);
   await expect(second.locator(".title-cell")).toHaveText([

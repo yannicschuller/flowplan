@@ -18,13 +18,15 @@ test("the page icon and Add cover stay centered and keyboard focus reveals the a
   await page.goto("/#page=" + id);
   const header = page.locator(".split-primary .document-header");
   const icon = header.locator(".large-page-icon");
+  // The row "Icon hinzufügen" / "Cover hinzufügen" / "Kommentar hinzufügen"; the first button takes the focus.
   const cover = header.locator(".add-cover");
+  const first = cover.getByRole("button").first();
   await expect(icon).toBeVisible();
   const title = header.locator(".page-title");
   const initial = await title.boundingBox();
   await page.mouse.move(0, 0);
   await icon.press("Tab");
-  await expect(cover).toBeFocused();
+  await expect(first).toBeFocused();
   await expect(cover).toHaveCSS("opacity", "1");
   const box = (await icon.boundingBox())!;
   const glyph = (await icon.locator(":scope > *").first().boundingBox())!;
@@ -33,7 +35,7 @@ test("the page icon and Add cover stay centered and keyboard focus reveals the a
   expect(glyph.x + glyph.width / 2).toBeCloseTo(box.x + box.width / 2, 1);
   expect(glyph.y + glyph.height / 2).toBeCloseTo(box.y + box.height / 2, 1);
   expect(action.y + action.height / 2).toBeCloseTo(box.y + box.height / 2, 1);
-  expect(await cover.evaluate((e) => parseFloat(getComputedStyle(e).paddingInlineStart))).toBeGreaterThan(0);
-  await cover.hover();
+  expect(await first.evaluate((e) => parseFloat(getComputedStyle(e).paddingInlineStart))).toBeGreaterThan(0);
+  await first.hover();
   expect(await title.boundingBox()).toEqual(initial);
 });

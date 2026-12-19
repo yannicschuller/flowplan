@@ -112,18 +112,18 @@ test("#1014: tinted columns, card lines, grey relations, neutral chips", async (
   expect(await chip.evaluate((el) => getComputedStyle(el).color)).not.toBe(colors.accent);
 
   if (info.project.name === "desktop") {
-    // Handle and "open" mark: hidden until hover or keyboard focus, and
-    // nothing moves when they appear.
+    // Handle and the pencil and "…": hidden until hover or keyboard focus,
+    // and nothing moves when they appear.
     const wrap = page.locator(".record-card-wrap", { hasText: "Mit allem" });
     const handle = wrap.locator(".row-order-handle");
-    const open = wrap.locator(".card-open");
+    const actions = wrap.locator(".card-actions");
     await page.mouse.move(5, 5);
     await expect.poll(() => handle.evaluate(opacity)).toBe("0");
-    await expect.poll(() => open.evaluate(opacity)).toBe("0");
+    await expect.poll(() => actions.evaluate(opacity)).toBe("0");
     const before = await full.boundingBox();
     await full.hover();
     await expect.poll(() => handle.evaluate(opacity)).toBe("1");
-    await expect.poll(() => open.evaluate(opacity)).toBe("1");
+    await expect.poll(() => actions.evaluate(opacity)).toBe("1");
     expect(await full.boundingBox()).toEqual(before);
     await page.mouse.move(5, 5);
     await expect.poll(() => handle.evaluate(opacity)).toBe("0");

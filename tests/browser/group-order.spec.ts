@@ -89,18 +89,11 @@ test("board and table groups reorder, collapse and reset with persistence", asyn
       "Gruppe Ohne Gruppe",
     ]);
   const board = page.locator(".board");
-  await expect(
-    board.getByRole("button", {
-      name: "Gruppe Open nach links verschieben",
-      exact: true,
-    }),
-  ).toBeDisabled();
-  await board
-    .getByRole("button", {
-      name: "Gruppe Open nach rechts verschieben",
-      exact: true,
-    })
-    .click();
+  // A column's "…" menu moves it sideways.
+  const columnMenu = (name: string) => board.getByRole("button", { name: `Menü der Gruppe ${name}`, exact: true });
+  await columnMenu("Open").click();
+  await expect(page.getByRole("menuitem", { name: "Nach links verschieben", exact: true })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "Nach rechts verschieben", exact: true }).click();
   await expect
     .poll(() => boardLabels(page))
     .toEqual([
@@ -158,9 +151,8 @@ test("board and table groups reorder, collapse and reset with persistence", asyn
 
   const doing = page.locator('.board-column[aria-label="Gruppe Doing"]');
   await expect(doing.locator(".record-card")).toHaveCount(1);
-  await doing
-    .getByRole("button", { name: "Gruppe Doing einklappen", exact: true })
-    .click();
+  await columnMenu("Doing").click();
+  await page.getByRole("menuitem", { name: "Spalte einklappen", exact: true }).click();
   await expect(doing).toHaveClass(/collapsed/);
   await expect(doing.locator(".record-card")).toHaveCount(0);
   await expect(doing.locator(".muted")).toHaveText("1");

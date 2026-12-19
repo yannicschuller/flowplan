@@ -41,8 +41,8 @@ Darunter stehen **Deine Vorlagen**: gespeicherte Datenbank-Vorlagen, etwa eine e
 - Ein geöffneter Eintrag hat seine eigene Adresse (`/#page=<Datenbank>&row=<Eintrag>`, als ganze Seite mit `&full=1`). Sie lässt sich teilen, speichern oder per `@` verlinken; Zurück und Vorwärts im Browser funktionieren. Unter den Eigenschaften zeigt **Verknüpft von**, welche Einträge per Relation und welche Seiten und Einträge per Link im Text auf ihn verweisen.
 - **Datensatzvorlagen** geben neuen Einträgen Eigenschaften und Inhalt vor. Eine Vorlage kann Standard für neue Einträge sein.
 - Mehrere Einträge auswählen (Kästchen links) und gemeinsam bearbeiten, duplizieren oder löschen – bis zu 500 auf einmal; der Versionsverlauf hält den Stand davor. {since=0.15.1} Das Kästchen im Tabellenkopf wählt nur die [Seite](/views#tabelle) oder Geladenes; **Alle 501 auswählen** nimmt den Rest dazu.
-- Gelöschte Einträge liegen im Papierkorb der Datenbank und lassen sich zurückholen – mit Versionen, Kommentaren und Reaktionen (eine beidseitige Verknüpfung zu einem inzwischen gelöschten Eintrag fällt weg). Schneller gleich nach dem Löschen: **Rückgängig** im Hinweis unten (oder ++⌘ Z++) – auch für eine gemeinsame Bearbeitung, einen in eine andere Spalte gezogenen Eintrag, ein entferntes Datum und eine gelöschte Eigenschaft.
-- **Aktivität** {since=0.14.3}: Über den Kommentaren wählst du **Kommentare**, **Aktivität** oder **Alles**. Die Aktivität zeigt nach Tagen, wer welche Eigenschaft wann geändert hat (alt → neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen – nur Eigenschaften, die du lesen darfst, so lange wie die Versionen.
+- Gelöschte Einträge liegen im Papierkorb der Datenbank und lassen sich zurückholen – mit Versionen, Kommentaren und Reaktionen. Schneller gleich nach dem Löschen: **Rückgängig** im Hinweis unten (oder ++⌘ Z++) – auch für eine gemeinsame Bearbeitung, einen in eine andere Spalte gezogenen Eintrag, ein entferntes Datum und eine gelöschte Eigenschaft.
+- **Aktivität** {since=0.14.3}: Über den Kommentaren wählst du **Kommentare**, **Aktivität** oder **Alles**. Die Aktivität zeigt nach Tagen, wer welche Eigenschaft wann geändert hat (alt → neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen.
 
 {{screenshot:record-dialog-desktop}}
 
@@ -93,7 +93,7 @@ Um einen Eintrag anderswo zu zeigen, etwa auf einem Whiteboard ([Seite verknüpf
 
 ### Einträge kopieren und verschieben
 
-Ein **Rechtsklick** auf einen Eintrag – in Tabelle, Board, Liste, Galerie, Kalender oder Zeitleiste – öffnet sein Menü: **Öffnen**, **Duplizieren**, **Kopieren nach …**, **Verschieben nach …**, **In Seite umwandeln …** und **Löschen**. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl hat auch **Verschieben / kopieren nach …**.
+Ein **Rechtsklick** auf einen Eintrag – in Tabelle, Board, Liste, Galerie, Kalender oder Zeitleiste – öffnet sein Menü: **Zu Favoriten**, **Öffnen in**, **Link kopieren**, **Duplizieren**, **Verschieben nach …**, **Löschen** und **Mehr** (**Kopieren nach …**, **QR-Code**, **Erinnern …**, **In Seite umwandeln …**). Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl hat auch **Verschieben / kopieren nach …**.
 
 **Einträge kopieren:** Wähle Einträge in der Tabelle aus und dann **Kopieren** in der Leiste der Auswahl (oder ++⌘/Strg C++, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage: in Excel, Numbers oder Google Sheets eine Zelle je Wert, in einem Dokument eine Tabelle.
 

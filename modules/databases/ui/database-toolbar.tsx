@@ -3,7 +3,7 @@ import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { reportDatabaseError } from "./database-action";
 import { useThisRecord } from "./this-record-context";
 import { resolveThisRecord } from "@/modules/database-model/this-record";
-import { useCallback, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import {
   Columns,
   DotsSixVertical,
@@ -85,6 +85,10 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   searchIn = "",
   onSearchIn,
   searchFocus = 0,
+  groupExtras,
+  filterOpen,
+  onFilterOpenChange,
+  filterSeed,
   me,
 }: {
   view: View;
@@ -120,6 +124,13 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   onSearchIn?: (fieldId: string) => void;
   // Raised to open and focus the search field (⌘F / Ctrl+F, #1171).
   searchFocus?: number;
+  // A board's group list, hide and colour switches (below the group options).
+  groupExtras?: ReactNode;
+  // The Filter chip opened from a column's menu, with a condition on that
+  // property added when the filter has none for it.
+  filterOpen?: boolean;
+  onFilterOpenChange?: (open: boolean) => void;
+  filterSeed?: string;
   // The reader: "Ich" in person filters (modules/database-model/me-filter.ts).
   me?: string;
 }) {
@@ -157,6 +168,8 @@ export function DatabaseToolbarChips<Result, FilterResult>({
         active={filter.active}
         panelLabel={t("Filter", "Filters")}
         panelClassName="chip-popover-filter"
+        open={filterOpen}
+        onOpenChange={onFilterOpenChange}
       >
         {(close) => (
           <FilterChipBody
@@ -169,6 +182,7 @@ export function DatabaseToolbarChips<Result, FilterResult>({
             me={me}
             editable={editable}
             save={saveFilters}
+            seed={filterSeed}
             onAdvanced={() => {
               close();
               onAdvancedFilters();
@@ -208,6 +222,7 @@ export function DatabaseToolbarChips<Result, FilterResult>({
               editable={editable}
               groupSettings={groupSettings}
               updateView={updateView}
+              extras={groupExtras}
               onConfigure={() => {
                 close();
                 onConfigure();
@@ -251,11 +266,21 @@ export function DatabaseToolbarChips<Result, FilterResult>({
 // The filter conditions of a view as the person edits them: changes show at
 // once and are saved 400 ms after the last one (and when the panel or row goes
 // away). A change that arrives from elsewhere replaces the draft unless
-// something is waiting to be saved.
-function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promise<Result>) {
+// something is waiting to be saved. A column menu's "Filter" (`seed`) starts
+// with a condition on that property, saved like any change.
+function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promise<Result>, seeding: { seed?: string; fields: Field[]; editable: boolean }) {
+  const { seed, fields, editable } = seeding;
   const remote = JSON.stringify(effectiveFilterGroup(view));
-  const [draft, setDraft] = useState<FilterGroup>(() => JSON.parse(remote));
-  const dirty = useRef(false),
+  const [initial] = useState(() => {
+    const base: FilterGroup = JSON.parse(remote);
+    const field = seed ? fields.find((f) => f.id === seed) : undefined;
+    const open = editable && !!field && !hasNestedFilterGroups(base) && base.rules.length + 1 < MAX_FILTER_NODES;
+    if (open && !base.rules.some((rule) => rule.kind === "condition" && rule.field === field.id))
+      return { draft: { ...base, rules: [...base.rules, newFilterCondition([field])] }, seeded: true };
+    return { draft: base, seeded: false };
+  });
+  const [draft, setDraft] = useState<FilterGroup>(initial.draft);
+  const dirty = useRef(initial.seeded),
     latest = useRef(draft),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     saveRef = useRef(save),
@@ -282,6 +307,11 @@ function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promis
   }, []);
   // Closing the panel saves what is still pending.
   useSubscription(() => flush, [flush]);
+  useSubscription(() => {
+    if (!initial.seeded) return () => {};
+    const timeout = setTimeout(flush, 400);
+    return () => clearTimeout(timeout);
+  }, [flush, initial.seeded]);
   const change = (next: FilterGroup) => {
     latest.current = next;
     dirty.current = true;
@@ -289,7 +319,8 @@ function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promis
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, 400);
   };
-  return { draft, change };
+  const seededIndex = seed ? initial.draft.rules.findIndex((rule) => rule.kind === "condition" && rule.field === seed) : -1;
+  return { draft, change, seededIndex };
 }
 
 // Filters: one flat list of conditions, saved shortly after each change.
@@ -306,6 +337,7 @@ export function FilterChipBody<Result>({
   onAdvanced,
   phone,
   me,
+  seed,
 }: {
   view: View;
   fields: Field[];
@@ -315,6 +347,9 @@ export function FilterChipBody<Result>({
   members: Pick<User, "id" | "name">[];
   editable: boolean;
   save: (group: FilterGroup) => Promise<Result>;
+  // The property of a column menu's "Filter": a condition on it is added
+  // when the panel opens and the filter has none for it yet.
+  seed?: string;
   onAdvanced: () => void;
   // The bottom sheet on phones (#992): each condition as a card headed by
   // its sentence, "Zurücksetzen" and "Fertig" at the sheet's foot.
@@ -322,7 +357,7 @@ export function FilterChipBody<Result>({
   me?: string;
 }) {
   const t = useT();
-  const { draft, change } = useFilterDraft(view, save);
+  const { draft, change } = useFilterDraft(view, save, { seed, fields, editable });
   const zones = useTimeZones();
   const filterNow = useFilterClock(
     hasRelativeFilters(draft) || hasClockFormulas(fields, relatedSchemas),
@@ -556,6 +591,7 @@ export function FilterChipRow<Result>({
   pickerOpen,
   onPickerOpenChange,
   me,
+  seed,
 }: {
   view: View;
   fields: Field[];
@@ -570,11 +606,14 @@ export function FilterChipRow<Result>({
   pickerOpen: boolean;
   onPickerOpenChange: (open: boolean) => void;
   me?: string;
+  // A column menu's "Filter": the row shows a condition on that property
+  // with its panel open.
+  seed?: string;
 }) {
   const t = useT();
-  const { draft, change } = useFilterDraft(view, save);
+  const { draft, change, seededIndex } = useFilterDraft(view, save, { seed, fields, editable });
   // The condition whose panel is open (its place in the list).
-  const [openRule, setOpenRule] = useState<number | null>(null);
+  const [openRule, setOpenRule] = useState<number | null>(seededIndex >= 0 ? seededIndex : null);
   const zones = useTimeZones();
   const filterNow = useFilterClock(hasRelativeFilters(draft) || hasClockFormulas(fields, relatedSchemas));
   const nested = hasNestedFilterGroups(draft);
@@ -921,6 +960,7 @@ export function GroupChipBody<Result>({
   groupSettings,
   updateView,
   onConfigure,
+  extras,
 }: {
   view: View;
   fields: Field[];
@@ -928,6 +968,7 @@ export function GroupChipBody<Result>({
   groupSettings: GroupSettings;
   updateView: (patch: Partial<View>) => Promise<Result>;
   onConfigure: () => void;
+  extras?: ReactNode;
 }) {
   const t = useT();
   const groupField = fields.find((f) => f.id === view.groupBy);
@@ -938,7 +979,7 @@ export function GroupChipBody<Result>({
       ...((view.subGroupBy === value || !value) && { subGroupBy: undefined, groupLevels: undefined }),
       // A grouped table is no tree any more.
       ...(!!value && view.tree && { tree: undefined }),
-      groupSettings: { ...groupSettings, collapsed: [], order: [] },
+      groupSettings: { ...groupSettings, collapsed: [], order: [], hidden: [] },
     });
   return (
     <fieldset className="chip-panel chip-options group-chip-panel" disabled={!editable}>
@@ -1018,6 +1059,7 @@ export function GroupChipBody<Result>({
               <option value="desc">{t("Bezeichnung absteigend", "Label descending")}</option>
             </Select>
           </label>
+          {extras}
           <div className="chip-panel-actions items-center">
             {!!groupSettings.order?.length && (
               <button

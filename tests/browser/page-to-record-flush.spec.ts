@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test"
+import { searchPageMenu } from "./page-top-bar"
 
 test("moving a page waits for the last edit and keeps the source when saving fails", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The desktop page actions menu opens the conversion dialog.")
@@ -46,6 +47,7 @@ test("moving a page waits for the last edit and keeps the source when saving fai
     await pending.promise
     expect(await stored()).not.toContain("Schritt eins.")
     await page.getByRole("button", { name: "Seitenaktionen" }).click()
+    await searchPageMenu(page, "In Datenbank verschieben")
     await page.getByRole("menuitem", { name: "In Datenbank verschieben …" }).click()
     const dialog = page.getByRole("dialog", { name: "In Datenbank verschieben" })
     await dialog.getByLabel("Datenbank").selectOption(db.id)

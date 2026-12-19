@@ -4,6 +4,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { createdResult } from "../helpers/created-result";
+import { searchPageMenu } from "./page-top-bar";
 
 // Layers, panels and labels (#683, #694, #695, #691): the toast above a
 // presentation, the maintenance notice in the page instead of over the
@@ -47,6 +48,7 @@ test("a toast stays readable and clickable during a presentation (#683)", async 
   await expect(editor.getByText("Alpha")).toBeVisible({ timeout: 20_000 });
   await editor.getByText("Alpha").hover();
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
   await page.getByRole("menuitem", { name: "Kopieren", exact: true }).click();
   const toast = page.locator(".toast");
   await expect(toast).toContainText("1 Block kopiert");
@@ -94,6 +96,7 @@ test("the maintenance notice is a bar in the page, not over the top bar or a dia
     expect(bar.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
     // A dialog covers it.
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
+    await searchPageMenu(page, "Drucken / PDF");
     await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
     const dialog = page.getByRole("dialog", { name: "Drucken / PDF" });
     await expect(dialog).toBeVisible();

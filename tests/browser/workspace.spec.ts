@@ -3,9 +3,9 @@ import type { Editor } from "@tiptap/core";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
-import { openShare } from "./page-top-bar";
+import { openShare, searchPageMenu } from "./page-top-bar";
 import { formProof } from "./form-proof";
-import { addViewButton, openAdvancedFilter, openGroupSettings, openView, openViewSettings, escapeViewSettings, switchViewSettings } from "./database-controls";
+import { addViewButton, addViewOfType, chooseNewPropertyType, openAdvancedFilter, openGroupSettings, openView, openViewSettings, escapeViewSettings, switchViewSettings } from "./database-controls";
 import { ensureAccount } from "./sign-in-form";
 
 // The view's search: the "Suchen" chip turns into the field (and folds back
@@ -871,6 +871,7 @@ test("saved page templates create complete independent databases from the galler
   await page
     .getByRole("button", { name: "Seitenaktionen", exact: true })
     .click();
+  await searchPageMenu(page, "Als Vorlage speichern");
   await page
     .getByRole("menuitem", { name: "Als Vorlage speichern", exact: true })
     .click();
@@ -1164,7 +1165,8 @@ test("independent guest links provide read, comment and edit access with revocat
     exact: true,
   });
   const tokens: Record<string, string> = {};
-  await dialog.getByRole("tab", { name: /^Links/ }).click();
+  // "Erweitert" unfolds the links.
+  await dialog.getByRole("button", { name: "Erweitert", exact: true }).click();
   for (const [role, name] of [
     ["viewer", "Leselink"],
     ["commenter", "Feedbacklink"],
@@ -1186,7 +1188,8 @@ test("independent guest links provide read, comment and edit access with revocat
     tokens[role] = (await input.inputValue()).split("/").pop()!;
   }
   // Close the member editor so its initial CRDT normalization does not race the guest draft.
-  await dialog.getByRole("button", { name: "Fertig", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   await page.goto("/#home");
   const guestContext = await browser.newContext({
     viewport: page.viewportSize()!,
@@ -1283,7 +1286,7 @@ test("independent guest links provide read, comment and edit access with revocat
     });
     await page.goto(`/#page=${created.id}`);
     await openShare(page);
-    await dialog.getByRole("tab", { name: /^Links/ }).click();
+    await dialog.getByRole("button", { name: "Erweitert", exact: true }).click();
     await dialog
       .getByRole("button", { name: "Mehr zu Bearbeitungslink", exact: true })
       .click();
@@ -1392,9 +1395,7 @@ test("rollup property picker, progress display and relation board groups work on
     cells: { title: "Website", tasks: [first.id, second.id] },
   });
   await page.goto(`/#page=${source.id}`);
-  await page
-    .getByRole("button", { name: "Eigenschaft hinzufügen", exact: true })
-    .click();
+  await chooseNewPropertyType(page, "Rollup");
   const property = page.getByRole("dialog", {
     name: "Eigenschaft hinzufügen",
     exact: true,
@@ -1530,9 +1531,7 @@ test("bidirectional relations create an inverse property and synchronize both ed
       cells: { title: "Analyse" },
     });
   await page.goto(`/#page=${source.id}`);
-  await page
-    .getByRole("button", { name: "Eigenschaft hinzufügen", exact: true })
-    .click();
+  await chooseNewPropertyType(page, "Relation");
   const property = page.getByRole("dialog", {
     name: "Eigenschaft hinzufügen",
     exact: true,
@@ -1609,6 +1608,7 @@ test("bidirectional relations create an inverse property and synchronize both ed
   await page.keyboard.press("Escape");
   await record.getByRole("button", { name: "Schließen", exact: true }).click();
   await page.getByRole("button", { name: "Projekte", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const edit = page.getByRole("dialog", {
     name: "Eigenschaft bearbeiten",
     exact: true,
@@ -2143,16 +2143,7 @@ test("chart views aggregate filtered rows, persist settings, export and open sou
   ])
     await command({ action: "row.create", pageId: p.id, cells });
   await page.goto(`/#page=${p.id}`);
-  await addViewButton(page).click();
-  const create = page.getByRole("dialog", {
-    name: "Ansicht hinzufügen",
-    exact: true,
-  });
-  await create.getByLabel("Name", { exact: true }).fill("Auswertung");
-  await create.getByRole("radio", { name: /^Diagramm/ }).check();
-  await create
-    .getByRole("button", { name: "Ansicht erstellen", exact: true })
-    .click();
+  await addViewOfType(page, addViewButton(page), "Diagramm");
   const chart = page.getByRole("region", {
     name: "Datenbankdiagramm",
     exact: true,
@@ -2239,13 +2230,13 @@ test("chart views aggregate filtered rows, persist settings, export and open sou
     .getByRole("button", { name: "Auswertung als CSV", exact: true })
     .click();
   const exported = await downloading;
-  expect(exported.suggestedFilename()).toBe("Auswertung-Auswertung.csv");
+  expect(exported.suggestedFilename()).toBe("Diagramm-Auswertung.csv");
   const stream = await exported.createReadStream();
   const chunks = [];
   for await (const chunk of stream!) chunks.push(chunk);
   expect(Buffer.concat(chunks).toString()).toContain("Open,5,2");
   await page.reload();
-  await page.getByRole("button", { name: "Auswertung", exact: true }).click();
+  await page.getByRole("button", { name: "Diagramm", exact: true }).click();
   await expect(chart.locator('svg[aria-label="Donutdiagramm"]')).toBeVisible();
   await page.screenshot({
     path: `test-results/${testInfo.project.name}-database-chart.png`,
@@ -2388,16 +2379,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
     body: "Ein Kommentar im Feed",
   });
   await page.goto(`/#page=${p.id}`);
-  await addViewButton(page).click();
-  const create = page.getByRole("dialog", {
-    name: "Ansicht hinzufügen",
-    exact: true,
-  });
-  await create.getByLabel("Name", { exact: true }).fill("Feed");
-  await create.getByRole("radio", { name: /^Feed/ }).check();
-  await create
-    .getByRole("button", { name: "Ansicht erstellen", exact: true })
-    .click();
+  await addViewOfType(page, addViewButton(page), "Feed");
   const feed = page.getByRole("region", {
     name: "Datenbank-Feed",
     exact: true,

@@ -59,6 +59,7 @@ test("addresses shown as icons by file type", async ({ page }, testInfo) => {
 
     // The property dialog: "Als Symbol" for the URL property.
     await page.locator('th[data-field-id="rechnung"] > button').first().click();
+    await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
     await dialog.getByLabel("Als Symbol", { exact: true }).check();
     await expect(dialog.getByText("Exporte und API behalten die Adresse.", { exact: false })).toBeVisible();

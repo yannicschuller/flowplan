@@ -62,9 +62,9 @@ test("timeline settings: each select opens one list; milestones are set up there
   });
   const selects = settings.locator(".fp-select:not(.disabled)");
   const count = await selects.count();
-  // Milestones, group by, colour by (hierarchy and dependencies need a
-  // self-relation and stay disabled).
-  expect(count).toBe(3);
+  // Period, milestones, group by, colour by (hierarchy and dependencies need
+  // a self-relation and stay disabled).
+  expect(count).toBe(4);
   for (let i = 0; i < count; i++) {
     const select = selects.nth(i);
     const name = await select.locator("select").getAttribute("aria-label");

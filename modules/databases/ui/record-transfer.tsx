@@ -3,7 +3,7 @@ import type { Hosts } from "@/modules/ui/host-slots";
 import { databaseError, useDatabaseAction, useLatestRequest } from "./database-action";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useCallback, useId, useState } from "react";
-import { BellRinging, CalendarX, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, BellRinging, CalendarX, Clock, Copy, ArrowsLeftRight, CopySimple, DotsThree, Link as LinkIcon, NotePencil, QrCode, SquaresFour, Star, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, PageIcon, api } from "@/modules/ui/ui/ui";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
@@ -34,6 +34,10 @@ export function RecordMenu({
   onQrLabels,
   onRemind,
   onUnschedule,
+  starred,
+  onFavorite,
+  onCopyLink,
+  lastEdited,
   onClose,
 }: {
   x: number;
@@ -54,10 +58,36 @@ export function RecordMenu({
   // "Termin entfernen" (#970): in a timeline or calendar, a record with a
   // date that this person may change.
   onUnschedule?: () => void;
+  // One record: favourite it, copy its link; when it was last edited.
+  starred?: boolean;
+  onFavorite?: () => void;
+  onCopyLink?: () => void;
+  lastEdited?: string;
   onClose: () => void;
 }) {
   const t = useT();
   const many = count > 1;
+  if (!many) {
+    // One record, as a page's menu: the everyday entries first (favourite,
+    // open in …, link, duplicate, move, delete), the rest under "More".
+    const first: ContextMenuItem[] = [];
+    if (onFavorite)
+      first.push({ icon: <Star weight={starred ? "fill" : "regular"} />, label: starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites"), run: onFavorite });
+    if (onOpen) first.push({ icon: <ArrowSquareOut />, label: t("Öffnen in", "Open in"), run: () => {}, submenu: openAsItems(t, { beside: true }, onOpen) });
+    if (onCopyLink) first.push({ icon: <LinkIcon />, label: t("Link kopieren", "Copy link"), run: onCopyLink });
+    if (editable) first.push({ icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: onDuplicate });
+    if (editable) first.push({ icon: <ArrowsLeftRight />, label: t("Verschieben nach …", "Move to …"), run: () => onTransfer("move") });
+    const more: ContextMenuItem[] = [{ icon: <Copy />, label: t("Kopieren nach …", "Copy to …"), run: () => onTransfer("copy") }];
+    if (onQr) more.push({ icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr });
+    if (onRemind) more.push({ icon: <BellRinging />, label: t("Erinnern …", "Remind me …"), run: onRemind });
+    if (onUnschedule) more.push({ icon: <CalendarX />, label: t("Termin entfernen", "Unschedule"), run: onUnschedule });
+    if (editable && onToPage) more.push({ icon: <NotePencil />, label: t("In Seite umwandeln …", "Turn into page …"), run: onToPage });
+    if (editable && onApplyTemplate) more.push({ icon: <SquaresFour />, label: t("Vorlage anwenden …", "Apply template …"), run: onApplyTemplate });
+    const list: ContextMenuItem[] = [...first, { icon: <DotsThree />, label: t("Mehr", "More"), run: () => {}, submenu: more }];
+    if (editable) list.push("separator", { icon: <Trash />, label: t("Löschen", "Delete"), run: onDelete, danger: true });
+    if (lastEdited) list.push("separator", { icon: <Clock />, label: t(`Zuletzt bearbeitet: ${lastEdited}`, `Last edited: ${lastEdited}`), run: () => {}, disabled: true });
+    return <ContextMenu x={x} y={y} label={t("Eintrag", "Record||database noun")} items={list} onClose={onClose} />;
+  }
   const items: ContextMenuItem[] = [];
   if (onOpen && !many) items.push(...openAsItems(t, { beside: true }, onOpen), "separator");
   if (editable) items.push({ icon: <CopySimple />, label: many ? t(`${count} duplizieren`, `Duplicate ${count}`) : t("Duplizieren", "Duplicate"), run: onDuplicate });

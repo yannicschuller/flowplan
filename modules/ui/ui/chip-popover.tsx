@@ -37,6 +37,8 @@ export function ChipPopover({
   open: controlledOpen,
   onOpenChange,
   tooltip = false,
+  iconOnly = false,
+  id: panelId,
 }: {
   icon: ReactNode;
   // The text on the chip and, when it differs, the accessible name
@@ -52,6 +54,10 @@ export function ChipPopover({
   onOpenChange?: (open: boolean) => void;
   // The chip's name as a tooltip of its own (app/globals.css .tip) instead of the browser's title.
   tooltip?: boolean;
+  // Only the icon on a plain icon button (a view's settings), no text or caret.
+  iconOnly?: boolean;
+  // The panel's id (for a caller that points at it), else made up.
+  id?: string;
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
   const open = controlledOpen ?? ownOpen;
@@ -63,7 +69,8 @@ export function ChipPopover({
   const panel = useRef<HTMLDivElement>(null),
     wrap = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState(0);
-  const id = useId();
+  const autoId = useId();
+  const id = panelId ?? autoId;
   // Opening: the focus moves into the panel.
   useLayoutSync(() => {
     if (!open) return;
@@ -93,6 +100,10 @@ export function ChipPopover({
     const away = (e: Event) => {
       const target = nodeOf(e.target);
       if (wrap.current?.contains(target)) return;
+      // A dialog opened from the panel (a calendar's "Subscribe") is no
+      // click away from it.
+      const modal = target instanceof Element ? target.closest(".modal") : null;
+      if (modal && !modal.contains(wrap.current)) return;
       setOwnOpen(false);
       onOpenChange?.(false);
     };
@@ -139,18 +150,18 @@ export function ChipPopover({
       <button
         ref={setChip}
         type="button"
-        className={`toolbar-chip${active ? " active" : ""}${open ? " open" : ""}${tooltip ? " tip" : ""}`}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-controls={open ? id : undefined}
-        aria-label={name && name !== label ? name : undefined}
-        title={tooltip ? undefined : name}
-        data-tip={tooltip ? name || label : undefined}
+          className={iconOnly ? `icon-button${active || open ? " active" : ""}` : `toolbar-chip${active ? " active" : ""}${open ? " open" : ""}${tooltip ? " tip" : ""}`}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-controls={open || panelId ? id : undefined}
+          aria-label={iconOnly ? name || label : name && name !== label ? name : undefined}
+          title={tooltip ? undefined : iconOnly ? name || label : name}
+          data-tip={tooltip ? name || label : undefined}
         onClick={() => setOpen(!open)}
       >
         {icon}
-        <span className="toolbar-chip-text">{label}</span>
-        <CaretDown size={11} className="toolbar-chip-caret" aria-hidden="true" />
+        {!iconOnly && <span className="toolbar-chip-text">{label}</span>}
+        {!iconOnly && <CaretDown size={11} className="toolbar-chip-caret" aria-hidden="true" />}
       </button>
       {open && (
         <div

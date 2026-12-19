@@ -47,7 +47,7 @@ Unter dem Titel eines Eintrags klappt der Pfeil **Eigenschaften** die Eigenschaf
 
 ### Standardwerte {since=0.11.1}
 
-In den Einstellungen einer Eigenschaft (Klick auf die Spaltenüberschrift) legt **Standardwert** fest, was ein neuer Eintrag bekommt, wenn er für die Eigenschaft keinen Wert hat.
+In den Einstellungen einer Eigenschaft (Überschrift → **Eigenschaft bearbeiten**) legt **Standardwert** fest, was ein neuer Eintrag bekommt, wenn er für die Eigenschaft keinen Wert hat.
 
 - **Feste Werte** für Text, Zahl, Auswahl (auch Status), Mehrfachauswahl, Kontrollkästchen und Datum – etwa „Offen“ als Status oder angehakt.
 - **Dynamisch:** **Heute** für ein Datum ohne Uhrzeit, **Jetzt** für eines mit Uhrzeit; **Ersteller** für eine Person – wer den Eintrag anlegt.
@@ -82,7 +82,7 @@ Bei vielen Optionen musst du nicht mehr scrollen: Klickst du in der Tabelle auf 
 
 Jede Option einer Auswahl oder Mehrfachauswahl kann ihre eigene Farbe haben – Grau, Blau, Grün, Rot, Gelb, Orange, Lila, Rosa oder Türkis, dieselben Farben wie bei den [Tags](/page-tags). Die Farbe zeigt sich überall, wo der Wert steht: Tabelle, Board-Spalten, Liste, Galerie, Feed, Gruppen, Filter, im Eintrag, bei Mehrfachauswahlen in Formularen und auf veröffentlichten Seiten.
 
-- **Ändern:** In den Einstellungen der Eigenschaft (Klick auf die Spaltenüberschrift) steht unter den Optionen jede Option als Chip – ein Klick darauf öffnet die Farben. Schneller geht es am Wert selbst: Rechtsklick auf einen Chip in der Tabelle oder auf die Überschrift einer Board-Spalte, Farbe wählen. Das wird sofort gespeichert; **Rückgängig** im Hinweis stellt die alte Farbe wieder her.
+- **Ändern:** In den Einstellungen der Eigenschaft (Überschrift → **Eigenschaft bearbeiten**) steht unter den Optionen jede Option als Chip – ein Klick darauf öffnet die Farben. Schneller geht es am Wert selbst: Rechtsklick auf einen Chip in der Tabelle oder auf die Überschrift einer Board-Spalte, Farbe wählen. Das wird sofort gespeichert; **Rückgängig** im Hinweis stellt die alte Farbe wieder her.
 - **Neue Optionen** bekommen von selbst die nächste Farbe der Reihe, die in der Eigenschaft noch frei ist – ob du sie in den Einstellungen tippst, auf dem Board eine Spalte anlegst, [beim Auswählen anlegst](#optionen-suchen-und-anlegen) oder sie per Import, API, Vorlage oder KI dazukommen; „Erledigt“, „In Arbeit“, „Hoch“ und „Mittel“ bleiben grün, blau, rot und gelb. {since=0.13.2} Eine umbenannte Option behält ihre Farbe.
 - **Reihenfolge:** {since=0.14.3} Zieh eine Option in den Einstellungen am Griff an eine andere Stelle (Touchscreen: lange drücken) oder nutze <kbd>Alt</kbd>+Pfeiltaste bzw. **Nach vorn**/**Nach hinten** im Menü der Option. Board-Spalten und [Sortierung](/views) folgen ihr.
 - **Farben automatisch vergeben** färbt alle Optionen der Eigenschaft auf einmal der Reihe nach (vorhandene Farben werden ersetzt). **Rückgängig** daneben oder Schließen ohne Speichern verwirft das, **Speichern** übernimmt es.
@@ -108,7 +108,7 @@ Text-Eigenschaften – alle außer dem Titel – können **fett**, *kursiv*, ~~d
 
 ### Mehrfachauswahl mit den Tags des Arbeitsbereichs
 
-Eine Mehrfachauswahl kann statt einer eigenen Liste die **Tags des Arbeitsbereichs** als Optionen haben – dieselben Tags, die auch Seiten tragen. In den Einstellungen der Eigenschaft (Klick auf die Spaltenüberschrift) unter **Optionen** zwischen **Eigene Liste** und **Tags des Arbeitsbereichs** wählen.
+Eine Mehrfachauswahl kann statt einer eigenen Liste die **Tags des Arbeitsbereichs** als Optionen haben – dieselben Tags, die auch Seiten tragen. In den Einstellungen der Eigenschaft (Überschrift → **Eigenschaft bearbeiten**) unter **Optionen** zwischen **Eigene Liste** und **Tags des Arbeitsbereichs** wählen.
 
 - Die Eigenschaft bietet die Tags an, die im Bereich der Datenbank gelten – die des ganzen Arbeitsbereichs und die des Bereichs (siehe [Geltungsbereich](/page-tags#geltungsbereich-arbeitsbereich-oder-bereich)) –, mit ihren Farben und in ihrer Reihenfolge; ein neuer Tag aus einem Eintrag gehört zum Bereich der Datenbank; Zellen, Board-Spalten und Karten zeigen die Tag-Farben. Im Eintrag wählst du mit **+ Tag** wie auf Seiten: Tippen schlägt passende Tags vor, <kbd>Enter</kbd> übernimmt.
 - Gibt es einen eingegebenen Wert noch nicht, legt er den Tag an – wie auf Seiten dürfen das Mitglieder mit Bearbeitungsrecht. Leser, Gäste und Lese-Tokens wählen nur vorhandene Tags. Auf dem Board legt **+ Gruppe** bei so einer Eigenschaft einen neuen Tag an.

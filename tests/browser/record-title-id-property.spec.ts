@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { chooseNewPropertyType } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
 import type { JsonValue } from "../../modules/shared/json-value";
 
@@ -36,8 +37,18 @@ async function setup(page: Page, name: string) {
   return { db, read, errors };
 }
 
-async function addProperty(page: Page, name: string, type: string, prefix?: string) {
-  await page.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).first().click();
+// An ID needs its prefix and opens the dialog; a checkbox is added at once,
+// named as typed in the type popover.
+async function addProperty(page: Page, name: string, type: "id" | "checkbox", prefix?: string) {
+  if (type === "checkbox") {
+    await page.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).first().click();
+    const picker = page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true });
+    await picker.getByLabel("Eigenschaftsname").fill(name);
+    await picker.getByRole("button", { name: "Checkbox", exact: true }).click();
+    await expect(page.locator("th", { hasText: name })).toBeVisible();
+    return;
+  }
+  await chooseNewPropertyType(page, "ID (Ticketnummer)");
   const dialog = page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true });
   await dialog.getByLabel("Eigenschaftsname").fill(name);
   await dialog.getByLabel("Eigenschaftstyp").selectOption(type);
@@ -60,17 +71,27 @@ for (const [label, title, withCheck] of [
     if (withCheck) await addProperty(page, "Erledigt", "checkbox");
 
     await page.getByRole("button", { name: "Neue Zeile" }).click();
+    // On a computer the new row's title is typed in place; on a phone the
+    // new record opens as a dialog.
+    const inline = page.locator('.data-table tbody tr[data-row-id] td input:not([type="checkbox"])').first();
     const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });
     const titleInput = record.getByLabel("Titel des Eintrags");
-    await expect(titleInput).toHaveValue("Neuer Eintrag");
-    await expect(titleInput).toBeFocused();
-    await titleInput.fill(title);
-    // The focus moves on to another control of the record dialog.
-    await titleInput.press("Tab");
-    await expect(titleInput).not.toBeFocused();
-
+    await expect(inline.or(titleInput)).toBeVisible();
+    if (await inline.isVisible()) {
+      await expect(inline).toBeFocused();
+      await inline.fill(title);
+      await inline.press("Enter");
+      await expect(page.locator(".data-table tbody tr[data-row-id]").first().locator(".title-cell")).toHaveText(title);
+    } else {
+      await expect(titleInput).toHaveValue("Neuer Eintrag");
+      await expect(titleInput).toBeFocused();
+      await titleInput.fill(title);
+      // The focus moves on to another control of the record dialog.
+      await titleInput.press("Tab");
+      await expect(titleInput).not.toBeFocused();
+      await expect(titleInput).toHaveValue(title);
+    }
     await expect(page.getByText("Eigenschaft kann nicht bearbeitet werden.")).toHaveCount(0);
-    await expect(titleInput).toHaveValue(title);
     await expect
       .poll(async () => {
         const data = await read();
@@ -96,6 +117,7 @@ test("#463: the title property cannot become an ID", async ({ page }) => {
   const { read, errors } = await setup(page, "Titel 463 ID");
   const titleId = (await read()).database.fields[0].id;
   await page.locator(`th[data-field-id="${titleId}"] > button`).first().click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
   const type = edit.getByLabel("Eigenschaftstyp");
   // An ID or a value Flowplan fills in itself is refused; a formula or
@@ -109,7 +131,7 @@ test("#463: the title property cannot become an ID", async ({ page }) => {
   // A new property may be an ID.
   await page.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).first().click();
   const add = page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true });
-  await expect(add.getByLabel("Eigenschaftstyp").locator('option[value="id"]')).toHaveJSProperty("disabled", false);
+  await expect(add.getByRole("button", { name: "ID (Ticketnummer)", exact: true })).toBeEnabled();
   expect((await read()).database.fields[0].type).toBe("text");
   expect(errors).toEqual([]);
 });
