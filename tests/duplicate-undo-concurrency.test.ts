@@ -2,7 +2,9 @@
 // fingerprint, modules/databases/database-operations.ts) at the same moment
 // as a save of a copy's text: the save is either refused by nothing and
 // seen by the check (the copy stays, with the text), or it waits until the
-// copy is in the trash – never lost. On PostgreSQL the two run in parallel
+// copy is in the trash – never lost. A cell edit of the copy at that moment
+// is kept (in the copy or the trash) or refused, never answered as saved
+// and lost. On PostgreSQL the two run in parallel
 // (DATABASE_URL, tests/helpers/postgres-backend.ts); on SQLite one after
 // the other.
 import { test } from "node:test";
@@ -64,5 +66,31 @@ test("an undo of a duplicate and a save of the copy's text at the same moment ne
       const html = kept?.html ?? z.object({ document: z.object({ html: z.string() }) }).parse(JSON.parse(trashed!.payload)).document.html;
       assert.ok(html.includes(text), `round ${round}: the saved text is kept (undo ${undo.status})`);
     } else assert.equal(undo.status, "fulfilled", `round ${round}: the save failed only because the copy was gone`);
+  }
+});
+
+test("an undo of a duplicate and a cell edit of the copy at the same moment: kept or refused, never lost", async () => {
+  const owner = await person("Owner2");
+  const editor = await person("Editor2");
+  const wid = await createWorkspace(owner.id, "W2");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
+  const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
+  const db = await createPage(wid, space, owner.id, "Tasks", "database");
+  const original = z.object({ id: z.string() }).parse(await command(owner, { action: "row.create", pageId: db, cells: { title: "Alpha" } }));
+  const answer = z.object({ copies: z.array(z.object({ id: z.string(), document: z.string() })) });
+  const titleOf = (cells: string | undefined) => (cells ? z.looseObject({ title: z.unknown() }).parse(JSON.parse(cells)).title : undefined);
+  for (let round = 0; round < 12; round++) {
+    const { copies } = answer.parse(await command(owner, { action: "rows.bulk", pageId: db, operation: "duplicate", rows: [{ id: original.id, version: 1 }] }));
+    const copy = copies[0];
+    const title = `Geändert ${round}`;
+    const [undo, edit] = await Promise.allSettled([
+      command(owner, { action: "rows.bulk", pageId: db, operation: "delete", rows: [{ id: copy.id, version: 1, document: copy.document }] }),
+      command(editor, { action: "row.update", pageId: db, rowId: copy.id, version: 1, cells: { title } }),
+    ]);
+    if (edit.status !== "fulfilled") continue;
+    const kept = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", copy.id);
+    const trashed = await one<{ payload: string }>("SELECT payload FROM row_trash WHERE id=?", copy.id);
+    const cells = kept?.cells ?? z.object({ row: z.object({ cells: z.string() }) }).parse(JSON.parse(trashed!.payload)).row.cells;
+    assert.equal(titleOf(cells), title, `round ${round}: the edit answered as saved is kept (undo ${undo.status})`);
   }
 });

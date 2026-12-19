@@ -3938,7 +3938,7 @@ async function runCommand(
         const cells = await contactCellsFor(pid(), fieldsNow, before, { ...before, ...patch }, Object.keys(patch));
         if (JSON.stringify(cells).length > 200000)
           throw new HttpError(413, "Datensatz zu groß.");
-        await orm
+        const written = await orm
           .update(rowsTable)
           .set({
             cells: JSON.stringify(cells),
@@ -3947,7 +3947,11 @@ async function runCommand(
             updated_by: user.id,
             version: dsql`${rowsTable.version} + 1`,
           })
-          .where(eq(rowsTable.id, rid));
+          .where(eq(rowsTable.id, rid))
+          .returning({ id: rowsTable.id });
+        // Deleted while this waited for the record (PostgreSQL, e.g. the
+        // undo of a duplicate holding it): refused, not answered as saved.
+        if (!written.length) throw new HttpError(404, "Datensatz fehlt.");
         await rowChanged(user, p, rid, before, cells, fieldsNow);
         await afterContactWrite(pid(), rid);
         const titleField = fieldsNow[0]?.id || "title";
