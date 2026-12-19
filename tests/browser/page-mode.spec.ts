@@ -125,7 +125,7 @@ test("Settings → Appearance: open pages for reading; a page made here opens fo
   // "Neue Seite": made in this tab, so it opens for editing.
   const title = `Neu ${tag}`;
   await page.goto("/#home");
-  await page.getByRole("button", { name: /Neue Seite/ }).first().click();
+  await page.locator("aside.sidebar:not([inert]) .sidebar-new-page").click({ modifiers: ["Shift"] });
   const create = page.getByRole("dialog", { name: "Neue Seite" });
   await create.getByPlaceholder("Wie heißt deine Seite?").fill(title);
   await create.getByRole("button", { name: "Seite erstellen" }).click();

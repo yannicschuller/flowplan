@@ -271,3 +271,16 @@ damit sich die 44-px-Trefferflächen nicht überlappen.
   Akzentschrift.
 - **Leere Zustände und Skelette** nutzen `--surface`/`--hover`, keine
   eigenen Grautöne.
+
+## Leere Seite und neue Seite
+
+- **Neue Seite** in der Seitenleiste legt sofort eine Seite ohne Titel an
+  und setzt den Cursor in den Titel; Umschalt-Klick öffnet die Auswahl
+  (Art, Bereich, Vorlage).
+- **Start-Chips** unter dem Text einer leeren Seite: Pillen (32 px hoch,
+  Radius 16 px, `--hover`-Fläche, Hover und geöffnet
+  `--sidebar-list-active`), 48 px Abstand nach oben, 8 px dazwischen,
+  darüber eine gedämpfte Beschriftung in `--text-sm`. „Mehr“ öffnet ein
+  Dropdown nach oben (mind. 200 px breit). Sichtbar nur, solange die Seite
+  leer ist und keine Unterseiten hat; ein deaktivierter Chip ist zu 60 %
+  deckend.
