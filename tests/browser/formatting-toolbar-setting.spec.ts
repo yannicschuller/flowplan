@@ -101,7 +101,7 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
     await selectWord(page, second, "Umwandeln");
     await expect(menu).toBeVisible();
     await menu.getByRole("button", { name: "Umwandeln in: Text" }).click();
-    await page.getByRole("menuitem", { name: "Überschrift 2" }).click();
+    await page.getByRole("menuitemradio", { name: "Überschrift 2", exact: true }).click();
     await expect(editor.locator("h2")).toHaveText("Zweiter Absatz zum Umwandeln.");
 
     // A selection made with Shift + arrows shows it too.

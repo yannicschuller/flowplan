@@ -95,7 +95,7 @@ test("@ opens a popover at the caret with dates and New page", async ({ page }, 
   const field = page.getByPlaceholder("Seite, Person oder Datum …");
   await expect(field).toBeFocused();
   const list = page.getByRole("listbox", { name: "Seite, Eintrag oder Person erwähnen" });
-  await expect(list.getByRole("group", { name: "Datum" })).toBeVisible();
+  await expect(list.getByRole("group", { name: "Datum einfügen" })).toBeVisible();
   await expect(list.getByText("Neue Seite")).toBeVisible();
   // Backspace on the empty field closes it.
   await page.keyboard.press("Backspace");

@@ -3649,9 +3649,16 @@ function TiptapSession({
     setLinkText(target.text);
     setLinkUrl(target.href || String(editor.getAttributes("link").href || ""));
     // Under the end of the selection (Notion's link popover).
-    const end = editor.view.coordsAtPos(Math.min(target.to, editor.state.doc.content.size));
-    const start = editor.view.coordsAtPos(Math.min(target.from, editor.state.doc.content.size));
-    setLinkAnchor({ left: start.left, top: Math.min(start.top, end.top), bottom: Math.max(start.bottom, end.bottom) });
+    const size = editor.state.doc.content.size;
+    try {
+      const start = editor.view.coordsAtPos(Math.min(target.from, size));
+      const end = editor.view.coordsAtPos(Math.min(target.to, size));
+      setLinkAnchor({ left: start.left, top: Math.min(start.top, end.top), bottom: Math.max(start.bottom, end.bottom) });
+    } catch {
+      // A position that no longer draws: under the editor's top edge.
+      const box = editor.view.dom.getBoundingClientRect();
+      setLinkAnchor({ left: box.left, top: box.top, bottom: box.top });
+    }
     setLink(true);
   };
   const closeLinkPopover = useCallback(() => {

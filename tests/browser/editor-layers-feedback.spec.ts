@@ -133,9 +133,9 @@ test("copying a code block and text shows that it worked or failed (#707)", asyn
   const copy = page.locator(".code-block-actions").getByRole("button", { name: /^(Kopieren|Kopiert)$/ }).first();
   await editor.locator("pre").first().hover();
   await copy.click();
-  await expect(copy).toHaveText("Kopiert");
+  await expect(copy).toHaveAccessibleName("Kopiert");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("const a = 1;");
-  await expect(copy).toHaveText("Kopieren", { timeout: 5000 });
+  await expect(copy).toHaveAccessibleName("Kopieren", { timeout: 5000 });
   // A denied clipboard: an error on screen.
   const denyClipboard = async (route: Route) => {
     const response = await route.fetch();
@@ -147,7 +147,7 @@ test("copying a code block and text shows that it worked or failed (#707)", asyn
   await editor.locator("pre").first().hover();
   await copy.click();
   await expect(page.getByText("Kopieren fehlgeschlagen. Bitte den Code markieren und kopieren.").first()).toBeVisible();
-  await expect(copy).toHaveText("Kopieren");
+  await expect(copy).toHaveAccessibleName("Kopieren");
   await page.unroute(appPage, denyClipboard);
 
   // The text menu's "Kopieren": a toast for success and failure.

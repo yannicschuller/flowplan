@@ -2,8 +2,8 @@
 // The link popover of the editor (Notion's): one field under the selection,
 // "Paste link or search pages". Enter links an address, a page from the list
 // links that page (/#page=…). Recent pages show while the field is empty,
-// matching ones once something is typed. An existing link offers its text
-// and "Remove link". On a phone it is a sheet from the bottom.
+// matching ones once something is typed. The link's text is a second field
+// where it can change; an existing link also offers "Remove link". On a phone it is a sheet from the bottom.
 import { nodeOf } from "@/modules/ui/dom-target";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useEscapeLayer } from "@/modules/ui/ui/escape-layers";
@@ -139,10 +139,18 @@ export function LinkPopover({
           }
         }}
       />
-      {editing && textEditable && (
+      {textEditable && (
         <label className="link-popover-text">
           <span>{t("Linktext", "Link title")}</span>
-          <input value={text} onChange={(event) => setText(event.target.value)} />
+          <input
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              choose(activeRow);
+            }}
+          />
         </label>
       )}
       {error && (

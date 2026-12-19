@@ -22213,7 +22213,7 @@
       "to": [
         "tests/browser/link-dialog-text.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The link dialog is a popover: its address field is the combobox \"Link einfügen oder Seiten suchen\" and the text field is labelled \"Linktext\"."
     },
     {
       "from": "tests/browser/inline-comments.spec.ts",
@@ -22269,7 +22269,7 @@
       "to": [
         "tests/browser/slash-menu.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts). The slash menu groups follow Notion (Basisblöcke, Medien, Datenbank, ...), a query shows one flat \"Gefilterte Ergebnisse\" list and a \"Keine Ergebnisse\" row."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts). The slash menu groups follow Notion (Basisblöcke, Medien, Datenbank, ...), a query shows one flat \"Gefilterte Ergebnisse\" list and a \"Keine Ergebnisse\" row. \"/callout\" inserts a plain callout with an emoji instead of opening the five kinds as a second level; the spec finds \"Tipp\" by name inside it."
     },
     {
       "from": "tests/browser/suggestions.spec.ts",
@@ -77625,7 +77625,7 @@
       "to": [
         "tests/browser/formatting-toolbar-setting.spec.ts"
       ],
-      "note": "Exercise the pinned setting, compact selection bar, More commands and retained keyboard row. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The selection toolbar is a compact multi-row panel below the selection end (about 224px wide) without Footnote, Copy and Highlight buttons; those moved to the \"Weitere Formatierungen\" menu."
+      "note": "Exercise the pinned setting, compact selection bar, More commands and retained keyboard row. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The selection toolbar is a compact multi-row panel below the selection end (about 224px wide) without Footnote, Copy and Highlight buttons; those moved to the \"Weitere Formatierungen\" menu. \"Umwandeln in\" in that panel opens the block menu, whose block types are menuitemradio entries."
     },
     {
       "from": "tests/browser/database-phone-view-menu.spec.ts",

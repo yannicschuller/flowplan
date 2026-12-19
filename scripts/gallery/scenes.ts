@@ -1605,6 +1605,7 @@ const editorScenes: Scene[] = [
     group: "Documents & editor",
     title: "Insert a link",
     devices: ["desktop"],
+    covers: ["modules/documents/ui/link-popover.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");

@@ -199,7 +199,8 @@ export function MentionPicker({
     })),
     ...(peopleFirst || popover ? [] : peopleItems),
     ...fileHits.map((file) => ({ key: `file:${file.id}`, pick: () => onPick({ kind: "file", file }) })),
-    ...(popover && onCreatePage ? [{ key: "new-page", pick: () => onCreatePage() }] : []),
+    // "Neue Seite" only before a search: the new page has no title yet.
+    ...(popover && onCreatePage && !term ? [{ key: "new-page", pick: () => onCreatePage() }] : []),
   ];
   // The highlight follows its hit, not its place: records and blocks that
   // arrive later from the server do not move it. It starts at the first hit
@@ -234,7 +235,7 @@ export function MentionPicker({
   };
   const dateGroup = dateHits.dates.length > 0 && (
     <div role="group" aria-labelledby={`${listId}-dates`}>
-      <h3 id={`${listId}-dates`} role="presentation">{popover ? t("Datum", "Date") : t("Datum einfügen", "Insert date")}</h3>
+      <h3 id={`${listId}-dates`} role="presentation">{t("Datum einfügen", "Insert date")}</h3>
       {dateHits.dates.map((value) => {
         const shown = shownDateChip(value);
         return (
@@ -353,7 +354,7 @@ export function MentionPicker({
               ))}
             </div>
           )}
-          {popover && onCreatePage && (
+          {popover && onCreatePage && !term && (
             <div role="group" aria-label={t("Neu", "New")} className="reference-new">
               <button {...option("new-page")}>
                 <FilePlus />

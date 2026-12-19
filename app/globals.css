@@ -11304,25 +11304,22 @@ tr.order-drop-after > td {
   box-shadow: var(--shadow);
   font-size: var(--text-sm);
   color: var(--secondary);
+  /* Hidden only to the eye: a pointer over it hovers the block and shows it. */
   opacity: 0;
-  pointer-events: none;
   transition: opacity 0.12s var(--ease-out);
 }
 .code-block-view:is(:focus-within, :has(.code-language-suggestion)) > .code-block-toolbar {
   opacity: 1;
-  pointer-events: auto;
 }
 @media (hover: hover) {
   .code-block-view:hover > .code-block-toolbar {
     opacity: 1;
-    pointer-events: auto;
   }
 }
 /* Touch screens have no pointing: the bar stays. */
 @media (hover: none) {
   .code-block-view > .code-block-toolbar {
     opacity: 1;
-    pointer-events: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
