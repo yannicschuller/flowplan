@@ -1219,7 +1219,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
                               <div
                                 key={actual.id}
                                 className={`calendar-time-event${size} absolute [background:var(--blue-light)] text-foreground ${drag?.row.id === actual.id ? "is-dragging" : ""}`}
-                                data-row-id={actual.id}
+                                data-row-id={actual.id.split(OCCURRENCE_SEPARATOR)[0]}
                                 style={{
                                   top:
                                     ((segment.start - day.start) / 60000) * PX +
