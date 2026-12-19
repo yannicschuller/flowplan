@@ -3575,6 +3575,8 @@ function DatabaseViewBody({
     if (type === "select" || type === "multiselect") created.options = [];
     const saved = await updateSchema([...fields, created]);
     if (!saved) return;
+    // New, it is empty: shown even where empty properties are hidden.
+    setShowEmpty(true);
     // The new row appears with the refreshed data: its value takes the focus.
     for (let tries = 0; tries < 30; tries++) {
       await new Promise((resolve) => setTimeout(resolve, 60));
