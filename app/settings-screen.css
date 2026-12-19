@@ -67,6 +67,7 @@
    scrolls in .sv-side-scroll, so a classic scrollbar (Chromium on Windows,
    Linux) runs inside the rounded border instead of painting a square over
    the top and bottom right corners of a card that scrolls itself. */
+.sk-settings-side,
 .sv-side {
   grid-area: side;
   position: sticky;
@@ -79,6 +80,7 @@
   border-radius: 14px;
   background: var(--bg);
 }
+.sk-settings-side-scroll,
 .sv-side-scroll {
   min-height: 0;
   overflow-y: auto;
@@ -292,6 +294,7 @@
 .sv {
   --sv-readable: 880px;
 }
+.sv-main .sk-settings-head p,
 .sv-main .settings-home-head p,
 .sv-main .settings-detail-head p {
   max-width: 760px;
@@ -804,11 +807,13 @@
 }
 
 /* ---------- start page ---------- */
+.sk-settings-start,
 .sv-start {
   display: grid;
   gap: 18px;
   min-width: 0;
 }
+.sk-settings-start > .settings-home-head,
 .sv-start > .settings-home-head,
 .sv-start > .settings-search,
 .sv-start > .settings-level {
@@ -1004,6 +1009,7 @@
 }
 
 /* Instance at a glance */
+.sk-settings-tiles,
 .sv-start-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -1310,9 +1316,11 @@
   .sv-layout > .sv-main {
     order: 1;
   }
+  .sv-layout > .sk-settings-side,
   .sv-layout > .sv-side {
     order: 2;
   }
+  .sv-layout[data-home="false"] > .sk-settings-side,
   .sv-layout[data-home="false"] > .sv-side {
     display: none;
   }
@@ -1349,6 +1357,7 @@
   .sv-scope.small button {
     flex: 0 0 auto;
   }
+  .sk-settings-side,
   .sv-side {
     display: block;
     position: static;
@@ -1357,6 +1366,7 @@
     border: 0;
     background: none;
   }
+  .sk-settings-side-scroll,
   .sv-side-scroll {
     overflow: visible;
     padding: 0;
@@ -1503,6 +1513,7 @@
   .sv-start-ring {
     min-height: 52px;
   }
+  .sk-settings-side,
   .sv-side {
     scroll-margin-top: 12px;
   }

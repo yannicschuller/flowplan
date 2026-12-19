@@ -415,6 +415,7 @@ label.hit-check {
      sidebar's list (up to the workspace's name), the breadcrumb (the bar's
      height; its links stay centred in it). Padding and margin cancel out:
      nothing moves. */
+  .sk-tabs,
   .database-tabs {
     padding-block: 2px;
     margin-block: -2px;

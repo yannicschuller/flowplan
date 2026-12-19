@@ -67,19 +67,46 @@ test("the kept shapes stay bounded and never break on a broken entry", () => {
   assert.doesNotThrow(() => rememberPageShape("y", "database", null));
 });
 
-test("the placeholders are built from the loaded pages' own containers", () => {
-  const source = readFileSync("components/page-skeleton.tsx", "utf8");
+test("the placeholders stand in the loaded pages' frames and rules, never as the page itself", () => {
+  const source = readFileSync("components/page-skeleton.tsx", "utf8") + readFileSync("components/skeleton.tsx", "utf8");
   // The page's column and kind classes come from the same function as the
   // loaded page's (components/page-chrome.tsx).
   assert.match(source, /pageContentClass\(/);
-  for (const cls of ["document-header", "large-page-icon", "page-title", "page-properties", "editor-toolbar", "database-tabs", "database-toolbar", "whiteboard", "wb-toolbar", "wb-title-card", "sv-layout", "sv-main", "settings-detail-head", "settings-body", "meetings-screen", "utility-title"])
-    assert.match(source, new RegExp(`className=[{"\`]+[^"\`]*\\b${cls}\\b`), cls);
+  const classes = new Set([...source.matchAll(/className=[{"`]+([^"`}]*)/g)].flatMap((m) => m[1].split(/\s+|\$\{/)));
+  // What the app and the browser specs look for as the page's title, icon,
+  // tabs, board or settings card is never a placeholder (a skeleton
+  // .page-title was found instead of the title field, a skeleton
+  // .database-tabs made a phone look like a desktop, #1354).
+  for (const cls of ["page-title", "large-page-icon", "document-header", "page-properties", "page-properties-add", "editor-toolbar", "editor-wrapper", "document-editor", "database", "database-tabs", "database-toolbar", "whiteboard", "wb-toolbar", "wb-title-card", "sv-side", "sv-side-scroll", "sv-start", "sv-start-tiles", "settings-detail", "settings-detail-head", "settings-breadcrumb", "settings-detail-bar", "settings-back", "setting-group", "setting-row", "my-tasks"])
+    assert.ok(!classes.has(cls), `the placeholder uses .${cls}`);
+  // Their stand-ins take the real parts' rules, in the same rule.
+  const css = ["app/globals.css", "app/page-icon-inline.css", "app/page-properties.css", "app/whiteboard-title-card.css", "app/settings-screen.css"].map((f) => readFileSync(f, "utf8")).join("\n");
+  for (const [real, stand] of [
+    ["page-title", "sk-title-box"],
+    ["large-page-icon", "sk-icon-box"],
+    ["document-header", "sk-head"],
+    ["page-properties", "sk-page-properties"],
+    ["editor-toolbar", "sk-toolbar"],
+    ["document-editor", "sk-paragraphs"],
+    ["database-tabs", "sk-tabs"],
+    ["database-toolbar", "sk-db-toolbar"],
+    ["whiteboard", "sk-board-canvas"],
+    ["wb-toolbar", "sk-board-rail"],
+    ["wb-title-card", "sk-board-card"],
+    ["sv-side", "sk-settings-side"],
+    ["setting-group", "sk-settings-card"],
+    ["setting-row", "sk-setting-row"],
+    ["settings-detail-head", "sk-settings-head"],
+  ]) {
+    assert.ok(classes.has(stand), `the placeholder has .${stand}`);
+    assert.match(css, new RegExp(`(^|\\n)\\s*\\.${stand},\\n\\s*\\.${real}( \\{|,)`), `.${stand} shares the rule of .${real}`);
+  }
   // The visible "Seite wird geöffnet …" went: the words are for screen readers only.
   assert.doesNotMatch(source, /page-skeleton-label/);
   assert.match(source, /<span className="sr-only">\{label\}<\/span>/);
   // Shimmer only where motion is welcome (app/globals.css .sk).
-  const css = readFileSync("app/globals.css", "utf8");
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.sk \{\s*animation: none;/);
+  const globals = readFileSync("app/globals.css", "utf8");
+  assert.match(globals, /@media \(prefers-reduced-motion: reduce\) \{\s*\.sk \{\s*animation: none;/);
   // The page before goes at once when another opens: no two pages through each other.
-  assert.match(css, /::view-transition-old\(fp-main\) \{\s*animation: none;\s*opacity: 0;/);
+  assert.match(globals, /::view-transition-old\(fp-main\) \{\s*animation: none;\s*opacity: 0;/);
 });

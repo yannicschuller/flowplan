@@ -187,7 +187,7 @@ export function WidgetSkeleton({ rows = 3 }: { rows?: number }) {
 export function SettingsSkeleton({ announce = true }: { announce?: boolean }) {
   const t = useT();
   const cards = [0, 1].map((group) => (
-    <section className="setting-group sk-settings-card" key={group}>
+    <section className="sk-settings-card" key={group}>
       <header>
         <h2>
           <span className="sk sk-text sk-setting-heading" />
@@ -195,7 +195,7 @@ export function SettingsSkeleton({ announce = true }: { announce?: boolean }) {
       </header>
       <div className="setting-rows">
         {[0, 1, 2].map((i) => (
-          <div className="setting-row" key={i}>
+          <div className="sk-setting-row" key={i}>
             <span className="sk-line-text">
               {bar(`${[45, 60, 35][i]}%`, 13)}
               {bar(`${[70, 50, 65][i]}%`, 10)}

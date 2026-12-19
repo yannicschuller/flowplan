@@ -27,29 +27,23 @@ function HeadShape({ properties }: { properties: boolean }) {
   const iconPlace = usePageIconPref();
   return (
     <>
-      <div className={`document-header${iconPlace === "inline" ? " icon-inline" : ""}`} aria-hidden="true">
-        <span className="large-page-icon">
+      <div className={`sk-head${iconPlace === "inline" ? " icon-inline" : ""}`} aria-hidden="true">
+        <span className="sk-icon-box">
           <span className="sk sk-page-icon" />
         </span>
-        <div className="page-title">
+        <div className="sk-title-box">
           <span className="sk sk-text sk-page-title" />
         </div>
       </div>
       {properties && (
-        <div className="page-properties empty" aria-hidden="true">
-          <div className="page-properties-body">
-            <div className="page-properties-inner">
-              <div className="page-properties-head">
-                <div className="page-properties-tags">
-                  <span className="page-properties-add">
-                    <span className="sk sk-chip" />
-                  </span>
-                  <span className="page-properties-add">
-                    <span className="sk sk-chip" />
-                  </span>
-                </div>
-              </div>
-            </div>
+        <div className="sk-page-properties" aria-hidden="true">
+          <div className="sk-properties-row">
+            <span className="sk-prop-add">
+              <span className="sk sk-chip" />
+            </span>
+            <span className="sk-prop-add">
+              <span className="sk sk-chip" />
+            </span>
           </div>
         </div>
       )}
@@ -61,14 +55,14 @@ function HeadShape({ properties }: { properties: boolean }) {
 // can be edited) and a few paragraphs, in the editor's own type.
 function DocumentBodyShape({ toolbar }: { toolbar: boolean }) {
   return (
-    <div className="editor-wrapper sk-editor" aria-hidden="true">
+    <div className="sk-editor" aria-hidden="true">
       <div className="document-writing-surface">
         {toolbar && (
-          <div className="editor-toolbar sk-toolbar">
+          <div className="sk-toolbar">
             <span className="sk" />
           </div>
         )}
-        <div className="document-editor sk-paragraphs">
+        <div className="sk-paragraphs">
           {[4, 3, 0, 5, 2].map((lines, p) =>
             lines ? (
               <p key={p} className="sk-paragraph">
@@ -92,9 +86,9 @@ function DocumentBodyShape({ toolbar }: { toolbar: boolean }) {
 // view (a table unless this tab saw another view type last).
 function DatabaseBodyShape({ view }: { view?: ViewShape }) {
   return (
-    <div className="database sk-database" aria-hidden="true">
+    <div className="sk-database" aria-hidden="true">
       <div className="database-tab-row">
-        <div className="database-tabs">
+        <div className="sk-tabs">
           {[0, 1, 2].map((i) => (
             <span key={i} className={`sk-view-tab${i === 0 ? " sk-view-tab-current" : ""}`}>
               <span className="sk sk-text" />
@@ -102,7 +96,7 @@ function DatabaseBodyShape({ view }: { view?: ViewShape }) {
           ))}
         </div>
       </div>
-      <div className="database-toolbar">
+      <div className="sk-db-toolbar">
         <div className="toolbar-left toolbar-chips">
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className="sk sk-toolbar-chip" />
@@ -119,7 +113,7 @@ function DatabaseBodyShape({ view }: { view?: ViewShape }) {
 // loads below a head that is there) and says what loads.
 function BoardShape({ label }: { label?: string }) {
   const rail = (
-    <div className="wb-toolbar sk-board-rail" aria-hidden="true">
+    <div className="sk-board-rail" aria-hidden="true">
       {Array.from({ length: 9 }, (_, i) => (
         <span key={i} className="sk sk-board-tool" />
       ))}
@@ -127,12 +121,12 @@ function BoardShape({ label }: { label?: string }) {
   );
   if (!label)
     return (
-      <div className="whiteboard sk-board-canvas" aria-hidden="true">
+      <div className="sk-board-canvas" aria-hidden="true">
         {rail}
       </div>
     );
   return (
-    <div className="whiteboard sk-board-canvas page-skeleton" data-skeleton="whiteboard" role="status" aria-live="polite" aria-busy="true">
+    <div className="sk-board-canvas page-skeleton" data-skeleton="whiteboard" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
       {rail}
     </div>
@@ -142,7 +136,7 @@ function BoardShape({ label }: { label?: string }) {
 // The whiteboard's title card over the board's top left.
 function BoardTitleCardShape() {
   return (
-    <div className="wb-title-card sk-board-card" aria-hidden="true">
+    <div className="sk-board-card" aria-hidden="true">
       <span className="sk sk-board-card-icon" />
       <span className="sk sk-board-card-title" />
     </div>
@@ -261,8 +255,8 @@ export function SettingsScreenLoading({ home = false }: { home?: boolean }) {
     <div className="utility-content settings-shell settings-page sv page-skeleton" data-skeleton="settings" data-area="settings" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{t("Wird geladen …", "Loading …")}</span>
       <div className="sv-layout" data-home={home ? "true" : "false"} aria-hidden="true">
-        <div className="sv-side sk-settings-side">
-          <div className="sv-side-scroll">
+        <div className="sk-settings-side">
+          <div className="sk-settings-side-scroll">
             <span className="sk sk-settings-search" />
             {[4, 3, 5].map((rows, g) => (
               <div key={g} className="sk-settings-nav-group">
@@ -279,9 +273,9 @@ export function SettingsScreenLoading({ home = false }: { home?: boolean }) {
         </div>
         <div className="sv-main">
           {home ? (
-            <div className="settings-home sv-start">
+            <div className="sk-settings-start">
               <header className="settings-home-head">
-                <span className="settings-head-icon sk-head-icon">
+                <span className="settings-head-icon sk-settings-icon">
                   <span className="sk" />
                 </span>
                 <div className="sk-settings-head-text">
@@ -293,26 +287,26 @@ export function SettingsScreenLoading({ home = false }: { home?: boolean }) {
                   </p>
                 </div>
               </header>
-              <ul className="sv-start-tiles">
+              <ul className="sk-settings-tiles">
                 {Array.from({ length: 6 }, (_, i) => (
                   <li key={i} className="sk sk-settings-tile" />
                 ))}
               </ul>
             </div>
           ) : (
-            <div className="settings-detail">
-              <div className="settings-detail-bar">
-                <span className="settings-back">
+            <div className="sk-settings-detail">
+              <div className="sk-settings-bar">
+                <span className="sk-settings-back">
                   <span className="sk sk-text sk-settings-back" />
                 </span>
               </div>
-              <nav className="settings-breadcrumb">
+              <nav className="sk-settings-crumbs">
                 <span className="sk sk-text sk-settings-crumb" />
               </nav>
               <div className="settings-detail-layout">
                 <div className="settings-detail-main">
-                  <header className="settings-detail-head">
-                    <span className="settings-head-icon sk-head-icon">
+                  <header className="sk-settings-head">
+                    <span className="settings-head-icon sk-settings-icon">
                       <span className="sk" />
                     </span>
                     <div className="sk-settings-head-text">
@@ -362,7 +356,7 @@ export function MeetingsLoading() {
 export function MyTasksLoading() {
   const t = useT();
   return (
-    <div className="utility-content my-tasks">
+    <div className="utility-content">
       <div className="utility-title">
         <CheckSquare size={30} />
         <h1>{t("Meine Aufgaben", "My tasks")}</h1>

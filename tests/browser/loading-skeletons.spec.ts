@@ -1,11 +1,16 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { randomUUID, randomBytes, createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
 
 // While a page loads, its placeholder has the shape of the page that comes
 // and stands where it will stand (#1354, components/page-skeleton.tsx): a
 // document's and a database's column, title and (on wide screens) view tabs
 // sit where the loaded page's do; a settings section's cards sit in the
-// settings' pane, where the section's cards then are. The data (or the
-// code) is held back until the placeholder has been measured.
+// settings' pane, where the section's cards then are. The data is held
+// back until the placeholder has been measured. The placeholder's parts have
+// classes of their own: what looks for the page's title, tabs or cards never
+// finds the placeholder.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 type Box = { x: number; y: number; width: number; height: number };
@@ -62,9 +67,10 @@ async function openInApp(page: Page, id: string) {
 test("a document's placeholder has the loaded document's column, icon and title in their places", async ({ page }) => {
   const { errors, create } = await setup(page);
   const id = await create(`Platzhalter Dokument ${Date.now()}`, "document");
+  // Held from the start: the start page may load a page ahead (prefetch).
+  const pending = await hold(page, new RegExp(`/api/pages/${id}(\\?[^/]*)?$`));
   await page.goto("/#home");
   await expect(page.locator(".home-screen")).toBeVisible({ timeout: 20_000 });
-  const pending = await hold(page, new RegExp(`/api/pages/${id}(\\?[^/]*)?$`));
   await openInApp(page, id);
   const skeleton = page.locator('.page-skeleton[data-skeleton="document"]');
   await expect(skeleton).toBeVisible();
@@ -72,11 +78,13 @@ test("a document's placeholder has the loaded document's column, icon and title 
   await expect(skeleton).toHaveAttribute("role", "status");
   await expect(skeleton.locator(".sr-only")).toHaveText("Seite wird geöffnet …");
   const column = await box(page, '.page-skeleton[data-skeleton="document"]');
-  const icon = await box(page, ".page-skeleton .large-page-icon");
-  const title = await box(page, ".page-skeleton .page-title");
+  const icon = await box(page, ".page-skeleton .sk-icon-box");
+  const title = await box(page, ".page-skeleton .sk-title-box");
+  // Nothing that looks for the page finds the placeholder.
+  await expect(page.locator(".page-title, .large-page-icon, .editor-toolbar")).toHaveCount(0);
   await pending.release();
   await expect(page.locator("textarea.page-title")).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator(".page-skeleton .page-title")).toHaveCount(0);
+  await expect(page.locator('.page-skeleton[data-skeleton="document"]')).toHaveCount(0);
   expectNear(column, await box(page, "article.page-content"), "column");
   expectNear(icon, await box(page, ".large-page-icon"), "icon", ["x", "y"]);
   expectNear(title, await box(page, "textarea.page-title"), "title", ["x", "y", "width"]);
@@ -86,17 +94,18 @@ test("a document's placeholder has the loaded document's column, icon and title 
 test("a database's placeholder has the loaded database's column, title and view tabs in their places", async ({ page }, info) => {
   const { errors, create } = await setup(page);
   const id = await create(`Platzhalter Datenbank ${Date.now()}`, "database");
+  const pending = await hold(page, new RegExp(`/api/pages/${id}(\\?[^/]*)?$`));
   await page.goto("/#home");
   await expect(page.locator(".home-screen")).toBeVisible({ timeout: 20_000 });
-  const pending = await hold(page, new RegExp(`/api/pages/${id}(\\?[^/]*)?$`));
   await openInApp(page, id);
   await expect(page.locator('.page-skeleton[data-skeleton="database"]')).toBeVisible();
   const column = await box(page, '.page-skeleton[data-skeleton="database"]');
-  const title = await box(page, ".page-skeleton .page-title");
-  const tabs = await box(page, ".page-skeleton .database-tabs");
+  const title = await box(page, ".page-skeleton .sk-title-box");
+  const tabs = await box(page, ".page-skeleton .sk-tabs");
+  await expect(page.locator(".page-title, .database, .database-tabs, .database-toolbar")).toHaveCount(0);
   await pending.release();
   await expect(page.locator("textarea.page-title")).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator(".page-skeleton .page-title")).toHaveCount(0);
+  await expect(page.locator('.page-skeleton[data-skeleton="database"]')).toHaveCount(0);
   expectNear(column, await box(page, "article.page-content.database-page"), "column");
   expectNear(title, await box(page, "textarea.page-title"), "title", ["x", "y", "width"]);
   // Phones show the database's own compact tools instead of the tabs row.
@@ -107,24 +116,41 @@ test("a database's placeholder has the loaded database's column, title and view 
   expect(errors).toEqual([]);
 });
 
+// An administrator (the sections of the instance load their data): one
+// written into the database, as in route-pending-first-paint.spec.ts.
+async function signInAdmin(page: Page) {
+  const d = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  d.exec("PRAGMA busy_timeout=5000;");
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  d.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `skeleton-admin:${uid}`, "Skeleton Admin", `${uid}@example.test`, Date.now());
+  d.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, JSON.stringify(["flowplan-admins"]), Date.now() + 600000);
+  d.close();
+  await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
+}
+
 test("a settings section's placeholder sits in the settings' pane, where the section's cards then are", async ({ page }) => {
-  const { errors } = await setup(page);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await signInAdmin(page);
+  // The instance's data, which the section waits for, is held back.
+  const data = await hold(page, /\/api\/admin(\?[^/]*)?$/);
   await page.goto("/#home");
   await expect(page.locator(".home-screen")).toBeVisible({ timeout: 20_000 });
-  // The settings and each section load their code when opened: held back.
-  const code = await hold(page, /\/_next\/static\/chunks\/.*\.js(\?.*)?$/);
-  await page.evaluate(() => (location.hash = "settings/appearance"));
-  // The settings' own placeholder (sidebar, head, cards) or, once the
-  // settings are there, the section's (cards below its head).
-  const placeholder = page.locator(':is(.page-skeleton[data-skeleton="settings"], .settings-body .skeleton-settings) .setting-group').first();
+  await page.evaluate(() => (location.hash = "settings/instance/export"));
+  // The section's cards below its head (or, while the settings' code still
+  // loads, the settings' own placeholder with its cards).
+  const placeholder = page.locator(".settings-body .sk-settings-card").first();
   await expect(placeholder).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".settings-body .setting-group")).toHaveCount(0);
   const card = (await placeholder.boundingBox())!;
   const pane = await box(page, ".sv-main");
   expect(card.x).toBeGreaterThanOrEqual(pane.x - 1);
   expect(card.x + card.width).toBeLessThanOrEqual(pane.x + pane.width + 1);
-  await code.release();
-  await expect(page.locator(".settings-detail-head h1")).toHaveText("Darstellung & Sprache", { timeout: 20_000 });
-  await expect(page.locator(".skeleton-settings")).toHaveCount(0, { timeout: 20_000 });
+  await data.release();
+  await expect(page.locator(".settings-detail-head h1")).toHaveText("Markdown- & Git-Export", { timeout: 20_000 });
+  await expect(page.locator(".settings-body .setting-group").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sk-settings-card")).toHaveCount(0);
   expectNear(card, await box(page, ".settings-body .setting-group"), "card");
   expect(errors).toEqual([]);
 });

@@ -1882,9 +1882,11 @@ a.icon-button {
 .page-content.full-width {
   max-width: none;
 }
+.sk-head,
 .document-header {
   position: relative;
 }
+.sk-icon-box,
 .large-page-icon {
   display: flex;
   justify-content: flex-start;
@@ -1894,6 +1896,7 @@ a.icon-button {
   margin: 0 0 18px;
   color: #7d96b6;
 }
+.sk-title-box,
 .page-title {
   /* The size through --page-title-size (set below for narrower windows,
      phones, a journal day and print) and !important: the iPhone/iPad app
@@ -1926,6 +1929,7 @@ a.icon-button {
    not – the same breakpoint as the icon next to the title
    (app/page-icon-inline.css). */
 @media (max-width: 1200px) {
+  .sk-title-box,
   .page-title {
     --page-title-size: 31px;
   }
@@ -1969,6 +1973,7 @@ a.icon-button {
   margin: -10px 0 28px;
 }
 .font-serif .document-editor,
+.font-serif .sk-title-box,
 .font-serif .page-title {
   font-family: var(--font-page-serif);
 }
@@ -1983,6 +1988,7 @@ a.icon-button {
   font-size: 12px;
   margin: -8px 0 15px;
 }
+.sk-toolbar,
 .editor-toolbar {
   display: flex;
   align-items: center;
@@ -2057,6 +2063,7 @@ a.icon-button {
    today's sizes exactly) by default and on shared and published pages.
    Line heights are relative and follow; em and % sizes inside follow too.
    Menus, the sidebar and toolbars keep their sizes. */
+.sk-paragraphs,
 .document-editor {
   font-size: calc(15px * var(--text-scale, 1));
   line-height: 1.85;
@@ -2064,6 +2071,7 @@ a.icon-button {
   min-height: 230px;
   overflow-wrap: anywhere;
 }
+.sk-paragraphs p,
 .document-editor p {
   margin: 0 0 12px;
 }
@@ -3281,6 +3289,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .comment.resolved {
   opacity: 0.55;
 }
+.sk-tabs,
 .database-tabs {
   display: flex;
   align-items: center;
@@ -3337,6 +3346,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   padding: 2px 8px;
   font-size: 12px;
 }
+.sk-db-toolbar,
 .database-toolbar {
   display: flex;
   justify-content: space-between;
@@ -7547,12 +7557,14 @@ mark[data-color],
   max-width: 100%;
 }
 
+.sk-settings-card,
 .setting-group {
   margin-bottom: 22px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--bg);
 }
+.sk-settings-card > header,
 .setting-group > header {
   display: flex;
   align-items: flex-start;
@@ -7560,6 +7572,7 @@ mark[data-color],
   gap: 16px;
   padding: 18px 22px 14px;
 }
+.sk-settings-card > header h2,
 .setting-group > header h2 {
   margin: 0;
   font-size: 15px;
@@ -7583,6 +7596,7 @@ mark[data-color],
 .setting-rows {
   display: grid;
 }
+.sk-setting-row,
 .setting-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -7636,23 +7650,27 @@ mark[data-color],
   width: min(320px, 100%);
 }
 @media (max-width: 700px) {
+  .sk-setting-row,
   .setting-row {
     grid-template-columns: minmax(0, 1fr);
   }
   .setting-control {
     justify-content: flex-start;
   }
+  .sk-settings-card > header,
   .setting-group > header {
     flex-direction: column;
   }
 }
 @container main (max-width: 700px) {
+  .sk-setting-row,
   .setting-row {
     grid-template-columns: minmax(0, 1fr);
   }
   .setting-control {
     justify-content: flex-start;
   }
+  .sk-settings-card > header,
   .setting-group > header {
     flex-direction: column;
   }
@@ -9021,6 +9039,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .with-comments .page-content {
     padding: 30px 22px;
   }
+  .page-content .sk-title-box,
   .page-content .page-title {
     --page-title-size: 31px;
   }
@@ -9132,6 +9151,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
      text). Records written inline in a feed keep theirs in place (one
      toolbar per record, components/database-feed.tsx). A sheet that is
      dragged takes the toolbar along (app/mobile-ux.css). */
+  .page-layout .sk-toolbar,
   .page-layout .editor-toolbar,
   :is(.record-dialog, .record-page) .editor-toolbar.record-toolbar {
     position: fixed;
@@ -9298,6 +9318,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding-left: 16px;
     padding-right: 16px;
   }
+  .sk-title-box,
   .page-title {
     --page-title-size: 31px !important;
     margin-bottom: 23px;
@@ -9308,9 +9329,11 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     --page-title-size: clamp(20px, 6.2vw, 26px) !important;
     margin-bottom: 16px;
   }
+  .sk-icon-box,
   .large-page-icon {
     margin-bottom: 10px;
   }
+  .sk-paragraphs,
   .document-editor {
     font-size: calc(16px * var(--text-scale, 1));
     line-height: 1.85;
@@ -9318,6 +9341,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .document-editor h2 {
     font-size: calc(23px * var(--text-scale, 1));
   }
+  .sk-toolbar,
   .editor-toolbar {
     padding: 3px;
     gap: 1px;
@@ -9353,6 +9377,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     box-shadow: -5px 0 25px #0001;
     padding: 20px;
   }
+  .sk-tabs,
   .database-tabs {
     margin-left: -1px;
     gap: 0;
@@ -9361,6 +9386,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding: 10px;
     font-size: var(--text-sm);
   }
+  .sk-db-toolbar,
   .database-toolbar {
     align-items: flex-start;
     flex-direction: column;
@@ -9616,13 +9642,16 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding-left: 16px;
     padding-right: 16px;
   }
+  .sk-title-box,
   .page-title {
     --page-title-size: 31px !important;
     margin-bottom: 23px;
   }
+  .sk-icon-box,
   .large-page-icon {
     margin-bottom: 10px;
   }
+  .sk-toolbar,
   .editor-toolbar {
     padding: 3px;
     gap: 1px;
@@ -9642,6 +9671,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .page-cover {
     height: 130px;
   }
+  .sk-tabs,
   .database-tabs {
     margin-left: -1px;
     gap: 0;
@@ -9650,6 +9680,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding: 10px;
     font-size: var(--text-sm);
   }
+  .sk-db-toolbar,
   .database-toolbar {
     align-items: flex-start;
     flex-direction: column;
@@ -16671,6 +16702,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   cursor: default;
 }
 /* ---------- Whiteboard ---------- */
+.sk-board-canvas,
 .whiteboard {
   position: relative;
   height: calc(100dvh - 190px);
@@ -16850,6 +16882,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-rotate {
   cursor: url("/cursors/rotate.svg") 12 12, grab;
 }
+.sk-board-rail,
 .wb-toolbar {
   position: absolute;
   left: 12px;
@@ -17343,6 +17376,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
    the board never scrolls the page, so a 48px strip of page always stays in
    view to scroll with. */
 @media (max-width: 760px) {
+  .sk-board-canvas,
   .whiteboard {
     height: calc(
       100dvh - 57px - var(--safe-top, 0px) -
@@ -17356,6 +17390,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 /* Phones turned sideways and other short screens. */
 @media (max-height: 500px) and (min-width: 761px) {
+  .sk-board-canvas,
   .whiteboard {
     height: calc(100dvh - 57px - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 40px);
     min-height: 220px;
@@ -17905,6 +17940,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 /* The tool bar never grows beyond the board: two columns when space is
    short, scrolling as a last resort. */
+.sk-board-rail,
 .wb-toolbar {
   max-height: calc(100% - 136px);
   overflow-y: auto;
@@ -18365,6 +18401,8 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 /* Setting groups bring their own card; the general section card does not
    apply to them. */
+.settings-body > section.sk-settings-card,
+.settings-body .sk-settings-card,
 .settings-body > section.setting-group,
 .settings-body .setting-group {
   margin: 0 0 16px;
@@ -18397,12 +18435,14 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   margin-bottom: 18px;
 }
 .settings-home-head h1,
+.sk-settings-head h1,
 .settings-detail-head h1 {
   margin: 0 0 2px;
   font-size: 26px;
   line-height: 1.2;
 }
 .settings-home-head p,
+.sk-settings-head p,
 .settings-detail-head p {
   margin: 0;
   color: var(--secondary);
@@ -18597,9 +18637,11 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   color: var(--accent, #b4c6f5);
 }
 /* Detail page */
+.sk-settings-bar,
 .settings-detail-bar {
   display: none;
 }
+.sk-settings-crumbs,
 .settings-breadcrumb {
   display: flex;
   flex-wrap: wrap;
@@ -18619,6 +18661,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   gap: 36px;
   align-items: start;
 }
+.sk-settings-head,
 .settings-detail-head {
   display: flex;
   align-items: center;
@@ -18792,6 +18835,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     padding: 16px 16px 72px;
   }
   .settings-home-head h1,
+  .sk-settings-head h1,
   .settings-detail-head h1 {
     font-size: 22px;
   }
@@ -18842,9 +18886,11 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     margin-top: 20px;
   }
   /* Detail page: a sticky bar with "back" instead of the breadcrumb. */
+  .sk-settings-crumbs,
   .settings-breadcrumb {
     display: none;
   }
+  .sk-settings-bar,
   .settings-detail-bar {
     display: flex;
     position: sticky;
@@ -18855,6 +18901,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     border-bottom: 1px solid var(--border);
     background: var(--bg);
   }
+  .sk-settings-back,
   .settings-back {
     display: inline-flex;
     align-items: center;
@@ -18867,11 +18914,13 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     font-size: 15px;
     font-weight: 500;
   }
+  .sk-settings-head,
   .settings-detail-head {
     flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 16px;
   }
+  .sk-settings-head > div:not(.settings-detail-actions),
   .settings-detail-head > div:not(.settings-detail-actions) {
     flex: 1;
     min-width: 0;
@@ -36684,6 +36733,7 @@ td.ai-filled {
   flex: 1 1 200px;
   min-width: 0;
 }
+.database-tab-row .sk-tabs,
 .database-tab-row .database-tabs {
   border-bottom: 0;
 }
@@ -38496,6 +38546,7 @@ tr:hover .row-open-mark,
   }
   /* The document toolbar sits on the bar; with the keyboard open the bar is
      gone and the toolbar takes the bottom edge alone. */
+  .app-shell:not(.keyboard-open) .page-layout .sk-toolbar,
   .app-shell:not(.keyboard-open) .page-layout .editor-toolbar {
     bottom: var(--tab-bar-space);
     padding-bottom: 4px;

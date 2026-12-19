@@ -1,11 +1,14 @@
 /* Placeholders in the shape of the page that comes (#1354,
-   components/page-skeleton.tsx, lib/page-skeleton.ts). The placeholders are
-   built from the loaded pages' own containers and classes (.page-layout,
-   .page-content, .document-header, .page-title, .database-tabs,
-   .whiteboard, .sv-layout, .setting-group …): widths, margins and
-   breakpoints come from those rules, on phones too. Only the bars are
-   styled here; they shimmer with the .sk animation (app/globals.css), still
-   with reduced motion. No style attributes (CSP): widths by position. */
+   components/page-skeleton.tsx, lib/page-skeleton.ts). The page's frame is
+   the loaded page's own (.page-layout, .page-content and its kind's class,
+   .sv-layout …); the parts inside have classes of their own (.sk-head,
+   .sk-title-box, .sk-tabs, .sk-board-canvas, .sk-settings-card …) that
+   stand in the loaded parts' rules next to theirs (.document-header,
+   .page-title, .database-tabs, .whiteboard, .setting-group …), so widths,
+   margins and breakpoints come from one place, on phones too – and nothing
+   that looks for the page's title, tabs or board finds the placeholder.
+   Only the bars are styled here; they shimmer with the .sk animation
+   (app/globals.css), still with reduced motion. No style attributes (CSP): widths by position. */
 
 /* ---- the bars ---- */
 /* A bar the height of one line of the text around it: the element it sits
@@ -24,7 +27,7 @@
 .page-skeleton {
   cursor: progress;
 }
-.page-skeleton :is(.large-page-icon, .page-title) {
+.page-skeleton :is(.sk-icon-box, .sk-title-box) {
   pointer-events: none;
 }
 
@@ -34,24 +37,31 @@
   height: 44px;
   border-radius: 10px;
 }
-.document-header.icon-inline .sk.sk-page-icon {
+.sk-head.icon-inline .sk.sk-page-icon {
   width: 0.8em;
   height: 0.8em;
 }
-.page-title > .sk.sk-page-title {
+.sk-title-box > .sk.sk-page-title {
   width: min(420px, 62%);
 }
 /* "+ Tag" and "+ Eigenschaft": in their own buttons' box (its height on
    phones too, app/page-properties.css). */
-.page-skeleton .page-properties-add {
+.sk-properties-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 2px;
+  min-height: 26px;
+}
+.sk-prop-add {
   display: inline-flex;
   align-items: center;
 }
-.page-properties-add > .sk.sk-chip {
+.sk-prop-add > .sk.sk-chip {
   width: 40px;
   height: 14px;
 }
-.page-properties-add + .page-properties-add > .sk.sk-chip {
+.sk-prop-add + .sk-prop-add > .sk.sk-chip {
   width: 76px;
 }
 
@@ -61,7 +71,7 @@
   height: 27px;
   border-radius: 5px;
 }
-.sk-paragraphs.document-editor {
+.sk-paragraphs {
   min-height: 0;
 }
 .sk-paragraphs > p {
@@ -91,7 +101,7 @@
 }
 
 /* ---- a database: tabs, toolbar, the view ---- */
-.sk-database .database-tabs {
+.sk-tabs {
   overflow: hidden;
 }
 .sk-view-tab {
@@ -151,16 +161,16 @@
 /* ---- a whiteboard: canvas, tool rail, title card ---- */
 /* The canvas: the board's own box (.whiteboard), dark in dark mode as the
    board's canvas is by default (app/whiteboard-board.css). */
-.whiteboard.sk-board-canvas {
+.sk-board-canvas {
   cursor: progress;
 }
-[data-theme="dark"] .whiteboard.sk-board-canvas {
+[data-theme="dark"] .sk-board-canvas {
   background: var(--bg);
 }
-.page-content:not(.board-full) > .whiteboard.sk-board-canvas {
+.page-content:not(.board-full) > .sk-board-canvas {
   margin-top: 4px;
 }
-.sk-board-rail.wb-toolbar {
+.sk-board-rail {
   gap: 6px;
   padding: 8px;
 }
@@ -169,7 +179,7 @@
   height: 20px;
   border-radius: 6px;
 }
-.sk-board-card.wb-title-card {
+.sk-board-card {
   flex-direction: row;
   align-items: center;
   gap: 8px;
@@ -188,7 +198,10 @@
 }
 /* Phones and small boards: the tools along the bottom (the board's dock). */
 @media (max-width: 760px), (max-height: 500px) {
-  .whiteboard .sk-board-rail.wb-toolbar {
+  /* As specific as the rail's place beside the title card
+     (app/whiteboard-title-card.css), which this replaces on phones. */
+  .sk-board-canvas:not(.wb-layout-dock) .sk-board-rail {
+    max-height: none;
     top: auto;
     bottom: 10px;
     left: 50%;
@@ -199,7 +212,7 @@
     width: 24px;
     height: 24px;
   }
-  .sk-board-card.wb-title-card {
+  .sk-board-card {
     top: calc(var(--wb-board-top, 0px) + 8px);
     left: 8px;
     min-width: 0;
@@ -218,7 +231,7 @@
 }
 
 /* ---- settings: the sidebar's card, a section's head and cards ---- */
-.sk-settings-side .sv-side-scroll {
+.sk-settings-side-scroll {
   display: grid;
   gap: 4px;
 }
@@ -262,10 +275,10 @@
   height: 18px;
   border-radius: 5px;
 }
-.settings-head-icon.sk-head-icon {
+.settings-head-icon.sk-settings-icon {
   background: none;
 }
-.settings-head-icon.sk-head-icon > .sk {
+.settings-head-icon.sk-settings-icon > .sk {
   width: 100%;
   height: 100%;
   border-radius: inherit;
@@ -283,7 +296,7 @@
 .sk.sk-settings-back {
   width: 120px;
 }
-.settings-breadcrumb > .sk.sk-settings-crumb {
+.sk-settings-crumbs > .sk.sk-settings-crumb {
   width: 220px;
 }
 .sk.sk-settings-tile {
@@ -300,11 +313,11 @@
 .sk-settings-card > header h2 > .sk {
   width: 140px;
 }
-.sk-settings-card .setting-row .sk-line-text {
+.sk-setting-row .sk-line-text {
   display: grid;
   gap: 6px;
 }
-.sk-settings-card .setting-row > .sk {
+.sk-setting-row > .sk {
   border-radius: 999px;
 }
 
