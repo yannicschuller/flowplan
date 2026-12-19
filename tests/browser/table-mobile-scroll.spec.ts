@@ -188,7 +188,7 @@ test("a swipe on a timeline bar scrolls the timeline instead of moving the bar",
   await page.goto(`/#page=${id}`);
   const timeline = page.getByRole("region", { name: "Timeline", exact: true });
   await timeline.getByRole("button", { name: "Timeline-Einstellungen", exact: true }).click();
-  await timeline.getByLabel("Timeline: Datum", { exact: true }).fill("2026-09-23");
+  await timeline.getByRole("group", { name: "Timeline-Einstellungen", exact: true }).getByLabel("Timeline: Datum", { exact: true }).fill("2026-09-23");
   await timeline.getByRole("button", { name: "Timeline-Einstellungen", exact: true }).click();
   const bar = timeline.locator(`[data-row-id="${row.id}"] .timeline-range-body`);
   await bar.scrollIntoViewIfNeeded();

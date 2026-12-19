@@ -8,7 +8,7 @@ The timeline shows records with a date range as bars on a time axis – for proj
 
 Bars from a start to an end date field, on one continuous grid.
 
-- **Header** {since=0.11.0}: **‹ Today ›**, the visible period, **Scale**, **Period** and the zoom sit in one line. The sliders icon opens the **timeline settings** (zoom slider, **Go to**, weekends, milestones, properties beside the title, hierarchy, groups, colours, dependencies and arrows); the **i** shows the help.
+- **Header** {since=0.11.0}: the month in bold, **Scale** and **‹ Today ›** sit in one line; today is a red circle on its day number with a red line. The sliders icon opens the **timeline settings** (**Period**, zoom, help, zoom slider, **Go to**, weekends, milestones, properties beside the title, hierarchy, groups, colours, dependencies and arrows) as a panel. {since=0.15.1}
 - **Scale** {since=0.11.0}: day, week, 2 weeks, month, quarter, year or 5 years. At every scale you scroll on freely – with trackpad, mouse wheel or a swipe, across month and year ends too.
 - **Period** {since=0.11.0}: **Continuous** starts with the current month (or week, quarter, year) and scrolls on across month and year ends without stopping. **From – to** shows a fixed period, say November to March, in one piece. **All records** fits the period to the filtered records, from the first start to the last end with a little margin. The period is saved with the view.
 - **Zoom** {since=0.11.0}: between the scales, **−** and **+**, the slider in the settings, <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + mouse wheel or two fingers zoom – around the pointer or the fingers. **Fit** shows the whole period (or all records) at once. The zoom is saved with the view.

@@ -2107,7 +2107,8 @@
 @source inline("[background:var(--comment-swatch,_#f8d664)] [background:var(--drop-container)]");
 @source inline("[background:var(--issue-color)] [background:var(--mark-bg)] [background:var(--modal-bg,_var(--bg))]");
 @source inline("[background:var(--raised,_var(--bg))] [background:var(--secondary)] [background:var(--sidebar)]");
-@source inline("[background:var(--swatch)] [border-block:theme(--spacing-fixed-1)_solid_var(--border)]");
+@source inline("[background:var(--swatch)] [background:var(--timeline-today,var(--blue))]");
+@source inline("[border-block:theme(--spacing-fixed-1)_solid_var(--border)]");
 @source inline("[border-bottom:theme(--spacing-fixed-1)_solid_color-mix(in_srgb,_var(--blue)_25%,_var(--border))]");
 @source inline("[border-bottom:theme(--spacing-fixed-1)_solid_color-mix(in_srgb,_var(--border)_60%,_transparent)]");
 @source inline("[border-bottom:theme(--spacing-fixed-1)_solid_color-mix(in_srgb,_var(--border)_80%,_transparent)]");

@@ -135,12 +135,15 @@ export function boardCardOrder<T extends { key: string; rows: Row[] }>(
   );
 }
 export function configuredGroups(groups: DatabaseGroup[], view: View) {
+  const hidden = new Set(view.groupSettings?.hidden);
   const visible = groups.filter(
     (g) =>
-      !(
+      !hidden.has(g.key) &&
+      (!(
         view.groupSettings?.hideEmpty ??
         (view.type === "table" || view.type === "list")
-      ) || g.rows.length,
+      ) ||
+        g.rows.length),
   );
   const withCards = boardCardOrder(visible, view);
   if (!view.groupSettings || view.groupSettings.sort === "manual")
