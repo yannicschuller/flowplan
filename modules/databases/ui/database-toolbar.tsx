@@ -593,6 +593,7 @@ export function FilterChipRow<Result>({
   onPickerOpenChange,
   me,
   seed,
+  onSeedUsed,
 }: {
   view: View;
   fields: Field[];
@@ -608,13 +609,20 @@ export function FilterChipRow<Result>({
   onPickerOpenChange: (open: boolean) => void;
   me?: string;
   // A column menu's "Filter": the row shows a condition on that property
-  // with its panel open.
+  // with its panel open. `onSeedUsed`: it has been used, once.
   seed?: string;
+  onSeedUsed?: () => void;
 }) {
   const t = useT();
   const { draft, change, seededIndex } = useFilterDraft(view, save, { seed, fields, editable });
   // The condition whose panel is open (its place in the list).
   const [openRule, setOpenRule] = useState<number | null>(seededIndex >= 0 ? seededIndex : null);
+  const seedUsed = useEffectEvent(() => onSeedUsed?.());
+  const [seeded] = useState(!!seed);
+  useSubscription(() => {
+    if (seeded) seedUsed();
+    return () => {};
+  }, [seeded]);
   const zones = useTimeZones();
   const filterNow = useFilterClock(hasRelativeFilters(draft) || hasClockFormulas(fields, relatedSchemas));
   const nested = hasNestedFilterGroups(draft);

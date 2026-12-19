@@ -1225,7 +1225,10 @@ function DatabaseViewBody({
   // The Filter chip (phones) or the filter row opened by a column's menu,
   // with a condition on that property.
   const [filterChip, setFilterChip] = useState<{ open: boolean; seed?: string }>({ open: false });
-  const [filterRowSeed, setFilterRowSeed] = useState<{ view: string; field: string; n: number } | null>(null);
+  // The seed is used once, when the row starts; `filterRowMount` restarts the
+  // row for each column menu's "Filter" and stays as it is afterwards.
+  const [filterRowSeed, setFilterRowSeed] = useState<{ view: string; field: string } | null>(null);
+  const [filterRowMount, setFilterRowMount] = useState(0);
   // "Seitenleiste" beside the view (#392): the view narrows, the panel
   // takes the right column. Too narrow for that: a page of its own (a
   // dialog across the window where the database is not the page itself).
@@ -6967,8 +6970,9 @@ function DatabaseViewBody({
       </div>
       {filterRowShown && (
         <FilterChipRow
-          key={`${view.id}:${filterRowSeed?.view === view.id ? filterRowSeed.n : 0}`}
+          key={`${view.id}:${filterRowMount}`}
           seed={filterRowSeed?.view === view.id ? filterRowSeed.field : undefined}
+          onSeedUsed={() => setFilterRowSeed(null)}
           view={view}
           fields={fields}
           related={related}
@@ -10129,7 +10133,8 @@ function DatabaseViewBody({
                   if (phoneLayout) setFilterChip({ open: true, seed: f.id });
                   else {
                     setFilterRowView(view.id);
-                    setFilterRowSeed((current) => ({ view: view.id, field: f.id, n: (current?.n ?? 0) + 1 }));
+                    setFilterRowSeed({ view: view.id, field: f.id });
+                    setFilterRowMount((n) => n + 1);
                   }
                 }}
                 onGroup={() => groupByColumn(f).catch(reportError)}
