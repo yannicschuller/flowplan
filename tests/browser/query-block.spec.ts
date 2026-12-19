@@ -41,6 +41,14 @@ test("a query block from the slash menu shows matching pages, live and after a r
   const settings = block.locator(".query-settings");
   await expect(settings).toBeVisible({ timeout: 20_000 });
   await expect(block.locator(".query-block-note")).toContainText("Wähle eine Sammlung");
+  // The heading (#1344): one compact line, and a space typed between two
+  // words stays (it was trimmed away on every keystroke).
+  const heading = settings.getByRole("textbox", { name: "Überschrift", exact: true });
+  await heading.click();
+  await page.keyboard.type("Meine Seiten");
+  await expect(heading).toHaveValue("Meine Seiten");
+  expect((await heading.boundingBox())!.height).toBeLessThan(48);
+  await expect(block).toContainText("Meine Seiten");
   await settings.getByRole("button", { name: "Als Text bearbeiten" }).click();
   await settings.getByRole("textbox", { name: "Abfrage", exact: true }).fill(`title:${mark}`);
   const results = block.locator(".query-block-results");

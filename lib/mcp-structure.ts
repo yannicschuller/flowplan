@@ -65,6 +65,7 @@ const LAYOUT_SETTINGS: Record<string, readonly View["type"][]> = {
   tree: ["table"],
   wrapCells: ["table"],
   zebra: ["table"],
+  tableStyle: ["table"],
   frozenColumns: ["table"],
   pageSize: ["table"],
   contentMark: ["table"],
@@ -101,6 +102,7 @@ const settings = z.object({
   tree: z.boolean().optional().describe("table: records below their parent record (subtasks); clears the grouping"),
   wrapCells: z.boolean().optional().describe("table: cells show their whole content"),
   zebra: z.boolean().optional().describe("table: every other row lightly shaded (default false)"),
+  tableStyle: z.enum(["classic", "minimal"]).optional().describe("table: classic (framed, shaded header and group rows; default) or minimal (no frame, no column dividers, no shading; rows keep a light divider)"),
   frozenColumns: z
     .array(property)
     .max(80)
@@ -238,6 +240,7 @@ export function viewInfo(view: View, fields: Field[]) {
     ...(view.tree ? { tree: true } : {}),
     ...(view.wrapCells ? { wrapCells: true } : {}),
     ...(view.type === "table" && view.zebra ? { zebra: true } : {}),
+    ...(view.type === "table" && view.tableStyle === "minimal" ? { tableStyle: "minimal" } : {}),
     ...(view.type === "table" && view.frozenFields ? { frozenColumns: view.frozenFields.filter((id) => readable.has(id)).map((id) => name(id)) } : {}),
     ...(view.type === "table" && view.pageSize ? { pageSize: view.pageSize } : {}),
     ...(view.type === "table" && view.contentMark === false ? { contentMark: false } : {}),
@@ -459,6 +462,7 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
     }
     if (s.wrapCells !== undefined) next.wrapCells = s.wrapCells || undefined;
     if (s.zebra !== undefined) next.zebra = s.zebra || undefined;
+    if (s.tableStyle !== undefined) next.tableStyle = s.tableStyle === "minimal" ? "minimal" : undefined;
     if (s.frozenColumns !== undefined)
       next.frozenFields =
         s.frozenColumns === null

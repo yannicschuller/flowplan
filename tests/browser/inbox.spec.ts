@@ -70,9 +70,14 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   for (let i = 0; i < 120; i++) insert.run(randomUUID(), boot.user.id, `Alt ${i} ${tag}`, null, null, at(20 * 24 * 60 + i), null, null, null, null, null);
   const incident = (minutes: number, detail: string) =>
     insert.run(randomUUID(), boot.user.id, "Sicherheitsvorfall: Abtasten von Adressen und IDs.", "incident", `#settings/instance/threats/incident/${randomUUID()}`, at(minutes), null, "incident", "warn", JSON.stringify({ rule: "probing", detail }), null);
-  incident(5, `60 × 404 ${tag}`);
-  incident(9, `41 × 403 ${tag}`);
-  insert.run(randomUUID(), boot.user.id, "Jonas kommentiert „Plan“", "comment", null, at(3), null, "comment", null, JSON.stringify({ actor: `Jonas ${tag}`, page: "Plan" }), "Bitte bis Freitag prüfen");
+  // The inbox collapses similar ones within a day (Heute, Gestern, …): in
+  // the first minutes after midnight the recent ones all go to yesterday,
+  // so the two incidents are not split across the day's end.
+  const sinceMidnight = (Date.now() - new Date().setHours(0, 0, 0, 0)) / 60_000;
+  const shift = sinceMidnight < 15 ? Math.ceil(sinceMidnight) + 1 : 0;
+  incident(shift + 5, `60 × 404 ${tag}`);
+  incident(shift + 9, `41 × 403 ${tag}`);
+  insert.run(randomUUID(), boot.user.id, "Jonas kommentiert „Plan“", "comment", null, at(shift + 3), null, "comment", null, JSON.stringify({ actor: `Jonas ${tag}`, page: "Plan" }), "Bitte bis Freitag prüfen");
   db.close();
   await page.goto("/#inbox");
   const inbox = page.locator(".inbox");

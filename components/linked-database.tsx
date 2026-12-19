@@ -15,7 +15,7 @@ import { api, PageIcon } from "./ui";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { ViewSkeleton } from "./skeleton";
 import { useEditorEditable } from "./editor-editable";
-import { linkedDatabaseAccess } from "@/lib/embed-access";
+import { linkedDatabaseAccess, readingAllows } from "@/lib/embed-access";
 import { unresolvedThisRecord } from "@/lib/this-record";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-options";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -59,8 +59,9 @@ function LinkedDatabaseView({
     block = String(node.attrs.id);
   const [data, setData] = useState<LinkedData | null>(null),
     [error, setError] = useState("");
-  // Block options (#852): compact (no header, no toolbar) and full width.
-  const { compact, fullWidth } = linkedBlockOptions(node.attrs);
+  // Block options (#852): compact (no header, no toolbar) and full width;
+  // without a frame (#1347): the header and toolbar stay.
+  const { compact, fullWidth, borderless } = linkedBlockOptions(node.attrs);
   // "Suchen" from the block menu or the handle of a compact block: each
   // request opens (and focuses) the view's search field.
   const [searchRequest, setSearchRequest] = useState(0);
@@ -73,7 +74,8 @@ function LinkedDatabaseView({
     el.addEventListener(LINKED_SEARCH_EVENT, ask);
     return () => el.removeEventListener(LINKED_SEARCH_EVENT, ask);
   }, []);
-  // Reading mode makes the whole embed read-only (issue #67).
+  // Reading mode keeps the embed's views as saved; its records stay
+  // editable (issues #67, #1347).
   const editorEditable = useEditorEditable(editor);
   const access = data
     ? linkedDatabaseAccess({
@@ -132,8 +134,9 @@ function LinkedDatabaseView({
   }, [block, host, hostRow, sourceId, sourceTitle]);
   async function mutate(mutation: Record<string, unknown>) {
     if (!data) throw new Error(t("Datenquelle wird geladen.", "Loading data source."));
-    if (lockedRef.current)
-      throw new Error(t("Im Lesemodus lässt sich die Datenbank nur ansehen.", "In reading mode the database can only be viewed."));
+    // Reading mode (#1347): the records stay editable, the views as saved.
+    if (lockedRef.current && !readingAllows(mutation.action))
+      throw new Error(t("Im Lesemodus lassen sich die Ansichten nicht ändern.", "In reading mode the views cannot be changed."));
     busy.current = true;
     ++sequence.current;
     setError("");
@@ -165,7 +168,7 @@ function LinkedDatabaseView({
   return (
     <NodeViewWrapper
       ref={wrapper}
-      className={`linked-database${access?.reading ? " reading" : ""}${compact ? " compact" : ""}${fullWidth ? " full-width" : ""}`}
+      className={`linked-database${access?.reading ? " reading" : ""}${compact ? " compact" : borderless ? " borderless" : ""}${fullWidth ? " full-width" : ""}`}
       data-linked-view={block}
       data-reading={access?.reading ? "" : undefined}
       contentEditable={false}
@@ -245,16 +248,8 @@ function LinkedDatabaseView({
             {data.page.title} ↗
           </a>
         )}
-        {editorEditable && (
-          <button
-            type="button"
-            className="text-button"
-            onClick={deleteNode}
-            title={t("Einbettung entfernen", "Remove embed")}
-          >
-            {t("Entfernen", "Remove")}
-          </button>
-        )}
+        {/* No "Entfernen" here (#1347): the block goes like any other,
+            by keyboard or from its block menu (the six dots). */}
       </header>
       )}
       {error && (
@@ -289,6 +284,7 @@ function LinkedDatabaseView({
             viewEditable={access.viewEditable}
             allowFieldChanges={false}
             compact={compact}
+            personalTarget={{ pageId: host, rowId: hostRow, blockId: block }}
             searchRequest={searchRequest}
             mutate={mutate}
             onRefresh={load}

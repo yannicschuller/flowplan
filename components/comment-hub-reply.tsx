@@ -4,8 +4,11 @@
 // field of the threads (components/comment-composer.tsx, as in
 // components/inline-comment-thread.tsx), so the conversation goes on
 // without scrolling to the passage. Loaded with the first text comment the
-// panel shows, not with the page.
+// panel shows, not with the page. The reply field opens with "Antworten"
+// (#1332): a list of threads is not a row of empty editors. `compact` (the
+// comments above the text): the one-line composer, Enter sends.
 import { useState } from "react";
+import { PaperPlaneRight } from "@phosphor-icons/react";
 import { commentReady, type CommentNode } from "@/lib/comment-content";
 import type { InlineMessage, InlineThread } from "@/lib/inline-comment-types";
 import { CommentBody, CommentComposer } from "./comment-composer";
@@ -16,11 +19,13 @@ export default function CommentHubReply({
   pageId,
   thread,
   onSent,
+  compact = false,
 }: {
   pageId: string;
   thread: InlineThread;
   // After a reply: the list loads the threads again (count, order).
   onSent: () => void | Promise<void>;
+  compact?: boolean;
 }) {
   const t = useT();
   const [body, setBody] = useState(""),
@@ -29,7 +34,10 @@ export default function CommentHubReply({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [replies, setReplies] = useState<InlineMessage[] | null>(null),
-    [loading, setLoading] = useState(false);
+    [loading, setLoading] = useState(false),
+    [replying, setReplying] = useState(false);
+  const ready = !busy && commentReady(body, content);
+  const sendLabel = t("Antwort senden", "Send reply");
   const count = Math.max(0, thread.messageCount - 1);
   async function loadReplies() {
     setLoading(true);
@@ -60,8 +68,13 @@ export default function CommentHubReply({
             {count === 1 ? t("1 Antwort zeigen", "Show 1 reply") : t(`${count} Antworten zeigen`, `Show ${count} replies`)}
           </button>
         ))}
-      {thread.resolved ? null : (
+      {thread.resolved ? null : !replying ? (
+        <button type="button" className="text-button comment-hub-reply-open" onClick={() => setReplying(true)}>
+          {t("Antworten", "Reply")}
+        </button>
+      ) : (
         <form
+          className={compact ? "compact" : undefined}
           onSubmit={async (e) => {
             e.preventDefault();
             if (busy || !commentReady(body, content)) return;
@@ -72,6 +85,7 @@ export default function CommentHubReply({
               setBody("");
               setContent(null);
               setMessageId(crypto.randomUUID());
+              setReplying(false);
               await onSent();
               if (replies) await loadReplies();
             } catch (err) {
@@ -89,13 +103,33 @@ export default function CommentHubReply({
             body={body}
             content={content}
             disabled={busy}
+            autoFocus
+            compact={compact}
+            placeholder={compact ? t("Antworten …", "Reply …") : undefined}
+            send={
+              compact ? (
+                <button
+                  className="comment-send"
+                  aria-label={sendLabel}
+                  title={t("Senden (Enter) · neue Zeile mit Umschalt+Enter", "Send (Enter) · new line with Shift+Enter")}
+                  disabled={!ready}
+                >
+                  <PaperPlaneRight weight="fill" />
+                </button>
+              ) : undefined
+            }
             onChange={(text, next) => {
               setBody(text);
               setContent(next ?? null);
             }}
           />
-          <button className="button primary compact" disabled={busy || !commentReady(body, content)}>
-            {t("Antwort senden", "Send reply")}
+          {!compact && (
+            <button className="button primary compact" disabled={!ready}>
+              {sendLabel}
+            </button>
+          )}
+          <button type="button" className="text-button" onClick={() => setReplying(false)}>
+            {t("Abbrechen", "Cancel")}
           </button>
         </form>
       )}

@@ -7,7 +7,7 @@
 // sub-pages. What only the main frame has (the page menu in the top bar,
 // the breadcrumbs, the icon and cover pickers) stays there and comes in
 // through the callbacks.
-import { ArrowUpRight, CaretRight, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
+import { ArrowUpRight, CaretRight, ChatCircle, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { CoverFrame } from "./cover-frame";
@@ -88,6 +88,7 @@ export function PageHeader({
   kindOff,
   onIcon,
   onAddCover,
+  onAddComment,
   onTitle,
   title,
   aiTitle,
@@ -100,6 +101,9 @@ export function PageHeader({
   onIcon?: () => void;
   // "Cover hinzufügen", for a page without a cover.
   onAddCover?: () => void;
+  // "Kommentar hinzufügen" (#1332), with the page's comments above the text
+  // and none open yet: beside "Cover hinzufügen", on hover and focus.
+  onAddComment?: () => void;
   onTitle: (title: string) => void;
   // Instead of the title field (an encrypted title, components/e2ee.tsx).
   title?: ReactNode;
@@ -133,10 +137,20 @@ export function PageHeader({
       <button className="large-page-icon" title={t("Seiten-Icon ändern", "Change page icon")} onClick={() => onIcon?.()}>
         <PageIcon name={shownPageIcon(page.icon, page.kind)} size={iconPixels[page.icon_size || ""]} />
       </button>
-      {onAddCover && !page.cover && (
-        <button className="add-cover text-button" onClick={onAddCover}>
-          {t("Cover hinzufügen", "Add cover")}
-        </button>
+      {((onAddCover && !page.cover) || onAddComment) && (
+        <div className="page-header-actions">
+          {onAddCover && !page.cover && (
+            <button className="add-cover text-button" onClick={onAddCover}>
+              {t("Cover hinzufügen", "Add cover")}
+            </button>
+          )}
+          {onAddComment && (
+            <button className="add-comment text-button" onClick={onAddComment}>
+              <ChatCircle size={14} aria-hidden />
+              {t("Kommentar hinzufügen", "Add a comment")}
+            </button>
+          )}
+        </div>
       )}
       {title ?? (
         <PageTitleField

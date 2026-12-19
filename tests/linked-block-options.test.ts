@@ -33,23 +33,44 @@ test("the options are off by default and come from the stored attributes only", 
   const node = schema.nodes.linkedDatabase.create({ id: "b", source: "s" });
   assert.equal(node.attrs.compact, false);
   assert.equal(node.attrs.fullWidth, false);
-  assert.deepEqual(linkedBlockOptions(node.attrs), { compact: false, fullWidth: false });
-  assert.deepEqual(linkedBlockOptions(undefined), { compact: false, fullWidth: false });
+  assert.deepEqual(linkedBlockOptions(node.attrs), { compact: false, fullWidth: false, borderless: false });
+  assert.deepEqual(linkedBlockOptions(undefined), { compact: false, fullWidth: false, borderless: false });
   // Only the values the editor writes switch them on.
   const odd = htmlJson(cleanHtml(block("s", "b", [], ` data-linked-compact="yes" data-linked-width="wide"`)));
   const attrs = (odd.content as { attrs: Record<string, unknown> }[])[0].attrs;
-  assert.deepEqual(linkedBlockOptions(attrs), { compact: false, fullWidth: false });
+  assert.deepEqual(linkedBlockOptions(attrs), { compact: false, fullWidth: false, borderless: false });
   // Off, nothing is written: blocks stored before #852 stay byte for byte.
   const plain = jsonHtml(htmlJson(cleanHtml(block("s", "b", []))));
-  assert.doesNotMatch(plain, /data-linked-compact|data-linked-width/);
+  assert.doesNotMatch(plain, /data-linked-compact|data-linked-width|data-linked-border/);
+});
+
+test("Ohne Rahmen (#1347): only the frame, kept through the sanitizer, Yjs and pasting", () => {
+  const html = `<p>Lines</p>${block("s", "b1", [], ` data-linked-border="none"`)}${block("s", "b2", [], ` data-linked-border="thin"`)}`;
+  const json = htmlJson(cleanHtml(html));
+  const nodes = json.content as { type: string; attrs: Record<string, unknown> }[];
+  assert.deepEqual(linkedBlockOptions(nodes[1].attrs), { compact: false, fullWidth: false, borderless: true });
+  // Only the value the editor writes switches it on.
+  assert.equal(linkedBlockOptions(nodes[2].attrs).borderless, false);
+  const out = tags(jsonHtml(json));
+  assert.match(out[0], /data-linked-border="none"/);
+  assert.doesNotMatch(out[1], /data-linked-border/);
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, htmlState(html));
+  const back = tags(stateHtml(doc));
+  assert.match(back[0], /data-linked-border="none"/);
+  assert.doesNotMatch(back[1], /data-linked-border/);
+  doc.destroy();
+  const original = schema.nodes.linkedDatabase.create({ id: "b", source: "s", views: "[]", borderless: true });
+  const fresh = freshLinkedIds(new Slice(Fragment.from(original), 0, 0)).content.child(0);
+  assert.equal(linkedBlockOptions(fresh.attrs).borderless, true);
 });
 
 test("stored HTML, the sanitizer and Yjs keep both options", () => {
   const html = `<p>Lines</p>${block("s", "b1", [], OPTIONS)}${block("s", "b2", [], ` data-linked-width="full"`)}`;
   const json = htmlJson(cleanHtml(html));
   const nodes = json.content as { type: string; attrs: Record<string, unknown> }[];
-  assert.deepEqual(linkedBlockOptions(nodes[1].attrs), { compact: true, fullWidth: true });
-  assert.deepEqual(linkedBlockOptions(nodes[2].attrs), { compact: false, fullWidth: true });
+  assert.deepEqual(linkedBlockOptions(nodes[1].attrs), { compact: true, fullWidth: true, borderless: false });
+  assert.deepEqual(linkedBlockOptions(nodes[2].attrs), { compact: false, fullWidth: true, borderless: false });
   const out = jsonHtml(json);
   assert.match(tags(out)[0], /data-linked-compact="true"/);
   assert.match(tags(out)[0], /data-linked-width="full"/);
@@ -70,7 +91,7 @@ test("pasting and duplicating give a fresh id and keep the options", () => {
   const fresh = freshLinkedIds(new Slice(Fragment.from(original), 0, 0)).content.child(0);
   assert.notEqual(fresh.attrs.id, "b");
   assert.equal(fresh.attrs.version, "1");
-  assert.deepEqual(linkedBlockOptions(fresh.attrs), { compact: true, fullWidth: true });
+  assert.deepEqual(linkedBlockOptions(fresh.attrs), { compact: true, fullWidth: true, borderless: false });
 });
 
 async function user(name: string): Promise<Identity> {

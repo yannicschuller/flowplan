@@ -732,8 +732,9 @@ export function InlineComments({
     <>
       {/* One button, one panel (#314): the threads, and "New" in the
           panel for a comment on the selection. */}
-      {/* Only while there is something to open (#1284, lib/text-comments-button.ts). */}
-      {textCommentsButtonShown({ open, threads, overview: !rowId }) && (
+      {/* Only while there is something to open (#1284), and on a page not
+          with the margin (#1332, lib/text-comments-button.ts). */}
+      {textCommentsButtonShown({ open, threads, overview: !rowId, margin: marginMode }) && (
         <div className="inline-comment-tools">
           <button
             className="button compact"

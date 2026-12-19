@@ -365,6 +365,9 @@ export type View = {
   // Table: every other row lightly shaded ("Zeilen abwechselnd hinterlegen");
   // unset is off.
   zebra?: boolean;
+  // Table: "Tabellenstil" (#1347); unset is "classic" (framed, shaded
+  // header and group rows), "minimal" only rows with a light divider.
+  tableStyle?: "classic" | "minimal";
   // Table: the frozen columns, kept at the left (#1172, lib/frozen-columns.ts);
   // unset freezes the first visible column, [] none.
   frozenFields?: string[];

@@ -4,6 +4,10 @@
 // formatted composer (components/page-comment-form.tsx) loads in its place
 // with what was typed or dropped. So pages and records open without the
 // comment editor.
+//
+// `compact` (#1332, the page's comments above the text): one borderless
+// line that becomes the compact composer; `autoStart` opens the composer at
+// once with the cursor in it ("Kommentar hinzufügen" in the page's header).
 import dynamic from "next/dynamic";
 import { useState, type DragEvent } from "react";
 import { loadView } from "@/components/view-fallback";
@@ -19,6 +23,8 @@ export function PageCommentField({
   placeholder,
   submitLabel,
   extra,
+  compact = false,
+  autoStart = false,
 }: {
   pageId: string;
   rowId?: string;
@@ -27,13 +33,25 @@ export function PageCommentField({
   submitLabel?: string;
   // More fields of the new comment (#1093: its kind).
   extra?: Record<string, unknown>;
+  compact?: boolean;
+  autoStart?: boolean;
 }) {
   const t = useT();
   // Folders kept apart (#799): the composer zips a package, refuses a folder.
-  const [start, setStart] = useState<{ text: string; files: Dropped } | null>(null);
+  const [start, setStart] = useState<{ text: string; files: Dropped } | null>(autoStart ? { text: "", files: [] } : null);
   if (start)
     return (
-      <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} initialText={start.text} initialFiles={start.files} extra={extra} />
+      <PageCommentForm
+        pageId={pageId}
+        rowId={rowId}
+        act={act}
+        submitLabel={submitLabel}
+        initialText={start.text}
+        initialFiles={start.files}
+        extra={extra}
+        compact={compact}
+        placeholder={compact ? placeholder : undefined}
+      />
     );
   const files = (event: DragEvent<HTMLTextAreaElement>) => {
     if (!event.dataTransfer.files.length) return;
@@ -41,13 +59,17 @@ export function PageCommentField({
     setStart({ text: "", files: takeDropped(event.dataTransfer) });
   };
   return (
-    <div className="page-comment-field">
+    <div className={`page-comment-field${compact ? " compact" : ""}`}>
       <textarea
         aria-label={t("Kommentar", "Comment||noun")}
         placeholder={placeholder}
-        rows={2}
+        rows={compact ? 1 : 2}
         value=""
         onPointerDown={() => setStart({ text: "", files: [] })}
+        // Compact: Enter sends, so an empty field does not start with a line.
+        onKeyDown={(e) => {
+          if (compact && e.key === "Enter" && !e.nativeEvent.isComposing) e.preventDefault();
+        }}
         onChange={(e) => setStart({ text: e.target.value, files: [] })}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes("Files")) e.preventDefault();

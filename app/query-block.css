@@ -252,6 +252,10 @@
 }
 .query-settings-row {
   display: flex;
+  /* Also as a <label> (the heading): not the global label column with its
+     bottom margin, where the input's flex-basis became its height (#1344). */
+  flex-direction: row;
+  margin: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
