@@ -106,7 +106,7 @@ test("instance administrators see a newer release, its security notes and can pu
     await expect(page.locator('[data-tile="version"]')).toBeVisible({ timeout: 15000 });
     await expect(hint).toHaveCount(0);
     // A person without the admin group sees no hint and gets no data.
-    await person.page.goto(`${origin}/#settings`);
+    await person.page.goto(`${origin}/${mobile ? "#settings" : "#settings/overview"}`);
     await expect(person.page.locator(".sv-start-setup").first()).toBeVisible({ timeout: 15000 });
     await expect(person.page.locator(".update-hint")).toHaveCount(0);
     expect((await person.page.request.get(`${origin}/api/admin/summary`)).status()).toBe(403);

@@ -16,6 +16,7 @@ import { DatabaseLabelsContext } from "@/modules/database-model/ui/database-pick
 import { contextOf } from "@/modules/document-model/page-properties";
 import { AiProvider } from "@/modules/ui/ui/ai-context";
 import { useCallback, useMemo, useRef } from "react";
+import { useSettingsDialogOpen } from "@/modules/settings-kit/ui/settings-frame";
 import { StepDescribeProvider } from "@/modules/settings-kit/ui/history-buttons";
 import { e2eBuild } from "@/modules/platform/e2e-build";
 import { clearAccountData } from "@/modules/auth/ui/sign-out";
@@ -261,6 +262,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
   shortcutRef.current = runShortcut;
   printOpenPageRef.current = printOpenPageNow;
+  const settingsDialog = useSettingsDialogOpen(screen === "settings");
   const atRender: RenderReads = { openedLocally: !!data && openedLocal.current.has(data.page.id), branchId: branchRef.current };
   const shell: ShellModel = { atRender, props, env, core, shortcutState, newPageDraft, treeUi, dialogs, prefs, frames, selection, treeHandle, places, paletteHandle, newPageFlow, services, startChecklist, journalDay, protectedPages, undo, taskDay, titleFocus, sidebarTabState, pageOpening, navigation, addressNav, offlineSetup, pageView, sidePanels, paneChrome, view, spaceOrder, treeFolds, sidebarPlaces, journalOpeners, preload, treeBranchState, addPageFlow, pageSelection, docListPlace, treeDrag, spaceTree, commands, sidebarModel, shortcutActions };
   return (
@@ -285,7 +287,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
             } )
           : undefined
       }
-      inert={switching || !!presenting}
+      inert={switching || !!presenting || settingsDialog}
       aria-busy={switching}
     >
       {!signedOut && <ActivityPing userId={boot.user.id} workspaceId={boot.workspace.id} />}
@@ -436,7 +438,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
           role={tabBars ? "tabpanel" : undefined}
           aria-labelledby={tabBars && tabs.layout ? `tab-${tabs.layout.frames[0].active}` : undefined}
         >
-          <ShellScreens shell={shell} />
+          <ShellScreens shell={shell} settingsDialog={settingsDialog} />
         </div>
           </div>
           <SplitFrames shell={shell} />

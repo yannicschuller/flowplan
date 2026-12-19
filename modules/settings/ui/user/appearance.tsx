@@ -24,7 +24,7 @@
 import { parsedJson } from "@/modules/shared/json-value";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useInFlowplanApp } from "@/modules/ui/native-app";
-import { CircleHalf, Gift, Keyboard, Moon, Sun } from "@phosphor-icons/react";
+import { Gift, Keyboard } from "@phosphor-icons/react";
 import { useEffectEvent, useRef, useState } from "react";
 import { z } from "zod";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -33,7 +33,7 @@ import { clearLocale, setLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SECTION_TABS } from "@/modules/settings/settings-tabs";
 import { SettingsTabs } from "../settings-tabs";
-import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
+import { PillSelect, SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { CONTROL, SaveState, Switch } from "@/modules/ui/ui/form-primitives";
 import { setLineNumbersByDefault, useLineNumbersByDefault } from "@/modules/documents/code-block-prefs";
 import { setBlockHandlesAlways, useBlockHandlesAlways } from "@/modules/documents/block-handle-prefs";
@@ -366,6 +366,7 @@ export default function AppearanceSection() {
       def={SECTION_TABS.appearance}
       label={t("Bereiche von Darstellung & Sprache", "Parts of appearance & language")}
       names={{ display: t("Darstellung", "Appearance"), navigation: t("Seitenleiste & Öffnen", "Sidebar & opening"), editing: t("Editor", "Editor") }}
+      merge
     >
       {(tab) =>
         tab === "navigation" ? (
@@ -699,7 +700,6 @@ export default function AppearanceSection() {
           </>
         ) : (
           <>
-            <AppearancePreview />
             <SettingGroup id="language" title={t("Sprache und Erscheinungsbild", "Language and appearance")}>
               <SettingRow anchor="ui-language" label={t("Sprache", "Language")} description={t("Gilt auf allen Geräten, auch für E-Mails und Push-Hinweise.", "Applies on all devices, also to e-mails and push notifications.")}>
                 <SaveState status={status} />
@@ -731,20 +731,17 @@ export default function AppearanceSection() {
                 label={t("Erscheinungsbild", "Appearance")}
                 description={t("Automatisch folgt dem Hell- oder Dunkelmodus des Geräts. Nur auf diesem Gerät.", "Automatic follows the device's light or dark mode. On this device only.")}
               >
-                <div className="segmented" role="radiogroup" aria-label={t("Erscheinungsbild", "Appearance")}>
-                  <label data-active={theme === "system"}>
-                    <input type="radio" name="profile-theme" checked={theme === "system"} onChange={() => setTheme("system")} />
-                    <CircleHalf size={15} aria-hidden /> {t("Automatisch", "Automatic")}
-                  </label>
-                  <label data-active={theme === "light"}>
-                    <input type="radio" name="profile-theme" checked={theme === "light"} onChange={() => setTheme("light")} />
-                    <Sun size={15} aria-hidden /> {t("Hell", "Light")}
-                  </label>
-                  <label data-active={theme === "dark"}>
-                    <input type="radio" name="profile-theme" checked={theme === "dark"} onChange={() => setTheme("dark")} />
-                    <Moon size={15} aria-hidden /> {t("Dunkel", "Dark")}
-                  </label>
-                </div>
+                <PillSelect
+                  name="profile-theme"
+                  label={t("Erscheinungsbild", "Appearance")}
+                  value={theme}
+                  options={[
+                    ["system", t("Automatisch", "Automatic")],
+                    ["light", t("Hell", "Light")],
+                    ["dark", t("Dunkel", "Dark")],
+                  ]}
+                  onChange={setTheme}
+                />
               </SettingRow>
               <SettingRow
                 anchor="whiteboard-canvas"
@@ -755,18 +752,16 @@ export default function AppearanceSection() {
                 )}
               >
                 <SaveState status={canvasStatus} />
-                <div className="segmented" role="radiogroup" aria-label={t("Whiteboard-Fläche", "Whiteboard canvas")}>
-                  {(
-                    [
-                      ["theme", t("Folgt dem Farbschema", "Follows the colour scheme")],
-                      ["light", t("Immer hell", "Always light")],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <label key={value} data-active={canvas === value}>
-                      <input type="radio" name="whiteboard-canvas" checked={canvas === value} onChange={() => chooseCanvas(value)} /> {label}
-                    </label>
-                  ))}
-                </div>
+                <PillSelect
+                  name="whiteboard-canvas"
+                  label={t("Whiteboard-Fläche", "Whiteboard canvas")}
+                  value={canvas}
+                  options={[
+                    ["theme", t("Folgt dem Farbschema", "Follows the colour scheme")],
+                    ["light", t("Immer hell", "Always light")],
+                  ]}
+                  onChange={chooseCanvas}
+                />
               </SettingRow>
               <SettingRow
                 anchor="motion"
@@ -777,19 +772,17 @@ export default function AppearanceSection() {
                 )}
               >
                 <SaveState status={motionStatus} />
-                <div className="segmented" role="radiogroup" aria-label={t("Animationen", "Animations")}>
-                  {(
-                    [
-                      ["normal", t("Normal", "Normal")],
-                      ["reduced", t("Reduziert", "Reduced")],
-                      ["off", t("Aus", "Off")],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <label key={value} data-active={motion === value}>
-                      <input type="radio" name="motion" checked={motion === value} onChange={() => chooseMotion(value)} /> {label}
-                    </label>
-                  ))}
-                </div>
+                <PillSelect
+                  name="motion"
+                  label={t("Animationen", "Animations")}
+                  value={motion}
+                  options={[
+                    ["normal", t("Normal", "Normal")],
+                    ["reduced", t("Reduziert", "Reduced")],
+                    ["off", t("Aus", "Off")],
+                  ]}
+                  onChange={chooseMotion}
+                />
               </SettingRow>
               <LookChoiceRows boot={boot} status={lookStatus} save={(b) => runLook(async () => await mutate(b))} />
               <SettingRow
@@ -812,20 +805,18 @@ export default function AppearanceSection() {
                 )}
               >
                 <SaveState status={textSizeStatus} />
-                <div className="segmented" role="radiogroup" aria-label={t("Textgröße", "Text size")}>
-                  {(
-                    [
-                      ["small", t("Klein", "Small")],
-                      ["normal", t("Normal", "Normal")],
-                      ["large", t("Groß", "Large")],
-                      ["x-large", t("Sehr groß", "Extra large")],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <label key={value} data-active={textSize === value}>
-                      <input type="radio" name="text-size" checked={textSize === value} onChange={() => chooseTextSize(value)} /> {label}
-                    </label>
-                  ))}
-                </div>
+                <PillSelect
+                  name="text-size"
+                  label={t("Textgröße", "Text size")}
+                  value={textSize}
+                  options={[
+                    ["small", t("Klein", "Small")],
+                    ["normal", t("Normal", "Normal")],
+                    ["large", t("Groß", "Large")],
+                    ["x-large", t("Sehr groß", "Extra large")],
+                  ]}
+                  onChange={chooseTextSize}
+                />
               </SettingRow>
               <SettingRow
                 anchor="page-icon"
@@ -975,6 +966,7 @@ export default function AppearanceSection() {
                 </SettingRow>
               )}
             </SettingGroup>
+            <AppearancePreview />
           </>
         )
       }

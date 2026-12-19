@@ -81,7 +81,9 @@ test.describe("tabs in long settings sections", () => {
     await expect(quotas).toHaveAttribute("aria-selected", "true");
   });
 
-  test("an address of a card opens its tab", async ({ page }) => {
+  test("an address of a card opens its tab", async ({ page }, info) => {
+    // Wide screens show Benachrichtigungen and Darstellung & Sprache as one page without tabs (settings-tabs.tsx, "merge").
+    const mobile = info.project.name === "mobile";
     await signIn(page, ["flowplan-admins"]);
     await page.goto("/#settings/instance/storage/restore");
     await expect(page.getByRole("tab", { name: "Umzug & Wiederherstellen" })).toHaveAttribute("aria-selected", "true", { timeout: LOAD });
@@ -93,12 +95,14 @@ test.describe("tabs in long settings sections", () => {
     await expect(page.getByRole("region", { name: "Belegung" })).toBeVisible({ timeout: LOAD });
 
     await page.goto("/#settings/notifications/push-test");
-    await expect(page.getByRole("tab", { name: "Kanäle" })).toHaveAttribute("aria-selected", "true", { timeout: LOAD });
+    if (mobile) await expect(page.getByRole("tab", { name: "Kanäle" })).toHaveAttribute("aria-selected", "true", { timeout: LOAD });
+    else await expect(page.getByRole("tab", { name: "Kanäle" })).toHaveCount(0);
     await expect(page.locator("#push")).toBeVisible({ timeout: LOAD });
-    await expect(page.locator("#kinds")).toHaveCount(0);
+    if (mobile) await expect(page.locator("#kinds")).toHaveCount(0);
 
     await page.goto("/#settings/appearance/line-numbers");
-    await expect(page.getByRole("tab", { name: "Editor" })).toHaveAttribute("aria-selected", "true", { timeout: LOAD });
+    if (mobile) await expect(page.getByRole("tab", { name: "Editor" })).toHaveAttribute("aria-selected", "true", { timeout: LOAD });
+    else await expect(page.getByRole("tab", { name: "Editor" })).toHaveCount(0);
     await expect(page.getByRole("switch", { name: "Zeilennummern standardmäßig anzeigen" })).toBeVisible();
 
     await page.goto("/#settings/instance/threats/setup");
