@@ -397,7 +397,7 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       next.groupBy = id;
       // As the "Group by" choice: a new grouping starts with every group open,
       // without sub-groups on the same property and without the tree.
-      if (next.groupSettings) next.groupSettings = { ...next.groupSettings, collapsed: [], order: [] };
+      if (next.groupSettings) next.groupSettings = { ...next.groupSettings, collapsed: [], order: [], hidden: [] };
       if (!id || next.subGroupBy === id) {
         next.subGroupBy = undefined;
         next.groupLevels = undefined;

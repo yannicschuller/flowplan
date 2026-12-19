@@ -175,11 +175,15 @@ test("“In der Mitte” as the default: a click in a database view opens the re
   // Right-click on the record: the three ways.
   await record.click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Eintrag" });
-  await expect(menu.getByRole("menuitem").first()).toHaveText("In der Mitte öffnen");
-  await expect(menu.getByRole("menuitem", { name: "Daneben öffnen" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Ganz öffnen" })).toBeVisible();
+  // As in Notion, the three ways stand under "Öffnen in", the menu's
+  // second entry after the favourite.
+  await menu.getByRole("menuitem", { name: "Öffnen in" }).click();
+  const ways = page.getByRole("menu", { name: "Öffnen in" });
+  await expect(ways.getByRole("menuitem").first()).toHaveText("In der Mitte öffnen");
+  await expect(ways.getByRole("menuitem", { name: "Daneben öffnen" })).toBeVisible();
+  await expect(ways.getByRole("menuitem", { name: "Ganz öffnen" })).toBeVisible();
   await shoot(page, "center-record-menu", info.project.name);
-  await menu.getByRole("menuitem", { name: "Ganz öffnen" }).click();
+  await ways.getByRole("menuitem", { name: "Ganz öffnen" }).click();
   await expect(page).toHaveURL(new RegExp(`#page=${db}&row=${row}&full=1$`));
   await expect(page.locator(".record-page")).toBeVisible();
   await command({ action: "profile.pageOpen", pageOpen: "full" });

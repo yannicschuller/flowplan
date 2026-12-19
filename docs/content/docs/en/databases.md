@@ -41,8 +41,8 @@ Below are **Your templates**: saved database templates, like your own "Notes (PA
 - An open record has its own address (`/#page=<database>&row=<record>`, as a full page with `&full=1`). It can be shared, bookmarked or linked with `@`; back and forward work. Below the properties, **Linked from** shows the records and pages that refer or link to it.
 - **Record templates** give new records properties and content. One template can be the default for new records.
 - Select several records (checkboxes on the left) to edit, duplicate or delete up to 500 at once; the version history keeps the state before. {since=0.15.1} The checkbox in the table's header selects only the [page](/views#table) or the records loaded so far, **Select all 501** in the selection bar the rest.
-- Deleted records sit in the database's trash and come back with their versions, visitor comments and reactions (a two-way link to a record deleted meanwhile is dropped). Quicker right after deleting: **Undo** in the notice (or ++⌘ Z++) – also for bulk edits, drags into another column, removed dates and deleted properties.
-- **Activity** {since=0.14.3}: Above the comments you choose **Comments**, **Activity** or **All**. The activity shows by day who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored – only properties you may read, kept as long as the versions.
+- Deleted records sit in the database's trash and come back with their versions, visitor comments and reactions. Quicker right after deleting: **Undo** in the notice (or ++⌘ Z++) – also for bulk edits, drags into another column, removed dates and deleted properties.
+- **Activity** {since=0.14.3}: Above the comments you choose **Comments**, **Activity** or **All**. The activity shows by day who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored.
 
 {{screenshot:record-dialog-desktop}}
 
@@ -93,7 +93,7 @@ To show a record elsewhere, such as on a whiteboard ([Link page](/whiteboards#im
 
 ### Copy and move records
 
-A **right-click** on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: **Open**, **Duplicate**, **Copy to …**, **Move to …**, **Turn into page …** and **Delete**. With several records selected, it applies to all.
+A **right-click** on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: **Add to favourites**, **Open in**, **Copy link**, **Duplicate**, **Move to …**, **Delete** and **More** (**Copy to …**, **QR code**, **Remind me …**, **Turn into page …**). With several records selected, it applies to all.
 
 **Copying records:** select records and choose **Copy** in the selection bar (or ++⌘/Ctrl C++ with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.
 

@@ -841,6 +841,7 @@ export type View = {
     sort: "manual" | "asc" | "desc";
     collapsed: string[];
     order?: string[];
+    hidden?: string[];
   };
   dateField?: string;
   endDateField?: string;
@@ -4888,6 +4889,7 @@ export type CommandDatabaseUpdate = {
       sort: "manual" | "asc" | "desc";
       collapsed: string[];
       order?: string[];
+      hidden?: string[];
     };
     dateField?: string;
     endDateField?: string;

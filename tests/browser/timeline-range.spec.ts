@@ -7,6 +7,12 @@ async function settings(scope: Page | Locator) {
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
   return scope.getByRole("group", { name: "Timeline-Einstellungen", exact: true });
 }
+// The settings are a panel over the grid: closed before the bars are used.
+async function closeSettings(scope: Page | Locator) {
+  const button = scope.getByRole("button", { name: "Timeline-Einstellungen", exact: true }).first();
+  if ((await button.getAttribute("aria-expanded")) === "true") await button.click();
+  await expect(scope.getByRole("group", { name: "Timeline-Einstellungen", exact: true })).toHaveCount(0);
+}
 
 // #390: the timeline shows a range (or all records) as one continuous grid,
 // zooms continuously and scrolls across month and year ends; the
@@ -74,12 +80,12 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
     await expect(timeline.locator(".timeline-entry")).toHaveCount(6);
     // Existing views open as before: today's period at the month's zoom.
     expect(await dayWidth(grid)).toBe(32);
-    await expect(timeline.getByLabel("Timeline: Zeitraum")).toHaveValue("auto");
+    await expect((await settings(timeline)).getByLabel("Timeline: Zeitraum")).toHaveValue("auto");
 
     // Nov 2026 – Mar 2027 as one grid, fitted to the width.
-    await timeline.getByLabel("Timeline: Zeitraum").selectOption("custom");
-    await timeline.getByLabel("Timeline: von", { exact: true }).fill("2026-11-01");
-    await timeline.getByLabel("Timeline: bis", { exact: true }).fill("2027-03-31");
+    await (await settings(timeline)).getByLabel("Timeline: Zeitraum").selectOption("custom");
+    await (await settings(timeline)).getByLabel("Timeline: von", { exact: true }).fill("2026-11-01");
+    await (await settings(timeline)).getByLabel("Timeline: bis", { exact: true }).fill("2027-03-31");
     await expect.poll(async () => (await view(f)).range).toEqual({ from: "2026-11-01", to: "2027-03-31" });
     await expect(grid).toHaveCSS("--timeline-width", /px/);
     const lanes = await scroller.evaluate((el) => el.clientWidth - parseFloat(getComputedStyle(el.firstElementChild!).getPropertyValue("--timeline-label")));
@@ -103,7 +109,7 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
     await expect(timeline.locator(".timeline-dependencies > path")).toHaveCount(3);
 
     // All records: from Vorlauf (20 Oct) to Später (12 Jun) with a margin.
-    await timeline.getByLabel("Timeline: Zeitraum").selectOption("fit");
+    await (await settings(timeline)).getByLabel("Timeline: Zeitraum").selectOption("fit");
     await expect.poll(async () => (await view(f)).range).toBe("fit");
     expect((await view(f)).dayWidth).toBeUndefined();
     const all = 236 + 2 * Math.ceil(236 * 0.04);
@@ -113,11 +119,12 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
 
     // Zoom with the buttons: saved (debounced) as px per day.
     const before = await dayWidth(grid);
-    await timeline.getByRole("button", { name: "Timeline: vergrößern", exact: true }).click();
-    await timeline.getByRole("button", { name: "Timeline: vergrößern", exact: true }).click();
+    await (await settings(timeline)).getByRole("button", { name: "Timeline: vergrößern", exact: true }).click();
+    await (await settings(timeline)).getByRole("button", { name: "Timeline: vergrößern", exact: true }).click();
     const zoomed = await dayWidth(grid);
     expect(zoomed).toBeGreaterThan(before * 1.5);
     await expect.poll(async () => (await view(f)).dayWidth).toBeCloseTo(zoomed, 1);
+    await closeSettings(timeline);
     await expect(timeline.getByLabel("Timeline: Maßstab")).toHaveValue("");
 
     if (!mobile) {
@@ -182,7 +189,7 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
     await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "null")?.day, `flowplan:timeline-scroll:${f.page.id}:timeline`)).toBe(Math.round(firstDay * 100) / 100);
     await page.reload();
     await expect(timeline.locator(".timeline-entry")).toHaveCount(6);
-    await expect(timeline.getByLabel("Timeline: Zeitraum")).toHaveValue("fit");
+    await expect((await settings(timeline)).getByLabel("Timeline: Zeitraum")).toHaveValue("fit");
     await expect(timeline.getByLabel("Timeline: Maßstab")).toHaveValue("week");
     await expect((await settings(timeline)).getByLabel("Timeline: Datum", { exact: true })).toHaveValue(kept);
     await expect.poll(() => scroller.evaluate((el) => {
@@ -207,9 +214,9 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      await timeline.getByLabel("Timeline: Zeitraum").selectOption("custom");
-      await timeline.getByLabel("Timeline: von", { exact: true }).fill("2026-11-01");
-      await timeline.getByLabel("Timeline: bis", { exact: true }).fill("2027-03-31");
+      await (await settings(timeline)).getByLabel("Timeline: Zeitraum").selectOption("custom");
+      await (await settings(timeline)).getByLabel("Timeline: von", { exact: true }).fill("2026-11-01");
+      await (await settings(timeline)).getByLabel("Timeline: bis", { exact: true }).fill("2027-03-31");
       await expect.poll(async () => (await view(f)).range).toEqual({ from: "2026-11-01", to: "2027-03-31" });
       await page.screenshot({ path: `test-results/timeline-range/${info.project.name}-${scheme}.png`, fullPage: true, animations: "disabled" });
     }
@@ -261,6 +268,7 @@ test("the published timeline shows the app's layout read-only with the view's wi
     await expect(timeline.locator(`[data-row-id="${f.rows.plan.id}"] .timeline-range`)).toContainText("Planung · A-1");
     await expect(timeline.locator(".timeline-resize, .timeline-link-handle")).toHaveCount(0);
     // Readers zoom; nothing is saved.
+    // The published timeline has no settings: its zoom is in the header.
     await timeline.getByRole("button", { name: "Timeline: vergrößern", exact: true }).click();
     await expect.poll(() => dayWidth(grid)).toBe(7.5);
     await visitor.waitForTimeout(900);
@@ -290,11 +298,11 @@ test("milestones as diamonds, titles that stay in sight with their properties, a
     const scroller = timeline.locator(".timeline-scroll"),
       controls = timeline.locator(".timeline-controls");
     await expect(timeline.locator(".timeline-entry")).toHaveCount(6);
-    // The header: one line on a desktop, the help as a tooltip.
+    // The header: one line on a desktop; the help is in the settings, with a tooltip.
     const header = (await controls.boundingBox())!;
     expect(header.height).toBeLessThan(mobile ? 140 : 60);
     await expect(timeline.locator(".timeline-help")).toHaveCount(0);
-    const help = timeline.getByRole("button", { name: "Hilfe zur Timeline", exact: true });
+    const help = (await settings(timeline)).getByRole("button", { name: "Hilfe zur Timeline", exact: true });
     await expect(help).toHaveAttribute("title", /Alt \+ Pfeiltaste/);
     await help.click();
     await expect(timeline.locator(".timeline-help")).toContainText("Vorhandene Uhrzeiten bleiben erhalten.");

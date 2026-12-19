@@ -92,7 +92,7 @@ test("“+” beside tables, images, formulas and columns; ↵ on a selected ima
   await expect(editor.getByText("Ende")).toBeVisible({ timeout: 20_000 });
   await expect(editor.locator("img")).toBeVisible();
   const slash = page.locator(".slash-menu");
-  // "+" of a block, then a text instead of the "/".
+  // "+" of a block, Escape, then a text (the picker writes no "/").
   const add = async (hover: () => Promise<void>, name: RegExp, text: string, above = false) => {
     await hover();
     const plus = page.getByRole("button", { name });
@@ -103,7 +103,6 @@ test("“+” beside tables, images, formulas and columns; ↵ on a selected ima
     await expect(slash).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(slash).toHaveCount(0);
-    await page.keyboard.press("Backspace");
     await page.keyboard.type(text);
   };
   const hoverAt = (locator: ReturnType<Page["locator"]>, dx = 40) => async () => {
@@ -239,7 +238,8 @@ test("touch: the block menu adds a block below an image (#261)", async ({ page }
   await expect(editor.locator("img")).toBeVisible();
   await editor.locator("img").tap();
   await page.getByRole("button", { name: /^Blockaktionen: Bild/ }).tap();
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).tap();
   await page.getByRole("menuitem", { name: "Block darunter einfügen", exact: true }).tap();
   await expect(page.locator(".slash-menu")).toBeVisible();
-  await expect.poll(() => outline(page)).toEqual(["p:Start", "image", "p:/", "table", "p:Ende"]);
+  await expect.poll(() => outline(page)).toEqual(["p:Start", "image", "table", "p:Ende"]);
 });

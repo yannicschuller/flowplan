@@ -34,6 +34,7 @@ test("converting a text property to the ticket number keeps its numbers", async 
   await expect(page.locator(`tr[data-row-id="${rowIds[0]}"]`)).toBeVisible({ timeout: 30_000 });
 
   await page.locator('th[data-field-id="nr"] > button').first().click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
   await dialog.getByLabel("Eigenschaftstyp").selectOption("id");
   const takeover = dialog.getByRole("group", { name: "Vorhandene Nummern übernehmen?" });
@@ -59,6 +60,7 @@ test("converting a text property to the ticket number keeps its numbers", async 
 
   // "Nächste Nummer": the next record gets 45; set to 100.
   await page.locator('th[data-field-id="nr"] > button').first().click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
   const next = edit.getByLabel("Nächste Nummer");
   await expect(next).toHaveValue("45");

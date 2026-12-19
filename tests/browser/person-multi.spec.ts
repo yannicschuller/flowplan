@@ -116,7 +116,7 @@ test("several people: chips with a search, both columns on the board, off keeps 
 
   // The board: the record under each of its people.
   await page.getByRole("group", { name: "Ansichten" }).getByRole("button", { name: "Board" }).click();
-  const column = (name: string) => page.locator(".board-column", { has: page.getByRole("button", { name: `Gruppe ${name} einklappen` }) });
+  const column = (name: string) => page.getByRole("region", { name: `Gruppe ${name}`, exact: true });
   await expect(column("Ben Brandt").locator(".record-card")).toHaveCount(2, { timeout: 15_000 });
   await expect(column("Cléo Martin").locator(".record-card", { hasText: "Startseite" })).toHaveCount(1);
   await expect(column("Ben Brandt").locator(".record-card", { hasText: "Startseite" })).toHaveCount(1);
@@ -131,6 +131,7 @@ test("several people: chips with a search, both columns on the board, off keeps 
   // Off: asked first with the count, then each record keeps its first person.
   await page.getByRole("group", { name: "Ansichten" }).getByRole("button", { name: "Tabelle" }).click();
   await page.locator(".data-table thead").getByRole("button", { name: /^\W*Team$/ }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   const toggle = settings.getByRole("checkbox", { name: "Mehrere Personen" });
   await expect(toggle).toBeChecked();

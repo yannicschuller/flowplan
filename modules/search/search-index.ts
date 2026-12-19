@@ -28,7 +28,7 @@ import { matchedAlias, pageAliases } from "@/modules/shared/aliases";
 import { filteredPageIds, visibleScopes, workspaceProperties, workspaceTags } from "@/modules/documents/page-properties-server";
 import { parseSearchTokens, tagFilterIds } from "@/modules/document-model/page-properties";
 import { taggedRecords } from "@/modules/databases/tag-fields";
-import { conditions, dateRange, inDateRange, isClassicQuery, parseQuery, type DayRange, type ItemType } from "./collection-query";
+import { dateRange, inDateRange, isClassicQuery, isGroup, parseQuery, type DayRange, type ItemType, type QueryNode } from "./collection-query";
 import { evaluateQuery } from "./collections";
 import { isShortTerm } from "@/modules/ai/chunks";
 import { moduleOff } from "@/modules/feature-modules/instance-modules";
@@ -632,6 +632,21 @@ export async function recentlyVisited(
   return out;
 }
 
+// A query tree with its text conditions checked against a title: true or
+// false, or null when the answer does not depend on the title (the other
+// conditions were already checked by the search).
+export function titleMatch(node: QueryNode | null, title: string): boolean | null {
+  if (!node) return null;
+  let out: boolean | null;
+  if (isGroup(node)) {
+    // null stands for "not about the title": in an OR it may be the branch that matched.
+    const parts = node.items.map((item) => titleMatch(item, title));
+    const decided = node.type === "and" ? false : true;
+    out = parts.includes(decided) ? decided : parts.includes(null) ? null : !decided;
+  } else out = node.type === "text" ? title.includes(foldText(node.value)) : null;
+  return out === null || !node.not ? out : !out;
+}
+
 async function queryResults(
   user: Identity,
   workspaceId: string,
@@ -652,15 +667,14 @@ async function queryResults(
   });
   const inside = options.inPage ? await pageTreeIds(workspaceId, options.inPage) : null;
   const range = editedRange(options.edited, options.timeZone);
-  // Title only: the words of the query (the positive text conditions) stand in the title.
-  const words = options.titleOnly ? conditions(node).flatMap((c) => (c.type === "text" && !c.not ? [foldText(c.value)] : [])) : [];
+  // Title only: each text condition is checked against the title, keeping the query's AND, OR and NOT.
   const items = found
     .filter(
       (item) =>
         (!options.createdBy || item.createdBy === options.createdBy) &&
         (!inside || inside.has(item.pageId)) &&
         (!range || inDateRange(item.updatedAt, range, options.timeZone || "UTC")) &&
-        words.every((w) => foldText(item.title).includes(w)),
+        (!options.titleOnly || titleMatch(node, foldText(item.title)) !== false),
     )
     .slice(0, SEARCH_LIMIT);
   return items.map((item) => ({

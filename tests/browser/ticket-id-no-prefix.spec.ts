@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { chooseNewPropertyType } from "./database-controls";
 
 // #313: an ID property without a prefix numbers records 1, 2, 3 …; a prefix
 // set later shows the same numbers as WEB-1 ….
@@ -21,7 +22,7 @@ test("ticket numbers without a prefix, then with one", async ({ page }, info) =>
   await page.goto(`/#page=${db.id}`);
   await expect(page.locator(`tr[data-row-id="${rowIds[0]}"]`)).toBeVisible({ timeout: 30_000 });
 
-  await page.getByRole("button", { name: "Eigenschaft hinzufügen", exact: true }).first().click();
+  await chooseNewPropertyType(page, "ID (Ticketnummer)");
   const dialog = page.getByRole("dialog", { name: "Eigenschaft hinzufügen", exact: true });
   await dialog.getByLabel("Eigenschaftsname").fill("Nr.");
   await dialog.getByLabel("Eigenschaftstyp").selectOption("id");
@@ -42,6 +43,7 @@ test("ticket numbers without a prefix, then with one", async ({ page }, info) =>
   // A prefix set later: the same numbers with it.
   const unique = `W${Date.now().toString(36).toUpperCase().slice(-5)}`.replace(/[^A-Z0-9]/g, "");
   await page.locator(`th[data-field-id="${field.id}"] > button`).first().click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
   await edit.getByLabel("Präfix (optional)").fill(unique);
   await expect(edit.getByText(`${unique}-123`, { exact: false })).toBeVisible();

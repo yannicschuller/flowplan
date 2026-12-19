@@ -175,6 +175,11 @@ export const view = z
           .max(1000)
           .refine((keys) => new Set(keys).size === keys.length)
           .optional(),
+        hidden: z
+          .array(z.string().max(2000))
+          .max(1000)
+          .refine((keys) => new Set(keys).size === keys.length)
+          .optional(),
       })
       .optional(),
     dateField: z.string().optional(),

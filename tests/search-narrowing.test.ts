@@ -76,7 +76,19 @@ test("without words, whiteboards are listed when a person, a page or a date narr
 test("filters apply to queries with operators too", async () => {
   assert.deepEqual(await titles("Okapi OR Allgemeines", { createdBy: tom.id }), ["Okapi von Tom"]);
   assert.deepEqual(await titles("Okapi OR Allgemeines", { inPage: root }), ["Okapi Plan", "Okapi Projekt"]);
-  assert.ok(!(await titles("Okapi OR Allgemeines", { titleOnly: true })).includes("Allgemeines"));
+});
+
+test("title only keeps the query's OR and NOT", async () => {
+  // Each side of an OR is checked against the title on its own.
+  const either = await titles("Okapi OR Allgemeines", { titleOnly: true });
+  assert.ok(either.includes("Allgemeines"));
+  assert.ok(either.includes("Okapi Plan"));
+  // A NOT word in the title excludes the page; one only in the text does not count.
+  const without = await titles("Okapi NOT Plan", { titleOnly: true });
+  assert.ok(without.includes("Okapi Projekt"));
+  assert.ok(!without.includes("Okapi Plan"));
+  // Without the word in the title, a hit through the text alone stays out.
+  assert.ok(!(await titles("Okapi", { titleOnly: true })).includes("Allgemeines"));
 });
 
 test("recently visited pages carry their author", async () => {

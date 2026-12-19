@@ -20,7 +20,6 @@
     "modules/comments/ui/comment-popover.tsx",
     "modules/contacts/ui/contacts.tsx",
     "modules/databases/ui/apply-template.tsx",
-    "modules/databases/ui/calculation-editor.tsx",
     "modules/databases/ui/database-sprints.tsx",
     "modules/databases/ui/database-timeline.tsx",
     "modules/databases/ui/record-property-order.tsx",

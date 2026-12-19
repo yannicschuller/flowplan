@@ -450,7 +450,7 @@ export function TimelineAxis({
         return (
           <span
             key={`b${s.start}`}
-            className={`timeline-axis-bottom top-fixed-23 h-fixed-23 p-[theme(--spacing-fixed-5)_0_0_theme(--spacing-fixed-4)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [border-left:theme(--spacing-fixed-1)_solid_color-mix(in_srgb,_var(--border)_60%,_transparent)] text-clip${s.unit === "day" && today === s.start ? " is-today" : ""}`}
+            className={`timeline-axis-bottom top-fixed-23 h-fixed-23 p-[theme(--spacing-fixed-5)_0_0_theme(--spacing-fixed-4)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [border-left:theme(--spacing-fixed-1)_solid_color-mix(in_srgb,_var(--border)_60%,_transparent)] text-clip${s.unit === "day" ? " is-day" : ""}${s.unit === "day" && today === s.start ? " is-today" : ""}`}
             style={{ left: p.left, width: p.width }}
             title={s.unit === "week" ? `${t("Kalenderwoche", "Calendar week")} ${s.value} (${s.year})` : undefined}
           >
@@ -474,6 +474,13 @@ export function VisibleRange({ frame, tag }: { frame: TimelineFrame; tag: string
       {format(a, tag, o)} – {format(Math.max(a, b), tag, o)}
     </strong>
   );
+}
+// The month of the first visible day, as the header's title ("December 2026").
+export function VisibleMonth({ frame, tag }: { frame: TimelineFrame; tag: string }) {
+  const view = useViewport(frame);
+  const { window: w, dayWidth } = frame;
+  const day = Math.min(w.end - 1, Math.max(w.start, Math.floor(w.start + view.left / dayWidth)));
+  return <strong className="timeline-visible">{format(day, tag, { month: "long", year: "numeric" })}</strong>;
 }
 // "Gehe zu": the first visible day; a date entered scrolls there.
 export function GoToDate({ frame, t }: { frame: TimelineFrame; t: Translate }) {
