@@ -20,6 +20,7 @@ import { PageSkeleton } from "@/modules/ui/ui/ui";
 import { JournalView, localDay } from "@/modules/journal/ui/journal-view";
 import { JournalDayNav } from "@/modules/journal/ui/journal-nav";
 import { relativeTime } from "@/modules/ui/ui/format";
+import { useSmallTextPages } from "@/modules/document-model/small-text-client";
 import { CompactPageTitle, OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass } from "@/modules/documents/ui/page-chrome";
 import { COMPACT_HEADER_CLASS } from "@/modules/database-model/compact-header";
 import { WhiteboardTitleCard } from "@/modules/whiteboards/ui/title-card";
@@ -46,7 +47,9 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
   const { openPage } = pageOpening;
   const { openedLocally } = atRender;
   const { kindOff, reading } = pageView;
+  const { showCommentsPanel } = shell.sidePanels;
   const { allPagesWide, commentsAbove, commentsNoted, commentsReveal, commentsShown, titleRoute, uiAi } = prefs;
+  const smallTextPages = useSmallTextPages();
   const { openingKind, openingPage } = preload;
   const { dropOnDatabase } = treeDrag;
   const { revealJournalDays, setRevealJournalDays } = treeUi;
@@ -102,6 +105,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
           <div className="page-layout">
             <div className={openingPage ? pageContentClass(openingPage, {
               fullWidth: showsFullWidth(openingPage.full_width, allPagesWide),
+              smallText: smallTextPages.has(openingPage.id),
               blockRoom: openingKind === "document" && !reading && !openingPage.locked,
             }) : "page-content"}>
               <PageSkeleton
@@ -131,7 +135,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
           <div className={`page-layout ${comments && commentsShown && !recordFull && !commentsAbove ? "with-comments" : ""}${boardFull ? " board-full" : ""}`}>
             <article
               data-revalidating={revalidating ? "true" : undefined}
-              className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""} ${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}
+              className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), smallText: smallTextPages.has(data.page.id), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""} ${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}
             >
               {/* A record as a page of its own (#231): only the record. */}
               {!recordFull && (<>
@@ -186,6 +190,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                 kindOff={kindOff}
                 onIcon={editable && !data.draft ? () => setIconPicker(true) : undefined}
                 onAddCover={editable && !data.encrypted && !data.draft && !data.offlineNew ? () => setCoverPicker(true) : undefined}
+                onAddComment={commentsShown && !data.encrypted && !data.draft && !data.offlineNew && !recordFull ? showCommentsPanel : undefined}
                 onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
                 aiTitle={
                   data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"

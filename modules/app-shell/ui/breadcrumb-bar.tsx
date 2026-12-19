@@ -76,6 +76,11 @@ export function BreadcrumbBar({
       >
         <SidebarSimple size={21} />
       </button>
+      <HistoryButtons
+        backHint={backHint}
+        forwardHint={forwardHint}
+        describe={describeStep}
+      />
       {/* The document list (#1010): on or off; on phones, where it is a
           screen of its own, the way back to it. */}
       <button
@@ -92,13 +97,8 @@ export function BreadcrumbBar({
       >
         <ListDashes size={20} />
       </button>
-      <HistoryButtons
-        backHint={backHint}
-        forwardHint={forwardHint}
-        describe={describeStep}
-      />
-      <a className="breadcrumb-workspace" href="#home">{boot.workspace.name}</a>
-      <span className="breadcrumb-divider text-muted-foreground">/</span>
+      {/* The path of the page only, as in Notion: the workspace is in the
+          sidebar; a page at the top shows just its icon and title. */}
       {screen === "page" && data ? (
         <PageBreadcrumb
           segments={[

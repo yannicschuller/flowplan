@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
+import { openCommentsPanel } from "./page-top-bar";
 
 // Editing and deleting page and record comments (#450), as text comments:
 // pencil and bin on one's own comment, the edit in place with the
@@ -37,10 +38,7 @@ async function openComments(page: Page) {
   if (test.info().project.name === "mobile") {
     await page.getByRole("button", { name: /Seitenmenü|Weitere Aktionen|Mehr/ }).first().click();
     await page.getByRole("menuitem", { name: "Kommentare", exact: true }).click();
-  } else {
-    await page.getByTitle("Kommentare", { exact: true }).click();
-    await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
-  }
+  } else await openCommentsPanel(page);
   return page.locator(".comments-panel");
 }
 const doc = (text: string, attachments: { id: string }[] = []) => ({

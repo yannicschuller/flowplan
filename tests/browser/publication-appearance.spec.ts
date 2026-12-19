@@ -49,7 +49,7 @@ test("a published page shows the icon where the publisher sees it; the dialog ch
   await expect(page.locator(".document-header.icon-inline")).toBeVisible();
   await page.getByRole("button", { name: "Teilen" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Seite teilen" });
-  await dialog.getByRole("tab", { name: /Web/ }).click();
+  await dialog.getByRole("tab", { name: /Veröffentlichen/ }).click();
   await dialog.getByRole("switch", { name: "Im Web veröffentlichen" }).click();
   const url = await dialog.getByLabel("Öffentlicher Link").inputValue();
   expect(url).toContain("/share/");

@@ -26,14 +26,9 @@ async function setup(page: Page, title: string) {
   return { command, target, p };
 }
 async function openComments(page: Page) {
-  const mobile = test.info().project.name === "mobile";
-  if (mobile) {
-    await page.getByRole("button", { name: /Seitenmenü|Weitere Aktionen|Mehr/ }).first().click();
-    await page.getByRole("menuitem", { name: "Kommentare", exact: true }).click();
-  } else {
-    await page.getByRole("button", { name: "Kommentare", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
-  }
+  // Without a comment "Kommentare" is only in the page menu.
+  await page.getByRole("button", { name: "Seitenaktionen", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Kommentare", exact: true }).click();
   return page.locator(".comments-panel");
 }
 

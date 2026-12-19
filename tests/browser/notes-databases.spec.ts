@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { test, expect } from "@playwright/test";
+import { searchPageMenu } from "./page-top-bar";
 
 // Databases as note collections (issues #26, #27, #28): the kind on
 // creation, quick capture and sharing into a database, Markdown import.
@@ -108,6 +109,7 @@ test("a page moves into a database; records and databases export from their menu
   await page.keyboard.type("Schritt eins.");
   await expect.poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${guide}`)).json()).html), { timeout: 15000 }).toContain("Schritt eins");
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "In Datenbank verschieben");
   await page.getByRole("menuitem", { name: "In Datenbank verschieben …" }).click();
   const dialog = page.getByRole("dialog", { name: "In Datenbank verschieben" });
   await dialog.getByLabel("Datenbank").selectOption(database);

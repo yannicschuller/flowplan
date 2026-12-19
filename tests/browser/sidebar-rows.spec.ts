@@ -2,6 +2,7 @@ import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { switchOn } from "./workspace-modules";
 import { customizeSidebar, doneCustomizing } from "./sidebar-customize";
+import { searchPageMenu } from "./page-top-bar";
 
 // Editing the rows of a sidebar tab (modules/app-shell/ui/sidebar/sidebar-rows.tsx):
 // adding a shortcut (a place and a page), removing one, moving rows by
@@ -333,6 +334,7 @@ test("focusing a branch from the page menu shows it in the tab that is chosen, w
   const sidebar = page.locator("aside.sidebar");
   await expect(sidebar.locator('[role="tab"][data-sidebar-tab="home"]')).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "Im Seitenbaum fokussieren");
   await page.getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
   const tree = sidebar.getByRole("tree", { name: `Seiten unter ${title}` });
   await expect(tree).toBeVisible();

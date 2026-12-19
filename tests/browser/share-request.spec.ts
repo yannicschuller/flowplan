@@ -74,7 +74,7 @@ test("a reader asks for access for someone, the owner approves in the inbox, the
   const dialog = reader.getByRole("dialog", { name: "Seite teilen" });
   await expect(dialog.getByText("Zugang für jemanden anfragen")).toBeVisible();
   // Readers add nobody themselves.
-  await expect(dialog.getByRole("button", { name: "Hinzufügen" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Einladen" })).toHaveCount(0);
   await dialog.getByLabel("E-Mail-Adresse der Person, für die du anfragst").fill(sam.email);
   await dialog.getByLabel("Nachricht an die, die entscheiden (optional)").fill("Er reist nächste Woche.");
   await dialog.getByRole("button", { name: "Anfrage senden" }).click();
@@ -86,7 +86,7 @@ test("a reader asks for access for someone, the owner approves in the inbox, the
   await dialog.getByRole("button", { name: "Anfrage senden" }).click();
   await expect(dialog.locator(".sh-request-mine")).toContainText(zoe);
   await reader.screenshot({ path: `test-results/share-request-${testInfo.project.name}-ask.png` });
-  await dialog.getByRole("button", { name: "Fertig" }).click();
+  await reader.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
   // Ada approves in her inbox.

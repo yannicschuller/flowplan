@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { test, expect, type Page, type Browser } from "@playwright/test";
+import { openCommentsPanel } from "./page-top-bar";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
@@ -294,8 +295,7 @@ test.describe("comments beside their passage (#450)", () => {
     const form = await comment(page, "Juliett", "Note on Juliett", ".comment-margin");
     await form.getByRole("button", { name: "Kommentar senden", exact: true }).click();
     await expect(page.locator(".comment-margin-card.active")).toContainText("Note on Juliett", { timeout: LOAD });
-    await page.getByTitle("Kommentare", { exact: true }).click();
-    await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
+    await openCommentsPanel(page);
     const panel = page.locator(".comments-panel");
     const text = panel.getByRole("group", { name: "Textkommentar zu „Juliett“" });
     await expect(text).toContainText("Note on Juliett");

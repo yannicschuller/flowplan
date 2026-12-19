@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
+import { openCommentsPanel } from "./page-top-bar";
 
 // Comments on images in columns (#883): an image alone in its column, once
 // resized, got an empty paragraph after it (every column keeps one), and a
@@ -160,8 +161,7 @@ test("image comments in columns keep border, number, card and their passage (#88
 
   // "Zur Textstelle" in the comments at the top right: the image is the
   // active passage, in view.
-  await page.getByTitle("Kommentare", { exact: true }).click();
-  await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
+  await openCommentsPanel(page);
   const hub = page.locator(".comments-panel");
   const second = hub.getByRole("group", { name: /^Textkommentar zu/ }).filter({ hasText: "Anmerkung zum Zweites" });
   await second.getByRole("link", { name: /Zur Textstelle/ }).click();

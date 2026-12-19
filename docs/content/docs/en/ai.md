@@ -124,7 +124,7 @@ Which model a person or group uses is set under [AI quotas](/ai-quotas#model-per
 
 ### Close pages and spaces to AI
 
-Owners of a workspace or a space can mark a **page** (under **Share → People**) or a **space** (in the space settings) **Closed to AI**. This applies to everyone and to everything below – sub-pages and database records. No AI feature reads this content, even if a person allowed it in their own rules.
+Owners of a workspace or a space can mark a **page** (under **Share**) or a **space** (in the space settings) **Closed to AI**. This applies to everyone and to everything below – sub-pages and database records. No AI feature reads this content, even if a person allowed it in their own rules.
 
 New [contacts databases](/contacts) start closed to the AI; whoever manages the page can open them.
 
