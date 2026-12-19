@@ -88,11 +88,13 @@ test("a journal creates today's page, carries open tasks over and lists past day
   await command({ action: "page.delete", pageId: journal.id });
 });
 
-test("the new page dialog offers the journal type", async ({ page }) => {
+test("the new page dialog offers the journal type", async ({ page }, info) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/");
   // Shift opens the window; a plain click creates an untitled page.
-  await page.locator(".sidebar-toolbar .sidebar-new-page").click({ modifiers: ["Shift"] });
+  // On the phone the tab bar's button opens it.
+  if (info.project.name === "mobile") await page.locator(".mobile-tab-bar").getByRole("button", { name: "Neue Seite" }).tap();
+  else await page.locator(".sidebar-toolbar .sidebar-new-page").click({ modifiers: ["Shift"] });
   await expect(page.getByRole("dialog", { name: "Neue Seite" }).getByRole("radio", { name: "Journal" })).toBeVisible();
 });

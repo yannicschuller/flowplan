@@ -36656,7 +36656,7 @@
       "to": [
         "tests/browser/journal.spec.ts"
       ],
-      "note": "Open the Home button in the visible main area, avoiding the duplicate inside the closed mobile drawer. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
+      "note": "Open the Home button in the visible main area, avoiding the duplicate inside the closed mobile drawer. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. On the phone the tab bar's \"Neue Seite\" opens the dialog; the sidebar is a closed drawer there."
     },
     {
       "from": "modules/settings/ui/admin/monitoring-parts.tsx",
@@ -78102,7 +78102,7 @@
       "to": [
         "tests/browser/feature-blocks.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button."
     },
     {
       "from": "tests/browser/frame-tabs.spec.ts",
@@ -78136,7 +78136,7 @@
       "to": [
         "tests/browser/instance-modules.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button."
     },
     {
       "from": "tests/browser/invite-link-groups.spec.ts",
@@ -86860,7 +86860,7 @@
       "to": [
         "tests/browser/drawio.spec.ts"
       ],
-      "note": "The fork updates drawio.spec to validate values before consuming them. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
+      "note": "The fork updates drawio.spec to validate values before consuming them. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button."
     },
     {
       "from": "tests/browser/e2ee.spec.ts",
@@ -86900,7 +86900,7 @@
       "to": [
         "tests/browser/feature-assistant.spec.ts"
       ],
-      "note": "The fork updates feature-assistant.spec to validate values before consuming them and check declared types at their source. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
+      "note": "The fork updates feature-assistant.spec to validate values before consuming them and check declared types at their source. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button."
     },
     {
       "from": "tests/browser/feature-media.spec.ts",
@@ -86916,7 +86916,7 @@
       "to": [
         "tests/browser/feature-modules.spec.ts"
       ],
-      "note": "The fork updates feature-modules.spec to validate values before consuming them and check declared types at their source. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
+      "note": "The fork updates feature-modules.spec to validate values before consuming them and check declared types at their source. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button."
     },
     {
       "from": "tests/browser/feedback.spec.ts",
@@ -87332,7 +87332,7 @@
       "to": [
         "tests/browser/meta-scope.spec.ts"
       ],
-      "note": "The fork updates meta-scope.spec to validate values before consuming them. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
+      "note": "The fork updates meta-scope.spec to validate values before consuming them. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button."
     },
     {
       "from": "tests/browser/model-viewer-cube.spec.ts",
@@ -88468,7 +88468,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "The fork updates workspace.spec to validate values before consuming them. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). The share panel has Erweitert (unfolds the links) instead of the Links tab and no Fertig button. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\". The relation's header click opens the column menu, then \"Eigenschaft bearbeiten\"."
+      "note": "The fork updates workspace.spec to validate values before consuming them. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). The share panel has Erweitert (unfolds the links) instead of the Links tab and no Fertig button. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\". The relation's header click opens the column menu, then \"Eigenschaft bearbeiten\". \"Eine Idee festhalten\" opens a new untitled page at once, without the dialog."
     },
     {
       "from": "tests/browser/admin-push.spec.ts",

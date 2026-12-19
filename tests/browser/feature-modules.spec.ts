@@ -44,7 +44,7 @@ async function signedIn(browser: Browser, token: string, mobile: boolean) {
 }
 async function openNewPage(page: Page, mobile: boolean) {
   if (mobile) await page.locator(".mobile-tab-bar").getByRole("button", { name: "Neue Seite" }).tap();
-  else await page.getByRole("button", { name: /Neue Seite/ }).first().click({ modifiers: ["Shift"] });
+  else await page.locator(".sidebar-new-page").click({ modifiers: ["Shift"] });
   const dialog = page.getByRole("dialog", { name: "Neue Seite", exact: true });
   await expect(dialog).toBeVisible();
   return dialog;

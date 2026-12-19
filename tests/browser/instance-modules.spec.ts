@@ -67,7 +67,7 @@ test("workflows switched off for the instance: no workflow in new page, an exist
     // the administration last open).
     await page.goto(`${origin}/#home`);
     await page.reload();
-    await page.getByRole("button", { name: /Neue Seite/ }).first().click({ modifiers: ["Shift"] });
+    await page.locator(".sidebar-new-page").click({ modifiers: ["Shift"] });
     const dialog = page.getByRole("dialog", { name: "Neue Seite", exact: true });
     await expect(dialog.getByRole("radio", { name: "Dokument" })).toBeVisible();
     await expect(dialog.getByRole("radio", { name: "Workflow" })).toHaveCount(0);
