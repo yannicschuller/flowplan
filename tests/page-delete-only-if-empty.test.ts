@@ -45,6 +45,18 @@ test("a page with a sub-page stays, and so does the sub-page", async () => {
   assert.equal(await trashed(child), false);
 });
 
+test("an encrypted page stays: its text is not readable on the server", async () => {
+  const page = await create("Verschlüsselt");
+  // The page's space turned encrypted: the server holds only ciphertext, no readable html.
+  await run("UPDATE spaces SET encrypted=1 WHERE id=?", space);
+  try {
+    await refused(page);
+    assert.equal(await trashed(page), false);
+  } finally {
+    await run("UPDATE spaces SET encrypted=0 WHERE id=?", space);
+  }
+});
+
 test("without onlyIfEmpty a page with content is trashed as before", async () => {
   const page = await create("Normal");
   await run("UPDATE documents SET html=? WHERE page_id=?", "<p>Inhalt</p>", page);

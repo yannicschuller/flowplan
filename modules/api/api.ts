@@ -2738,7 +2738,8 @@ async function runCommand(
           await one(`SELECT id FROM pages WHERE id=?${sql.forUpdate()}`, p.id);
           const doc = await one<{ html: string }>(`SELECT html FROM documents WHERE page_id=?${sql.forUpdate()}`, p.id);
           const child = await one("SELECT id FROM pages WHERE parent_id=? AND deleted_at IS NULL LIMIT 1", p.id);
-          if (p.kind !== "document" || !emptyDocumentHtml(doc?.html ?? "") || child) throw new HttpError(412, "Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.");
+          // An encrypted page's text is not readable here: it never counts as empty.
+          if (p.kind !== "document" || (await isEncryptedPage(p)) || !emptyDocumentHtml(doc?.html ?? "") || child) throw new HttpError(412, "Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.");
         }
         await trashPageTree(user, p.id);
         break;
