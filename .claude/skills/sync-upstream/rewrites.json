@@ -78298,7 +78298,7 @@
       "to": [
         "tests/browser/share-request.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and workspace.create return a string ID. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The share panel's add button is Einladen, and it has no Fertig button: Esc closes it."
+      "note": "Use createdResult in Playwright setup to check that page.create and workspace.create return a string ID. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The share panel's add button is Einladen, and it has no Fertig button: Esc closes it. The inbox opens by a fresh load (wide screens: the panel is not kept in the address)."
     },
     {
       "from": "tests/browser/split-page-chrome.spec.ts",
