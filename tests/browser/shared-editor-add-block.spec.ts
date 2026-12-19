@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
 
 // A guest's editor of a shared page (modules/publishing/ui/shared-editor.tsx):
-// the block's "+" opens the block picker with its own search field in a new
-// block below, as in the app; Escape closes it without leaving a "/" there.
+// the block's "+" opens the block picker in a new block below, without a "/"
+// in the text, as in the app: what is typed there filters it, Escape closes
+// it and leaves the empty block.
 test("shared editor: the block “+” opens the picker, Escape leaves no “/”", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "Mouse only: touch screens have no “+”.");
   const errors: string[] = [];
@@ -35,19 +36,24 @@ test("shared editor: the block “+” opens the picker, Escape leaves no “/�
     await plus.click();
     const menu = guest.locator(".slash-menu");
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("combobox")).toBeFocused();
     await expect(editor.locator(":scope > p")).toHaveCount(2);
+    await expect(editor).not.toContainText("/");
     await guest.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(editor).not.toContainText("/");
-    // Picked from its search field: the new block becomes a quote.
+    // Typed in the new block: the menu filters, the new block becomes a
+    // quote, and the text typed next lands in it.
     await guest.mouse.move(box.x + 8, box.y + 6);
     await plus.click();
+    await expect(menu).toBeVisible();
     await guest.keyboard.type("Zitat");
+    await expect(menu.locator('button[data-active="true"]')).toContainText("Zitat");
     await guest.keyboard.press("Enter");
     await expect(menu).toHaveCount(0);
-    await expect(editor.locator(":scope > blockquote")).toHaveCount(1);
+    await guest.keyboard.type("Neu");
+    await expect(editor.locator(":scope > blockquote")).toHaveText("Neu");
     await expect(editor).not.toContainText("/");
+    await expect(editor).not.toContainText("Zitat");
   } finally {
     await visitor.close();
   }
