@@ -25750,6 +25750,15 @@ h3 .block-reactions {
 .text-menu.selection.below {
   transform-origin: top center;
 }
+/* The format bar of a rich-text field (components/rich-text-editor.tsx):
+   moved sideways to stay inside the window (--bar-shift), and below the
+   selection when there is no room above it. */
+.text-menu.selection.rich-text-bar {
+  translate: calc(-50% + var(--bar-shift, 0px)) calc(-100% - 10px);
+}
+.text-menu.selection.rich-text-bar.below {
+  translate: calc(-50% + var(--bar-shift, 0px)) 10px;
+}
 .text-menu.context {
   translate: 2px 2px;
   transform-origin: top left;
