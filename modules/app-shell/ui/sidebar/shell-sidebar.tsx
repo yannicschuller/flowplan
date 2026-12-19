@@ -18,14 +18,14 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { reorderWorkspaces, switchWorkspace } = addressNav;
   const { canAsk } = commands;
   const { act, boot } = core;
-  const { setNewWorkspace } = dialogs;
+  const { inboxPanel, setNewWorkspace } = dialogs;
   const { hydrated, phone, t, touchPhone } = env;
   const { chooseCollapsed, keyHints, mac, mobile, overlayWidth, setMobile, setOverlayWidth, setSidebarWidth, sidebarWidth } = frames;
   const { go } = navigation;
   const { openSearch } = paletteHandle;
   const { hiddenTools, profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
-  const { accountItems, setTrashOpen, trashOpen, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
+  const { accountItems, unreadNotifications, setTrashOpen, trashOpen, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
   const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, visibleTabs } = sidebarTabState;
   const { endTreeHandleWithSidebar } = treeHandle;
   const { treeRoot } = treeUi;
@@ -60,7 +60,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           newPageFromNavigation={newPageFromNavigation}
           setMobile={setMobile}
           chooseCollapsed={chooseCollapsed}
-          inbox={chipNav ? undefined : { props: shell.sidebarPlaces.inboxAction, unread: sidebarModel.unreadNotifications, selected: shell.core.screen === "inbox" }}
+          inbox={chipNav ? undefined : { props: { ...shell.sidebarPlaces.inboxAction, "aria-expanded": inboxPanel }, unread: unreadNotifications, selected: inboxPanel || shell.core.screen === "inbox" }}
         />
         {mainNavShown && (
           <MainNav

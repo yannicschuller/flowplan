@@ -32,7 +32,7 @@ Which settings you see depends on your [settings level](/settings#settings-level
 
 ## The interface
 
-- **Sidebar** on the left: workspace switcher, search, home, inbox, your spaces with the page tree, and below them templates, media, trash and settings.
+- **Sidebar** on the left: workspace switcher, search, home, inbox (the bell at the top), your spaces with the page tree, and below them templates, media, trash and settings.
 - **Home**: recently edited pages, quick starts for a new idea or project, and all pages of your workspace – customizable with widgets (see [Customize your home page](#customize-your-home-page)).
 - **Header** of a page: path, share, comments, favourite and the **Page actions** menu (`…`).
 - **Path:** workspace → parent pages → page, and for an open record → database → record. Every part is a link (also into a new tab). The path follows the structure, not the way you came. When it gets long, **…** folds the middle – a click lists the hidden levels; on a phone only **…** and the current page remain. Pages you may not read do not appear: guests see the path from the page shared with them.

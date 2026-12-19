@@ -37,7 +37,7 @@ export function useShortcutRows(shell: ShellModel) {
   "use no memo";
   const { addPageFlow, commands, core, env, frames, journalOpeners, navigation, paletteHandle, places, prefs, sidePanels, sidebarModel, sidebarPlaces, sidebarTabState, view } = shell;
   const { boot, screen } = core;
-  const { t } = env;
+  const { phone, t } = env;
   const { tabs } = frames;
   const { go, openLibraryHome } = navigation;
   const { libraryPlace } = places;
@@ -69,14 +69,12 @@ export function useShortcutRows(shell: ShellModel) {
     inbox: {
       label: t("Posteingang", "Inbox"),
       icon: Bell,
-      shown: shown.inbox,
+      // On a larger screen the inbox is the bell in the sidebar's head
+      // (a panel beside the sidebar); the phone keeps its row.
+      shown: shown.inbox && phone,
       inBar: true,
       selected: screen === "inbox",
-      place: "inbox",
       run: inboxAction.onClick,
-      aux: (e) => {
-        inboxAction.onAuxClick(e);
-      },
       badges: unreadNotifications > 0 && <span className="notification-count rounded-control">{unreadNotifications}</span>,
     },
     tasks: {

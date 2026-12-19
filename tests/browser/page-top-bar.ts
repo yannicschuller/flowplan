@@ -24,6 +24,8 @@ export async function openCommentsPanel(page: Page) {
   const button = page.getByTitle("Kommentare", { exact: true });
   if (!phoneTopBar(page) && (await button.isVisible())) {
     await button.click();
+    // Wide windows: the button opens "Diskussionen" first, whose "Alle anzeigen" opens the panel.
+    if ((await button.getAttribute("aria-haspopup")) === "menu") await page.getByRole("menuitem", { name: "Alle anzeigen" }).click();
     return;
   }
   await openPageMenu(page);

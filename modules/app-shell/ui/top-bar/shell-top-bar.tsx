@@ -22,6 +22,7 @@ import { Avatar, api } from "@/modules/ui/ui/ui";
 import { hasListedChildren } from "@/modules/app-shell/document-list";
 import { compactHeaderCommand, compactHeaderOn } from "@/modules/database-model/compact-header";
 import { ReadersButton } from "@/modules/documents/ui/page-activity";
+import { DiscussionsButton } from "@/modules/comments/ui/discussions-popover";
 import { useOutlineOpen } from "@/modules/documents/ui/document-outline";
 import { countWords } from "@/modules/documents/ui/focus-bar";
 import { setSmallText, useSmallTextPages } from "@/modules/document-model/small-text-client";
@@ -104,7 +105,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
   const { openPage } = pageOpening;
   const { canRead, mayEdit, openComments, openSplitSearch, reading, splitShown, startPresentation, toggleReading } = pageView;
   const { collectionId, libraryPlace, subspaceId } = places;
-  const { allPagesWide, commentsShown, summaryRoute, titleRoute } = prefs;
+  const { allPagesWide, commentsAbove, commentsShown, summaryRoute, titleRoute } = prefs;
   const { lockProtectedNow } = protectedPages;
   const { describeStep } = shortcutActions;
   const { printOpenPage } = shortcutState;
@@ -237,17 +238,35 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
               <LinkSimple size={20} />
             </button>
             {/* The comments live in the ⋯ menu; the button shows while
-                there are open ones (with their count) or the panel is open. */}
+                there are open ones (with their count) or the panel is open.
+                Wide windows with the panel on the right: a popover first (the
+                last comments, "Alle anzeigen" opens the panel); the phone and
+                the comments above the text keep their direct button. */}
             {!data.encrypted && commentsShown && (comments || openComments > 0) && (
-              <button
-                title={t("Kommentare", "Comments")}
-                aria-label={openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
-                className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : ""}`}
-                onClick={() => comments ? setComments(false) : showCommentsPanel()}
-              >
-                <ChatCircle size={20} />
-                {openComments > 0 && <small className="comments-count">{openComments}</small>}
-              </button>
+              phone || commentsAbove ? (
+                <button
+                  title={t("Kommentare", "Comments")}
+                  aria-label={openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
+                  className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : ""}`}
+                  onClick={() => comments ? setComments(false) : showCommentsPanel()}
+                >
+                  <ChatCircle size={20} />
+                  {openComments > 0 && <small className="comments-count">{openComments}</small>}
+                </button>
+              ) : (
+                <DiscussionsButton
+                  pageId={data.page.id}
+                  comments={data.comments}
+                  textComments={data.page.kind === "document"}
+                  active={comments}
+                  openCount={openComments}
+                  className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : ""}`}
+                  onSeeAll={showCommentsPanel}
+                  onClosePanel={() => setComments(false)}
+                  following={data.following}
+                  onFollow={(follow) => runWorkspaceAction(act({ action: "page.follow", pageId: data.page.id, follow }))}
+                />
+              )
             )}
             {data.encrypted && (
               <span className="e2ee-page-lock" role="img" title={t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")} aria-label={t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")}>

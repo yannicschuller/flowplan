@@ -1893,6 +1893,9 @@
 /* The page browser (#browse) and the sidebar's section preview with "View all". */
 @source "../../app-shell/ui/browse";
 @source "../../app-shell/ui/sidebar/sidebar-section-preview.tsx";
+/* The inbox panel beside the sidebar and the inbox bell in the sidebar's head. */
+@source "../../app-shell/ui/inbox-panel.tsx";
+@source "../../app-shell/ui/sidebar/sidebar-toolbar.tsx";
 
 /* shadcn/ui components for new fork UI (unit U3; components.json aliases.ui). */
 @source "shadcn";
@@ -2176,7 +2179,7 @@
 @source inline("flex-[0_0_theme(--spacing-fixed-168)] flex-[0_0_theme(--spacing-fixed-8)]");
 @source inline("flex-[0_1_theme(--spacing-fixed-48)] flex-[1_1_auto] flex-[1_1_theme(--spacing-fixed-160)]");
 @source inline("flex-[1_1_theme(--spacing-fixed-200)] flex-[1_1_theme(--spacing-fixed-220)]");
-@source inline("flex-[1_1_theme(--spacing-fixed-240)] flex-[1_1_theme(--spacing-fixed-80)] flow-root gap-(--action-gap)");
+@source inline("flex-[1_1_theme(--spacing-fixed-240)] flex-[1_1_theme(--spacing-fixed-80)] flow-root");
 @source inline("gap-(--palette-inset) gap-[0] gap-[0_theme(--spacing-fixed-10)] gap-[0_theme(--spacing-fixed-12)]");
 @source inline("gap-[0_theme(--spacing-fixed-16)] gap-[0_theme(--spacing-fixed-4)]");
 @source inline("gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-14)]");
