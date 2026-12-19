@@ -18,7 +18,7 @@ import type { SectionDef } from "./registry";
 import type { TileSummary } from "./shell";
 
 const ROW =
-  "flex h-7 items-center gap-2 rounded-md px-1.5 text-[0.875rem] font-normal text-foreground no-underline hover-any:bg-hover aria-[current=page]:bg-hover [&>svg:first-child]:size-4 [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-secondary-text";
+  "flex h-7 pointer-coarse:min-h-fixed-44 items-center gap-2 rounded-md px-1.5 text-[0.875rem] font-normal text-foreground no-underline hover-any:bg-hover aria-[current=page]:bg-hover [&>svg:first-child]:size-4 [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-secondary-text";
 const HEADING = "m-0 px-1.5 pt-0 pb-1 text-[0.75rem] font-medium text-muted-foreground";
 
 export type DialogHome = "overview" | "admin" | null;
