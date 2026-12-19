@@ -158,6 +158,26 @@ vertikalem Innenabstand in der 30-px-Zeile; jede Aktion erhält ihren eigenen
 Hoverzustand, ohne die Zeilenfläche zu färben. Auf groben Zeigegeräten bleiben
 die Trefferflächen mindestens 44 px hoch.
 
+Die Tabs oben in der Seitenleiste sind einzelne Knöpfe, so breit wie ihr
+Name (28 px hoch, 8 px Innenabstand), ohne gemeinsamen Rahmen. Der aktive Tab
+erhält die `--hover`-Fläche und `--text`. Zwischen Verknüpfungen und
+Abschnitten liegt in Ruhe nur ein 12-px-Abstand, keine Linie.
+
+Die Seitenleiste wird nur im Modus „Seitenleiste anpassen“ bearbeitet
+(Zeilenmenü oder Link am Listenende). Darin wird jeder Abschnitt eine
+kompakte Zeile mit Symbol und Namen, Griff, Einstellungen und ×; „+ Verknüpfung
+hinzufügen“, „+ Abschnitt hinzufügen“ und eine 1-px-Linie erscheinen nur hier.
+„Fertig“ (Hauptknopf unten) oder Escape beendet den Modus. Der Fokus geht beim
+Betreten auf „Fertig“ und beim Verlassen zurück auf „Seitenleiste anpassen“.
+
+## Datenbankansichten
+
+Ein Klick auf den gezeigten Ansichts-Tab öffnet dasselbe Menü wie ein
+Rechtsklick, unter dem Tab verankert; ein Doppelklick schließt es und
+benennt um. Das „+“ neben den Tabs öffnet am Desktop ein verankertes Popover
+(360 px, Raster mit 4 Spalten), dessen Eintrag die Ansicht sofort anlegt;
+am Telefon bleibt der Dialog mit Name und Typ.
+
 ## Logo
 
 - **Bildmarke:** eine massive Planfläche oben, darunter zwei Ebenen, die
