@@ -91,8 +91,8 @@ export default function SharedEditor({
   const [math, setMath] = useState<MathTarget | null>(null);
   // The "/" menu (#278), as in the app: typed in the text ("inline", the
   // "/" stays and what follows filters) or opened by the toolbar's "+"
-  // ("button", with its own search field). The handle's "+" types a "/"
-  // into a new block below, which opens it inline.
+  // ("button", with its own search field). The handle's "+" opens it with
+  // its search field in a new block below, so no "/" is left behind.
   const [slash, setSlash] = useState<{ from: number; mode: "inline" | "button"; query: string } | null>(null);
   const [slashActive, setSlashActive] = useState(0);
   const slashRef = useLiveRef(slash);
@@ -227,8 +227,7 @@ export default function SharedEditor({
         role: "textbox",
         "aria-multiline": "true",
       },
-      // "/" typed without a key that names it (Android keyboards) – and the
-      // "/" the handle's "+" types (modules/documents/ui/document-block-controls.tsx).
+      // "/" typed without a key that names it (Android keyboards).
       handleTextInput: (view, from, to, text) => {
         const menu = view.editable ? typedMenu(view.state, from, to, text, lastKey.current) : null;
         lastKey.current = "";
@@ -502,7 +501,7 @@ export default function SharedEditor({
           onClose={() => setMath(null)}
         />
       )}
-      <DocumentBlockControls editor={editor} allowLinkedCopies={false}>
+      <DocumentBlockControls editor={editor} allowLinkedCopies={false} onPickBlock={(pos) => openSlash(pos, "button")}>
         <EditorContent editor={editor} className="document-editor" />
       </DocumentBlockControls>
     </div>

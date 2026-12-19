@@ -129,3 +129,30 @@ test("P4 sections: Recents, Upcoming, a database view, Private and Shared", asyn
   await page.reload();
   for (const kind of ["recents", "upcoming", "databaseView", "private", "shared"]) await expect(section(kind)).toBeVisible({ timeout: 30_000 });
 });
+
+// Opened from the keyboard, Escape closes the popover and gives the focus
+// back to the "+" row that opened it, not to the page's body.
+test("Escape in “Add section” and “Add shortcut” returns the focus to the row", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The desktop popover; the phone's sheet restores the focus itself.");
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await command(page, { action: "profile.onboarded" });
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("flowplan-app-promo", "1");
+    } catch {}
+  });
+  await page.goto("/#home");
+  const sidebar = page.locator("aside.sidebar");
+  await customizeSidebar(page);
+  for (const name of ["Abschnitt hinzufügen", "Verknüpfung hinzufügen"]) {
+    const add = sidebar.getByRole("button", { name }).first();
+    await add.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name });
+    await expect(dialog.getByRole("searchbox")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(add).toBeFocused();
+  }
+  await doneCustomizing(page);
+});

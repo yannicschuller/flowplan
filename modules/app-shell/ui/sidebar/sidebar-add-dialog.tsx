@@ -66,6 +66,9 @@ export function SidebarAddDialog({ shell, tab, list, rows, anchor, onClose }: { 
     setQuery("");
   };
   const box = useRef<HTMLDivElement>(null);
+  // The row that opened the popover, focused again when Escape closes it:
+  // else the focus is lost with the popover's search field.
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   const phone = isPhoneLayout();
   // Pressed outside the popover (a phone's sheet has its own overlay).
   const pressed = useEffectEvent((e: Event) => {
@@ -79,7 +82,10 @@ export function SidebarAddDialog({ shell, tab, list, rows, anchor, onClose }: { 
     e.preventDefault();
     e.stopPropagation();
     if (picking || databases) back();
-    else onClose();
+    else {
+      onClose();
+      opener?.focus();
+    }
   });
   useSubscription(() => {
     const away = (e: Event) => pressed(e);
