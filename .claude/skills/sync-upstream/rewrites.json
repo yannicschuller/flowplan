@@ -43142,7 +43142,7 @@
       "to": [
         "tests/browser/sidebar-a11y.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Measure contrast on Home before opening Settings. The modal makes the sidebar inert, so verify the selected tool by its data attribute after clicking it."
     },
     {
       "from": "tests/browser/sidebar-branch-focus.spec.ts",
@@ -78388,7 +78388,7 @@
       "to": [
         "tests/browser/study-offline.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Use the account command signature in the deck fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Use the account command signature in the deck fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Open the notification kinds anchor to expose the study reminder switches in the desktop disclosure and mobile tab."
     },
     {
       "from": "tests/browser/study-optimize.spec.ts",

@@ -142,7 +142,7 @@ test("the daily study reminder is set on #study", async ({ page }, info) => {
   await page.reload();
   await expect(page.locator(".study-reminder").getByRole("switch", { name: "Täglich an fällige Karten erinnern" })).toHaveAttribute("aria-checked", "true");
   // The kind in the settings: push on, inbox off.
-  await page.goto("/#settings/notifications");
+  await page.goto("/#settings/notifications/kinds");
   const kind = page.locator(".notif-kind", { hasText: "Lernerinnerungen" });
   await expect(kind.getByRole("switch", { name: "Lernerinnerungen als Push" })).toHaveAttribute("aria-checked", "true");
   await expect(kind.getByRole("switch", { name: "Lernerinnerungen im Posteingang" })).toHaveAttribute("aria-checked", "false");

@@ -77,7 +77,7 @@ test("the sidebar's resize handle and the split divider show a focus ring by key
 test("the sidebar's hide button stands out in both themes and the tool row tells which place is open (#698)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Phones close the drawer from the tab bar; the tool row is the desktop layout.");
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  await page.goto("/#settings/tags");
+  await page.goto("/#home");
   const hide = page.getByRole("button", { name: "Navigation schließen", exact: true }).first();
   await expect(hide).toHaveClass(/sidebar-hide/);
   for (const dark of [false, true]) {
@@ -100,6 +100,7 @@ test("the sidebar's hide button stands out in both themes and the tool row tells
   }
   await theme(page, false);
   const tools = page.locator("aside.sidebar .sidebar-tools");
-  await expect(tools.getByRole("button", { name: "Einstellungen", exact: true })).toHaveAttribute("aria-current", "page");
+  await tools.getByRole("button", { name: "Einstellungen", exact: true }).click();
+  await expect(tools.locator('[data-sidebar-tool="settings"]')).toHaveAttribute("aria-current", "page");
   await expect(tools.locator("[aria-current]")).toHaveCount(1);
 });

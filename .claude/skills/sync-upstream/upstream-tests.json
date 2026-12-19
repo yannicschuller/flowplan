@@ -4435,7 +4435,7 @@
     },
     "tests/browser/sidebar-a11y.spec.ts": {
       "upstream": "0db5111adb9a9abb23d158d4692280796bc47aa2",
-      "fork": "84e68f35a45921fafed009ffa1f8504e6c574293"
+      "fork": "b41f18971e8c10e3b6388b2be343d994bfe2447c"
     },
     "tests/browser/sidebar-and-records.spec.ts": {
       "upstream": "acb34be3b65a5f2f77c6fd30546212c711419b69",
@@ -4607,7 +4607,7 @@
     },
     "tests/browser/study-offline.spec.ts": {
       "upstream": "d78cda19c293327006478c2b6efd504bf7f9797d",
-      "fork": "520a663618217f15e71ba38bb1ada9bceefe44a4"
+      "fork": "63f2e9a2fc078e52468225fffa36db52aeb81531"
     },
     "tests/browser/study-optimize.spec.ts": {
       "upstream": "b581cd9a0ec061e1588b334f32fe05ca61254be8",
