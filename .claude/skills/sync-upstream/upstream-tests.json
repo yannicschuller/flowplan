@@ -8635,7 +8635,7 @@
     },
     "tests/visual/__screenshots__/settings-home.png": {
       "upstream": "b318d0e994de48e8ff9de18c243081664fd2cfc1",
-      "fork": "66b1b16c9637cf3e2803e87612e5f4f2624e4a08"
+      "fork": "da5fda3ecfbc294d6f18ed3831f3e042a8ca2113"
     },
     "tests/visual/__screenshots__/settings-workspace.png": {
       "upstream": "4324689928d77deb77133c1518bf43d8e9c57c5e",

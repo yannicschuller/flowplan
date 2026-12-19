@@ -90893,7 +90893,7 @@
       "to": [
         "tests/visual/__screenshots__/settings-home.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop overview at #settings/overview now opens inside the settings dialog with its own navigation (Linux visual workflow)."
     },
     {
       "from": "tests/visual/__screenshots__/settings-workspace.png",
