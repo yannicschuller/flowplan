@@ -1222,9 +1222,10 @@ function DatabaseViewBody({
   useListTitleLayout(listRef, listTitleWidth, view.type === "list");
   // A board with nothing to group by (#933, modules/databases/board-group-source.ts):
   // its hint opens the Group page of the view settings (on phones the Group chip).
-  // The Filter chip (phones) or the filter row opened by a column's menu,
-  // with a condition on that property.
-  const [filterChip, setFilterChip] = useState<{ open: boolean; seed?: string }>({ open: false });
+  // The phone's filter sheet or the filter row opened by a column's menu,
+  // with a condition on that property; the phone's seed holds for the view
+  // it was made in, until the sheet closes.
+  const [phoneFilterSeed, setPhoneFilterSeed] = useState<{ view: string; field: string } | null>(null);
   // The seed is used once, when the row starts; `filterRowMount` restarts the
   // row for each column menu's "Filter" and stays as it is afterwards.
   const [filterRowSeed, setFilterRowSeed] = useState<{ view: string; field: string } | null>(null);
@@ -2291,6 +2292,10 @@ function DatabaseViewBody({
   };
   const offeredViewTypes = () => Object.keys(viewIcons).filter(isViewType).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow));
   const [phoneSheet, setPhoneSheet] = useState<PhoneSheet>(null);
+  const choosePhoneSheet = (next: PhoneSheet) => {
+    setPhoneSheet(next);
+    setPhoneFilterSeed(null);
+  };
   // ⌘F / Ctrl+F in a database opened as a page (#1171): its search field
   // (on a phone's table its search sheet) instead of the find on the page –
   // which the same keys reach from the field itself, or with a record open.
@@ -6633,7 +6638,7 @@ function DatabaseViewBody({
             : undefined
         }
         sheet={phoneSheet}
-        onSheet={setPhoneSheet}
+        onSheet={choosePhoneSheet}
         active={{ filter: filter.active, sort: sort.active, group: group.active }}
         filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members) }))}
         onRemoveFilter={viewEditable ? (index) => updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }).catch(reportError) : undefined}
@@ -6671,11 +6676,12 @@ function DatabaseViewBody({
               me={userId}
               editable={viewEditable}
               save={(filterGroup) => updateView({ filters: [], filterGroup })}
+              seed={phoneFilterSeed?.view === view.id ? phoneFilterSeed.field : undefined}
               onAdvanced={() => {
-                setPhoneSheet(null);
+                choosePhoneSheet(null);
                 setFilterOpen(true);
               }}
-              phone={{ onDone: () => setPhoneSheet(null) }}
+              phone={{ onDone: () => choosePhoneSheet(null) }}
             />
           ) : sheet === "sort" ? (
             <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />
@@ -6960,9 +6966,6 @@ function DatabaseViewBody({
             onSearchIn={setSearchIn}
             searchFocus={searchFocus}
             groupExtras={boardGroupPanel}
-            filterOpen={filterChip.open}
-            onFilterOpenChange={(open) => setFilterChip((current) => ({ open, seed: open ? current.seed : undefined }))}
-            filterSeed={filterChip.seed}
           />
         </div>
         <div className="toolbar-right">
@@ -10131,8 +10134,10 @@ function DatabaseViewBody({
                 onEdit={() => openFieldSettings(f)}
                 onChangeType={(type) => changeFieldType(f, type).catch(reportError)}
                 onFilter={() => {
-                  if (phoneLayout) setFilterChip({ open: true, seed: f.id });
-                  else {
+                  if (phoneLayout) {
+                    setPhoneFilterSeed({ view: view.id, field: f.id });
+                    setPhoneSheet("filter");
+                  } else {
                     setFilterRowView(view.id);
                     setFilterRowSeed({ view: view.id, field: f.id });
                     setFilterRowMount((n) => n + 1);

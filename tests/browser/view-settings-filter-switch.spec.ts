@@ -101,3 +101,54 @@ test("a seeded filter condition removed again does not come back with the view",
   expect(await rules("alpha")).toBe(0);
   expect(errors).toEqual([]);
 });
+
+// On a phone a column menu's "Filter" opens the filter sheet with the
+// condition; another view chosen afterwards gets nothing of it.
+test("a phone's column filter stays in its view's filter sheet", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "The filter sheet is the phone's.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async <Input extends { action: string }>(data: Input) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Telefonfilter ${Date.now()}`, kind: "database" });
+  const first = await (await page.request.get(`/api/pages/${db.id}`)).json();
+  await command({
+    action: "database.update",
+    pageId: db.id,
+    version: first.database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "notes", name: "Notizen", type: "text" },
+    ],
+    views: [
+      { id: "alpha", name: "Alpha", type: "table", filters: [], sorts: [] },
+      { id: "beta", name: "Beta", type: "board", filters: [], sorts: [] },
+    ],
+  });
+  await command({ action: "row.create", pageId: db.id, cells: { title: "Eins" } });
+  const rules = async (id: string) => {
+    const views: { id: string; filterGroup?: { rules: unknown[] } }[] = (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.views;
+    return views.find((v) => v.id === id)?.filterGroup?.rules.length ?? 0;
+  };
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".data-table tbody tr")).toHaveCount(1, { timeout: 30_000 });
+  await page.locator('.data-table thead th[data-field-id="notes"]').locator("button").first().tap();
+  await page.getByRole("menu", { name: "Spalte „Notizen“" }).getByRole("menuitem", { name: "Filtern" }).tap();
+  // The sheet shows the condition on Notizen and saves it to Alpha.
+  await expect.poll(() => rules("alpha"), { timeout: 15_000 }).toBe(1);
+  await page.getByRole("button", { name: "Fertig", exact: true }).tap();
+  await openView(page, "Beta");
+  await expect(page.locator(".board")).toBeVisible();
+  await expect(page.locator(".chip-popover")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".data-table, .board").first()).toBeVisible({ timeout: 30_000 });
+  expect(await rules("beta")).toBe(0);
+  expect(errors).toEqual([]);
+});
