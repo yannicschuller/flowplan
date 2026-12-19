@@ -601,7 +601,7 @@ function OptionSearch({
               : t(`${field.name}: Option suchen`, `${field.name}: find an option`)
         }
         aria-busy={busy || undefined}
-        placeholder={create && !look.person ? t("Suchen oder anlegen …", "Find or create …") : t("Suchen …", "Find …")}
+        placeholder={create && !look.person ? t("Option wählen oder anlegen", "Select an option or create one") : t("Suchen …", "Find …")}
         autoComplete="off"
         // Not focused on opening on a touch screen (#625), nor by the
         // record's panel around it (modules/databases/ui/record-property-value.tsx).

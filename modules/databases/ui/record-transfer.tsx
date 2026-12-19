@@ -2,8 +2,9 @@
 import type { Hosts } from "@/modules/ui/host-slots";
 import { databaseError, useDatabaseAction, useLatestRequest } from "./database-action";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useCallback, useId, useState } from "react";
-import { ArrowSquareOut, BellRinging, CalendarX, Clock, Copy, ArrowsLeftRight, CopySimple, DotsThree, Link as LinkIcon, NotePencil, QrCode, SquaresFour, Star, Trash } from "@phosphor-icons/react";
+import { useCallback, useId, useState, type ReactNode } from "react";
+import { ArrowSquareOut, BellRinging, CalendarX, Clock, Copy, ArrowsLeftRight, CopySimple, DotsThree, Link as LinkIcon, NotePencil, PencilSimple, QrCode, Smiley, SquaresFour, Star, Trash } from "@phosphor-icons/react";
+import { isMacPlatform } from "@/modules/ui/keymap";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, PageIcon, api } from "@/modules/ui/ui/ui";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
@@ -38,6 +39,11 @@ export function RecordMenu({
   onFavorite,
   onCopyLink,
   lastEdited,
+  onEditIcon,
+  hasIcon,
+  properties,
+  onEditProperty,
+  shortcuts,
   onClose,
 }: {
   x: number;
@@ -63,19 +69,40 @@ export function RecordMenu({
   onFavorite?: () => void;
   onCopyLink?: () => void;
   lastEdited?: string;
+  // "Edit icon": the record's icon dialog (`hasIcon`: it has one).
+  onEditIcon?: () => void;
+  hasIcon?: boolean;
+  // "Edit property": the row's cells that can be edited in place (a table row).
+  properties?: { id: string; name: string; icon: ReactNode }[];
+  onEditProperty?: (fieldId: string) => void;
+  // The row's keys ⌘D / Ctrl+D and Delete shown beside Duplicate and Delete
+  // (a focused table row has them).
+  shortcuts?: boolean;
   onClose: () => void;
 }) {
   const t = useT();
   const many = count > 1;
+  const mac = isMacPlatform();
+  const keys = shortcuts
+    ? { duplicate: { label: mac ? "⌘D" : "Ctrl+D", keys: mac ? "Meta+D" : "Control+D" }, delete: { label: mac ? "⌫" : t("Entf", "Del"), keys: "Delete Backspace" } }
+    : undefined;
   if (!many) {
     // One record, as a page's menu: the everyday entries first (favourite,
     // open in …, link, duplicate, move, delete), the rest under "More".
     const first: ContextMenuItem[] = [];
     if (onFavorite)
       first.push({ icon: <Star weight={starred ? "fill" : "regular"} />, label: starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites"), run: onFavorite });
+    if (editable && onEditIcon) first.push({ icon: <Smiley />, label: hasIcon ? t("Symbol ändern", "Change icon") : t("Symbol hinzufügen", "Add icon"), run: onEditIcon });
+    if (editable && onEditProperty && properties?.length)
+      first.push({
+        icon: <PencilSimple />,
+        label: t("Eigenschaft bearbeiten", "Edit property"),
+        run: () => {},
+        submenu: properties.map((p) => ({ icon: p.icon, label: p.name, run: () => onEditProperty(p.id) })),
+      });
     if (onOpen) first.push({ icon: <ArrowSquareOut />, label: t("Öffnen in", "Open in"), run: () => {}, submenu: openAsItems(t, { beside: true }, onOpen) });
     if (onCopyLink) first.push({ icon: <LinkIcon />, label: t("Link kopieren", "Copy link"), run: onCopyLink });
-    if (editable) first.push({ icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: onDuplicate });
+    if (editable) first.push({ icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: onDuplicate, shortcut: keys?.duplicate });
     if (editable) first.push({ icon: <ArrowsLeftRight />, label: t("Verschieben nach …", "Move to …"), run: () => onTransfer("move") });
     const more: ContextMenuItem[] = [{ icon: <Copy />, label: t("Kopieren nach …", "Copy to …"), run: () => onTransfer("copy") }];
     if (onQr) more.push({ icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr });
@@ -84,7 +111,7 @@ export function RecordMenu({
     if (editable && onToPage) more.push({ icon: <NotePencil />, label: t("In Seite umwandeln …", "Turn into page …"), run: onToPage });
     if (editable && onApplyTemplate) more.push({ icon: <SquaresFour />, label: t("Vorlage anwenden …", "Apply template …"), run: onApplyTemplate });
     const list: ContextMenuItem[] = [...first, { icon: <DotsThree />, label: t("Mehr", "More"), run: () => {}, submenu: more }];
-    if (editable) list.push("separator", { icon: <Trash />, label: t("Löschen", "Delete"), run: onDelete, danger: true });
+    if (editable) list.push("separator", { icon: <Trash />, label: t("Löschen", "Delete"), run: onDelete, danger: true, shortcut: keys?.delete });
     if (lastEdited) list.push("separator", { icon: <Clock />, label: t(`Zuletzt bearbeitet: ${lastEdited}`, `Last edited: ${lastEdited}`), run: () => {}, disabled: true });
     return <ContextMenu x={x} y={y} label={t("Eintrag", "Record||database noun")} items={list} onClose={onClose} />;
   }

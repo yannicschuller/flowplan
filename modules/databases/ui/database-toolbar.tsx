@@ -76,6 +76,8 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   filterOpen,
   onFilterOpenChange,
   filterSeed,
+  propertiesOpen,
+  onPropertiesOpenChange,
   me,
 }: {
   view: View;
@@ -107,6 +109,9 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   filterOpen?: boolean;
   onFilterOpenChange?: (open: boolean) => void;
   filterSeed?: string;
+  // The Properties chip opened from the "…" at the end of a table's header.
+  propertiesOpen?: boolean;
+  onPropertiesOpenChange?: (open: boolean) => void;
   // The reader: "Ich" in person filters (modules/database-model/me-filter.ts).
   me?: string;
 }) {
@@ -198,6 +203,8 @@ export function DatabaseToolbarChips<Result, FilterResult>({
           name={name(t("Eigenschaften", "Properties"), properties)}
           active={properties.active}
           panelLabel={t("Sichtbare Eigenschaften", "Visible properties")}
+          open={propertiesOpen}
+          onOpenChange={onPropertiesOpenChange}
         >
           {(close) => (
             <PropertiesChipBody

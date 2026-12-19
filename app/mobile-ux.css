@@ -299,6 +299,10 @@ label.hit-check {
     min-height: 44px;
     justify-content: center;
   }
+  /* With the "…" beside it: each half of the cell. */
+  .data-table .add-property:has(.add-property-more) > button {
+    width: 50%;
+  }
   .heading-fold::after {
     content: "";
     position: absolute;

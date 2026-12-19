@@ -22,7 +22,7 @@ import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { setPageModeOverride } from "@/modules/document-model/read-mode";
 import { useOpenMode } from "@/modules/document-model/page-mode-client";
-import { pinnedColumnLefts, pinnedColumnWidth, SELECTION_COLUMN, stickyLeft, tableWidth } from "@/modules/databases/pinned-column";
+import { ADD_COLUMN_WITH_MORE, pinnedColumnLefts, pinnedColumnWidth, SELECTION_COLUMN, stickyLeft, tableWidth } from "@/modules/databases/pinned-column";
 import { frozenFirst, frozenIds, toggleFrozen } from "@/modules/databases/frozen-columns";
 import { clampPage, PAGE_SIZES, pageSizeOf } from "@/modules/databases/table-pages";
 import { clampColumnWidth, COLUMN_MAX, COLUMN_MIN, defaultColumnWidth, draggedColumnWidth } from "@/modules/databases/column-widths";
@@ -303,6 +303,8 @@ import {
   Eye,
   EyeSlash,
   ChatCircle,
+  File as FileIcon,
+  SquaresFour,
 } from "@phosphor-icons/react";
 import { RecordShareDialog } from "@/modules/publishing/ui/record-share-dialog";
 import { RecordSubPages } from "@/modules/databases/ui/record-sub-pages";
@@ -794,6 +796,8 @@ function DatabaseViewBody({
     // before the next word came.
     [optionsText, setOptionsText] = useState<string | null>(null),
     [viewName, setViewName] = useState(""),
+    // The name typed in the "+" popover beside the view tabs.
+    [addViewName, setAddViewName] = useState(""),
     [viewType, setViewType] = useState<View["type"]>("table"),
     // Occurrence of a repeating record opened from the calendar.
     [occurrence, setOccurrence] = useState<{
@@ -942,7 +946,10 @@ function DatabaseViewBody({
   const cellOpenedByClick = useRef(false);
   const [selection, setSelection] = useState<Map<string, number>>(new Map());
   // Right-click on records, and copying or moving them elsewhere.
-  const [recordMenu, setRecordMenu] = useState<{ x: number; y: number; rowIds: string[] } | null>(null);
+  // `cellsOf`: opened on a table row (its group, if grouped) – "Edit property" opens its cells.
+  const [recordMenu, setRecordMenu] = useState<{ x: number; y: number; rowIds: string[]; cellsOf?: { groupKey?: string } } | null>(null);
+  // "Edit icon" from a record's menu: the record whose icon is chosen.
+  const [menuIconRow, setMenuIconRow] = useState<string | null>(null);
   // The board or gallery card whose title is edited in place.
   const [renamingCard, setRenamingCard] = useState<string | null>(null);
   // View tabs: right-click menu, renaming in place, reordering by dragging.
@@ -1199,6 +1206,8 @@ function DatabaseViewBody({
   const [groupChipOpen, setGroupChipOpen] = useState(false);
   // The Filter chip opened by a column's menu, with that property's condition.
   const [filterChip, setFilterChip] = useState<{ open: boolean; seed?: string }>({ open: false });
+  // The toolbar's Properties chip, also opened by the "…" after the table header's "+".
+  const [propertiesChip, setPropertiesChip] = useState(false);
   // "Seitenleiste" beside the view (#392): the view narrows, the panel
   // takes the right column. Too narrow for that: a page of its own (a
   // dialog across the window where the database is not the page itself).
@@ -1544,6 +1553,8 @@ function DatabaseViewBody({
   const phoneLayout = useMedia(PHONE_MEDIA);
   const [phoneTables, setPhoneTable] = usePhoneTables();
   const phoneTableView = phoneLayout && view.type === "table" && routeNavigation && !compact && !record;
+  // The "…" after the table header's "+": where the toolbar with its Properties chip is shown.
+  const headerMore = editable && !compact && !phoneTableView;
   const phoneCards = phoneTableView && !showsPhoneTable(phoneTables, view.id);
   // "Seiten" (#1173): the table (not grouped, not the phone's cards) in
   // pages; back to the first one whenever what it shows changes – the view,
@@ -4978,6 +4989,19 @@ function DatabaseViewBody({
     if (!(target instanceof Element)) return;
     if (target.closest("input, textarea, select, [contenteditable=true], .inline-cell")) return;
     const cell = target.closest<HTMLElement>("td[data-keyboard-cell]");
+    // The focused row itself (or its title): ⌘D / Ctrl+D duplicates it,
+    // Delete or Backspace moves it to the trash (undo in the notice) – the
+    // selected records when it is one of them, as in the row's menu.
+    if ((target === e.currentTarget || target.classList.contains("row-title-link")) && rowEditable(r) && !e.altKey && !e.shiftKey) {
+      const mac = isMacPlatform();
+      const mod = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      const operation = mod && shortcutLetter(e) === "d" ? "duplicate" : !e.metaKey && !e.ctrlKey && (e.key === "Delete" || e.key === "Backspace") ? "delete" : null;
+      if (operation) {
+        e.preventDefault();
+        recordsAction(selection.has(r.id) && selection.size > 1 ? [...selection.keys()] : [r.id], operation).catch(reportError);
+        return;
+      }
+    }
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (cell && target !== cell) return;
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -5011,6 +5035,23 @@ function DatabaseViewBody({
       e.preventDefault();
       setRowId(r.id);
     }
+  }
+  // The record icon dialog (#788: the page icon dialog's tabs Emoji ·
+  // Symbole · Bild), from the open record or from a record's menu.
+  function rowIconDialog(row: Row, onClose: () => void) {
+    const save = async (icon: string) => {
+      if (await act({ action: "row.appearance", rowId: row.id, version: row.version, icon })) onClose();
+    };
+    return (
+      <Modal sheet open title={t("Symbol des Eintrags", "Record icon")} onClose={onClose}>
+        <IconChoice
+          current={row.icon || ""}
+          image={{ pageId: page.id, images: data.images || [] }}
+          onSelect={save}
+          onRemove={row.icon ? () => save("") : undefined}
+        />
+      </Modal>
+    );
   }
   function tableRow(r: Row, groupKey?: string, tree?: { depth: number; children: number }) {
     const title = cellText(r.cells[fields[0].id]) || t("Ohne Titel", "Untitled");
@@ -5576,13 +5617,45 @@ function DatabaseViewBody({
               {/* Table views on phones, as cards or the table: the round
                   "+" (quick add) instead. */}
               {!phoneTableView && (
-                <button
-                  className="button primary compact"
-                  onClick={() => createRow()}
-                >
-                  <Plus size={16} />
-                  {t("Neu", "New")}
-                </button>
+                // "Neu" makes a record (with the default template, if any);
+                // the caret beside it picks a template, an empty record or
+                // opens the record templates.
+                <span className="new-record-split inline-flex">
+                  <button
+                    className="button primary compact"
+                    onClick={() => createRow()}
+                  >
+                    <Plus size={16} />
+                    {t("Neu", "New")}
+                  </button>
+                  <Dropdown.Root>
+                    <Dropdown.Trigger asChild>
+                      <button className="button primary compact new-record-caret" aria-label={t("Neuer Eintrag aus Vorlage", "New record from a template")} title={t("Neuer Eintrag aus Vorlage", "New record from a template")}>
+                        <CaretDown size={12} aria-hidden="true" />
+                      </button>
+                    </Dropdown.Trigger>
+                    <Dropdown.Portal>
+                      <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+                        {data.rowTemplates?.map((template) => (
+                          <Dropdown.Item key={template.id} className="dropdown-item" onSelect={() => createRow({}, true, template.id).catch(reportError)}>
+                            <Copy />
+                            <span>{template.name}</span>
+                            {!!template.is_default && <small className="dropdown-hint">{t("Standard", "Default||record template")}</small>}
+                          </Dropdown.Item>
+                        ))}
+                        <Dropdown.Item className="dropdown-item" onSelect={() => createRow({}, true, null).catch(reportError)}>
+                          <FileIcon />
+                          <span>{t("Leerer Eintrag", "Empty record")}</span>
+                        </Dropdown.Item>
+                        <Dropdown.Separator className="dropdown-separator" />
+                        <Dropdown.Item className="dropdown-item" onSelect={() => setManageTemplates(true)}>
+                          <SquaresFour />
+                          <span>{t("Datensatzvorlagen …", "Record templates …")}</span>
+                        </Dropdown.Item>
+                      </Dropdown.Content>
+                    </Dropdown.Portal>
+                  </Dropdown.Root>
+                </span>
               )}{" "}
               <DatabaseTools
                 onAddProperty={allowFieldChanges ? openProperties : undefined}
@@ -5759,7 +5832,7 @@ function DatabaseViewBody({
         if (!rowId || !data.rows.some((r) => r.id === rowId)) return;
         e.preventDefault();
         const rowIds = selection.has(rowId) && selection.size > 1 ? [...selection.keys()] : [rowId];
-        setRecordMenu({ x: e.clientX, y: e.clientY, rowIds });
+        setRecordMenu({ x: e.clientX, y: e.clientY, rowIds, ...(record.tagName === "TR" && { cellsOf: { groupKey: record.dataset.rowGroup } }) });
       }}
     >
       {backgroundDrop && (
@@ -5817,6 +5890,7 @@ function DatabaseViewBody({
               key={v.id}
               ref={v.id === view.id ? revealCurrentTab : undefined}
               aria-current={v.id === view.id ? "true" : undefined}
+              aria-haspopup={v.id === view.id && viewEditable ? "menu" : undefined}
               className={`${v.id === view.id ? "selected" : ""}${viewDrop?.id === v.id ? (viewDrop.after ? " view-drop-after" : " view-drop-before") : ""}${draggedView === v.id ? " dragging" : ""}`}
               onClick={(e) => {
                 if (pressTab.swallowed()) return;
@@ -5848,6 +5922,8 @@ function DatabaseViewBody({
               {v.default && views.length > 1 && (
                 <Star className="view-default-mark" size={11} weight="fill" aria-hidden />
               )}
+              {/* The shown view opens its menu on a click: a caret on hover says so. */}
+              {v.id === view.id && viewEditable && <CaretDown className="view-tab-caret" size={11} aria-hidden="true" />}
             </button>
           );
         })}
@@ -5886,9 +5962,10 @@ function DatabaseViewBody({
           </Dropdown.Root>
         )}
         {viewEditable && (
-          // A popover at the "+": one click adds a view of that type, named
-          // after it (a double-click on its tab renames it).
-          <Dropdown.Root>
+          // A popover at the "+": an optional name, then one click adds a
+          // view of that type, named as typed or after the type (a
+          // double-click on its tab renames it).
+          <Dropdown.Root onOpenChange={(open) => open && setAddViewName("")}>
             <Dropdown.Trigger asChild>
               <button className="icon-button" title={t("Ansicht hinzufügen", "Add view")} aria-label={t("Ansicht hinzufügen", "Add view")}>
                 <Plus />
@@ -5897,12 +5974,26 @@ function DatabaseViewBody({
             <Dropdown.Portal>
               <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown view-add-menu" align="start" sideOffset={4} aria-label={t("Neue Ansicht", "New view")}>
                 <Dropdown.Label className="view-add-menu-title">{t("Neue Ansicht", "Add a new view")}</Dropdown.Label>
+                <input
+                  className="view-add-name"
+                  aria-label={t("Name der Ansicht", "View name")}
+                  placeholder={t("Name (optional)", "Name (optional)")}
+                  maxLength={80}
+                  value={addViewName}
+                  onChange={(e) => setAddViewName(e.target.value)}
+                  // Typing stays in the field: the menu's letter search and
+                  // Space/Enter selection do not take the keys. Escape closes
+                  // the menu, the arrows move to the types.
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape" && e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Tab") e.stopPropagation();
+                  }}
+                />
                 <div className="view-add-grid">
                   {offeredViewTypes().map((type) => {
                     const Icon = viewIcons[type];
                     return (
                       <Dropdown.Item key={type} className="view-add-item" title={t(...viewTypeHints[type])} onSelect={() => {
-                        addView(type, t(...viewTypeNames[type])).catch(reportError);
+                        addView(type, addViewName.trim() || t(...viewTypeNames[type])).catch(reportError);
                       }}>
                         <Icon size={20} aria-hidden />
                         <span>{t(...viewTypeNames[type])}</span>
@@ -5943,6 +6034,8 @@ function DatabaseViewBody({
             filterOpen={filterChip.open}
             onFilterOpenChange={(open) => setFilterChip((current) => ({ open, seed: open ? current.seed : undefined }))}
             filterSeed={filterChip.seed}
+            propertiesOpen={propertiesChip}
+            onPropertiesOpenChange={setPropertiesChip}
           />
         </div>
         <div className="toolbar-right">
@@ -6126,7 +6219,7 @@ function DatabaseViewBody({
               // The selection column is wider on touch screens
               // (--selection-column, app/mobile-ux.css); the pinned first
               // column narrower on phones (modules/databases/pinned-column.ts).
-              width: tableWidth(visibleFields.map(columnWidth), editable, frozenCount > 0),
+              width: tableWidth(visibleFields.map(columnWidth), editable, frozenCount > 0, headerMore ? ADD_COLUMN_WITH_MORE : undefined),
             }}
           >
             <colgroup>
@@ -6139,8 +6232,9 @@ function DatabaseViewBody({
                   }}
                 />
               ))}
-              {/* The "+" column: 44 px, a whole touch target (app/mobile-ux.css). */}
-              {editable && <col style={{ width: 44 }} />}
+              {/* The "+" column: 44 px, a whole touch target (app/mobile-ux.css);
+                  with the "…" beside it 68 px. */}
+              {editable && <col style={{ width: headerMore ? ADD_COLUMN_WITH_MORE + 2 : 44 }} />}
             </colgroup>
             <thead>
               <tr>
@@ -6300,6 +6394,19 @@ function DatabaseViewBody({
                     >
                       <Plus size={16} />
                     </button>
+                    {headerMore && (
+                      <button
+                        type="button"
+                        className="add-property-more"
+                        aria-label={t("Sichtbare Eigenschaften", "Visible properties")}
+                        title={t("Sichtbare Eigenschaften", "Visible properties")}
+                        aria-haspopup="dialog"
+                        aria-expanded={propertiesChip}
+                        onClick={() => setPropertiesChip(true)}
+                      >
+                        <DotsThree size={16} weight="bold" aria-hidden />
+                      </button>
+                    )}
                   </th>
                 )}
               </tr>
@@ -9576,45 +9683,12 @@ function DatabaseViewBody({
       </Modal>
         );
       })()}
-      {selected && rowIconPicker && (
-        <Modal sheet
-          open
-          title={t("Symbol des Eintrags", "Record icon")}
-          onClose={() => setRowIconPicker(false)}
-        >
-          {/* The page icon dialog's tabs Emoji · Symbole · Bild (#788). */}
-          <IconChoice
-            current={selected.icon || ""}
-            image={{ pageId: page.id, images: data.images || [] }}
-            onSelect={async (icon) => {
-              if (
-                await act({
-                  action: "row.appearance",
-                  rowId: selected.id,
-                  version: selected.version,
-                  icon,
-                })
-              )
-                setRowIconPicker(false);
-            }}
-            onRemove={
-              selected.icon
-                ? async () => {
-                    if (
-                      await act({
-                        action: "row.appearance",
-                        rowId: selected.id,
-                        version: selected.version,
-                        icon: "",
-                      })
-                    )
-                      setRowIconPicker(false);
-                  }
-                : undefined
-            }
-          />
-        </Modal>
-      )}
+      {selected && rowIconPicker && rowIconDialog(selected, () => setRowIconPicker(false))}
+      {(() => {
+        // "Edit icon" from a record's menu (a row, card or list item).
+        const row = menuIconRow ? data.rows.find((r) => r.id === menuIconRow) : undefined;
+        return row && rowIconDialog(row, () => setMenuIconRow(null));
+      })()}
       {selected && rowCoverPicker && (
         <CoverPicker
           page={{ ...page, cover: selected.cover || "", cover_position: 50 }}
@@ -9783,6 +9857,29 @@ function DatabaseViewBody({
             const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
             const at = row ? new Date(row.updated_at) : null;
             return at && !Number.isNaN(at.getTime()) ? at.toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" }) : undefined;
+          })()}
+          {...(() => {
+            // One record this person may change: its icon; on a table row
+            // also its cells in place and the row's keys.
+            const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
+            if (!row || !rowEditable(row)) return {};
+            const cellsOf = recordMenu.cellsOf;
+            const editableCells = cellsOf ? visibleFields.filter((f) => f.id !== fields[0].id && !computedTypes.includes(f.type) && !fieldLocked(row, f)) : [];
+            return {
+              onEditIcon: () => setMenuIconRow(row.id),
+              hasIcon: !!row.icon,
+              shortcuts: !!cellsOf,
+              properties: editableCells.map((f) => ({ id: f.id, name: f.name, icon: <FieldTypeIcon field={f} /> })),
+              onEditProperty: (fieldId: string) => {
+                const f = editableCells.find((x) => x.id === fieldId);
+                if (!f) return;
+                if (f.type === "checkbox") updateCell(row, f, !row.cells[f.id]).catch(reportError);
+                else {
+                  cellOpenedByClick.current = false;
+                  setEditingCell({ rowId: row.id, fieldId: f.id, groupKey: cellsOf?.groupKey });
+                }
+              },
+            };
           })()}
           onClose={() => setRecordMenu(null)}
         />

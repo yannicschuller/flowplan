@@ -3666,6 +3666,27 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   color: var(--text) !important;
   background: color-mix(in srgb, var(--text) 8%, var(--bg)) !important;
 }
+/* The shown tab's caret: a click opens the view's menu. It keeps its room
+   and appears on hover or keyboard focus; touch screens hold the tab. */
+.view-tab-caret {
+  margin-left: -2px;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+.database-tabs > button:focus-visible .view-tab-caret {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .database-tabs > button:hover .view-tab-caret {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .view-tab-caret {
+    display: none;
+  }
+}
 .database-tabs > .icon-button {
   border-radius: var(--radius-control);
   padding: 0;
@@ -3913,6 +3934,18 @@ tr:hover .row-open,
 .data-table .add-property {
   width: 35px;
   min-width: 35px;
+}
+/* "+" and "…" (the visible properties) side by side: 68 px, the <col> in
+   modules/screens/ui/database-view.tsx. */
+.data-table .add-property:has(.add-property-more) {
+  width: 68px;
+  min-width: 68px;
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+.data-table .add-property:has(.add-property-more) > button {
+  width: 30px;
+  justify-content: center;
 }
 .data-table tfoot td {
   height: auto;
@@ -23125,6 +23158,10 @@ h3 .block-reactions {
   font-size: var(--text-sm);
   font-weight: 500;
 }
+.view-add-name {
+  width: calc(100% - 8px);
+  margin: 0 4px 8px;
+}
 .view-add-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -35235,4 +35272,20 @@ td > span > .required-missing:only-child {
   min-height: 0;
   padding: 14px 16px;
   gap: 8px;
+}
+
+/* The toolbar's "Neu" with its caret (templates, empty record): one split
+   button (modules/screens/ui/database-view.tsx). */
+.new-record-split {
+  gap: 1px;
+}
+.new-record-split > .button:first-child {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.new-record-split > .new-record-caret {
+  min-width: 26px;
+  padding-inline: 6px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
