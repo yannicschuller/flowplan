@@ -87,7 +87,9 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
   // The database found by its name (#929); Enter on a database asks for the record.
   const search = dialog.getByRole("combobox", { name: "Ziel suchen" });
   await search.fill(`Anforderungen ${tag}`);
-  await expect(dialog.getByRole("option").first()).toContainText(`Anforderungen ${tag}`);
+  // The destinations' list: the workspace <select> above it (shown once the
+  // account has a second workspace, e.g. from earlier specs) has options too.
+  await expect(dialog.getByRole("listbox", { name: "Ziele" }).getByRole("option").first()).toContainText(`Anforderungen ${tag}`);
   await search.press("Enter");
   await expect(dialog.getByLabel("Unter Eintrag")).toBeVisible();
   await dialog.getByLabel("Unter Eintrag").selectOption({ label: `U3a Schnittstelle ${tag}` });
