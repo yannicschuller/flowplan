@@ -609,7 +609,7 @@ export function FilterChipRow<Result>({
   onPickerOpenChange: (open: boolean) => void;
   me?: string;
   // A column menu's "Filter": the row shows a condition on that property
-  // with its panel open. `onSeedUsed`: it has been used, once.
+  // with its panel open. `onSeedUsed`: the row that used it went away.
   seed?: string;
   onSeedUsed?: () => void;
 }) {
@@ -617,19 +617,16 @@ export function FilterChipRow<Result>({
   const { draft, change, seededIndex } = useFilterDraft(view, save, { seed, fields, editable });
   // The condition whose panel is open (its place in the list).
   const [openRule, setOpenRule] = useState<number | null>(seededIndex >= 0 ? seededIndex : null);
-  const seedUsed = useEffectEvent(() => onSeedUsed?.());
-  const [seeded] = useState(!!seed);
-  useSubscription(() => {
-    if (seeded) seedUsed();
-    return () => {};
-  }, [seeded]);
+  // The seed is spent once the row goes (another view, the row hidden):
+  // the next row starts without it.
+  const spendSeed = useCallback(() => () => onSeedUsed?.(), [onSeedUsed]);
   const zones = useTimeZones();
   const filterNow = useFilterClock(hasRelativeFilters(draft) || hasClockFormulas(fields, relatedSchemas));
   const nested = hasNestedFilterGroups(draft);
   const conditions = draft.rules.filter((rule): rule is Filter & { kind: "condition" } => rule.kind === "condition");
   const clear = () => change({ kind: "group", join: "and", rules: [] });
   return (
-    <div className="filter-row" role="group" aria-label={t("Aktive Filter", "Active filters")}>
+    <div ref={spendSeed} className="filter-row" role="group" aria-label={t("Aktive Filter", "Active filters")}>
       {nested ? (
         <ChipPopover
           icon={<Funnel size={14} />}

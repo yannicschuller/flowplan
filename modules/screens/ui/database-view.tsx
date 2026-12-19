@@ -1229,6 +1229,7 @@ function DatabaseViewBody({
   // row for each column menu's "Filter" and stays as it is afterwards.
   const [filterRowSeed, setFilterRowSeed] = useState<{ view: string; field: string } | null>(null);
   const [filterRowMount, setFilterRowMount] = useState(0);
+  const clearFilterRowSeed = useCallback(() => setFilterRowSeed(null), []);
   // "Seitenleiste" beside the view (#392): the view narrows, the panel
   // takes the right column. Too narrow for that: a page of its own (a
   // dialog across the window where the database is not the page itself).
@@ -6972,7 +6973,7 @@ function DatabaseViewBody({
         <FilterChipRow
           key={`${view.id}:${filterRowMount}`}
           seed={filterRowSeed?.view === view.id ? filterRowSeed.field : undefined}
-          onSeedUsed={() => setFilterRowSeed(null)}
+          onSeedUsed={clearFilterRowSeed}
           view={view}
           fields={fields}
           related={related}
