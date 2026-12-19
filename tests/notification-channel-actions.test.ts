@@ -67,6 +67,22 @@ function button(text: string) {
   return item;
 }
 
+// A command of the inbox head's ⋯ menu (Mark all as read …): open the menu, then take the item.
+async function openHeadMenu() {
+  if (document.querySelector('[role="menuitem"]')) return;
+  const trigger = button("More actions");
+  await act(async () => { trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+}
+const headItem = (text: string) => {
+  const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent.trim() === text);
+  assert.ok(item, text + " in " + document.body.textContent.slice(0, 250));
+  return item;
+};
+async function markAll() {
+  await openHeadMenu();
+  await act(async () => headItem("Mark all as read").click());
+}
+
 function reply<T>(data: T, status = 200) {
   replies.push(async () => new win.Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } }));
 }
@@ -354,7 +370,7 @@ test("failed inbox commands keep older rows unread and let the reader retry once
   }));
   reply({ notifications: [{ ...item, id: "two", body: "older", created_at: "2026-01-01T01:00:00Z" }], more: false });
   await act(async () => button("Load older").click());
-  await act(async () => button("Mark all as read").click());
+  await markAll();
   assert.equal(document.querySelectorAll('[aria-label="Mark as read"]').length, 2);
   const remove = button("Remove notification: older");
   await act(async () => { remove.click(); remove.click(); });
@@ -628,13 +644,14 @@ test("mark all waits for the older inbox page before changing read state", async
   const page = Promise.withResolvers<BrowserResponse>();
   replies.push(() => page.promise);
   await act(async () => button("Load older").click());
-  assert.equal(button("Mark all as read").disabled, true);
-  await act(async () => button("Mark all as read").click());
+  await openHeadMenu();
+  assert.equal(headItem("Mark all as read").getAttribute("aria-disabled"), "true");
+  await act(async () => headItem("Mark all as read").click());
   assert.equal(writes, 0);
   await act(async () => page.resolve(win.Response.json({
     notifications: [{ ...item, id: "two", body: "older", created_at: "2026-01-01T01:00:00Z" }], more: false,
   })));
-  await act(async () => button("Mark all as read").click());
+  await markAll();
   assert.equal(writes, 1);
   assert.equal(document.querySelectorAll('[aria-label="Mark as read"]').length, 1);
 });

@@ -7,23 +7,27 @@
 // panel shows, not with the page.
 import { errorText } from "@/modules/platform/error-message";
 import { useState } from "react";
+import { ArrowCircleUp } from "@phosphor-icons/react";
 import { commentReady, type CommentNode } from "@/modules/document-model/comment-content";
 import type { InlineMessage, InlineThread } from "@/modules/document-model/inline-comment-types";
 import { CommentBody } from "@/modules/editor-kit/ui/comment-body";
 import { CommentComposer } from "@/modules/editor-kit/ui/comment-composer";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api } from "@/modules/ui/ui/ui";
+import { api, Avatar } from "@/modules/ui/ui/ui";
 import { threadsUrl } from "./thread-feed";
 
 export default function CommentHubReply({
   pageId,
   thread,
   onSent,
+  author,
 }: {
   pageId: string;
   thread: InlineThread;
   // After a reply: the list loads the threads again (count, order).
   onSent: () => void | Promise<void>;
+  // The signed-in person: their avatar stands before the field.
+  author?: { id: string; name: string };
 }) {
   const t = useT();
   const [body, setBody] = useState(""),
@@ -50,11 +54,16 @@ export default function CommentHubReply({
     <div className="mt-1.5 display-grid gap-1.5">
       {count > 0 &&
         (replies ? (
-          <ul className="comment-hub-replies m-0 display-grid list-none gap-1.5 border-l-2 border-l-border py-0 pr-0 pl-2.5" aria-label={t("Antworten", "Replies")}>
+          <ul className="comment-hub-replies m-0 display-grid list-none gap-1.5 border-l border-l-border py-0 pr-0 pl-2.5" aria-label={t("Antworten", "Replies")}>
             {replies.map((m) => (
-              <li key={m.id}>
-                <strong className="text-sm-plus">{m.name}</strong>
-                {m.deleted ? <p>{t("Kommentar gelöscht", "Comment deleted")}</p> : <CommentBody content={m.content} body={m.body} />}
+              <li key={m.id} className="flex items-start gap-1.5">
+                <span className="mt-0.5 flex-none [&_.avatar]:size-5 [&_.avatar]:text-[0.5rem]">
+                  <Avatar name={m.name} small />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <strong className="text-sm-plus">{m.name}</strong>
+                  {m.deleted ? <p>{t("Kommentar gelöscht", "Comment deleted")}</p> : <CommentBody content={m.content} body={m.body} />}
+                </div>
               </li>
             ))}
           </ul>
@@ -65,7 +74,7 @@ export default function CommentHubReply({
         ))}
       {thread.resolved ? null : (
         <form
-          className="display-grid gap-1.5"
+          className="flex items-start gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             if (busy || !commentReady(body, content)) return;
@@ -86,8 +95,20 @@ export default function CommentHubReply({
             }
           }}
         >
+          {author && (
+            <span className="mt-1 flex-none [&_.avatar]:size-5 [&_.avatar]:text-[0.5rem]">
+              <Avatar name={author.name} userId={author.id} small />
+            </span>
+          )}
           <CommentComposer
             key={thread.id}
+            compact
+            placeholder={t("Antworten …", "Reply …")}
+            trailing={
+              <button type="submit" className="comment-send" aria-label={t("Antwort senden", "Send reply")} title={t("Antwort senden", "Send reply")} disabled={busy || !commentReady(body, content)}>
+                <ArrowCircleUp weight="fill" aria-hidden />
+              </button>
+            }
             label={t("Antwort", "Reply||noun")}
             pageId={pageId}
             body={body}
@@ -98,9 +119,6 @@ export default function CommentHubReply({
               setContent(next ?? null);
             }}
           />
-          <button className="button primary compact [justify-self:start]" disabled={busy || !commentReady(body, content)}>
-            {t("Antwort senden", "Send reply")}
-          </button>
         </form>
       )}
       {error && (
