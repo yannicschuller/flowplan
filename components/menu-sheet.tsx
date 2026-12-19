@@ -9,24 +9,18 @@
 // and the keyboard (app/mobile-ux.css, .menu-sheet). Its items, roles and
 // arrow keys stay Radix's.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { forwardRef, useCallback, useEffect, useLayoutEffect, useState, type ComponentPropsWithoutRef, type ForwardedRef } from "react";
-import { useT } from "./i18n";
+import { forwardRef, lazy, Suspense, useCallback, useEffect, useState, type ComponentPropsWithoutRef } from "react";
 import { useMedia } from "./use-media";
-import { useSheetDrag } from "./sheet-drag";
-import { SheetHeader } from "./ui-kit/panels";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
-import { menuSheetTitle } from "@/lib/menu-sheet";
+
+// The sheet's parts (title, grab handle, swiping, the lifted finger) load
+// once the screen is a phone's: desktop pages keep them out of their
+// bundles (the document budget, scripts/quality).
+const loadChrome = () => import("./menu-sheet-chrome");
+const MenuSheetChrome = lazy(() => loadChrome().then((m) => ({ default: m.MenuSheetChrome })));
 
 /** The class a menu presented as a sheet carries (app/mobile-ux.css). */
 export const MENU_SHEET = "menu-sheet";
-
-// Closes the open menu the way Escape does: Radix listens on the document
-// and only its topmost layer (this menu) takes it; the focus returns to the
-// menu's button.
-export function dismissMenu(menu: Element | null) {
-  if (!menu?.isConnected) return;
-  menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
-}
 
 type Extra = {
   // The sheet's title on phones; by default the menu's aria-label or the
@@ -34,8 +28,10 @@ type Extra = {
   sheetTitle?: string;
 };
 
-function useMenuSheet(ref: ForwardedRef<HTMLDivElement>, label: string | undefined, sheetTitle: string | undefined) {
-  const t = useT();
+type ContentProps = ComponentPropsWithoutRef<typeof Dropdown.Content> & Extra;
+
+/** Radix's DropdownMenu.Content; a bottom sheet on phones. */
+export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function MenuContent({ sheetTitle, className, children, ...props }, ref) {
   const phone = useMedia(SHEET_MEDIA);
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const setRef = useCallback(
@@ -46,53 +42,10 @@ function useMenuSheet(ref: ForwardedRef<HTMLDivElement>, label: string | undefin
     },
     [ref],
   );
-  const [title, setTitle] = useState(sheetTitle ?? label ?? "");
-  useLayoutEffect(() => {
-    if (!phone || !element) return;
-    // The button that opened it names the menu (aria-controls is Radix's).
-    const trigger = element.id ? document.querySelector(`[aria-controls="${CSS.escape(element.id)}"]`) : null;
-    setTitle(menuSheetTitle({ sheetTitle, label, trigger: trigger?.getAttribute("aria-label") ?? trigger?.textContent ?? null }, t("Menü", "Menu")));
-  }, [phone, element, sheetTitle, label, t]);
-  // A menu opened by a long press appears under the finger that is still
-  // down (the page tree, a card, a row): when it lifts, the browser's
-  // mouse events of that touch (mousedown, click, contextmenu) land on the
-  // sheet – its scrim or an item – instead of the row, whose own handlers
-  // used to swallow them: the focus left the menu and it closed, or the
-  // item under the finger was chosen. They are swallowed here until a new
-  // finger or pointer comes down; a real tap still works.
+  // Fetched as soon as the screen is a phone's, before a menu opens.
   useEffect(() => {
-    if (!phone || !element) return;
-    const scrim = element.parentElement;
-    if (!scrim) return;
-    let fresh = false;
-    const down = () => {
-      fresh = true;
-    };
-    const swallow = (event: Event) => {
-      // detail 0: a click by keyboard (Enter on the close button), no lift.
-      if (fresh || !event.isTrusted || (event as MouseEvent).detail === 0) return;
-      if (!(event.target instanceof Node) || !scrim.contains(event.target)) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    };
-    const kinds = ["mousedown", "mouseup", "click", "contextmenu"] as const;
-    window.addEventListener("pointerdown", down, true);
-    for (const kind of kinds) window.addEventListener(kind, swallow, true);
-    return () => {
-      window.removeEventListener("pointerdown", down, true);
-      for (const kind of kinds) window.removeEventListener(kind, swallow, true);
-    };
-  }, [phone, element]);
-  const close = useCallback(() => dismissMenu(element), [element]);
-  useSheetDrag(element, phone, { onDismiss: close, media: SHEET_MEDIA });
-  return { phone, setRef, title, close };
-}
-
-type ContentProps = ComponentPropsWithoutRef<typeof Dropdown.Content> & Extra;
-
-/** Radix's DropdownMenu.Content; a bottom sheet on phones. */
-export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function MenuContent({ sheetTitle, className, children, ...props }, ref) {
-  const { phone, setRef, title, close } = useMenuSheet(ref, props["aria-label"], sheetTitle);
+    if (phone) void loadChrome();
+  }, [phone]);
   return (
     <Dropdown.Content
       {...props}
@@ -100,7 +53,11 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
       ref={setRef}
       className={phone ? `${className ?? ""} ${MENU_SHEET}`.trim() : className}
     >
-      {phone && <SheetHeader title={title} onClose={close} />}
+      {phone && (
+        <Suspense fallback={null}>
+          <MenuSheetChrome element={element} label={props["aria-label"]} sheetTitle={sheetTitle} />
+        </Suspense>
+      )}
       {children}
     </Dropdown.Content>
   );
