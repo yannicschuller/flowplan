@@ -314,7 +314,7 @@ test("only people who may read the page load, a password is never kept, the file
 
   // A password: sent to Nextcloud for this load, kept nowhere.
   const password = "s3cret-pass";
-  await assert.rejects(() => nc.openNextcloudForUser(reader, { pageId: page, url: locked }, deps), (e: { code?: string; status?: number }) => e.code === "password" && e.status === 401);
+  await assert.rejects(() => nc.openNextcloudForUser(reader, { pageId: page, url: locked }, deps), (e: { code?: string; status?: number }) => e.code === "password" && e.status === 403);
   await assert.rejects(() => nc.openNextcloudForUser(reader, { pageId: page, url: locked, password: "nope" }, deps), (e: { code?: string }) => e.code === "wrong-password");
   const unlocked = await nc.openNextcloudForUser(reader, { pageId: page, url: locked, password }, deps);
   assert.equal(unlocked.name, "Locked.pdf");

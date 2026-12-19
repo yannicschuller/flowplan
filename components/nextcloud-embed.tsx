@@ -12,7 +12,6 @@
 // and is not kept. No frame of Nextcloud.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { ArrowSquareOut, Cloud, File, FileDoc, FileImage, FilePdf, FileText, LockSimple, X } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "./i18n";
 import { PdfInline } from "./pdf-viewer";
@@ -22,10 +21,11 @@ import { sizeText } from "@/lib/size-text";
 import { nextcloudShareOf, storedNextcloudShare } from "@/lib/nextcloud-links";
 import { rememberNextcloud, rememberedNextcloud, setNextcloudConsent, useNextcloudConsent, type NextcloudOpened } from "@/lib/nextcloud-consent";
 import type { Locale } from "@/lib/i18n";
+// This module loads only where a Nextcloud embed shows
+// (components/nextcloud-embed-lazy.tsx): the document's bundle does not
+// carry the card and its viewers.
+import type { NextcloudContext } from "./nextcloud-embed-lazy";
 
-// Where a card is: the page (and record) in the app, or the link on a
-// published page – the server checks that the embed is on it.
-export type NextcloudContext = { pageId?: string; rowId?: string; shareToken?: string };
 type Failure = { code: string; message: string };
 type State = { status: "idle" } | { status: "loading" } | { status: "password"; wrong: boolean } | { status: "failed"; failure: Failure } | { status: "ready"; file: NextcloudOpened };
 
@@ -230,18 +230,6 @@ export function NextcloudEmbed({ src, title, context, published = false }: { src
   );
 }
 
-// The block in the editor; `context` comes from the editor (its page and record).
-export function nextcloudEmbedView(context: NextcloudContext) {
-  return function NextcloudEmbedView({ node, selected }: NodeViewProps) {
-    const { src, title, width } = node.attrs as { src: string; title: string; width: number };
-    return (
-      <NodeViewWrapper className={`consent-embed nextcloud-embed${selected ? " is-selected" : ""}`} data-nextcloud-embed={src} data-width={width && width !== 100 ? width : undefined} contentEditable={false}>
-        <NextcloudEmbed src={src} title={title} context={context} />
-      </NodeViewWrapper>
-    );
-  };
-}
-
 // Read-only documents and published pages (components/read-only-document.tsx):
 // each stored card becomes the interactive one. `published`: never loads
 // on its own.
@@ -273,3 +261,5 @@ export function mountNextcloudEmbeds(root: ParentNode, locale: Locale, context: 
     });
   };
 }
+
+export default NextcloudEmbed;

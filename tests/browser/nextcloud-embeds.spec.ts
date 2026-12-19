@@ -43,7 +43,7 @@ test("a Nextcloud embed shows its card, loads through Flowplan on a click and as
     const body = route.request().postDataJSON() as { url: string; password?: string; pageId?: string };
     loads.push(body);
     if (body.url === LOCKED && body.password !== "s3cret-pass")
-      return route.fulfill({ status: body.password ? 403 : 401, contentType: "application/json", body: JSON.stringify({ error: "password", code: body.password ? "wrong-password" : "password" }) });
+      return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "password", code: body.password ? "wrong-password" : "password" }) });
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ src: `/api/nextcloud/${HANDLE}`, name: body.url === LOCKED ? "Locked.pdf" : "Q3.pdf", size: 2048, mime: "application/pdf", view: "pdf" }) });
   });
   await page.route(`**/api/nextcloud/${HANDLE}`, (route) => route.fulfill({ status: 200, contentType: "application/pdf", body: samplePdf(["Quarterly report", "Page two"]) }));

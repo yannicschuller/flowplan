@@ -1,7 +1,7 @@
 "use client";
 import { useLocale, useT } from "./i18n";
 import { mountConsentEmbeds } from "./consent-embed";
-import { mountNextcloudEmbeds } from "./nextcloud-embed";
+import { mountNextcloudEmbeds } from "./nextcloud-embed-lazy";
 import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { WhiteboardEmbedView } from "./whiteboard/embed";

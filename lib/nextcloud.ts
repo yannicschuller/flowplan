@@ -250,11 +250,14 @@ export function sniffType(data: Buffer): string {
   return "application/octet-stream";
 }
 
+// A share's password is never answered with 401: the app reads a 401 from
+// /api/ as an ended session and goes to the sign-in page (components/ui.tsx
+// endedSession); `code` tells the card what to ask.
 function answerFailure(status: number, withPassword: boolean): never {
   if (status === 401)
     throw withPassword
       ? new NextcloudError(403, "wrong-password", ct("Das Passwort stimmt nicht.", "The password is wrong."))
-      : new NextcloudError(401, "password", ct("Diese Freigabe ist mit einem Passwort geschützt.", "This share is protected by a password."));
+      : new NextcloudError(403, "password", ct("Diese Freigabe ist mit einem Passwort geschützt.", "This share is protected by a password."));
   if (status === 403) throw new NextcloudError(403, "no-download", ct("Diese Freigabe erlaubt kein Herunterladen.", "This share does not allow downloads."));
   if (status === 404 || status === 410) throw new NextcloudError(404, "missing", ct("Die Freigabe gibt es nicht mehr: abgelaufen oder entfernt.", "The share no longer exists: it expired or was removed."));
   throw failed();
