@@ -33,7 +33,7 @@ Anyone who has the link can pass it on – a published page is public. To contro
 
 ### Who may share publicly on this instance {since=0.13.0}
 
-The administration can limit public sharing against abuse ([Account limits](/account-limits#public-sharing)): new accounts may then publish, create links in the **Links** tab and make forms public only some days after they were created and with a confirmed e-mail address, and there can be a daily limit of new public links and publications. The share dialog then greys out the switch and **+ New link** and says why – with the date it becomes possible. Sharing with people and members-only forms are not affected.
+The administration can limit public sharing against abuse ([Account limits](/account-limits#public-sharing)): new accounts may then publish, create links under **Advanced** and make forms public only some days after they were created and with a confirmed e-mail address, and there can be a daily limit of new public links and publications. The share dialog then greys out the switch and **+ New link** and says why – with the date it becomes possible. Sharing with people and members-only forms are not affected.
 
 ## Links to other sites {since=0.13.0}
 
@@ -65,11 +65,11 @@ A [flashcard deck](/flashcards) shows its **Study** view through a link with its
 
 ## How the page looks to others {since=0.11.6}
 
-Published and link-shared pages look the way you see them: where the page icon sits (above or next to the title), your font and whether done tasks are struck through come from your settings under **Appearance & language** when you publish or create the link. In the share dialog's **Web** tab you can change them for one publication (**Page icon**, **Font**, **Strike through done tasks**) without changing your own settings. Light or dark mode and language are the visitor's own.
+Published and link-shared pages look the way you see them: where the page icon sits (above or next to the title), your font and whether done tasks are struck through come from your settings under **Appearance & language** when you publish or create the link. In the share dialog's **Publish** tab you can change them for one publication (**Page icon**, **Font**, **Strike through done tasks**) without changing your own settings. Light or dark mode and language are the visitor's own.
 
 ## Previews in messengers and social networks {since=0.11.6}
 
-When you share the address of a publication in a messenger or social network, the preview shows the page's title, the start of its text (about 200 characters) and its cover image. A page without text, or with a cover colour instead of an image, shows only the title. If the publication is behind a password or has expired, the preview shows nothing of the page, only Flowplan's general one. The same goes for named links from the **Links** tab.
+When you share the address of a publication in a messenger or social network, the preview shows the page's title, the start of its text (about 200 characters) and its cover image. A page without text, or with a cover colour instead of an image, shows only the title. If the publication is behind a password or has expired, the preview shows nothing of the page, only Flowplan's general one. The same goes for named links from **Advanced**.
 
 ## Report content {since=0.12.4}
 

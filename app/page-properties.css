@@ -152,6 +152,22 @@ button.page-tag:focus-visible,
   background: var(--hover);
   color: var(--text);
 }
+/* Shown while the pointer is over the page's header or its properties, or the
+   focus is in them (as "Cover hinzufügen" above it); always on touch
+   screens, which have no hover. */
+.page-properties-add {
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.page-content:has(.document-header:hover, .page-properties:hover, .page-properties:focus-within) .page-properties-add,
+.page-properties-add:is(:focus-visible, [data-state="open"], [aria-expanded="true"]) {
+  opacity: 1;
+}
+@media (hover: none), (pointer: coarse) {
+  .page-properties-add {
+    opacity: 1;
+  }
+}
 /* Empty: a quiet line in the muted colour – not faded further, so the
    button keeps a 4.5:1 contrast (quality budgets, axe). */
 .page-properties-list {
