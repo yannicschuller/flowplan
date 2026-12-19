@@ -11,6 +11,8 @@ test("settings opened as a dialog stay one while the window narrows, with what w
   await page.goto("/#settings/appearance");
   const dialog = page.getByRole("dialog", { name: "Einstellungen & Mitglieder" });
   await expect(dialog).toBeVisible({ timeout: 30_000 });
+  const shell = page.locator(".app-shell");
+  await expect(shell).toHaveJSProperty("inert", true);
   const search = dialog.getByRole("searchbox", { name: "Einstellung suchen" });
   await search.fill("Farbe");
   await page.setViewportSize({ width: 700, height: 900 });
@@ -19,4 +21,8 @@ test("settings opened as a dialog stay one while the window narrows, with what w
   await expect(search).toHaveValue("Farbe");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(search).toHaveValue("Farbe");
+  await expect(shell).toHaveJSProperty("inert", true);
+  await dialog.getByRole("button", { name: "Schließen", exact: true }).first().click();
+  await expect(dialog).toBeHidden();
+  await expect(shell).toHaveJSProperty("inert", false);
 });

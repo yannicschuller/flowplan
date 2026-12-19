@@ -14,7 +14,7 @@ import { openQuickCapture } from "../open-quick-capture";
 import { SettingsFrame } from "@/modules/settings-kit/ui/settings-frame";
 import { PageScreen } from "./page-screen";
 import type { ShellModel } from "../shell-model";
-export function ShellScreens({ shell }: { shell: ShellModel }) {
+export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; settingsDialog: boolean }) {
   "use no memo";
   const { addPageFlow, addressNav, core, dialogs, env, frames, navigation, pageOpening, places, prefs, shortcutActions, sidebarModel, sidebarPlaces, sidebarTabState, spaceTree, view } = shell;
   const { addPage, createLibraryPage, setFileUploadDialog } = addPageFlow;
@@ -228,7 +228,7 @@ export function ShellScreens({ shell }: { shell: ShellModel }) {
         </div>
       )}
       {screen === "settings" && (
-        <SettingsFrame>
+        <SettingsFrame wide={settingsDialog}>
           <Settings
             key={boot.workspace.id}
             onWorkspaceExit={(id) => {

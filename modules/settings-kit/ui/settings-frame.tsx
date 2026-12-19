@@ -29,17 +29,20 @@ const FrameContext = createContext(false);
 // True while the settings are shown as a dialog (wide screens).
 export const useSettingsDialog = () => useContext(FrameContext);
 
-export function SettingsFrame({ children }: { children: ReactNode }) {
-  const t = useT();
+export function useSettingsDialogOpen(open: boolean) {
   // The frame is chosen once per opening: a window resized across 768px
   // keeps it, since switching would mount the settings anew and drop what
   // was typed but not saved. On the client the first read decides, so a
   // page rendered on the server still takes the dialog on a wide screen.
   const frame = useMemo(() => {
     let chosen: boolean | undefined;
-    return { snapshot: () => (chosen ??= window.matchMedia(SETTINGS_DIALOG_MEDIA).matches), subscribe: () => () => {} };
-  }, []);
-  const wide = useSyncExternalStore(frame.subscribe, frame.snapshot, () => false);
+    return { snapshot: () => open && (chosen ??= window.matchMedia(SETTINGS_DIALOG_MEDIA).matches), subscribe: () => () => {} };
+  }, [open]);
+  return useSyncExternalStore(frame.subscribe, frame.snapshot, () => false);
+}
+
+export function SettingsFrame({ children, wide }: { children: ReactNode; wide: boolean }) {
+  const t = useT();
   if (!wide) return <FrameContext.Provider value={false}>{children}</FrameContext.Provider>;
   return (
     <FrameContext.Provider value>

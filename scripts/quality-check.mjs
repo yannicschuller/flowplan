@@ -403,6 +403,7 @@ async function checkPage(browser, base, path, vp, options = {}) {
     for (const root of document.querySelectorAll('[aria-hidden="true"]'))
       for (const el of [root, ...root.querySelectorAll(focusable)]) {
         if (!el.matches(focusable) || el.closest("[inert]") || el.disabled) continue;
+        if (el.matches('span[data-base-ui-focus-guard][data-type="inside"]:empty')) continue;
         const tabindex = el.getAttribute("tabindex");
         if (tabindex !== null && Number(tabindex) < 0) continue;
         if (el.type === "hidden" || !el.checkVisibility({ visibilityProperty: true })) continue;
