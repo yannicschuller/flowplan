@@ -81,7 +81,9 @@ test("every card in Settings shows its level's mark", () => {
   const files = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name)) : d.name.endsWith(".tsx") ? [join(dir, d.name)] : []));
   for (const file of files("components")) {
-    if (file === join("components", "settings-ui.tsx") || file.startsWith(join("components", "settings", "admin"))) continue;
+    // The loading placeholder (components/skeleton.tsx, #1354) borrows the
+    // card's class for its size and place only; it is no card and has no level.
+    if (file === join("components", "settings-ui.tsx") || file === join("components", "skeleton.tsx") || file.startsWith(join("components", "settings", "admin"))) continue;
     assert.doesNotMatch(readFileSync(file, "utf8"), /className=["{`][^"}`]*(?<![\w-])setting-group(?![\w-])/, `${file} builds a card without SettingGroup`);
   }
 });

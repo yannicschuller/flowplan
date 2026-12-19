@@ -92,8 +92,8 @@
   },
   "app/globals.css": {
     "radius": 163,
-    "fontSize": 1187,
-    "hex": 635
+    "fontSize": 1186,
+    "hex": 634
   },
   "app/group-access.css": {
     "fontSize": 5
@@ -176,6 +176,9 @@
   "app/page-embed.css": {
     "fontSize": 5
   },
+  "app/page-loading.css": {
+    "fontSize": 5
+  },
   "app/page-properties.css": {
     "fontSize": 1
   },
@@ -202,7 +205,7 @@
   },
   "app/scheduling.css": {
     "radius": 1,
-    "fontSize": 13,
+    "fontSize": 11,
     "hex": 1
   },
   "app/settings-dialog.css": {
