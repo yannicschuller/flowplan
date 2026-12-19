@@ -90821,7 +90821,7 @@
       "to": [
         "tests/visual/__screenshots__/document-en.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding, default locale and editor styles (quote, callout, code block); upstream's baseline shows upstream's UI."
     },
     {
       "from": "tests/visual/__screenshots__/document.png",
@@ -90829,7 +90829,7 @@
       "to": [
         "tests/visual/__screenshots__/document.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding, default locale and editor styles (quote, callout, code block); upstream's baseline shows upstream's UI."
     },
     {
       "from": "tests/visual/__screenshots__/home-dark.png",
@@ -90853,7 +90853,7 @@
       "to": [
         "tests/visual/__screenshots__/phone-document.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding, default locale and editor styles (quote, callout, code block); upstream's baseline shows upstream's UI."
     },
     {
       "from": "tests/visual/__screenshots__/phone-drawer-dark.png",

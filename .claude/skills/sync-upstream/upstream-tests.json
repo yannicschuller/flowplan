@@ -8583,11 +8583,11 @@
     },
     "tests/visual/__screenshots__/document-en.png": {
       "upstream": "fa148b3bcc5b614208c2c96d262a164e7cfddc2e",
-      "fork": "d9b441124a6ee9d633dc6013e8ae8335e3412a6e"
+      "fork": "4e71343f99ade3d18503b43a609a5c241ca13473"
     },
     "tests/visual/__screenshots__/document.png": {
       "upstream": "bb6b41b4e8e9fbd2a23e337b48d214f6c2468c58",
-      "fork": "58c2cd7786c3f798161ade84655caae5a62b4c5f"
+      "fork": "5945e48c788482654d3d0225fbe411effc60ad64"
     },
     "tests/visual/__screenshots__/home-dark.png": {
       "upstream": "380f10ec35a52556e9722ce712ab5998c30cb56b",
@@ -8599,7 +8599,7 @@
     },
     "tests/visual/__screenshots__/phone-document.png": {
       "upstream": "3a762102b8bfe63bfe9606e4ac715997069a09d2",
-      "fork": "0685f1129d9add44c8041bc05a0c7d615c81cfc0"
+      "fork": "f76d8a25c1a502f0384778f0c14c624a33b20939"
     },
     "tests/visual/__screenshots__/phone-drawer-dark.png": {
       "upstream": "627e33609c2eaa93803f2d9c47345cbfaf4bb752",
