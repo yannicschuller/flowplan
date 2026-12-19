@@ -79,7 +79,7 @@
   padding: 0 6px;
   margin-left: -7px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
 }
 .library-back {
@@ -137,7 +137,7 @@
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--muted);
 }
@@ -175,7 +175,7 @@
   height: 100%;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -212,7 +212,7 @@
   margin: -24px 0 0 14px;
   position: relative;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   font-size: 24px;
 }
@@ -230,7 +230,7 @@
   margin: auto 14px 14px;
   padding-top: 6px;
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 
 /* A book's table of contents. */
@@ -247,7 +247,7 @@
   padding: 0;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .library-chapter + .library-chapter {
@@ -312,12 +312,12 @@
 .library-results a:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .library-count {
   flex: none;
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 .library-add {
@@ -357,7 +357,7 @@
 }
 .library-results li {
   padding: 10px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 .library-results li:hover {
   background: var(--hover);
@@ -368,7 +368,7 @@
 }
 .library-result-page {
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .library-result-snippet {
   margin: 4px 0 0 24px;
@@ -446,7 +446,7 @@
   justify-content: center;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--secondary);
 }
 a.book-nav-step:hover {
@@ -474,7 +474,7 @@ span.book-nav-step {
   min-width: 0;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text);
   text-decoration: none;
 }
@@ -492,7 +492,7 @@ span.book-nav-step {
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .book-next-title {
   max-width: 100%;
@@ -574,7 +574,7 @@ span.book-nav-step {
 .library-who-note {
   margin: 4px 8px 8px;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.45;
 }
 .library-group-title {
@@ -608,7 +608,7 @@ span.book-nav-step {
   margin: 0 0 22px;
   padding: 14px 14px 6px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .library-shelf-head {
@@ -628,7 +628,7 @@ span.book-nav-step {
 }
 .library-shelf-name h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 650;
   overflow-wrap: anywhere;
 }
@@ -638,7 +638,7 @@ span.book-nav-step {
 .library-shelf-name:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .library-shelf-head .library-who {
   margin-left: auto;
@@ -691,7 +691,7 @@ span.book-nav-step {
   height: 100%;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -711,9 +711,9 @@ span.book-nav-step {
   justify-content: center;
   width: 38px;
   height: 38px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--hover);
-  font-size: 20px;
+  font-size: var(--text-xl);
 }
 .library-reading-text {
   display: flex;
@@ -730,7 +730,7 @@ span.book-nav-step {
 .library-reading-page {
   overflow: hidden;
   color: var(--secondary);
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -758,7 +758,7 @@ span.book-nav-step {
   min-height: 32px;
   padding: 4px 8px 4px 4px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--secondary);
   font: inherit;
@@ -814,7 +814,7 @@ span.book-nav-step {
   height: 120px;
   margin: 0 0 -24px;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--hover);
 }
 .library-overview-cover img {
@@ -826,7 +826,7 @@ span.book-nav-step {
   position: relative;
   margin-left: 16px;
   padding: 6px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 /* Its own text, read-only, above the contents. */
@@ -834,7 +834,7 @@ span.book-nav-step {
   margin: -4px 0 22px;
   padding: 14px 18px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
 }
 .document-editor.library-intro-text {
@@ -873,7 +873,7 @@ span.book-nav-step {
   margin: 0;
   padding: 6px 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 

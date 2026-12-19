@@ -84,6 +84,25 @@ Regeln:
 - Die Seitenoption „Serif“ im Editor bleibt Georgia (Lesetext des Nutzers,
   kein Markenelement).
 
+## Skala
+
+Gleiche Elemente sehen gleich aus (#1354). Neue Regeln in `app/*.css`
+nehmen die Stufen aus `app/globals.css`, keine festen px-Werte:
+
+| Was | Tokens |
+| --- | --- |
+| Schriftgrößen | `--text-xs` 11 · `--text-sm` 12 · `--text-md` 13 · `--text-base` 14 · `--text-lg` 16 · `--text-xl` 20 px (auf dem Telefon xs/sm 14, md/base 15) |
+| Ecken | `--radius-xs` 4 · `--radius-sm` 6 · `--radius-md` 8 · `--radius-lg` 12 px · `--radius-full` |
+| Höhen von Bedienelementen | `--control-sm` 28 · `--control-md` 32 · `--control-lg` 36 px, Touch `--control-touch` 44 px |
+| Abstände | `--space-1` … `--space-8` (4 … 32 px in 4er-Schritten) |
+| Farben | nur Tokens (siehe oben) |
+
+`tests/css-scale.test.ts` zählt feste px-Ecken, px-Schriftgrößen und
+Hex-Farben pro Datei; bestehende Stellen stehen in
+`tests/fixtures/css-scale-allowlist.json`, und diese Liste darf nur
+kleiner werden. Feste Schriftgrößen werden bereichsweise auf die Tokens
+umgestellt, weil die kleinen Stufen auf dem Telefon wachsen.
+
 ## Logo
 
 - **Bildmarke:** eine massive Planfläche oben, darunter zwei Ebenen, die
@@ -103,8 +122,11 @@ Regeln:
 
 ## Form und Tiefe
 
-- `--radius: 10px` für Knöpfe, Felder, Karten; Dialoge und die
-  Anmeldekarte runder (16–17 px), Chips und Tags kleiner (4–6 px).
+- Ecken nur aus der Skala (#1354): `--radius-xs` 4 px (Tags, Inline-Code),
+  `--radius-sm` 6 px (Chips, kleine Knöpfe), `--radius-md` 8 px (Knöpfe,
+  Felder, Karten), `--radius-lg` 12 px (Dialoge, Popover, große Karten),
+  `--radius-full` (Pillen, runde Knöpfe). Die Anmeldekarte bleibt runder
+  (16–17 px).
 - Linien vor Schatten. Schatten (`--shadow`) nur für schwebende Ebenen:
   Menüs, Dialoge, Popover, gezogene Elemente. Warm getönt, nie grau-blau.
 

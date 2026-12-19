@@ -36,7 +36,7 @@
   min-width: 0;
   padding: 4px;
   border: 1px dashed var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .editor-column[data-width="20"] {
   --column-width: 20;
@@ -238,7 +238,7 @@
   left: var(--handle-left, 0);
   width: 16px;
   margin-left: -8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   pointer-events: auto;
   cursor: col-resize;
   touch-action: none;

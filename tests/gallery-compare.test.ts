@@ -111,7 +111,7 @@ test("sortChanges keeps the manifest's order", () => {
 test("themeCss takes Flowplan's light and dark tokens from app/globals.css", () => {
   const globals = readFileSync(join(import.meta.dirname, "..", "app/globals.css"), "utf8");
   const css = themeCss(globals);
-  for (const token of ["--bg", "--surface", "--text", "--muted", "--border", "--blue", "--radius", "--font-ui"])
+  for (const token of ["--bg", "--surface", "--text", "--muted", "--border", "--blue", "--radius-md", "--font-ui"])
     assert.match(css, new RegExp(`^  ${token}: `, "m"), token);
   // Dark both by the system setting and by the page's toggle.
   assert.match(css, /@media \(prefers-color-scheme: dark\) \{\n  :root:not\(\[data-theme="light"\]\) \{\n    --bg: /);

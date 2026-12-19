@@ -9,7 +9,7 @@
   gap: 6px 10px;
   padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }
 .call-captions-bar p,
@@ -37,7 +37,7 @@
   gap: 4px;
   margin: 0;
   padding: 8px 10px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--text);
   color: var(--bg);
   font-size: var(--text-base);
@@ -58,7 +58,7 @@
   gap: 6px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }
 .call-poll-question {
@@ -110,7 +110,7 @@
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -175,14 +175,14 @@
 .call-attendance-table th {
   padding-top: 2px;
   color: var(--muted);
-  font-size: var(--text-xs-plus);
+  font-size: var(--text-xs);
   font-weight: 500;
 }
 .call-attendance-note {
   margin: 0;
   padding: 4px 16px 14px;
   color: var(--muted);
-  font-size: var(--text-xs-plus);
+  font-size: var(--text-xs);
 }
 /* The call log (chat) and its badge of missed calls. */
 .call-log-button {
@@ -194,7 +194,7 @@
   right: -4px;
   min-width: 14px;
   padding: 0 3px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--danger-solid);
   color: var(--on-danger);
   font-size: 10px;

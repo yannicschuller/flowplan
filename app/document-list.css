@@ -103,7 +103,7 @@ button.doclist-place {
   padding: 0 6px;
   margin-left: -6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   text-align: left;
   font: inherit;
@@ -134,7 +134,7 @@ button.doclist-place:hover {
   height: 32px;
   padding: 0 9px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--muted);
 }
@@ -171,7 +171,7 @@ button.doclist-place:hover {
   height: 26px;
   padding: 0 4px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--secondary);
   font: inherit;
@@ -189,7 +189,7 @@ button.doclist-place:hover {
 }
 .doclist-count {
   padding: 2px 14px 6px;
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .doclist-items {
@@ -204,7 +204,7 @@ button.doclist-place:hover {
   align-items: flex-start;
   gap: 9px;
   padding: 8px 8px 9px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   cursor: pointer;
   user-select: none;
@@ -257,7 +257,7 @@ button.doclist-place:hover {
 }
 .doclist-date {
   flex-shrink: 0;
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -270,7 +270,7 @@ button.doclist-place:hover {
   color: var(--secondary);
 }
 .doclist-path {
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .doclist-preview:empty {

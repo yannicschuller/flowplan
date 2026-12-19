@@ -8,7 +8,7 @@
   display: flex;
   align-items: center;
   margin: 0 12px 0 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .collection-nav > .favorite-nav {
   flex: 1;
@@ -80,7 +80,7 @@
   max-width: 100%;
   margin-top: 6px;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--secondary);
   font-family: var(--font-mono);
@@ -111,7 +111,7 @@
 .collection-note {
   margin: 8px 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
   font-size: var(--text-md);
@@ -138,7 +138,7 @@
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .collection-table-wrap:focus-visible {
   outline: 2px solid var(--blue);
@@ -216,7 +216,7 @@
   height: 44px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--muted);
   font-size: 22px;
@@ -250,7 +250,7 @@
 }
 .collection-what-title {
   margin: 0;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--text);
 }
@@ -269,7 +269,7 @@
   min-height: 30px;
   max-width: 100%;
   padding: 0 4px 0 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue-light);
   color: var(--blue);
   font-size: var(--text-md);
@@ -289,7 +289,7 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: none;
   color: inherit;
 }
@@ -316,7 +316,7 @@
 }
 .collection-quick .toolbar-chip {
   height: 30px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* The picker of one quick condition, below the chips. */
 .collection-picker {
@@ -324,7 +324,7 @@
   gap: 8px;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .collection-picker-options {
@@ -338,7 +338,7 @@
   min-height: 30px;
   padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--bg);
   color: var(--text);
   font-size: var(--text-md);
@@ -387,7 +387,7 @@
   margin: 0;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .collection-group.depth-1 {
   background: var(--surface);
@@ -425,7 +425,7 @@
 }
 .collection-cond {
   padding: 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--hover);
 }
 .collection-cond > .icon-button {
@@ -436,7 +436,7 @@
   max-width: 100%;
   padding: 5px 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
   font: inherit;
