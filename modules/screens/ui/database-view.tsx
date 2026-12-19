@@ -946,14 +946,18 @@ function DatabaseViewBody({
   const cellOpenedByClick = useRef(false);
   const [selection, setSelection] = useState<Map<string, number>>(new Map());
   // Right-click on records, and copying or moving them elsewhere.
-  const [recordMenu, setRecordMenu] = useState<{ x: number; y: number; rowIds: string[] } | null>(null);
+  // `occurrence`: opened on a repeating entry's later date in a calendar.
+  const [recordMenu, setRecordMenu] = useState<{ x: number; y: number; rowIds: string[]; occurrence?: boolean } | null>(null);
   // "Termin bearbeiten …" in a calendar's record menu: the calendar opens
   // that record's date dialog. "Kalender abonnieren …" in a view's menu.
   const [editDateRequest, setEditDateRequest] = useState<{ rowId: string }>();
   const [subscribeView, setSubscribeView] = useState<string | null>(null);
   const subscribeShown = useCalendarSubscribeShown();
   // The board or gallery card whose title is edited in place.
+  // The card or list item being renamed: its record and group (a record
+  // shown in two groups has one field open, not two fighting for focus).
   const [renamingCard, setRenamingCard] = useState<string | null>(null);
+  const renameKey = (r: Row, groupKey?: string) => `${groupKey ?? ""}\u0000${r.id}`;
   // View tabs: right-click menu, renaming in place, reordering by dragging.
   // On phones the menu is a bottom sheet (`sheet`), opened from the view
   // chips or by a long press on a tab.
@@ -4216,7 +4220,7 @@ function DatabaseViewBody({
     );
   }
   function card(r: Row, groupKey?: string) {
-    const renaming = renamingCard === r.id;
+    const renaming = renamingCard === renameKey(r, groupKey);
     const titleText = recordTitleText(r) || t("Ohne Titel", "Untitled");
     const renamable = rowEditable(r) && titleMode(fields[0]) === "text" && !fieldLocked(r, fields[0]);
     const comments = commentCounts.get(r.id) || 0;
@@ -4332,7 +4336,7 @@ function DatabaseViewBody({
                 className="icon-button"
                 title={t("Titel umbenennen", "Rename")}
                 aria-label={t(`Eintrag umbenennen: ${titleText}`, `Rename record: ${titleText}`)}
-                onClick={() => setRenamingCard(r.id)}
+                onClick={() => setRenamingCard(renameKey(r, groupKey))}
               >
                 <PencilSimple size={14} aria-hidden />
               </button>
@@ -5311,7 +5315,7 @@ function DatabaseViewBody({
     );
   }
   function listRow(r: Row, groupKey?: string) {
-    const renaming = renamingCard === r.id;
+    const renaming = renamingCard === renameKey(r, groupKey);
     const titleText = recordTitleText(r) || t("Ohne Titel", "Untitled");
     const renamable = rowEditable(r) && titleMode(fields[0]) === "text" && !fieldLocked(r, fields[0]);
     const inner = (
@@ -5368,7 +5372,7 @@ function DatabaseViewBody({
             className="icon-button list-rename"
             title={t("Titel umbenennen", "Rename")}
             aria-label={t(`Eintrag umbenennen: ${titleText}`, `Rename record: ${titleText}`)}
-            onClick={() => setRenamingCard(r.id)}
+            onClick={() => setRenamingCard(renameKey(r, groupKey))}
           >
             <PencilSimple size={14} aria-hidden />
           </button>
@@ -5889,7 +5893,7 @@ function DatabaseViewBody({
         if (!rowId || !data.rows.some((r) => r.id === rowId)) return;
         e.preventDefault();
         const rowIds = selection.has(rowId) && selection.size > 1 ? [...selection.keys()] : [rowId];
-        setRecordMenu({ x: e.clientX, y: e.clientY, rowIds });
+        setRecordMenu({ x: e.clientX, y: e.clientY, rowIds, ...(record.dataset.occurrence !== undefined && { occurrence: true }) });
       }}
     >
       {backgroundDrop && (
@@ -9972,7 +9976,7 @@ function DatabaseViewBody({
           }}
           onQrLabels={() => setQrLabels({ rowIds: recordMenu.rowIds })}
           onUnschedule={unschedule ? () => act(unschedule).catch(reportError) : undefined}
-          onEditDate={recordMenu.rowIds.length === 1 && calendarDateEditable(recordMenu.rowIds[0]) ? () => setEditDateRequest({ rowId: recordMenu.rowIds[0] }) : undefined}
+          onEditDate={recordMenu.rowIds.length === 1 && !recordMenu.occurrence && calendarDateEditable(recordMenu.rowIds[0]) ? () => setEditDateRequest({ rowId: recordMenu.rowIds[0] }) : undefined}
           onRemind={() => {
             const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
             if (row) openPageReminder({ pageId: page.id, rowId: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) });

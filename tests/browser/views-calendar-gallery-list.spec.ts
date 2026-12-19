@@ -5,7 +5,7 @@ test.use({ timezoneId: "UTC" });
 test.describe.configure({ timeout: 150_000 });
 
 // One database with a calendar, a grouped gallery, a list and a board.
-async function fixture(page: Page, project: string) {
+async function fixture(page: Page, project: string, multi = false) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -30,7 +30,7 @@ async function fixture(page: Page, project: string) {
     version: (await read()).database.version,
     fields: [
       { id: "title", name: "Name", type: "text" },
-      { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"] },
+      { id: "status", name: "Status", type: multi ? "multiselect" : "select", options: ["Offen", "Erledigt"] },
       { id: "start", name: "Beginn", type: "date" },
       { id: "end", name: "Ende", type: "date" },
     ],
@@ -41,9 +41,9 @@ async function fixture(page: Page, project: string) {
       { id: "board", name: "Board", type: "board", filters: [], sorts: [], groupBy: "status" },
     ],
   });
-  await command({ action: "row.create", pageId, cells: { title: "Workshop", status: "Offen", start: `${month}-10`, end: `${month}-12` } });
-  await command({ action: "row.create", pageId, cells: { title: "Abnahme", status: "Erledigt", start: `${month}-20` } });
-  return { pageId, month, read, cleanup: () => command({ action: "page.delete", pageId }) };
+  await command({ action: "row.create", pageId, cells: { title: "Workshop", status: multi ? ["Offen", "Erledigt"] : "Offen", start: `${month}-10`, end: `${month}-12` } });
+  await command({ action: "row.create", pageId, cells: { title: "Abnahme", status: multi ? ["Erledigt"] : "Erledigt", start: `${month}-20` } });
+  return { pageId, month, read, command, cleanup: () => command({ action: "page.delete", pageId }) };
 }
 
 test("calendar: a bar over several days, + on a day and Termin bearbeiten from the record menu", async ({ page }, info) => {
@@ -121,6 +121,29 @@ test("gallery groups, the + Neu card, renaming in the list and the board's group
       .toBeTruthy();
     // The column's ghost "Neue Gruppe" sits after the last column.
     await expect(page.locator(".board-add-group-ghost")).toBeVisible();
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("a later occurrence has no date editor and a grouped record has only one rename field", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop");
+  const f = await fixture(page, info.project.name, true);
+  try {
+    const row = (await f.read()).rows.find((r: { cells: { title: string } }) => r.cells.title === "Abnahme");
+    await f.command({ action: "row.recurrence", pageId: f.pageId, rowId: row.id, version: row.version, recurrence: { freq: "weekly", interval: 1 } });
+    await page.goto(`/#page=${f.pageId}`);
+    await page.locator(`.calendar-day[data-day="${f.month}-27"] .calendar-chip.occurrence .calendar-event`).click({ button: "right" });
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Termin bearbeiten …" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await openView(page, "Board");
+    const rename = page.getByRole("button", { name: "Eintrag umbenennen: Workshop" });
+    await expect(rename).toHaveCount(2);
+    await rename.last().click();
+    const input = page.getByLabel("Titel des Eintrags", { exact: true });
+    await expect(input).toHaveCount(1);
+    await expect(input).toBeFocused();
   } finally {
     await f.cleanup();
   }

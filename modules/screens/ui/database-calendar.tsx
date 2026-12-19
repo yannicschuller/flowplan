@@ -603,6 +603,8 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
         key={row.id}
         // The record's context menu (database-view.tsx) finds it by this.
         data-row-id={row.id.split(OCCURRENCE_SEPARATOR)[0]}
+        // A repeating entry's later date: its menu offers no "Edit date …".
+        data-occurrence={occurrence(row.id) ? "" : undefined}
         style={style}
       >
         <button
@@ -1220,6 +1222,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
                                 key={actual.id}
                                 className={`calendar-time-event${size} absolute [background:var(--blue-light)] text-foreground ${drag?.row.id === actual.id ? "is-dragging" : ""}`}
                                 data-row-id={actual.id.split(OCCURRENCE_SEPARATOR)[0]}
+                                data-occurrence={occurrence(actual.id) ? "" : undefined}
                                 style={{
                                   top:
                                     ((segment.start - day.start) / 60000) * PX +
