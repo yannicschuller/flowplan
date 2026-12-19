@@ -109,7 +109,11 @@ export function CommentHub({
       window.prompt(t("Link kopieren", "Copy link"), link);
     }
   };
-  const authorOf = (item: Item) => (item.kind === "page" ? item.comment.name : item.thread.messages[0]?.name) || "";
+  const authorOf = (item: Item) => item.kind === "page" ? item.comment : item.thread.messages[0];
+  const authorKey = (item: Item) => {
+    const author = authorOf(item);
+    return author?.author_id || `guest:${author?.name || ""}`;
+  };
   const everything: Item[] = [
     ...comments
       .filter((c) => !c.row_id)
@@ -128,9 +132,13 @@ export function CommentHub({
         : item.thread.resolved);
       return statuses.has(resolved ? "resolved" : "open");
     })
-    .filter((item) => !people.size || people.has(authorOf(item)))
+    .filter((item) => !people.size || people.has(authorKey(item)))
     .sort((a, b) => a.at.localeCompare(b.at));
-  const authors = [...new Set(everything.map(authorOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const authors = new Map<string, string>();
+  for (const item of everything) {
+    const name = authorOf(item)?.name;
+    if (name) authors.set(authorKey(item), name);
+  }
   const filtering = kinds.size !== 2 || statuses.size !== 1 || !statuses.has("open") || people.size > 0;
   const flip = <V,>(now: ReadonlySet<V>, value: V) => {
     const next = new Set(now);
@@ -176,11 +184,11 @@ export function CommentHub({
             {tick(!people.size)}
             {t("Alle", "Anyone")}
           </Dropdown.CheckboxItem>
-          {authors.map((name) => (
-            <Dropdown.CheckboxItem key={name} className="dropdown-item" checked={people.has(name)} onCheckedChange={() => setPeople((now) => flip(now, name))} onSelect={keepOpen}>
-              {tick(people.has(name))}
+          {[...authors].sort(([, a], [, b]) => a.localeCompare(b)).map(([key, name]) => (
+            <Dropdown.CheckboxItem key={key} className="dropdown-item" checked={people.has(key)} onCheckedChange={() => setPeople((now) => flip(now, key))} onSelect={keepOpen}>
+              {tick(people.has(key))}
               <span className="flex-none [&_.avatar]:size-5 [&_.avatar]:text-[0.5rem]">
-                <Avatar name={name} small />
+                <Avatar name={name} userId={key.startsWith("guest:") ? undefined : key} small />
               </span>
               <span className="min-w-0 truncate">{name}</span>
             </Dropdown.CheckboxItem>

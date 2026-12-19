@@ -112,7 +112,7 @@ export function PageComment({
   const when = time || (system && Number.isFinite(at) ? formatDateTime(at, LOCALE_TAG) : undefined);
   if (removed)
     return (
-      <div className={cn(COMMENT, "comment-removed", comment.resolved && "opacity-55")}>
+      <div className={cn(COMMENT, hub?.onResolve && COMMENT_HOVER, "comment-removed", comment.resolved && "opacity-55")}>
         <Avatar name={name} small />
         <div className={COMMENT_MAIN}>
           <strong>{name}</strong>
@@ -120,6 +120,7 @@ export function PageComment({
           {mark}
           {internal}
           <p className="mx-0 mt-0.5 mb-1 text-muted-foreground italic">{t(`Kommentar entfernt von ${removed.by}`, `Comment removed by ${removed.by}`)}</p>
+          {hub?.onResolve && <CommentPill resolve={{ resolved: !!comment.resolved, run: hub.onResolve }} />}
           {children}
         </div>
       </div>

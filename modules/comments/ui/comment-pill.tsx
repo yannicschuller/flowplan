@@ -20,7 +20,7 @@ export function CommentPill({
   resolve,
   more,
 }: {
-  onReply: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onReply?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   reactions?: { list: Reaction[]; onToggle: (emoji: string, active: boolean) => void | Promise<CommandAnswer> };
   resolve?: { resolved: boolean; run: () => void };
   // The items of the ⋯ menu (Dropdown.Item …); none: no ⋯.
@@ -29,9 +29,11 @@ export function CommentPill({
   const t = useT();
   return (
     <div className="absolute -top-2 right-0 z-10 flex items-center gap-0.5 rounded-control border border-border bg-background p-0.5 opacity-0 shadow-md group-hover:opacity-100 group-focus-within:opacity-100 hover-none:opacity-100 [&_.reactions]:m-0 [&_.reaction-add_.icon-button]:size-6">
-      <button type="button" className="icon-button size-6" aria-label={t("Antworten", "Reply")} title={t("Antworten", "Reply")} onClick={onReply}>
-        <ArrowBendUpLeft aria-hidden />
-      </button>
+      {onReply && (
+        <button type="button" className="icon-button size-6" aria-label={t("Antworten", "Reply")} title={t("Antworten", "Reply")} onClick={onReply}>
+          <ArrowBendUpLeft aria-hidden />
+        </button>
+      )}
       {reactions && <Reactions reactions={reactions.list} chips={false} onToggle={reactions.onToggle} />}
       {resolve && (
         <button
