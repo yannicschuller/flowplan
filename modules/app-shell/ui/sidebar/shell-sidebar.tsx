@@ -107,7 +107,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             // The pages filter is always shown; the magnifier is the
             // conversations filter's.
             after={
-              chipNav && chatTabShown ? (
+              chipNav && chatTabShown && !customizing ? (
                 <button
                   type="button"
                   className="icon-button sidebar-filter-toggle"

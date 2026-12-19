@@ -151,8 +151,7 @@ beim Hover gegen den Griff aus, ohne den Inhalt einzurücken oder zu bewegen.
 Verschachtelte Ebenen rücken je Stufe etwa 18 px ein. Die Zeile erhält bei
 Hover eine Fläche mit 5 % `--text`-Mischung in `--sidebar`, als aktives Ziel
 8 % plus Schriftgewicht 600. Der Tastaturfokus liegt innerhalb der Zeile.
-Die Tabs der Seitenleiste sind einzelne Knöpfe; das `+` dahinter zeigt sich
-mit der Maus nur, solange die Tabzeile Zeiger oder Fokus hat (auf
+Das `+` hinter den Tabs der Seitenleiste zeigt sich mit der Maus nur, solange die Tabzeile Zeiger oder Fokus hat (auf
 Touchscreens immer). Seine Liste hat erst ab sechs Einträgen ein Suchfeld.
 Das Menü eines Tabs: Umbenennen, Symbol ändern, Tab löschen; „Tab
 zurücksetzen“ (nur Start, Meetings, Chat, nach Rückfrage); „Tabnamen
@@ -170,6 +169,32 @@ Die Aktionen `+` und `…` einer Seitenzeile verwenden auf dem Desktop
 vertikalem Innenabstand in der 30-px-Zeile; jede Aktion erhält ihren eigenen
 Hoverzustand, ohne die Zeilenfläche zu färben. Auf groben Zeigegeräten bleiben
 die Trefferflächen mindestens 44 px hoch.
+
+Die Tabs oben in der Seitenleiste sind einzelne Knöpfe, so breit wie ihr
+Name (8 px Innenabstand seitlich; 28 px hoch, bis 767 px Breite 34 px), ohne
+gemeinsamen Rahmen; inaktive Tabs dürfen schrumpfen, im Modus „nur Symbole“
+ohne Namen. Der aktive Tab erhält die `--hover`-Fläche und `--text`. Zwischen
+Verknüpfungen und Abschnitten liegt in Ruhe nur ein 12-px-Abstand, keine Linie.
+
+Das Zeilenmenü (Rechtsklick) verschiebt, entfernt und begrenzt Zeilen auch
+außerhalb des Modus „Seitenleiste anpassen“ (Zeilenmenü oder Link am
+Listenende). In diesem Modus wird jeder bearbeitbare Abschnitt eine kompakte
+Zeile mit Symbol und Namen; Griff, Einstellungen und × zeigt die aktive Zeile.
+„+ Verknüpfung hinzufügen“, „+ Abschnitt hinzufügen“ und eine 1-px-Linie
+erscheinen nur hier. „Fertig“ (Hauptknopf unten) beendet den Modus, ebenso
+Escape, wenn kein Menü oder Dialog es abfängt. Der Fokus geht beim Betreten
+auf „Fertig“; beim Verlassen kehrt er auf „Seitenleiste anpassen“ zurück,
+wenn er verloren war.
+
+## Datenbankansichten
+
+Wer die Ansichten bearbeiten darf: Ein Klick auf den gezeigten Ansichts-Tab
+öffnet dasselbe Menü wie ein Rechtsklick, unter dem Tab verankert; ein
+Doppelklick schließt es und benennt im Tab um. Das „+“ neben den Tabs öffnet
+ein verankertes Popover (360 px, Raster mit 4 Spalten), dessen Eintrag die
+Ansicht sofort anlegt. Am Telefon öffnet das Menü als Sheet und das Umbenennen
+als Dialog; nur die Tabellenansicht einer geöffneten Datenbank (Karten oder
+Tabelle) legt Ansichten über den Dialog mit Name und Typ an.
 
 ## Logo
 
