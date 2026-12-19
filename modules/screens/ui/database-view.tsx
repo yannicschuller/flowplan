@@ -3611,6 +3611,9 @@ function DatabaseViewBody({
   function newRowFound(given: Row["cells"]) {
     const { cells, filterCells } = creationCells(given);
     const withTemplate = data.rowTemplates?.some((t) => t.is_default);
+    // A default template's values are the server's: with a search or a
+    // filter they may hide the record, so it opens as a dialog.
+    if (withTemplate && (appliedQuery || activeFilterCount)) return false;
     const named = withTemplate ? cells : { [fields[0].id]: newRecordTitle, ...cells };
     const at = new Date().toISOString().replace("T", " ").slice(0, 19);
     const row: Row = {
@@ -3647,13 +3650,18 @@ function DatabaseViewBody({
     // A nested (sub-group) key, a group that cannot be set or one whose
     // drawn rows end before the new one: the record opens as a dialog.
     const groupShows = groupKey === undefined ? inlineRowShows : !!group && group.rows.length < (groupLimits[group.key] ?? ROW_STEP);
-    if (titleMode(fields[0]) !== "text" || phoneLayout || !groupShows || !newRowFound(cells)) return createRow(cells);
+    if (titleMode(fields[0]) !== "text" || phoneLayout || !groupShows) return createRow(cells);
     const id = crypto.randomUUID();
-    setInlineNewRow(id);
-    setEditingCell({ rowId: id, fieldId: fields[0].id, groupKey });
-    const created = await createRow(cells, false, undefined, false, id);
+    // Hidden at once by the search or the filters: the record opens as a
+    // dialog, and is still moved below the row once the server has it.
+    const hidden = !newRowFound(cells);
+    if (!hidden) {
+      setInlineNewRow(id);
+      setEditingCell({ rowId: id, fieldId: fields[0].id, groupKey });
+    }
+    const created = await createRow(cells, hidden, undefined, false, id);
     if (!created) {
-      setEditingCell((open) => (open?.rowId === id ? null : open));
+      if (!hidden) setEditingCell((open) => (open?.rowId === id ? null : open));
       return created;
     }
     if (view.sorts.length || groupKey !== undefined) return created;

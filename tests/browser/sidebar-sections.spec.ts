@@ -153,6 +153,14 @@ test("Escape in “Add section” and “Add shortcut” returns the focus to th
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(add).toBeFocused();
+    // A mouse click in Safari leaves the focus where it was (a clicked
+    // button takes none): the click as an event alone, the focus elsewhere.
+    await sidebar.getByRole("button", { name: "Fertig" }).focus();
+    await add.dispatchEvent("click");
+    await expect(dialog.getByRole("searchbox")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(add).toBeFocused();
   }
   await doneCustomizing(page);
 });
