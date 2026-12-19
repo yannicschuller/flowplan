@@ -136,7 +136,8 @@ test("slash hint shows after a typed slash and goes with the first letter", asyn
   test.skip(testInfo.project.name !== "desktop", "One run covers it.");
   const { editor } = await newPage(page, "Hinweis");
   await page.keyboard.type("/");
-  await expect(editor.locator(".slash-hint")).toHaveText("Tippen zum Suchen …");
+  // In the line, right after the "/".
+  await expect(editor.locator("p .slash-hint")).toHaveText("Tippen zum Suchen …");
   await page.keyboard.type("t");
   await expect(editor.locator(".slash-hint")).toHaveCount(0);
   await page.keyboard.press("Escape");

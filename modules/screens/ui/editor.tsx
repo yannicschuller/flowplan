@@ -3617,7 +3617,7 @@ function TiptapSession({
   });
   const { headings, groups } = useDocumentIndex(editor?.state.doc, embedded);
   // "Type to search …" after a "/" with nothing typed yet.
-  const slashHintAt = slash && slash.mode === "inline" && !slash.bare && !slash.query ? slash.from + 1 : null;
+  const slashHintAt = slash && slash.mode === "inline" && !slash.bare && !slash.query ? slash.from : null;
   const shownSlashHint = useRef<number | null>(null);
   useLayoutSync(() => {
     if (!editor || editor.isDestroyed || shownSlashHint.current === slashHintAt) return;

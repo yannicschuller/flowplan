@@ -26,13 +26,18 @@ export const SlashHint = Extension.create<{ label: () => string }>({
             const meta = hintMeta.safeParse(tr.getMeta(slashHintKey));
             if (meta.success) return meta.data.pos;
             if (value === null || !tr.docChanged) return value;
-            return tr.mapping.map(value);
+            // The "/" goes in at this place right after the menu opened: the
+            // place stays before it.
+            return tr.mapping.map(value, -1);
           },
         },
         props: {
           decorations(state: EditorState) {
-            const pos = slashHintKey.getState(state);
-            if (pos === null || pos === undefined || pos > state.doc.content.size) return null;
+            // The place of the "/": the hint follows it, once it is in the text.
+            const slashAt = slashHintKey.getState(state);
+            if (slashAt === null || slashAt === undefined || slashAt + 1 > state.doc.content.size) return null;
+            if (state.doc.textBetween(slashAt, slashAt + 1) !== "/") return null;
+            const pos = slashAt + 1;
             return DecorationSet.create(state.doc, [
               Decoration.widget(
                 pos,
@@ -54,7 +59,7 @@ export const SlashHint = Extension.create<{ label: () => string }>({
   },
 });
 
-// Shows the hint at `pos` (right after the "/"), or hides it (null).
+// Shows the hint after the "/" at `pos`, or hides it (null).
 export function showSlashHint(view: EditorView, pos: number | null) {
   if (view.isDestroyed || (slashHintKey.getState(view.state) ?? null) === pos) return;
   view.dispatch(view.state.tr.setMeta(slashHintKey, { pos }).setMeta("addToHistory", false));
