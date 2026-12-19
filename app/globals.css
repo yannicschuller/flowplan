@@ -1933,14 +1933,33 @@ a.icon-button {
 .page-title:focus {
   outline: none;
 }
-.add-cover {
+/* "Cover hinzufügen" and "Kommentar hinzufügen" (#1332,
+   components/page-chrome.tsx): above the title, shown on hovering the
+   header or focusing one of them, always on touch screens. */
+.page-header-actions {
   position: absolute;
   top: 18px;
   left: 75px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.page-header-actions > .text-button {
   opacity: 0;
 }
-.document-header:hover .add-cover {
+.document-header:hover .page-header-actions > .text-button,
+.page-header-actions:focus-within > .text-button {
   opacity: 1;
+}
+@media (hover: none) {
+  .page-header-actions > .text-button {
+    opacity: 1;
+  }
+}
+.add-comment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .page-cover {
   height: 180px;
@@ -1978,6 +1997,12 @@ a.icon-button {
   background: var(--bg);
   z-index: 4;
   box-shadow: 0 2px 5px #25345404;
+}
+/* Resting while one works in a linked database of the page (#1347,
+   components/editor.tsx): out of sight, its place kept. */
+.editor-toolbar.editor-toolbar-resting {
+  visibility: hidden;
+  opacity: 0;
 }
 .editor-toolbar button {
   width: 28px;
@@ -3427,6 +3452,11 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .database-compact-head .database-tabs {
   border-bottom: 0;
 }
+.database-compact-head > .database-tab-row {
+  flex: 0 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+}
 .database-compact-head > .database-toolbar {
   flex: 1 1 auto;
   justify-content: flex-end;
@@ -3483,6 +3513,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
     max-width: none;
   }
   .database-compact-head > .scroll-fade,
+  .database-compact-head > .database-tab-row,
   .database-compact-head > .database-toolbar {
     flex-basis: 100%;
   }
@@ -9299,7 +9330,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .toolbar-separator {
     margin: 0 2px;
   }
-  .add-cover {
+  .page-header-actions > .text-button {
     opacity: 1;
     font-size: var(--text-sm);
   }
@@ -9604,7 +9635,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .toolbar-separator {
     margin: 0 2px;
   }
-  .add-cover {
+  .page-header-actions > .text-button {
     opacity: 1;
     font-size: var(--text-sm);
   }
@@ -9699,6 +9730,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .editor-toolbar,
   .comments-panel,
   .database-toolbar,
+  .database-tab-tools,
   .subpages > .text-button,
   .toast {
     display: none !important;
@@ -10675,6 +10707,99 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 }
 .configurable-table .row-selected td {
   background: var(--blue-light);
+}
+/* "Tabellenstil: Minimal" (view.tableStyle, #1347): no frame, no lines
+   between the columns, no shaded header or group rows – only a light line
+   below the header and between the rows. Classic (unset) keeps the rules
+   above. The header stays opaque: stuck (#287) it lies over the rows. */
+.configurable-table.table-minimal {
+  --table-row-line: color-mix(in srgb, var(--border) 70%, transparent);
+}
+.configurable-table.table-minimal thead th {
+  border-top: 0;
+  background: var(--bg);
+}
+.configurable-table.table-minimal tbody td {
+  border-right: 0;
+  border-bottom-color: var(--table-row-line);
+}
+.configurable-table.table-minimal tbody td:is(.sticky-col-lead, .sticky-col-more):not(.sticky-col-end) {
+  box-shadow: none;
+}
+.configurable-table.table-minimal .database-group-row > th {
+  border-top: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+/* A little air above every group but the first instead of a line. */
+.configurable-table.table-minimal tbody + tbody > .database-group-row > th > .database-group-header {
+  padding-top: 12px;
+}
+.configurable-table.table-minimal thead[data-stuck] th {
+  box-shadow:
+    inset 0 -1px 0 var(--border),
+    0 6px 8px -6px #00000030;
+}
+/* The style's cards in "Ansicht konfigurieren": a sketch of each (a header,
+   a group, two rows), CSS only. */
+.sd-choice-preview {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+}
+.table-style-sketch {
+  display: grid;
+  grid-template-rows: 10px 10px 9px 9px;
+  box-sizing: border-box;
+  width: 68px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.table-style-sketch > span {
+  position: relative;
+  border-bottom: 1px solid var(--border);
+}
+.table-style-sketch > span:last-child {
+  border-bottom: 0;
+}
+/* The text of each line; the group's name darker. */
+.table-style-sketch > span::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 36%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--muted);
+}
+.table-style-sketch > .tss-group::before {
+  width: 30%;
+  height: 3px;
+  background: var(--text);
+}
+.table-style-sketch.classic {
+  border: 1px solid var(--border);
+}
+.table-style-sketch.classic > :is(.tss-head, .tss-group) {
+  background: var(--surface);
+}
+.table-style-sketch.classic > :is(.tss-head, .tss-row)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 55%;
+  width: 1px;
+  background: var(--border);
+}
+.table-style-sketch.minimal > :is(.tss-group, .tss-row) {
+  border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
+.table-style-sketch.minimal > .tss-group {
+  border-bottom: 0;
 }
 .column-resizer {
   position: absolute;
@@ -12093,6 +12218,10 @@ tr.order-drop-after > td {
 .group-view-toolbar > span {
   margin-right: auto;
 }
+/* A table's counts are in its footer (#1347): the buttons stay at the right. */
+.group-view-toolbar {
+  justify-content: flex-end;
+}
 .data-table .database-group-row th {
   padding: 0;
   background: var(--surface);
@@ -12125,8 +12254,23 @@ tr.order-drop-after > td {
   width: var(--table-scroll-width, 100%);
   max-width: 100%;
 }
+/* A table group's checkbox in the selection column (#1347): as wide as
+   that column (76 px, 92 px on touch screens), from the cell's left edge,
+   its content centred like the rows' – so it stands right above theirs. */
+.database-group-header > .group-selection-controls {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: var(--selection-column, 76px);
+  margin-left: -12px;
+}
+.group-selection-controls input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
 .database-group-header .group-toggle {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   color: var(--text);
@@ -12136,7 +12280,11 @@ tr.order-drop-after > td {
   text-align: left;
 }
 .group-toggle > span:first-of-type {
-  max-width: 250px;
+  /* The name keeps its width on narrow screens, where the group's
+     checkbox now takes the selection column (#1347); the totals shorten
+     instead. */
+  flex-shrink: 0;
+  max-width: min(250px, 40vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -12148,9 +12296,16 @@ tr.order-drop-after > td {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
   margin-left: auto;
   color: var(--secondary);
   font-size: 11px;
+}
+.group-summary > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .database-list-group {
   border-bottom: 1px solid var(--border);
@@ -12626,9 +12781,6 @@ tr.order-drop-after > td {
 .linked-database-header a {
   color: var(--blue);
 }
-.linked-database-header > button {
-  margin-left: auto;
-}
 .linked-database-body {
   min-width: 0;
 }
@@ -12686,6 +12838,12 @@ tr.order-drop-after > td {
     padding: 8px;
     margin: 18px 0;
   }
+}
+/* "Ohne Rahmen" (#1347): the header, tabs and toolbar stay, only the
+   frame goes – the view lines up with the text around it. */
+.linked-database.borderless {
+  border-color: transparent;
+  padding-inline: 0;
 }
 /* "Kompakt" (#852): no header, no view tabs, no toolbar and no frame – the
    view alone, as a clean list for everyone reading the page. Editors get a
@@ -15327,6 +15485,20 @@ img.inline-comment-mark {
 }
 .database-group-level-5 {
   padding-left: 80px;
+}
+/* A selectable table: the groups' checkboxes take the selection column
+   (#1347), the deeper levels keep their indent after it. */
+.configurable-table.with-selection .database-subgroup-header {
+  padding-left: calc(var(--selection-column, 76px) + 20px);
+}
+.configurable-table.with-selection .database-subgroup-header.database-group-level-3 {
+  padding-left: calc(var(--selection-column, 76px) + 42px);
+}
+.configurable-table.with-selection .database-subgroup-header.database-group-level-4 {
+  padding-left: calc(var(--selection-column, 76px) + 60px);
+}
+.configurable-table.with-selection .database-subgroup-header.database-group-level-5 {
+  padding-left: calc(var(--selection-column, 76px) + 78px);
 }
 .board-card-section {
   display: grid;
@@ -24547,7 +24719,7 @@ h3 .block-reactions {
   .code-block-note,
   .inline-comment-tools,
   .inline-comment-panel,
-  .add-cover,
+  .page-header-actions,
   .page-top-actions,
   .since-visit,
   .focus-bar,
@@ -36527,18 +36699,140 @@ td.ai-filled {
 /* A database's active chips ("Nach Status", "1 ausgeblendet", filters,
    sorting, a search) without the accent (#1014): a firmer border and the
    text colour. The accent stays for "Neu" and the active view tab. */
-.database-toolbar .toolbar-chip.active {
+.database-toolbar .toolbar-chip.active,
+.database-tab-tools .toolbar-chip.active {
   color: var(--text);
   background: var(--bg);
   border-color: color-mix(in srgb, var(--text) 32%, var(--border));
 }
 .database-toolbar .toolbar-chip.active:hover,
-.database-toolbar .toolbar-chip.active.open {
+.database-toolbar .toolbar-chip.active.open,
+.database-tab-tools .toolbar-chip.active:hover {
   background: var(--hover);
 }
 .toolbar-chip-icon {
   width: 28px;
   padding: 0;
+}
+/* "Alle Gruppen ein-/ausklappen" of a grouped table on the tab row
+   (#1347): shown while the pointer is over the database or a button has
+   the keyboard's focus; always on touch screens. */
+.group-fold-tools {
+  display: inline-flex;
+  gap: 2px;
+}
+@media (hover: hover) {
+  .group-fold-tools {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .database:hover .group-fold-tools,
+  .group-fold-tools:focus-within {
+    opacity: 1;
+  }
+}
+/* The view tabs with the search at the row's end (#1347); where the view
+   may not be changed (reading mode, read-only rights) filter and sort sit
+   there too, as plain icons. The row carries the tabs' line. */
+.database-tab-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.database-tab-row > .scroll-fade {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.database-tab-row .database-tabs {
+  border-bottom: 0;
+}
+.database-tab-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  margin-left: auto;
+  padding: 3px 0;
+}
+.database-tab-tools > .toolbar-right {
+  width: auto;
+  gap: 2px;
+  margin: 0 2px;
+}
+.quiet-tool {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--secondary);
+}
+/* Highlighted only while the person's own filters narrow the view. */
+.quiet-tool.active {
+  color: var(--blue);
+  background: var(--blue-light);
+}
+.quiet-tool[aria-expanded="true"]:not(.active) {
+  color: var(--text);
+  background: var(--hover);
+}
+/* Edit mode: Sort | Filters | Group, Properties, view settings. */
+.toolbar-divider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--border);
+}
+/* Phones: the chips wrap onto several lines, where a divider would dangle
+   at a line's end; the gaps are enough there. */
+@media (max-width: 767.98px) {
+  .toolbar-divider {
+    display: none;
+  }
+}
+/* Below the tabs: the view's own filters, the person's badges and "Filter
+   hinzufügen"; or the view's ordering. */
+.personal-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0 4px;
+  font-size: 12px;
+}
+.personal-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  max-width: 100%;
+}
+.personal-filter-remove {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--muted);
+}
+.personal-filter-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.personal-filter-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.personal-filter-menu {
+  max-height: min(360px, 60dvh);
+  overflow-y: auto;
 }
 /* The open search is a <div>, not a <button>: without flex of its own its
    icon, field and ✕ sat on a line at the top of the chip – the text above

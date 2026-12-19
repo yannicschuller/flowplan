@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Workflows: „Eintrag anlegen“ und „Eintrag ändern“ scheitern im Live-Lauf nicht mehr an Relationen mit Rückrelation; die Gegenseite wird mit den Rechten der ausführenden Person geschrieben. Relationswerte als Liste setzen ihre Platzhalter jetzt ein.",
+  "en": "Workflows: “Create record” and “Update record” no longer fail in live runs on relations with a back relation; the other side is written with the rights of the person the workflow runs as. Relation values given as a list now fill in their placeholders.",
+  "issues": [1342]
+}

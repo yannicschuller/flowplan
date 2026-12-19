@@ -24,9 +24,22 @@ function touchSession(page: Page) {
 // drag by the handle or tap the "+" hold the row first.
 export async function holdToShowHandles(page: Page, row: Locator) {
   await expect(row.locator(".nav-drag")).toBeHidden();
-  const box = (await row.locator(".page-nav-title").boundingBox())!;
-  const x = box.x + Math.min(40, box.width / 2),
-    y = box.y + box.height / 2;
+  // The finger goes down at coordinates: the row has to be in sight (a long
+  // tree – the demo account collects pages over a run – puts it below the
+  // drawer's end) and still (the drawer may still be sliding in).
+  const title = row.locator(".page-nav-title");
+  await title.scrollIntoViewIfNeeded();
+  let box = await title.boundingBox();
+  await expect
+    .poll(async () => {
+      const before = box;
+      box = await title.boundingBox();
+      return !!before && !!box && before.x === box.x && before.y === box.y && box.x >= 0;
+    })
+    .toBe(true);
+  const at = box!;
+  const x = at.x + Math.min(40, at.width / 2),
+    y = at.y + at.height / 2;
   const cdp = await touchSession(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 7 }] });
   await page.waitForTimeout(650);

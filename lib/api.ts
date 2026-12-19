@@ -129,6 +129,7 @@ import { OFFLINE_JOURNAL_MAX, offlineEntryHasText } from "./journal-offline";
 import { recentVisits, recordPageEdit, setFollowing } from "./page-activity";
 import { commentRecipients, commentTextMentions, mayHearComment } from "./comment-recipients";
 import { MAX_ARCHIVE_ROWS } from "./archive-limits";
+import { personalFilters, setPersonalFilters } from "./personal-filters-server";
 import { propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed, setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedCollapsed } from "./page-view-prefs";
 import { saveSidebarState, sidebarState } from "./sidebar-state";
 import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "./doc-tasks";
@@ -818,6 +819,8 @@ export async function pageData(user: Identity, pid: string, options: { presence?
           recordRelatedCollapsed: await recordRelatedCollapsed(user, data.page.id),
           // The records this person folded in the feed views (#981).
           feedFolds: await feedFolds(user, data.page.id),
+          // This person's own filters on top of the views' (#1347).
+          personalFilters: await personalFilters(user, data.page.id),
         }
       : {};
   const properties = await pageMetaFor(data.page);
@@ -2843,6 +2846,10 @@ async function runCommand(
       // "Verwandte Seiten" below a database's records, folded or open.
       case "database.collapseRelated":
         result = await setRecordRelatedCollapsed(user, b);
+        break;
+      // A person's own filters on top of a view's (#1347).
+      case "view.personalFilters":
+        result = await setPersonalFilters(user, b);
         break;
       // Records of a feed view folded or open (#981).
       case "database.feedFolds":

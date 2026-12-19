@@ -403,6 +403,7 @@ export function SplitPane({
           members={members}
           pages={pages}
           editable={editable}
+          personalTarget={{ pageId: data.page.id }}
           ai={ai}
           mutate={mutate}
           onError={onError}
