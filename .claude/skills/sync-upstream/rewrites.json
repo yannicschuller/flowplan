@@ -87076,7 +87076,7 @@
       "to": [
         "tests/browser/image-markup-zoom.spec.ts"
       ],
-      "note": "The fork updates image-markup-zoom.spec to validate values before consuming them."
+      "note": "The fork updates image-markup-zoom.spec to validate values before consuming them. The image bar shows mark-up as an icon only, so the spec checks its name instead of its text."
     },
     {
       "from": "tests/browser/image-placeholders.spec.ts",
@@ -88508,7 +88508,7 @@
       "to": [
         "tests/browser/toolbar-layout.spec.ts"
       ],
-      "note": "Parse saved toolbar entries with the shared layout schema so grouped buttons survive, and only compare block names when checking reset."
+      "note": "Parse saved toolbar entries with the shared layout schema so grouped buttons survive, and only compare block names when checking reset. The Callout block button inserts a plain callout instead of listing the five kinds."
     },
     {
       "from": "tests/mobile-widgets.test.ts",
