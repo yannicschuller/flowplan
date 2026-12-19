@@ -101,7 +101,7 @@ test("⌘K: hits with an emoji icon line their title up with the others", async 
   await page.goto(`/#page=${plain.id}`);
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible({ timeout: 20_000 });
   await openPalette(page);
-  await expect(page.locator("#palette-recent-title")).toBeVisible();
+  await expect(page.locator("#palette-recent-today")).toBeVisible();
   await expect.poll(lineup, { timeout: 15_000 }).toEqual(lined);
   await page.keyboard.press("Escape");
   for (const p of [rocket, plain]) await command({ action: "page.delete", pageId: p.id });

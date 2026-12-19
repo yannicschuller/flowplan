@@ -41876,7 +41876,7 @@
       "to": [
         "tests/browser/search.spec.ts"
       ],
-      "note": "Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork quick search (Notion-style): the edit time is .palette-date inside the grey line under the title, and the type is chosen in the \"Filter hinzufügen\" menu (Typ) instead of radio chips."
     },
     {
       "from": "tests/browser/tasks-to-database.spec.ts",
@@ -43584,7 +43584,7 @@
       "to": [
         "tests/browser/command-palette.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork quick search (Notion-style): the group of today's pages is #palette-recent-today (headed \"Heute\")."
     },
     {
       "from": "tests/browser/comment-attachments.spec.ts",
@@ -49697,7 +49697,7 @@
       "to": [
         "tests/browser/search-palette.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Fork quick search (Notion-style, kuro/notion-search): the empty list's groups are Heute, Gestern, Letzte 7 Tage, Früher (#palette-recent-today, no \"Zuletzt angesehen\" prefix), the grey line under a hit holds path, creator and .palette-date in every layout, and the count reads \"Suchergebnisse (N)\"."
     },
     {
       "from": "tests/browser/ai-effort-workflow-tokens.spec.ts",
@@ -75022,7 +75022,7 @@
       "to": [
         "tests/browser/journal-days.spec.ts"
       ],
-      "note": "Append to the full wrapped title consistently on macOS and other platforms. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The graph label for today includes the year, as the app's long day title does (anti-slop/no-month-day-format)."
+      "note": "Append to the full wrapped title consistently on macOS and other platforms. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The graph label for today includes the year, as the app's long day title does (anti-slop/no-month-day-format). Fork quick search (Notion-style): \"Ohne Journaltage\" is switched on under the sliders icon at the bottom right (on a phone in \"Filter hinzufügen\") and shows as a chip while on."
     },
     {
       "from": "tests/browser/database-drop.spec.ts",
@@ -77401,7 +77401,7 @@
       "to": [
         "tests/browser/ai-ask-panel.spec.ts"
       ],
-      "note": "Use the platform modifier for Ask, comments, focus mode, presentation and search, matching the default keymap on macOS and other systems. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for a route held until the spec releases it, a held answer stream written piece by piece (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use the platform modifier for Ask, comments, focus mode, presentation and search, matching the default keymap on macOS and other systems. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for a route held until the spec releases it, a held answer stream written piece by piece (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The search palette shows \"KI fragen\" as an option above the hits, so the spec picks that option instead of a button."
     },
     {
       "from": "tests/browser/offline-page-indicator.spec.ts",
@@ -87908,7 +87908,7 @@
       "to": [
         "tests/browser/search.spec.ts"
       ],
-      "note": "The fork updates search.spec to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates search.spec to use inferred types and checked values at the assertion sites, and to read the two-line result rows and the filter row of the quick search; the highlight count is taken in the snippet, as the title is marked too."
     },
     {
       "from": "tests/browser/select-option-rename.spec.ts",
@@ -90789,7 +90789,7 @@
       "to": [
         "tests/visual/__screenshots__/command-palette.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Baseline of the fork's search palette (#16): filter row, results with path, author and time, the preview pane."
     },
     {
       "from": "tests/visual/__screenshots__/database-board-dark.png",

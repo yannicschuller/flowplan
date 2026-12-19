@@ -257,6 +257,8 @@ export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
         }}
         pages={activePages}
         spaces={boot.spaces}
+        members={boot.members}
+        userId={boot.user.id}
         recordParents={boot.recordParents ?? NO_RECORD_PARENTS}
         taxonomy={boot.taxonomy}
         recentVisits={boot.recentVisits}
