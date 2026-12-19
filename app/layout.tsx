@@ -81,6 +81,7 @@ import "./flowlets.css";
 import "./form-rich-text.css";
 import "./page-loading.css";
 import "./ui-kit.css";
+import "./sidebar.css";
 import { requestLocale } from "@/lib/i18n-server";
 import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";

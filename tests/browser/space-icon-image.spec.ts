@@ -87,9 +87,9 @@ test("upload an image as space symbol, see it in the sidebar, remove it again", 
     await expect(image).toHaveAttribute("src", created.icon);
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(128);
     const box = await row.locator(".space-toggle .space-icon").boundingBox();
-    // The sidebar's square at the size of the space's name (#588).
-    expect(Math.round(box!.width)).toBe(22);
-    expect(Math.round(box!.height)).toBe(22);
+    // The sidebar's square beside the space's small-caps title (#588, #1354).
+    expect(Math.round(box!.width)).toBe(18);
+    expect(Math.round(box!.height)).toBe(18);
     await row.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `test-results/${info.project.name}-space-icon-image.png`, animations: "disabled" });
 

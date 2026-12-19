@@ -70,6 +70,11 @@ test("CountBadge: nothing for 0, a cap, the emphasised variant", () => {
   assert.equal(html(h(CountBadge, { count: 0, showZero: true })), '<span class="ui-count">0</span>');
   assert.equal(html(h(CountBadge, { count: 7 })), '<span class="ui-count">7</span>');
   assert.equal(html(h(CountBadge, { count: 120, emphasis: true, title: "120 unread" })), '<span class="ui-count ui-count-emphasis" title="120 unread">99+</span>');
+  // With a label the number is hidden from screen readers, the label read.
+  assert.equal(
+    html(h(CountBadge, { count: 3, label: "3 due today" })),
+    '<span class="ui-count" title="3 due today"><span aria-hidden="true">3</span><span class="sr-only">3 due today</span></span>',
+  );
 });
 
 test("ListRow: button or link, aria-current when active, actions beside it, guide lines per level", () => {
@@ -110,6 +115,9 @@ test("SectionHeader: a plain label, or a toggle with aria-expanded; actions at t
   assert.match(folding, /data-collapsed="true"/);
   assert.match(folding, /<button type="button" class="ui-section-header-label" aria-expanded="false" aria-controls="fav">/);
   assert.match(folding, /<span class="ui-section-header-actions"><button type="button" aria-label="New page"/);
+  // A panel's own title: the label inside a heading.
+  assert.match(html(h(SectionHeader, { label: "Favorites", heading: 2 })), /^<div class="ui-section-header"><h2 class="ui-section-header-heading"><span class="ui-section-header-label">/);
+  assert.match(html(h(SectionHeader, { label: "Chat", heading: 3, onToggle: () => {} })), /<h3 class="ui-section-header-heading"><button type="button" class="ui-section-header-label"/);
 });
 
 test("EmptyState: icon hidden, title as heading, text, action", () => {

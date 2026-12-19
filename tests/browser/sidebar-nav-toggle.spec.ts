@@ -1,7 +1,8 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // #1109: the caret that folds the sidebar's navigation (#452) sits centred
-// on the "Suchen" row (it sat at the row's top), and, folded, on the row of
+// on its first row (it sat at the row's top; "Suchen" until the search
+// became a field above the navigation, #1354), and, folded, on the row of
 // icons. On a computer, with the sidebar's tabs on and off; a phone's
 // compact drawer has no caret (chips, #1082).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -12,9 +13,8 @@ const centre = async (l: Locator) => {
 
 async function check(page: Page, phone: boolean) {
   const nav = page.locator(".main-nav");
-  // Its name carries the shortcut ("Suchen Ctrl + K") where the hint shows,
-  // and not while it is hidden (on touch, or under the caret on hover).
-  const search = nav.getByRole("button", { name: /^Suchen(\s|$)/ });
+  // The first row (Startseite, or KI fragen before it).
+  const search = nav.locator(":scope > button:not(.main-nav-toggle)").first();
   const toggle = nav.locator(".main-nav-toggle");
   await expect(search).toBeVisible({ timeout: 30_000 });
   if (!(await nav.evaluate((el) => !el.classList.contains("compact")))) await toggle.click();
@@ -24,7 +24,7 @@ async function check(page: Page, phone: boolean) {
   const row = await centre(search),
     caret = await centre(toggle);
   expect(Math.abs(row.y - caret.y)).toBeLessThanOrEqual(1);
-  // Inside the row, at its right end (where the shortcut sits otherwise).
+  // Inside the row, at its right end.
   expect(caret.right).toBeLessThanOrEqual(row.right + 0.5);
   expect(row.right - caret.right).toBeLessThanOrEqual(phone ? 1 : 6);
 

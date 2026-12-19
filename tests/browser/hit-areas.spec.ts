@@ -324,6 +324,7 @@ const DRAWN = [
   ".sidebar-top > *",
   ".main-nav > button",
   ".nav-section-title > *",
+  ".sidebar .ui-section-header > *",
   ".page-nav",
   ".add-space",
   ".sidebar-tools > button",

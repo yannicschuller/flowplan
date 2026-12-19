@@ -13,6 +13,7 @@ import { useT } from "./i18n";
 import { OfflineMark } from "./offline-mark";
 import { PageIcon, SIDEBAR_EMOJI } from "./ui";
 import { haptic } from "@/lib/haptics";
+import { CountBadge } from "./ui-kit";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import type { Page } from "@/lib/types";
 
@@ -80,6 +81,21 @@ export function useStableActions<T extends Record<string, Handler>>(actions: T):
     return out as T;
   });
   return stable;
+}
+
+/**
+ * The indent of a row in the sidebar's trees (pages, records, journal days,
+ * sub-spaces; #1354): one thin guide line per level, below the caret of the
+ * level above (the "Atrium" sidebar), in place of a padding set per row.
+ */
+export function TreeGuides({ level }: { level: number }) {
+  return (
+    <>
+      {Array.from({ length: Math.max(0, level) }, (_, i) => (
+        <span key={i} className="tree-guide" aria-hidden="true" />
+      ))}
+    </>
+  );
 }
 
 export type PageTreeRowActions = {
@@ -190,8 +206,8 @@ export const PageTreeRow = memo(function PageTreeRow({
       onDragOver={(e) => actions.dragOver(e, p)}
       onDragLeave={(e) => actions.dragLeave(e, p)}
       onDrop={(e) => actions.drop(e, p)}
-      style={{ paddingLeft: 12 + level * 14 }}
     >
+      <TreeGuides level={level} />
       {children && !root ? (
         <button
           className="tree-toggle"
@@ -199,7 +215,7 @@ export const PageTreeRow = memo(function PageTreeRow({
           aria-label={closed ? t("Unterseiten öffnen", "Expand sub-pages") : t("Unterseiten schließen", "Collapse sub-pages")}
           onClick={() => actions.fold(p.id, !closed)}
         >
-          <CaretRight size={12} className="nav-caret" style={{ transform: closed ? undefined : "rotate(90deg)" }} />
+          <CaretRight size={12} className="nav-caret" />
         </button>
       ) : (
         // Keeps the indent of pages without sub-pages.
@@ -225,12 +241,7 @@ export const PageTreeRow = memo(function PageTreeRow({
         <PageIcon name={shownPageIcon(p.icon, p.kind)} size={17} emojiSize={SIDEBAR_EMOJI} />
         <span className="page-nav-label">{p.title}</span>
         {today && <span className="nav-badge">{t("Heute", "Today")}</span>}
-        {!!unsorted && (
-          <span className="nav-count nav-unsorted" title={t(`${unsorted} ungeordnet`, `${unsorted} unsorted`)}>
-            <span aria-hidden="true">{unsorted > 999 ? "999+" : unsorted}</span>
-            <span className="sr-only">{t(`${unsorted} ungeordnet`, `${unsorted} unsorted`)}</span>
-          </span>
-        )}
+        {!!unsorted && <CountBadge className="nav-unsorted" count={unsorted} max={999} label={t(`${unsorted} ungeordnet`, `${unsorted} unsorted`)} />}
         {p.locked === 1 && <Lock size={12} />}
         {/* Protected (#950): a closed lock with its name for screen readers. */}
         {!!p.protected_at && (

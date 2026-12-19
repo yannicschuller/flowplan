@@ -116,7 +116,7 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   await expect(inbox.getByText(`Alt 119 ${tag}`)).toBeVisible();
   await expect(inbox.getByRole("button", { name: "Ältere laden" })).toHaveCount(0);
   // The badge counts every unread one, also beyond the first page.
-  if (testInfo.project.name === "desktop") await expect(page.locator(".notification-count").first()).toHaveText("121");
+  if (testInfo.project.name === "desktop") await expect(page.locator(".main-nav .inbox-unread")).toHaveText("121");
   expect(errors).toEqual([]);
 });
 

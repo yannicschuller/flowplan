@@ -92,7 +92,7 @@ test("a record opens as a page of its own, with its address, history and favouri
     await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
     // On phones Favoriten starts folded until opened by hand (#616); the
     // shared demo account may carry another spec's choice.
-    const favourites = page.locator(".sidebar .favorites-section > .nav-section-title > .space-toggle");
+    const favourites = page.locator(".sidebar .favorites-section").getByRole("button", { name: "Favoriten", exact: true });
     await expect(favourites).toBeVisible();
     if ((await favourites.getAttribute("aria-expanded")) === "false") await favourites.click();
     await expect(favourites).toHaveAttribute("aria-expanded", "true");

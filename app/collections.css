@@ -16,10 +16,11 @@
   width: auto;
   margin-right: 0;
 }
+/* The open collection: the row's calm grey (app/sidebar.css), the name in
+   the text colour. */
 .collection-nav.selected > .favorite-nav {
-  background: var(--blue-light);
-  color: var(--blue);
-  font-weight: 600;
+  color: var(--text);
+  font-weight: 500;
 }
 .collection-nav.dragging {
   opacity: 0.5;

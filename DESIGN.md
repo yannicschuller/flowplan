@@ -162,7 +162,13 @@ umgestellt, weil die kleinen Stufen auf dem Telefon wachsen.
   gestaltet darüber gerendert.
 - **Symbole:** Phosphor Icons, Stärke „regular“, 16–20 px in der
   Oberfläche.
-- **Aktiver Eintrag** in Navigation und Tabs: `--blue-light`-Fläche plus
-  Akzentschrift.
+- **Aktiver Eintrag** in Listen und der Seitenleiste (`ListRow`, #1354):
+  ruhiges Grau (`--hover`-Fläche, Textfarbe, Gewicht 500), kein Akzent; in
+  Tabs weiter `--blue-light`-Fläche plus Akzentschrift.
+- **Seitenleiste** (#1354, `app/sidebar.css`): oben **Neue Seite** (Hauptknopf mit
+  ⌘N) und das Suchfeld mit ⌘K; Abschnittstitel in kleinen Großbuchstaben
+  (`SectionHeader`), + und … erst beim Zeigen; Zähler rechtsbündig und
+  gedämpft (`CountBadge`, Ungelesenes hervorgehoben); im Seitenbaum eine
+  feine Führungslinie je Ebene.
 - **Leere Zustände und Skelette** nutzen `--surface`/`--hover`, keine
   eigenen Grautöne.

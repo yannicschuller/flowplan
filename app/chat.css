@@ -50,11 +50,13 @@
     --presence-ring: var(--hover);
   }
 }
-.chat-nav-count {
+/* A row's count at its end; the folded section's beside its name. */
+.chat-nav-row > .chat-nav-count {
   margin-left: auto;
-  flex: none;
 }
-.chat-nav-count.quiet,
+.ui-section-header .chat-nav-count {
+  margin-inline-start: var(--space-2);
+}
 .chat-overview-row .notification-count.quiet {
   background: var(--hover);
   color: var(--secondary);
@@ -93,18 +95,10 @@
 .chat-nav-row.chat-nav-add:focus-visible {
   color: var(--text);
 }
-.chat-nav-overview.selected {
-  color: var(--blue);
-}
 
 /* The sidebar's Chat tab (#1082): the section's name as a plain heading
-   (it does not fold there), the filter field sticky above the list and
-   "Ungelesene zuerst" beside it. */
-.chat-nav-tab-title {
-  margin: 0;
-  font: inherit;
-  cursor: default;
-}
+   (it does not fold there, components/ui-kit SectionHeader), the filter
+   field sticky above the list and "Ungelesene zuerst" beside it. */
 .chat-nav-tools {
   position: sticky;
   top: 0;

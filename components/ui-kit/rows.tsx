@@ -128,22 +128,27 @@ export type SectionHeaderProps = {
   onToggle?: () => void;
   // The id of what the toggle folds (aria-controls).
   controls?: string;
+  // The label as a heading of this level (a panel's own title), its toggle
+  // inside it.
+  heading?: 2 | 3;
   className?: string;
 };
 
-export function SectionHeader({ label, actions, collapsed = false, onToggle, controls, className }: SectionHeaderProps) {
+export function SectionHeader({ label, actions, collapsed = false, onToggle, controls, heading, className }: SectionHeaderProps) {
+  const Heading = heading === 3 ? "h3" : "h2";
+  const title = onToggle ? (
+    <button type="button" className="ui-section-header-label" aria-expanded={!collapsed} aria-controls={controls} onClick={onToggle}>
+      <span className="ui-section-header-text">{label}</span>
+      <CaretRight className="ui-section-header-caret" aria-hidden />
+    </button>
+  ) : (
+    <span className="ui-section-header-label">
+      <span className="ui-section-header-text">{label}</span>
+    </span>
+  );
   return (
     <div className={cx("ui-section-header", className)} data-collapsed={(onToggle && collapsed) || undefined}>
-      {onToggle ? (
-        <button type="button" className="ui-section-header-label" aria-expanded={!collapsed} aria-controls={controls} onClick={onToggle}>
-          <span className="ui-section-header-text">{label}</span>
-          <CaretRight className="ui-section-header-caret" aria-hidden />
-        </button>
-      ) : (
-        <span className="ui-section-header-label">
-          <span className="ui-section-header-text">{label}</span>
-        </span>
-      )}
+      {heading ? <Heading className="ui-section-header-heading">{title}</Heading> : title}
       {actions && <span className="ui-section-header-actions">{actions}</span>}
     </div>
   );
