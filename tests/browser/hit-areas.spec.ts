@@ -285,13 +285,16 @@ async function measureScreens(page: Page, prefix = "") {
     const boot = await (await page.request.get("/api/bootstrap")).json();
     const sqlite = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR || join(process.cwd(), "data"), "flowplan.sqlite"));
     const insert = sqlite.prepare("INSERT INTO notifications(id,user_id,body,kind,link,created_at,subtype,severity,params) VALUES(?,?,?,?,?,?,?,?,?)");
-    const at = new Date(Date.now() - 5 * 60_000).toISOString().replace("T", " ").slice(0, 19);
-    for (const body of ["Erste Nachricht", "Zweite Nachricht"]) insert.run(randomUUID(), boot.user.id, body, null, null, at, null, null, null);
+    // Now, not minutes ago: the inbox shows the newest 100, and the specs
+    // running beside this one keep adding notifications for the demo user.
+    const at = new Date().toISOString().replace("T", " ").slice(0, 19);
+    const tag = `${Date.now()}`;
+    for (const body of [`Erste Nachricht ${tag}`, `Zweite Nachricht ${tag}`]) insert.run(randomUUID(), boot.user.id, body, null, null, at, null, null, null);
     for (const detail of ["60 × 404", "41 × 403"])
       insert.run(randomUUID(), boot.user.id, "Sicherheitsvorfall: Abtasten von Adressen und IDs.", "incident", `#settings/instance/threats/incident/${randomUUID()}`, at, "incident", "warn", JSON.stringify({ rule: "probing", detail }));
     sqlite.close();
     await page.goto("/#inbox");
-    await expect(page.locator(".inbox .notification-item").filter({ hasText: "Zweite Nachricht" })).toBeVisible();
+    await expect(page.locator(".inbox .notification-item").filter({ hasText: `Zweite Nachricht ${tag}` })).toBeVisible();
     await expect(page.locator(".inbox .inbox-cluster")).toBeVisible();
     found.push(...report(`${prefix}inbox`, await smallTargets(page, "body", dense)));
   }
