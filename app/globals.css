@@ -6509,26 +6509,31 @@ mark[data-color],
   width: 8px;
   cursor: ew-resize;
 }
+/* Notion's: grey pills at mid-height on the left and right edge, inside
+   the picture; no corner dots (the corners still resize). */
 .document-editor [data-resize-handle="left"]::after,
 .document-editor [data-resize-handle="right"]::after {
   content: "";
   position: absolute;
   top: 50%;
-  left: 2px;
-  width: 4px;
-  height: 36px;
-  margin-top: -18px;
+  width: 6px;
+  height: 48px;
+  max-height: 50%;
+  transform: translateY(-50%);
   border-radius: 3px;
-  background: var(--blue);
-  box-shadow: 0 0 0 1px #fff;
+  background: color-mix(in srgb, #000 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, #fff 80%, transparent);
+}
+.document-editor [data-resize-handle="left"]::after {
+  left: 10px;
+}
+.document-editor [data-resize-handle="right"]::after {
+  right: 10px;
 }
 .document-editor [data-resize-handle="bottom-left"],
 .document-editor [data-resize-handle="bottom-right"] {
   width: 12px;
   height: 12px;
-  border-radius: 3px;
-  background: var(--blue);
-  box-shadow: 0 0 0 1px #fff;
 }
 .document-editor [data-resize-handle="bottom-left"] {
   cursor: nesw-resize;
