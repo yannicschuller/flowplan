@@ -115,7 +115,7 @@ Shelves and books of the [library](/library#permissions-for-shelves-and-books) f
 4. **Properties** of a database can be made visible or editable only for editors, owners or selected groups (see [Property visibility](/properties-and-formulas#property-visibility)).
 5. Linked databases, mentions and links never grant additional permissions: whoever may not read the source does not see it embedded either.
 
-**A share can also lower rights on a page.** Whoever is added to a page under **Share → People** gets exactly that role there – even when it is less than their role in the workspace. It applies to the page and its sub-pages, unless a sub-page is shared with them on its own; with several shares on the same page (in person and through a group) the highest counts. For a member, a share never gives more than their role in the workspace. Example: in the family workspace your daughter is a member with **Edit**. As an owner, share the page "Household" with her as **View**: she reads it and its sub-pages but cannot change them, and everything else stays editable for her.
+**A share can also lower rights on a page.** Whoever is added to a page under **Share** gets exactly that role there – even when it is less than their role in the workspace. It applies to the page and its sub-pages, unless a sub-page is shared with them on its own; with several shares on the same page (in person and through a group) the highest counts. For a member, a share never gives more than their role in the workspace. Example: in the family workspace your daughter is a member with **Edit**. As an owner, share the page "Household" with her as **View**: she reads it and its sub-pages but cannot change them, and everything else stays editable for her.
 
 Owners of a workspace also manage other members' spaces, but do not get read access to their private pages that way. They can rename, reorder, trash and restore other members' private spaces and manage the groups. Making such a space visible to the team, giving rights on it or adding themselves to a group with rights on it only works if they can see the space themselves. {since=0.11.5}
 
@@ -130,7 +130,7 @@ The instance's admin rights give no access to content either: admins see only wh
 While a page is locked:
 
 - its content cannot be changed – text, a database's records, whiteboards, notebooks, the cover; the editor says "The page is locked – cannot be changed",
-- it cannot be moved, published or its publication changed; the **Web** tab under **Share** says "The page is locked – unlock it in the page menu to publish it.",
+- it cannot be moved, published or its publication changed; the **Publish** tab under **Share** says "The page is locked – unlock it in the page menu to publish it.",
 - editing through [links](/sharing#links-with-their-own-permissions) stops; reading through links and an existing publication keep working,
 - PDFs on it cannot be annotated and meetings not recorded, and the [MCP server](/mcp), workflows, quick capture and the web clipper do not write into it.
 

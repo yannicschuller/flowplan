@@ -97,9 +97,10 @@ Regeln:
   Menüeinträge sind mindestens 32 px hoch und auf Touchscreens mindestens
   44 px hoch. Eingaben bleiben 16 px, damit iOS beim Fokussieren nicht zoomt.
 - Beschriftungen der Web-Seitenleiste verwenden `--text-sidebar` (14 px) auf
-  Desktop und Mobilgeräten: Arbeitsbereich, Navigation, Suche, Seitenbaum,
-  Chat und Abschnittstitel. Sekundäre Hinweise können 12 px bleiben;
-  Menüeinträge und Eingaben behalten ihre 16 px-Rolle.
+  Desktop und Mobilgeräten: Arbeitsbereich, Navigation, Suche, Seitenbaum
+  und Chat. Abschnittsüberschriften sind mit Maus 12 px (Gewicht 500,
+  gedämpft), auf Touchscreens 14 px. Sekundäre Hinweise können 12 px
+  bleiben; Menüeinträge und Eingaben behalten ihre 16 px-Rolle.
 - Tabellen, Formulare und kompakte Metadaten dürfen 12 px verwenden.
   Vergleichbare Zahlen und wichtige Informationen bleiben mindestens
   14 px. Feste Größen verwenden benannte Rollen statt beliebiger Werte.
@@ -127,8 +128,8 @@ Bildschirmen.
 
 ## Seitenleiste
 
-In der oberen Werkzeugleiste steht der Seitenfilter links. Rechts folgen
-Posteingang, neue Seite und Schließen. Die Suche darunter behält am
+In der oberen Werkzeugleiste steht „Navigation schließen“ links. Rechts
+folgen Posteingang und neue Seite. Die Suche darunter behält am
 Desktop ihr Tastenkürzel und 12 px Seitenabstand. Die Navigation zeigt
 ihre Ziele immer als beschriftete, volle Zeilen. Zwischen den Zielen
 und innerhalb der Werkzeuggruppen liegen jeweils 2 px. Auf Touchscreens
@@ -157,6 +158,32 @@ Die Aktionen `+` und `…` einer Seitenzeile verwenden auf dem Desktop
 vertikalem Innenabstand in der 30-px-Zeile; jede Aktion erhält ihren eigenen
 Hoverzustand, ohne die Zeilenfläche zu färben. Auf groben Zeigegeräten bleiben
 die Trefferflächen mindestens 44 px hoch.
+
+Die Tabs oben in der Seitenleiste sind einzelne Knöpfe, so breit wie ihr
+Name (8 px Innenabstand seitlich; 28 px hoch, bis 767 px Breite 34 px), ohne
+gemeinsamen Rahmen; inaktive Tabs dürfen schrumpfen, im Modus „nur Symbole“
+ohne Namen. Der aktive Tab erhält die `--hover`-Fläche und `--text`. Zwischen
+Verknüpfungen und Abschnitten liegt in Ruhe nur ein 12-px-Abstand, keine Linie.
+
+Das Zeilenmenü (Rechtsklick) verschiebt, entfernt und begrenzt Zeilen auch
+außerhalb des Modus „Seitenleiste anpassen“ (Zeilenmenü oder Link am
+Listenende). In diesem Modus wird jeder bearbeitbare Abschnitt eine kompakte
+Zeile mit Symbol und Namen; Griff, Einstellungen und × zeigt die aktive Zeile.
+„+ Verknüpfung hinzufügen“, „+ Abschnitt hinzufügen“ und eine 1-px-Linie
+erscheinen nur hier. „Fertig“ (Hauptknopf unten) beendet den Modus, ebenso
+Escape, wenn kein Menü oder Dialog es abfängt. Der Fokus geht beim Betreten
+auf „Fertig“; beim Verlassen kehrt er auf „Seitenleiste anpassen“ zurück,
+wenn er verloren war.
+
+## Datenbankansichten
+
+Wer die Ansichten bearbeiten darf: Ein Klick auf den gezeigten Ansichts-Tab
+öffnet dasselbe Menü wie ein Rechtsklick, unter dem Tab verankert; ein
+Doppelklick schließt es und benennt im Tab um. Das „+“ neben den Tabs öffnet
+ein verankertes Popover (360 px, Raster mit 4 Spalten), dessen Eintrag die
+Ansicht sofort anlegt. Am Telefon öffnet das Menü als Sheet und das Umbenennen
+als Dialog; nur die Tabellenansicht einer geöffneten Datenbank (Karten oder
+Tabelle) legt Ansichten über den Dialog mit Name und Typ an.
 
 ## Logo
 
@@ -213,6 +240,21 @@ die Trefferflächen mindestens 44 px hoch.
   `position: fixed`-Elementen (Vollbild, Popover) – dafür `backwards`.
 - `prefers-reduced-motion` schaltet Bewegung ab; Zustandswechsel bleiben
   sichtbar.
+
+## Seitenkopf
+
+Ab 768 px Breite zeigt die obere Leiste einer Seite „Bearbeitet …“,
+Teilen, Link kopieren, Stern und „…“. Von diesen Aktionen bleibt unter
+768 px nur „…“. Teilen
+öffnet ein verankertes Popover (`modules/ui/ui/anchored-panel.tsx`), auf
+dem Telefon ein Bottom Sheet; der Fokus springt erst nach der Platzierung
+hinein, Escape gibt ihn an den Auslöser zurück. Über 600 px ist das
+Seitenmenü „…“ eine flache, durchsuchbare Liste mit dem Untermenü
+„Darstellung & Layout“; bis 600 px öffnet es als Bottom Sheet ohne Suche,
+Darstellung und Layout stehen dort als Abschnitt. Über dem Titel erscheint
+bei Hover eine Zeile mit Symbol, Cover und Kommentar hinzufügen; auf
+Touchscreens bleibt sie sichtbar, umbrochene Zeilen halten 12 px Abstand,
+damit sich die 44-px-Trefferflächen nicht überlappen.
 
 ## Komponentenregeln (Kurzform)
 

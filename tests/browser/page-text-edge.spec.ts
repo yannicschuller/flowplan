@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { toggleReadingMode } from "./page-top-bar";
 
 // One left edge for a document page (#603): the page icon, the title, the
 // properties and the formatting toolbar start where the text starts – the
@@ -83,7 +84,7 @@ test("the page's head starts where its text starts", async ({ page }, info) => {
     expectAligned(await edges(page), "full width");
 
     // Reading mode: no handles, the text at the column's edge – and the head with it.
-    await page.getByRole("button", { name: "Lesemodus", exact: true }).click();
+    await toggleReadingMode(page);
     await expect(page.locator(".split-primary .block-editor-surface.with-block-handles")).toHaveCount(0);
     const reading = await edges(page);
     expectAligned(reading, "reading mode");

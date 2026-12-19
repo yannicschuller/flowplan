@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { searchPageMenu } from "./page-top-bar";
 
 // "Print / PDF" prints a lean copy of the page content (hidden frame with the
 // app's styles), after the menu has closed – Safari lays out the whole app
@@ -24,6 +25,7 @@ test("print from the page menu prints a lean copy of the page", async ({ page })
   await editor.click();
   await page.keyboard.type("Ein Absatz zum Drucken.");
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "Drucken / PDF");
   await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
   // The print options (#215), then the copy.
   await page.getByRole("dialog", { name: "Drucken / PDF" }).getByRole("button", { name: "Drucken", exact: true }).click();
