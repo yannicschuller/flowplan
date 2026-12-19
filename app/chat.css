@@ -1277,7 +1277,7 @@
 .chat-voice-room.busy .chat-nav-icon {
   color: var(--chip-green-fg);
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .chat-voice-join {
     opacity: 1;
   }

@@ -198,7 +198,7 @@ span.expand-frame[data-align="right"] {
   background: var(--hover);
   color: var(--text);
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .expand-button {
     opacity: 1;
   }

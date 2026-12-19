@@ -170,10 +170,11 @@
   color: var(--muted);
 }
 /* With a mouse the + and … wait for the pointer or the focus (an open
-   menu, page selection on, keep them); touch screens always show them.
+   menu, page selection on, keep them); touch screens always show them,
+   an iPad with a trackpad too (any-pointer: coarse, #1354).
    They keep their room meanwhile: the title is as wide with a mouse as on
    a touch screen, and nothing lies over it. */
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .sidebar :is(.ui-section-header-actions, .nav-section-title > .nav-section-tools) {
     opacity: 0;
     transition: opacity 0.12s ease;

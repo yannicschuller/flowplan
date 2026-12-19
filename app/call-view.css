@@ -101,7 +101,7 @@
 .call-frame.spotlit > .call-tile-actions {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .call-tile-actions {
     opacity: 1;
   }
