@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
+import { toggleReadingMode } from "./page-top-bar";
 
 // Toggle blocks open and close in edit mode (#137): the arrow (mouse, touch,
 // Enter on it) and ⌘⌥↵ / Ctrl+Alt+Enter; the content stays, the title is
@@ -109,7 +110,7 @@ test("toggles collapse and expand in edit mode, keep their content and their tit
     .toMatch(/<details[^>]* open="true"[^>]*><summary>Mehr Infos<\/summary><div><p[^>]*>(Neu: )?Geheim<\/p><p[^>]*>Zweite Zeile<\/p><\/div><\/details>/);
   // Reading mode: the whole title line opens and closes, nothing is edited.
   if (info.project.name === "desktop") {
-    await page.getByRole("button", { name: "Lesemodus", exact: true }).click();
+    await toggleReadingMode(page);
     await expect(editor).toHaveAttribute("contenteditable", "false");
     if (!(await isOpen())) await title.click();
     await expect.poll(isOpen).toBe(true);

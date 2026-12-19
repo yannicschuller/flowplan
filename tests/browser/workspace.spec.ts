@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
-import { openShare } from "./page-top-bar";
+import { openShare, searchPageMenu } from "./page-top-bar";
 import { formProof } from "./form-proof";
 import { addViewButton, addViewOfType, chooseNewPropertyType, openAdvancedFilter, openView } from "./database-controls";
 import { ensureAccount } from "./sign-in-form";
@@ -870,6 +870,7 @@ test("saved page templates create complete independent databases from the galler
   await page
     .getByRole("button", { name: "Seitenaktionen", exact: true })
     .click();
+  await searchPageMenu(page, "Als Vorlage speichern");
   await page
     .getByRole("menuitem", { name: "Als Vorlage speichern", exact: true })
     .click();
@@ -1163,7 +1164,8 @@ test("independent guest links provide read, comment and edit access with revocat
     exact: true,
   });
   const tokens: Record<string, string> = {};
-  await dialog.getByRole("tab", { name: /^Links/ }).click();
+  // "Erweitert" unfolds the links.
+  await dialog.getByRole("button", { name: "Erweitert", exact: true }).click();
   for (const [role, name] of [
     ["viewer", "Leselink"],
     ["commenter", "Feedbacklink"],
@@ -1185,7 +1187,8 @@ test("independent guest links provide read, comment and edit access with revocat
     tokens[role] = (await input.inputValue()).split("/").pop()!;
   }
   // Close the member editor so its initial CRDT normalization does not race the guest draft.
-  await dialog.getByRole("button", { name: "Fertig", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   await page.goto("/#home");
   const guestContext = await browser.newContext({
     viewport: page.viewportSize()!,
@@ -1282,7 +1285,7 @@ test("independent guest links provide read, comment and edit access with revocat
     });
     await page.goto(`/#page=${created.id}`);
     await openShare(page);
-    await dialog.getByRole("tab", { name: /^Links/ }).click();
+    await dialog.getByRole("button", { name: "Erweitert", exact: true }).click();
     await dialog
       .getByRole("button", { name: "Mehr zu Bearbeitungslink", exact: true })
       .click();

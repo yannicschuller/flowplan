@@ -649,3 +649,145 @@ button.sh-value:hover {
   width: 200px;
   max-width: 100%;
 }
+
+/* ===== The share panel under the top bar's "Teilen" button
+   (modules/ui/ui/anchored-panel.tsx, modules/publishing/ui/share-dialog.tsx):
+   two tabs with an underline, the invitation first, the general access and
+   a footer with "Erweitert" and "Link kopieren". ===== */
+.anchored-panel {
+  position: fixed;
+  z-index: 45;
+  outline: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--popover-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  transform-origin: top right;
+  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+}
+.anchored-panel.share-panel {
+  --sh-pad: 16px;
+  --sh-green: #2f7a4c;
+  --sh-green-dot: #3f9d63;
+  width: min(456px, calc(100vw - 16px));
+  padding: 6px var(--sh-pad) 0;
+}
+[data-theme="dark"] .anchored-panel.share-panel {
+  --sh-green: #7fcf9c;
+  --sh-green-dot: #5fbf82;
+}
+.sh-tabs.sh-tabs-line {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  width: auto;
+  margin: 0 0 14px;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+}
+.sh-tabs.sh-tabs-line [role="tab"] {
+  flex: none;
+  margin: 0 0 -1px;
+  padding: 8px 2px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  box-shadow: none;
+  font-weight: 500;
+  color: var(--secondary);
+}
+.sh-tabs.sh-tabs-line [role="tab"][aria-selected="true"] {
+  background: none;
+  box-shadow: none;
+  border-bottom-color: var(--text);
+  color: var(--text);
+}
+@media (hover: hover) {
+  .sh-tabs.sh-tabs-line [role="tab"]:not([aria-selected="true"]):hover {
+    background: none;
+    color: var(--text);
+  }
+}
+/* The invitation: the field, the permission and the blue button in a row. */
+.sh-pop .page-people-add .button.primary:not(:disabled) {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.page-people .sh-label-row {
+  margin-top: 14px;
+}
+.sh-pop .sh-list {
+  margin-top: 4px;
+}
+/* General access: the summary row, the links unfold under it. */
+.sh-general {
+  margin-top: 16px;
+}
+.sh-section-label {
+  margin-bottom: 4px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--muted);
+}
+.sh-access {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  width: calc(100% + 16px);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+}
+button.sh-access {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  button.sh-access:hover {
+    background: var(--hover);
+  }
+}
+.sh-access-icon {
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--secondary);
+}
+.sh-access-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.sh-access .sh-caret {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+.sh-general > [id$="-advanced"] {
+  margin-top: 8px;
+}
+.sh-general > [id$="-advanced"][hidden] {
+  display: none;
+}
+/* "Erweitert" left, "Link kopieren" right. */
+.share-panel .sh-footer {
+  bottom: 0;
+  margin: 16px calc(-1 * var(--sh-pad)) 0;
+  padding: 10px var(--sh-pad);
+}
+.sh-advanced[aria-expanded="true"] {
+  background: var(--hover);
+}

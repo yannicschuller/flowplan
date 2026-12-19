@@ -6,7 +6,7 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { ago } from "@/modules/ui/ui/format";
 import { useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { Bell, CheckCircle, Eye, X } from "@phosphor-icons/react";
+import { Bell, CheckCircle, X } from "@phosphor-icons/react";
 import { Avatar, Modal } from "@/modules/ui/ui/ui";
 import { TextChanges } from "./version-changes";
 import type { TextChange } from "@/modules/document-model/text-diff";
@@ -60,6 +60,8 @@ export function FollowButton({
 
 // How many readers the "Gesehen von" list shows; the server sends up to 50.
 const READERS_SHOWN = 20;
+// How many faces the top bar shows; the rest is counted.
+const FACEPILE_SHOWN = 3;
 
 export function ReadersButton({ readers }: { readers: Reader[] }) {
   // "ago" reads the clock; the compiler would cache it on `readers`.
@@ -70,9 +72,14 @@ export function ReadersButton({ readers }: { readers: Reader[] }) {
   if (!others.length) return null;
   return (
     <Dropdown.Root>
+      {/* A facepile of the latest readers (the list below names all of them). */}
       <Dropdown.Trigger className="icon-button readers-button" aria-label={t(`Gesehen von ${others.length}`, `Seen by ${others.length}`)}>
-        <Eye size={19} />
-        <small>{others.length}</small>
+        <span className="facepile" aria-hidden="true">
+          {others.slice(0, FACEPILE_SHOWN).map((reader) => (
+            <Avatar key={reader.id} name={reader.name} userId={reader.id} small />
+          ))}
+        </span>
+        {others.length > FACEPILE_SHOWN && <small>+{others.length - FACEPILE_SHOWN}</small>}
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown readers-menu" align="end" sideOffset={6}>

@@ -1,4 +1,5 @@
 import { test, expect, devices } from "@playwright/test";
+import { searchPageMenu } from "./page-top-bar";
 
 // On iPhone and iPad, Safari prints the page itself (not a frame) and only
 // while the tap still counts: "Print / PDF" puts the lean copy into the page
@@ -39,6 +40,7 @@ test("print on iPhone prints a lean copy in the page right away", async ({ page 
   await editor.click();
   await page.keyboard.type("Ein Absatz zum Drucken.");
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "Drucken / PDF");
   await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
   // The print options first (#215); "Drucken" is the tap that prints.
   const print = page.getByRole("dialog", { name: "Drucken / PDF" }).getByRole("button", { name: "Drucken", exact: true });
@@ -106,6 +108,7 @@ test("print in the home screen app hands a print view to the browser", async ({ 
   await page.goto(`/#page=${pageId}`);
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toContainText("Ein Absatz für den Browser.", { timeout: 20_000 });
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "Drucken / PDF");
   await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
   await page.getByRole("dialog", { name: "Drucken / PDF" }).getByRole("button", { name: "Drucken", exact: true }).click();
   const dialog = page.locator("dialog.print-handoff");

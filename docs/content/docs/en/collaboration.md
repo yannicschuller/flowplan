@@ -39,11 +39,11 @@ The pen button **Suggest** in the toolbar turns on suggestion mode. Typing then 
 
 ## Follow pages
 
-The bell at the top of a page (on a phone **Follow** at the top of the `⋯` menu) turns **Follow** on or off. Whoever follows a page gets a notification as soon as someone else changes it – one per page, until you have looked at it again – and for every new comment on it (for a database: also on its records). With e-mail set up, it lands in the e-mail digest. Whoever creates a page follows it automatically. Under **Settings → Notifications**, the kind "Changes to pages you follow" can be switched off for inbox, push and e-mail separately.
+**Notify me** in a page's `⋯` menu (on a phone **Follow**) turns following on or off. {since=0.15.1} Whoever follows a page gets a notification as soon as someone else changes it – one per page, until you have looked at it again – and for every new comment on it (for a database: also on its records). With e-mail set up, it lands in the e-mail digest. Whoever creates a page follows it automatically. Under **Settings → Notifications**, the kind "Changes to pages you follow" can be switched off for inbox, push and e-mail separately.
 
 ## Who has seen the page?
 
-The eye next to the bell shows who opened the page and when. A tick means the person has seen the latest state; "older" means the page has changed since. Only people who may still see the page are shown.
+The faces next to **Share** show who opened the page and when. A tick means the person has seen the latest state; "older" means the page has changed since. Only people who may still see the page are shown.
 
 ## Changes since your last visit
 
@@ -53,7 +53,7 @@ On the home screen, **Recently viewed** lists the pages you opened last; the [qu
 
 ## Page comments
 
-The speech bubble icon in the header opens the page's comments (on a phone only with open comments and their count, otherwise **Comments** in the `⋯` menu); comments on database records sit below the record. With **Settings → Appearance & language → Editor → Page comments → Above the text** {since=0.15.1} they sit below the properties instead, also on records opened as a page – as one line with none or over three open. ++⌘ Enter++ sends. You write page and record comments like text comments: formatted (lists, links, quotes, code), with `@` for people and pages, with [attachments and link previews](#attachments-pages-and-links-in-comments). Clicking into the field opens the toolbar. Through the API, plain text with `@` and a member's full name or e-mail address (`@Anna Berg`) mentions the person. A mentioned person gets a notification, provided they may see the page and the record.
+**Comments** in the page's `⋯` menu opens the page's comments (the speech bubble in the header shows only with open comments); comments on database records sit below the record. With **Settings → Appearance & language → Editor → Page comments → Above the text** {since=0.15.1} they sit below the properties instead, also on records opened as a page – as one line with none or over three open. ++⌘ Enter++ sends. You write page and record comments like text comments: formatted (lists, links, quotes, code), with `@` for people and pages, with [attachments and link previews](#attachments-pages-and-links-in-comments). Clicking into the field opens the toolbar. Through the API, plain text with `@` and a member's full name or e-mail address (`@Anna Berg`) mentions the person. A mentioned person gets a notification, provided they may see the page and the record.
 
 You can edit or delete your own page and record comments afterwards {since=0.11.4}: the pencil next to the reactions opens the comment in the editor, where you change its text, mentions and attachments; **Save change** applies it, and the comment then shows “edited”. If the comment was changed in the meantime (say, by you in another tab), your draft is kept. People you newly mention in an edit get a notification, nobody else does. The bin deletes the comment with its reactions after asking. Removed attachments, and those of a deleted comment, move to the file trash unless they are used elsewhere. Nobody can edit or delete other people's or guests' comments, not even editors or admins – with one exception in databases with locked comments (see below).
 
