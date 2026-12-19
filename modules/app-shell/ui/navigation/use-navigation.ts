@@ -14,14 +14,17 @@ import type { Screen } from "../screen";
 import type { PageDataState } from "../shell-data/use-page-data";
 import type { ShellEnvironment } from "../use-shell-environment";
 import type { ShellFrames } from "../frames/use-shell-frames";
+import type { ShellDialogs } from "../dialogs/use-shell-dialogs";
+import { isPhoneLayout } from "@/modules/ui/phone-media";
 import type { PageOpening } from "./use-open-page";
 import type { Places } from "./use-places";
-export function useNavigation({ core, env, frames, pageOpening, places }: { core: PageDataState; env: ShellEnvironment; frames: ShellFrames; pageOpening: PageOpening; places: Places }) {
+export function useNavigation({ core, dialogs, env, frames, pageOpening, places }: { core: PageDataState; dialogs: ShellDialogs; env: ShellEnvironment; frames: ShellFrames; pageOpening: PageOpening; places: Places }) {
   "use no memo";
   const { act, boot, keepNavOnce: keepNavOnceRef, screenRef, setScreen } = core;
   const { t } = env;
   const { setMobile, tabs, toPlace, wide } = frames;
   const { openPage } = pageOpening;
+  const { setInboxPanel } = dialogs;
   const { collectionId, setCollectionDraft, setLibraryPlace } = places;
   // A page in the other frame (the split view, #279): "In geteilter Ansicht
   // öffnen", the search for it, a page dropped at the right edge. Without
@@ -52,6 +55,12 @@ export function useNavigation({ core, env, frames, pageOpening, places }: { core
     // A command picked after the "+" of the tab bar: the screen opens in
     // the new tab, not in the one in front.
     if (toPlace(s)) return;
+    // The inbox is a panel over the page; the phone keeps its own screen.
+    if (s === "inbox" && !isPhoneLayout()) {
+      setInboxPanel(true);
+      if (!keepNav) setMobile(false);
+      return;
+    }
     screenRef.current = s;
     transitionView(
       () => {

@@ -253,3 +253,71 @@
     display: none;
   }
 }
+/* The compact comment field of the comments panel (modules/editor-kit/ui/comment-composer.tsx,
+   `compact`): one line that grows with the text, its tools in a row below. */
+.comment-composer.compact {
+  flex: 1;
+  margin: 0;
+  border-radius: 10px;
+}
+.comment-composer.compact .comment-input {
+  min-height: 24px;
+  max-height: 240px;
+  padding: 6px 10px;
+}
+.comment-compact-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 0 4px 4px;
+}
+.comment-compact-row button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.comment-compact-row button:hover:not(:disabled),
+.comment-compact-row button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+.comment-compact-row button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.comment-compact-row svg {
+  width: 17px;
+  height: 17px;
+}
+.comment-compact-row .comment-send:not(:disabled) {
+  color: var(--accent-strong);
+}
+.comment-compact-row .comment-send svg {
+  width: 22px;
+  height: 22px;
+}
+@media (max-width: 700px) {
+  .comment-compact-row button {
+    width: 40px;
+    height: 40px;
+  }
+}
+/* Empty, not focused: only the placeholder; the tools show on focus or with content. */
+.comment-composer.compact:not(.filled):not(:focus-within) .comment-compact-row {
+  display: none;
+}
+.comment-composer.compact:not(.filled) .comment-input > p:only-child:has(> br:only-child)::before {
+  content: var(--comment-placeholder, "");
+  float: left;
+  height: 0;
+  color: var(--muted);
+  pointer-events: none;
+}
