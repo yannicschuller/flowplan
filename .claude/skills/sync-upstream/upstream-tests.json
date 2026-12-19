@@ -2615,7 +2615,7 @@
     },
     "tests/browser/calendar-time.spec.ts": {
       "upstream": "d3de245263657358fb9b2cc6b401c6749fe948a4",
-      "fork": "60bacbd1f56ced3d6423dbbb0d4693d13312d56f"
+      "fork": "47ff80586e79a3f5e9045ffce0d93e869e2ff643"
     },
     "tests/browser/calendar-touch.spec.ts": {
       "upstream": "ef36ab23e69c39e9bda334e8f71876e1099be627",
