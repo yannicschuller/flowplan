@@ -466,7 +466,8 @@ export function Inbox(props: InboxProps) {
     return (
       <Fragment key={key}>
         <li className={cn("notification-item inbox-cluster", ITEM, unread && "unread")}>
-          <button type="button" className={cn("notification-row", ROW)} aria-expanded={isOpen} onClick={toggle}>
+          {/* Touch: room for both 44 px tools (mark read, remove) of an unread group. */}
+          <button type="button" className={cn("notification-row", ROW, unread > 0 && "hover-none:pr-20 pointer-coarse:pr-26")} aria-expanded={isOpen} onClick={toggle}>
             {unread > 0 && <span className="sr-only">{t(`${unread} ungelesen`, `${unread} unread`)}</span>}
             <span className={cn(FACE, toneOf(first.line.category, severity))} data-category={first.line.category} data-severity={severity}>
               <Glyph size={14} weight="bold" aria-hidden />
