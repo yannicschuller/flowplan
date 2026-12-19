@@ -14,6 +14,7 @@
 // never folds away while one is filling it in.
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import {
   CalendarBlank,
   CaretRight,
@@ -369,7 +370,7 @@ export function PagePropertyBar({
                         </button>
                       </Dropdown.Trigger>
                       <Dropdown.Portal>
-                        <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+                        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                           {addable.map((def) => {
                             const TypeIcon = TYPE_ICONS[def.type];
                             return (
@@ -387,7 +388,7 @@ export function PagePropertyBar({
                               {t("Neue Eigenschaft …", "New property …")}
                             </Dropdown.Item>
                           )}
-                        </Dropdown.Content>
+                        </MenuContent>
                       </Dropdown.Portal>
                     </Dropdown.Root>
                   )}

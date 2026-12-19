@@ -5,6 +5,7 @@
 // applied to (lib/record-placeholders.ts). The draft of a saved page
 // template offers the page's properties the same way (#653).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { BracketsCurly } from "@phosphor-icons/react";
 import type { Editor } from "@tiptap/core";
 import { safeCollisionPadding } from "./safe-area";
@@ -64,7 +65,7 @@ export function PlaceholderMenu({
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content
+        <MenuContent
           collisionPadding={safeCollisionPadding()}
           className="dropdown placeholder-menu"
           align="end"
@@ -92,7 +93,7 @@ export function PlaceholderMenu({
               </Dropdown.Item>
             );
           })}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

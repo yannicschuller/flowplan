@@ -9,6 +9,7 @@
 // (lib/phone-media.ts).
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import {
   ArrowRight,
   CalendarBlank,
@@ -37,8 +38,8 @@ import { Modal, api } from "./ui";
 import { useRecordExportItems, type RecordExportProps } from "./record-export";
 import { ScrollFade } from "./scroll-fade";
 import { safeCollisionPadding } from "./safe-area";
-import type { ContextMenuItem } from "./context-menu";
-import { nativeHaptic } from "@/lib/native-app";
+import { ContextMenuSheet } from "./context-menu";
+import { haptic } from "@/lib/haptics";
 import { appCache, pageKey } from "@/lib/swr-cache";
 import { feedViewFoldsOf, type FeedFolds, type FeedViewFolds } from "@/lib/feed-folds";
 import {
@@ -337,7 +338,7 @@ export function PhoneCard({
             if (!g || g.axis) return;
             g.pressed = true;
             swallowClick.current = true;
-            nativeHaptic("light");
+            haptic("light");
             onSelect(!selected);
           }, LONG_PRESS_MS);
           gesture.current = start;
@@ -381,12 +382,12 @@ export function PhoneCard({
             if (outcome === "primary" && primary) {
               setRevealed(false);
               settle(0);
-              nativeHaptic("success");
+              haptic("success");
               primary.run();
             } else if (outcome === "reveal" || (revealed && g.dx < -REVEAL_PX / 2)) {
               setRevealed(true);
               settle(-REVEAL_PX);
-              nativeHaptic("light");
+              haptic("light");
             } else {
               setRevealed(false);
               settle(0);
@@ -457,7 +458,7 @@ export function PhoneCard({
             </button>
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+            <MenuContent className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
               {primary && (
                 <Dropdown.Item className="dropdown-item" onSelect={() => primary.run()}>
                   <CheckCircle size={16} /> {primary.label}
@@ -471,7 +472,7 @@ export function PhoneCard({
                   {a.icon} {a.label}
                 </Dropdown.Item>
               ))}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       </div>
@@ -784,7 +785,7 @@ export function useLongPress(onPress: (id: string, at: { x: number; y: number })
   const fire = (id: string, at: { x: number; y: number }) => {
     stop();
     swallow.current = true;
-    nativeHaptic("light");
+    haptic("light");
     press.current(id, at);
   };
   return {
@@ -817,49 +818,8 @@ export function useLongPress(onPress: (id: string, at: { x: number; y: number })
   };
 }
 
-/**
- * A view's menu on a phone (#1013): the items of the desktop tab's menu
- * (components/database-view.tsx) as rows of a bottom sheet, its separators
- * as groups. The sheet closes first; what an item opens (the rename sheet,
- * the question before deleting) comes after it.
- */
-export function PhoneViewMenu({ title, items, onClose }: { title: string; items: ContextMenuItem[]; onClose: () => void }) {
-  const groups: Exclude<ContextMenuItem, "separator">[][] = [[]];
-  for (const item of items) {
-    if (item === "separator") groups.push([]);
-    else groups[groups.length - 1].push(item);
-  }
-  return (
-    <Modal sheet open title={title} onClose={onClose} className="phone-action-sheet phone-view-menu">
-      {groups
-        .filter((g) => g.length)
-        .map((g, index) => (
-          <div key={index} className="phone-rows" role="menu" aria-label={title}>
-            {g.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                className={`phone-row phone-row-button${item.danger ? " danger" : ""}`}
-                aria-disabled={item.disabled || undefined}
-                onClick={() => {
-                  if (item.disabled) return;
-                  onClose();
-                  setTimeout(item.run, 0);
-                }}
-              >
-                <span className="phone-row-label">
-                  {item.icon}
-                  <span>{item.label}</span>
-                </span>
-                {item.checked && <Check size={16} weight="bold" className="phone-row-check" aria-hidden />}
-              </button>
-            ))}
-          </div>
-        ))}
-    </Modal>
-  );
-}
+/** A view's menu on a phone (#1013): the context menu's sheet (components/context-menu.tsx). */
+export const PhoneViewMenu = ContextMenuSheet;
 
 /** Renaming a view on a phone: its name in a small sheet. */
 export function PhoneViewRename({ name, onSave, onClose }: { name: string; onSave: (name: string) => void; onClose: () => void }) {
@@ -1293,7 +1253,7 @@ export function useRecordSwipe(root: HTMLElement | null, onPrevious: (() => void
       const outcome = swipeOutcome(dx, root.clientWidth || 360, velocity);
       const go = outcome === "primary" ? handlers.current.onPrevious : outcome === "reveal" ? handlers.current.onNext : null;
       if (!go) return;
-      nativeHaptic("light");
+      haptic("light");
       go();
     };
     const cancel = () => (start = null);

@@ -13,10 +13,12 @@ import { createPortal } from "react-dom";
 import { useT } from "./i18n";
 import { typing, useSoftKeyboard } from "./mobile-tab-bar";
 import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
+import { KEYBOARD_SHEETS, sheetReachesFab } from "@/lib/keyboard-fab";
 
 const TOUCH_PHONE = TOUCH_PHONE_MEDIA;
-// The strip a dialog keeps free for the button (app/globals.css,
-// html.hide-keyboard-fab-shown .modal).
+// The strip a dialog or sheet keeps free for the button (app/globals.css,
+// html.hide-keyboard-fab-shown .modal; app/mobile-ux.css and
+// app/comment-margin.css for the other sheets).
 const STRIP = 56;
 
 // Whether a docked toolbar's own "Hide keyboard" is on screen and not under
@@ -105,11 +107,13 @@ export function HideKeyboardButton() {
     const check = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const dialogs = document.querySelectorAll<HTMLElement>(".modal");
-        const dialog = dialogs[dialogs.length - 1];
+        // Every sheet, not only dialogs (#1354): a comment's reply, a menu.
+        const bottoms = [...document.querySelectorAll<HTMLElement>(KEYBOARD_SHEETS)].map((el) => {
+          const box = el.getBoundingClientRect();
+          return box.width && box.height ? box.bottom : null;
+        });
         const top = fab.getBoundingClientRect().top;
-        const strip = root.classList.contains("hide-keyboard-fab-shown") ? STRIP / 2 : 0;
-        const reaches = !!dialog && dialog.getBoundingClientRect().bottom - strip > top - 8;
+        const reaches = sheetReachesFab(bottoms, top, root.classList.contains("hide-keyboard-fab-shown"), STRIP);
         root.classList.toggle("hide-keyboard-fab-shown", reaches);
       });
     };

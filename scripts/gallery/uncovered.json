@@ -13,7 +13,6 @@
     "components/calls/call-panel.tsx",
     "components/confirm-dialog.tsx",
     "components/contacts.tsx",
-    "components/context-menu.tsx",
     "components/dashboard-ai.tsx",
     "components/database-sprints.tsx",
     "components/database-timeline.tsx",

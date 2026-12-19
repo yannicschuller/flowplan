@@ -101,6 +101,7 @@ The same element should look the same everywhere (#1354). New UI uses the shared
 | `SectionHeader` | The small-caps title above a group of rows, with `actions` (+, …) and an optional fold toggle. |
 | `EmptyState` | Nothing to show yet: icon, title, one line of text, an optional action; `size="sm"` in panels and popovers. |
 | `DialogHeader`, `SheetHeader` | The heading of a dialog or bottom sheet with the markup of the shared `Modal` (`components/ui.tsx`): title, subtitle, close button, actions. Prefer the `Modal` itself; use these where a dialog draws its own. |
+| `MenuContent`, `MenuSubContent` | Every dropdown and context menu (`components/menu-sheet.tsx`) instead of Radix's `Dropdown.Content` / `Dropdown.SubContent`: the same menu on wide screens, on phones the one bottom sheet of the dialogs (handle, `SheetHeader`, swipe down). A `Modal` is a sheet on phones by default (`sheet={false}` only for what fills the screen anyway); `ContextMenu` (`components/context-menu.tsx`) is one too. Haptics only through `haptic()` (`lib/haptics.ts`). |
 
 Each block's props carry the UI text: translate it with `t()` where you use the block. Tests: `tests/ui-kit.test.ts`.
 

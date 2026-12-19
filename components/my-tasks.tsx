@@ -238,6 +238,7 @@ import { TaskBell, useBellChoices, type BellTarget } from "./task-bell";
 import { PAGE_REMINDERS_CHANGED } from "./page-reminder-open";
 import { quickReminder, isTaskReminder, recordReminder, reminderLocalDate } from "@/lib/task-reminder-parse";
 import type { PageReminder } from "@/lib/page-reminders";
+import { PullToRefresh } from "./pull-to-refresh";
 
 type Task = {
   pageId: string;
@@ -2953,6 +2954,7 @@ export function MyTasks({
   }
   return (
     <div className={`utility-content my-tasks${layout === "board" ? " my-tasks-wide" : ""}${dragging ? " my-tasks-dragging" : ""}`} ref={list}>
+      <PullToRefresh enabled={!widget} onRefresh={() => Promise.all([reloadTasks(), reloadRecords(), loadReminders()])} />
       <div className="utility-title">
         <CheckSquare size={30} />
         <h1>{t("Meine Aufgaben", "My tasks")}</h1>

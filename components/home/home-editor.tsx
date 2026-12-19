@@ -9,6 +9,7 @@ import dynamic from "next/dynamic";
 import { loadView } from "@/components/view-fallback";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "../menu-sheet";
 import {
   ArrowDown,
   ArrowUp,
@@ -380,7 +381,7 @@ export default function HomeEditor({
               <DotsThree size={16} aria-hidden />
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content className="dropdown" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()}>
+              <MenuContent className="dropdown" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()}>
                 <Dropdown.CheckboxItem className="dropdown-item" checked={everywhere} onCheckedChange={(v) => setEverywhere(v === true)}>
                   <Dropdown.ItemIndicator>
                     <Check size={14} />
@@ -401,7 +402,7 @@ export default function HomeEditor({
                 <Dropdown.Item className="dropdown-item danger" onSelect={() => setConfirmReset(true)}>
                   {t("Zurücksetzen …", "Reset …")}
                 </Dropdown.Item>
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
           <button type="button" className="button compact" onClick={() => onDone()} disabled={busy}>
@@ -468,7 +469,7 @@ export default function HomeEditor({
                         <ArrowsOutSimple size={15} />
                       </Dropdown.Trigger>
                       <Dropdown.Portal>
-                        <Dropdown.Content className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+                        <MenuContent className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                           <Dropdown.RadioGroup value={w.size} onValueChange={(v) => resize(w, v as WidgetSize)}>
                             {widgetSizes.map((size) => (
                               <Dropdown.RadioItem key={size} value={size} className="dropdown-item">
@@ -479,7 +480,7 @@ export default function HomeEditor({
                               </Dropdown.RadioItem>
                             ))}
                           </Dropdown.RadioGroup>
-                        </Dropdown.Content>
+                        </MenuContent>
                       </Dropdown.Portal>
                     </Dropdown.Root>
                     <button type="button" className="icon-button" aria-label={t(`${name} einstellen`, `Settings of ${name}`)} title={t("Einstellungen", "Settings")} onClick={() => setSettings(w.id)}>

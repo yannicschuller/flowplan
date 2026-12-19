@@ -5,6 +5,7 @@
 // stays out of the shared bundle. Each entry shows only when the person may
 // do it; the workspace passes what applies and does the work.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import {
   ArrowDown,
   ArrowSquareOut,
@@ -60,7 +61,7 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
         <span className="context-anchor" style={{ left: props.x, top: props.y }} aria-hidden="true" />
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content
+        <MenuContent
           className="dropdown"
           align="start"
           sideOffset={2}
@@ -149,7 +150,7 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
               </Dropdown.Item>
             </>
           )}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

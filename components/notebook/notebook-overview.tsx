@@ -12,6 +12,7 @@
 //    notebook, bookmark, paper, export as PDF, delete (undo from the notice),
 //  - the menu of each sheet, and the tab "Inhalt" (notebook-outline.tsx).
 // Pure helpers: lib/notebook-organize-model.ts.
+import { haptic } from "@/lib/haptics";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowsDownUp,
@@ -280,7 +281,7 @@ export function NotebookOverview({
   const begin = (sid: string, x: number, y: number) => {
     const ids = selected.has(sid) ? chosen : [sid];
     setDragState({ ids, x, y, to: dropIndex(x, y) });
-    navigator.vibrate?.(10);
+    haptic("light");
     scrollFrame.current = requestAnimationFrame(autoScroll);
   };
   const endPress = () => {

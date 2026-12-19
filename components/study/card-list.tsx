@@ -14,6 +14,7 @@ import { handwritingText } from "@/lib/study-handwriting";
 // The chosen columns stay on this device.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "../menu-sheet";
 import { CaretDown, Check, Columns, DotsThree, Flag, SortAscending, SortDescending } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal, api } from "../ui";
@@ -287,7 +288,7 @@ export default function StudyCardList({
             </button>
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+            <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
               {EXTRA_COLUMNS.map((column) => (
                 <Dropdown.CheckboxItem
                   key={column}
@@ -310,7 +311,7 @@ export default function StudyCardList({
                   </Dropdown.ItemIndicator>
                 </Dropdown.CheckboxItem>
               ))}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       </div>
@@ -349,7 +350,7 @@ export default function StudyCardList({
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+              <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                 {FLAGS.map((flag) => (
                   <Dropdown.Item key={flag} className="dropdown-item" onSelect={() => void run(chosen, { op: "flag", flag })}>
                     <Flag aria-hidden weight="fill" className={`study-flag flag-${flag}`} /> <span>{t(FLAG_NAMES[flag].de, FLAG_NAMES[flag].en)}</span>
@@ -358,7 +359,7 @@ export default function StudyCardList({
                 <Dropdown.Item className="dropdown-item" onSelect={() => void run(chosen, { op: "flag", flag: 0 })}>
                   <Flag aria-hidden /> <span>{t("Markierung entfernen", "Remove flag")}</span>
                 </Dropdown.Item>
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
           <button className="button compact" disabled={busy} onClick={() => setDue(chosen)}>
@@ -456,7 +457,7 @@ export default function StudyCardList({
                           </button>
                         </Dropdown.Trigger>
                         <Dropdown.Portal>
-                          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+                          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
                             <CardMenuItems
                               card={{
                                 studied: c.state !== "new",
@@ -469,7 +470,7 @@ export default function StudyCardList({
                               onEdit={onEdit ? () => onEdit(c.rowId) : undefined}
                               onDue={() => setDue([c])}
                             />
-                          </Dropdown.Content>
+                          </MenuContent>
                         </Dropdown.Portal>
                       </Dropdown.Root>
                     </td>

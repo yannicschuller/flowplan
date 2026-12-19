@@ -90,6 +90,7 @@ import { queueDrawingStart } from "./ink/drawing-start";
 import { newDrawBlockId } from "@/lib/draw-block-node";
 import { Select } from "./select";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import {
   FlowCode,
   highlightColors,
@@ -3818,7 +3819,7 @@ function DocumentEditor({
                     }
                   >
                     <Dropdown.Portal>
-                      <Dropdown.Content collisionPadding={safeCollisionPadding()}
+                      <MenuContent collisionPadding={safeCollisionPadding()}
                         className="dropdown color-menu"
                         sideOffset={6}
                         onCloseAutoFocus={(event) => event.preventDefault()}
@@ -3863,7 +3864,7 @@ function DocumentEditor({
                         >
                           {t("Farben entfernen", "Remove colours")}
                         </Dropdown.Item>
-                      </Dropdown.Content>
+                      </MenuContent>
                     </Dropdown.Portal>
                   </ToolbarDropdown>
                 ),

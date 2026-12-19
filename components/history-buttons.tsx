@@ -8,6 +8,7 @@
 // can, otherwise as a new step. Disabled where there is nothing to go to.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
@@ -124,7 +125,7 @@ function HistoryButton({
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content
+        <MenuContent
           collisionPadding={safeCollisionPadding()}
           className="dropdown history-list"
           align="start"
@@ -172,7 +173,7 @@ function HistoryButton({
                   </Dropdown.Item>
                 );
               })}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

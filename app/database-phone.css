@@ -675,6 +675,13 @@
 .phone-row-check {
   color: var(--blue);
 }
+/* Where a context menu's item leads (a postponed task's date, #1031). */
+.phone-row-hint {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
 .phone-row-note {
   margin: 0;
   padding: 0 14px 12px 44px;

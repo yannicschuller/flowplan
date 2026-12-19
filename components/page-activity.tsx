@@ -7,6 +7,7 @@ import { useLocale, useT } from "./i18n";
 import { translate, type Locale } from "@/lib/i18n";
 import { useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { Bell, CheckCircle, Eye, X } from "@phosphor-icons/react";
 import { Avatar, Modal } from "./ui";
 import { TextChanges } from "./version-changes";
@@ -86,7 +87,7 @@ export function ReadersButton({ readers }: { readers: Reader[] }) {
         <small>{others.length}</small>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown readers-menu" align="end" sideOffset={6}>
+        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown readers-menu" align="end" sideOffset={6}>
           <Dropdown.Label className="menu-label">{t("Gesehen von", "Seen by")}</Dropdown.Label>
           {others.slice(0, READERS_SHOWN).map((reader) => (
             <div className="reader" key={reader.id}>
@@ -110,7 +111,7 @@ export function ReadersButton({ readers }: { readers: Reader[] }) {
               {t(`${others.length - READERS_SHOWN} weitere`, `${others.length - READERS_SHOWN} more`)}
             </p>
           )}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

@@ -9,6 +9,7 @@
 // "Move later" in its menu.
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { ArrowLeft, ArrowRight, CaretDown, DotsSixVertical, Palette } from "@phosphor-icons/react";
 import { dropIndex, moveOption } from "@/lib/option-order";
 import { useT } from "./i18n";
@@ -246,7 +247,7 @@ export function OptionColorList({
                   </button>
                 </Dropdown.Trigger>
                 <Dropdown.Portal>
-                  <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+                  <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                     {movable && (
                       <>
                         <Dropdown.Item className="dropdown-item" disabled={index === 0} onSelect={() => move(index, index - 1, "chip")}>
@@ -275,7 +276,7 @@ export function OptionColorList({
                         </Dropdown.RadioItem>
                       ))}
                     </Dropdown.RadioGroup>
-                  </Dropdown.Content>
+                  </MenuContent>
                 </Dropdown.Portal>
               </Dropdown.Root>
             </li>

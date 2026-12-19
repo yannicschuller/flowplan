@@ -1,4 +1,5 @@
 "use client";
+import { haptic } from "@/lib/haptics";
 import { setCanCreatePages } from "./create-rights";
 import { safeCollisionPadding } from "./safe-area";
 import { applyTheme, setThemeChoice, syncThemeColor, themeChoice, watchTheme, type ThemeChoice } from "@/lib/theme";
@@ -189,6 +190,7 @@ import dynamic from "next/dynamic";
 import { PageCommentField } from "./page-comment-field";
 import { ViewBoundary, loadView } from "@/components/view-fallback";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import * as PageMenu from "./page-menu";
 import {
   Images,
@@ -4741,7 +4743,7 @@ export default function WorkspaceApp({
         timer: setTimeout(() => {
           if (!press.current) return;
           press.current.opened = true;
-          navigator.vibrate?.(10);
+          haptic("light");
           open(x, y);
         }, 480),
       };
@@ -6560,7 +6562,7 @@ export default function WorkspaceApp({
                 signed in, the workspaces, then the account's entries (on
                 phones too: "Mehr" holds the tools alone, #613) and signing
                 out last, apart. */}
-            <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown workspace-menu" align="start" sideOffset={4}>
+            <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown workspace-menu" align="start" sideOffset={4}>
               <Dropdown.Label className="workspace-menu-person">
                 <Avatar name={boot.user.name} userId={boot.user.id} small />
                 <span className="workspace-menu-person-name">
@@ -6629,7 +6631,7 @@ export default function WorkspaceApp({
                 <SignOut />
                 {t("Abmelden", "Sign out")}
               </Dropdown.Item>
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
         {/* With tabs (#1082) the navigation and the tab row stay above the
@@ -6793,7 +6795,7 @@ export default function WorkspaceApp({
                     </button>
                   </Dropdown.Trigger>
                   <Dropdown.Portal>
-                    <Dropdown.Content
+                    <MenuContent
                       className="dropdown"
                       align="end"
                       sideOffset={4}
@@ -6801,7 +6803,7 @@ export default function WorkspaceApp({
                       aria-label={t("Weitere Aktionen für die Auswahl", "More actions for the selection")}
                     >
                       {selectionMenuItems()}
-                    </Dropdown.Content>
+                    </MenuContent>
                   </Dropdown.Portal>
                 </Dropdown.Root>
               </div>
@@ -6918,7 +6920,7 @@ export default function WorkspaceApp({
                         <DotsThree size={16} />
                       </Dropdown.Trigger>
                       <Dropdown.Portal>
-                        <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end">
+                        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end">
                           {(boot.workspace.role === "owner" || (canCreate && space.owner_id === boot.user.id)) && (
                             <>
                               <Dropdown.Item className="dropdown-item" onSelect={() => setSpaceManager({ space })}>
@@ -7014,7 +7016,7 @@ export default function WorkspaceApp({
                               </Dropdown.Item>
                             </>
                           )}
-                        </Dropdown.Content>
+                        </MenuContent>
                       </Dropdown.Portal>
                     </Dropdown.Root>
                   {(space as { encrypted?: number }).encrypted ? (
@@ -8629,6 +8631,7 @@ export default function WorkspaceApp({
                 act={act}
                 onOpen={openNotification}
                 onWorkspace={(n, id, hash) => void openAddedWorkspace(n, id, hash)}
+                onRefresh={() => refresh({ page: false })}
               />
             </div>
           )}
@@ -9852,7 +9855,7 @@ export default function WorkspaceApp({
             />
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content
+            <MenuContent
               className="dropdown"
               align="start"
               sideOffset={2}
@@ -10098,7 +10101,7 @@ export default function WorkspaceApp({
                   </>
                 );
               })()}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       )}

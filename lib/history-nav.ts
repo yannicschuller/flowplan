@@ -25,6 +25,7 @@
 import { parsePageLocation, pageLocationHash } from "./page-location";
 import { parseSettingsHash, settingsHash } from "./settings-sections";
 import { HISTORY_TITLES_KEY, RECENT_PLACES_KEY } from "./tab-storage";
+import { noteViewDirection } from "./view-direction";
 
 // At most this many places in the list of a long press or right click.
 export const LIST_SIZE = 10;
@@ -339,6 +340,7 @@ export function goToStep(step: Step) {
 export function goBack() {
   const step = steps.back[0];
   if (!step) return false;
+  noteViewDirection("back");
   goToStep(step);
   return true;
 }

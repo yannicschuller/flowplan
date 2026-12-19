@@ -95,6 +95,7 @@ import { PHONE_CARD_MAX, filterChipText, filterChips, pagerPosition, phoneCardFi
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { useMedia } from "./use-media";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
 import { plainClick, relationClick } from "@/lib/related-record";
 import { RelatedRecord, useRelatedRecord } from "./related-record";
@@ -397,6 +398,7 @@ import { downloadExport, downloadPdf } from "./export-download";
 import { requestPrint } from "./print-dialog";
 import { exportName } from "@/lib/export-name";
 import { PDF_MAX_RECORDS } from "@/lib/print-options";
+import { PullToRefresh } from "./pull-to-refresh";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 // The options of a select in the property settings, with their colours
@@ -5572,6 +5574,8 @@ function DatabaseViewBody({
         setRecordMenu({ x: e.clientX, y: e.clientY, rowIds });
       }}
     >
+      {/* Pull to refresh on phones (#1354): a table or list opened as its page. */}
+      {phoneLayout && routeNavigation && !compact && !record && (view.type === "table" || view.type === "list") && <PullToRefresh onRefresh={onRefresh} />}
       {backgroundDrop && (
         <div className="database-drop-hint" aria-hidden="true">
           {backgroundDrop === "page"
@@ -5669,7 +5673,7 @@ function DatabaseViewBody({
                 </button>
               </Dropdown.Trigger>
               <Dropdown.Portal>
-                <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+                <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                   {viewTabs.more.map((v) => {
                     const Icon = viewIcons[v.type];
                     return (
@@ -5687,7 +5691,7 @@ function DatabaseViewBody({
                       </Dropdown.Item>
                     );
                   })}
-                </Dropdown.Content>
+                </MenuContent>
               </Dropdown.Portal>
             </Dropdown.Root>
           )}

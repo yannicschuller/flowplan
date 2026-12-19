@@ -280,7 +280,7 @@ export function DrawioEditorDialog({
   };
   const sizeLabel = maximized ? t("Verkleinern", "Restore size") : t("Maximieren", "Maximize");
   return (
-    <Modal
+    <Modal sheet={false}
       open
       wide
       className={`drawio-dialog${maximized ? " drawio-maximized" : ""}`}

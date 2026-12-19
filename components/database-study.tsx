@@ -19,6 +19,7 @@ import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { Brain, CalendarCheck, ChartBar, ChatCircleText, Cards, CaretDown, Rows, DownloadSimple, GearSix, Lightning, ListBullets, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -217,14 +218,14 @@ export default function DatabaseStudy({
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+              <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                 <Dropdown.Item className="dropdown-item" onSelect={() => void more({ new: 10 })}>
                   <span>{t("+10 neue Karten", "+10 new cards")}</span>
                 </Dropdown.Item>
                 <Dropdown.Item className="dropdown-item" onSelect={() => void more({ review: 50 })}>
                   <span>{t("+50 Wiederholungen", "+50 reviews")}</span>
                 </Dropdown.Item>
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
           <button className="button" disabled={!overview?.configured || !overview.total} onClick={() => !needsConnection() && setCustomOpen(true)}>
@@ -299,7 +300,7 @@ export default function DatabaseStudy({
                 </button>
               </Dropdown.Trigger>
               <Dropdown.Portal>
-                <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+                <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                   <Dropdown.Item asChild className="dropdown-item">
                     <a href={`/api/pages/${page.id}/study/export?${new URLSearchParams({ zone: studyZoneNow(), view: view.id })}`} download onClick={(e) => needsConnection() && e.preventDefault()}>
                       <span>{t("Karten als CSV", "Cards as CSV")}</span>
@@ -315,7 +316,7 @@ export default function DatabaseStudy({
                       <span>{t("Als Anki-Paket (.apkg, ohne Lernstand)", "As an Anki package (.apkg, without learning state)")}</span>
                     </a>
                   </Dropdown.Item>
-                </Dropdown.Content>
+                </MenuContent>
               </Dropdown.Portal>
             </Dropdown.Root>
             {editable && (

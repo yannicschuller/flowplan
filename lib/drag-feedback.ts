@@ -1,19 +1,11 @@
 // What a drag tells the person besides the copy under the finger (#777):
 // a light tick of the phone whenever the drop target changes and a
 // "success" once the drop is committed – the way the native apps answer a
-// drag (AppFlowy, Anytype). Only the iPhone/Android app has haptics
-// (lib/native-app.ts); in a browser, and on the desktop, nothing happens.
+// drag (AppFlowy, Anytype), through lib/haptics.ts (the app's haptics, a
+// vibration on touch phones; nothing on the desktop).
 // Also the equality the drag callers use so a hint that did not change
 // does not render again.
-import { nativeApp } from "./native-app";
-
-type Haptic = "light" | "success";
-
-function haptic(kind: Haptic) {
-  try {
-    nativeApp()?.haptic?.(kind);
-  } catch {}
-}
+import { haptic } from "./haptics";
 
 /**
  * A ticker for one drag: call it with the key of the current drop target
