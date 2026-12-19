@@ -62,6 +62,7 @@ import { TextTurnShortcut, turnIntoText } from "@/lib/block-turn";
 import { EditableCodeBlock } from "./code-block";
 import { BlockCaptions } from "./block-captions-view";
 import { embedOpenUrl, embedProvider } from "@/lib/embed-providers";
+import { storedNextcloudShare } from "@/lib/nextcloud-links";
 import { guestCursors } from "@/lib/guest-cursors";
 import { PageLinkIcons } from "./page-link-icons";
 export type GuestUpload = { url: string; name: string; mime: string };
@@ -187,6 +188,13 @@ export default function SharedEditor({
                       "div",
                       { "data-consent-embed": src, class: "consent-embed consent-embed-static" },
                       ["a", { href: embedOpenUrl(src), target: "_blank", rel: "noopener noreferrer" }, provider.name],
+                    ];
+                  // A Nextcloud embed (#1274) stays its card with the share link.
+                  if (kind === "nextcloud" && storedNextcloudShare(src || ""))
+                    return [
+                      "div",
+                      { "data-nextcloud-embed": src, class: "nextcloud-embed consent-embed-static" },
+                      ["a", { href: src, target: "_blank", rel: "noopener noreferrer" }, node.attrs.title || "Nextcloud"],
                     ];
                   if (provider)
                     return [

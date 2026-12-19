@@ -2,6 +2,7 @@ import { Window } from "happy-dom";
 import * as HappyDom from "happy-dom/lib/PropertySymbol.js";
 import { DOMParser as SchemaParser, DOMSerializer, Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { embedHosts, embedOpenUrl, embedProvider } from "./embed-providers";
+import { storedNextcloudShare } from "./nextcloud-links";
 import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
 import sanitize from "sanitize-html";
@@ -230,6 +231,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-link-card",
         // A click-to-load embed's player (#1095), checked below.
         "data-consent-embed",
+        // A Nextcloud embed's share link (#1274), checked below.
+        "data-nextcloud-embed",
         "data-link-title",
         "data-link-provider",
         "data-link-description",
@@ -340,6 +343,11 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         if ("data-consent-embed" in result.attribs) {
           const { "data-consent-embed": src, ...rest } = result.attribs;
           result.attribs = result.tagName === "div" && embedProvider(src || "")?.consent ? { ...rest, "data-consent-embed": src } : rest;
+        }
+        // A Nextcloud embed (#1274): only a share link in its stored form.
+        if ("data-nextcloud-embed" in result.attribs) {
+          const { "data-nextcloud-embed": src, ...rest } = result.attribs;
+          result.attribs = result.tagName === "div" && storedNextcloudShare(src || "") ? { ...rest, "data-nextcloud-embed": src } : rest;
         }
         if ("data-flow-diagram" in result.attribs || "data-flow-unit" in result.attribs) result.attribs = flowAttributes(result);
         if ("data-query-block" in result.attribs) {

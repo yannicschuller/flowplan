@@ -286,7 +286,8 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
   );
 }
 
-export const fileLink = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+)$/;
+// Also a Nextcloud file loaded for the viewers (#1274, lib/nextcloud.ts).
+export const fileLink = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+|nextcloud\/[0-9a-f]{32}|share\/[\w-]+\/nextcloud\/[0-9a-f]{32})$/;
 // The inline viewers of static PDF blocks at full width, by their element;
 // unmounted once the element has left the page.
 const inlineRoots = new Map<HTMLElement, Root>();
