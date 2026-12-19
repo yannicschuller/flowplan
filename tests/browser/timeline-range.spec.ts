@@ -182,13 +182,30 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
     await scroller.focus();
     await page.keyboard.press("f");
     await expect.poll(() => dayWidth(grid)).toBeLessThan(80);
-    await page.keyboard.press("t");
     const today = new Date();
     const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    // Fitted, every record shows and there is nothing to scroll: zoomed in
+    // and scrolled to the end away from today, T has to move the lanes. (The
+    // records are fixed in 2026/27 while today moves on: fitted, the first
+    // visible day stayed 10 Oct 2026, which was "near today" only until
+    // 18 Dec.)
+    const fittedAll = await dayWidth(grid);
+    for (let i = 0; i < 3; i++) await timeline.getByRole("button", { name: "Timeline: vergrößern", exact: true }).click();
+    await expect.poll(() => dayWidth(grid)).toBeGreaterThan(fittedAll * 1.5);
+    await scroller.evaluate((el, end) => (el.scrollLeft = end ? el.scrollWidth : 0), todayKey < "2027-02-15");
+    await scroller.focus();
+    await page.keyboard.press("t");
+    // Today is in sight (T puts it at 15 % of the lanes), whatever the date.
     await expect
       .poll(async () => {
         const v = await (await settings(timeline)).getByLabel("Timeline: Datum", { exact: true }).inputValue();
-        return v <= todayKey && Date.parse(todayKey) - Date.parse(v) < 70 * 86400000;
+        const shown = await scroller.evaluate(
+          (el) =>
+            (el.clientWidth - parseFloat(getComputedStyle(el.firstElementChild!).getPropertyValue("--timeline-label"))) /
+            parseFloat((el.firstElementChild as HTMLElement).style.getPropertyValue("--timeline-day")),
+        );
+        const off = (Date.parse(todayKey) - Date.parse(v)) / 86400000;
+        return off >= 0 && off < shown;
       })
       .toBe(true);
 
