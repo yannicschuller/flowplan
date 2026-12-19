@@ -290,7 +290,10 @@ export function sidebarLayoutOf(value: JsonValue | undefined): SidebarLayout {
   }
   // A broken "hide tab names" is left out rather than costing the layout.
   const { hideTabNames, ...rest } = doc.data;
-  const salvaged = sidebarLayoutSchema.safeParse({ ...rest, ...(typeof hideTabNames === "boolean" ? { hideTabNames } : {}), tabs });
+  const salvage: JsonValue = { ...rest, tabs };
+  const hidden = z.boolean().safeParse(hideTabNames);
+  if (hidden.success) salvage.hideTabNames = hidden.data;
+  const salvaged = sidebarLayoutSchema.safeParse(salvage);
   return salvaged.success ? salvaged.data : defaultSidebarLayout();
 }
 
@@ -801,11 +804,9 @@ export function neighbourSidebarTab(shown: readonly string[], tabId: string): st
 // tabs have no rows to start with: nothing then. `seen` as for a delete:
 // rows added since the confirmation refuse the reset.
 export const resettableSidebarTab = (tab: { kind: string }) => tab.kind === "home" || tab.kind === "meetings" || tab.kind === "chat";
-function startingRows(kind: string): { shortcuts: SidebarShortcut[]; sections: SidebarSection[] } {
-  if (kind === "home") {
-    const home = defaultSidebarLayout().tabs[0];
-    return { shortcuts: home.shortcuts, sections: home.sections };
-  }
+type StartingRows = Pick<SidebarLayoutTab, "shortcuts" | "sections">;
+function startingRows(kind: string): StartingRows {
+  if (kind === "home") return defaultSidebarLayout().tabs[0];
   if (kind === "chat") return { shortcuts: [], sections: [section(`${CHAT_TAB_ID}-sec`, "chat")] };
   return { shortcuts: [], sections: [] };
 }
