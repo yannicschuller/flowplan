@@ -12,15 +12,18 @@ test("legacy icon-only navigation never hides labels after reload", async ({ pag
     localStorage.setItem(`flowplan-sidebar:${workspaceId}`, JSON.stringify({ keys: ["g:nav", "g:collections"], updatedAt: Date.now() + 1000 }));
   }, boot.workspace.id);
   await page.goto("/#home");
-  const inbox = page.locator("aside.sidebar .sidebar-toolbar").getByRole("button", { name: /^Posteingang/ });
+  const nav = page.locator("aside.sidebar .main-nav");
+  // The inbox is a bell in the sidebar's head (a panel); this row is "Meine Aufgaben".
+  const inbox = nav.getByRole("button", { name: /^Meine Aufgaben/ });
   const checkLabels = async () => {
     await expect(page.locator('.collections-section [aria-controls="collections-list"]')).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator("aside.sidebar .main-nav-toggle")).toHaveCount(0);
-    await expect(inbox).toHaveAttribute("title", "Posteingang");
+    await expect(inbox.locator(".main-nav-label")).toHaveText("Meine Aufgaben");
+    await expect.poll(() => inbox.locator(".main-nav-label").evaluate((label) => label.getBoundingClientRect().width)).toBeGreaterThan(20);
   };
   await checkLabels();
   await inbox.click();
-  await expect(page).toHaveURL(/#inbox/);
+  await expect(page).toHaveURL(/#tasks/);
   await page.reload();
   await checkLabels();
   await expect(inbox).toHaveAttribute("aria-current", "page");

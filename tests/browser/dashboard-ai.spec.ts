@@ -100,7 +100,8 @@ test("a dashboard from a description: proposal, follow-up, apply", async ({ page
     const saved = z.array(z.object({ type: z.string(), kind: z.string().optional() })).parse((await (await page.request.get(`/api/pages/${dashboard}`)).json()).dashboard.tiles);
     expect(saved.map((t) => t.kind || t.type)).toEqual(["number", "donut", "horizontal"]);
     // Edited as usual afterwards.
-    await expect(page.getByRole("button", { name: "Bearbeiten" })).toBeVisible();
+    // (Exact: another spec's page in the shared demo workspace may be titled "Bearbeiten …".)
+    await expect(page.getByRole("button", { name: "Bearbeiten", exact: true })).toBeVisible();
   } finally {
     await mock.close();
   }

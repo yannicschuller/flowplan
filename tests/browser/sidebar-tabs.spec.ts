@@ -89,24 +89,24 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
 
   // The Start tab chosen again opens the start page; chosen from the
   // Meetings tab it only switches tabs.
-  await page.evaluate(() => (location.hash = "inbox"));
-  await expect(page.getByRole("heading", { level: 1, name: "Posteingang" })).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => (location.hash = "tasks"));
+  await expect(page.getByRole("heading", { level: 1, name: "Meine Aufgaben" })).toBeVisible({ timeout: 30_000 });
   await tab(/^Meetings/).click();
   await expect(tab(/^Meetings/)).toHaveAttribute("aria-selected", "true");
   await tab(/^Start/).click();
   await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   await page.waitForTimeout(300);
-  expect(await page.evaluate(() => location.hash)).toBe("#inbox");
+  expect(await page.evaluate(() => location.hash)).toBe("#tasks");
   await tab(/^Start/).click();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe("#home");
   await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   // The tab list's Home key only moves the choice: it does not open the start page.
-  await page.evaluate(() => (location.hash = "inbox"));
-  await expect(page.getByRole("heading", { level: 1, name: "Posteingang" })).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => (location.hash = "tasks"));
+  await expect(page.getByRole("heading", { level: 1, name: "Meine Aufgaben" })).toBeVisible({ timeout: 30_000 });
   await tab(/^Start/).focus();
   await page.keyboard.press("Home");
   await page.waitForTimeout(300);
-  expect(await page.evaluate(() => location.hash)).toBe("#inbox");
+  expect(await page.evaluate(() => location.hash)).toBe("#tasks");
 
   // Settings → Appearance: off – one list, the Chat section still in it.
   await page.goto("/#settings/appearance/sidebar-tabs");

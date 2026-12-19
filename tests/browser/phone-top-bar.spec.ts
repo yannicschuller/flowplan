@@ -64,7 +64,7 @@ test("the phone top bar leaves the room to the title", async ({ page }, info) =>
   await expect(bar.getByRole("button", { name: /^Kommentare/ })).toHaveCount(0);
   await (await openPageMenu(page)).getByRole("menuitem", { name: "Kommentare", exact: true }).click();
   const panel = page.locator(".comments-panel");
-  await panel.getByPlaceholder("Schreibe einen Kommentar …").fill("Passt das Datum?");
+  await panel.getByPlaceholder("Kommentar hinzufügen …").fill("Passt das Datum?");
   await panel.getByRole("button", { name: "Kommentieren", exact: true }).click();
   await expect(panel).toContainText("Passt das Datum?");
   await panel.getByRole("button", { name: "Kommentare schließen", exact: true }).click();
