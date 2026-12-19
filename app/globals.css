@@ -25898,35 +25898,13 @@ td.ai-filled {
 .command-actions.palette-group {
   display: block;
 }
-/* Quick search hits and recent visits (#243): the path under the title,
-   the last change at the end of the row; the count and order above. */
+/* Quick search hits and recent visits (#243): a grey line under the title
+   with the path, the creator and the last change; the count and order above
+   (modules/app-shell/ui/command-palette.css). */
 .palette-list .palette-path {
   color: var(--muted);
   font-size: var(--text-sm);
   max-width: none;
-}
-.palette-list .palette-option > .palette-date {
-  display: block;
-  flex-shrink: 0;
-  max-width: 40%;
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.palette-results-head :is(select, .fp-select) {
-  width: auto;
-  font-size: var(--text-field);
-}
-.palette-date-inline {
-  display: none;
-}
-@media (max-width: 767.98px) {
-  .palette-list .palette-option > .palette-date {
-    display: none;
-  }
-  .palette-date-inline {
-    display: inline;
-  }
 }
 .palette-list .empty-state.small {
   padding: 18px 10px;

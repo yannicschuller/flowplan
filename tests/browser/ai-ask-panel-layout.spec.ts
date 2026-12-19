@@ -190,11 +190,12 @@ fixedToolbarTest("Ask AI beside the page: the layout follows the room that is le
     expect(await page.evaluate(() => localStorage.getItem("flowplan-ask-width"))).toBeNull();
     await expectNoSidewaysScroll(page);
 
-    // An instance section beside the docked panel (the pin is remembered).
-    await page.goto("/#settings/instance/users");
+    // Reopen the pinned panel before Settings takes focus in its dialog.
     await page.reload();
-    await expect(page.locator(".settings-shell")).toBeVisible({ timeout: 60_000 });
+    await expect(editor).toBeVisible({ timeout: 60_000 });
     await openPanel(page);
+    await page.goto("/#settings/instance/users");
+    await expect(page.locator(".settings-modal")).toBeVisible({ timeout: 60_000 });
     await expect(shell).toHaveClass(/ask-open/);
     await expect(page.locator(".admin-user-table")).toBeVisible();
     await expectNoSidewaysScroll(page);
@@ -209,6 +210,8 @@ fixedToolbarTest("Ask AI beside the page: the layout follows the room that is le
     await expect(fix).toBeVisible();
     expect(overlaps(await box(fix), await box(page.locator(".admin-status > p").first()))).toBe(false);
     if (shots) await page.screenshot({ path: `${shots}/layout-admin-pinned.png` });
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".settings-modal")).toHaveCount(0);
     // Unpinned: over the page again.
     await panel.getByRole("button", { name: "Anheften" }).click();
     await expect(shell).toHaveClass(/ask-overlay/);

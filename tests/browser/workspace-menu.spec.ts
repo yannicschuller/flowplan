@@ -100,6 +100,11 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   // The hash changes before the settings view closes the drawer. Wait for
   // the close to finish before reopening it to switch workspaces.
   if (phone) await expect(sidebar(page)).not.toBeInViewport();
+  else {
+    await expect(page.locator(".settings-modal")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".settings-modal")).toHaveCount(0);
+  }
   await showSidebar(page, phone);
   await (await openMenu(page)).getByRole("menuitem").filter({ hasText: name }).click();
   await expect(sidebar(page).locator(".workspace-switch")).toContainText(name);

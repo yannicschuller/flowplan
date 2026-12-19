@@ -113,12 +113,11 @@ test("an incident opened from the inbox goes back to the inbox", async ({ page }
     await expect.poll(() => hash(page)).toBe("#inbox");
     await expect(inbox(page)).toBeVisible();
   } else {
-    // The top bar's back arrow.
+    // The settings dialog's ✕ leads back to the place before it.
     await openIncident(page);
-    // The inbox panel stays open beside the incident and covers the top bar's start: closed first.
-    await page.getByRole("button", { name: "Posteingang schließen", exact: true }).click();
-    await page.locator(".topbar .history-button[data-direction=back]").click();
+    await page.getByRole("dialog", { name: "Einstellungen & Mitglieder" }).getByRole("button", { name: "Schließen" }).click();
     await expect.poll(() => hash(page)).toBe("#home");
+    await expect(inbox(page)).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
@@ -154,7 +153,9 @@ test("a settings link from a page goes back to the page; within the settings bac
   expect(await hash(page)).toBe(`#page=${pageId}`);
 
   // From the settings' start page: back names and goes to the start page.
-  await page.goto("/#settings");
+  // (Wide screens: the start page is the dialog's "Übersicht"; #settings opens Darstellung.)
+  const start = mobile ? "#settings" : "#settings/overview";
+  await page.goto(`/${start}`);
   await expect(page.locator(".sv-start")).toBeVisible({ timeout: 20_000 });
   await page.evaluate(() => (location.hash = "#settings/account"));
   await expect(page.locator(".settings-detail[data-detail=account]")).toBeVisible();
@@ -162,7 +163,7 @@ test("a settings link from a page goes back to the page; within the settings bac
     await expect(sectionBack(page)).toHaveText("Einstellungen");
     await sectionBack(page).click();
   } else await page.goBack();
-  await expect.poll(() => hash(page)).toBe("#settings");
+  await expect.poll(() => hash(page)).toBe(start);
 
   // Section to section inside the settings: the section's back button and
   // the app's swipe go to the start page, as before.

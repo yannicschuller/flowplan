@@ -17,7 +17,8 @@ test("notification kinds are switched per channel in the settings", async ({
     const { inbox, push, email } = (await prefs()).reminder;
     return { inbox, push, email };
   };
-  await page.goto("/#settings/notifications");
+  // The anchor opens "Nach Art anpassen" (the wide screen's closed block) or the phone's tab.
+  await page.goto("/#settings/notifications/kinds");
   const inbox = page.getByLabel("Erinnerungen im Posteingang", { exact: true });
   const push = page.getByLabel("Erinnerungen als Push", { exact: true });
   await inbox.check();
@@ -31,7 +32,7 @@ test("notification kinds are switched per channel in the settings", async ({
   await expect
     .poll(reminder)
     .toEqual({ inbox: false, push: false, email: false });
-  // A reload keeps the section (#settings/notifications).
+  // A reload keeps the section and the open block (#settings/notifications/kinds).
   await page.reload();
   await expect(
     page.getByLabel("Erinnerungen im Posteingang", { exact: true }),

@@ -23,7 +23,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { chooseCollapsed, keyHints, mac, mobile, overlayWidth, setMobile, setOverlayWidth, setSidebarWidth, sidebarWidth } = frames;
   const { go } = navigation;
   const { openSearch } = paletteHandle;
-  const { hiddenTools, profileSwitcher } = prefs;
+  const { profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
   const { accountItems, unreadNotifications, setTrashOpen, trashOpen, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
   const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, visibleTabs } = sidebarTabState;
@@ -164,7 +164,6 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           reorderWorkspaces={reorderWorkspaces}
           setNewWorkspace={setNewWorkspace}
           profileSwitcher={profileSwitcher}
-          hiddenTools={hiddenTools}
           go={go}
           accountItems={accountItems}
           signOut={signOut}

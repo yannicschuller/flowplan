@@ -240,6 +240,7 @@ export type TaggedRecord = {
   databaseTitle: string;
   spaceId: string;
   updatedAt: string;
+  createdBy: string | null;
   // Tag ids, in the order of the workspace's tags.
   tags: string[];
 };
@@ -287,6 +288,7 @@ export async function taggedRecords(user: Identity, workspaceId: string): Promis
         databaseTitle: db.page.title,
         spaceId: db.page.space_id,
         updatedAt: row.updated_at,
+        createdBy: row.created_by,
         tags: tags.filter((t) => ids.has(t.id)).map((t) => t.id),
       });
     }

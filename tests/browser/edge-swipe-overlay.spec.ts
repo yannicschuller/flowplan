@@ -276,7 +276,7 @@ test.describe("iPhone (app)", () => {
     test.skip(info.project.name !== "mobile", "Touch emulation runs in the mobile project.");
     await setUp(page, false);
     await page.goto("/#settings/appearance");
-    await expect(page.getByRole("radiogroup", { name: "Animationen" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Animationen" })).toBeVisible();
     await expect(page.getByRole("radiogroup", { name: "Wischen vom linken Rand" })).toHaveCount(0);
   });
 });

@@ -41,7 +41,10 @@ const PERSONAL = ["settings-personal", "settings-connections", "settings-workspa
 const INSTANCE = ["admin-people", "admin-data", "admin-services", "admin-security", "admin-operations"];
 
 test.beforeEach(() => {
+  const info = test.info();
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  // Wide screens show Settings as a dialog whose list is flat, with nothing to fold (nav-dialog.tsx).
+  test.skip(info.project.name === "desktop", "Only the phone's list folds.");
 });
 
 test("groups fold by their heading, all at once, and stay so after a reload", async ({ page }, info) => {

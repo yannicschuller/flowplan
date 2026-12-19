@@ -140,7 +140,7 @@ Liegt die heutige Seite im Papierkorb, sagt das Journal das und bietet **Neu anl
 
 Ein Journal hat schnell Hunderte Tage. Damit sie andere Seiten nicht verdrängen:
 
-- **Suche und @-Erwähnung**: Tage stehen hinter allen anderen Treffern. Der Filter **Ohne Journaltage** in der Schnellsuche lässt sie ganz weg (er bleibt für die nächste Suche eingeschaltet).
+- **Suche und @-Erwähnung**: Tage stehen hinter allen anderen Treffern. **Ohne Journaltage** in der Schnellsuche (Reglersymbol unten rechts) lässt sie ganz weg (er bleibt für die nächste Suche eingeschaltet).
 - **@heute**, **@gestern** und **@2026-10-27** (auch `@today`, `@yesterday`) setzen beim Schreiben einen Link auf diesen Tag des Journals – des Journals im Bereich der Seite, sonst des zuletzt beschriebenen. Für heute gilt dasselbe wie beim Öffnen: Die Seite wird angelegt oder, bei **Beim ersten Schreiben**, auf den Entwurf verlinkt. Tage ohne Eintrag lassen sich nicht verlinken.
 - **Graph**: Unter **Journaltage** zeigt der Graph die Tage gar nicht, **je Monat ein Punkt** (Standard) oder **einzeln**.
 - **Zählen**: Startseite, Bereichsverwaltung und die Einstellungen der Instanz zählen Tage getrennt, etwa „120 Seiten · 340 Journaltage“.
