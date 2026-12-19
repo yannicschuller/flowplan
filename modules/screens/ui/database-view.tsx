@@ -1026,7 +1026,8 @@ function DatabaseViewBody({
     error?: string;
   }>();
   const [orderBusy, setOrderBusy] = useState(false),
-    orderPending = useRef(false);
+    orderPending = useRef(false),
+    orderSaving = useRef<Promise<void> | null>(null);
   const [moveDialog, setMoveDialog] = useState<{
     id: string;
     groupKey?: string;
@@ -2959,10 +2960,12 @@ function DatabaseViewBody({
         setOrderStatus(t(`Reihenfolge in „${view.name}“ gespeichert.`, `Order in “${view.name}” saved.`));
       }
     };
-    await work().finally(() => {
+    const saving = work().finally(() => {
       orderPending.current = false;
       setOrderBusy(false);
     });
+    orderSaving.current = saving;
+    await saving;
   }
   function moveTo(
     row: Row,
@@ -3667,7 +3670,7 @@ function DatabaseViewBody({
     if (view.sorts.length || groupKey !== undefined) return created;
     for (let i = 0; i < 20 && !currentRow(id); i++) await new Promise((resolve) => setTimeout(resolve, 100));
     // A reorder still saving would drop this move (submitMove): wait for it.
-    for (let i = 0; i < 50 && orderPending.current; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    while (orderPending.current && orderSaving.current) await Promise.allSettled([orderSaving.current]);
     const row = currentRow(id);
     if (row) await moveTo(row, after.id, "after");
     return created;
