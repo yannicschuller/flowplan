@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { readExportZip } from "../helpers/read-export-zip";
+import { searchPageMenu } from "./page-top-bar";
 async function fixture(page: Page, title: string, kind = "document") {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -31,6 +32,7 @@ async function openExport(page: Page) {
   await page
     .getByRole("button", { name: "Seitenaktionen", exact: true })
     .click();
+  await searchPageMenu(page, "Exportieren");
   await page
     .getByRole("menuitem", { name: "Exportieren", exact: true })
     .click();

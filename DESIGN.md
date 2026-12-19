@@ -227,6 +227,21 @@ die Trefferflächen mindestens 44 px hoch.
 - `prefers-reduced-motion` schaltet Bewegung ab; Zustandswechsel bleiben
   sichtbar.
 
+## Seitenkopf
+
+Ab 768 px Breite zeigt die obere Leiste einer Seite „Bearbeitet …“,
+Teilen, Link kopieren, Stern und „…“. Von diesen Aktionen bleibt unter
+768 px nur „…“. Teilen
+öffnet ein verankertes Popover (`modules/ui/ui/anchored-panel.tsx`), auf
+dem Telefon ein Bottom Sheet; der Fokus springt erst nach der Platzierung
+hinein, Escape gibt ihn an den Auslöser zurück. Über 600 px ist das
+Seitenmenü „…“ eine flache, durchsuchbare Liste mit dem Untermenü
+„Darstellung & Layout“; bis 600 px öffnet es als Bottom Sheet ohne Suche,
+Darstellung und Layout stehen dort als Abschnitt. Über dem Titel erscheint
+bei Hover eine Zeile mit Symbol, Cover und Kommentar hinzufügen; auf
+Touchscreens bleibt sie sichtbar, umbrochene Zeilen halten 12 px Abstand,
+damit sich die 44-px-Trefferflächen nicht überlappen.
+
 ## Komponentenregeln (Kurzform)
 
 - **Knöpfe:** `.button` neutral mit Rahmen; `.button.primary` Akzentfläche
