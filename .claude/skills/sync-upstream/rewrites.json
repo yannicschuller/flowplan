@@ -21685,7 +21685,7 @@
       "to": [
         "tests/browser/workspace-menu.spec.ts"
       ],
-      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Close the desktop About dialog before opening the workspace switcher."
     },
     {
       "from": "tests/browser/sidebar-tools.ts",
@@ -88316,7 +88316,7 @@
       "to": [
         "tests/browser/update-notice.spec.ts"
       ],
-      "note": "The fork updates update-notice.spec to validate values before consuming them."
+      "note": "The fork updates update-notice.spec to validate values before consuming them. Check the non-admin dashboard at #settings/overview on desktop and #settings on phones."
     },
     {
       "from": "tests/browser/upload-limit.spec.ts",
@@ -88468,7 +88468,7 @@
       "to": [
         "tests/browser/workspace-lifecycle.spec.ts"
       ],
-      "note": "The fork updates workspace-lifecycle.spec to validate values before consuming them."
+      "note": "The fork updates workspace-lifecycle.spec to validate values before consuming them. Close desktop Settings before going to Trash and check the confirmation backdrop inside its own portal when dialogs are nested."
     },
     {
       "from": "tests/browser/workspace.spec.ts",

@@ -250,6 +250,7 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
       .getByRole("button", { name: "In den Papierkorb", exact: true })
       .click();
     await expect(dialog).toHaveCount(0);
+    if (!mobile) await page.keyboard.press("Escape");
     await nav(page, "Papierkorb", mobile);
     row = page.locator(".trash-space").filter({ hasText: name });
     await row
@@ -325,7 +326,7 @@ test("workspace owners delete a confirmed workspace with uploads and revoke its 
   ).toBeDisabled();
   await dialog.getByLabel("Arbeitsbereichsname zur Bestätigung").fill(name);
   await expect(dialog).toHaveCSS("opacity", "1");
-  await expect(page.locator(".modal-overlay")).toHaveCSS("opacity", "1");
+  await expect(dialog.locator("..").locator(":scope > .modal-overlay")).toHaveCSS("opacity", "1");
   await page.screenshot({
     path: `test-results/${info.project.name}-workspace-delete.png`,
     fullPage: true,

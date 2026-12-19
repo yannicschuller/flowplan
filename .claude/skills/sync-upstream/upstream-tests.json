@@ -4959,7 +4959,7 @@
     },
     "tests/browser/update-notice.spec.ts": {
       "upstream": "7a0ef72340a2adaeeab28ff571670e61a50e1e30",
-      "fork": "a2e5681658416e362a9095b9c159f97f8e76b2e0"
+      "fork": "23dc83d5252a3dce4588c4fef9634c7eaee11191"
     },
     "tests/browser/upload-limit.spec.ts": {
       "upstream": "c9f8b619b436bc55fac9234ddc60226f77f58c5a",
@@ -5155,7 +5155,7 @@
     },
     "tests/browser/workspace-lifecycle.spec.ts": {
       "upstream": "efa356bc76c07548224efb2e19ec2cf0eba05c9e",
-      "fork": "3fdc348cef976f52fbdd86f88390ebcc0c094cad"
+      "fork": "f4340b9aaab0cee2788ebd28ed161320671f9344"
     },
     "tests/browser/workspace-live.spec.ts": {
       "upstream": "7f94e514547015a1c779b8d66eaf781d5dbeeb5d",
@@ -5163,7 +5163,7 @@
     },
     "tests/browser/workspace-menu.spec.ts": {
       "upstream": "754d277ecd922c5d337ec8d071440cbb680db313",
-      "fork": "a277a97187168b25ccd3c4f52d2168af91e732ca"
+      "fork": "a1c73968081c005d59aea265de5b762fd56581e4"
     },
     "tests/browser/workspace-modules.ts": {
       "upstream": "f5ebe87282d54725d9e0be917988394f2c9ccc94",
