@@ -406,7 +406,7 @@ export function MathEditorDialog({
       }}
     >
       <label>
-        <span className={anchored ? "sr-only" : undefined}>{t("LaTeX-Formel", "LaTeX formula")}</span>
+        {!anchored && <span>{t("LaTeX-Formel", "LaTeX formula")}</span>}
         {(!anchored || palette) && (
           <div className="my-1.5 flex flex-wrap gap-1" role="toolbar" aria-label={t("Bausteine", "Building blocks")}>
             {SNIPPETS.map(([de, en, latex, shown]) => (

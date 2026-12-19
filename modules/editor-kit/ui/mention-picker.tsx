@@ -21,7 +21,7 @@
 // modules/screens/ui/editor.tsx).
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
-import { useCallback, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CalendarBlank, CalendarDots, FilePlus } from "@phosphor-icons/react";
 import { nodeOf } from "@/modules/ui/dom-target";
@@ -384,12 +384,13 @@ export function MentionPicker({
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     observer?.observe(el);
     return () => observer?.disconnect();
-  }, [popover, open, anchor?.left, anchor?.top, anchor?.bottom]);
+  }, [popover, open, anchor]);
+  const onOutside = useEffectEvent((event: PointerEvent) => {
+    if (!panel.current?.contains(nodeOf(event.target))) close(false);
+  });
   useSubscription(() => {
     if (!popover || !open) return () => {};
-    const outside = (event: PointerEvent) => {
-      if (!panel.current?.contains(nodeOf(event.target))) close(false);
-    };
+    const outside = (event: PointerEvent) => onOutside(event);
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
   }, [popover, open]);

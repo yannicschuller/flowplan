@@ -370,7 +370,7 @@ export function DocumentBlockControls({
     [error, setError] = useState("");
   // The menu of a block (a click on its handle) and the selection mode
   // ("Select" in it): circles in place of the handles and a bar of actions.
-  const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string; pointer?: boolean; chip?: number } | null>(null),
+  const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string; pointer?: boolean; chip?: number; format?: BlockMenuItem[] } | null>(null),
     [picking, setPicking] = useState(false);
   const pickingRef = useRef(false);
   // Choosing blocks with the mouse and the keyboard (#237), like Notion:
@@ -1094,10 +1094,8 @@ export function DocumentBlockControls({
   // The menu was opened by a click on a handle, which chose its block
   // (#264): the choice ends with the menu, unless Esc closed it.
   const menuChose = useRef(false);
-  // The text menu's rarer formatting, while it opened the menu (its "…").
-  const formatItems = useRef<BlockMenuItem[] | null>(null);
-  function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect, chip?: number) {
-    formatItems.current = null;
+  // `format`: the text menu's rarer formatting, when its "…" opened the menu.
+  function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect, chip?: number, format?: BlockMenuItem[]) {
     if (menu?.handle === handle && !at) return closeMenu();
     // A handle of chosen blocks (#237): the menu for all of them. Another
     // handle chooses its block, like Notion (#264): the keys (⇧↑/↓, ⌘A,
@@ -1109,7 +1107,7 @@ export function DocumentBlockControls({
         menuChose.current = true;
       }
     }
-    setMenu({ anchor: at || handle.getBoundingClientRect(), handle, view, pointer: !!at, chip });
+    setMenu({ anchor: at || handle.getBoundingClientRect(), handle, view, pointer: !!at, chip, format: format?.length ? format : undefined });
   }
   // A right click on a file card (#796: a spreadsheet's, an HTML, Office or
   // 3D file's – a PDF's has a menu of its own, images and videos keep the
@@ -1163,8 +1161,7 @@ export function DocumentBlockControls({
     for (const block of around) {
       const handle = surface.current.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${block.pos}"]`);
       if (!handle) continue;
-      openMenu(handle, block, request.view, request.anchor);
-      formatItems.current = request.format?.length ? request.format : null;
+      openMenu(handle, block, request.view, request.anchor, undefined, request.format);
       return true;
     }
     return false;
@@ -1179,7 +1176,6 @@ export function DocumentBlockControls({
     return () => document.removeEventListener("contextmenu", context, true);
   }, []);
   function closeMenu(reason?: BlockMenuClose) {
-    formatItems.current = null;
     const handle = menu?.handle;
     const chose = menuChose.current;
     menuChose.current = false;
@@ -2029,8 +2025,17 @@ export function DocumentBlockControls({
       editor.view.dispatch(tr.setMeta(BLOCK_SELECTION_META, [...selected.current]));
       setTick((n) => n + 1);
     };
-    const entry = (value: string | null, background: boolean): BlockMenuItem => {
+    // `recent`: the "Last used" entry, named so for screen readers and search.
+    const entry = (value: string | null, background: boolean, recent = false): BlockMenuItem => {
       const name = BLOCK_COLOR_NAMES.find((name) => name === value?.replace("-background", ""));
+      const label = background
+        ? name
+          ? t(`${labels[name]} (Hintergrund)`, `${labels[name]} background`)
+          : t("Standardhintergrund", "Default background")
+        : name
+          ? t(`${labels[name]} (Text)`, `${labels[name]} text`)
+          : t("Standardtext", "Default text");
+      const keywords = `${name || "default"} ${background ? "background hintergrund" : "text colour color farbe"}`;
       return {
         icon: (
           <span className={`block-menu-color inline-grid place-items-center w-fixed-20 h-fixed-20 [font-size:var(--text-fixed-sm)] [font-weight:600] [line-height:1]${background ? " background" : ""}`} data-block-color-swatch={name || "default"} aria-hidden>
@@ -2038,25 +2043,16 @@ export function DocumentBlockControls({
           </span>
         ),
         // Named with what they colour, as Notion's: "Red text", "Red background".
-        label: background
-          ? name
-            ? t(`${labels[name]} (Hintergrund)`, `${labels[name]} background`)
-            : t("Standardhintergrund", "Default background")
-          : name
-            ? t(`${labels[name]} (Text)`, `${labels[name]} text`)
-            : t("Standardtext", "Default text"),
-        keywords: `${name || "default"} ${background ? "background hintergrund" : "text colour color farbe"}`,
+        label,
+        ariaLabel: recent ? t(`Zuletzt verwendet: ${label}`, `Last used: ${label}`) : undefined,
+        keywords: recent ? `last used ${keywords}` : keywords,
         checked: current === value,
         run: paint(value),
       };
     };
     // The colour applied last from this menu, one click away.
     const last = lastBlockColor();
-    const lastItem = last === undefined ? null : entry(last, !!last?.endsWith("-background"));
-    const lastEntry: BlockMenuItem[] =
-      lastItem && typeof lastItem === "object" && "label" in lastItem
-        ? [{ heading: t("Zuletzt verwendet", "Last used") }, { ...lastItem, ariaLabel: t(`Zuletzt verwendet: ${lastItem.label}`, `Last used: ${lastItem.label}`), keywords: `last used ${lastItem.keywords ?? ""}` }]
-        : [];
+    const lastEntry: BlockMenuItem[] = last === undefined ? [] : [{ heading: t("Zuletzt verwendet", "Last used") }, entry(last, !!last?.endsWith("-background"), true)];
     return [
       ...lastEntry,
       { heading: t("Textfarbe", "Text colour") },
@@ -2165,9 +2161,9 @@ export function DocumentBlockControls({
       views.blockColor = { title: t("Farbe", "Colour"), items: colorItems(chosenBlocks) };
     }
     // From the text menu's "…": its rarer formatting (superscript, align …).
-    if (formatItems.current) {
+    if (menu?.format) {
       items.push({ icon: <TextAa />, label: t("Formatieren", "Format"), keywords: "format formatieren superscript subscript align", view: "format" });
-      views.format = { title: t("Formatieren", "Format"), items: formatItems.current };
+      views.format = { title: t("Formatieren", "Format"), items: menu.format };
     }
     if (only?.node.type.name === "callout") {
       const labels = calloutLabels(t);

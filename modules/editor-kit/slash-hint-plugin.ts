@@ -55,7 +55,7 @@ export const SlashHint = Extension.create<{ label: () => string }>({
 });
 
 // Shows the hint at `pos` (right after the "/"), or hides it (null).
-export function setSlashHint(view: EditorView, pos: number | null) {
+export function showSlashHint(view: EditorView, pos: number | null) {
   if (view.isDestroyed || (slashHintKey.getState(view.state) ?? null) === pos) return;
   view.dispatch(view.state.tr.setMeta(slashHintKey, { pos }).setMeta("addToHistory", false));
 }

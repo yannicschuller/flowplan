@@ -127,7 +127,7 @@ import { TABLE_DATABASE_LIMITS } from "@/modules/database-model/table-database";
 import { flushOpenDocuments, registerDocumentFlush } from "@/modules/document-model/document-flush";
 import { subPageCreator } from "@/modules/documents/ui/sub-page-create";
 import { HeadingFolds } from "@/modules/editor-kit/heading-folds-plugin";
-import { SlashHint, setSlashHint } from "@/modules/editor-kit/slash-hint-plugin";
+import { SlashHint, showSlashHint } from "@/modules/editor-kit/slash-hint-plugin";
 import { togglesAround, withTitleFocus } from "@/modules/document-model/toggle-view";
 import { toggleDocumentKey } from "@/modules/document-model/toggle-memory";
 import { Tab, Tabs } from "@/modules/document-model/tabs-block";
@@ -3618,8 +3618,11 @@ function TiptapSession({
   const { headings, groups } = useDocumentIndex(editor?.state.doc, embedded);
   // "Type to search …" after a "/" with nothing typed yet.
   const slashHintAt = slash && slash.mode === "inline" && !slash.bare && !slash.query ? slash.from + 1 : null;
+  const shownSlashHint = useRef<number | null>(null);
   useLayoutSync(() => {
-    if (editor && !editor.isDestroyed) setSlashHint(editor.view, slashHintAt);
+    if (!editor || editor.isDestroyed || shownSlashHint.current === slashHintAt) return;
+    shownSlashHint.current = slashHintAt;
+    showSlashHint(editor.view, slashHintAt);
   }, [editor, slashHintAt]);
   // The mention dialog's day of the journal (modules/documents/ui/mention-picker.tsx).
   async function insertDayLink(date: string) {
