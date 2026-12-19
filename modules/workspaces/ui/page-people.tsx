@@ -40,6 +40,7 @@ export function PagePeople({
   onChanged,
   onShares,
   onError,
+  autoFocusInvite = false,
 }: {
   pageId: string;
   workspaceId: string;
@@ -51,6 +52,8 @@ export function PagePeople({
   // The loaded list (for the counts in the dialog's summary and tab).
   onShares?: (shares: Shares) => void;
   onError: (message: string) => void;
+  // The e-mail field takes the focus when it appears (the share panel under its button).
+  autoFocusInvite?: boolean;
 }) {
   const t = useT();
   const [shares, setSharesState] = useState<Shares | null>(null);
@@ -97,15 +100,6 @@ export function PagePeople({
   const you = <span className="muted sh-you">{t("(du)", "(you)")}</span>;
   return (
     <div className="page-people">
-      <div className="sh-label-row relative flex items-center gap-fixed-4 mb-fixed-8 [font-size:var(--text-md)] [font-weight:600] text-secondary-text">
-        <span id="page-people-title">{t("Personen mit Zugriff", "People with access")}</span>
-        <Hint
-          text={t(
-            "Zusätzlich zu den Rechten des Bereichs. Wer nicht im Arbeitsbereich ist, kommt als Gast dazu und sieht nur, was mit ihm geteilt ist – diese Seite mit ihren Unterseiten.",
-            "In addition to the space's permissions. Anyone not in the workspace joins as a guest and sees only what is shared with them – this page with its sub-pages.",
-          )}
-        />
-      </div>
       {shares?.manage && (
         <form
           className="page-people-add display-grid gap-fixed-8"
@@ -128,6 +122,7 @@ export function PagePeople({
             type="email"
             required
             list="page-people-suggestions"
+            autoFocus={autoFocusInvite}
             placeholder={t("E-Mail-Adresse", "E-mail address")}
             aria-label={t("E-Mail-Adresse der Person", "The person's e-mail address")}
             value={email}
@@ -147,7 +142,7 @@ export function PagePeople({
             <option value="editor">{t("Bearbeiten", "Edit")}</option>
           </Select>
           <button className="button primary" disabled={busy || !email.trim()}>
-            {t("Hinzufügen", "Add")}
+            {t("Einladen", "Invite")}
           </button>
         </form>
       )}
@@ -157,6 +152,15 @@ export function PagePeople({
         </p>
       )}
       {shares?.manage && <ShareRequests requests={shares.requests || []} busy={busy} command={command} />}
+      <div className="sh-label-row relative flex items-center gap-fixed-4 mb-fixed-8 [font-size:var(--text-md)] [font-weight:600] text-secondary-text">
+        <span id="page-people-title">{t("Personen mit Zugriff", "People with access")}</span>
+        <Hint
+          text={t(
+            "Zusätzlich zu den Rechten des Bereichs. Wer nicht im Arbeitsbereich ist, kommt als Gast dazu und sieht nur, was mit ihm geteilt ist – diese Seite mit ihren Unterseiten.",
+            "In addition to the space's permissions. Anyone not in the workspace joins as a guest and sees only what is shared with them – this page with its sub-pages.",
+          )}
+        />
+      </div>
       <ul className="sh-list [list-style:none] p-[0] sh-people" aria-labelledby="page-people-title">
         {shares && !listed && (
           <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1*theme(--spacing-fixed-6))] rounded-control">

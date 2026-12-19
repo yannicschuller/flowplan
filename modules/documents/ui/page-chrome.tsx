@@ -8,7 +8,7 @@
 // the breadcrumbs, the icon and cover pickers) stays there and comes in
 // through the callbacks.
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowUpRight, CaretRight, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
+import { ArrowUpRight, CaretRight, ChatCircle, Image as ImageIcon, Lock, Plus, Smiley, Sparkle, X } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CoverFrame } from "@/modules/document-model/ui/cover-frame";
@@ -51,7 +51,7 @@ const noSubscription = () => () => {};
 // The classes of the page's <article class="page-content …">.
 export function pageContentClass(
   page: Pick<Page, "kind" | "font">,
-  { fullWidth, blockRoom, extra = "" }: { fullWidth: boolean; blockRoom: boolean; extra?: string },
+  { fullWidth, blockRoom, smallText = false, extra = "" }: { fullWidth: boolean; blockRoom: boolean; smallText?: boolean; extra?: string },
 ) {
   return [
     "page-content",
@@ -60,6 +60,7 @@ export function pageContentClass(
     page.kind === "notebook" && "notebook-page",
     page.kind === "workflow" && "workflow-page-content",
     fullWidth && "full-width",
+    smallText && "small-text",
     extra,
     blockRoom && "with-block-room",
     `font-${page.font || "sans"}`,
@@ -93,6 +94,7 @@ export function PageHeader({
   kindOff,
   onIcon,
   onAddCover,
+  onAddComment,
   onTitle,
   title,
   aiTitle,
@@ -105,6 +107,8 @@ export function PageHeader({
   onIcon?: () => void;
   // "Cover hinzufügen", for a page without a cover.
   onAddCover?: () => void;
+  // "Kommentar hinzufügen": opens the comments with a field for the page.
+  onAddComment?: () => void;
   onTitle: (title: string) => void;
   // Instead of the title field (an encrypted title, modules/screens/ui/encrypted-page.tsx).
   title?: ReactNode;
@@ -142,10 +146,29 @@ export function PageHeader({
       <button className="large-page-icon" title={t("Seiten-Icon ändern", "Change page icon")} onClick={() => onIcon?.()}>
         <PageIcon name={shownPageIcon(page.icon, page.kind)} size={iconPixels[page.icon_size || ""]} />
       </button>
-      {onAddCover && !page.cover && (
-        <button className="add-cover text-button" onClick={onAddCover}>
-          {t("Cover hinzufügen", "Add cover")}
-        </button>
+      {/* Above the title, on hovering the header or with the focus in it: what
+          the page can still be given, as in Notion. */}
+      {((onIcon && !page.icon) || (onAddCover && !page.cover) || onAddComment) && (
+        <div className="add-cover header-actions" role="group" aria-label={t("Zur Seite hinzufügen", "Add to page")}>
+          {onIcon && !page.icon && (
+            <button type="button" className="text-button" onClick={onIcon}>
+              <Smiley size={16} aria-hidden />
+              {t("Icon hinzufügen", "Add icon")}
+            </button>
+          )}
+          {onAddCover && !page.cover && (
+            <button type="button" className="text-button" onClick={onAddCover}>
+              <ImageIcon size={16} aria-hidden />
+              {t("Cover hinzufügen", "Add cover")}
+            </button>
+          )}
+          {onAddComment && (
+            <button type="button" className="text-button" onClick={onAddComment}>
+              <ChatCircle size={16} aria-hidden />
+              {t("Kommentar hinzufügen", "Add comment")}
+            </button>
+          )}
+        </div>
       )}
       {title ?? (
         <PageTitleField
