@@ -138,8 +138,10 @@
      in a dropdown's sheet and a context menu's (components/context-menu-
      sheet.tsx): icon and label, a line between groups. */
   :is(.menu-sheet, .context-menu-sheet) :is(.dropdown-item, [role^="menuitem"]) {
+    justify-content: flex-start;
     min-height: var(--control-touch);
     font-size: var(--text-base);
+    text-align: start;
   }
 
   /* The keyboard never covers a sheet's fields or buttons: with the
