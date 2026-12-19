@@ -2292,6 +2292,9 @@ function DatabaseViewBody({
   };
   const offeredViewTypes = () => Object.keys(viewIcons).filter(isViewType).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow));
   const [phoneSheet, setPhoneSheet] = useState<PhoneSheet>(null);
+  // The sheet's body spends the seed when it goes (the sheet closed, the
+  // phone turned past the breakpoint): no later sheet takes it again.
+  const spendPhoneFilterSeed = useCallback(() => () => setPhoneFilterSeed(null), []);
   const choosePhoneSheet = (next: PhoneSheet) => {
     setPhoneSheet(next);
     setPhoneFilterSeed(null);
@@ -6665,6 +6668,8 @@ function DatabaseViewBody({
               </p>
             </>
           ) : sheet === "filter" ? (
+            <>
+            <span hidden ref={spendPhoneFilterSeed} />
             <FilterChipBody
               key={view.id}
               view={view}
@@ -6683,6 +6688,7 @@ function DatabaseViewBody({
               }}
               phone={{ onDone: () => choosePhoneSheet(null) }}
             />
+            </>
           ) : sheet === "sort" ? (
             <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />
           ) : (
