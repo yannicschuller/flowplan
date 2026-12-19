@@ -50,9 +50,11 @@ export function AnchoredPanel({
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [open, anchor]);
-  // The focus goes into the panel, and back to the button when it closes.
+  // The focus goes into the panel once it is placed (a hidden element takes
+  // no focus), and back to the button when it closes.
+  const placed = place !== null;
   useLayoutSync(() => {
-    if (!open) return;
+    if (!open || !placed) return;
     const el = panel.current;
     const first = el?.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled]), [href], select:not([disabled]), [tabindex]:not([tabindex="-1"])');
     (first ?? el)?.focus({ preventScroll: true });
@@ -62,7 +64,7 @@ export function AnchoredPanel({
         if (anchor.isConnected && (!active || active === document.body || el?.contains(active))) anchor.focus({ preventScroll: true });
       });
     };
-  }, [open, anchor]);
+  }, [open, placed, anchor]);
   useEscapeLayer(open, (event) => {
     event.preventDefault();
     onClose();
