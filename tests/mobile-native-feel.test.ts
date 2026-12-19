@@ -131,7 +131,7 @@ test("one sheet: every dialog by default, every dropdown through MenuContent, co
     assert.doesNotMatch(readFileSync(file, "utf8"), /<Dropdown\.(Sub)?Content\b/, file);
   }
   const context = readFileSync("components/context-menu.tsx", "utf8");
-  assert.match(context, /lazy\(\(\) => import\("\.\/context-menu-sheet"\)/);
+  assert.match(context, /phoneChunk\(\(\) => import\("\.\/context-menu-sheet"\)/);
   assert.doesNotMatch(context, /from "\.\/ui"/, "the Modal stays out of pages that only use the floating menu");
   // A context menu's sheet has the rows of every menu sheet, no boxed groups.
   const contextSheet = readFileSync("components/context-menu-sheet.tsx", "utf8");
@@ -147,4 +147,22 @@ test("one sheet: every dialog by default, every dropdown through MenuContent, co
   const css = readFileSync("app/mobile-ux.css", "utf8");
   assert.match(css, /\[data-radix-popper-content-wrapper\]:has\(> \.menu-sheet\)/);
   assert.match(css, /html\.keyboard-docked :is\(\.modal\.modal-sheet:not\(\.np-dialog, :has\(\.editor-toolbar\)\), \.menu-sheet\) \{\s*top: var\(--keyboard-visible-end\);/);
+});
+
+test("a phone's chunk falls back instead of failing offline (#1354)", async () => {
+  const { phoneChunk } = await import("../lib/phone-chunk");
+  let calls = 0;
+  const get = phoneChunk(
+    () => {
+      calls++;
+      return calls === 1 ? Promise.reject(new Error("Failed to load chunk")) : Promise.resolve("loaded");
+    },
+    "(max-width: 600px)",
+    "fallback",
+  );
+  assert.equal(await get(), "fallback");
+  // A later try loads it again.
+  assert.equal(await get(), "loaded");
+  assert.equal(await get(), "loaded");
+  assert.equal(calls, 2);
 });

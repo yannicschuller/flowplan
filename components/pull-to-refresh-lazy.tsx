@@ -5,8 +5,10 @@
 import { lazy, Suspense, type ComponentProps } from "react";
 import { useMedia } from "./use-media";
 import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
+import { phoneChunk } from "@/lib/phone-chunk";
 
-const Pull = lazy(() => import("./pull-to-refresh").then((m) => ({ default: m.PullToRefresh })));
+const loadPull = phoneChunk(() => import("./pull-to-refresh"), TOUCH_PHONE_MEDIA, { PullToRefresh: (() => null) as never });
+const Pull = lazy(() => loadPull().then((m) => ({ default: m.PullToRefresh })));
 
 export function PullToRefresh(props: ComponentProps<typeof Pull>) {
   const phone = useMedia(TOUCH_PHONE_MEDIA);

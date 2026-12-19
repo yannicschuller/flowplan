@@ -12,7 +12,7 @@ import { menuSheetTitle } from "@/lib/menu-sheet";
 // Closes the open menu the way Escape does: Radix listens on the document
 // and only its topmost layer (this menu) takes it; the focus returns to the
 // menu's button.
-export function dismissMenu(menu: Element | null) {
+function dismissMenu(menu: Element | null) {
   if (!menu?.isConnected) return;
   menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
 }

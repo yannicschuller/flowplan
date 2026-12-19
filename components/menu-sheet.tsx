@@ -12,11 +12,12 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useState, type ComponentPropsWithoutRef } from "react";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
+import { phoneChunk } from "@/lib/phone-chunk";
 
 // The sheet's parts (title, grab handle, swiping, the lifted finger) load
 // once the screen is a phone's: desktop pages keep them out of their
 // bundles (the document budget, scripts/quality).
-const loadChrome = () => import("./menu-sheet-chrome");
+const loadChrome = phoneChunk(() => import("./menu-sheet-chrome"), SHEET_MEDIA, { MenuSheetChrome: (() => null) as never });
 const MenuSheetChrome = lazy(() => loadChrome().then((m) => ({ default: m.MenuSheetChrome })));
 
 /** The class a menu presented as a sheet carries (app/mobile-ux.css). */
