@@ -60,6 +60,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           newPageFromNavigation={newPageFromNavigation}
           setMobile={setMobile}
           chooseCollapsed={chooseCollapsed}
+          inbox={chipNav ? undefined : { props: shell.sidebarPlaces.inboxAction, unread: sidebarModel.unreadNotifications, selected: shell.core.screen === "inbox" }}
         />
         {mainNavShown && (
           <MainNav

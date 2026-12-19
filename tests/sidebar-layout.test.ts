@@ -90,7 +90,6 @@ test("the default: Home with its shortcuts and sections, then Meetings, every id
   assert.deepEqual(
     layout.tabs[0].shortcuts.map((s) => [s.id, s.action]),
     [
-      ["sc-inbox", "inbox"],
       ["sc-tasks", "tasks"],
       ["sc-library", "library"],
       ["sc-new-page", "newPage"],
@@ -967,8 +966,8 @@ test("row changes keep what they do not know: unknown neighbours, fields and kin
       base.tabs[1],
     ],
   });
-  const moved = moveRowOp("home", "sc-inbox", -1).apply(layout);
-  assert.deepEqual(rowIds(moved, "home", "shortcuts").slice(0, 2), ["sc-inbox", "future"]);
+  const moved = moveRowOp("home", "sc-tasks", -1).apply(layout);
+  assert.deepEqual(rowIds(moved, "home", "shortcuts").slice(0, 2), ["sc-tasks", "future"]);
   assert.deepEqual(home(moved).shortcuts[1], { id: "future", kind: "widget", size: 3 });
   const removed = removeRowOp("home", "sec-chat").apply(layout);
   assert.deepEqual(home(removed).sections.at(-1), { id: "later", kind: "recents", tint: "blue" });
@@ -979,7 +978,7 @@ test("row changes keep what they do not know: unknown neighbours, fields and kin
 
 test("moving a row: up and down among the shown rows, onto another, nothing past the ends or when gone", () => {
   const layout = defaultSidebarLayout();
-  assert.deepEqual(rowIds(moveRowOp("home", "sc-tasks", -1).apply(layout), "home", "shortcuts").slice(0, 3), ["sc-tasks", "sc-inbox", "sc-library"]);
+  assert.deepEqual(rowIds(moveRowOp("home", "sc-library", -1).apply(layout), "home", "shortcuts").slice(0, 3), ["sc-library", "sc-tasks", "sc-new-page"]);
   assert.deepEqual(rowIds(moveRowOp("home", "sec-favorites", 1).apply(layout), "home", "sections"), ["sec-collections", "sec-favorites", "sec-chat", "sec-spaces"]);
   // The chat is not shown: Move down from Collections passes it.
   const shown = (row: { kind: string }) => row.kind !== "chat";
@@ -987,10 +986,10 @@ test("moving a row: up and down among the shown rows, onto another, nothing past
   // A drop: after the target moving down, before it moving up.
   assert.deepEqual(rowIds(moveRowOp("home", "sec-favorites", { to: "sec-chat" }).apply(layout), "home", "sections"), ["sec-collections", "sec-chat", "sec-favorites", "sec-spaces"]);
   assert.deepEqual(rowIds(moveRowOp("home", "sec-spaces", { to: "sec-collections" }).apply(layout), "home", "sections"), ["sec-favorites", "sec-spaces", "sec-collections", "sec-chat"]);
-  assert.equal(moveRowOp("home", "sc-inbox", -1).apply(layout), layout);
+  assert.equal(moveRowOp("home", "sc-tasks", -1).apply(layout), layout);
   assert.equal(moveRowOp("home", "sec-spaces", 1).apply(layout), layout);
   assert.equal(moveRowOp("home", "gone", 1).apply(layout), layout);
-  assert.equal(moveRowOp("home", "sec-chat", { to: "sc-inbox" }).apply(layout), layout, "not into the other list");
+  assert.equal(moveRowOp("home", "sec-chat", { to: "sc-tasks" }).apply(layout), layout, "not into the other list");
 });
 
 test("row changes made again on a newer layout: the neighbour shown there, nothing when the row is gone", () => {
@@ -1026,7 +1025,7 @@ test("Show N: set and cleared on sections only", () => {
   const all = setLimitOp("home", "sec-favorites", undefined).apply(five);
   assert.equal("limit" in home(all).sections[0], false);
   assert.ok(sameSidebarLayout(all, layout));
-  assert.equal(setLimitOp("home", "sc-inbox", 3).apply(layout), layout, "a shortcut has no limit");
+  assert.equal(setLimitOp("home", "sc-tasks", 3).apply(layout), layout, "a shortcut has no limit");
 });
 
 test("caps: a change that would break one is refused before it shows or is sent, the queue goes on", async () => {
@@ -1043,11 +1042,11 @@ test("caps: a change that would break one is refused before it shows or is sent,
   assert.equal(s.state.saves, 0, "not sent");
   assert.equal(store.pendingCount(), 0);
   // Moving one there from Home is refused too; Home keeps it.
-  await assert.rejects(store.edit(moveRowToTabOp("home", "sc-inbox", "meetings"), s.transport), SidebarLayoutRefusedError);
-  assert.ok(findSidebarRow(store.layout(), "sc-inbox")?.tab.id === "home");
+  await assert.rejects(store.edit(moveRowToTabOp("home", "sc-tasks", "meetings"), s.transport), SidebarLayoutRefusedError);
+  assert.ok(findSidebarRow(store.layout(), "sc-tasks")?.tab.id === "home");
   // The next change goes through.
-  await store.edit(removeRowOp("home", "sc-inbox"), s.transport);
-  assert.equal(findSidebarRow(s.state.layout, "sc-inbox"), null);
+  await store.edit(removeRowOp("home", "sc-tasks"), s.transport);
+  assert.equal(findSidebarRow(s.state.layout, "sc-tasks"), null);
   assert.equal(s.state.layout.tabs[1].shortcuts.length, SIDEBAR_LAYOUT_MAX.rows);
   // Too large: page shortcuts with long ids, up to just below the byte cap.
   const big = defaultSidebarLayout();
@@ -1087,8 +1086,8 @@ test("adding what is there already does nothing, also when made again after a 40
   const space = addRowOp("home", "sections", newSection("space", "s1")).apply(layout);
   assert.equal(addRowOp("meetings", "sections", newSection("space", "s1")).apply(space), space);
   assert.notEqual(addRowOp("meetings", "sections", newSection("space", "s2")).apply(space), space);
-  assert.equal(addRowOp("home", "shortcuts", newActionShortcut("inbox")).apply(layout), layout);
-  assert.notEqual(addRowOp("meetings", "shortcuts", newActionShortcut("inbox")).apply(layout), layout);
+  assert.equal(addRowOp("home", "shortcuts", newActionShortcut("tasks")).apply(layout), layout);
+  assert.notEqual(addRowOp("meetings", "shortcuts", newActionShortcut("tasks")).apply(layout), layout);
   const page = addRowOp("home", "shortcuts", newPageShortcut("p1", "w1")).apply(layout);
   assert.equal(addRowOp("home", "shortcuts", newPageShortcut("p1", "w1")).apply(page), page);
   // Unknown kinds (later versions) are not held to this.

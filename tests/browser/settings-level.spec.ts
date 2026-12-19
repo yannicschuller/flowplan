@@ -14,7 +14,9 @@ const levelOf = async (page: Page) => z.looseObject({ level: z.string(), own: z.
 // level at the top of Settings shows and hides settings and sections; the
 // search finds an expert setting from the beginner level, says so and
 // offers to show it anyway or to switch the level.
-test("settings levels: switch the level, settings appear and disappear, the search finds what is above", async ({ page }) => {
+test("settings levels: switch the level, settings appear and disappear, the search finds what is above", async ({ page }, info) => {
+  // The settings dialog (wide screens) shows no level marks; the page (phones) does.
+  const marks = info.project.name === "mobile";
   await setup(page);
   // A new account starts at the instance's default, Normal (a demo
   // account may be reused by an earlier test: its own level counts then).
@@ -35,8 +37,8 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   await expect(page.getByRole("heading", { name: "Darstellung & Sprache", level: 1 })).toBeVisible({ timeout: 30_000 });
   const motion = page.locator("#motion");
   await expect(motion).toBeVisible();
-  await expect(motion.getByRole("img", { name: "Stufe: Normal" })).toBeVisible();
-  await expect(page.locator("#ui-language").getByRole("img", { name: "Stufe: Einsteiger" })).toBeVisible();
+  await expect(motion.getByRole("img", { name: "Stufe: Normal" })).toHaveCount(marks ? 1 : 0);
+  await expect(page.locator("#ui-language").getByRole("img", { name: "Stufe: Einsteiger" })).toHaveCount(marks ? 1 : 0);
   await expect(page.locator("#toolbar-layout")).toHaveCount(0);
   await expect(page.getByText(/weitere Einstellungen? gehör/)).toBeVisible();
 
@@ -47,7 +49,7 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   await expect(page.getByRole("link", { name: /^API & KI-Assistenten/ })).toBeVisible();
   await page.goto("/#settings/appearance/toolbar-layout");
   await expect(page.locator("#toolbar-layout")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator("#toolbar-layout").getByRole("img", { name: "Stufe: Experte" })).toBeVisible();
+  await expect(page.locator("#toolbar-layout").getByRole("img", { name: "Stufe: Experte" })).toHaveCount(marks ? 1 : 0);
 
   // Beginner: the normal ones go as well, a card with nothing left goes.
   await page.goto("/#settings/overview");
@@ -61,7 +63,8 @@ test("settings levels: switch the level, settings appear and disappear, the sear
 
   // The search finds the expert setting from Beginner and marks it.
   await page.goto("/#settings/overview");
-  await page.getByRole("searchbox", { name: "Einstellung suchen" }).fill("Formatierungsleiste anpassen");
+  // The page's search (the dialog's list has its own, "Einstellungen suchen").
+  await page.getByPlaceholder(/^Einstellung suchen/).fill("Formatierungsleiste anpassen");
   const result = page.getByRole("link", { name: /Formatierungsleiste anpassen.*Stufe Experte/ });
   await expect(result).toBeVisible();
   await result.click();
@@ -82,7 +85,7 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   await page.goto("/#settings/overview");
   await levels.getByRole("radio", { name: "Normal" }).check();
   await expect.poll(() => levelOf(page)).toEqual({ level: "normal", own: true });
-  await page.getByRole("searchbox", { name: "Einstellung suchen" }).fill("Persönliche API-Tokens");
+  await page.getByPlaceholder(/^Einstellung suchen/).fill("Persönliche API-Tokens");
   await page.getByRole("link", { name: /Persönliche API-Tokens/ }).click();
   await expect(page.getByText("Dieser Bereich gehört zur Stufe Experte.")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("#tokens")).toHaveCount(0);

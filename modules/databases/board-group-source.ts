@@ -33,7 +33,9 @@ export function addGroupSource(
       ? {
           ...v,
           groupBy: id,
-          ...(!!v.groupSettings?.hideEmpty && { groupSettings: { ...v.groupSettings, hideEmpty: false } }),
+          ...(!!v.groupSettings && {
+            groupSettings: { ...v.groupSettings, hidden: [], ...(!!v.groupSettings.hideEmpty && { hideEmpty: false }) },
+          }),
         }
       : v,
   );

@@ -4,11 +4,10 @@
 // stays where it was and comes back on close (Escape or ✕); on phones the
 // page itself, as before. The hash routes (#settings/…) are the same in both,
 // so every address still opens its section.
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 import { TABLET_UP_MEDIA } from "@/modules/ui/phone-media";
-import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
 import { leaveTo, recentPlaces } from "../history-nav";
 import { parseSettingsHash } from "../settings-sections";
 
@@ -32,7 +31,15 @@ export const useSettingsDialog = () => useContext(FrameContext);
 
 export function SettingsFrame({ children }: { children: ReactNode }) {
   const t = useT();
-  const wide = useMediaQuery(SETTINGS_DIALOG_MEDIA, "immediate");
+  // The frame is chosen once per opening: a window resized across 768px
+  // keeps it, since switching would mount the settings anew and drop what
+  // was typed but not saved. On the client the first read decides, so a
+  // page rendered on the server still takes the dialog on a wide screen.
+  const frame = useMemo(() => {
+    let chosen: boolean | undefined;
+    return { snapshot: () => (chosen ??= window.matchMedia(SETTINGS_DIALOG_MEDIA).matches), subscribe: () => () => {} };
+  }, []);
+  const wide = useSyncExternalStore(frame.subscribe, frame.snapshot, () => false);
   if (!wide) return <FrameContext.Provider value={false}>{children}</FrameContext.Provider>;
   return (
     <FrameContext.Provider value>

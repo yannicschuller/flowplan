@@ -40,7 +40,8 @@ const list = (page: Page, key: string) => nav(page).locator(`#settings-nav-list-
 const PERSONAL = ["settings-personal", "settings-connections", "settings-workspace", "settings-help"];
 const INSTANCE = ["admin-people", "admin-data", "admin-services", "admin-security", "admin-operations"];
 
-test.beforeEach((_fixtures, info) => {
+test.beforeEach(() => {
+  const info = test.info();
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   // Wide screens show Settings as a dialog whose list is flat, with nothing to fold (nav-dialog.tsx).
   test.skip(info.project.name === "desktop", "Only the phone's list folds.");

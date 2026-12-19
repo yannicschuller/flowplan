@@ -84,7 +84,8 @@ test("a member: the start page's tiles, no instance anywhere", async ({ page }, 
   await expect(nav(page).locator("a[data-area='admin']")).toHaveCount(0);
   await expect(nav(page).getByRole("heading", { name: /Instanz/ })).toHaveCount(0);
   // The search does not find the instance's sections either.
-  await page.getByRole("searchbox", { name: "Einstellung suchen" }).fill("Überwachung");
+  // The page's search (the dialog's list has its own, "Einstellungen suchen").
+  await page.getByPlaceholder(/^Einstellung suchen/).fill("Überwachung");
   await expect(page.locator(".settings-results .settings-tile[href^='#settings/instance']")).toHaveCount(0);
   // An instance address (new or old) shows the start page.
   for (const hash of ["#settings/instance/users", "#admin/users", "#settings/instance"]) {
@@ -156,6 +157,8 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
   // (The Start tab chosen again opens it.)
   const home = page.locator(".sidebar").getByRole("tab", { name: /^Start/ });
   if (info.project.name === "desktop") {
+    // The settings dialog hides the app behind it: closed first.
+    await page.getByRole("dialog", { name: "Einstellungen & Mitglieder" }).getByRole("button", { name: "Schließen" }).click();
     if ((await home.getAttribute("aria-selected")) !== "true") await home.click();
     await home.click();
   }
@@ -184,6 +187,7 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
 
   // The command palette's entry for the instance.
   if (info.project.name === "desktop") {
+    await page.getByRole("dialog", { name: "Einstellungen & Mitglieder" }).getByRole("button", { name: "Schließen" }).click();
     await home.click();
     await expect(page.locator(".home-grid, .home-screen").first()).toBeVisible({ timeout: 30_000 });
     const input = page.getByLabel("Suchen oder Befehl");

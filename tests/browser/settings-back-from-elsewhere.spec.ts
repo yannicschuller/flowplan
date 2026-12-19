@@ -68,7 +68,7 @@ const hash = (page: Page) => page.evaluate(() => location.hash);
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 const openIncident = async (page: Page) => {
   await page.goto("/#inbox");
-  const item = inbox(page).getByRole("button", { name: /^Zum Vorfall: / });
+  const item = inbox(page).getByRole("button", { name: /^Zum Vorfall: Abtasten/ });
   await expect(item).toBeVisible({ timeout: 20_000 });
   const before = await historyLength(page);
   await item.click();
@@ -111,9 +111,9 @@ test("an incident opened from the inbox goes back to the inbox", async ({ page }
     await expect.poll(() => hash(page)).toBe("#inbox");
     await expect(inbox(page)).toBeVisible();
   } else {
-    // The top bar's back arrow.
+    // The settings dialog's ✕ leads back to the place before it.
     await openIncident(page);
-    await page.locator(".topbar .history-button[data-direction=back]").click();
+    await page.getByRole("dialog", { name: "Einstellungen & Mitglieder" }).getByRole("button", { name: "Schließen" }).click();
     await expect.poll(() => hash(page)).toBe("#inbox");
   }
   expect(errors).toEqual([]);

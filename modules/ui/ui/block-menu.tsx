@@ -6,10 +6,9 @@
 // meeting block's settings, #229): placed below their button, with a value
 // beside an entry, entries that stay open (switches) and levels with a form.
 //
-// The block menu of a handle opens left of it (#253, "before"), like Notion:
-// over the page margin, not over the block; its flyouts open further left,
-// or over the menu where there is no room. Only where the menu itself has
-// no room left of the handle it goes right.
+// The block menu of a handle opens right of it ("beside", as Notion's does),
+// its flyouts further right; left only where there is no room. (Before, #253,
+// it opened over the page margin, "before".)
 //
 // The block menu itself (#238) has a search field over all its entries
 // (typing filters, ↵ runs the first hit) and, with a mouse, opens its
@@ -91,6 +90,7 @@ export function BlockMenu({
   searchable = false,
   flyouts = false,
   heading,
+  footer,
 }: {
   // The handle (or button) the menu belongs to, in window coordinates.
   anchor: DOMRect;
@@ -114,6 +114,9 @@ export function BlockMenu({
   // A small heading over the entries of the first level (the kind of
   // block, #253); not on phones, where the sheet has its title.
   heading?: string;
+  // A line under the entries of the first level (words and characters of the
+  // block); not on phones.
+  footer?: string;
 }) {
   const t = useT();
   const phone = usePhone();
@@ -492,6 +495,11 @@ export function BlockMenu({
         )}
         {list}
         {content}
+        {!back && !searching && footer && (
+          <div className="block-menu-footer mt-fixed-4 border-t border-t-border px-2.5 pt-1.5 pb-1 text-fixed-xs text-muted-foreground" role="presentation">
+            {footer}
+          </div>
+        )}
       </div>
       {flyoutMenus}
     </div>

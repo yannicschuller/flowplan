@@ -61,6 +61,7 @@ test("number properties show chosen currency and dates keep ISO and 24-hour disp
       .locator("thead")
       .getByRole("button", { name: new RegExp(`^\\W*${name}$`) })
       .click();
+    await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
     return page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   };
   let dialog = await edit("Betrag");

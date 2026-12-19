@@ -6,6 +6,12 @@ async function settings(scope: Page | Locator) {
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
   return scope.getByRole("group", { name: "Timeline-Einstellungen", exact: true });
 }
+// The settings are a panel over the grid: closed before the bars are used.
+async function closeSettings(scope: Page | Locator) {
+  const button = scope.getByRole("button", { name: "Timeline-Einstellungen", exact: true }).first();
+  if ((await button.getAttribute("aria-expanded")) === "true") await button.click();
+  await expect(scope.getByRole("group", { name: "Timeline-Einstellungen", exact: true })).toHaveCount(0);
+}
 
 test("timeline dependencies draw arrows, flag conflicts and move successors", async ({
   page,
@@ -81,6 +87,7 @@ test("timeline dependencies draw arrows, flag conflicts and move successors", as
   await expect(page.locator(".timeline-dependencies")).toHaveCount(0);
   const select = (await settings(page)).getByLabel("Timeline: Abhängigkeiten", { exact: true });
   await select.selectOption({ label: "Nach" });
+  await closeSettings(page);
   await expect
     .poll(
       async () => (await read()).database.views[0].timeline?.dependencyField,
@@ -156,6 +163,7 @@ test("timeline dependencies draw arrows, flag conflicts and move successors", as
   await (await settings(page))
     .getByLabel("Timeline: Art der Abhängigkeit", { exact: true })
     .selectOption({ label: "Ende → Ende" });
+  await closeSettings(page);
   await expect
     .poll(
       async () => (await read()).database.views[0].timeline?.dependencyType,

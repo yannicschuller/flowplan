@@ -121,6 +121,7 @@ test("several chosen blocks: only their tasks (#309)", async ({ page }, info) =>
   const editor = await setup(page);
   if (mobile) {
     await openHandleMenu(page, "Koffer", true);
+    await page.getByRole("menuitem", { name: "Mehr", exact: true }).tap();
     await page.getByRole("menuitem", { name: "Mehrere auswählen", exact: true }).tap();
     await page.getByRole("checkbox", { name: /· Ticket$/ }).tap();
     const bar = page.getByRole("toolbar", { name: "Ausgewählte Blöcke" });
@@ -142,6 +143,7 @@ test("several chosen blocks: only their tasks (#309)", async ({ page }, info) =>
   // Once more: nothing left to reset in them, ticking all is offered.
   if (mobile) {
     await openHandleMenu(page, "Koffer", true);
+    await page.getByRole("menuitem", { name: "Mehr", exact: true }).tap();
     await page.getByRole("menuitem", { name: "Mehrere auswählen", exact: true }).tap();
     await page.getByRole("checkbox", { name: /· Ticket$/ }).tap();
     await page.getByRole("toolbar", { name: "Ausgewählte Blöcke" }).getByRole("button", { name: "Weitere Aktionen" }).tap();

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
-import { viewTabs } from "./database-controls";
+import { addBoardGroup, viewTabs } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
 
 // Colours of select options (#242): set in the property settings, shown in
@@ -36,6 +36,7 @@ test("option colours: settings, table, board, new options, automatic colours, ch
 
   // Settings: the first option purple.
   await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   await dialog.getByRole("button", { name: `Farbe von ${first}: Orange` }).click();
   await page.getByRole("menuitemradio", { name: "Lila" }).click();
@@ -50,9 +51,7 @@ test("option colours: settings, table, board, new options, automatic colours, ch
   await expect(page.getByRole("region", { name: `Gruppe ${first}` }).locator("header .tag")).toHaveClass(/opt-purple/);
 
   // A new column is a new option: it gets a colour by itself.
-  await page.locator("button.board-add-group").click();
-  await page.getByLabel("Name der neuen Gruppe").fill("Warten auf Kunde");
-  await page.getByLabel("Name der neuen Gruppe").press("Enter");
+  await addBoardGroup(page, "Warten auf Kunde");
   await expect(page.getByRole("region", { name: "Gruppe Warten auf Kunde" }).locator("header .tag")).toHaveClass(/tag-colored opt-/);
   const grown = await statusOf(page, pageId);
   expect(Object.keys(grown.optionColors || {}).sort()).toEqual([...status.options, "Warten auf Kunde"].sort());
@@ -62,6 +61,7 @@ test("option colours: settings, table, board, new options, automatic colours, ch
   // Every option at once; "Undo" brings the draft back, saving stores it.
   await viewTabs(page).getByText(/^(Alle|Tabelle|Alle Aufgaben)/).first().click();
   await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   await dialog.getByRole("button", { name: "Farben automatisch vergeben" }).click();
   await expect(dialog.getByRole("button", { name: `Farbe von ${first}: Blau` })).toBeVisible();
   await dialog.getByRole("button", { name: "Rückgängig" }).click();

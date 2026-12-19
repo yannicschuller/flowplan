@@ -12,13 +12,11 @@ test("legacy icon-only navigation never hides labels after reload", async ({ pag
     localStorage.setItem(`flowplan-sidebar:${workspaceId}`, JSON.stringify({ keys: ["g:nav", "g:collections"], updatedAt: Date.now() + 1000 }));
   }, boot.workspace.id);
   await page.goto("/#home");
-  const nav = page.locator("aside.sidebar .main-nav");
-  const inbox = nav.getByRole("button", { name: /^Posteingang/ });
+  const inbox = page.locator("aside.sidebar .sidebar-toolbar").getByRole("button", { name: /^Posteingang/ });
   const checkLabels = async () => {
     await expect(page.locator('.collections-section [aria-controls="collections-list"]')).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator("aside.sidebar .main-nav-toggle")).toHaveCount(0);
-    await expect(inbox.locator(".main-nav-label")).toHaveText("Posteingang");
-    await expect.poll(() => inbox.locator(".main-nav-label").evaluate((label) => label.getBoundingClientRect().width)).toBeGreaterThan(20);
+    await expect(inbox).toHaveAttribute("title", "Posteingang");
   };
   await checkLabels();
   await inbox.click();

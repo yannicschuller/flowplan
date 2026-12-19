@@ -133,6 +133,7 @@ fixedToolbarTest("block handles drag with mouse or touch, bulk actions preserve 
   await page
     .getByRole("button", { name: "Blockaktionen: Absatz · Bravo", exact: true })
     .click();
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
   await page
     .getByRole("menuitem", { name: "Mehrere auswählen", exact: true })
     .click();
@@ -389,6 +390,7 @@ test("block selections track remote edits and a remote transaction cancels an ac
   await page
     .getByRole("button", { name: "Blockaktionen: Absatz · Bravo", exact: true })
     .click();
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
   await page
     .getByRole("menuitem", { name: "Mehrere auswählen", exact: true })
     .click();

@@ -19,8 +19,9 @@
 import { elementOf } from "@/modules/ui/dom-target";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, House, PencilSimple, Rows, Smiley, SquaresFour, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, House, PencilSimple, Rows, Smiley, SlidersHorizontal, SquaresFour, Trash } from "@phosphor-icons/react";
 import { SIDEBAR_TAB_ICONS, type SidebarTabIcon, type SidebarTabPreset } from "@/modules/shared/sidebar-layout";
+import { openSidebarCustomize } from "./sidebar/sidebar-customize";
 import { SidebarTabAdd, TAB_ICON_COMPONENTS, TabNameInput, useTabIconName } from "./sidebar/sidebar-tab-add";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useChatList } from "@/modules/chat/ui/chat-store";
@@ -152,7 +153,10 @@ export function SidebarTabBar({
       if (onRemove) items.push({ icon: <Trash size={16} aria-hidden />, label: t("Tab löschen", "Delete tab"), danger: true, disabled: !item.removable, run: () => onRemove(target) });
       if (items.length) items.push("separator");
     }
-    items.push({ icon: <Rows size={16} aria-hidden />, label: t("Alles untereinander anzeigen", "Show everything stacked"), run: onStacked });
+    items.push(
+      { icon: <Rows size={16} aria-hidden />, label: t("Alles untereinander anzeigen", "Show everything stacked"), run: onStacked },
+      { icon: <SlidersHorizontal size={16} aria-hidden />, label: t("Seitenleiste anpassen", "Customize sidebar"), run: openSidebarCustomize },
+    );
     if (target && tabs.includes(target) && tabs.length > 1) {
       const at = tabs.indexOf(target);
       items.push(

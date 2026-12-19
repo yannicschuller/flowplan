@@ -101,14 +101,17 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     const tile = card.locator(".sv-start-ring").first();
     await expect(tile).toHaveAttribute("href", "#settings/usage/storage");
     const nav = page.getByRole("navigation", { name: "Bereiche der Einstellungen" });
-    await expect(nav.locator("a[data-section]").first()).toHaveAttribute("data-section", "usage");
-    await expect(nav.locator("a[data-section='usage']")).toContainText(group);
+    // The dialog (wide screens) groups its list by its own order, account first.
+    if (test.info().project.name === "mobile") await expect(nav.locator("a[data-section]").first()).toHaveAttribute("data-section", "usage");
+    // (The dialog's list names the section only.)
+    if (test.info().project.name === "mobile") await expect(nav.locator("a[data-section='usage']")).toContainText(group);
 
     // The notice at 80 %: once, with both links.
     const notice = page.locator(".limits-notice[data-kind='storage']");
     await expect(notice).toBeVisible();
     await expect(notice).toContainText("Dein Speicher ist fast voll (8,5 von 10 MB).");
-    await expect(notice.getByRole("link", { name: "Mehr Speicher oder KI?" })).toHaveAttribute("href", moreUrl);
+    // (Wide screens: the notice stays in the app behind the settings dialog, outside the accessibility tree.)
+    await expect(notice.locator("a", { hasText: "Mehr Speicher oder KI?" })).toHaveAttribute("href", moreUrl);
     await expect(page.locator(".limits-notice[data-kind='ai']")).toHaveCount(0);
     await shoot("settings");
 
@@ -128,10 +131,14 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     await expect(page.locator("#more").getByRole("link", { name: "Mehr Speicher oder KI?" })).toHaveAttribute("href", moreUrl);
     await shoot("usage");
 
-    // Closed, the notice stays closed – after a reload too.
+    // Closed, the notice stays closed – after a reload too. (Wide screens:
+    // the notice is in the app behind the settings dialog, so the dialog closes first.)
+    const wide = test.info().project.name === "desktop";
+    if (wide) await page.getByRole("dialog", { name: "Einstellungen & Mitglieder" }).getByRole("button", { name: "Schließen" }).click();
     await notice.getByRole("button", { name: "Hinweis schließen" }).click();
     await expect(notice).toHaveCount(0);
-    await page.reload();
+    if (wide) await go("#settings/usage");
+    else await page.reload();
     await expect(page.getByRole("heading", { name: "Speicher & KI", level: 1 })).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1000);
     await expect(page.locator(".limits-notice")).toHaveCount(0);
@@ -156,7 +163,7 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
 
     // The search finds it by "Kontingent" and "upload".
     await go("#settings/overview");
-    const search = page.getByRole("searchbox", { name: "Einstellung suchen" });
+    const search = page.getByPlaceholder(/^Einstellung suchen/);
     await search.fill("Kontingent");
     await expect(page.locator(".settings-results .settings-tile[data-section='usage'], .settings-dialog-nav a[data-section='usage']").first()).toBeVisible();
     await search.fill("upload");

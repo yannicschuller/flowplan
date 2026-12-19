@@ -18,7 +18,7 @@
 import "@/modules/chat/ui/chat.css";
 import { cn } from "@/modules/ui/cn";
 import { AVATAR_DOT, AVATAR_PRESENCE, STATUS_EMOJI } from "./chat-classes";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { At, CaretRight, ChatsCircle, Hash, Lock, MagnifyingGlass, PhoneCall, Plus, Smiley, SortDescending, SpeakerHigh, UsersThree } from "@phosphor-icons/react";
@@ -61,10 +61,13 @@ export default function ChatNav({
   onNewDirect,
   inTab = false,
   directLimit = DIRECT_SHOWN,
+  headingTools,
 }: {
   // Show N (the sidebar's layout): direct conversations listed without
   // unread messages (DIRECT_SHOWN by default); the channels all show.
   directLimit?: number;
+  // Further buttons at the heading's end (the sidebar's section menu).
+  headingTools?: ReactNode;
   workspaceId: string;
   userId: string;
   // The name the call shows (a voice room joined from here).
@@ -281,6 +284,7 @@ export default function ChatNav({
               </Dropdown.Content>
             </Dropdown.Portal>
           </Dropdown.Root>
+          {headingTools}
         </span>
       </div>
       {inTab && (
