@@ -176,7 +176,7 @@ die Trefferflächen mindestens 44 px hoch.
   Rahmen und Fläche.
 - **Codeblock:** graue Fläche ohne Rahmen. Sprache, Zeilenumbruch und
   Kopieren schweben oben rechts und erscheinen bei Hover oder Fokus; auf
-  Touchgeräten sind sie immer sichtbar.
+  Touchgeräten stehen sie immer sichtbar als Zeile über dem Code.
 - **Hinweis („/callout“):** heller Kasten mit Emoji links; ein Klick auf das
   Emoji öffnet die Symbolauswahl. Die fünf Hinweisarten findet die Suche.
 - **Textmenü kompakt:** „Umwandeln in“ und „…“ öffnen das Blockmenü des

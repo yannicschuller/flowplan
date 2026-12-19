@@ -11316,9 +11316,16 @@ tr.order-drop-after > td {
     opacity: 1;
   }
 }
-/* Touch screens have no pointing: the bar stays. */
+/* Touch screens have no pointing: the bar stays, as a row above the code,
+   so it never covers the text one taps into. */
 @media (hover: none) {
   .code-block-view > .code-block-toolbar {
+    position: static;
+    max-width: none;
+    padding: 4px 6px 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
     opacity: 1;
   }
 }
