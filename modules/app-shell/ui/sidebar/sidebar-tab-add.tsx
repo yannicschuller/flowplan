@@ -41,6 +41,8 @@ export function useTabIconName() {
   return (icon: SidebarTabIcon) => names[icon];
 }
 
+// The list without a search field takes the focus when it opens.
+const focusList = (el: HTMLDivElement | null) => el?.focus();
 // From this many choices on the list has a search field.
 const SEARCH_FROM = 6;
 
@@ -164,8 +166,8 @@ function TabAddList({
         {...(searchable
           ? {}
           : {
-              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the list opened from the "+" takes the arrow keys
-              autoFocus: true,
+              // Focused when it opens (autoFocus works on fields only).
+              ref: focusList,
               tabIndex: 0,
               "aria-activedescendant": activeId,
               onKeyDown: keys,
