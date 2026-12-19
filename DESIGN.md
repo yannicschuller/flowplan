@@ -97,9 +97,10 @@ Regeln:
   Menüeinträge sind mindestens 32 px hoch und auf Touchscreens mindestens
   44 px hoch. Eingaben bleiben 16 px, damit iOS beim Fokussieren nicht zoomt.
 - Beschriftungen der Web-Seitenleiste verwenden `--text-sidebar` (14 px) auf
-  Desktop und Mobilgeräten: Arbeitsbereich, Navigation, Suche, Seitenbaum,
-  Chat und Abschnittstitel. Sekundäre Hinweise können 12 px bleiben;
-  Menüeinträge und Eingaben behalten ihre 16 px-Rolle.
+  Desktop und Mobilgeräten: Arbeitsbereich, Navigation, Suche, Seitenbaum
+  und Chat. Abschnittsüberschriften sind mit Maus 12 px (Gewicht 500,
+  gedämpft), auf Touchscreens 14 px. Sekundäre Hinweise können 12 px
+  bleiben; Menüeinträge und Eingaben behalten ihre 16 px-Rolle.
 - Tabellen, Formulare und kompakte Metadaten dürfen 12 px verwenden.
   Vergleichbare Zahlen und wichtige Informationen bleiben mindestens
   14 px. Feste Größen verwenden benannte Rollen statt beliebiger Werte.
@@ -127,8 +128,8 @@ Bildschirmen.
 
 ## Seitenleiste
 
-In der oberen Werkzeugleiste steht der Seitenfilter links. Rechts folgen
-Posteingang, neue Seite und Schließen. Die Suche darunter behält am
+In der oberen Werkzeugleiste steht „Navigation schließen“ links. Rechts
+folgen Posteingang und neue Seite. Die Suche darunter behält am
 Desktop ihr Tastenkürzel und 12 px Seitenabstand. Die Navigation zeigt
 ihre Ziele immer als beschriftete, volle Zeilen. Zwischen den Zielen
 und innerhalb der Werkzeuggruppen liegen jeweils 2 px. Auf Touchscreens
