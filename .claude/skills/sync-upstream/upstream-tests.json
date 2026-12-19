@@ -8567,11 +8567,11 @@
     },
     "tests/visual/__screenshots__/database-board-dark.png": {
       "upstream": "5b199639bd4fddfaea2ad6ffd15b7deff870dd1e",
-      "fork": "c1780a9d05dc2bffcb483dcc9be0c236fb66c713"
+      "fork": "de5af74e09f990b156b7743818e8bce4247faf40"
     },
     "tests/visual/__screenshots__/database-board.png": {
       "upstream": "23b923a60ae0c262e49a540cbc196db6d3443d57",
-      "fork": "4dc06e08afc7c320831a62a4f5ed62aac97a7db2"
+      "fork": "c1088f170813605414e502a6fe0ebf996b71a5cc"
     },
     "tests/visual/__screenshots__/database-table-fr.png": {
       "upstream": "d2254a17436c675aafdfec32a5fd566979a74ea5",
