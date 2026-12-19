@@ -2818,7 +2818,7 @@ function DatabaseViewBody({
     if (![start, end].some((f) => !!f && isCellText(row.cells[f.id]) && row.cells[f.id] !== "")) return null;
     return { action: "row.schedule", viewId: view.id, version: data.database.version, rowId, rowVersion: row.version, change: { operation: "clear" } };
   };
-  const unschedule = recordMenu?.rowIds.length === 1 ? unscheduleCommand(recordMenu.rowIds[0]) : null;
+  const unschedule = recordMenu?.rowIds.length === 1 && !recordMenu.occurrence ? unscheduleCommand(recordMenu.rowIds[0]) : null;
   // A calendar's record whose date this person may change.
   const calendarDateEditable = (rowId: string) => {
     if (!editable || view.type !== "calendar") return false;
@@ -4219,8 +4219,8 @@ function DatabaseViewBody({
       </button>
     );
   }
-  function card(r: Row, groupKey?: string) {
-    const renaming = renamingCard === renameKey(r, groupKey);
+  function card(r: Row, groupKey?: string, renameGroup = groupKey) {
+    const renaming = renamingCard === renameKey(r, renameGroup);
     const titleText = recordTitleText(r) || t("Ohne Titel", "Untitled");
     const renamable = rowEditable(r) && titleMode(fields[0]) === "text" && !fieldLocked(r, fields[0]);
     const comments = commentCounts.get(r.id) || 0;
@@ -4336,7 +4336,7 @@ function DatabaseViewBody({
                 className="icon-button"
                 title={t("Titel umbenennen", "Rename")}
                 aria-label={t(`Eintrag umbenennen: ${titleText}`, `Rename record: ${titleText}`)}
-                onClick={() => setRenamingCard(renameKey(r, groupKey))}
+                onClick={() => setRenamingCard(renameKey(r, renameGroup))}
               >
                 <PencilSimple size={14} aria-hidden />
               </button>
@@ -4771,7 +4771,7 @@ function DatabaseViewBody({
   }
   function nestedRows(
     group: DatabaseGroup,
-    render: (r: Row, key: string) => ReactNode,
+    render: (r: Row, key: string, renameGroup?: string) => ReactNode,
     table: boolean,
   ) {
     const list = subgroups.get(group.key);
@@ -4820,12 +4820,15 @@ function DatabaseViewBody({
   function deepRows(
     rows: Row[],
     path: DatabaseGroup[],
-    render: (r: Row, key: string) => ReactNode,
+    render: (r: Row, key: string, renameGroup?: string) => ReactNode,
     table: boolean,
     key: string,
   ): ReactNode {
     const field = deeperFields[path.length - 2];
-    if (!field) return rows.map((r) => render(r, key));
+    if (!field) {
+      const renameGroup = pathCollapseKey(path.map((group) => group.key));
+      return rows.map((r) => render(r, key, renameGroup));
+    }
     return databaseGroups(rows, field, related, members)
       .filter((g) => g.rows.length)
       .map((g) => {
@@ -4916,7 +4919,10 @@ function DatabaseViewBody({
     key: string,
   ): ReactNode {
     const field = deeperFields[path.length - 2];
-    if (!field) return rows.map((r) => card(r, key));
+    if (!field) {
+      const renameGroup = pathCollapseKey(path.map((group) => group.key));
+      return rows.map((r) => card(r, key, renameGroup));
+    }
     return databaseGroups(rows, field, related, members)
       .filter((g) => g.rows.length)
       .map((g) => {
@@ -5314,8 +5320,8 @@ function DatabaseViewBody({
       </tr>
     );
   }
-  function listRow(r: Row, groupKey?: string) {
-    const renaming = renamingCard === renameKey(r, groupKey);
+  function listRow(r: Row, groupKey?: string, renameGroup = groupKey) {
+    const renaming = renamingCard === renameKey(r, renameGroup);
     const titleText = recordTitleText(r) || t("Ohne Titel", "Untitled");
     const renamable = rowEditable(r) && titleMode(fields[0]) === "text" && !fieldLocked(r, fields[0]);
     const inner = (
@@ -5372,7 +5378,7 @@ function DatabaseViewBody({
             className="icon-button list-rename"
             title={t("Titel umbenennen", "Rename")}
             aria-label={t(`Eintrag umbenennen: ${titleText}`, `Rename record: ${titleText}`)}
-            onClick={() => setRenamingCard(renameKey(r, groupKey))}
+            onClick={() => setRenamingCard(renameKey(r, renameGroup))}
           >
             <PencilSimple size={14} aria-hidden />
           </button>
@@ -6997,7 +7003,7 @@ function DatabaseViewBody({
                 >
                   {groupHeader(g)}
                   {!collapsed(g.key) &&
-                    nestedRows(g, (r, key) => listRow(r, key), false)}
+                    nestedRows(g, listRow, false)}
                 </section>
               ))
             : [

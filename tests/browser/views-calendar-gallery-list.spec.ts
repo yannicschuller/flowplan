@@ -24,6 +24,7 @@ async function fixture(page: Page, project: string, multi = false) {
   const pageId: string = created.id;
   const read = async () => (await page.request.get(`/api/pages/${pageId}`)).json();
   const month = new Date().toISOString().slice(0, 7);
+  const grouping = multi ? { groupBy: "team", subGroupBy: "prio", groupLevels: ["status"] } : {};
   await command({
     action: "database.update",
     pageId,
@@ -31,17 +32,19 @@ async function fixture(page: Page, project: string, multi = false) {
     fields: [
       { id: "title", name: "Name", type: "text" },
       { id: "status", name: "Status", type: multi ? "multiselect" : "select", options: ["Offen", "Erledigt"] },
+      { id: "team", name: "Team", type: "select", options: ["West"] },
+      { id: "prio", name: "Prio", type: "select", options: ["Hoch"] },
       { id: "start", name: "Beginn", type: "date" },
       { id: "end", name: "Ende", type: "date" },
     ],
     views: [
       { id: "cal", name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "start", endDateField: "end", calendar: { mode: "month", timeZone: "UTC" } },
       { id: "gal", name: "Galerie", type: "gallery", filters: [], sorts: [], groupBy: "status" },
-      { id: "list", name: "Liste", type: "list", filters: [], sorts: [] },
-      { id: "board", name: "Board", type: "board", filters: [], sorts: [], groupBy: "status" },
+      { id: "list", name: "Liste", type: "list", filters: [], sorts: [], ...grouping },
+      { id: "board", name: "Board", type: "board", filters: [], sorts: [], groupBy: "status", ...grouping },
     ],
   });
-  await command({ action: "row.create", pageId, cells: { title: "Workshop", status: multi ? ["Offen", "Erledigt"] : "Offen", start: `${month}-10`, end: `${month}-12` } });
+  await command({ action: "row.create", pageId, cells: { title: "Workshop", team: "West", prio: "Hoch", status: multi ? ["Offen", "Erledigt"] : "Offen", start: `${month}-10`, end: `${month}-12` } });
   await command({ action: "row.create", pageId, cells: { title: "Abnahme", status: multi ? ["Erledigt"] : "Erledigt", start: `${month}-20` } });
   return { pageId, month, read, command, cleanup: () => command({ action: "page.delete", pageId }) };
 }
@@ -136,14 +139,21 @@ test("a later occurrence has no date editor and a grouped record has only one re
     await page.locator(`.calendar-day[data-day="${f.month}-27"] .calendar-chip.occurrence .calendar-event`).click({ button: "right" });
     await expect(page.getByRole("menu")).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Termin bearbeiten …" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Kopieren nach …" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Termin entfernen" })).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await openView(page, "Board");
-    const rename = page.getByRole("button", { name: "Eintrag umbenennen: Workshop" });
-    await expect(rename).toHaveCount(2);
-    await rename.last().click();
-    const input = page.getByLabel("Titel des Eintrags", { exact: true });
-    await expect(input).toHaveCount(1);
-    await expect(input).toBeFocused();
+    await page.keyboard.press("Escape");
+    for (const view of ["Board", "Liste"]) {
+      await openView(page, view);
+      const rename = page.getByRole("button", { name: "Eintrag umbenennen: Workshop" });
+      await expect(rename).toHaveCount(2);
+      await rename.last().click();
+      const input = page.getByLabel("Titel des Eintrags", { exact: true });
+      await expect(input).toHaveCount(1);
+      await expect(input).toBeFocused();
+      await input.press("Escape");
+    }
   } finally {
     await f.cleanup();
   }
