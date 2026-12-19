@@ -4992,7 +4992,8 @@ function DatabaseViewBody({
     // The focused row itself (or its title): ⌘D / Ctrl+D duplicates it,
     // Delete or Backspace moves it to the trash (undo in the notice) – the
     // selected records when it is one of them, as in the row's menu.
-    if ((target === e.currentTarget || target.classList.contains("row-title-link")) && rowEditable(r) && !e.altKey && !e.shiftKey) {
+    // A held key does it once.
+    if ((target === e.currentTarget || target.classList.contains("row-title-link")) && rowEditable(r) && !e.altKey && !e.shiftKey && !e.repeat) {
       const mac = isMacPlatform();
       const mod = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
       const operation = mod && shortcutLetter(e) === "d" ? "duplicate" : !e.metaKey && !e.ctrlKey && (e.key === "Delete" || e.key === "Backspace") ? "delete" : null;
