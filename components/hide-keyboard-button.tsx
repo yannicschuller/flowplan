@@ -120,7 +120,12 @@ export function HideKeyboardButton() {
     if (!visible || !fab) return;
     const root = document.documentElement;
     let frame = 0;
-    const check = () => {
+    let reveals: ReturnType<typeof setTimeout>[] = [];
+    // `reveal`: after the viewport changed (the keyboard came up, the sheet
+    // got shorter), the focused field's form comes back into view above
+    // the strip – again a moment later, once the sheet has its new height.
+    // Not on the periodic check, so scrolling the thread while typing stays.
+    const check = (reveal = false) => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         // Every sheet, not only dialogs (#1354): a comment's reply, a menu.
@@ -132,28 +137,30 @@ export function HideKeyboardButton() {
         const before = root.classList.contains("hide-keyboard-fab-shown");
         const reaches = sheetReachesFab(bottoms, top, before, STRIP);
         root.classList.toggle("hide-keyboard-fab-shown", reaches);
-        // The strip makes the sheet's scrolling part shorter: the field and
-        // its buttons (a reply's send button) come back into view above it.
-        if (reaches && !before) {
+        if (reaches && (reveal || !before)) {
           const active = document.activeElement;
-          if (active instanceof HTMLElement && active !== document.body)
-            requestAnimationFrame(() => revealInSheet(active));
+          if (!(active instanceof HTMLElement) || active === document.body) return;
+          for (const timer of reveals) clearTimeout(timer);
+          requestAnimationFrame(() => revealInSheet(active));
+          reveals = [150, 450].map((ms) => setTimeout(() => revealInSheet(active), ms));
         }
       });
     };
-    check();
-    const observer = new MutationObserver(check);
+    const resized = () => check(true);
+    check(true);
+    const observer = new MutationObserver(() => check());
     observer.observe(document.body, { childList: true });
     const vv = window.visualViewport;
-    vv?.addEventListener("resize", check);
-    window.addEventListener("resize", check);
-    const timer = setInterval(check, 500);
+    vv?.addEventListener("resize", resized);
+    window.addEventListener("resize", resized);
+    const timer = setInterval(() => check(), 500);
     return () => {
       cancelAnimationFrame(frame);
       clearInterval(timer);
+      for (const pending of reveals) clearTimeout(pending);
       observer.disconnect();
-      vv?.removeEventListener("resize", check);
-      window.removeEventListener("resize", check);
+      vv?.removeEventListener("resize", resized);
+      window.removeEventListener("resize", resized);
       root.classList.remove("hide-keyboard-fab-shown");
     };
   }, [visible, fab]);
