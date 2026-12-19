@@ -77237,7 +77237,7 @@
       "to": [
         "tests/browser/offline.spec.ts"
       ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Splits logging out into a test of its own (madeAvailable, a 45-second wait for each offline copy); the first test still makes the copy again after removing it, and test.setTimeout goes."
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Splits logging out into a test of its own (madeAvailable, a 45-second wait for each offline copy); the first test still makes the copy again after removing it, and test.setTimeout goes. Dismiss desktop Settings before signing out through the workspace menu."
     },
     {
       "from": "tests/browser/hints-errors-focus.spec.ts",
@@ -77335,7 +77335,7 @@
       "to": [
         "tests/browser/mobile-text-size.spec.ts"
       ],
-      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. With a mouse the sidebar's section headings are 12 px labels, as in Notion."
+      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. With a mouse the sidebar's section headings are 12 px labels, as in Notion. Check the 13px descriptions in the desktop Settings dialog."
     },
     {
       "from": "tests/browser/brand-mark-loading.spec.ts",
@@ -77716,7 +77716,7 @@
       "to": [
         "tests/browser/ai-ask-panel-layout.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Reopen the pinned Ask panel before opening the desktop Settings dialog and close the dialog before unpinning."
     },
     {
       "from": "tests/browser/mermaid.spec.ts",
@@ -86444,7 +86444,7 @@
       "to": [
         "tests/browser/admin-operations.spec.ts"
       ],
-      "note": "The fork updates admin-operations.spec to validate values before consuming them."
+      "note": "The fork updates admin-operations.spec to validate values before consuming them. Open the folded operations group only on mobile because desktop Settings lists the sections directly."
     },
     {
       "from": "tests/browser/admin-push.spec.ts",
@@ -88484,7 +88484,7 @@
       "to": [
         "tests/browser/admin-push.spec.ts"
       ],
-      "note": "Keep all health tiles while changing only the mocked relay status in the response."
+      "note": "Keep all health tiles while changing only the mocked relay status in the response. Check the folded services group and relay hostname in the mobile sidebar while desktop Settings uses a flat list of section names."
     },
     {
       "from": "tests/browser/date-reminders.spec.ts",

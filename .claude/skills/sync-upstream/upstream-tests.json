@@ -2375,11 +2375,11 @@
     },
     "tests/browser/admin-operations.spec.ts": {
       "upstream": "8bd420f7508ce604cbbfb5a96f3c2ce0f871eea5",
-      "fork": "64bae58da39a82465ca9603ef55f1974c596f6c7"
+      "fork": "54ae95710b74ccea30e9d9e6d87fc930cc28d3e9"
     },
     "tests/browser/admin-push.spec.ts": {
       "upstream": "24b509f7128200c8c07dbb1bf88a66e5f9ede64e",
-      "fork": "68f38a4ed81ecfe975d62b062fe292b569b715f2"
+      "fork": "bc5b16f989330532b7e17b5b0dcb64f5660f95a6"
     },
     "tests/browser/affine-backlinks.spec.ts": {
       "upstream": "88b34bd491402d4d7d89bd1fe4fa2ea9439d492e",
@@ -2387,7 +2387,7 @@
     },
     "tests/browser/ai-ask-panel-layout.spec.ts": {
       "upstream": "5368a3dc84968412d8754e7dfff583ef0e9cadd5",
-      "fork": "f21770cd5acf7330fa0e4c91a83a6c8805d4602e"
+      "fork": "90a7dc9bfe2b6ac1ff74b00a5538d1f729532f64"
     },
     "tests/browser/ai-ask-panel.spec.ts": {
       "upstream": "bac4898e0c521da2197eb766192a4ad3aac67667",
@@ -3635,7 +3635,7 @@
     },
     "tests/browser/mobile-text-size.spec.ts": {
       "upstream": "d57723c2f81430b7ed8987326362ee02ef59cd36",
-      "fork": "787b787c4b9cd9b4394774d5fc706f74c2823838"
+      "fork": "65376739db78c4a7b3288575a19f3e7ba2dec23e"
     },
     "tests/browser/mobile-workspace-switch.spec.ts": {
       "upstream": "09080836f40bca85109393fba60fd491d0cb85d2",
@@ -3875,7 +3875,7 @@
     },
     "tests/browser/offline.spec.ts": {
       "upstream": "30ee5fd759ec9b0646880e892180df48e2900bb6",
-      "fork": "96c1a2f7353b2cd54e29b0a9a5acdccb064e5ad6"
+      "fork": "5cf03d864d3b591c886b7a31ef1f4e74db77e55b"
     },
     "tests/browser/oidc-navigation.spec.ts": {
       "upstream": "5670263f8827459491ecd43deba68d7dc5fe1c41",
