@@ -12,7 +12,8 @@ import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/modules/admin/admin-summary";
-import { settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
+import { OVERVIEW_HASH, OVERVIEW_SEGMENT, settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
+import { useSettingsDialog } from "@/modules/settings-kit/ui/settings-frame";
 import { sectionVisible } from "@/modules/settings-kit/settings-level";
 import { setOwnSettingsLevel, useSettingsLevel } from "@/modules/settings-kit/settings-level-client";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -28,6 +29,7 @@ import { AdminProvider, useAdmin } from "./admin-context";
 import { userTiles } from "./user/tiles";
 import { adminTiles } from "./admin/tiles";
 import { SettingsNav } from "./nav";
+import { SettingsDialogNav } from "./nav-dialog";
 import { SettingsStart } from "./start";
 
 const USER = sectionDefs("settings");
@@ -115,7 +117,12 @@ function SettingsScreen(props: UserSettingsProps) {
   // Speicher & KI: the AI ring and the sidebar's line.
   const quota = useAiQuota(quotaPossible(boot.ai, !!boot.user.demo));
   const route = useSettingsRoute();
-  const found: SectionDef | null = route.section ? (route.area === "admin" ? (admin ? ADMIN : []) : USER).find((s) => s.id === route.section) || null : null;
+  // The dialog (wide screens) opens on "Darstellung & Sprache", not on the
+  // overview: the overview is one item of its sidebar (#settings/overview).
+  const dialog = useSettingsDialog();
+  const overview = route.area === "settings" && !route.section && route.anchor === OVERVIEW_SEGMENT;
+  const landing = dialog && route.area === "settings" && !route.section && !overview ? USER.find((s) => s.id === "appearance") || null : null;
+  const found: SectionDef | null = route.section ? (route.area === "admin" ? (admin ? ADMIN : []) : USER).find((s) => s.id === route.section) || null : landing;
   const onHome = !found;
   const { summary, load: loadSummary } = useAdminSummary(admin, onHome, props.onError);
   // The instance's addresses are for admins: everyone else gets the start page.
@@ -124,8 +131,9 @@ function SettingsScreen(props: UserSettingsProps) {
   // under "Instanz", #832).
   const atInstance = onHome && route.area === "admin" && admin;
   useLayoutSync(() => {
-    if (refused) window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}${settingsHash({ area: "settings" })}`);
-  }, [refused]);
+    // In the dialog the start page is the "Übersicht" item, so that is where they stay.
+    if (refused) window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}${dialog ? OVERVIEW_HASH : settingsHash({ area: "settings" })}`);
+  }, [refused, dialog]);
   const userSummaries: Record<string, TileSummary> = userTiles(boot, props.theme, t, quota, LOCALE_TAG);
   const adminSummaries: Record<string, TileSummary> = summary ? adminTiles(summary, t) : {};
   const summaryOf = (s: SectionDef) => (s.area === "admin" ? adminSummaries[s.id] : userSummaries[s.id]);
@@ -137,12 +145,54 @@ function SettingsScreen(props: UserSettingsProps) {
   const groups: GroupMeta[] = admin ? [...USER_GROUPS, ...ADMIN_GROUPS] : USER_GROUPS;
   const groupName = (g: GroupMeta) => (g.id === "workspace" && g.area === "settings" ? t(`Arbeitsbereich „${boot.workspace.name}“`, `Workspace “${boot.workspace.name}”`) : tx(g.title));
   const root = useRef<HTMLDivElement>(null);
-  // A new page starts at the top (the app scrolls an inner container).
+  const pane = useRef<HTMLDivElement>(null);
+  // A new page starts at the top (the app scrolls an inner container; the
+  // dialog's page scrolls by itself).
   useLayoutSync(() => {
-    if (!route.anchor) root.current?.scrollIntoView({ block: "start" });
-  }, [route]);
+    if (dialog) {
+      if (pane.current && (!route.anchor || overview)) pane.current.scrollTop = 0;
+    } else if (!route.anchor) root.current?.scrollIntoView({ block: "start" });
+  }, [route, dialog, overview]);
   const group = found ? groups.find((g) => g.id === found.group && g.area === found.area) : undefined;
   const crumb = group ? (found?.area === "admin" ? t(`Instanz › ${tx(group.title)}`, `Instance › ${tx(group.title)}`) : groupName(group)) : "";
+  const content = (
+    <>
+      {found ? (
+        <SettingsDetail
+          key={`${found.area}-${found.id}`}
+          area={found.area}
+          title={t("Einstellungen", "Settings")}
+          groupName={crumb}
+          section={found}
+          anchor={route.anchor}
+          level={found.area === "settings" ? levelProp : undefined}
+          describePlace={props.describePlace}
+          detailActions={found.area === "admin" && !OWN_REFRESH.has(found.id) ? <AdminRefresh onSummary={() => { loadSummary().catch((e) => props.onError(errorMessage(e) ?? "")); }} /> : undefined}
+        />
+      ) : (
+        <SettingsStart
+          boot={boot}
+          theme={props.theme}
+          quota={quota}
+          searchable={searchable}
+          summaryOf={summaryOf}
+          level={levelProp}
+          admin={admin ? { summary, tiles: adminSummaries, sections: ADMIN } : null}
+          atInstance={atInstance}
+          tx={tx}
+        />
+      )}
+    </>
+  );
+  if (dialog)
+    return (
+      <div ref={root} className={`settings-dialog-body sv flex h-full min-h-0 w-full${found?.area === "admin" ? " admin-page" : ""}`} data-area={found?.area ?? "settings"} data-home={onHome ? "true" : "false"}>
+        <SettingsDialogNav sections={listed} searchable={searchable} current={found} home={overview ? "overview" : atInstance ? "admin" : null} summaryOf={summaryOf} tx={tx} user={{ id: boot.user.id, name: boot.user.name }} />
+        <div ref={pane} className="settings-dialog-pane min-w-0 flex-1 overflow-y-auto">
+          <div className={`sv-main mx-auto w-full px-8 pt-10 pb-20 ${found?.area === "admin" || atInstance ? "max-w-[80rem]" : "max-w-[54rem]"}`}>{content}</div>
+        </div>
+      </div>
+    );
   return (
     // The screen's grid (Tailwind; the old CSS is app/settings-screen.css): the
     // sidebar (nav.tsx) and the page up to 1760px wide, next to the workspace
@@ -157,31 +207,7 @@ function SettingsScreen(props: UserSettingsProps) {
       <div className="display-grid grid-cols-[16.5rem_minmax(0,1fr)] gap-x-8 [align-items:start] [grid-template-areas:'side_main'] main-narrow:flex main-narrow:flex-col main-narrow:items-stretch" data-home={onHome ? "true" : "false"}>
         <SettingsNav sections={listed} searchable={searchable} groups={groups} groupName={groupName} current={found} home={onHome ? (atInstance ? "admin" : "settings") : null} summaryOf={summaryOf} tx={tx} searchOn={!onHome || atInstance} />
         <div className="sv-main min-w-0 [grid-area:main] main-narrow:order-1">
-          {found ? (
-            <SettingsDetail
-              key={`${found.area}-${found.id}`}
-              area={found.area}
-              title={t("Einstellungen", "Settings")}
-              groupName={crumb}
-              section={found}
-              anchor={route.anchor}
-              level={found.area === "settings" ? levelProp : undefined}
-              describePlace={props.describePlace}
-              detailActions={found.area === "admin" && !OWN_REFRESH.has(found.id) ? <AdminRefresh onSummary={() => { loadSummary().catch((e) => props.onError(errorMessage(e) ?? "")); }} /> : undefined}
-            />
-          ) : (
-            <SettingsStart
-              boot={boot}
-              theme={props.theme}
-              quota={quota}
-              searchable={searchable}
-              summaryOf={summaryOf}
-              level={levelProp}
-              admin={admin ? { summary, tiles: adminSummaries, sections: ADMIN } : null}
-              atInstance={atInstance}
-              tx={tx}
-            />
-          )}
+          {content}
         </div>
       </div>
     </div>

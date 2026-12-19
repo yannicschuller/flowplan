@@ -780,7 +780,7 @@
       "to": [
         "tests/browser/layers-labels.spec.ts"
       ],
-      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout)."
+      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio. Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout). The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout)."
     },
     {
       "from": "tests/browser/subspaces.spec.ts",
@@ -1876,7 +1876,7 @@
       "to": [
         "tests/settings-level.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is). Use the verified session identity and the shared Zod rejection check for settings changes."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is). Use the verified session identity and the shared Zod rejection check for settings changes. The settings dialog shows no level marks: the card's mark is guarded by `marked`."
     },
     {
       "from": "tests/setup-restore.test.ts",
@@ -2100,7 +2100,7 @@
       "to": [
         "tests/visual/screens.spec.ts"
       ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages."
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Open the desktop settings overview explicitly because the settings dialog starts on appearance."
     },
     {
       "from": "tests/whiteboard-export.test.ts",
@@ -21685,7 +21685,7 @@
       "to": [
         "tests/browser/workspace-menu.spec.ts"
       ],
-      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Close the desktop About dialog before opening the workspace switcher."
     },
     {
       "from": "tests/browser/sidebar-tools.ts",
@@ -37206,7 +37206,7 @@
       "to": [
         "tests/browser/edge-swipe-overlay.spec.ts"
       ],
-      "note": "Start the sidebar swipe on the visible page title and measure the gesture from there. The adjacent reorder handle opts out of edge swipes. When the sidebar overflows, wait for scrollend so inertial scrolling finishes. Verify the touch point hits the title before the real swipe and keep the -150px position assertion. Read or set the optional FlowplanNavigation property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Install the edge log and optional app bridge while preserving the optional navigation readiness check. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Start the sidebar swipe on the visible page title and measure the gesture from there. The adjacent reorder handle opts out of edge swipes. When the sidebar overflows, wait for scrollend so inertial scrolling finishes. Verify the touch point hits the title before the real swipe and keep the -150px position assertion. Read or set the optional FlowplanNavigation property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Install the edge log and optional app bridge while preserving the optional navigation readiness check. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
     },
     {
       "from": "tests/browser/editor-extras.spec.ts",
@@ -42940,7 +42940,7 @@
       "to": [
         "tests/browser/integrations.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Notion parity: Kalenderoptionen is opened before Abonnieren."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Notion parity: Kalenderoptionen is opened before Abonnieren. Open the notification kinds section before checking the mention email switch in the desktop settings dialog."
     },
     {
       "from": "tests/browser/journal-today-online.spec.ts",
@@ -43142,7 +43142,7 @@
       "to": [
         "tests/browser/sidebar-a11y.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Measure contrast on Home before opening Settings. The modal makes the sidebar inert, so verify the selected tool by its data attribute after clicking it."
     },
     {
       "from": "tests/browser/sidebar-branch-focus.spec.ts",
@@ -76313,7 +76313,7 @@
       "to": [
         "tests/sidebar-tools-pref.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. The workspace menu always has a Settings row now, so the shell no longer calls settingsInMenu."
     },
     {
       "from": "modules/app-shell/ui/workspace-app.tsx",
@@ -77237,7 +77237,7 @@
       "to": [
         "tests/browser/offline.spec.ts"
       ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Splits logging out into a test of its own (madeAvailable, a 45-second wait for each offline copy); the first test still makes the copy again after removing it, and test.setTimeout goes."
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Splits logging out into a test of its own (madeAvailable, a 45-second wait for each offline copy); the first test still makes the copy again after removing it, and test.setTimeout goes. Dismiss desktop Settings before signing out through the workspace menu."
     },
     {
       "from": "tests/browser/hints-errors-focus.spec.ts",
@@ -77327,7 +77327,7 @@
       "to": [
         "tests/browser/text-size.spec.ts"
       ],
-      "note": "Documents use a 16px base size on both desktop and mobile. Keep the saved scale and menu checks. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Documents use a 16px base size on both desktop and mobile. Keep the saved scale and menu checks. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
     },
     {
       "from": "tests/browser/mobile-text-size.spec.ts",
@@ -77335,7 +77335,7 @@
       "to": [
         "tests/browser/mobile-text-size.spec.ts"
       ],
-      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. With a mouse the sidebar's section headings are 12 px labels, as in Notion."
+      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. With a mouse the sidebar's section headings are 12 px labels, as in Notion. Check the 13px descriptions in the desktop Settings dialog."
     },
     {
       "from": "tests/browser/brand-mark-loading.spec.ts",
@@ -77716,7 +77716,7 @@
       "to": [
         "tests/browser/ai-ask-panel-layout.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Reopen the pinned Ask panel before opening the desktop Settings dialog and close the dialog before unpinning."
     },
     {
       "from": "tests/browser/mermaid.spec.ts",
@@ -78290,7 +78290,7 @@
       "to": [
         "tests/browser/settings-back-from-elsewhere.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the simulated app bridge and require the navigation API when sending a back action. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Wide screens: the inbox is a panel over the start page, so back leads to #home and the panel is closed before the top bar's back arrow; the incident button is found by its own incident (an admin's sign-in may add another)."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the simulated app bridge and require the navigation API when sending a back action. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. The incident button is found by its own incident (an admin's sign-in may add another); on wide screens the settings dialog's close button leads back instead of the top bar's back arrow, which the dialog covers. Closing the desktop dialog returns to #home with the Inbox panel visible. Mobile keeps the #inbox route."
     },
     {
       "from": "tests/browser/share-request.spec.ts",
@@ -78388,7 +78388,7 @@
       "to": [
         "tests/browser/study-offline.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Use the account command signature in the deck fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Use the account command signature in the deck fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Open the notification kinds anchor to expose the study reminder switches in the desktop disclosure and mobile tab."
     },
     {
       "from": "tests/browser/study-optimize.spec.ts",
@@ -86444,7 +86444,7 @@
       "to": [
         "tests/browser/admin-operations.spec.ts"
       ],
-      "note": "The fork updates admin-operations.spec to validate values before consuming them."
+      "note": "The fork updates admin-operations.spec to validate values before consuming them. Open the folded operations group only on mobile because desktop Settings lists the sections directly."
     },
     {
       "from": "tests/browser/admin-push.spec.ts",
@@ -87004,7 +87004,7 @@
       "to": [
         "tests/browser/hit-areas.spec.ts"
       ],
-      "note": "The fork updates hit-areas.spec to narrow DOM elements and event targets and validate values before consuming them."
+      "note": "The fork updates hit-areas.spec to narrow DOM elements and event targets and validate values before consuming them. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance."
     },
     {
       "from": "tests/browser/home-optimistic.spec.ts",
@@ -87364,7 +87364,7 @@
       "to": [
         "tests/browser/motion.spec.ts"
       ],
-      "note": "The fork updates motion.spec to narrow DOM elements and event targets. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The fork's compact text panel is anchored at the selection's end and unfolds from that corner (its right edge, its top when below), not from a bottom centre."
+      "note": "The fork updates motion.spec to narrow DOM elements and event targets. Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio. The fork's compact text panel is anchored at the selection's end and unfolds from that corner (its right edge, its top when below), not from a bottom centre. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The fork's compact text panel is anchored at the selection's end and unfolds from that corner (its right edge, its top when below), not from a bottom centre."
     },
     {
       "from": "tests/browser/move-list-items.spec.ts",
@@ -87940,7 +87940,7 @@
       "to": [
         "tests/browser/settings-level.spec.ts"
       ],
-      "note": "The fork updates settings-level.spec to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates settings-level.spec to validate values before consuming them and check declared types at their source. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. The settings dialog (wide screens) shows no level marks, so the marks are checked on phones only; the page's search is found by its placeholder, since the dialog's list has a search of the same name."
     },
     {
       "from": "tests/browser/settings-start.spec.ts",
@@ -87956,7 +87956,7 @@
       "to": [
         "tests/browser/settings-usage.spec.ts"
       ],
-      "note": "The fork updates settings-usage.spec to validate values before consuming them."
+      "note": "The fork updates settings-usage.spec to validate values before consuming them. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. Search results are links in the dialog's list. In the dialog's list the usage section is neither first nor described with its group, so those checks run on phones; the limits notice stays in the app behind the dialog, so its link is found by text and the dialog closes before the notice is closed."
     },
     {
       "from": "tests/browser/setup-link.spec.ts",
@@ -88316,7 +88316,7 @@
       "to": [
         "tests/browser/update-notice.spec.ts"
       ],
-      "note": "The fork updates update-notice.spec to validate values before consuming them."
+      "note": "The fork updates update-notice.spec to validate values before consuming them. Check the non-admin dashboard at #settings/overview on desktop and #settings on phones."
     },
     {
       "from": "tests/browser/upload-limit.spec.ts",
@@ -88468,7 +88468,7 @@
       "to": [
         "tests/browser/workspace-lifecycle.spec.ts"
       ],
-      "note": "The fork updates workspace-lifecycle.spec to validate values before consuming them."
+      "note": "The fork updates workspace-lifecycle.spec to validate values before consuming them. Close desktop Settings before going to Trash and check the confirmation backdrop inside its own portal when dialogs are nested."
     },
     {
       "from": "tests/browser/workspace.spec.ts",
@@ -88484,7 +88484,7 @@
       "to": [
         "tests/browser/admin-push.spec.ts"
       ],
-      "note": "Keep all health tiles while changing only the mocked relay status in the response."
+      "note": "Keep all health tiles while changing only the mocked relay status in the response. Check the folded services group and relay hostname in the mobile sidebar while desktop Settings uses a flat list of section names."
     },
     {
       "from": "tests/browser/date-reminders.spec.ts",
@@ -90893,7 +90893,7 @@
       "to": [
         "tests/visual/__screenshots__/settings-account.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop settings section now opens in a dialog with its own navigation (Linux visual workflow)."
     },
     {
       "from": "tests/visual/__screenshots__/settings-home.png",
@@ -90901,7 +90901,7 @@
       "to": [
         "tests/visual/__screenshots__/settings-home.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop overview at #settings/overview now opens inside the settings dialog with its own navigation (Linux visual workflow)."
     },
     {
       "from": "tests/visual/__screenshots__/settings-workspace.png",
@@ -90909,7 +90909,7 @@
       "to": [
         "tests/visual/__screenshots__/settings-workspace.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop settings section now opens in a dialog with its own navigation (Linux visual workflow)."
     },
     {
       "from": "tests/visual/__screenshots__/sign-in.png",
@@ -90949,7 +90949,7 @@
       "to": [
         "tests/browser/settings-start.spec.ts"
       ],
-      "note": "The fork's default sidebar has no Startseite row (the Home tab names it): the start page is opened by choosing the already chosen Home tab again."
+      "note": "The fork's default sidebar has no Startseite row (the Home tab names it): the start page is opened by choosing the already chosen Home tab again. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. The dialog's list is flat: no instance subgroups, no breadcrumb, no dividers. The page's search is found by its placeholder (the dialog's list has a search of the same name); on wide screens the settings dialog is closed before the sidebar's Start tab is used, since it hides the app behind it."
     },
     {
       "from": "tests/browser/sidebar-tabs-arrange.spec.ts",
@@ -91547,6 +91547,38 @@
         ".form-rich-design > label :is(select, .fp-select)",
         ".form-rich-design > small"
       ]
+    },
+    {
+      "from": "tests/browser/theme.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/theme.spec.ts"
+      ],
+      "note": "Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
+    },
+    {
+      "from": "tests/browser/settings-nav-folds.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-nav-folds.spec.ts"
+      ],
+      "note": "Wide screens show Settings as a dialog with a flat list, so only the phone's list folds. The skip reads test.info() (Playwright requires a destructured first argument)."
+    },
+    {
+      "from": "tests/browser/settings-tabs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-tabs.spec.ts"
+      ],
+      "note": "Wide screens show Notifications and Appearance as one page without tabs; only phones keep the tabs."
+    },
+    {
+      "from": "tests/browser/notification-settings.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/notification-settings.spec.ts"
+      ],
+      "note": "The switches sit in the closed block 'Customize by type' on wide screens: open it through the anchor #settings/notifications/kinds."
     },
     {
       "from": "tests/browser/page-top-bar.ts",

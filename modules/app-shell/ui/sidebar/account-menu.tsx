@@ -3,9 +3,8 @@ import type { Bootstrap } from "@/modules/shared/types";
 import { type SidebarTool, SidebarToolRow, SidebarToolsPopover } from "../sidebar-tools";
 import type { useT } from "@/modules/i18n/ui/i18n";
 import { type useProfileSwitcherWay, openProfileSwitcher } from "@/modules/ui/native-app";
-import type { useHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
 import type { Screen } from "../screen";
-import { type Icon, CaretDown, Plus, ArrowsLeftRight, GearSix, SignOut } from "@phosphor-icons/react";
+import { type Icon, CaretDown, Plus, ArrowsLeftRight, GearSix, SignOut, UserPlus } from "@phosphor-icons/react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
 import { HeldKeyBadge } from "../held-keys";
@@ -14,7 +13,7 @@ import { Avatar } from "@/modules/ui/ui/ui";
 import { WorkspaceMenuList } from "../workspace-menu-list";
 import { isMacPlatform } from "@/modules/ui/keymap";
 import { runWorkspaceAction } from "../background-tasks";
-import { settingsInMenu } from "@/modules/shared/sidebar-tools-pref";
+import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import type { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 export function AccountMenu({
   safePadding,
@@ -30,7 +29,6 @@ export function AccountMenu({
   reorderWorkspaces,
   setNewWorkspace,
   profileSwitcher,
-  hiddenTools,
   go,
   accountItems,
   signOut,
@@ -48,7 +46,6 @@ export function AccountMenu({
   reorderWorkspaces: (ids: string[]) => void;
   setNewWorkspace: Dispatch<SetStateAction<boolean>>;
   profileSwitcher: ReturnType<typeof useProfileSwitcherWay>;
-  hiddenTools: ReturnType<typeof useHiddenSidebarTools>;
   go: (s: Screen, keepNav?: boolean) => void;
   accountItems: { id: string; label: string; icon: Icon; href?: string; external?: boolean; onSelect?: () => void }[];
   signOut: () => Promise<void>;
@@ -101,6 +98,22 @@ export function AccountMenu({
             </span>
           </Dropdown.Label>
           <Dropdown.Separator className="dropdown-separator" />
+          {/* The first rows, as in the apps that put the workspace's own
+              places under its name: the settings (always here, whatever the
+              sidebar's row shows, #589) and, for owners, inviting people. */}
+          <Dropdown.Group aria-label={t("Arbeitsbereich", "Workspace")}>
+            <Dropdown.Item className="dropdown-item" onSelect={() => go("settings")}>
+              <GearSix />
+              {t("Einstellungen", "Settings")}
+            </Dropdown.Item>
+            {boot.workspace.role === "owner" && !boot.workspace.guest && (
+              <Dropdown.Item className="dropdown-item" onSelect={() => { location.hash = settingsHash({ area: "settings", section: "members" }); }}>
+                <UserPlus />
+                {t("Mitglieder einladen", "Invite members")}
+              </Dropdown.Item>
+            )}
+          </Dropdown.Group>
+          <Dropdown.Separator className="dropdown-separator" />
           {/* In the person's own order, rearranged here (#991). */}
           <WorkspaceMenuList
             workspaces={boot.workspaces}
@@ -137,14 +150,6 @@ export function AccountMenu({
           )}
           <Dropdown.Separator className="dropdown-separator" />
           <Dropdown.Group aria-label={t("Konto", "Account")}>
-            {/* Settings hidden from the row (#589): here instead, so the
-                choice can always be undone in one step. */}
-            {settingsInMenu(hiddenTools) && (
-              <Dropdown.Item className="dropdown-item" onSelect={() => go("settings")}>
-                <GearSix />
-                {t("Einstellungen", "Settings")}
-              </Dropdown.Item>
-            )}
             {accountItems.map(({ id, label, icon: ItemIcon, href, external, onSelect }) =>
               href ? (
                 <Dropdown.Item key={id} className="dropdown-item" asChild>
