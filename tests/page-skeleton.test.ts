@@ -110,3 +110,11 @@ test("the placeholders stand in the loaded pages' frames and rules, never as the
   // The page before goes at once when another opens: no two pages through each other.
   assert.match(globals, /::view-transition-old\(fp-main\) \{\s*animation: none;\s*opacity: 0;/);
 });
+
+test("the server's copies of every shape before the first paint are not the page's placeholder", () => {
+  // Before the app runs, all of them are in the HTML: none may be what specs
+  // and the gallery wait for (.page-skeleton), only the workspace's own one.
+  const route = readFileSync("components/route-pending.tsx", "utf8");
+  assert.equal((route.match(/marker=\{false\}/g) || []).length, 3);
+  assert.doesNotMatch(route, /<(PageLoading|SettingsScreenLoading|UtilityListLoading)(?![^>]*marker=\{false\})[^>]*\/>/);
+});

@@ -173,6 +173,10 @@ type PageLoadingProps = {
   fullWidth?: boolean;
   editable?: boolean;
   view?: ViewShape;
+  // false: not the page's placeholder for what looks for one (.page-skeleton)
+  // – the server's copies of every shape before the first paint
+  // (components/route-pending.tsx), of which only one is ever meant.
+  marker?: boolean;
 };
 
 /** The classes of the .page-layout around a page that opens (a whiteboard
@@ -185,7 +189,7 @@ export function pageLoadingLayoutClass(variant: Variant) {
 /** A page that opens, inside its .page-layout (pageLoadingLayoutClass):
  *  the page's column with the shape of its kind. `page`: what the page tree
  *  knows of it (kind, font, lock) – unknown: a document. */
-export function PageLoadingContent({ page, variant: given, fullWidth = false, editable = true, view }: PageLoadingProps) {
+export function PageLoadingContent({ page, variant: given, fullWidth = false, editable = true, view, marker = true }: PageLoadingProps) {
   const variant = given ?? pageSkeletonVariant(page?.kind);
   const label = useLabel(variant);
   const board = variant === "whiteboard";
@@ -194,7 +198,7 @@ export function PageLoadingContent({ page, variant: given, fullWidth = false, ed
   const kind = variant === "database" ? "database" : board ? "whiteboard" : (page?.kind ?? "document");
   const className = pageContentClass(
     { kind: kind as PageKind, font: page?.font || "sans" },
-    { fullWidth, blockRoom: skeletonBlockRoom({ kind: variant, locked: page?.locked }, editable), extra: `page-skeleton${board ? " board-full" : ""}` },
+    { fullWidth, blockRoom: skeletonBlockRoom({ kind: variant, locked: page?.locked }, editable), extra: `${marker ? "page-skeleton" : "route-skeleton"}${board ? " board-full" : ""}` },
   );
   return (
     <div className={className} data-skeleton={variant} role="status" aria-live="polite" aria-busy="true">
@@ -249,10 +253,10 @@ export function PageBodyLoading({ variant, view, editable = true }: { variant: V
 
 /** The settings while their code loads: the sidebar's card and, beside it,
  *  a section's head and cards (`home`: the start page's head and tiles). */
-export function SettingsScreenLoading({ home = false }: { home?: boolean }) {
+export function SettingsScreenLoading({ home = false, marker = true }: { home?: boolean; marker?: boolean }) {
   const t = useT();
   return (
-    <div className="utility-content settings-shell settings-page sv page-skeleton" data-skeleton="settings" data-area="settings" role="status" aria-live="polite" aria-busy="true">
+    <div className={`utility-content settings-shell settings-page sv ${marker ? "page-skeleton" : "route-skeleton"}`} data-skeleton="settings" data-area="settings" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{t("Wird geladen …", "Loading …")}</span>
       <div className="sv-layout" data-home={home ? "true" : "false"} aria-hidden="true">
         <div className="sk-settings-side">
@@ -374,10 +378,10 @@ export function MyTasksLoading() {
 
 /** A list screen of the app (the inbox, the trash, a tag …) before the
  *  first paint knows which: the utility screens' column, a heading, rows. */
-export function UtilityListLoading() {
+export function UtilityListLoading({ marker = true }: { marker?: boolean }) {
   const t = useT();
   return (
-    <div className="utility-content page-skeleton" data-skeleton="list" role="status" aria-live="polite" aria-busy="true">
+    <div className={`utility-content ${marker ? "page-skeleton" : "route-skeleton"}`} data-skeleton="list" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{t("Wird geladen …", "Loading …")}</span>
       <div className="sk-utility-head" aria-hidden="true">
         <span className="sk sk-text sk-utility-title" />

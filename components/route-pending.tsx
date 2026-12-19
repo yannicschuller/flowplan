@@ -9,7 +9,9 @@
 // The server cannot know the address's fragment, so its HTML holds every
 // shape; once the app runs, only the one the head script marked stays (none
 // on the start page) – a single placeholder, never several pages' frames
-// side by side in the document.
+// side by side in the document. None of them is marked .page-skeleton (what
+// specs and the UI gallery wait for): they are the server's guesses, and
+// before the app runs every one of them is in the HTML.
 import { useSyncExternalStore } from "react";
 import { PageLoading, SettingsScreenLoading, UtilityListLoading } from "./page-skeleton";
 import { PAGE_SKELETON_VARIANTS, type PageSkeletonVariant } from "@/lib/page-skeleton";
@@ -29,7 +31,7 @@ export function RoutePendingPlaceholder() {
   const page = (variant: PageSkeletonVariant) =>
     (shown === ALL || shown === `page:${variant}`) && (
       <div key={variant} className="route-pending-page" data-shape={variant}>
-        <PageLoading variant={variant} />
+        <PageLoading variant={variant} marker={false} />
       </div>
     );
   return (
@@ -37,12 +39,12 @@ export function RoutePendingPlaceholder() {
       {PAGE_SKELETON_VARIANTS.map(page)}
       {(shown === ALL || shown === "settings") && (
         <div className="route-pending-settings">
-          <SettingsScreenLoading />
+          <SettingsScreenLoading marker={false} />
         </div>
       )}
       {(shown === ALL || shown === "list") && (
         <div className="route-pending-list">
-          <UtilityListLoading />
+          <UtilityListLoading marker={false} />
         </div>
       )}
     </div>

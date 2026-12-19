@@ -24,10 +24,10 @@
   background-clip: content-box;
   border-radius: var(--radius-sm);
 }
-.page-skeleton {
+:is(.page-skeleton, .route-skeleton) {
   cursor: progress;
 }
-.page-skeleton :is(.sk-icon-box, .sk-title-box) {
+:is(.page-skeleton, .route-skeleton) :is(.sk-icon-box, .sk-title-box) {
   pointer-events: none;
 }
 

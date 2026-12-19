@@ -43,6 +43,8 @@ async function hold(page: Page, url: string | RegExp) {
     await route.continue().catch(() => {});
   });
   return {
+    // How many requests are held (the hold caught the load).
+    count: () => held.length,
     release: async () => {
       open();
       await page.unroute(url);
@@ -59,9 +61,18 @@ function expectNear(skeleton: Box, loaded: Box, what: string, keys: (keyof Box)[
   for (const key of keys) expect(Math.abs(skeleton[key] - loaded[key]), `${what}: ${key} ${skeleton[key]} vs ${loaded[key]}`).toBeLessThanOrEqual(NEAR);
 }
 
-// Opens a page in the app (not a reload): the placeholder of the workspace.
-async function openInApp(page: Page, id: string) {
-  await page.evaluate((pageId) => (location.hash = `page=${pageId}`), id);
+// The workspace runs (an address changed before it has hydrated is put
+// back by its router, as in database-drop.spec.ts).
+async function hydrated(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .toBeGreaterThan(0);
+}
+
+// Opens a place in the app (not a reload): the workspace's own placeholder.
+async function openInApp(page: Page, hash: string) {
+  await hydrated(page);
+  await page.evaluate((target) => (location.hash = target), hash);
 }
 
 test("a document's placeholder has the loaded document's column, icon and title in their places", async ({ page }) => {
@@ -71,8 +82,9 @@ test("a document's placeholder has the loaded document's column, icon and title 
   const pending = await hold(page, new RegExp(`/api/pages/${id}(\\?[^/]*)?$`));
   await page.goto("/#home");
   await expect(page.locator(".home-screen")).toBeVisible({ timeout: 20_000 });
-  await openInApp(page, id);
+  await openInApp(page, `page=${id}`);
   const skeleton = page.locator('.page-skeleton[data-skeleton="document"]');
+  await expect.poll(() => pending.count(), { message: "the page's data is held" }).toBeGreaterThan(0);
   await expect(skeleton).toBeVisible();
   // Screen readers hear that it loads; the words are not on screen.
   await expect(skeleton).toHaveAttribute("role", "status");
@@ -97,7 +109,8 @@ test("a database's placeholder has the loaded database's column, title and view 
   const pending = await hold(page, new RegExp(`/api/pages/${id}(\\?[^/]*)?$`));
   await page.goto("/#home");
   await expect(page.locator(".home-screen")).toBeVisible({ timeout: 20_000 });
-  await openInApp(page, id);
+  await openInApp(page, `page=${id}`);
+  await expect.poll(() => pending.count(), { message: "the page's data is held" }).toBeGreaterThan(0);
   await expect(page.locator('.page-skeleton[data-skeleton="database"]')).toBeVisible();
   const column = await box(page, '.page-skeleton[data-skeleton="database"]');
   const title = await box(page, ".page-skeleton .sk-title-box");
@@ -137,9 +150,10 @@ test("a settings section's placeholder sits in the settings' pane, where the sec
   const data = await hold(page, /\/api\/admin(\?[^/]*)?$/);
   await page.goto("/#home");
   await expect(page.locator(".home-screen")).toBeVisible({ timeout: 20_000 });
-  await page.evaluate(() => (location.hash = "settings/instance/export"));
+  await openInApp(page, "settings/instance/export");
   // The section's cards below its head (or, while the settings' code still
   // loads, the settings' own placeholder with its cards).
+  await expect.poll(() => data.count(), { message: "the instance's data is held" }).toBeGreaterThan(0);
   const placeholder = page.locator(".settings-body .sk-settings-card").first();
   await expect(placeholder).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".settings-body .setting-group")).toHaveCount(0);
