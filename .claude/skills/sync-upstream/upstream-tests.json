@@ -3955,7 +3955,7 @@
     },
     "tests/browser/page-mode.spec.ts": {
       "upstream": "a648cc8a1f632fbcefcdace82dd84bb67f70349e",
-      "fork": "7cc45e63ab2d0ef3724a6cfa305219b547094f83"
+      "fork": "3c504e24c3ab13a75c18b9f25ae1fc179406c275"
     },
     "tests/browser/page-readers-more.spec.ts": {
       "upstream": "e1294ecc52905d8b8fb22befd351f8dbfacc2a97",
@@ -4747,7 +4747,7 @@
     },
     "tests/browser/template-gallery.spec.ts": {
       "upstream": "0b1bb9520e261696b22cdbaab54b32ea83371947",
-      "fork": "3853d37c061c21f0b6c43b68d6dc4503cb8a0ebf"
+      "fork": "4fb7ac40d986ac34a260cdb6cb4de4308ed66b73"
     },
     "tests/browser/template-property-values.spec.ts": {
       "upstream": "76a91292fd8b0046a577d5a59297108c6896f344",

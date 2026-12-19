@@ -78234,7 +78234,7 @@
       "to": [
         "tests/browser/page-mode.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create, row.create, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
+      "note": "Use createdResult in Playwright setup to check that page.create, row.create, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Target the hydrated sidebar toolbar explicitly so a similarly named Home button cannot intercept Shift-click."
     },
     {
       "from": "tests/browser/page-switch.spec.ts",
@@ -88196,7 +88196,7 @@
       "to": [
         "tests/browser/template-gallery.spec.ts"
       ],
-      "note": "The fork updates template-gallery.spec to validate values before consuming them. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
+      "note": "The fork updates template-gallery.spec to validate values before consuming them. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Target the hydrated sidebar toolbar explicitly so a similarly named Home button cannot intercept Shift-click."
     },
     {
       "from": "tests/browser/template-property-values.spec.ts",
