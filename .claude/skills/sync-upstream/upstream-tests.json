@@ -2387,7 +2387,7 @@
     },
     "tests/browser/ai-ask-panel.spec.ts": {
       "upstream": "bac4898e0c521da2197eb766192a4ad3aac67667",
-      "fork": "de277a8afc20f93c3846f279ef27e154a636c19e"
+      "fork": "38532142c1dbfa4b34c68e53b3cc144a1c410c83"
     },
     "tests/browser/ai-ask-suggestions.spec.ts": {
       "upstream": "f98cb06192f203302ce4f81a771d36b4bddf5bb3",
