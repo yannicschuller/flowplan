@@ -141,12 +141,14 @@ test("bootstrap: the mail client's settings only while it is on; the vault goes 
   const cara = await person("Cara");
   const wid = await createWorkspace(cara.id, "Cara");
   const boot = await bootstrap(cara.identity, wid);
-  assert.deepEqual(boot.instance?.mailClient, { relay: "/api/mail/relay", ai: false, oauth: { google: null, microsoft: null }, connections: 4, dailyMb: 2048 });
-  await assert.rejects(() => saveInstanceSettings({ mailClientGoogleId: "GOCSPX-secret" }), /client/i);
+  assert.deepEqual(boot.instance?.mailClient, { relay: "/api/mail/relay", ai: false, oauth: { microsoft: null }, connections: 4, dailyMb: 2048 });
   await assert.rejects(() => saveInstanceSettings({ mailClientMicrosoftId: "not-a-guid" }));
   await assert.rejects(() => saveInstanceSettings({ mailRelayDenyHosts: ["http://x"] }));
-  await saveInstanceSettings({ mailClientAi: true, mailClientGoogleId: "1234-abc.apps.googleusercontent.com", mailClientMicrosoftId: "00000000-1111-2222-3333-444444444444" });
-  assert.deepEqual((await bootstrap(cara.identity, wid)).instance?.mailClient?.oauth, { google: "1234-abc.apps.googleusercontent.com", microsoft: "00000000-1111-2222-3333-444444444444" });
+  // Gmail signs in with an app password only: a Google client id of an
+  // earlier beta, still in the database, is ignored.
+  await run("INSERT INTO instance_settings(key,value) VALUES(?,?)", "mailClientGoogleId", JSON.stringify("1234-abc.apps.googleusercontent.com"));
+  await saveInstanceSettings({ mailClientAi: true, mailClientMicrosoftId: "00000000-1111-2222-3333-444444444444" });
+  assert.deepEqual((await bootstrap(cara.identity, wid)).instance?.mailClient?.oauth, { microsoft: "00000000-1111-2222-3333-444444444444" });
   process.env.FLOWPLAN_MAIL_CLIENT = "off";
   assert.equal((await bootstrap(cara.identity, wid)).instance?.mailClient, undefined, "the environment wins");
   delete process.env.FLOWPLAN_MAIL_CLIENT;
@@ -158,16 +160,16 @@ test("bootstrap: the mail client's settings only while it is on; the vault goes 
   assert.equal(USER_REFERENCES["mail_vault.user_id"], "move");
 });
 
-test("Content Security Policy: the OAuth endpoints only for providers with a client id, nothing while off", async () => {
+test("Content Security Policy: the ISPDB, Microsoft's token endpoint only with a client id, nothing while off", async () => {
   const { contentSecurityPolicy } = await import("../proxy");
   const { mailClientConnectOrigins } = await import("../lib/mail-client-config");
   const connect = (policy: string) => policy.split("; ").find((d) => d.startsWith("connect-src"))!;
-  const base = { mailClient: true, mailClientGoogleId: "", mailClientMicrosoftId: "" };
-  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClient: false, mailClientGoogleId: "1-a.apps.googleusercontent.com" }), []);
-  assert.deepEqual(mailClientConnectOrigins(base), []);
-  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientGoogleId: "1-a.apps.googleusercontent.com" }), ["https://oauth2.googleapis.com"]);
-  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientMicrosoftId: "00000000-1111-2222-3333-444444444444" }), ["https://login.microsoftonline.com"]);
-  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientGoogleId: "1-a.apps.googleusercontent.com" }, { FLOWPLAN_MAIL_CLIENT: "off" }), []);
+  const base = { mailClient: true, mailClientMicrosoftId: "" };
+  const microsoft = "00000000-1111-2222-3333-444444444444";
+  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClient: false, mailClientMicrosoftId: microsoft }), []);
+  assert.deepEqual(mailClientConnectOrigins(base), ["https://autoconfig.thunderbird.net"]);
+  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientMicrosoftId: "00000000-1111-2222-3333-444444444444" }), ["https://autoconfig.thunderbird.net", "https://login.microsoftonline.com"]);
+  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientMicrosoftId: microsoft }, { FLOWPLAN_MAIL_CLIENT: "off" }), []);
   assert.equal(connect(contentSecurityPolicy("n", false)), "connect-src 'self'");
-  assert.equal(connect(contentSecurityPolicy("n", false, [], true, [], { google: true }, ["wss://flowplan.example.test", "https://oauth2.googleapis.com"])), "connect-src 'self' wss://flowplan.example.test https://oauth2.googleapis.com");
+  assert.equal(connect(contentSecurityPolicy("n", false, [], true, [], { google: true }, ["wss://flowplan.example.test", "https://login.microsoftonline.com"])), "connect-src 'self' wss://flowplan.example.test https://login.microsoftonline.com");
 });
