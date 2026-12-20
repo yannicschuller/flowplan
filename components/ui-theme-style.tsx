@@ -3,7 +3,8 @@
 // the bundled faces it uses. Rendered on the server with the page (no
 // flash of Flowplan's look) and again when the theme changes; nothing for
 // "Flowplan". Works in server and client components alike.
-import { uiThemeCss, type ThemeFile } from "@/lib/ui-theme";
+import { uiThemeCss } from "@/lib/ui-theme-css";
+import type { ThemeFile } from "@/lib/ui-theme";
 import { appFontUrl, fontFaceRule, type ThemeFont } from "@/lib/workspace-theme";
 
 export function UiThemeStyle({ theme, fonts = [] }: { theme: ThemeFile | null | undefined; fonts?: ThemeFont[] }) {

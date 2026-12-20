@@ -16,10 +16,12 @@
 // Pure and client-safe: no React, no DOM, no database (the server part is
 // lib/ui-themes-server.ts).
 import { z } from "zod";
-import { BUNDLED_FONT_IDS, CUSTOM_PREFIX, DEFAULT_FONTS, FONT_SLOTS, bundledFontFaces, customFontId, fontStack, type FontSlot } from "./theme-fonts";
-import { TOUCH_PHONE_MEDIA } from "./phone-media";
-import { MIN_CONTRAST, contrast, derivePalette, hexToOklch, logoColors, oklchToHex, parseHex, readableOn, toHex, type Mode, type Surfaces } from "./workspace-theme";
+import { BUNDLED_FONT_IDS, CUSTOM_PREFIX, FONT_SLOTS, customFontId } from "./theme-fonts";
+import { type ThemeSwitches } from "./ui-theme-switches";
+import { MIN_CONTRAST, contrast, derivePalette, oklchToHex, type Mode } from "./workspace-theme";
 
+export * from "./ui-theme-switches";
+export * from "./ui-theme-css";
 export const THEME_FORMAT = "flowplan.theme";
 export const THEME_VERSION = 1;
 export const THEME_EXTENSION = ".flowplan-theme.json";
@@ -104,38 +106,6 @@ export const tokensSchema = z
   .strict();
 export type ThemeTokens = z.infer<typeof tokensSchema>;
 
-// ---- Layout switches ----
-
-// The fixed list. Each is a real option of the components it names (docs:
-// Themes); "classic" / false / "always" / "row" is Flowplan's own layout.
-export const SWITCH_DEFAULTS = {
-  // The sidebar's head as one row (collapse, inbox, new page) without the
-  // logo, the workspace card and the "Neue Seite" button; Home and
-  // Meetings as text tabs, then plain rows (My tasks, New page).
-  sidebarLayout: "classic" as "classic" | "notion",
-  // The workspace menu, settings, help and "Mehr" in one row at the
-  // sidebar's foot instead of the workspace card at its top.
-  sidebarFooter: false,
-  // The open place's row grey and bold, quiet section titles.
-  quietActiveRow: false,
-  // The fixed formatting toolbar: always, or only on demand (the menu over
-  // a selection and the slash menu) – the default for people who did not
-  // choose themselves (Settings → Editor → Formatierungsleiste).
-  formattingToolbar: "always" as "always" | "on-demand",
-  // "+ Tag / + Eigenschaft" of a page without properties: always, or on
-  // hovering or focusing the page's head.
-  propertyRow: "always" as "always" | "hover",
-  // A database view's filter, sort and tools: a row of chips under the
-  // tabs, or icons next to the tabs (the chips open from the funnel).
-  viewTools: "row" as "row" | "icons",
-  // The top bar: as it is, or quiet – "Bearbeitet vor …", "Teilen" as text,
-  // a button to copy the link, no workspace name in the path.
-  topbar: "classic" as "classic" | "quiet",
-  // An empty document offers "Loslegen mit" – database, templates, import,
-  // more – below its first line.
-  emptyPageStarters: false,
-};
-export type ThemeSwitches = typeof SWITCH_DEFAULTS;
 export const switchesSchema = z
   .object({
     sidebarLayout: z.enum(["classic", "notion"]).optional(),
@@ -148,8 +118,6 @@ export const switchesSchema = z
     emptyPageStarters: z.boolean().optional(),
   })
   .strict();
-export const SWITCH_IDS = Object.keys(SWITCH_DEFAULTS) as (keyof ThemeSwitches)[];
-export const switchesOf = (raw?: Partial<ThemeSwitches> | null): ThemeSwitches => ({ ...SWITCH_DEFAULTS, ...(raw || {}) });
 
 // ---- The file ----
 
@@ -243,160 +211,6 @@ export const readThemeFile = (text: string) => validateTheme(text);
 export const themeFileName = (theme: ThemeFile) =>
   `${(theme.name.en || theme.name.de || "theme").replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/g, "-").trim().slice(0, 60) || "theme"}${THEME_EXTENSION}`;
 export const themeName = (theme: Pick<ThemeFile, "name">, locale: string) => (locale === "de" ? theme.name.de || theme.name.en : theme.name.en || theme.name.de) || "";
-
-// ---- To CSS ----
-
-// The type scale around the base size (Flowplan's own: 11 12 13 14 16 20).
-export function typeScale(base: number) {
-  return { xs: base - 3, sm: base - 2, md: base - 1, base, lg: base + 2, xl: base + 6 };
-}
-const px = (n: number) => `${Math.round(n)}px`;
-
-// The variables of one mode's colours, with the accent's palette derived
-// readable on these surfaces.
-export function colorVariables(c: ModeColors, mode: Mode) {
-  const hover = c.hover ?? oklchToHex({ ...hexToOklch(c.sidebar), l: hexToOklch(c.sidebar).l + (mode === "light" ? -0.04 : 0.05) });
-  const surfaces: Surfaces = { bg: c.bg, surface: c.surface, sidebar: c.sidebar, hover, border: c.border };
-  const p = derivePalette(c.accent, mode, surfaces, { keep: true });
-  const avatar = readableOn(c.accent);
-  const logo = logoColors(c.accent);
-  const mix = (a: string, b: string) => {
-    const [x, y] = [parseHex(a), parseHex(b)];
-    return toHex([(x[0] + y[0]) / 2, (x[1] + y[1]) / 2, (x[2] + y[2]) / 2]);
-  };
-  return {
-    vars: {
-      "--bg": c.bg,
-      "--surface": c.surface,
-      "--sidebar": c.sidebar,
-      "--hover": hover,
-      "--border": c.border,
-      "--text": c.text,
-      "--secondary": c.secondary,
-      "--muted": c.muted,
-      "--row-stripe": mix(c.bg, c.surface),
-      "--blue": p.blue,
-      "--blue-light": p.blueLight,
-      "--accent-strong": p.accentStrong,
-      "--on-accent": p.onAccent,
-      "--focus-border": p.focusBorder,
-      "--focus-ring": p.focusRing,
-      "--cell-selection": p.cellSelection,
-      "--primary-hover": p.accentStrong,
-      "--accent": p.blue,
-      "--accent-soft": p.blueLight,
-      "--accent-ink": p.onAccent,
-      "--accent-hover": p.accentStrong,
-      "--avatar-bg": avatar.bg,
-      "--avatar-ink": avatar.ink,
-      "--logo-from": logo.from,
-      "--logo-to": logo.to,
-      "--logo-ink": logo.ink,
-      "--logo-glow": `${logo.from}59`,
-    } as Record<string, string>,
-    adjusted: p.adjusted,
-    accent: p.blue,
-  };
-}
-
-// The mode-independent variables: typefaces, type scale, density, corners,
-// spacing.
-export function shapeVariables(tokens: ThemeTokens, fonts: { id: string; category?: "sans" | "serif" | "mono" }[] = []) {
-  const vars: Record<string, string> = {};
-  for (const slot of FONT_SLOTS) {
-    const ref = tokens.fonts?.[slot];
-    if (!ref || ref === DEFAULT_FONTS[slot]) continue;
-    const custom = customFontId(ref);
-    const font = custom ? fonts.find((f) => f.id === custom) : undefined;
-    if (custom && !font) continue;
-    const stack = fontStack(slot as FontSlot, ref, font);
-    if (stack) vars[slot === "ui" ? "--font-ui" : slot === "display" ? "--font-display" : "--font-mono"] = stack;
-  }
-  if (vars["--font-display"]) vars["--font-page-serif"] = "var(--font-display)";
-  if (vars["--font-ui"]) vars["font-feature-settings"] = "normal";
-  const type = tokens.type ?? {};
-  if (type.base) {
-    const s = typeScale(type.base);
-    Object.assign(vars, { "--text-xs": px(s.xs), "--text-sm": px(s.sm), "--text-md": px(s.md), "--text-base": px(s.base), "--text-lg": px(s.lg), "--text-xl": px(s.xl) });
-  }
-  if (type.sidebar) vars["--sidebar-text-size"] = px(type.sidebar);
-  if (type.section) vars["--section-title-size"] = px(type.section);
-  if (type.doc) vars["--doc-text-size"] = px(type.doc);
-  if (type.docLeading) vars["--doc-leading"] = String(type.docLeading);
-  if (type.title) vars["--page-title-base"] = px(type.title);
-  if (type.titleWeight) vars["--page-title-weight"] = String(type.titleWeight);
-  if (type.titleTracking !== undefined) vars["--page-title-tracking"] = `${type.titleTracking}em`;
-  const d = tokens.density ?? {};
-  if (d.sidebarRow) vars["--sidebar-row"] = px(d.sidebarRow);
-  if (d.control) Object.assign(vars, { "--control-sm": px(d.control - 4), "--control-md": px(d.control), "--control-lg": px(d.control + 4) });
-  if (tokens.spacing && tokens.spacing !== 1) for (let n = 1; n <= 8; n++) vars[`--space-${n}`] = px(4 * n * tokens.spacing);
-  return vars;
-}
-// Corners: only where the person left "Ecken" at its default
-// (html:not([data-corners])), so their own choice stays on top.
-export function radiusVariables(tokens: ThemeTokens) {
-  const r = tokens.radius ?? {};
-  const vars: Record<string, string> = {};
-  if (r.control !== undefined) Object.assign(vars, { "--radius-xs": px(Math.max(0, r.control - 2)), "--radius-sm": px(r.control) });
-  if (r.panel !== undefined) vars["--radius-lg"] = px(r.panel);
-  if (r.control !== undefined || r.panel !== undefined) {
-    const sm = r.control ?? 6;
-    const lg = r.panel ?? 12;
-    vars["--radius-md"] = px((sm + lg) / 2);
-  }
-  return vars;
-}
-
-// Only characters that are safe in a declaration (the values are validated
-// already; this keeps the style element inert regardless).
-const cssSafe = (value: string) => value.replace(/[^\w\s#"(),.:%/+-]/g, "");
-export const declarations = (vars: Record<string, string>) =>
-  Object.entries(vars)
-    .map(([k, v]) => `${cssSafe(k)}:${cssSafe(v)}`)
-    .join(";");
-
-// The whole style sheet of a theme: the light variables on the root (more
-// specific than app/globals.css), the dark ones with data-theme="dark", the
-// corners unless the person chose their own, phones kept at their minimum
-// sizes (#639), and the bundled faces it uses. Empty for "Flowplan".
-export function uiThemeCss(theme: ThemeFile | null | undefined, fonts: { id: string; category?: "sans" | "serif" | "mono" }[] = [], scope = "html:root") {
-  if (!theme) return "";
-  const t = theme.tokens;
-  const light = { ...colorVariables(t.colors.light, "light").vars, ...shapeVariables(t, fonts) };
-  const dark = colorVariables(t.colors.dark, "dark").vars;
-  const parts = [`${scope}{${declarations(light)}}`, `${scope}[data-theme="dark"]{${declarations(dark)}}`];
-  const radius = radiusVariables(t);
-  if (Object.keys(radius).length) parts.push(`${scope}:not([data-corners]){${declarations(radius)}}`);
-  if (t.type?.base) {
-    const s = typeScale(t.type.base);
-    parts.push(`@media ${TOUCH_PHONE_MEDIA}{${scope}{--text-xs:${px(Math.max(14, s.xs))};--text-sm:${px(Math.max(14, s.sm))};--text-md:${px(Math.max(15, s.md))};--text-base:${px(Math.max(15, s.base))}}}`);
-  }
-  for (const slot of FONT_SLOTS) {
-    const ref = t.fonts?.[slot];
-    if (!ref || customFontId(ref)) continue;
-    const faces = bundledFontFaces(ref);
-    if (faces) parts.push(faces);
-  }
-  return parts.join("\n");
-}
-// The page's background in both modes: what the desktop and mobile apps
-// may paint before the page loads (bootstrap `uiTheme.background`).
-export const themeBackground = (theme: ThemeFile | null | undefined) => (theme ? { light: theme.tokens.colors.light.bg, dark: theme.tokens.colors.dark.bg } : null);
-
-// The data attributes of the layout switches on <html> and the app's root
-// (app/ui-theme.css); none for Flowplan's own layout, so nothing changes.
-export function switchAttributes(raw?: Partial<ThemeSwitches> | null): Record<string, string> {
-  const s = switchesOf(raw);
-  const out: Record<string, string> = {};
-  if (s.sidebarLayout !== "classic") out["data-ui-sidebar"] = s.sidebarLayout;
-  if (s.sidebarFooter) out["data-ui-sidebar-footer"] = "";
-  if (s.quietActiveRow) out["data-ui-active-row"] = "quiet";
-  if (s.propertyRow !== "always") out["data-ui-property-row"] = s.propertyRow;
-  if (s.viewTools !== "row") out["data-ui-view-tools"] = s.viewTools;
-  if (s.topbar !== "classic") out["data-ui-topbar"] = s.topbar;
-  return out;
-}
-export const SWITCH_ATTRIBUTES = ["data-ui-sidebar", "data-ui-sidebar-footer", "data-ui-active-row", "data-ui-property-row", "data-ui-view-tools", "data-ui-topbar"] as const;
 
 // ---- Who sees which ----
 

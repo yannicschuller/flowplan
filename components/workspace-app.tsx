@@ -409,7 +409,7 @@ import { UiThemeStyle } from "./ui-theme-style";
 import { TopbarEdited } from "./topbar-edited";
 import { PageStarters } from "./page-starters";
 import { clearUiSwitches, setUiSwitchesLocal, useUiSwitches } from "@/lib/ui-theme-client";
-import { switchAttributes } from "@/lib/ui-theme";
+import { switchAttributes } from "@/lib/ui-theme-switches";
 import { WorkspaceFavicon } from "./workspace-favicon";
 import { DocumentTitle } from "./document-title";
 import { tabTitle, type TabPlace } from "@/lib/tab-title";

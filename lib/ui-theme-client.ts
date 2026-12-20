@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { SWITCH_ATTRIBUTES, SWITCH_DEFAULTS, switchAttributes, switchesOf, type ThemeSwitches } from "./ui-theme";
+import { SWITCH_ATTRIBUTES, SWITCH_DEFAULTS, switchAttributes, switchesOf, type ThemeSwitches } from "./ui-theme-switches";
 
 // The active theme's layout switches (lib/ui-theme.ts) in the browser: set
 // from the bootstrap (components/workspace-app.tsx) and by the theme
