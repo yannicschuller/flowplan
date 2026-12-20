@@ -52,7 +52,7 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   await command(page, { action: "theme.choose", workspaceId: boot.workspace.id, themeId: "clear" });
-  const doc = (await command(page, { action: "page.create", spaceId: boot.spaces[0].id, title: "Leer", kind: "document" })) as { id: string };
+  const doc = (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Leer", kind: "document" })) as { id: string };
   await page.goto(`/#page=${doc.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.waitFor({ timeout: 30_000 });
