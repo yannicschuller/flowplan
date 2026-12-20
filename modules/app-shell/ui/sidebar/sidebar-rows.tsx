@@ -8,13 +8,16 @@
 // (the row's menu) and × (remove it from the sidebar). By touch a long
 // press on a row shows them. The row's menu – also by right click, the
 // context menu key or Shift+F10 – has Show N (sections that list
-// entries), Move up / down and Move to tab; Alt+↑/↓ moves a focused row.
+// entries), Sort (favourites), Move up / down and Move to tab; Alt+↑/↓
+// moves a focused row.
 // "+ Add shortcut" and "+ Add section" end the lists, also when empty.
+// The chosen Sort and Show entries carry the menus' check at the right
+// (app/option-colors.css).
 // Every change is a named operation of the layout's queue
 // (use-sidebar-tabs.ts `editLayout`).
 import { useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { ArrowDown, ArrowRight, ArrowUp, Check, CaretRight, DotsSixVertical, ListNumbers, Plus, Rows, SlidersHorizontal, X } from "@phosphor-icons/react";
+import { ArrowDown, ArrowRight, ArrowUp, ArrowsDownUp, Check, CaretRight, DotsSixVertical, ListNumbers, Plus, Rows, SlidersHorizontal, X } from "@phosphor-icons/react";
 import { elementOf } from "@/modules/ui/dom-target";
 import { usePointerDrag } from "@/modules/ui/ui/pointer-drag";
 import { LONG_PRESS_MS, pastThreshold, TOUCH_SLOP } from "@/modules/ui/pointer-drag";
@@ -24,6 +27,9 @@ import {
   sectionDefaultLimit,
   SECTION_LIMITS,
   SIDEBAR_LAYOUT_MAX,
+  SORTED_SECTIONS,
+  sectionSortOf,
+  setSortOp,
   addTabOp,
   isStoredSidebarTab,
   moveRowOp,
@@ -46,6 +52,7 @@ export type EditableRow = {
   kind: string;
   label: string;
   limit?: number;
+  sort?: string;
 };
 
 type Spot = { id: string; top: number; height: number };
@@ -391,6 +398,12 @@ function RowMenu({
     editLayout(moveRowToTabOp(tab.id, row.id, created.id));
   };
   const limited = list === "sections" && LIMITED_SECTIONS.includes(row.kind);
+  const sortable = list === "sections" && SORTED_SECTIONS.includes(row.kind);
+  const sort = sectionSortOf(row);
+  const sorts = [
+    { value: undefined, label: t("Manuell", "Manual") },
+    { value: "edited" as const, label: t("Zuletzt bearbeitet", "Last edited") },
+  ];
   const all = allOf(row.kind);
   const current = limitLabel(row, t("Alle", "All"));
   return (
@@ -400,6 +413,26 @@ function RowMenu({
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content className="dropdown sidebar-row-menu" aria-label={t(`${row.label}: Menü`, `${row.label}: menu`)} collisionPadding={safeCollisionPadding()}>
+          {sortable && (
+            <Dropdown.Sub>
+              <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                <ArrowsDownUp />
+                {t("Sortieren", "Sort")}
+                <span className="dropdown-hint sidebar-row-menu-value">{sorts.find((s) => s.value === sort)?.label}</span>
+                <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+              </Dropdown.SubTrigger>
+              <Dropdown.Portal>
+                <Dropdown.SubContent className="dropdown page-menu-sub sidebar-row-menu" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                  {sorts.map((s) => (
+                    <Dropdown.Item key={s.label} className="dropdown-item" aria-checked={s.value === sort} role="menuitemradio" onSelect={() => editLayout(setSortOp(tab.id, row.id, s.value))}>
+                      {s.label}
+                    </Dropdown.Item>
+                  ))}
+                </Dropdown.SubContent>
+              </Dropdown.Portal>
+            </Dropdown.Sub>
+          )}
+          {sortable && !limited && <Dropdown.Separator className="dropdown-separator" />}
           {limited && (
             <>
               <Dropdown.Sub>
@@ -416,9 +449,6 @@ function RowMenu({
                       const chosen = value === (row.limit ?? sectionDefaultLimit(row.kind));
                       return (
                         <Dropdown.Item key={n} className="dropdown-item" aria-checked={chosen} role="menuitemradio" onSelect={() => editLayout(setLimitOp(tab.id, row.id, value))}>
-                          <span className="sidebar-row-menu-check" aria-hidden>
-                            {chosen ? "✓" : ""}
-                          </span>
                           {value === undefined || value === all ? t("Alle", "All") : String(value)}
                         </Dropdown.Item>
                       );

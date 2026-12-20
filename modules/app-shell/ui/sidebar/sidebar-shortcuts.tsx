@@ -4,7 +4,7 @@
 // there for the person (shortcut-availability.ts). On the phone's
 // compact drawer they are chips, without the places the bottom bar has.
 import { useState, type ReactNode } from "react";
-import { MagnifyingGlass, Sparkle, House, CalendarCheck, Books, Bell, CheckSquare, NotePencil, Notebook, Cards, Graph, Plus, type Icon } from "@phosphor-icons/react";
+import { MagnifyingGlass, Sparkle, House, CalendarCheck, Books, Bell, CheckSquare, NotePencil, Notebook, Cards, Graph, Plus, SquaresFour, GearSix, type Icon } from "@phosphor-icons/react";
 import { PageIcon } from "@/modules/ui/ui/ui";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { LIBRARY_HOME } from "@/modules/document-model/library";
@@ -35,7 +35,7 @@ type ShortcutRow = {
 // What each action is, opens, and when it shows.
 export function useShortcutRows(shell: ShellModel) {
   "use no memo";
-  const { addPageFlow, commands, core, env, frames, journalOpeners, navigation, paletteHandle, places, prefs, sidePanels, sidebarModel, sidebarPlaces, sidebarTabState, view } = shell;
+  const { addPageFlow, commands, core, env, frames, journalOpeners, navigation, newPageFlow, paletteHandle, places, prefs, sidePanels, sidebarModel, sidebarPlaces, sidebarTabState, view } = shell;
   const { boot, screen } = core;
   const { phone, t } = env;
   const { tabs } = frames;
@@ -118,6 +118,8 @@ export function useShortcutRows(shell: ShellModel) {
       run: () => go("study"),
     },
     graph: { label: t("Graph", "Graph"), icon: Graph, shown: shown.graph, selected: screen === "graph", run: () => go("graph") },
+    templates: { label: t("Vorlagen", "Templates"), icon: SquaresFour, shown: shown.templates, run: () => newPageFlow.openTemplates() },
+    settings: { label: t("Einstellungen", "Settings"), icon: GearSix, shown: shown.settings, selected: screen === "settings", run: () => go("settings") },
   } satisfies Record<ShortcutAction, ShortcutRow>;
 }
 

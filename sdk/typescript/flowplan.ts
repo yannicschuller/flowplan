@@ -2706,7 +2706,7 @@ export type CommandProfileSidebarTabLayoutResult = {
   };
 };
 
-/** Arrange the sidebar: tabs, shortcuts and sections. For the caller, on all devices: the sidebar as `{ v: 1, tabs }` – at most 12 tabs, each with an `id` (1–24 letters, digits, `-` or `_`, unique across tabs and rows), a `kind` (home, meetings, chat, tasks, custom), an optional `name` and `icon`, and up to 40 `shortcuts` (rows at the top: `kind: "action"` with an `action` of home, search, ask, newPage, meetings, library, inbox, tasks, journal, study, graph, or `kind: "page"` with `pageId` and `workspaceId`) and `sections` (lists below: favorites, spaces, space, collections, chat, recents, upcoming, databaseView, private, shared; `space` names a `spaceId`, `databaseView` a `workspaceId`, `pageId` and `viewId`; `limit` 1–50). At most 8192 bytes as JSON. Kinds and fields a version does not know are kept and only not shown; rows the caller cannot open are hidden, not removed. A malformed or oversized layout is refused (400). null restores the default (Home with Home, Meetings, Inbox, My tasks, Library and New page, then favourites, collections, chat and the spaces; Meetings with today's calendar); a layout equal to the default is stored as none. `base` (required, also with null): the layout the change was made on, as last read (`profile.sidebarLayoutState`); when the layout in effect differs – changed meanwhile on another device – the write is refused with 409, and the client reads it again (`profile.sidebarLayoutState`) and makes its change on that. Display only. Delivered with the bootstrap as `sidebarLayout`; `profile.sidebarTabLayout` (older clients) still moves Home and Meetings. */
+/** Arrange the sidebar: tabs, shortcuts and sections. For the caller, on all devices: the sidebar as `{ v: 1, tabs }` – at most 12 tabs, each with an `id` (1–24 letters, digits, `-` or `_`, unique across tabs and rows), a `kind` (home, meetings, chat, tasks, custom), an optional `name` and `icon`, and up to 40 `shortcuts` (rows at the top: `kind: "action"` with an `action` of home, search, ask, newPage, meetings, library, inbox, tasks, journal, study, graph, templates, settings, or `kind: "page"` with `pageId` and `workspaceId`) and `sections` (lists below: favorites, spaces, space, collections, chat, recents, upcoming, databaseView, private, shared; `space` names a `spaceId`, `databaseView` a `workspaceId`, `pageId` and `viewId`; `limit` 1–50; `sort` `"edited"` lists the last edited first, absent the manual order). An optional `hideTabNames: true` shows the tabs with their icons only. At most 8192 bytes as JSON. Kinds and fields a version does not know are kept and only not shown; rows the caller cannot open are hidden, not removed. A malformed or oversized layout is refused (400). null restores the default (Home with Home, Meetings, Inbox, My tasks, Library and New page, then favourites, collections, chat and the spaces; Meetings with today's calendar); a layout equal to the default is stored as none. `base` (required, also with null): the layout the change was made on, as last read (`profile.sidebarLayoutState`); when the layout in effect differs – changed meanwhile on another device – the write is refused with 409, and the client reads it again (`profile.sidebarLayoutState`) and makes its change on that. Display only. Delivered with the bootstrap as `sidebarLayout`; `profile.sidebarTabLayout` (older clients) still moves Home and Meetings. */
 export type CommandProfileSidebarLayout = {
   action: "profile.sidebarLayout";
   sidebarLayout: {
@@ -2732,11 +2732,13 @@ export type CommandProfileSidebarLayout = {
         viewId?: string;
         workspaceId?: string;
         limit?: number;
+        sort?: string;
         name?: string;
         [key: string]: unknown;
       }[];
       [key: string]: unknown;
     }[];
+    hideTabNames?: boolean;
     [key: string]: unknown;
   } | null;
   base: {
@@ -2762,11 +2764,13 @@ export type CommandProfileSidebarLayout = {
         viewId?: string;
         workspaceId?: string;
         limit?: number;
+        sort?: string;
         name?: string;
         [key: string]: unknown;
       }[];
       [key: string]: unknown;
     }[];
+    hideTabNames?: boolean;
     [key: string]: unknown;
   };
 };
@@ -2795,11 +2799,13 @@ export type CommandProfileSidebarLayoutResult = {
         viewId?: string;
         workspaceId?: string;
         limit?: number;
+        sort?: string;
         name?: string;
         [key: string]: unknown;
       }[];
       [key: string]: unknown;
     }[];
+    hideTabNames?: boolean;
     [key: string]: unknown;
   };
 };
@@ -2833,11 +2839,13 @@ export type CommandProfileSidebarLayoutStateResult = {
         viewId?: string;
         workspaceId?: string;
         limit?: number;
+        sort?: string;
         name?: string;
         [key: string]: unknown;
       }[];
       [key: string]: unknown;
     }[];
+    hideTabNames?: boolean;
     [key: string]: unknown;
   };
 };
