@@ -64,7 +64,6 @@ import { RecordGit } from "@/modules/databases/ui/record-git";
 import { IssueSyncChip } from "@/modules/issues/ui/issue-sync-database";
 import { RecordMenu, TransferDialog } from "@/modules/databases/ui/record-transfer";
 import { openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
-import { ApplyTemplateDialog } from "@/modules/databases/ui/apply-template";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { recordContentTip } from "@/modules/databases/content-mark";
 import { appCache, rowKey } from "@/modules/shared/swr-cache";
@@ -314,14 +313,12 @@ import {
   CalendarPlus,
   Hash,
 } from "@phosphor-icons/react";
-import { RecordShareDialog } from "@/modules/publishing/ui/record-share-dialog";
 import { RecordSubPages } from "@/modules/databases/ui/record-sub-pages";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { studyViewSchema } from "@/modules/shared/study-schema";
 import { InlineText } from "@/modules/ui/ui/inline-text";
 import { SettingsBlock, SettingsDialog, SettingsGroup, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "@/modules/settings-kit/ui/settings-dialog";
 import { Modal, viewIcons, download, Avatar, api, ApiError, PageIcon, reportError, requireConnection } from "@/modules/ui/ui/ui";
-import { CoverPicker } from "@/modules/documents/ui/cover-picker";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";
 import { coverCredit } from "@/modules/ui/cover-credit";
 import { fileLabel, fileUrls } from "@/modules/database-model/file-cells";
@@ -370,6 +367,9 @@ const DatabaseChart = dynamic(() => loadView(() => import("@/modules/databases/u
 // first opening and kept mounted from then on.
 const AiSummaryDialog = dynamic(() => loadView(() => import("@/modules/ai/ui/ai-summary").then((m) => ({ default: m.AiSummaryDialog }))), { ssr: false });
 const DatabaseForm = dynamic(() => loadView(() => import("@/modules/forms/ui/database-form")), { ssr: false, loading: () => <ViewSkeleton type="form" /> });
+const CoverPicker = dynamic(() => loadView(() => import("@/modules/documents/ui/cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
+const RecordShareDialog = dynamic(() => loadView(() => import("@/modules/publishing/ui/record-share-dialog").then((m) => ({ default: m.RecordShareDialog }))), { ssr: false });
+const ApplyTemplateDialog = dynamic(() => loadView(() => import("@/modules/databases/ui/apply-template").then((m) => ({ default: m.ApplyTemplateDialog }))), { ssr: false });
 // A record's QR code and the QR label sheets (#448): loaded on first use.
 const ItemQrDialog = dynamic(() => loadView(() => import("@/modules/documents/ui/item-qr")), { ssr: false });
 // "Titel mit KI vorschlagen" for a record (#805), below its title.
