@@ -37,7 +37,8 @@ import {
 import { connectImap, connectSmtp, defaultRelayUrl } from "@/lib/mail/connect";
 import { ImapClient, ImapError, type ImapUpdate } from "@/lib/mail/imap";
 import { SmtpError } from "@/lib/mail/smtp";
-import { buildMessage, htmlToText, parseMessage, type OutgoingMessage, type ParsedMail } from "@/lib/mail/mime";
+import { buildMessage, htmlToText, parseMessage, type OmittedAttachment, type OutgoingMessage, type ParsedMail } from "@/lib/mail/mime";
+import { fetchAttachment, fetchForReading } from "@/lib/mail/partial";
 import { deriveCacheKeys, IndexedDbBackend, MailCache, MemoryBackend, type CacheBackend, type CacheKeys, type CachedEnvelope } from "@/lib/mail/cache";
 import { refreshAccessToken, needsRefresh, type TokenSet } from "@/lib/mail/oauth";
 import { RelayError } from "@/lib/mail/transport";
@@ -69,6 +70,7 @@ import {
 } from "@/lib/mail-app/inbox";
 import { INBOX, UNIFIED } from "@/lib/mail-app/route";
 import { UndoSendQueue, type QueuedSend } from "@/lib/mail-app/send-queue";
+import { CommandQueue } from "@/lib/mail-app/command-queue";
 import { mailCardHash } from "@/lib/mail-card";
 import { setMailKnown, type MailCardOpen } from "@/lib/mail-known";
 import type { MailSharePerson, SharedMailboxInfo } from "@/lib/mail-shares";
@@ -188,7 +190,7 @@ export class MailRuntime {
   private backend: CacheBackend | null = null;
   private clients = new Map<string, Promise<ImapClient>>();
   private selected = new Map<string, string | null>();
-  private locks = new Map<string, Promise<unknown>>();
+  private queues = new Map<string, CommandQueue>();
   private tokens = new Map<string, TokenSet>();
   private uids = new Map<string, number[]>();
   private limits = new Map<string, number>();
@@ -675,7 +677,7 @@ export class MailRuntime {
     for (const client of this.clients.values()) void client.then((c) => c.logout()).catch(() => undefined);
     this.clients.clear();
     this.selected.clear();
-    this.locks.clear();
+    this.queues.clear();
     this.tokens.clear();
     this.caches.clear();
     this.uids.clear();
@@ -881,34 +883,32 @@ export class MailRuntime {
   }
 
   // One command sequence of an account at a time (a SELECT of one must not
-  // fall between another's SELECT and FETCH). A lost connection is made
-  // again once.
-  private exclusive<T>(accountId: string, work: (client: ImapClient) => Promise<T>): Promise<T> {
-    const before = this.locks.get(accountId) ?? Promise.resolve();
+  // fall between another's SELECT and FETCH); `priority` (opening a message)
+  // goes before the background work still waiting. A lost connection is
+  // made again once.
+  private exclusive<T>(accountId: string, work: (client: ImapClient) => Promise<T>, options: { priority?: boolean } = {}): Promise<T> {
+    let queue = this.queues.get(accountId);
+    if (!queue) this.queues.set(accountId, (queue = new CommandQueue()));
     const generation = this.generation;
-    const task = before
-      .catch(() => undefined)
-      .then(async () => {
-        if (generation !== this.generation) throw new Error("locked");
-        for (let attempt = 0; ; attempt++) {
-          const client = await this.imap(accountId);
-          try {
-            return await work(client);
-          } catch (error) {
-            if (attempt === 0 && connectionLost(error) && generation === this.generation) {
-              this.dropClient(accountId);
-              continue;
-            }
-            if (connectionLost(error)) {
-              this.dropClient(accountId);
-              this.setConnection(accountId, { state: "error", error });
-            }
-            throw error;
+    return queue.run(async () => {
+      if (generation !== this.generation) throw new Error("locked");
+      for (let attempt = 0; ; attempt++) {
+        const client = await this.imap(accountId);
+        try {
+          return await work(client);
+        } catch (error) {
+          if (attempt === 0 && connectionLost(error) && generation === this.generation) {
+            this.dropClient(accountId);
+            continue;
           }
+          if (connectionLost(error)) {
+            this.dropClient(accountId);
+            this.setConnection(accountId, { state: "error", error });
+          }
+          throw error;
         }
-      });
-    this.locks.set(accountId, task.catch(() => undefined));
-    return task;
+      }
+    }, options);
   }
 
   private async ensureSelected(client: ImapClient, accountId: string, folder: string) {
@@ -946,24 +946,27 @@ export class MailRuntime {
   // ---- Folders ----
 
   async refreshFolders(accountId: string) {
-    const folders = await this.exclusive(accountId, async (client) => {
+    const ordered = await this.exclusive(accountId, async (client) => {
       const boxes = await client.list();
       const ordered = orderFolders(boxes);
       this.set({ folders: { ...this.snapshot.folders, [accountId]: ordered } });
-      // Unread counts: the special folders and up to 30 others.
-      for (const folder of ordered.filter((f) => f.selectable).slice(0, 40)) {
-        if (folder.use === "trash" || folder.use === "junk" || folder.use === "sent" || folder.use === "drafts" || folder.use === "all") continue;
-        try {
-          const status = await client.status(folder.path);
-          if (status.unseen !== null) this.setUnread(accountId, folder.path, status.unseen);
-          if (folder.path === INBOX && status.uidNext && !this.lastSeenInbox.has(accountId)) this.lastSeenInbox.set(accountId, status.uidNext - 1);
-        } catch {
-          // A folder that refuses STATUS keeps no number.
-        }
-      }
       return ordered;
     });
-    return folders;
+    // Unread counts: the special folders and up to 30 others, each STATUS
+    // its own task, so opening a message need not wait for all of them.
+    for (const folder of ordered.filter((f) => f.selectable).slice(0, 40)) {
+      if (folder.use === "trash" || folder.use === "junk" || folder.use === "sent" || folder.use === "drafts" || folder.use === "all") continue;
+      try {
+        const status = await this.exclusive(accountId, (client) => client.status(folder.path));
+        if (status.unseen !== null) this.setUnread(accountId, folder.path, status.unseen);
+        if (folder.path === INBOX && status.uidNext && !this.lastSeenInbox.has(accountId)) this.lastSeenInbox.set(accountId, status.uidNext - 1);
+      } catch (error) {
+        // A folder that refuses STATUS keeps no number; a lost connection or
+        // a lock ends the round.
+        if (!(error instanceof ImapError && (error.status === "NO" || error.status === "BAD"))) break;
+      }
+    }
+    return ordered;
   }
 
   folderOf(accountId: string, use: SpecialUse) {
@@ -1132,26 +1135,63 @@ export class MailRuntime {
 
   // ---- Messages ----
 
-  // A message's parsed content: from the device cache, else fetched (with
-  // BODY.PEEK, so it stays unread until markRead).
-  async message(account: string, folder: string, uid: number): Promise<ParsedMail> {
+  // A message's parsed content: from memory or the device cache, else
+  // fetched (with BODY.PEEK, so it stays unread until markRead) before the
+  // background work waiting. A large message with attachments comes without
+  // them (lib/mail/partial.ts, `omitted`); `full` asks for the whole one
+  // (forwarding). Only whole messages go into the device cache, and they are
+  // written there after the content is shown.
+  async message(account: string, folder: string, uid: number, options: { full?: boolean } = {}): Promise<ParsedMail> {
     const id = `${account}\u0000${folder}\u0000${uid}`;
     const known = this.parsed.get(id);
-    if (known) return known;
+    if (known && !(options.full && known.omitted?.length)) return known;
     const cache = await this.cacheFor(account);
     let raw = await cache.getBody(folder, uid);
+    let omitted: OmittedAttachment[] = [];
     if (!raw) {
-      raw = (await this.exclusive(account, async (client) => {
-        await this.ensureSelected(client, account, folder);
-        return client.fetchBody(uid);
-      })) ?? undefined;
-      if (!raw) throw new Error("gone");
-      await cache.putBody(folder, uid, raw);
+      const listed = this.listed(account, folder, uid);
+      const read = await this.exclusive(
+        account,
+        async (client) => {
+          await this.ensureSelected(client, account, folder);
+          return fetchForReading(client, uid, { size: listed?.size, hasAttachments: listed?.hasAttachments, full: options.full });
+        },
+        { priority: true },
+      );
+      if (!read) throw new Error("gone");
+      raw = read.raw;
+      omitted = read.omitted;
+      if (read.complete) void cache.putBody(folder, uid, read.raw).catch(() => undefined);
     }
     const parsed = await parseMessage(raw);
+    if (omitted.length) parsed.omitted = omitted;
+    this.parsed.delete(id);
     this.parsed.set(id, parsed);
     if (this.parsed.size > 20) this.parsed.delete(this.parsed.keys().next().value!);
     return parsed;
+  }
+
+  // What the lists in memory know of a message (size, attachments).
+  private listed(account: string, folder: string, uid: number): ListedEnvelope | undefined {
+    for (const list of Object.values(this.snapshot.lists)) {
+      const found = list.envelopes.find((e) => e.account === account && e.folder === folder && e.uid === uid);
+      if (found) return found;
+    }
+    return undefined;
+  }
+
+  // One attachment left out when a large message was opened, decoded.
+  async attachment(account: string, folder: string, uid: number, attachment: OmittedAttachment): Promise<Uint8Array> {
+    const bytes = await this.exclusive(
+      account,
+      async (client) => {
+        await this.ensureSelected(client, account, folder);
+        return fetchAttachment(client, uid, attachment);
+      },
+      { priority: true },
+    );
+    if (!bytes) throw new Error("gone");
+    return bytes;
   }
 
   // One message's list entry, when the list does not show it (a link, an
@@ -1160,20 +1200,37 @@ export class MailRuntime {
     const cache = await this.cacheFor(account);
     const cached = (await cache.getEnvelopes(folder)).find((e) => e.uid === uid);
     if (cached) return { ...cached, account, folder };
-    const fetched = await this.exclusive(account, async (client) => {
-      await this.ensureSelected(client, account, folder);
-      return client.fetchEnvelopes(String(uid), { bodyStructure: true });
-    });
+    const fetched = await this.exclusive(
+      account,
+      async (client) => {
+        await this.ensureSelected(client, account, folder);
+        return client.fetchEnvelopes(String(uid), { bodyStructure: true });
+      },
+      { priority: true },
+    );
     const envelope = fetched[0] ? toCachedEnvelope(fetched[0]) : null;
     if (!envelope) return null;
     await cache.putEnvelopes(folder, [envelope]);
     return { ...envelope, account, folder };
   }
 
-  // The raw message (for "Herunterladen" as .eml).
+  // The raw message (for "Herunterladen" as .eml): from the device cache,
+  // else the whole message from the server (a large one was opened without
+  // its attachments).
   async raw(account: string, folder: string, uid: number) {
     const cache = await this.cacheFor(account);
-    return (await cache.getBody(folder, uid)) ?? null;
+    const cached = await cache.getBody(folder, uid);
+    if (cached) return cached;
+    const raw = await this.exclusive(
+      account,
+      async (client) => {
+        await this.ensureSelected(client, account, folder);
+        return client.fetchBody(uid);
+      },
+      { priority: true },
+    );
+    if (raw) void cache.putBody(folder, uid, raw).catch(() => undefined);
+    return raw ?? null;
   }
 
   private patchEnvelopes(account: string, folder: string, uids: number[], change: (e: ListedEnvelope) => ListedEnvelope | null) {

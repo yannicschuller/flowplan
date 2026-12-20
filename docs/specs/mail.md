@@ -216,7 +216,10 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   that must work while locked (auto-lock, conversations) are kept per person
   in `localStorage` (`lib/mail-app/prefs.ts`).
 - **Runtime** (`components/mail/runtime.ts`): one IMAP connection per account
-  (commands serialized per account, reconnect once on a lost connection),
+  (commands serialized per account in a queue, `lib/mail-app/command-queue.ts`:
+  opening a message, an attachment or a linked message goes before the
+  background work still waiting, after the command running now; the folder
+  counts are one STATUS task each; reconnect once on a lost connection),
   the encrypted device cache (`lib/mail/cache.ts`, keys derived from the vault
   key with HKDF), SEARCH ALL + the newest 50 per page, snippets from the
   first 600 bytes of the first text part, IDLE in the folder shown (else the
@@ -225,6 +228,20 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   provider files it, drafts appended to Drafts while writing. Locking clears
   the key, contents, tokens and connections; the mails waiting in their undo
   time go out first.
+- **Opening** (`lib/mail/partial.ts`): from memory (the last 20 parsed) or
+  the device cache, else from the server. A message up to 1 MB
+  (RFC822.SIZE, known from the list) or without attachments comes whole
+  (`BODY.PEEK[]`, one FETCH). A larger one: `RFC822.SIZE BODYSTRUCTURE`
+  first, then in one FETCH the top header, the parts' MIME headers and the
+  bodies of the text parts, parts up to 256 KB and inline pictures (cid:)
+  up to 5 MB; the message is rebuilt with the same boundaries and parsed as
+  usual, the attachments left out are listed (`ParsedMail.omitted`) and
+  fetched one by one on download (`BODY.PEEK[<section>]`, decoded in the
+  browser). Forwarding and "Als .eml herunterladen" take the whole message.
+  Only whole messages go into the device cache, written after the content
+  is shown. The reader under IMAP (`StreamReader`, lib/mail/transport.ts)
+  grows its buffer by doubling, so a large literal costs linear time (before:
+  a copy of everything read so far per TLS record, 16 MB in ~3 s).
 - **Reading:** HTML through `sanitizeMailHtml` and then in an iframe with
   `sandbox="allow-popups allow-popups-to-escape-sandbox"` (no scripts, no same
   origin) and its own CSP (`default-src 'none'; img-src data: blob:` plus

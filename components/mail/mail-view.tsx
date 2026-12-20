@@ -254,7 +254,16 @@ function MailWorkspace({ place }: { place: MailPlace }) {
 
   const reply = (kind: ReplyKind, mail: ParsedMail, aiText?: string) => {
     if (!selected) return;
-    setCompose(replyDraft(kind, mail, selected, runtime.account(selected.account), runtime.ownAddresses(), t, locale, aiText));
+    const target = selected;
+    // A large message was opened without its attachments: forwarding takes the whole one.
+    if (kind === "forward" && mail.omitted?.length) {
+      void runtime
+        .message(target.account, target.folder, target.uid, { full: true })
+        .then((full) => setCompose(replyDraft(kind, full, target, runtime.account(target.account), runtime.ownAddresses(), t, locale, aiText)))
+        .catch((error) => ctx.notifyError(mailErrorText(error, t, ctx.boot)));
+      return;
+    }
+    setCompose(replyDraft(kind, mail, target, runtime.account(target.account), runtime.ownAddresses(), t, locale, aiText));
   };
 
   const onLink = (action: MailLinkAction, mail: ParsedMail) => {
