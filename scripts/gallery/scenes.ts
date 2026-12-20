@@ -912,7 +912,7 @@ const loadingScenes: Scene[] = [
 
 const pages: Scene[] = [
   { id: "home", group: "Pages", title: "Start page", path: "#home", covers: ["app/sidebar.css"] },
-  { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox" },
+  { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox", covers: ["app/inbox.css"] },
   // The chat (#951): switched on for the seeded workspace first.
   {
     id: "chat-overview",
@@ -1100,6 +1100,7 @@ const pages: Scene[] = [
     id: "meetings-list",
     group: "Pages",
     title: "Meetings – the next days",
+    covers: ["app/page-loading.css"],
     realTime: true,
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
@@ -1159,6 +1160,27 @@ const pages: Scene[] = [
       await page.locator(".meetings-screen").getByText("Design review").first().click();
       await page.locator(".mv-top").getByRole("button", { name: /^(Join|Beitreten)$/ }).click();
       await page.locator(".pre-join").waitFor();
+    },
+  },
+  // An incoming call (components/calls/call-host.tsx): the card at the
+  // bottom, on phones above the tab bar and clear of the system's gesture
+  // bar (#1354).
+  {
+    id: "call-ring",
+    group: "Pages",
+    title: "Call – incoming call",
+    covers: ["app/call-button.css"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.open("#home");
+      await page.evaluate(
+        (context) =>
+          window.dispatchEvent(
+            new CustomEvent("flowplan:call-ring", { detail: { call: "00000000-0000-4000-8000-0000000000c1", context, by: "Kim", at: Date.now(), quiet: true } }),
+          ),
+        `page:${ctx.ids.documentId}`,
+      );
+      await page.locator(".call-ring").waitFor();
     },
   },
   // "Meeting planen" as steps (components/scheduling/meeting-wizard.tsx):
@@ -1261,6 +1283,7 @@ const pages: Scene[] = [
     id: "sidebar-tool-menu",
     group: "Pages",
     title: "Sidebar – menu of a bottom symbol",
+    covers: ["components/sidebar-tools.tsx"],
     path: "#home",
     devices: ["desktop"],
     steps: async (page) => {
@@ -1431,7 +1454,7 @@ const pages: Scene[] = [
     id: "tasks-postpone",
     group: "Pages",
     title: "My tasks – postpone a task",
-    covers: ["components/move-to-menu.tsx"],
+    covers: ["components/move-to-menu.tsx", "app/postpone-options.css", "app/mobile-ux.css"],
     path: "#tasks",
     steps: async (page) => {
       await page.locator(".my-tasks-group li", { hasText: "Book a room for the workshop" }).getByRole("button", { name: /^Move .* to …$/ }).click();
@@ -4458,7 +4481,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Import",
     path: "#settings/data",
-    covers: ["components/import-wizard.tsx", "components/step-dialog.tsx"],
+    covers: ["components/import-wizard.tsx", "components/step-dialog.tsx", "app/mobile-ux.css"],
     steps: async (page) => {
       await page.getByRole("button", { name: "Import …" }).click();
       await page.getByRole("dialog", { name: "Import" }).waitFor();
@@ -5037,11 +5060,27 @@ const dialogScenes: Scene[] = [
 
 // One scene per section of the settings and the administration
 // (lib/settings-sections.ts), so a new section shows up by itself.
+// The files whose look a section page shows, where the file's name does
+// not lead to the section's scene (scripts/gallery/pr-scenes.ts).
+const SECTION_COVERS: Record<string, string[]> = {
+  "admin-threats": ["components/settings/admin/security-center.tsx"],
+  "admin-mail": ["components/settings/admin/mail.tsx"],
+  "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+  "admin-general": ["components/settings/admin/branding.tsx"],
+  "admin-extensions": ["components/settings/admin/flowlets.tsx"],
+  "admin-users": ["app/admin-users.css"],
+  "admin-ai": ["components/ai-settings.tsx"],
+  "settings-security": ["components/settings/user/security.tsx"],
+  "settings-tags": ["components/settings/user/tags.tsx"],
+  "settings-ai": ["components/ai-settings.tsx"],
+};
+
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   id: `${s.area}-${s.id}`,
   group: s.area === "admin" ? "Admin" : "Settings",
   title: s.title.en,
   path: settingsHash({ area: s.area, section: s.id }),
+  ...(SECTION_COVERS[`${s.area}-${s.id}`] ? { covers: SECTION_COVERS[`${s.area}-${s.id}`] } : {}),
   steps: async (page: Page) => {
     await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
   },
@@ -5049,6 +5088,19 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
 
 const authScenes: Scene[] = [
   { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true },
+  // The language menu of the sign-in page: a popover, a sheet on phones.
+  {
+    id: "sign-in-language",
+    group: "Auth",
+    title: "Sign-in – language menu",
+    path: "/login",
+    signedOut: true,
+    covers: ["components/i18n.tsx"],
+    steps: async (page) => {
+      await page.getByRole("button", { name: /^Language: / }).click();
+      await menu(page).waitFor();
+    },
+  },
   {
     id: "sign-in-password",
     group: "Auth",
@@ -5160,8 +5212,11 @@ const errorScenes: Scene[] = [
     steps: async (page) => {
       await page.context().setOffline(true);
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-      await page.waitForTimeout(1500);
+      // The icon comes after a few seconds offline (lib/calm-offline.ts).
+      await page.locator(".offline-status-button").waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(500);
     },
+    covers: ["components/offline-status.tsx"],
   },
 ];
 

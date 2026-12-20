@@ -135,6 +135,13 @@
   --space-6: 24px;
   --space-7: 28px;
   --space-8: 32px;
+  /* The width of the list pages (My tasks, Inbox, Meetings, Trash, Tags …):
+     one value, so switching between them keeps the column (#1354). */
+  --list-page-width: 1100px;
+  /* A CountBadge that calls for attention (unread, new tasks): a pill in
+     the accent's tint that stands out from the sidebar in light mode as
+     the dark theme's does (#1354). */
+  --count-emphasis: color-mix(in srgb, var(--blue) 16%, var(--bg));
   font-family: var(--font-ui);
   font-feature-settings: "ss01", "cv05";
   color-scheme: light;
@@ -1510,6 +1517,38 @@ a.icon-button {
   font-size: var(--text-xs);
   white-space: nowrap;
 }
+/* The page bar's tools in one size (#1354): every symbol button – the
+   sidebar and document list toggles, back and forward, reading mode,
+   comments, follow, "seen by", favourite, the call and "⋯" – as the ui-kit's
+   IconButton md (32 px, 18 px symbols), "Teilen"/"Mitglieder" as its
+   Button md. Phones and narrow panes keep their own sizes (below, and the
+   44 px targets of app/mobile-ux.css). */
+@media (min-width: 768px) {
+  .topbar .icon-button {
+    height: var(--control-md);
+    padding: 0;
+  }
+  /* :where keeps the weight of the narrow pane's 28 px (further down). */
+  .topbar .icon-button:where(:not(.readers-button)) {
+    width: var(--control-md);
+  }
+  .topbar .readers-button {
+    min-width: var(--control-md);
+    padding: 0 var(--space-2);
+  }
+  .topbar .icon-button > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .topbar .share-button {
+    height: var(--control-md);
+    padding: 0 var(--space-3);
+  }
+  :where(.topbar) .share-button > svg {
+    width: 16px;
+    height: 16px;
+  }
+}
 .subtle-dot {
   height: 5px;
   width: 5px;
@@ -1837,7 +1876,7 @@ a.icon-button {
 .page-top-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-1);
   flex-shrink: 0;
 }
 .save-status {
@@ -2024,14 +2063,15 @@ a.icon-button {
   opacity: 0;
 }
 .editor-toolbar button {
-  width: 28px;
-  height: 27px;
+  width: var(--control-sm);
+  height: var(--control-sm);
   color: var(--secondary);
   padding: 4px;
 }
+/* The compact toolbars' symbol size (#1354), as the ui-kit's IconButton sm. */
 .editor-toolbar button svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 .editor-toolbar .active {
   background: var(--blue-light);
@@ -2063,11 +2103,14 @@ a.icon-button {
   height: 10px;
   margin-top: -3px;
 }
+/* One divider in every toolbar (#1354): 16 px of the border colour with
+   a step of room on each side – the editor's, the database's
+   (.toolbar-divider) and the whiteboard's (.wb-sep). */
 .toolbar-separator {
-  height: 18px;
+  height: 16px;
   width: 1px;
   background: var(--border);
-  margin: 0 5px;
+  margin: 0 var(--space-1);
 }
 /* Text size (#857, lib/text-size-pref.ts): the sizes of the text of
    documents (body, headings, code, captions, also on phones and in
@@ -3326,7 +3369,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 }
 .database-tabs > .icon-button {
   padding: 0;
-  width: 27px;
+  width: var(--control-sm);
+  height: var(--control-sm);
 }
 .view-default-mark {
   margin-left: -2px;
@@ -4476,7 +4520,7 @@ tr:hover .row-open,
    Phones keep 16px in fields (no zoom on iOS). */
 @media (min-width: 768px) {
   .calendar-options :is(select, .fp-select, input:not([type="checkbox"]), .button) {
-    min-height: 32px;
+    min-height: var(--control-md);
     padding-block: 5px;
     padding-inline: 10px;
     font-size: 13px;
@@ -5301,7 +5345,7 @@ tr:hover .row-open,
 }
 .utility-content {
   padding: 48px 55px 80px;
-  max-width: 1100px;
+  max-width: var(--list-page-width);
   margin: auto;
 }
 .utility-title {
@@ -5717,7 +5761,7 @@ tr:hover .row-open,
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 9px;
+  gap: var(--space-2);
   margin-top: 24px;
 }
 .modal .settings-section {
@@ -7586,7 +7630,8 @@ mark[data-color],
   padding: 18px 22px 14px;
 }
 .sk-settings-card > header h2,
-.setting-group > header h2 {
+.setting-group > header h2,
+.admin-users-head h2 {
   margin: 0;
   font-size: 15px;
 }
@@ -8868,6 +8913,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --secondary: #b3afbd;
   --blue: #959bff;
   --blue-light: #2a2a55;
+  --count-emphasis: var(--blue-light);
   --row-stripe: #1a1920;
   --accent-strong: #b9bcff;
   /* Hovered primary buttons: the lighter lavender of --accent-strong,
@@ -16954,7 +17000,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   flex-direction: column;
   gap: 2px;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -16965,7 +17011,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-style-bar button,
 .wb-shape-menu button {
   padding: 7px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--text);
 }
 .wb-toolbar button.active,
@@ -16976,15 +17022,15 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .wb-sep {
   width: 1px;
-  height: 20px;
+  height: 16px;
   background: var(--border);
-  margin: 0 4px;
+  margin: 0 var(--space-1);
   align-self: center;
 }
 .wb-toolbar .wb-sep {
-  width: 20px;
+  width: 16px;
   height: 1px;
-  margin: 4px auto;
+  margin: var(--space-1) auto;
 }
 .wb-shape-menu {
   position: absolute;
@@ -16995,7 +17041,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   grid-template-columns: repeat(2, auto);
   gap: 2px;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -17010,7 +17056,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -17019,10 +17065,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .wb-zoom-value {
   min-width: 52px;
-}
-.wb-zoom .wb-sep {
-  height: 18px;
-  margin: 0 3px;
 }
 .wb-zoom .wb-zoom-present {
   display: inline-flex;
@@ -18051,7 +18093,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   margin: 0;
   gap: 0;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -18068,7 +18110,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   width: 40px;
   height: 40px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: var(--text);
 }
 .wb-corner button {
@@ -18100,7 +18142,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   display: flex;
   gap: 0;
   padding: 3px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -18589,7 +18631,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   outline-offset: 2px;
 }
 .settings-tile.alert {
-  border-color: color-mix(in srgb, #c43a3a 45%, var(--border));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
 }
 .settings-tile-icon {
   grid-area: icon;
@@ -18760,10 +18802,21 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   gap: 8px;
 }
 .setting-group.danger-zone {
-  border-color: color-mix(in srgb, #c43a3a 35%, var(--border));
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
 }
 .setting-group.danger-zone > header h2 {
   color: var(--danger);
+}
+/* One button size per place (#1354): the actions in a card's header are
+   compact, a button in a row's control is as tall as the fields and
+   selects beside it – whichever class the panel gave it. */
+.setting-group-actions .button {
+  padding: 6px 10px;
+  font-size: var(--text-md);
+}
+.setting-control > .button.compact {
+  padding: 9px 14px;
+  font-size: inherit;
 }
 .control-sm {
   width: 120px;
@@ -18805,6 +18858,11 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   height: 36px;
   border-radius: var(--radius-md);
   background: var(--surface);
+}
+/* One icon size in every section's empty state, whatever the caller passes. */
+.settings-empty-icon > svg {
+  width: 20px;
+  height: 20px;
 }
 .settings-empty strong {
   color: var(--text);
@@ -19824,7 +19882,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border-color: color-mix(in srgb, var(--blue) 40%, var(--border));
 }
 .mon-health-tile.error {
-  border-color: color-mix(in srgb, #c43a3a 45%, var(--border));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
 }
 .mon-health-icon,
 .mon-event-icon {
@@ -19896,11 +19954,19 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   min-width: 0;
   padding: 0 20px 16px;
 }
+/* The small heading over a list or table inside a settings card: one look
+   in every section (#1354) – monitoring, the security centre, the AI
+   quotas, the directory groups. Each keeps its own margins. */
+.mon-subhead,
+.security-sub,
+.dir-groups-head,
+.mon-sent h3 {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
 .mon-subhead {
   margin: 14px 0 4px;
-  color: var(--secondary);
-  font-size: 12px;
-  font-weight: 600;
 }
 .mon-totals {
   display: grid;
@@ -20059,7 +20125,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .mon-sent h3 {
   margin: 0 0 8px;
-  font-size: 13px;
 }
 .mon-sent ul {
   display: grid;
@@ -24751,6 +24816,7 @@ h3 .block-reactions {
     --border: #d8d8d8;
     --blue: #1f3fbf;
     --blue-light: #eef0fb;
+    --count-emphasis: color-mix(in srgb, var(--blue) 16%, var(--bg));
     --row-stripe: #f7f7f5;
     /* Inline code and highlights as on the light page (also when printed
        from the dark theme). */
@@ -28876,12 +28942,6 @@ h3 .block-reactions {
 }
 
 /* ---------- Database tools: automations and workflow ---------- */
-.dropdown-hint {
-  margin-left: auto;
-  padding-left: 12px;
-  color: var(--muted);
-  font-size: 11px;
-}
 .automations > p.muted {
   margin: 0 0 14px;
 }
@@ -33489,10 +33549,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   opacity: 0.55;
   cursor: not-allowed;
 }
+/* A hint at the right end of a menu item: one look in every menu (#1354),
+   as .dropdown-item-hint (app/postpone-options.css). */
 .dropdown-hint {
   margin-left: auto;
-  padding-left: 8px;
-  font-size: 11px;
+  padding-left: var(--space-3);
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .ai-writer.ai-writer-aside {
@@ -36708,7 +36770,7 @@ td.ai-filled {
   display: inline-flex;
 }
 .toolbar-chip {
-  height: 28px;
+  height: var(--control-sm);
   padding: 0 10px;
   gap: 6px;
   border: 1px solid var(--border);
@@ -36759,8 +36821,20 @@ td.ai-filled {
   background: var(--hover);
 }
 .toolbar-chip-icon {
-  width: 28px;
+  width: var(--control-sm);
   padding: 0;
+}
+/* Symbols as in the ui-kit (#1354): 14 px beside a chip's label, 16 px in
+   a symbol-only chip or tool. Phones keep the sizes of their markup. */
+@media (min-width: 768px) {
+  .toolbar-chip:not(.toolbar-chip-icon) > svg:not(.toolbar-chip-caret) {
+    width: 14px;
+    height: 14px;
+  }
+  :is(.toolbar-chip-icon, .quiet-tool) > svg {
+    width: 16px;
+    height: 16px;
+  }
 }
 /* "Alle Gruppen ein-/ausklappen" of a grouped table on the tab row
    (#1347): shown while the pointer is over the database or a button has
@@ -36812,8 +36886,8 @@ td.ai-filled {
   margin: 0 2px;
 }
 .quiet-tool {
-  width: 28px;
-  height: 28px;
+  width: var(--control-sm);
+  height: var(--control-sm);
   padding: 0;
   border-radius: var(--radius-sm);
   color: var(--secondary);
@@ -36833,7 +36907,7 @@ td.ai-filled {
   align-self: center;
   width: 1px;
   height: 16px;
-  margin: 0 3px;
+  margin: 0 var(--space-1);
   background: var(--border);
 }
 /* Phones: the chips wrap onto several lines, where a divider would dangle
@@ -40709,17 +40783,15 @@ html.split-resizing.split-resizing-stacked * {
   padding: 0;
   overflow: hidden;
 }
+/* The list cards' heading: the padding and title of a setting group's
+   header (.setting-group > header), with the search beside it. */
 .admin-users-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  padding: 16px 22px;
-}
-.admin-users-head h2 {
-  margin: 0;
-  font-size: 15px;
+  padding: 18px 22px 14px;
 }
 .admin-users-tools {
   display: flex;
@@ -45809,8 +45881,6 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .security-sub {
   margin: 16px 0 6px;
-  font-size: 13px;
-  font-weight: 650;
 }
 .security-sub:first-child {
   margin-top: 0;

@@ -462,7 +462,7 @@ export function MathEditorDialog({
       )}
       <div className="modal-actions">
         {target.getPos && (
-          <button type="button" className="button" onClick={() => apply("", "after", true)}>
+          <button type="button" className="button danger" onClick={() => apply("", "after", true)}>
             {t("Formel löschen", "Delete formula")}
           </button>
         )}

@@ -157,7 +157,7 @@ export default function TagsSection() {
             ))}
           </ul>
         ) : (
-          <EmptyState icon={<TagIcon size={28} />} title={t("Noch keine Tags", "No tags yet")}>
+          <EmptyState icon={<TagIcon size={20} />} title={t("Noch keine Tags", "No tags yet")}>
             {t("Unter dem Titel einer Seite fügst du mit „+ Tag“ einen hinzu.", "Add one under a page's title with “+ Tag”.")}
           </EmptyState>
         )}
@@ -238,7 +238,7 @@ export default function TagsSection() {
             })}
           </ul>
         ) : (
-          <EmptyState title={t("Noch keine Eigenschaften", "No properties yet")}>
+          <EmptyState icon={<TagIcon size={20} />} title={t("Noch keine Eigenschaften", "No properties yet")}>
             {manage
               ? t("Lege eine an, z. B. „Status“ als Auswahl oder „Kunde“ als Text.", "Add one, e.g. “Status” as a select or “Customer” as text.")
               : t("Die Eigentümer des Arbeitsbereichs und der Bereiche legen sie an.", "The owners of the workspace and of the spaces create them.")}

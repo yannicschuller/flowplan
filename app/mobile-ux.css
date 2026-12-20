@@ -129,10 +129,25 @@
     margin-bottom: var(--space-2);
   }
   .menu-sheet > .modal-heading h2 {
-    overflow: hidden;
     font-size: var(--text-lg);
+  }
+  /* A sheet's or dialog's title on one line, cut short with an ellipsis
+     (#1354): a long one wrapped unevenly before, its "…" on a line of its
+     own, and pushed the close button off its row. The close button keeps
+     its size at the right end; a subtitle meant to wrap (two lines in the
+     task dialogs) keeps wrapping. */
+  :is(.modal, .menu-sheet) > .modal-heading h2 {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  :is(.modal, .menu-sheet) > .modal-heading > .icon-button {
+    flex: none;
+  }
+  .modal:is(.my-task-move-modal, .my-task-repeat-dialog) .modal-subtitle {
+    white-space: normal;
   }
   /* Rows a finger hits (44 px) in the text size of the sheets – the same
      in a dropdown's sheet and a context menu's (components/context-menu-
