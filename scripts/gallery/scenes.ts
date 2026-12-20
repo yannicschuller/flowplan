@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
-import { openGalleryMail } from "./mail-seed";
+import { openGalleryMail, routeGallerySharedMailbox } from "./mail-seed";
+import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
 // place of the app and clicks its way to what should be seen – with the same
@@ -792,6 +793,59 @@ async function planMeetings(ctx: SceneContext): Promise<string[]> {
   return meetings.filter((m) => titles.includes(m.title)).map((m) => m.id);
 }
 
+// The Calendar tab's two requests answered with a few days around the
+// gallery's fixed day (2026-10-15, 09:30 in Berlin = 07:30 UTC): events of
+// three calendars and meetings, one of them running now.
+async function routeSidebarAgenda(page: Page) {
+  const event = (title: string, day: string, from: string | null, to: string | null, calendar: string) => ({
+    type: "event",
+    title,
+    day,
+    start: from ? `${day}T${from}:00Z` : day,
+    end: to ? `${day}T${to}:00Z` : day,
+    timed: !!from,
+    calendar,
+    url: "#home",
+  });
+  const items = [
+    event("Company holiday planning", "2026-10-15", null, null, "Team calendar"),
+    event("Dentist", "2026-10-15", "14:00", "15:00", "Private"),
+    event("Lunch with Sam", "2026-10-16", "10:30", "11:30", "Private"),
+    event("Release 2.4", "2026-10-16", null, null, "Roadmap"),
+    event("Customer workshop", "2026-10-19", "08:00", "11:00", "Team calendar"),
+    event("Board meeting", "2026-10-21", "13:00", "14:30", "Team calendar"),
+  ];
+  await page.route("**/api/home/data", (route) => {
+    const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
+    const widget = body?.widgets?.find((w) => w.id === "sidebar-agenda" || w.id === "sidebar-day");
+    if (!widget) return route.continue();
+    return route.fulfill({ json: { widgets: [{ id: widget.id, ok: true, data: { items: widget.id === "sidebar-agenda" ? items : [], calendars: 3, total: items.length } }] } });
+  });
+  const at = (iso: string) => Date.parse(iso);
+  const meeting = (id: string, title: string, start: string, minutes: number, extra: Record<string, unknown> = {}) => ({
+    id,
+    title,
+    start: at(start),
+    end: at(start) + minutes * 60_000,
+    timeZone: "Europe/Berlin",
+    status: "scheduled",
+    series: false,
+    response: "accepted",
+    organizer: true,
+    people: 4,
+    call: false,
+    callRunning: false,
+    ...extra,
+  });
+  const meetings = [
+    meeting("00000000-0000-4000-8000-0000000000a1", "Design review", "2026-10-15T07:15:00Z", 45, { callRunning: true, call: true }),
+    meeting("00000000-0000-4000-8000-0000000000a2", "Weekly sync", "2026-10-15T12:00:00Z", 30, { series: true }),
+    meeting("00000000-0000-4000-8000-0000000000a3", "Sprint planning", "2026-10-16T08:00:00Z", 60),
+    meeting("00000000-0000-4000-8000-0000000000a4", "1:1 with Mara", "2026-10-20T09:00:00Z", 30),
+  ];
+  await page.route("**/api/scheduling/meetings?*", (route) => route.fulfill({ json: { meetings } }));
+}
+
 // The meetings page through the sidebar (or, on a phone, its address).
 async function openMeetings(page: Page, ctx: SceneContext) {
   await ctx.open("#home");
@@ -1442,19 +1496,30 @@ const pages: Scene[] = [
       await page.locator("aside.sidebar [data-chat-nav]").waitFor();
     },
   },
-  {
-    id: "sidebar-tab-calendar",
-    group: "Pages",
-    title: "Sidebar – Calendar tab: month, today, meetings",
-    steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling"] });
+  // "Agenda first" (components/sidebar-calendar.tsx): the week strip and
+  // the next days' events and meetings in one list, a meeting running now
+  // with "Jetzt beitreten". Both requests are answered here with entries
+  // around the gallery's fixed day (FIXED_TIME, 2026-10-15 09:30 Berlin),
+  // so nothing depends on today's date; the second scene has the month open.
+  ...([false, true] as const).map((month) => ({
+    id: month ? "sidebar-tab-calendar-month" : "sidebar-tab-calendar",
+    group: "Pages" as const,
+    title: month ? "Sidebar – Calendar tab with the month open" : "Sidebar – Calendar tab: week strip and agenda",
+    covers: ["components/sidebar-calendar.tsx", "components/sidebar-calendar-data.ts", "app/sidebar-calendar.css", "lib/sidebar-month.ts"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await routeSidebarAgenda(page);
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
       await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
-      await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
-      await page.waitForFunction(() => !document.querySelector("aside.sidebar .sidebar-calendar")?.textContent?.includes("Loading"), undefined, { timeout: 15_000 });
+      await page.locator("aside.sidebar").getByRole("group", { name: "Week" }).waitFor();
+      await page.locator("aside.sidebar").getByRole("button", { name: "Join now" }).waitFor();
+      if (month) {
+        await page.locator("aside.sidebar .sidebar-month-name").click();
+        await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
+      }
     },
-  },
+  })),
   // A tab while its data still loads: placeholder rows in the list's shape
   // at once, never an empty panel (today's events held back here).
   {
@@ -1462,8 +1527,6 @@ const pages: Scene[] = [
     group: "Pages",
     title: "Sidebar – a tab while it loads",
     covers: [
-      "components/sidebar-calendar.tsx",
-      "components/sidebar-calendar-data.ts",
       "components/sidebar-tab-preload.ts",
       "components/sidebar-tabs.tsx",
       "components/sidebar-tasks.tsx",
@@ -1474,12 +1537,12 @@ const pages: Scene[] = [
       await page.route("**/api/home/data", (route) => {
         const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
         // Never answered: the placeholder stays for the screenshot.
-        if (!body?.widgets?.some((w) => w.id === "sidebar-today")) return route.continue();
+        if (!body?.widgets?.some((w) => w.id === "sidebar-agenda")) return route.continue();
       });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
       await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
-      await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
+      await page.locator("aside.sidebar").getByRole("group", { name: "Week" }).waitFor();
       await page.locator("aside.sidebar #sidebar-panel-calendar .skeleton").first().waitFor();
     },
   },
@@ -3463,6 +3526,97 @@ const databaseScenes: Scene[] = [
       await page.locator(".device-calendar-notice").waitFor();
     },
   },
+  // Settings → Kalender & Issues as one list of the connected calendars
+  // (components/calendar-connections.tsx): Google with two synced views,
+  // a CalDAV account whose last run failed, Microsoft without a view, two
+  // device calendars from the apps; below it "On iPhone, iPad and Mac"
+  // unfolded with twelve views in two workspaces and the filter. The lists
+  // are answered here, so no account of a provider is needed.
+  {
+    id: "settings-connections-calendars",
+    group: "Settings",
+    title: "Calendars & issues – connected calendars and the iPhone picker",
+    covers: ["components/calendar-connections.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx", "components/settings/user/connections.tsx"],
+    steps: async (page, ctx) => {
+      const hour = 3_600_000,
+        now = Date.now();
+      const mapping = (id: string, connectionId: string, pageTitle: string, viewName: string, calendarName: string, extra: Record<string, unknown> = {}) => ({
+        id,
+        connectionId,
+        pageId: "00000000-0000-4000-8000-00000000c001",
+        pageTitle,
+        pageDeleted: false,
+        viewId: "calendar",
+        viewName,
+        viewMissing: false,
+        calendarId: calendarName,
+        calendarName,
+        lastSyncAt: now - hour / 12,
+        lastError: null,
+        failures: 0,
+        nextAt: 0,
+        events: 12,
+        unsynced: {},
+        ...extra,
+      });
+      await page.route("**/api/calendar-sync/status", (route) =>
+        route.fulfill({
+          json: {
+            providers: [
+              { id: "google", configured: true },
+              { id: "microsoft", configured: true },
+              { id: "caldav", configured: true },
+            ],
+            connections: [
+              { id: "c-google", provider: "google", account: "anna@example.com", lastError: null, createdAt: now - 40 * 24 * hour },
+              { id: "c-caldav", provider: "caldav", account: "anna@cloud.example.org", lastError: null, createdAt: now - 10 * 24 * hour },
+              { id: "c-ms", provider: "microsoft", account: "anna@contoso.example", lastError: null, createdAt: now - 2 * 24 * hour },
+            ],
+            mappings: [
+              mapping("m1", "c-google", "Team calendar", "Month", "Work"),
+              mapping("m2", "c-google", "Roadmap", "Releases", "Releases"),
+              mapping("m3", "c-caldav", "Private", "Calendar", "Personal", { lastError: "The server refused the sign-in (401).", failures: 3, nextAt: now + hour }),
+            ],
+          },
+        }),
+      );
+      await page.route("**/api/device-calendars", (route) =>
+        route.fulfill({
+          json: [
+            { deviceId: "d1", deviceName: "Anna's iPhone", platform: "ios", calendarId: "home", title: "Home", account: "iCloud", databaseId: "00000000-0000-4000-8000-00000000c002", databaseTitle: "Home (iPhone)", lastSync: now - hour / 4, count: 48 },
+            { deviceId: "d2", deviceName: "MacBook Air", platform: "macos", calendarId: "birthdays", title: "Birthdays", account: null, databaseId: "00000000-0000-4000-8000-00000000c003", databaseTitle: "Birthdays", lastSync: now - 3 * hour, count: 1 },
+          ],
+        }),
+      );
+      const view = (n: number, page: string, viewName: string, space: string, workspace: string, syncing = false) => ({ pageId: `00000000-0000-4000-8000-0000000d${String(n).padStart(4, "0")}`, viewId: "calendar", page, view: viewName, space, workspace, syncing });
+      await page.route("**/api/calendar-profile", (route) =>
+        route.request().method() !== "GET"
+          ? route.continue()
+          : route.fulfill({
+              json: {
+                calendars: [
+                  view(1, "Busy times", "Calendar", "Design", "Acme", true),
+                  view(2, "Busy times", "Calendar", "Engineering", "Acme", true),
+                  view(3, "Busy times", "Calendar", "Marketing", "Acme"),
+                  view(4, "Content plan", "Month", "Marketing", "Acme"),
+                  view(5, "Releases", "Timeline", "Engineering", "Acme"),
+                  view(6, "Team calendar", "Month", "Teamspace", "Acme", true),
+                  view(7, "Team calendar", "Week", "Teamspace", "Acme"),
+                  view(8, "Vacations", "Calendar", "People", "Acme"),
+                  view(9, "Family", "Calendar", "Private", "Home"),
+                  view(10, "Garden", "Season", "Private", "Home"),
+                  view(11, "Trips", "Calendar", "Private", "Home"),
+                  view(12, "Workouts", "Week", "Private", "Home"),
+                ],
+              },
+            }),
+      );
+      await ctx.open("#settings/connections");
+      await page.getByRole("list", { name: "Connected calendars" }).waitFor();
+      await page.getByText("Choose calendar views").click();
+      await page.getByRole("searchbox", { name: "Filter calendar views" }).waitFor();
+    },
+  },
   // "Kalender verbinden" as steps (components/calendar-wizard.tsx), from the
   // settings: the kinds, then a CalDAV account's access.
   {
@@ -5444,7 +5598,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-features": ["components/settings/user/feature-modules.tsx"],
   "settings-account": ["components/settings/user/account.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx"],
-  "settings-connections": ["components/settings/user/connections.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx"],
+  "settings-connections": ["components/settings/user/connections.tsx"],
 };
 
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
@@ -6218,6 +6372,94 @@ const mailScenes: Scene[] = [
       await openGalleryMail(page, ctx);
       await page.getByRole("button", { name: "Mail settings" }).first().click();
       await waitDialog(page, "Mail settings");
+    },
+  },
+  // Shared mailboxes (docs/specs/mail.md "Shared mailboxes"): the owner's
+  // dialog with people and a workspace to choose, and a mailbox shared
+  // with the gallery account under its own heading in the Mail tab.
+  {
+    id: "mail-share-dialog",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: share a mailbox",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["components/mail/share-dialog.tsx", "lib/mail-shares.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Share …" }).click();
+      const share = page.getByRole("dialog");
+      // People appear once a name is typed; the first one found is ticked.
+      await share.getByRole("searchbox").fill("a");
+      const person = share.getByRole("checkbox").first();
+      await person.waitFor({ timeout: 5000 }).catch(() => undefined);
+      if (await person.count()) await person.check();
+    },
+  },
+  {
+    id: "mail-shared-tab",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a shared mailbox in the Mail tab",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["components/mail/mail-sidebar.tsx", "components/mail/share-dialog.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await routeGallerySharedMailbox(page, ctx);
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
+      await page.getByText("Shared by Grace Hopper").waitFor();
+    },
+  },
+  // Mail cards in pages (docs/specs/mail.md "Mail cards"): the dialog of
+  // "Insert into a page …" and a card in a document.
+  {
+    id: "mail-card-dialog",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: insert a mail card into a page",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-actions.tsx", "lib/mail-card.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      // The menu's Flowplan items come once the mail is loaded.
+      await page.locator(".mail-attachment").first().waitFor();
+      await page.getByRole("button", { name: "More actions" }).first().click();
+      await page.getByRole("menuitem", { name: "Insert into a page …" }).click();
+      await waitDialog(page, "Insert into a page");
+      await dialog(page, "Insert into a page").getByLabel("Show a short excerpt of the text").check();
+    },
+  },
+  {
+    id: "mail-card-document",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail card in a document",
+    covers: ["components/mail-card-view.ts", "lib/mail-card.ts", "lib/mail-known.ts", "lib/document-schema.ts", "components/editor.tsx"],
+    steps: async (page, ctx) => {
+      const card = await mailCardFor({
+        account: "gallery1",
+        folder: "INBOX",
+        uid: 3,
+        messageId: "<relaunch@example.org>",
+        subject: "Website relaunch proposal",
+        from: "Grace Hopper <grace@example.org>",
+        date: new Date(Date.UTC(2026, 10, 18, 9, 30)),
+        excerpt: "Here is the proposal for the relaunch: three phases, the first one starts in January.",
+      });
+      const id = await ctx.fixture({
+        title: "Relaunch notes",
+        html: `<p>The proposal came in by mail:</p>${mailCardHtml(card, { noSubject: "(no subject)" })}<p>Next step: go through the phases on Thursday.</p>`,
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".document-editor .mail-card").waitFor();
     },
   },
 ];

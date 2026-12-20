@@ -31,6 +31,17 @@ const exact: Record<string, string> = {
   "KI für Mail ist auf dieser Instanz ausgeschaltet.": "AI for mail is switched off on this instance.",
   "Der Mail-Tresor ist zu groß.": "The mail vault is too large.",
   "Der Mail-Tresor wurde inzwischen geändert.": "The mail vault was changed in the meantime.",
+  // Shared mailboxes (lib/mail-shares.ts).
+  "Nur die Eigentümerin oder der Eigentümer des Postfachs darf das.": "Only the mailbox's owner may do that.",
+  "Dir fehlt der Schlüssel dieses Postfachs. Bitte neu laden.": "You don't have this mailbox's key. Please reload.",
+  "Das geteilte Postfach wurde inzwischen geändert. Bitte neu laden.": "The shared mailbox was changed in the meantime. Please reload.",
+  "Postfächer zu teilen ist auf dieser Instanz ausgeschaltet.": "Sharing mailboxes is switched off on this instance.",
+  "Entsperre zuerst deinen Mail-Tresor.": "Unlock your mail vault first.",
+  "Das Postfach ist zu groß.": "The mailbox is too large.",
+  "Höchstens 20 geteilte Postfächer je Person.": "At most 20 shared mailboxes per person.",
+  "Höchstens 500 Personen je Postfach.": "At most 500 people per mailbox.",
+  "Diese Person hat noch keinen Mail-Tresor.": "This person has no mail vault yet.",
+  "Die Eigentümerin oder der Eigentümer bleibt. Beende das Teilen stattdessen.": "The owner stays. End the sharing instead.",
   "Bitte die Anwendungs-ID (Client-ID) von Microsoft angeben, kein Client-Secret.": "Please enter Microsoft's application (client) ID, not a client secret.",
   "Bitte Hostnamen, *.domain, IP-Adressen oder CIDR-Bereiche angeben.": "Please enter host names, *.domain, IP addresses or CIDR ranges.",
   // Flowlets (#1318, lib/flowlets.ts, lib/flowlet-bundle.ts).

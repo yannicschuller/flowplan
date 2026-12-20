@@ -60,7 +60,7 @@ test("sidebar tabs: switching, keys, remembered, chat opens its tab, badge, sett
   await expect(tab(/^Kalender/)).toBeFocused();
   await expect(tab(/^Kalender/)).toHaveAttribute("tabindex", "0");
   await expect(tab(/^Seiten/)).toHaveAttribute("tabindex", "-1");
-  await expect(sidebar.locator(".sidebar-month-grid")).toBeVisible({ timeout: 30_000 });
+  await expect(sidebar.getByRole("group", { name: "Woche" })).toBeVisible({ timeout: 30_000 });
   await page.keyboard.press("Home");
   await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
   await expect(filter).toHaveValue("zzz");

@@ -1,4 +1,5 @@
 "use client";
+import { setMailAvailable } from "@/lib/mail-known";
 import { haptic } from "@/lib/haptics";
 import { setCanCreatePages } from "./create-rights";
 import { safeCollisionPadding } from "./safe-area";
@@ -3816,12 +3817,16 @@ export default function WorkspaceApp({
   // (docs/specs/mail.md: boot.instance.mailClient, absent while off).
   const mailBoot = boot.instance?.mailClient ?? null;
   const mailShown = !!mailBoot && !boot.workspace.guest;
+  // Mail cards in pages offer "Mail öffnen" only to people with the mail client.
+  useEffect(() => setMailAvailable(mailShown), [mailShown]);
   // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts).
   const mailUnread = useMailUnread();
   const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown, mail: mailShown }), [chatShown, calendarShown, tasksTabShown, mailShown]);
   // What the mail client gets from the workspace (components/mail/use-mail.ts):
   // who is signed in, the people for address suggestions, where a mail can
   // become a page, task or record, and how to go somewhere.
+  const mailPagesRef = useRef(titledPages);
+  mailPagesRef.current = titledPages;
   const mailCtx = useMemo(
     () =>
       mailBoot
@@ -3833,6 +3838,15 @@ export default function WorkspaceApp({
             members: boot.members.filter((m) => !m.disabled).map((m) => ({ name: m.name, email: m.email })),
             spaces: boot.workspace.role === "viewer" ? [] : boot.spaces.filter((sp) => !sp.deleted_at && (!writableSpaces || writableSpaces.has(sp.id))).map((sp) => ({ id: sp.id, name: sp.name })),
             databases: calendarTargets.databases,
+            // Documents a mail card can go into (docs/specs/mail.md "Mail cards").
+            // Read when the dialog opens, so page changes do not rebuild this context.
+            pages: () =>
+              boot.workspace.role === "viewer"
+                ? []
+                : mailPagesRef.current
+                    .filter((p) => p.kind === "document" && !p.deleted_at && !p.locked && (!writableSpaces || writableSpaces.has(p.space_id)))
+                    .slice(0, 2000)
+                    .map((p) => ({ id: p.id, title: p.title, spaceId: p.space_id })),
             phone,
             dark,
             navigate: (hash: string) => {

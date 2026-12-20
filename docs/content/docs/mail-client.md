@@ -1,5 +1,5 @@
 ---
-keywords: Mail, E-Mail, Mail-Client, Postfach, IMAP, SMTP, Gmail, Outlook, Microsoft 365, OAuth, Datenschutz, Verschlüsselung, Relay, Passphrase
+keywords: Mail, E-Mail, Mail-Client, Postfach, IMAP, SMTP, Gmail, Outlook, Microsoft 365, OAuth, Datenschutz, Verschlüsselung, Relay, Passphrase, geteiltes Postfach, Mail-Karte
 ---
 
 # Mail-Client
@@ -67,9 +67,27 @@ Im Menü **…** einer Mail:
 - **Als Aufgabe …** erstellt eine Aufgabe in **Meine Aufgaben** mit dem Betreff als Titel, auf Wunsch mit Fälligkeit. Nur der Titel wird gespeichert.
 - **Als Seite …** erstellt eine Seite mit Absender, Datum und dem Text der Mail als Zitat.
 - **Zu Datensatz …** macht daraus einen Eintrag einer Datenbank deiner Wahl.
-- **In Seite verlinken** kopiert einen Link auf die Mail. Er öffnet sie nur dort, wo das Konto eingerichtet und Mail entsperrt ist.
+- **In Seite einfügen …** fügt eine Mail-Karte in ein Dokument ein (siehe unten).
 
 Was du so in Flowplan speicherst, ist eine **normale Seite oder Aufgabe**: Sie liegt unverschlüsselt auf dem Server und ist für alle sichtbar, die Zugriff auf den Ort haben. Der Dialog sagt das jedes Mal.
+
+## Mail-Karten in Seiten {since=0.15.1}
+
+**In Seite einfügen …** zeigt eine Vorschau der Karte: Betreff, Absender und Datum. Einen **kurzen Auszug des Textes** zeigt sie nur, wenn du das Häkchen setzt (Standard: aus). Wähle ein Dokument und **Einfügen** – die Karte landet am Ende der Seite. **Kopieren** legt sie in die Zwischenablage, sodass du sie an beliebiger Stelle in jede Seite einfügst, die Blöcke hat.
+
+Was die Karte zeigt, wird wie normaler Seiteninhalt gespeichert und ist für alle mit Zugriff auf die Seite sichtbar. Ordner und Message-ID speichert Flowplan nur als Prüfsumme. Wer das Postfach hat – das eigene oder ein geteiltes –, öffnet mit **Mail öffnen** die ganze Mail (ist Mail gesperrt, erst nach dem Entsperren). Alle anderen sehen nur die Karte mit dem Hinweis, dass die Mail im Postfach einer Person liegt. Im Markdown-Export wird die Karte ein Zitat mit Betreff, Absender und Datum.
+
+## Postfächer teilen {since=0.15.1}
+
+Ein Konto, das du verbunden hast, teilst du mit einzelnen Personen oder einem ganzen Arbeitsbereich: **…** neben dem Konto → **Teilen …**. Alle mit Zugriff lesen die Mails, senden als diese Adresse, verschieben und markieren Mails. Ändern, weiter teilen und löschen darf nur, wer es geteilt hat.
+
+Geteilte Postfächer stehen im Tab **Mail** unter **Geteilte Postfächer**, mit „Geteilt von …“ oder „Geteilt mit …“; **Alle Posteingänge** zeigt sie mit. Gesendet wird als die Adresse des Postfachs, wer gesendet hat, speichert Flowplan nicht. Die Grenzen des Relays zählen weiter je Person.
+
+Auch geteilt sieht der Server die Zugangsdaten nie: Dein Browser verschlüsselt das Konto mit einem eigenen Schlüssel des Postfachs und verschließt diesen für den Mail-Tresor jeder Person einzeln. Wer noch keinen Mail-Tresor hat, bekommt den Zugang, sobald die Person Mail eingerichtet hat und jemand mit Zugriff Mail öffnet – ebenso neue Mitglieder eines geteilten Arbeitsbereichs. Gäste nie.
+
+**Freigabe verwalten …** entfernt Personen. Das Postfach bekommt dann sofort einen neuen Schlüssel. Wer es hatte, kann das Passwort aber schon kennen: Ändere es beim Anbieter und trage es unter **Konto bearbeiten** neu ein (bei **Mit Microsoft anmelden**: neu anmelden und alte Sitzungen beenden). **Teilen beenden** legt das Konto zurück in deinen Tresor; Mitglieder können ein Postfach **verlassen**.
+
+Admins schalten das Teilen unter **Mail** mit **Postfächer teilen erlauben** ab (Standard: an). Dann wird nichts Neues geteilt; bestehende geteilte Postfächer bleiben, bis ihre Eigentümer das Teilen beenden.
 
 ## Benachrichtigungen {since=0.15.1}
 

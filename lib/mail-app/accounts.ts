@@ -82,7 +82,9 @@ const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-
 export const validHost = (host: string) => HOST.test(host.trim());
 export const validEmail = (email: string) => /^[^\s@<>()",;]{1,64}@[^\s@<>()",;]{1,253}$/.test(email.trim()) && validHost(email.trim().split("@")[1] ?? "");
 
-function account(raw: unknown): MailAccount | null {
+// One account as this version understands it (also a shared mailbox's,
+// lib/mail-shares.ts), or null.
+export function normalizeAccount(raw: unknown): MailAccount | null {
   if (!raw || typeof raw !== "object") return null;
   const a = raw as Record<string, unknown>;
   const imap = a.imap as Record<string, unknown> | undefined;
@@ -121,7 +123,7 @@ export function normalizeContents(raw: unknown): MailVaultContents {
   if (Array.isArray(r.accounts)) {
     const seen = new Set<string>();
     for (const item of r.accounts) {
-      const parsed = account(item);
+      const parsed = normalizeAccount(item);
       if (parsed && !seen.has(parsed.id) && out.accounts.length < MAX_ACCOUNTS) {
         seen.add(parsed.id);
         out.accounts.push(parsed);

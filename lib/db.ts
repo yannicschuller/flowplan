@@ -2071,6 +2071,14 @@ function migrate(d: DatabaseSync) {
   // sees. An older version ignores the table (and offers no mail), so no
   // new number.
   migrateMailVault(d);
+  // Shared mailboxes (docs/specs/mail.md "Shared mailboxes",
+  // lib/mail-shares.ts): mail_vault.public_key / private_key (the vault's
+  // key pair, the private key encrypted in the browser), mail_shares (one
+  // encrypted account per shared mailbox), mail_share_people (who it is
+  // shared with) and mail_share_keys (the mailbox key sealed for each
+  // person). An older version ignores the columns and tables (and shows
+  // no shared mailboxes), so no new number.
+  migrateMailShares(d);
   // Device calendars (lib/device-calendars.ts): device_calendar_links (a
   // calendar of a person's phone or Mac → its database) and
   // device_calendar_items (an event → its record). An older version ignores
@@ -2403,6 +2411,18 @@ export function migrateCalendarSyncShow(d: DatabaseSync) {
 }
 export function migrateMailVault(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS mail_vault(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,version INTEGER NOT NULL,format INTEGER NOT NULL DEFAULT 1,wrapped_key_passphrase TEXT NOT NULL,wrapped_key_recovery TEXT NOT NULL,wrapped_key_prf TEXT,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)`);
+}
+export function migrateMailShares(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("public_key")) d.exec("ALTER TABLE mail_vault ADD COLUMN public_key TEXT");
+  if (!columns.includes("private_key")) d.exec("ALTER TABLE mail_vault ADD COLUMN private_key TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS mail_shares(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT REFERENCES workspaces(id) ON DELETE SET NULL,key_version INTEGER NOT NULL DEFAULT 1,rotate_pending INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS mail_shares_owner ON mail_shares(owner_id);
+    CREATE INDEX IF NOT EXISTS mail_shares_workspace ON mail_shares(workspace_id);
+    CREATE TABLE IF NOT EXISTS mail_share_people(share_id TEXT NOT NULL REFERENCES mail_shares(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,created_at INTEGER NOT NULL,PRIMARY KEY(share_id,user_id));
+    CREATE INDEX IF NOT EXISTS mail_share_people_user ON mail_share_people(user_id);
+    CREATE TABLE IF NOT EXISTS mail_share_keys(share_id TEXT NOT NULL REFERENCES mail_shares(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,key_version INTEGER NOT NULL,sealed TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(share_id,user_id));
+    CREATE INDEX IF NOT EXISTS mail_share_keys_user ON mail_share_keys(user_id);`);
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));

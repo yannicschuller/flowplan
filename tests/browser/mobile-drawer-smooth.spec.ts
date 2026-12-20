@@ -191,10 +191,16 @@ test("Navigation: opening and closing the drawer does not render the open docume
   expect(clean).toBe(true);
 });
 
+// A task that stalls the slide (over 50 ms, with the CPU slowed down four
+// times). CI runs this spec on its own (.github/workflows/browser.yml, job
+// e2ee): next to a shard's other browsers on the same machine, its frames
+// stretch and the numbers say nothing about the slide.
+const LONG_TASK_MS = 50;
+
 // One opening, measured in the page (see the test below).
 const measureSlide = (page: Page) =>
   page.evaluate(
-    () =>
+    (longTaskMs) =>
       new Promise<{ firstMove: number; inPlace: number; longTasks: { start: number; duration: number }[]; mobileBeforeEnd: boolean }>((resolve) => {
         const shell = document.querySelector<HTMLElement>(".app-shell")!;
         const sidebar = shell.querySelector<HTMLElement>(":scope > .sidebar")!;
@@ -227,7 +233,7 @@ const measureSlide = (page: Page) =>
               resolve({
                 firstMove,
                 inPlace: end,
-                longTasks: longTasks.filter((l) => l.start - t0 < end && l.duration > 50).map((l) => ({ start: Math.round(l.start - t0), duration: Math.round(l.duration) })),
+                longTasks: longTasks.filter((l) => l.start - t0 < end && l.duration > longTaskMs).map((l) => ({ start: Math.round(l.start - t0), duration: Math.round(l.duration) })),
                 mobileBeforeEnd,
               });
             }, 50);
@@ -237,13 +243,14 @@ const measureSlide = (page: Page) =>
         };
         requestAnimationFrame(sample);
       }),
+    LONG_TASK_MS,
   );
 
 // The slide itself is all the browser does while the drawer opens: the
 // app's state for the open drawer (the page inert, the focus, "back") and
 // its render come once it has slid in (lib/drawer-settle.ts). Measured in
 // the page: when the drawer first moves after the tap, when it is in place,
-// and the long tasks (over 50 ms) of the main thread in between – none,
+// and the long tasks (over LONG_TASK_MS) of the main thread in between – none,
 // with the CPU slowed down to a phone's.
 test("Navigation: the drawer moves at once and the slide is free of long tasks", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The drawer is the phone layout's.");

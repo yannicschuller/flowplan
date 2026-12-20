@@ -58,7 +58,7 @@ import { api } from "./ui";
 import { Select } from "./select";
 import { showToast } from "./toast";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
-import { providerName } from "./calendar-connections";
+import { providerName } from "./calendar-sync-status";
 import { CALENDAR_CHANGED_EVENT, type ConnectCalendar } from "./calendar-wizard-event";
 import "@/app/scheduling-wizards.css";
 

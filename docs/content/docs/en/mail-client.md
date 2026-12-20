@@ -1,5 +1,5 @@
 ---
-keywords: mail, email, mail client, mailbox, IMAP, SMTP, Gmail, Outlook, Microsoft 365, OAuth, privacy, encryption, relay, passphrase
+keywords: mail, email, mail client, mailbox, IMAP, SMTP, Gmail, Outlook, Microsoft 365, OAuth, privacy, encryption, relay, passphrase, shared mailbox, mail card
 ---
 
 # Mail client
@@ -67,9 +67,27 @@ In a mail's **…** menu:
 - **As a task …** creates a task in **My tasks** with the subject as its title, with a due date if you like. Only the title is saved.
 - **As a page …** creates a page with the sender, date and the mail's text as a quote.
 - **To a record …** makes it a record of a database you choose.
-- **Link in a page** copies a link to the mail. It opens the mail only where the account is set up and mail is unlocked.
+- **Insert into a page …** puts a mail card into a document (see below).
 
 What you save in Flowplan this way is an **ordinary page or task**: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog says so every time.
+
+## Mail cards in pages {since=0.15.1}
+
+**Insert into a page …** shows a preview of the card: subject, sender and date. It shows a **short excerpt of the text** only when you tick it (default: off). Choose a document and **Insert** – the card lands at the end of the page. **Copy** puts it on the clipboard, so you paste it anywhere in any page with blocks.
+
+What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox – their own or a shared one – open the whole mail with **Open mail** (if mail is locked, after unlocking). Everyone else sees only the card with a note that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date.
+
+## Sharing mailboxes {since=0.15.1}
+
+Share an account you connected with single people or a whole workspace: **…** next to the account → **Share …**. Everyone with access reads the mail, sends as this address, moves and flags mail. Only the person who shared it changes, shares on and deletes it.
+
+Shared mailboxes appear in the **Mail** tab under **Shared mailboxes**, with “Shared by …” or “Shared with …”; **All inboxes** includes them. Mail is sent as the mailbox's address; Flowplan does not store who sent it. The relay's limits still count per person.
+
+Shared, too, the server never sees the sign-in data: your browser encrypts the account with a key of the mailbox's own and seals that key for each person's mail vault separately. People without a mail vault yet get access once they have set up mail and someone with access opens mail – new members of a shared workspace as well. Guests never.
+
+**Manage sharing …** removes people. The mailbox then gets a new key right away. But who had it may already know the password: change it at the provider and enter it again under **Edit account** (with **Sign in with Microsoft**: sign in again and end old sessions). **Stop sharing** puts the account back into your vault; members can **leave** a mailbox.
+
+Admins switch sharing off under **Mail** with **Allow sharing mailboxes** (default: on). Then nothing new is shared; existing shared mailboxes stay until their owners stop sharing.
 
 ## Notifications {since=0.15.1}
 
