@@ -60,7 +60,10 @@ test("a publication with sub-pages: tree, search, drawer and the publisher's swi
   // The path names every page above.
   await expect(page.getByRole("navigation", { name: "Pfad" })).toContainText("Kapitel A");
   // With the side bar, no list of sub-pages under the page.
-  await expect(page.getByRole("navigation", { name: "Unterseiten" })).toHaveCount(0);
+  // The side bar lists the sub-pages from 1024 px; below, where it is a
+  // closed drawer, the list under the page stays.
+  if (testInfo.project.name === "mobile") await expect(page.getByRole("navigation", { name: "Unterseiten" })).toBeVisible();
+  else await expect(page.getByRole("navigation", { name: "Unterseiten" })).toHaveCount(0);
 
   // The search: published titles only.
   const search = page.getByRole("searchbox", { name: "Seiten durchsuchen" });
