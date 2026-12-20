@@ -204,8 +204,8 @@ test("Navigation: the drawer moves at once and the slide is free of long tasks",
   await expectOpen(page, false);
   // The first touch loads the phone's own chunk (lib/phone-chunk.ts): done
   // before, as on a phone that was already used.
-  await page.locator("#main-content").tap({ position: { x: 200, y: 400 } }).catch(() => {});
-  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.touchscreen.tap(195, 300);
+  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(1000);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
