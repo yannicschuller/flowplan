@@ -202,18 +202,18 @@ test("the browser bar takes the colour of the chosen appearance (#691)", async (
   // In the app: "Dark" on a light device.
   await signIn(page);
   await page.goto("/#settings/appearance");
-  const appearance = page.getByRole("radiogroup", { name: "Erscheinungsbild" });
+  const appearance = page.getByRole("radiogroup", { name: "Design", exact: true });
   await appearance.getByText("Dunkel", { exact: true }).click();
   await expect.poll(color).toBe("rgb(22, 21, 27)");
   // Also before the app's scripts, after a reload.
   await page.reload();
   expect(await color()).toBe("rgb(22, 21, 27)");
-  await page.getByRole("radiogroup", { name: "Erscheinungsbild" }).getByText("Hell", { exact: true }).click();
+  await page.getByRole("radiogroup", { name: "Design", exact: true }).getByText("Hell", { exact: true }).click();
   await expect.poll(color).toBe("rgb(252, 251, 248)");
   await page.emulateMedia({ colorScheme: "dark" });
   await page.waitForTimeout(200);
   expect(await color()).toBe("rgb(252, 251, 248)");
   // Back to automatic.
-  await page.getByRole("radiogroup", { name: "Erscheinungsbild" }).getByText("Automatisch", { exact: true }).click();
+  await page.getByRole("radiogroup", { name: "Design", exact: true }).getByText("Wie das Gerät", { exact: true }).click();
   await expect.poll(color).toBe("rgb(22, 21, 27)");
 });

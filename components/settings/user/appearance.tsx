@@ -731,7 +731,7 @@ export default function AppearanceSection() {
         ) : (
           <>
             <AppearancePreview />
-            <SettingGroup id="language" title={t("Sprache und Erscheinungsbild", "Language and appearance")}>
+            <SettingGroup id="language" title={t("Sprache und Design", "Language and theme")}>
               <SettingRow anchor="ui-language" label={t("Sprache", "Language")} description={t("Gilt auf allen Geräten, auch für E-Mails und Push-Hinweise.", "Applies on all devices, also to e-mails and push notifications.")}>
                 <SaveState status={status} />
                 <Select
@@ -780,13 +780,13 @@ export default function AppearanceSection() {
               </SettingRow>
               <SettingRow
                 anchor="color-theme"
-                label={t("Erscheinungsbild", "Appearance")}
-                description={t("Automatisch folgt dem Hell- oder Dunkelmodus des Geräts. Nur auf diesem Gerät.", "Automatic follows the device's light or dark mode. On this device only.")}
+                label={t("Design", "Theme")}
+                description={t("„Wie das Gerät“ folgt dem Hell- oder Dunkelmodus des Geräts. Nur auf diesem Gerät.", "“Follow device” follows the device's light or dark mode. On this device only.")}
               >
-                <div className="segmented" role="radiogroup" aria-label={t("Erscheinungsbild", "Appearance")}>
+                <div className="segmented" role="radiogroup" aria-label={t("Design", "Theme")}>
                   <label data-active={theme === "system"}>
                     <input type="radio" name="profile-theme" checked={theme === "system"} onChange={() => setTheme("system")} />
-                    <CircleHalf size={15} aria-hidden /> {t("Automatisch", "Automatic")}
+                    <CircleHalf size={15} aria-hidden /> {t("Wie das Gerät", "Follow device")}
                   </label>
                   <label data-active={theme === "light"}>
                     <input type="radio" name="profile-theme" checked={theme === "light"} onChange={() => setTheme("light")} />
@@ -802,20 +802,21 @@ export default function AppearanceSection() {
                 anchor="whiteboard-canvas"
                 label={t("Whiteboard-Fläche", "Whiteboard canvas")}
                 description={t(
-                  "Im Dunkelmodus ist die Fläche der Whiteboards dunkel: Schwarze Striche und Texte erscheinen hell, helle Notizen und Formen gedämpft. Nur die Anzeige ändert sich – gespeicherte Farben, die Ansicht der anderen und Exporte bleiben, wie sie sind. Gilt auf allen Geräten.",
-                  "In dark mode the whiteboard canvas is dark: black strokes and text appear light, light notes and shapes toned down. Only the display changes – stored colours, what others see and exports stay as they are. Applies on all devices.",
+                  "„Wie das Gerät“ folgt dem Hell- oder Dunkelmodus des Geräts. Auf der dunklen Fläche erscheinen schwarze Striche und Texte hell, helle Notizen und Formen gedämpft. Nur die Anzeige ändert sich – gespeicherte Farben, die Ansicht der anderen und Exporte bleiben, wie sie sind. Gilt auf allen Geräten.",
+                  "“Follow device” follows the device's light or dark mode. On the dark canvas black strokes and text appear light, light notes and shapes toned down. Only the display changes – stored colours, what others see and exports stay as they are. Applies on all devices.",
                 )}
               >
                 <SaveState status={canvasStatus} />
                 <div className="segmented" role="radiogroup" aria-label={t("Whiteboard-Fläche", "Whiteboard canvas")}>
                   {(
                     [
-                      ["theme", t("Folgt dem Farbschema", "Follows the colour scheme")],
-                      ["light", t("Immer hell", "Always light")],
+                      ["theme", <CircleHalf key="i" size={15} aria-hidden />, t("Wie das Gerät", "Follow device")],
+                      ["light", <Sun key="i" size={15} aria-hidden />, t("Hell", "Light")],
+                      ["dark", <Moon key="i" size={15} aria-hidden />, t("Dunkel", "Dark")],
                     ] as const
-                  ).map(([value, label]) => (
+                  ).map(([value, icon, label]) => (
                     <label key={value} data-active={canvas === value}>
-                      <input type="radio" name="whiteboard-canvas" checked={canvas === value} onChange={() => chooseCanvas(value)} /> {label}
+                      <input type="radio" name="whiteboard-canvas" checked={canvas === value} onChange={() => chooseCanvas(value)} /> {icon} {label}
                     </label>
                   ))}
                 </div>

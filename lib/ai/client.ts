@@ -1,6 +1,7 @@
 // Browser side of the AI core: is a feature usable, may the AI read this
 // page, and streaming an answer from POST /api/ai/run (see lib/ai/index.ts).
 import { serverMessage } from "../server-message";
+import { moduleShown } from "../feature-modules-client";
 import { AI_REASON_TEXT, type AiFeature, type AiReason, type AiStatus } from "./features";
 import type { DatabaseNote } from "./database-note";
 import type { ResolvedTitle } from "./title-links";
@@ -9,8 +10,11 @@ export { aiProviderLabel, AI_FEATURES, type AiFeature, type AiStatus } from "./f
 
 const MARK = "\u001e";
 
-// Whether the feature can be used (boot.ai from the bootstrap).
-export const aiUsable = (status: AiStatus | null | undefined, feature: AiFeature) => !!status?.features[feature]?.ok;
+// Whether the feature can be used (boot.ai from the bootstrap) – never with
+// the AI switched off in Funktionen (by the person, the workspace or the
+// instance, lib/feature-modules.ts): then no AI entry point shows anywhere
+// (#1374, tests/ai-off.test.ts).
+export const aiUsable = (status: AiStatus | null | undefined, feature: AiFeature) => moduleShown("ai") && !!status?.features[feature]?.ok;
 // Whether the AI may read this page (false: show "KI hat keinen Zugriff").
 export const aiPageReadable = (status: AiStatus | null | undefined, pageId: string) => !!status?.enabled && !status.excludedPages.includes(pageId);
 export const aiReasonText = (reason: AiReason | undefined, t: (de: string, en: string) => string) =>

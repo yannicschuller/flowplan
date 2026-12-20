@@ -197,10 +197,10 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         keywords: { de: "uhrzeit 24 stunden 12 stunden am pm zeitformat uhr", en: "time clock 24-hour 12-hour am pm time format hours" },
         anchor: "clock",
       },
-      { title: { de: "Erscheinungsbild", en: "Appearance" }, keywords: { de: "hell dunkel", en: "light dark" }, anchor: "color-theme" },
+      { title: { de: "Design", en: "Theme" }, keywords: { de: "hell dunkel erscheinungsbild wie das gerät automatisch", en: "light dark appearance follow device automatic" }, anchor: "color-theme" },
       {
         title: { de: "Whiteboard-Fläche", en: "Whiteboard canvas" },
-        keywords: { de: "whiteboard board fläche hintergrund dunkel hell dunkelmodus farbschema immer hell", en: "whiteboard board canvas background dark light dark mode colour scheme color always light" },
+        keywords: { de: "whiteboard board fläche hintergrund dunkel hell dunkelmodus farbschema wie das gerät immer hell immer dunkel", en: "whiteboard board canvas background dark light dark mode colour scheme color follow device always light always dark" },
         anchor: "whiteboard-canvas",
         level: "normal",
       },

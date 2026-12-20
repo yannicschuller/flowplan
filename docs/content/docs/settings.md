@@ -48,7 +48,7 @@ Ganz oben steht **Übersicht**, die Startseite. Darunter folgen die Abschnitte i
 ### Die Startseite {since=0.11.6}
 
 - **Suche** („Einstellung suchen …“): findet einzelne Einstellungen in allen Abschnitten, auch solche über deiner Stufe (siehe unten); Treffer aus der Instanz sind mit „Instanz“ gekennzeichnet.
-- **Für dich**: **Konto & Sicherheit** mit der Adresse, mit der du angemeldet bist, der Kontoart (E-Mail, LDAP oder SSO) und dem Weg zu Anmeldung & Geräten und – ab Stufe Normal – zum **Sicherheitscheck** {since=0.13.0}; **Dein Setup** mit **Erscheinungsbild** (samt kleiner Vorschau, die deine Wahl sofort zeigt), **Benachrichtigungen** und **Dieses Gerät** (Offline-Nutzung hier); dein Speicher und dein KI-Kontingent als Ringe ([Speicher & KI](/account-limits#speicher-ki-in-den-einstellungen)).
+- **Für dich**: **Konto & Sicherheit** mit der Adresse, mit der du angemeldet bist, der Kontoart (E-Mail, LDAP oder SSO) und dem Weg zu Anmeldung & Geräten und – ab Stufe Normal – zum **Sicherheitscheck** {since=0.13.0}; **Dein Setup** mit **Design** {since=0.15.1} (samt kleiner Vorschau, die deine Wahl sofort zeigt), **Benachrichtigungen** und **Dieses Gerät** (Offline-Nutzung hier); dein Speicher und dein KI-Kontingent als Ringe ([Speicher & KI](/account-limits#speicher-ki-in-den-einstellungen)).
 - **Arbeitsbereich auf einen Blick**: deine Rolle, Mitglieder und Gäste, Bereiche und Seiten, je eine Kachel, die zu **Allgemein**, **Mitglieder**, **Bereiche** und **Import & Export** führt – bis zu deiner Stufe. {since=0.13.0}
 - **Instanz** (nur für Admins): eine Karte mit dem Zustand der Instanz – Störungen und Hinweise, Version, Laufzeit – und **Zur Instanz-Übersicht**, die [Instanz auf einen Blick](/administration#instanz-auf-einen-blick) öffnet. {since=0.13.0}
 - **Einstellungsstufe**: der Schalter für deine [Stufe](#einstellungsstufen).
@@ -105,6 +105,8 @@ Die Einstellungsdatei enthält die Wahl, nicht das Formular.
 ## Funktionen ein- und ausblenden {since=0.11.0}
 
 Brauchst du etwas nicht, blendest du es unter **Einstellungen → Funktionen** aus. Je Funktion gibt es einen Schalter: **Lernkarten**, **Whiteboards**, **Notizbücher**, **Journal**, **Dashboards**, **Workflows**, **draw.io**, **KI**, **Weitere Ansichten** (Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed und Sprints – Tabelle und Liste bleiben immer), **Formulare**, **Besprechungen** und **Kommentare** – Kommentare blendet der Schalter auch aus, wo es sie schon gibt ([Kommentare ausblenden](/collaboration#kommentare-ausblenden)).
+
+Ist **KI** aus – von dir, für den Arbeitsbereich oder für die Instanz –, verschwindet alles, was zur KI gehört: in den Einstellungen der Bereich **KI**, die KI-Teile von **Speicher & KI** (dann **Speicher**) und **API & KI-Assistenten** (dann **API**, ohne KI-Assistenten und KI-Recht der Tokens) und der **Funktionsassistent**; in der App jeder KI-Knopf und jedes KI-Menü, auch KI auf dem Gerät. {since=0.15.1}
 
 {{screenshot:settings-features-desktop}}
 

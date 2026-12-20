@@ -1653,7 +1653,7 @@ const pages: Scene[] = [
     },
   },
   { id: "tags", group: "Pages", title: "Tags", path: "#tags", covers: ["components/tag-view.tsx"] },
-  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings" },
+  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/user/tiles.ts", "components/settings.tsx"] },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
   // The setup wizards of the settings (step dialog): SSO / directory,
@@ -1786,7 +1786,7 @@ const pages: Scene[] = [
   { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, steps: loaded },
   { id: "notebook", group: "Pages", title: "Notebook", path: (c) => `#page=${c.ids.notebookId}`, steps: loaded },
   { id: "dashboard", group: "Pages", title: "Dashboard", path: (c) => `#page=${c.ids.dashboardId}`, steps: loaded },
-  { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, steps: loaded },
+  { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, covers: ["components/workflow/start.tsx"], steps: loaded },
   {
     id: "record-full-page",
     group: "Pages",
@@ -4930,6 +4930,36 @@ const dialogScenes: Scene[] = [
       await page.getByRole("menu", { name: "Manage space Teamspace" }).waitFor();
     },
   },
+  // "Show all pages" in a space's menu opens the document list (#1374): it
+  // never opens from a click in the tree.
+  {
+    id: "space-all-pages",
+    group: "Pages",
+    title: "Document list opened from the space menu",
+    path: "#home",
+    covers: ["components/document-list.tsx"],
+    steps: async (page, ctx) => {
+      if (ctx.phone) await openDrawer(page);
+      await button(page, "Manage space Teamspace").click();
+      await page.getByRole("menuitem", { name: "Show all pages" }).click();
+      await page.getByRole("complementary", { name: "Document list" }).waitFor();
+    },
+  },
+  // The page tree's filter, opened by its button beside the search (#1374;
+  // on phones the magnifier beside the tabs).
+  {
+    id: "sidebar-filter",
+    group: "Pages",
+    title: "Sidebar – page filter opened",
+    path: "#home",
+    covers: ["app/sidebar.css"],
+    steps: async (page, ctx) => {
+      if (ctx.phone) await openDrawer(page);
+      const toggle = page.locator(".sidebar").getByRole("button", { name: "Filter pages" });
+      if (await toggle.count()) await toggle.first().click();
+      await page.locator(".sidebar").getByRole("searchbox", { name: "Filter pages" }).first().fill("road");
+    },
+  },
   // A sub-space's menu in the sidebar (#909): right click on its row.
   {
     id: "subspace-menu",
@@ -5055,7 +5085,6 @@ const dialogScenes: Scene[] = [
     group: "Settings",
     title: "Appearance: page comments on the right or above the text",
     path: "#settings/appearance/page-comments",
-    covers: ["components/settings/user/appearance.tsx"],
     steps: async (page) => {
       await page.getByRole("radiogroup", { name: "Page comments" }).waitFor();
     },
@@ -5097,6 +5126,12 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-security": ["components/settings/user/security.tsx"],
   "settings-tags": ["components/settings/user/tags.tsx"],
   "settings-ai": ["components/ai-settings.tsx"],
+  // #1374: "Theme" and the whiteboard canvas's three choices; storage
+  // without the AI when it is off; the API section; the feature assistant.
+  "settings-appearance": ["components/settings/user/appearance.tsx"],
+  "settings-usage": ["components/settings/user/usage.tsx", "components/settings/previews.tsx"],
+  "settings-api": ["components/integration-settings.tsx"],
+  "settings-features": ["components/settings/user/feature-modules.tsx"],
 };
 
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({

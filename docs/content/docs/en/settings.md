@@ -48,7 +48,7 @@ At the very top is **Overview**, the start page. Below it come the sections in t
 ### The start page {since=0.11.6}
 
 - **Search** (“Search settings …”): finds single settings in every section, also those above your level (see below); hits from the instance are labelled “Instance”.
-- **For you**: **Account & security** with the address you are signed in with, the kind of account (e-mail, LDAP or SSO) and the way to sign-in & devices and – from level Normal – the **Security check** {since=0.13.0}; **Your setup** with **Appearance** (with a small preview that shows your choice right away), **Notifications** and **This device** (offline use here); your storage and your AI quota as rings ([Storage & AI](/account-limits#storage-ai-in-the-settings)).
+- **For you**: **Account & security** with the address you are signed in with, the kind of account (e-mail, LDAP or SSO) and the way to sign-in & devices and – from level Normal – the **Security check** {since=0.13.0}; **Your setup** with **Theme** {since=0.15.1} (with a small preview that shows your choice right away), **Notifications** and **This device** (offline use here); your storage and your AI quota as rings ([Storage & AI](/account-limits#storage-ai-in-the-settings)).
 - **Workspace at a glance**: your role, members and guests, spaces and pages, each a tile leading into **General**, **Members**, **Spaces** and **Import & export** – up to your level. {since=0.13.0}
 - **Instance** (admins only): one card with the instance's state – problems and notices, version, uptime – and **To the instance overview**, which opens [Instance at a glance](/administration#instance-at-a-glance). {since=0.13.0}
 - **Settings level**: the switch for your [level](#settings-levels).
@@ -105,6 +105,8 @@ The settings file holds the choice, not the form.
 ## Show and hide features {since=0.11.0}
 
 If you don't need something, hide it under **Settings → Features**. There is a switch per feature: **Flashcards**, **Whiteboards**, **Notebooks**, **Journal**, **Dashboards**, **Workflows**, **draw.io**, **AI**, **More views** (board, calendar, timeline, gallery, chart, feed and sprints – table and list always stay), **Forms**, **Meetings** and **Comments** – the comments switch also hides comments that exist ([Hide comments](/collaboration#hide-comments)).
+
+With **AI** off – by you, for the workspace or for the instance – everything that belongs to the AI goes: in the settings the section **AI**, the AI parts of **Storage & AI** (then **Storage**) and **API & AI assistants** (then **API**, without AI assistants and the tokens' AI permission) and the **Feature assistant**; in the app every AI button and menu, device AI included. {since=0.15.1}
 
 {{screenshot:settings-features-desktop}}
 

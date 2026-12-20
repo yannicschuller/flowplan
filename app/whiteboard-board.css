@@ -1180,6 +1180,20 @@ p.wb-frame-notes {
 .whiteboard-embed:has(.wb-static.wb-dark-canvas) {
   background: var(--bg);
 }
+/* "Dunkel" (#1374): the dark canvas in light mode brings the dark theme's
+   colours along (globals.css [data-theme="dark"]), so the rules above and
+   the parts inside read the same as in dark mode. */
+:root:not([data-theme="dark"]) :is(.whiteboard.wb-dark-canvas, .wb-static.wb-dark-canvas, .whiteboard-embed:has(.wb-static.wb-dark-canvas)) {
+  --bg: #16151b;
+  --surface: #1d1c23;
+  --hover: #29272f;
+  --border: #2e2c35;
+  --text: #ecebf1;
+  --muted: #8e8a98;
+  --secondary: #b3afbd;
+  color: var(--text);
+  color-scheme: dark;
+}
 .wb-dark-canvas .wb-grid-dot {
   fill: color-mix(in srgb, var(--text) 22%, var(--bg));
 }

@@ -1875,6 +1875,22 @@ a.icon-button {
 .home-footnote > .kbd-hint {
   margin-left: auto;
 }
+/* The search's shortcut on the start page (#1374): a small box with its ×. */
+.home-search-hint {
+  width: fit-content;
+  margin-left: auto;
+  padding: 2px 2px 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+.home-search-hint > .kbd-hint {
+  margin-left: 0;
+}
+.home-search-hint > .icon-button {
+  width: 22px;
+  height: 22px;
+}
 .page-top-actions {
   display: flex;
   align-items: center;
@@ -9368,7 +9384,8 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     margin-top: 30px;
     font-size: 10px;
   }
-  .home-footnote > .kbd-hint {
+  .home-footnote > .kbd-hint,
+  .home-search-hint {
     display: none;
   }
   .page-content,

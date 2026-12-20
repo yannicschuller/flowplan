@@ -26,9 +26,25 @@
 }
 /* Looks like a field and opens the quick search (components/command-
    palette.tsx); typing starts there. */
+/* The search field and the tree filter's button (#1374) in one row. */
+.sidebar-search-row {
+  display: flex;
+  gap: var(--space-1);
+}
+.sidebar-search-row > .sidebar-filter-toggle {
+  flex: none;
+  width: var(--control-md);
+  height: var(--control-md);
+}
+.sidebar-search-row > .sidebar-filter-toggle.active {
+  color: var(--text);
+  background: var(--hover);
+}
 .sidebar-search {
   justify-content: flex-start;
   gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
   width: 100%;
   height: var(--control-md);
   padding: 0 var(--space-2) 0 var(--space-3);
