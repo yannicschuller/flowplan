@@ -80,6 +80,8 @@ Welche Symbole unten stehen, wählst du selbst: unter **Einstellungen → Darste
 
 Ausgeblendetes bleibt über die [Schnellsuche](/search-and-notifications) erreichbar. Auf dem Telefon fehlt es auch unter **Mehr**, nur **Einstellungen** bleibt dort immer. Blendest du **Einstellungen** aus, steht der Eintrag im Menü des Arbeitsbereichs oben links. Was der Arbeitsbereich für alle ausblendet (Lernen, Graph), bleibt ausgeblendet.
 
+**App installieren:** Im Browser steht unten in der Seitenleiste eine kleine Karte **App installieren**; sie führt zu **Einstellungen → Offline & Geräte → Apps** mit der Desktop-App für Windows, macOS und Linux, der Android-App und der App für iPhone und iPad. Das **×** schließt sie bis zum nächsten Besuch; nach dreimal Schließen kommt sie nicht wieder. Für immer aus schaltest du sie dort mit **Hinweis „App installieren“ in der Seitenleiste**. In der Desktop-App und in den Apps für Telefon und Tablet gibt es die Karte nicht. {since=0.15.1}
+
 ## Hilfe und Feedback {since=0.13.0}
 
 Das **?** unten in der Seitenleiste öffnet das Hilfe-Menü mit **Tastenkürzel**, **Dokumentation** und **Feedback**:

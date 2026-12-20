@@ -17,7 +17,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -34,7 +34,7 @@
 .wb-lib-head button {
   display: inline-flex;
   padding: 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--muted);
 }
 .wb-lib-head button:hover {
@@ -47,7 +47,7 @@
   gap: 6px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--muted);
 }
@@ -115,7 +115,7 @@
   gap: 4px;
   min-height: 78px;
   padding: 6px 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text);
@@ -207,7 +207,7 @@
   min-height: 220px;
   resize: vertical;
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -273,7 +273,7 @@
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   max-height: 40vh;
   overflow: auto;
 }
@@ -331,7 +331,7 @@
 .wb-arrange-menu button {
   text-align: left;
   padding: 7px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   color: var(--text);
 }
@@ -389,7 +389,7 @@
 .wb-player-bar button {
   display: inline-flex;
   padding: 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: inherit;
   background: transparent;
 }
@@ -488,7 +488,7 @@
 }
 .wb-timeline-editor input:not([type="checkbox"]) {
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -549,7 +549,7 @@
 .wb-timeline-row button {
   display: inline-flex;
   padding: 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
 }
 .wb-timeline-row button:hover:not(:disabled) {
