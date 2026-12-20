@@ -193,6 +193,9 @@ export class FakeMailServer {
   imapPort = 0;
   smtpPort = 0;
   private servers: Server[] = [];
+  private sockets = new Set<TLSSocket>();
+  // What the client sent (commands without their literals), for a failing test to show.
+  readonly log: string[] = [];
   private idlers = new Set<{ socket: TLSSocket; box: () => FakeMailbox | null; known: () => number; setKnown: (n: number) => void }>();
   private clock: () => Date;
 
@@ -227,6 +230,8 @@ export class FakeMailServer {
   private listen(onSocket: (socket: TLSSocket) => void, port: number): Promise<number> {
     const server = createServer({ key: this.pki.key, cert: this.pki.cert, minVersion: "TLSv1.3" }, (socket) => {
       socket.on("error", () => {});
+      this.sockets.add(socket);
+      socket.on("close", () => this.sockets.delete(socket));
       onSocket(socket);
     });
     server.on("tlsClientError", () => {});
@@ -237,8 +242,9 @@ export class FakeMailServer {
     });
   }
 
+  // Ends every connection too (a browser keeps its IMAP connection open).
   async close() {
-    for (const idler of this.idlers) idler.socket.destroy();
+    for (const socket of this.sockets) socket.destroy();
     await Promise.all(this.servers.map((s) => new Promise<void>((resolve) => s.close(() => resolve()))));
   }
 
@@ -247,8 +253,9 @@ export class FakeMailServer {
     const box = this.mailboxes.get(path)!;
     const message = { uid: box.uidNext++, flags, raw: Buffer.from(raw.replace(/\r?\n/g, "\r\n"), "utf8"), internalDate: date };
     box.messages.push(message);
+    this.log.push(`(delivered to ${path}, ${this.idlers.size} idling)`);
     for (const idler of this.idlers)
-      if (idler.box() === box && idler.known() !== box.messages.length) {
+      if (idler.box() === box) {
         idler.setKnown(box.messages.length);
         idler.socket.write(`* ${box.messages.length} EXISTS${CRLF}`);
       }
@@ -269,7 +276,14 @@ export class FakeMailServer {
     socket.on("close", () => this.idlers.delete(idler));
     const finish = (command: Command) => {
       try {
+        this.log.push(`${command.tag} ${command.text.replace(/\u0000\d+\u0000/g, "{…}").slice(0, 80)}`);
         if (idleTag) return;
+        // Like a real server: news of the selected mailbox with the next
+        // command's answer (and before IDLE starts).
+        if (selected && known !== selected.messages.length) {
+          known = selected.messages.length;
+          write(`* ${known} EXISTS${CRLF}`);
+        }
         this.run(command, {
           write,
           authed: () => authed,
@@ -305,6 +319,7 @@ export class FakeMailServer {
         buffer = buffer.subarray(end + 2);
         if (idleTag) {
           if (line.trim().toUpperCase() === "DONE") {
+            this.log.push("DONE");
             write(`${idleTag} OK IDLE done${CRLF}`);
             idleTag = null;
             this.idlers.delete(idler);

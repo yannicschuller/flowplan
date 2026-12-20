@@ -95,4 +95,8 @@ export type Scene = {
   // Component files whose dialog/menu/popover this scene shows
   // (tests/gallery-coverage.test.ts).
   covers?: string[];
+  // Needs the e2e build (`--dist .next-e2e`, as the pull requests'
+  // screenshots run): the mail client's local fake server
+  // (scripts/gallery/mail-seed.ts). Left out of runs of another build.
+  e2eBuild?: boolean;
 };
