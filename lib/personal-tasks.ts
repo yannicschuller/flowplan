@@ -250,6 +250,22 @@ async function addToJournal(user: Identity, journalId: string, input: TaskInput,
   };
 }
 
+// Dates with a time from the shorthand ("morgen 15:00") as instants in the
+// person's zone; without a zone (or an impossible time) only the day.
+function cellsAtInstants(cells: Record<string, unknown>, zone: string | null): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(cells)) {
+    if (typeof value === "string" && /T\d{2}:\d{2}$/.test(value)) {
+      try {
+        out[key] = zone ? localToInstant(value, zone, "earlier") : value.slice(0, 10);
+      } catch {
+        out[key] = value.slice(0, 10);
+      }
+    } else out[key] = value;
+  }
+  return out;
+}
+
 // A record of the task database, mapped like "Aufgaben in Datenbank
 // verschieben" (#420) and quick capture: the text without the shorthand is
 // the title, its date goes into the due date property, "@name" into the
@@ -291,7 +307,8 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
       unassignedReason = "property";
     }
   }
-  const cells: Record<string, unknown> = { ...parsed.cells };
+  const zone = input.zone && validZone(input.zone) ? input.zone : null;
+  const cells: Record<string, unknown> = cellsAtInstants(parsed.cells, zone);
   if (personField && cells[personField.id] === undefined) cells[personField.id] = user.id;
   const due = properties.find((p) => p.type === "date" && p.due);
   if (due && input.due !== undefined) {
@@ -316,7 +333,6 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
   // The repeat as the record's rule (records count from their date).
   if (due && rule) {
     const version = Number((await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row.id))?.version || 1);
-    const zone = input.zone && validZone(input.zone) ? input.zone : undefined;
     await command(
       user,
       { action: "row.repeat", pageId: db.id, rowId: row.id, version, repeat: { freq: rule.freq, interval: rule.interval, weekdays: rule.weekdays, day: rule.day, field: due.id, ...(zone ? { timeZone: zone } : {}) } },
@@ -462,16 +478,7 @@ async function captureIntoDatabase(user: Identity, db: Page, input: TaskInput, b
   const { text: written, rule } = repeatIn(input.text);
   const { parsed, properties } = await databaseShorthand(user, db, written, input);
   const zone = input.zone && validZone(input.zone) ? input.zone : null;
-  const cells: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(parsed.cells)) {
-    if (typeof value === "string" && /T\d{2}:\d{2}$/.test(value)) {
-      try {
-        cells[key] = zone ? localToInstant(value, zone, "earlier") : value.slice(0, 10);
-      } catch {
-        cells[key] = value.slice(0, 10);
-      }
-    } else cells[key] = value;
-  }
+  const cells = cellsAtInstants(parsed.cells, zone);
   const due = properties.find((p) => p.type === "date" && p.due);
   if (due && input.due !== undefined) {
     if (input.due) cells[due.id] = input.due;
