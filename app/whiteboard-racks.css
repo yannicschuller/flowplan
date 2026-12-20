@@ -53,7 +53,7 @@
 }
 .wb-cable-label span {
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: #ffffff;
   color: #1f2328;
   font-weight: 600;
@@ -77,7 +77,7 @@
   align-items: center;
   gap: 4px;
   padding: 8px 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -106,7 +106,7 @@
   height: 100%;
   align-content: start;
   padding: 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text);
@@ -147,7 +147,7 @@
   right: 6px;
   display: inline-flex;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--muted);
   border: 1px solid var(--border);
@@ -180,7 +180,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px 10px 0;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -287,14 +287,14 @@
 .wb-rack-toggle {
   display: inline-flex;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--hover);
   gap: 2px;
 }
 .wb-rack-toggle button {
   flex: 1;
   padding: 5px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--secondary);
   font-size: 12.5px;
 }
@@ -312,7 +312,7 @@
 }
 .wb-rack-totals div {
   padding: 6px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
 }
@@ -365,7 +365,7 @@
   margin: 0;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 .wb-rack-devices li + li {
@@ -422,7 +422,7 @@
   max-height: 340px;
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 4px;
 }
 .wb-rack-port-row {
@@ -430,7 +430,7 @@
   flex-direction: column;
   gap: 3px;
   padding: 5px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .wb-rack-port-row + .wb-rack-port-row {
   border-top: 1px solid var(--border);
@@ -466,7 +466,7 @@
 .wb-rack-port-main .icon {
   display: inline-flex;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
 }
 .wb-rack-port-main .icon:hover {
@@ -496,7 +496,7 @@
 }
 .wb-rack-add-ports {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 6px 8px;
 }
 .wb-rack-add-ports summary {
@@ -527,7 +527,7 @@
   gap: 6px;
   align-items: baseline;
   padding: 6px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
   font-size: 12.5px;
@@ -558,7 +558,7 @@
 }
 .wb-rack-tabs button {
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--secondary);
   font-weight: 500;
 }
@@ -796,7 +796,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -847,7 +847,7 @@
 .wb-device-card-copy {
   display: inline-flex;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
 }
 .wb-device-card-close:hover,
@@ -887,7 +887,7 @@
 }
 .wb-device-card-net {
   padding: 6px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .wb-device-card-net dd {

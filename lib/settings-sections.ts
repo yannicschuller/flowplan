@@ -119,6 +119,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Passkeys", en: "Passkeys" }, anchor: "passkeys" },
       { title: { de: "Zwei-Faktor-Anmeldung", en: "Two-factor sign-in" }, keywords: { de: "2fa authenticator code wiederherstellungscodes", en: "2fa authenticator code recovery codes" }, anchor: "two-factor" },
       { title: { de: "Angemeldete Geräte", en: "Signed-in devices" }, keywords: { de: "sitzungen abmelden", en: "sessions sign out" }, anchor: "sessions" },
+      { title: { de: "Abmelden", en: "Sign out" }, keywords: { de: "abmelden ausloggen logout dieses gerät", en: "sign out log out logout this device" }, anchor: "sign-out" },
       { title: { de: "Ende-zu-Ende-Verschlüsselung", en: "End-to-end encryption" }, keywords: { de: "e2ee schlüssel passphrase wiederherstellungsschlüssel", en: "e2ee key passphrase recovery key" }, anchor: "encryption", level: "expert" },
       {
         title: { de: "Notfallzugriff", en: "Emergency access" },
@@ -203,6 +204,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         keywords: { de: "whiteboard board fläche hintergrund dunkel hell dunkelmodus farbschema immer hell", en: "whiteboard board canvas background dark light dark mode colour scheme color always light" },
         anchor: "whiteboard-canvas",
         level: "normal",
+      },
+      {
+        title: { de: "Ecken", en: "Corners" },
+        keywords: { de: "ecken rund eckig abgerundet radius kanten form stil", en: "corners round rounded sharp square radius edges shape style" },
+        anchor: "corners",
       },
       {
         title: { de: "Animationen", en: "Animations" },
@@ -423,7 +429,8 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     keywords: { de: "offline synchronisierung gerät kopie cache", en: "offline sync device copy cache" },
     entries: [
       { title: { de: "Offline-Nutzung", en: "Offline use" }, anchor: "offline", level: "normal" },
-      { title: { de: "Apps für iPhone, iPad, Android und Computer", en: "Apps for iPhone, iPad, Android and computers" }, keywords: { de: "app herunterladen app store apk android iphone ipad desktop", en: "app download app store apk android iphone ipad desktop" }, anchor: "apps" },
+      { title: { de: "Apps für Computer, Android, iPhone und iPad", en: "Apps for computers, Android, iPhone and iPad" }, keywords: { de: "app herunterladen app store apk android iphone ipad desktop windows macos linux", en: "app download app store apk android iphone ipad desktop windows macos linux" }, anchor: "apps" },
+      { title: { de: "Hinweis „App installieren“", en: "“Install the app” hint" }, keywords: { de: "app installieren hinweis seitenleiste ausblenden nicht mehr zeigen", en: "install app hint sidebar hide do not show again" }, anchor: "install-hint" },
       // The desktop app (flowplan#1191): its card, and its own settings,
       // which open in the app's settings window (lib/desktop-settings.ts).
       {

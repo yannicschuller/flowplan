@@ -24,6 +24,8 @@ import { setUserNextcloudEmbedsAuto, userNextcloudEmbedsAuto } from "./user-next
 import { setUserFormattingToolbar, userFormattingToolbar } from "./user-formatting-toolbar";
 import { setUserToolbarLayout, userToolbarLayoutState } from "./user-toolbar-layout";
 import { setUserMotion, userMotion } from "./user-motion";
+import { setUserCorners, userCorners } from "./user-corners";
+import { setUserInstallHint, userInstallHint } from "./user-install-hint";
 import { setUserFullWidthPages, userFullWidthPages } from "./user-page-width";
 import { setUserCommentMargin, userCommentMargin } from "./user-comment-margin";
 import { setUserPageComments, setUserSubpageList, userPageLayout } from "./user-page-layout";
@@ -582,6 +584,10 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     ...(await userToolbarLayoutState(user.id).then(({ layout, standard, custom }) => ({ toolbarLayout: layout, toolbarLayoutDefault: standard, toolbarLayoutCustom: custom }))),
     // "Animationen" (#260, lib/motion-pref.ts).
     motion: await userMotion(user.id),
+    // "Ecken" (#1374, lib/corners-pref.ts).
+    corners: await userCorners(user.id),
+    // "App installieren" in the sidebar: how often it was closed (#1374, lib/install-hint.ts).
+    installHint: await userInstallHint(user.id),
     // "Seiten in voller Breite anzeigen" (#257, lib/page-width-pref.ts).
     fullWidthPages: await userFullWidthPages(user.id),
     // "Textkommentare: am Rand / unter dem Dokument" (#387, lib/comment-margin-pref.ts).
@@ -1568,6 +1574,14 @@ async function runCommand(
       // "Animationen": normal, reduced or off (#260, lib/motion-pref.ts).
       case "profile.motion":
         result = await setUserMotion(user, b.motion);
+        break;
+      // "Ecken": sharp, medium or round (#1374, lib/corners-pref.ts).
+      case "profile.corners":
+        result = await setUserCorners(user, b.corners);
+        break;
+      // "App installieren" closed, off for good or on again (#1374, lib/install-hint.ts).
+      case "profile.installHint":
+        result = await setUserInstallHint(user, b.installHint);
         break;
       // Every page at full width for the caller (#257, lib/page-width-pref.ts).
       case "profile.fullWidthPages":

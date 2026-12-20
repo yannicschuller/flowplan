@@ -78,7 +78,7 @@
    page, record or person as a chip in the text's own colour, so it reads
    on every fill and on the dark canvas. */
 .wb-mention {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 0.25em;
   background: color-mix(in srgb, currentColor 12%, transparent);
   text-decoration: none;
@@ -320,7 +320,7 @@ a.wb-mention:hover {
 .wb-embed-bar button {
   display: inline-flex;
   padding: 3px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: inherit;
   cursor: pointer;
 }
@@ -340,7 +340,7 @@ a.wb-mention:hover {
   height: 100%;
   color: #1f2937;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .wb-pdf .wb-embed-bar {
   background: #f1f3f5;
@@ -455,7 +455,7 @@ a.wb-mention:hover {
 .wb-minimap svg {
   display: block;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .wb-minimap svg:focus-visible {
   outline: 2px solid var(--blue);
@@ -485,7 +485,7 @@ a.wb-mention:hover {
   width: 300px;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -564,7 +564,7 @@ a.wb-mention:hover {
 }
 .wb-frame-grip {
   padding: 4px 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   cursor: grab;
   touch-action: none;
@@ -600,7 +600,7 @@ a.wb-mention:hover {
   top: 3px;
   min-width: 18px;
   padding: 0 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #1f2937cc;
   color: #ffffff;
   font-size: 11px;
@@ -620,7 +620,7 @@ a.wb-mention:hover {
   min-width: 0;
   padding: 3px 6px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font-weight: 600;
@@ -641,7 +641,7 @@ input.wb-frame-name:focus {
 .wb-frame-actions button {
   display: inline-flex;
   padding: 4px 5px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--secondary);
 }
 .wb-frame-actions button:hover {
@@ -658,7 +658,7 @@ input.wb-frame-name:focus {
   margin: 6px 0 2px;
   padding: 6px 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   font: inherit;
@@ -682,7 +682,7 @@ p.wb-frame-notes {
   display: grid;
   gap: 6px;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -768,7 +768,7 @@ p.wb-frame-notes {
   max-height: 30%;
   overflow: auto;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -784,7 +784,7 @@ p.wb-frame-notes {
   display: block;
   max-width: none;
   background: #ffffff;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 /* ---------- Style bar menus ---------- */
@@ -866,7 +866,7 @@ p.wb-frame-notes {
   justify-items: center;
   padding: 4px;
   border: 2px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 .wb-pdf-pick-page.is-checked {
@@ -1077,7 +1077,7 @@ p.wb-frame-notes {
 .wb-template-card .wb-static {
   width: 100%;
   background: #fafbfc;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   pointer-events: none;
 }
 .wb-template-card strong {
@@ -1277,7 +1277,7 @@ p.wb-frame-notes {
   justify-content: center;
   width: 3.2em;
   height: 2.2em;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
   background: #1f2937;
 }
@@ -1660,7 +1660,7 @@ p.wb-frame-notes {
 .wb-mind-keys kbd {
   font: 11.5px var(--font-mono);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--border);
   background: var(--surface, var(--hover));
   color: var(--text);
