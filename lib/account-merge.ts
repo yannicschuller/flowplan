@@ -217,6 +217,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "sample_spaces.user_id": "move",
   "home_defaults.updated_by": "move",
   "journal_unlocks.user_id": "move",
+  // Who set a journal's PIN: they may unlock it with their passkey.
+  "journal_settings.lock_set_by": "move",
   // Protected pages (#950): an unlock belongs to a session (dropped with
   // the sessions); who set a space's protection password moves.
   "space_unlocks.user_id": "drop",
