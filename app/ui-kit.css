@@ -245,7 +245,7 @@ button.ui-chip[aria-expanded="true"] {
   height: 18px;
   padding: 0 5px;
   border-radius: var(--radius-full);
-  background: var(--blue-light);
+  background: var(--count-emphasis);
   color: var(--blue);
   font-weight: 600;
   text-align: center;

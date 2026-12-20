@@ -135,6 +135,13 @@
   --space-6: 24px;
   --space-7: 28px;
   --space-8: 32px;
+  /* The width of the list pages (My tasks, Inbox, Meetings, Trash, Tags …):
+     one value, so switching between them keeps the column (#1354). */
+  --list-page-width: 1100px;
+  /* A CountBadge that calls for attention (unread, new tasks): a pill in
+     the accent's tint that stands out from the sidebar in light mode as
+     the dark theme's does (#1354). */
+  --count-emphasis: color-mix(in srgb, var(--blue) 16%, var(--bg));
   font-family: var(--font-ui);
   font-feature-settings: "ss01", "cv05";
   color-scheme: light;
@@ -5338,7 +5345,7 @@ tr:hover .row-open,
 }
 .utility-content {
   padding: 48px 55px 80px;
-  max-width: 1100px;
+  max-width: var(--list-page-width);
   margin: auto;
 }
 .utility-title {
@@ -5754,7 +5761,7 @@ tr:hover .row-open,
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 9px;
+  gap: var(--space-2);
   margin-top: 24px;
 }
 .modal .settings-section {
@@ -8906,6 +8913,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --secondary: #b3afbd;
   --blue: #959bff;
   --blue-light: #2a2a55;
+  --count-emphasis: var(--blue-light);
   --row-stripe: #1a1920;
   --accent-strong: #b9bcff;
   /* Hovered primary buttons: the lighter lavender of --accent-strong,
@@ -24808,6 +24816,7 @@ h3 .block-reactions {
     --border: #d8d8d8;
     --blue: #1f3fbf;
     --blue-light: #eef0fb;
+    --count-emphasis: color-mix(in srgb, var(--blue) 16%, var(--bg));
     --row-stripe: #f7f7f5;
     /* Inline code and highlights as on the light page (also when printed
        from the dark theme). */
@@ -28933,12 +28942,6 @@ h3 .block-reactions {
 }
 
 /* ---------- Database tools: automations and workflow ---------- */
-.dropdown-hint {
-  margin-left: auto;
-  padding-left: 12px;
-  color: var(--muted);
-  font-size: 11px;
-}
 .automations > p.muted {
   margin: 0 0 14px;
 }
@@ -33546,10 +33549,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   opacity: 0.55;
   cursor: not-allowed;
 }
+/* A hint at the right end of a menu item: one look in every menu (#1354),
+   as .dropdown-item-hint (app/postpone-options.css). */
 .dropdown-hint {
   margin-left: auto;
-  padding-left: 8px;
-  font-size: 11px;
+  padding-left: var(--space-3);
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .ai-writer.ai-writer-aside {

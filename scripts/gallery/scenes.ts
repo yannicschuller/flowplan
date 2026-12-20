@@ -1100,6 +1100,7 @@ const pages: Scene[] = [
     id: "meetings-list",
     group: "Pages",
     title: "Meetings – the next days",
+    covers: ["app/page-loading.css"],
     realTime: true,
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
@@ -1282,6 +1283,7 @@ const pages: Scene[] = [
     id: "sidebar-tool-menu",
     group: "Pages",
     title: "Sidebar – menu of a bottom symbol",
+    covers: ["components/sidebar-tools.tsx"],
     path: "#home",
     devices: ["desktop"],
     steps: async (page) => {
@@ -1452,7 +1454,7 @@ const pages: Scene[] = [
     id: "tasks-postpone",
     group: "Pages",
     title: "My tasks – postpone a task",
-    covers: ["components/move-to-menu.tsx"],
+    covers: ["components/move-to-menu.tsx", "app/postpone-options.css", "app/mobile-ux.css"],
     path: "#tasks",
     steps: async (page) => {
       await page.locator(".my-tasks-group li", { hasText: "Book a room for the workshop" }).getByRole("button", { name: /^Move .* to …$/ }).click();
@@ -4479,7 +4481,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Import",
     path: "#settings/data",
-    covers: ["components/import-wizard.tsx", "components/step-dialog.tsx"],
+    covers: ["components/import-wizard.tsx", "components/step-dialog.tsx", "app/mobile-ux.css"],
     steps: async (page) => {
       await page.getByRole("button", { name: "Import …" }).click();
       await page.getByRole("dialog", { name: "Import" }).waitFor();
@@ -5086,6 +5088,19 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
 
 const authScenes: Scene[] = [
   { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true },
+  // The language menu of the sign-in page: a popover, a sheet on phones.
+  {
+    id: "sign-in-language",
+    group: "Auth",
+    title: "Sign-in – language menu",
+    path: "/login",
+    signedOut: true,
+    covers: ["components/i18n.tsx"],
+    steps: async (page) => {
+      await page.getByRole("button", { name: /^Language: / }).click();
+      await menu(page).waitFor();
+    },
+  },
   {
     id: "sign-in-password",
     group: "Auth",
