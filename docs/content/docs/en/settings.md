@@ -43,17 +43,16 @@ You open **Settings** in the sidebar. Your personal settings and – if you are 
 
 ### The sidebar {since=0.11.6}
 
-At the very top is **Overview**, the start page. Below it come the sections in the groups **Personal**, **Connections**, **Workspace** and **Help & info** – each up to your [level](#settings-levels). Admins then see the heading **Instance – admins only** with **Overview** ([Instance at a glance](/administration#instance-at-a-glance), {since=0.13.0}) and the groups **People**, **Data**, **Services**, **Security** and **Operations**. A dot next to a section means a warning is waiting there. A click on a group's heading folds and unfolds it, **Expand all** and **Collapse all** do so for every group; your device remembers it, the instance's groups start folded, and the group of the open section always stays open. {since=0.12.3} While a section is open, the sidebar has a search field of its own. There is no separate administration any more; in the command palette (++⌘/Ctrl K++), **Settings: Instance** takes you to the instance's settings.
+At the very top is **Overview**, the start page. Below it come the sections in the groups **Personal**, **Connections**, **Workspace** and **Help & info** – each up to your [level](#settings-levels). Admins then see the heading **Instance – admins only** with **Overview** ([Instance at a glance](/administration#instance-at-a-glance), {since=0.13.0}) and the groups **People**, **Data**, **Services**, **Security** and **Operations**. A dot next to a section means a warning is waiting there. A click on a group's heading folds and unfolds it, **Expand all** and **Collapse all** do so for every group; your device remembers it, the instance's groups start folded, and the group of the open section always stays open. {since=0.12.3} While a section is open, the sidebar has a search field of its own.
 
 ### The start page {since=0.11.6}
 
 - **Search** (“Search settings …”): finds single settings in every section, also those above your level (see below); hits from the instance are labelled “Instance”.
-- **For you**: **Account & security** with the address you are signed in with, the kind of account (e-mail, LDAP or SSO) and the way to sign-in & devices and – from level Normal – the **Security check** {since=0.13.0}; **Your setup** with **Appearance** (with a small preview that shows your choice right away), **Notifications** and **This device** (offline use here); your storage and your AI quota as rings ([Storage & AI](/account-limits#storage-ai-in-the-settings)).
+- **For you**: **Account & security** with the address you are signed in with, the kind of account (e-mail, LDAP or SSO) and the way to sign-in & devices and – from level Normal – the **Security check** {since=0.13.0}; **Your setup** with **Theme** {since=0.15.1} (with a small preview that shows your choice right away), **Notifications** and **This device** (offline use here); your storage and your AI quota as rings ([Storage & AI](/account-limits#storage-ai-in-the-settings)).
 - **Workspace at a glance**: your role, members and guests, spaces and pages, each a tile leading into **General**, **Members**, **Spaces** and **Import & export** – up to your level. {since=0.13.0}
 - **Instance** (admins only): one card with the instance's state – problems and notices, version, uptime – and **To the instance overview**, which opens [Instance at a glance](/administration#instance-at-a-glance). {since=0.13.0}
 - **Settings level**: the switch for your [level](#settings-levels).
 
-Every tile leads into its section.
 
 ### Previews {since=0.11.6}
 
@@ -61,7 +60,7 @@ What you set, you see at once: **Appearance & language** shows a sample page, **
 
 ### On a phone {since=0.11.6}
 
-On a phone the start page is stacked: search, **Account & security**, **Your setup**, the rings, the workspace's tiles – two to a row – and for admins the instance's card, then the level switch and **All sections**. Below follows the list of all sections by group, with one line of facts per section and a dot for warnings. A section opens full screen; **← Settings** stays at the top and takes you back.
+On a phone the start page is stacked, followed by all sections by group with a dot for warnings. A section opens full screen; **← Settings** takes you back.
 
 ## Settings levels {since=0.9.7}
 
@@ -107,6 +106,8 @@ The settings file holds the choice, not the form.
 ## Show and hide features {since=0.11.0}
 
 If you don't need something, hide it under **Settings → Features**. There is a switch per feature: **Flashcards**, **Whiteboards**, **Notebooks**, **Journal**, **Dashboards**, **Workflows**, **draw.io**, **AI**, **More views** (board, calendar, timeline, gallery, chart, feed and sprints – table and list always stay), **Forms**, **Meetings** and **Comments** – the comments switch also hides comments that exist ([Hide comments](/collaboration#hide-comments)).
+
+With **AI** off – by you, for the workspace or for the instance – everything that belongs to the AI goes: in the settings the section **AI**, the AI parts of **Storage & AI** (then **Storage**) and **API & AI assistants** (then **API**, without AI assistants and the tokens' AI permission) and the **Feature assistant**; in the app every AI button and menu, device AI included. {since=0.15.1}
 
 {{screenshot:settings-features-desktop}}
 

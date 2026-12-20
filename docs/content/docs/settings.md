@@ -43,17 +43,16 @@ Nach der Einführung wartet in der Seitenleiste die Liste **Erste Schritte** mit
 
 ### Die Seitenleiste {since=0.11.6}
 
-Ganz oben steht **Übersicht**, die Startseite. Darunter folgen die Abschnitte in den Gruppen **Persönlich**, **Verbindungen**, **Arbeitsbereich** und **Hilfe & Info** – jeweils bis zu deiner [Stufe](#einstellungsstufen). Admins sehen danach die Überschrift **Instanz – nur für Admins** mit **Übersicht** ([Instanz auf einen Blick](/administration#instanz-auf-einen-blick), {since=0.13.0}) und den Gruppen **Personen**, **Daten**, **Dienste**, **Sicherheit** und **Betrieb**. Ein Punkt neben einem Abschnitt heißt: Dort wartet eine Warnung. Ein Klick auf die Überschrift einer Gruppe klappt sie zu und wieder auf, **Alle aufklappen** und **Alle zuklappen** alle auf einmal; das merkt sich dein Gerät, die Gruppen der Instanz sind anfangs zugeklappt, und die Gruppe des geöffneten Abschnitts bleibt immer offen. {since=0.12.3} Solange ein Abschnitt offen ist, hat die Seitenleiste ein eigenes Suchfeld. Eine eigene Administration gibt es nicht mehr; in der Befehlspalette (++⌘/Strg K++) führt **Einstellungen: Instanz** zu den Einstellungen der Instanz.
+Ganz oben steht **Übersicht**, die Startseite. Darunter folgen die Abschnitte in den Gruppen **Persönlich**, **Verbindungen**, **Arbeitsbereich** und **Hilfe & Info** – jeweils bis zu deiner [Stufe](#einstellungsstufen). Admins sehen danach die Überschrift **Instanz – nur für Admins** mit **Übersicht** ([Instanz auf einen Blick](/administration#instanz-auf-einen-blick), {since=0.13.0}) und den Gruppen **Personen**, **Daten**, **Dienste**, **Sicherheit** und **Betrieb**. Ein Punkt neben einem Abschnitt heißt: Dort wartet eine Warnung. Ein Klick auf die Überschrift einer Gruppe klappt sie zu und wieder auf, **Alle aufklappen** und **Alle zuklappen** alle auf einmal; das merkt sich dein Gerät, die Gruppen der Instanz sind anfangs zugeklappt, und die Gruppe des geöffneten Abschnitts bleibt immer offen. {since=0.12.3} Solange ein Abschnitt offen ist, hat die Seitenleiste ein eigenes Suchfeld.
 
 ### Die Startseite {since=0.11.6}
 
 - **Suche** („Einstellung suchen …“): findet einzelne Einstellungen in allen Abschnitten, auch solche über deiner Stufe (siehe unten); Treffer aus der Instanz sind mit „Instanz“ gekennzeichnet.
-- **Für dich**: **Konto & Sicherheit** mit der Adresse, mit der du angemeldet bist, der Kontoart (E-Mail, LDAP oder SSO) und dem Weg zu Anmeldung & Geräten und – ab Stufe Normal – zum **Sicherheitscheck** {since=0.13.0}; **Dein Setup** mit **Erscheinungsbild** (samt kleiner Vorschau, die deine Wahl sofort zeigt), **Benachrichtigungen** und **Dieses Gerät** (Offline-Nutzung hier); dein Speicher und dein KI-Kontingent als Ringe ([Speicher & KI](/account-limits#speicher-ki-in-den-einstellungen)).
+- **Für dich**: **Konto & Sicherheit** mit der Adresse, mit der du angemeldet bist, der Kontoart (E-Mail, LDAP oder SSO) und dem Weg zu Anmeldung & Geräten und – ab Stufe Normal – zum **Sicherheitscheck** {since=0.13.0}; **Dein Setup** mit **Design** {since=0.15.1} (samt kleiner Vorschau, die deine Wahl sofort zeigt), **Benachrichtigungen** und **Dieses Gerät** (Offline-Nutzung hier); dein Speicher und dein KI-Kontingent als Ringe ([Speicher & KI](/account-limits#speicher-ki-in-den-einstellungen)).
 - **Arbeitsbereich auf einen Blick**: deine Rolle, Mitglieder und Gäste, Bereiche und Seiten, je eine Kachel, die zu **Allgemein**, **Mitglieder**, **Bereiche** und **Import & Export** führt – bis zu deiner Stufe. {since=0.13.0}
 - **Instanz** (nur für Admins): eine Karte mit dem Zustand der Instanz – Störungen und Hinweise, Version, Laufzeit – und **Zur Instanz-Übersicht**, die [Instanz auf einen Blick](/administration#instanz-auf-einen-blick) öffnet. {since=0.13.0}
 - **Einstellungsstufe**: der Schalter für deine [Stufe](#einstellungsstufen).
 
-Jede Kachel führt in ihren Abschnitt.
 
 ### Vorschauen {since=0.11.6}
 
@@ -61,7 +60,7 @@ Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt eine Beispi
 
 ### Auf dem Telefon {since=0.11.6}
 
-Auf dem Telefon steht die Startseite untereinander: Suche, **Konto & Sicherheit**, **Dein Setup**, die Ringe, die Kacheln des Arbeitsbereichs – zwei nebeneinander – und für Admins die Karte der Instanz, dann der Schalter für die Stufe und **Alle Bereiche**. Darunter folgt die Liste aller Abschnitte nach Gruppen, mit einer Zeile Fakten je Abschnitt und einem Punkt bei Warnungen. Ein Abschnitt öffnet sich bildschirmfüllend; oben bleibt **← Einstellungen** stehen und führt zurück.
+Auf dem Telefon steht die Startseite untereinander, darunter alle Abschnitte nach Gruppen mit einem Punkt bei Warnungen. Ein Abschnitt öffnet sich bildschirmfüllend; **← Einstellungen** führt zurück.
 
 ## Einstellungsstufen {since=0.9.7}
 
@@ -107,6 +106,8 @@ Die Einstellungsdatei enthält die Wahl, nicht das Formular.
 ## Funktionen ein- und ausblenden {since=0.11.0}
 
 Brauchst du etwas nicht, blendest du es unter **Einstellungen → Funktionen** aus. Je Funktion gibt es einen Schalter: **Lernkarten**, **Whiteboards**, **Notizbücher**, **Journal**, **Dashboards**, **Workflows**, **draw.io**, **KI**, **Weitere Ansichten** (Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed und Sprints – Tabelle und Liste bleiben immer), **Formulare**, **Besprechungen** und **Kommentare** – Kommentare blendet der Schalter auch aus, wo es sie schon gibt ([Kommentare ausblenden](/collaboration#kommentare-ausblenden)).
+
+Ist **KI** aus – von dir, für den Arbeitsbereich oder für die Instanz –, verschwindet alles, was zur KI gehört: in den Einstellungen der Bereich **KI**, die KI-Teile von **Speicher & KI** (dann **Speicher**) und **API & KI-Assistenten** (dann **API**, ohne KI-Assistenten und KI-Recht der Tokens) und der **Funktionsassistent**; in der App jeder KI-Knopf und jedes KI-Menü, auch KI auf dem Gerät. {since=0.15.1}
 
 {{screenshot:settings-features-desktop}}
 

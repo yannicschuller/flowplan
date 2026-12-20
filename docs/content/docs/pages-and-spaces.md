@@ -58,7 +58,7 @@ Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder
 
 **Bilder aus der Bildbibliothek**: Ist die [Bildbibliothek](/configuration-integrations#bildbibliothek) eingerichtet, sucht **Cover ändern** im Reiter **Bildbibliothek** Bilder (oder **Zufällig** passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}
 
-**Auf dem Telefon** hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel – ganz lesbar, lange Titel brechen um – und `⋯`. **Folgen** (Glocke), **Favorit** (Stern) und **Teilen** stehen oben im Menü `⋯` mit ihrem Zustand, darunter **Lesemodus**. Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist **Kommentare** im Menü. Die Wolke des Speicherstands zeigt sich nur offline, während Änderungen unterwegs sind oder bei einem Fehler.
+**Auf dem Telefon** hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel (lange brechen um) und `⋯`. **Folgen** (Glocke), **Favorit** (Stern) und **Teilen** stehen oben im Menü `⋯` mit ihrem Zustand, darunter **Lesemodus**. Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist **Kommentare** im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler.
 
 ### Rechtsklick in der Seitenleiste
 
@@ -66,7 +66,7 @@ Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Sm
 
 ### Seiten filtern
 
-**Seiten filtern** über dem Seitenbaum blendet aus, was nicht passt; übergeordnete Seiten der Treffer bleiben aufgeklappt. <kbd>Esc</kbd> leert den Filter. Vorlagen, Medien, Tags, Graph, Papierkorb, Einstellungen und Hilfe liegen als Symbolleiste unten in der Seitenleiste ([nach deiner Wahl](/settings#symbole-unten-in-der-seitenleiste) {since=0.12.1}). Auf dem Telefon listet sie **Mehr** auf, der letzte Eintrag der Seitenleiste direkt unter **Bereich hinzufügen** {since=0.12.2}; **Tastenkürzel** bleibt iPad und Computer vorbehalten. Design, **Über Flowplan**, Impressum, Datenschutz und **Abmelden** stehen im Menü des Arbeitsbereichs oben.
+**Seiten filtern** blendet im Seitenbaum aus, was nicht passt (Eltern der Treffer bleiben offen); der Trichter neben **Suchen …** öffnet es. {since=0.15.1} Vorlagen, Medien, Tags, Graph, Papierkorb, Einstellungen und Hilfe liegen als Symbolleiste unten in der Seitenleiste ([nach deiner Wahl](/settings#symbole-unten-in-der-seitenleiste) {since=0.12.1}). Auf dem Telefon listet sie **Mehr** auf, der letzte Eintrag der Seitenleiste direkt unter **Bereich hinzufügen** {since=0.12.2}; **Tastenkürzel** bleibt iPad und Computer vorbehalten. Design, **Über Flowplan**, Impressum, Datenschutz und **Abmelden** stehen im Menü des Arbeitsbereichs oben.
 
 ## Ordnen und verschieben
 

@@ -19,8 +19,8 @@ test("the appearance follows the device unless light or dark is chosen", async (
 
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/#settings/appearance");
-  const appearance = page.getByRole("radiogroup", { name: "Erscheinungsbild" });
-  await expect(appearance.getByRole("radio", { name: "Automatisch" })).toBeChecked();
+  const appearance = page.getByRole("radiogroup", { name: "Design", exact: true });
+  await expect(appearance.getByRole("radio", { name: "Wie das Gerät" })).toBeChecked();
   expect(await theme()).toBe("dark");
   // The device switches to light: the open page follows.
   await page.emulateMedia({ colorScheme: "light" });
@@ -31,10 +31,10 @@ test("the appearance follows the device unless light or dark is chosen", async (
   await expect.poll(theme).toBe("dark");
   await page.reload();
   expect(await theme()).toBe("dark");
-  await expect(page.getByRole("radiogroup", { name: "Erscheinungsbild" }).getByRole("radio", { name: "Dunkel" })).toBeChecked();
+  await expect(page.getByRole("radiogroup", { name: "Design", exact: true }).getByRole("radio", { name: "Dunkel" })).toBeChecked();
 
   // Back to automatic: light again, like the device.
-  await page.getByRole("radiogroup", { name: "Erscheinungsbild" }).getByText("Automatisch").click();
+  await page.getByRole("radiogroup", { name: "Design", exact: true }).getByText("Wie das Gerät").click();
   await expect.poll(theme).toBe("light");
   expect(await page.evaluate(() => localStorage.getItem("flowplan-theme"))).toBeNull();
 });

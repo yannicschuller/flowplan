@@ -62,6 +62,7 @@ test("the language list in the settings shows flags and the automatic choice", a
 test("Русский in the settings switches the interface to Russian", async ({ page }, info) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
+  try {
   await page.goto("/#settings/appearance");
   const select = page.getByRole("combobox", { name: "Sprache" });
   await expect(select).toBeAttached({ timeout: 60_000 });
@@ -71,7 +72,8 @@ test("Русский in the settings switches the interface to Russian", async (
   const russian = page.getByRole("combobox", { name: "Язык" });
   await expect(russian).toBeAttached({ timeout: 30_000 });
   await expect(russian).toHaveValue("ru");
-  await expect(page.getByText("Язык и внешний вид").first()).toBeVisible();
+  // The card "Sprache und Design" (#1374).
+  await expect(page.getByText("Язык и тема").first()).toBeVisible();
   await page.screenshot({ path: `test-results/language-menu/${info.project.name}-settings-ru.png` });
   // The workspace in Russian.
   await page.goto("/");
@@ -85,4 +87,8 @@ test("Русский in the settings switches the interface to Russian", async (
   await page.locator(".language-select").click();
   await page.locator(".fp-select-list").getByText(/^🌐/).click();
   await expect(page.locator("html")).not.toHaveAttribute("lang", "ru", { timeout: 30_000 });
+  } finally {
+    // The demo account is shared by the specs: never leave it in Russian.
+    await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.language", language: null } });
+  }
 });

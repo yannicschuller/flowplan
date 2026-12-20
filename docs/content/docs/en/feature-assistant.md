@@ -37,7 +37,7 @@ Admins also set which features **new accounts** start with ([Features for new ac
 ## Where the assistant shows {since=0.13.0}
 
 - **In a new account's introduction** as the step **What do you need?**, after **What would you like to start with?** ([The introduction](/settings#the-introduction)). The answer there already answers the first question, for example **Study & writing** → **Learning**. Accounts that went through the introduction do not see the step – not even when they open the introduction again.
-- **Any time** under **Settings → Features → Feature assistant → Open assistant**.
+- **Any time** under **Settings → Features → Feature assistant → Open assistant** – while **AI** is on; with the AI off the assistant is not there ([Show and hide features](/settings#show-and-hide-features)). {since=0.15.1}
 - **For admins** as the step **What does your instance need?** – see [For the whole instance](#for-the-whole-instance).
 
 **Skip step** (in the introduction) or **Cancel** changes nothing.
