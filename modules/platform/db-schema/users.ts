@@ -28,6 +28,7 @@ export const usersTable = pgTable("users", {
   external_link_icon: bigint({ mode: "number" }),
   quote_shortcut: text(),
   google_embeds: bigint({ mode: "number" }),
+  nextcloud_embeds: bigint({ mode: "number" }),
   formatting_toolbar: text(),
   toolbar_layout: text(),
   motion: text(),

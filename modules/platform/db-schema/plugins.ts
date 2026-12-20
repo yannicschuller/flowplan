@@ -15,4 +15,7 @@ export const pluginsTable = pgTable("plugins", {
   created_by: text(),
   created_at: bigint({ mode: "number" }).notNull(),
   updated_at: bigint({ mode: "number" }).notNull(),
+  kind: text().notNull().default(sql`'url'`),
+  active_version: text(),
+  blocked: bigint({ mode: "number" }).notNull().default(sql`0`),
 });
