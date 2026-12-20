@@ -62,7 +62,7 @@ Eine Frage nach der anderen, als große Kacheln; die Punkte oben zeigen, wo du b
 
 Wählst du **Allein**, entfallen die Fragen 3 bis 5, und Antworten darauf zählen nicht mehr. Ein Nein dort wiegt wie ein Nein zur KI: Der Baustein bleibt aus, auch wenn **Mit einem Team** ihn vorschlagen würde. {since=0.14.0}
 
-Mit der Tastatur: ++tab++ erreicht die Antworten, ++space++ wählt eine; **Weiter** und **Zurück** wechseln die Frage. Nach der letzten zeigt **Vorschlag ansehen** das Ergebnis.
+Mit der Tastatur: ++tab++ erreicht die Antworten, ++space++ wählt eine; **Nächste Frage** {since=0.15.1} und **Zurück** wechseln die Frage. Nach der letzten zeigt **Vorschlag ansehen** das Ergebnis.
 
 ## Der Vorschlag {since=0.13.0}
 
@@ -72,9 +72,9 @@ Mit den Schaltern passt du den Vorschlag an; eine umgestellte Karte sagt **Von d
 
 Was die Administration für die Instanz oder die Eigentümer für den Arbeitsbereich ausgeschaltet haben, ist ausgegraut, nennt den Grund und lässt sich nicht einschalten; der Assistent ändert daran nichts.
 
-## Mit eigenen Worten (KI) {since=0.13.0}
+## KI-Vorschlag aus deiner Beschreibung {since=0.13.0}
 
-Hat die Instanz [KI](/ai) und ist die KI-Funktion **Funktionsassistent** für dich an, steht neben den Fragen ein Feld **Beschreib kurz, wofür du Flowplan nutzt**. **Mit KI vorschlagen** schickt den Text (bis 1.000 Zeichen) mit der Liste der Bausteine in einer Anfrage an die KI der Instanz – sonst nichts von dir oder deinen Seiten. Die KI wählt nur aus dieser Liste; ihre Gründe stehen auf den Karten mit **Vorschlag der KI**, deine Antworten auf die Fragen zählen mit. Auch hier ändert sich nichts ohne **Übernehmen**. Die Anfrage zählt zu deinem [KI-Kontingent](/ai-quotas).
+Hat die Instanz [KI](/ai) und ist die KI-Funktion **Funktionsassistent** für dich an, steht neben den Fragen unter **KI-Vorschlag aus deiner Beschreibung** {since=0.15.1} ein Feld **Beschreib kurz, wofür du Flowplan nutzt**. **Mit KI vorschlagen** schickt den Text (bis 1.000 Zeichen) mit der Liste der Bausteine in einer Anfrage an die KI der Instanz – sonst nichts von dir oder deinen Seiten. Die KI wählt nur aus dieser Liste; ihre Gründe stehen auf den Karten mit **Vorschlag der KI**, deine Antworten auf die Fragen zählen mit. Auch hier ändert sich nichts ohne **Übernehmen**. Die Anfrage zählt zu deinem [KI-Kontingent](/ai-quotas).
 
 Admins schalten die Funktion unter **Einstellungen → Instanz → KI** ab, du selbst unter **Einstellungen → KI**. Ohne KI, wenn **KI** im Arbeitsbereich aus ist oder du sie ausgeblendet hast, fehlt das Feld – die Fragen funktionieren immer, auch wenn die KI einmal keinen brauchbaren Vorschlag liefert.
 

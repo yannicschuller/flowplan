@@ -6,7 +6,7 @@ keywords: Begriffe, Glossar, Umzug, Notion, AFFiNE, Anytype, Obsidian, Evernote,
 
 Was du aus Notion, AFFiNE, Anytype, Obsidian, Evernote, Confluence, Google Docs oder BookStack kennst – und wie es in Flowplan heißt.
 
-Dieselbe Übersicht zeigt die [Einführung](/settings#die-einfuehrung) im Schritt **So heißt das hier**, nachdem du unter **Woher kommst du?** ein Werkzeug gewählt hast. **Gleich** heißt: dieselbe Idee unter diesem Namen; **ähnlich**: nah dran, mit dem Unterschied im Hinweis; **keine Entsprechung**: Flowplan hat nichts Vergleichbares – der Hinweis sagt, was du stattdessen nimmst. Wie du die Inhalte herüberholst, steht unter [Umzug zu Flowplan](/migrate).
+Dieselbe Übersicht zeigt die [Einführung](/settings#die-einfuehrung) im Schritt **So heißt das hier**, nachdem du unter **Woher kommst du?** ein Werkzeug gewählt hast, und jederzeit **Einstellungen → Über Flowplan → Begriffe für Umsteiger** {since=0.15.1}. **Gleich** heißt: dieselbe Idee unter diesem Namen; **ähnlich**: nah dran, mit dem Unterschied im Hinweis; **keine Entsprechung**: Flowplan hat nichts Vergleichbares – der Hinweis sagt, was du stattdessen nimmst. Wie du die Inhalte herüberholst, steht unter [Umzug zu Flowplan](/migrate).
 
 ## Was überall gleich bleibt {since=0.9.7}
 
