@@ -35,7 +35,7 @@ export function PrintSection() {
         id="print-presets"
         title={t("Meine Druckvorlagen", "My print presets")}
         description={t(
-          "Benannte Einstellungen für „Drucken / PDF“: was auf dem Papier steht (Titelbild, Icon, Tags, Eigenschaften, Seitenzahlen) und wie es aussieht. Du wählst sie im Druckdialog; deine letzte Auswahl merkt sich Flowplan.",
+          "Benannte Einstellungen für „Drucken / PDF“: was auf dem Papier steht (Titelbild, Symbol, Tags, Eigenschaften, Seitenzahlen) und wie es aussieht. Du wählst sie im Druckdialog; deine letzte Auswahl merkt sich Flowplan.",
           "Named settings for “Print / PDF”: what is on the paper (cover image, icon, tags, properties, page numbers) and how it looks. You pick them in the print dialog; Flowplan remembers your last choice.",
         )}
       >

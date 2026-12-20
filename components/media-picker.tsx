@@ -230,7 +230,7 @@ export default function MediaPickerDialog({
             }}
           >
             <UploadSimple size={15} aria-hidden="true" />
-            {t("Vom Gerät hochladen …", "Upload from device…")}
+            {t("Vom Gerät hochladen …", "Upload from device …")}
           </button>
         ) : undefined
       }

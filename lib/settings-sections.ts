@@ -844,7 +844,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Registrierung, Zwei-Faktor-Pflicht, Sitzungsdauer, SSO mit Gruppen, SCIM und LDAP.", en: "Sign-up, required two-factor, session lifetime, SSO with groups, SCIM and LDAP." },
     keywords: { de: "registrierung anmeldung zwei-faktor 2fa sso oidc keycloak scim ldap verzeichnis gruppen zuordnen inaktive konten arbeitsbereiche anlegen", en: "sign-up registration sign-in two-factor 2fa sso oidc keycloak scim ldap directory groups mapping inactive accounts create workspaces" },
     entries: [
-      { title: { de: "Registrierung mit E-Mail und Passwort", en: "Sign-up with email and password" }, anchor: "registration" },
+      { title: { de: "Registrierung mit E-Mail und Passwort", en: "Sign-up with e-mail and password" }, anchor: "registration" },
       { title: { de: "Inaktive Konten sperren", en: "Block inactive accounts" }, anchor: "registration" },
       { title: { de: "Unbestätigte Konten automatisch vormerken", en: "Automatically mark unconfirmed accounts" }, keywords: { de: "e-mail unbestätigt spam löschen", en: "e-mail unconfirmed spam delete" }, anchor: "registration" },
       { title: { de: "Zwei-Faktor-Anmeldung verlangen", en: "Require two-factor sign-in" }, keywords: { de: "2fa", en: "2fa" }, anchor: "two-factor" },

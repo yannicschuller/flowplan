@@ -10,7 +10,7 @@ export function StudySearchHelp() {
     ["is:new · is:learning · is:review", t("nach Zustand", "by state")],
     ["is:suspended · is:buried · is:leech", t("ausgesetzt, zurückgestellt, Lernbremse", "suspended, buried, leech")],
     ["is:flagged · flag:1", t("markiert (1 rot, 2 orange, 3 grün, 4 blau; 0 ohne)", "flagged (1 red, 2 orange, 3 green, 4 blue; 0 none)")],
-    ["tag:biologie · tag:bio*", t("Schlagwort (mit * am Anfang passend)", "tag (with * matching the start)")],
+    ["tag:biologie · tag:bio*", t("Tag (mit * am Anfang passend)", "tag (with * matching the start)")],
     ["type:cloze", t("Kartentyp: basic, cloze, typed, choice, occlusion", "card type: basic, cloze, typed, choice, occlusion")],
     ["prop:due<=3", t("fällig in höchstens 3 Tagen (0 heute, negativ überfällig)", "due within 3 days (0 today, negative overdue)")],
     ["prop:ivl>=30", t("Intervall in Tagen", "interval in days")],

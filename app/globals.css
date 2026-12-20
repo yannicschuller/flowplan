@@ -20,6 +20,8 @@
      a workspace's own accent (#196, lib/workspace-theme.ts) changes them. */
   --focus-border: #8ab4f4;
   --focus-ring: #3b3fd81a;
+  /* Every disabled control, whatever it is (#1354, DESIGN.md "Zustände"). */
+  --disabled-opacity: 0.45;
   --cell-selection: #3b3fd81f;
   /* A selected row, column or block of cells (#240): clearly marked. */
   --cell-selection-strong: #3b3fd833;
@@ -194,7 +196,7 @@ button {
   border-radius: var(--radius-sm);
 }
 button:disabled {
-  opacity: 0.45;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 /* Only with a mouse: iOS keeps :hover on the last element a finger
@@ -732,7 +734,7 @@ a.icon-button {
   white-space: nowrap;
 }
 .sidebar-tab:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
 .sidebar-tab-badge {
@@ -1024,7 +1026,7 @@ a.icon-button {
 }
 @media (prefers-reduced-motion: no-preference) {
   .tree-branch {
-    animation: fade-in 0.16s ease-out;
+    animation: fade-in var(--motion-base) var(--ease-standard);
   }
 }
 .nav-section {
@@ -1130,7 +1132,7 @@ a.icon-button {
   margin-left: -13px;
   opacity: 0.7;
   transform: rotate(90deg);
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .space-collapsed .space-toggle .space-caret {
   transform: none;
@@ -1632,7 +1634,7 @@ a.icon-button {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
-  transition: box-shadow 0.16s;
+  transition: box-shadow var(--motion-base);
 }
 .recent-card:hover {
   background: var(--bg);
@@ -2258,7 +2260,7 @@ a.icon-button {
    colour, which struck through misspelled words of open tasks. Ticking off
    fades it in once the drawn line (lib/motion.ts) has crossed the text. */
 .document-editor ul[data-type="taskList"] > li > div > :not(ul, ol) {
-  transition: color 0.2s ease;
+  transition: color var(--motion-slow) var(--ease-out);
 }
 .document-editor li[data-checked="true"] > div > :not(ul, ol),
 .document-editor ul[data-type="taskList"] > li[data-checked="true"] > div > :not(ul, ol) {
@@ -2267,7 +2269,7 @@ a.icon-button {
 }
 @media (prefers-reduced-motion: no-preference) {
   .document-editor ul[data-type="taskList"] > li[data-checked="true"] > div > :not(ul, ol) {
-    animation: strike-in 0.15s ease 0.2s backwards;
+    animation: strike-in var(--motion-base) var(--ease-standard) 0.2s backwards;
   }
 }
 @keyframes strike-in {
@@ -2763,7 +2765,7 @@ span.task-status-icon[data-status="done"]::after {
   cursor: pointer;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.12s ease, visibility 0s linear 0.3s;
+  transition: opacity var(--motion-fast) var(--ease-out), visibility 0s linear 0.3s;
 }
 .block-caption[data-kind="table"] .block-caption-add {
   top: 2px;
@@ -2948,8 +2950,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   margin: 0 0 12px;
   border-radius: var(--radius-sm);
   transition:
-    background-color 0.12s ease,
-    box-shadow 0.12s ease;
+    background-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
 }
 .document-editor summary {
   cursor: pointer;
@@ -3017,7 +3019,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   outline-offset: 1px;
 }
 .toggle-arrow svg {
-  transition: transform 0.15s var(--ease-out);
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .toggle-block[open] > summary > .toggle-arrow svg {
   transform: rotate(90deg);
@@ -3089,7 +3091,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   box-shadow: 0 1px 3px #1d1a1418;
   cursor: grab;
   touch-action: none;
-  transition: background-color 0.1s ease, color 0.1s ease;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 .table-handle.row {
   width: 16px;
@@ -3122,7 +3124,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   background: transparent;
   color: var(--muted);
   opacity: 0.55;
-  transition: background-color 0.1s ease, opacity 0.1s ease;
+  transition: background-color var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
 }
 .table-add.row {
   height: 14px;
@@ -3443,7 +3445,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   pointer-events: none;
   background: linear-gradient(to right, transparent, var(--bg));
   opacity: 0;
-  transition: opacity 0.14s ease;
+  transition: opacity var(--motion-base) var(--ease-out);
 }
 .scroll-fade.scroll-more::after {
   opacity: 1;
@@ -4864,7 +4866,7 @@ tr:hover .row-open,
   touch-action: none;
   opacity: 0;
   z-index: 2;
-  transition: opacity 0.12s;
+  transition: opacity var(--motion-fast);
 }
 .timeline-range:hover .timeline-link-handle,
 .timeline-link-handle:focus-visible,
@@ -5526,7 +5528,7 @@ tr:hover .row-open,
   background: var(--modal-overlay-tint);
   backdrop-filter: blur(3px);
   z-index: var(--z-modal-overlay);
-  animation: fade-in 0.12s ease;
+  animation: fade-in var(--motion-fast) var(--ease-standard);
 }
 /* A sheet dragged down (components/sheet-gesture.ts): the tint moves to a
    layer of its own without a filter, which fades with the drag; the blurred
@@ -5576,7 +5578,7 @@ tr:hover .row-open,
   padding-top: var(--modal-pad-top);
   padding-bottom: var(--modal-pad-bottom);
   box-shadow: var(--shadow);
-  animation: fade-in 0.12s ease;
+  animation: fade-in var(--motion-fast) var(--ease-standard);
   outline: none;
 }
 /* All four corners stay round while the dialog scrolls (#205). The box is
@@ -5634,7 +5636,7 @@ tr:hover .row-open,
     0 1px 0 transparent,
     -80px 1px 0 transparent,
     80px 1px 0 transparent;
-  transition: box-shadow 0.15s ease;
+  transition: box-shadow var(--motion-base) var(--ease-out);
 }
 /* WebKit (Safari, the iPad and Mac apps) places a sticky heading with a
    negative offset against the scroll area below the dialog's top padding,
@@ -6818,7 +6820,7 @@ td:hover .link-cell-edit,
   background: var(--bg);
   box-shadow: 0 1px 3px #14244426;
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-base);
 }
 .media-item:hover .media-select,
 .media-item:focus-within .media-select,
@@ -7067,7 +7069,7 @@ mark[data-color],
 .document-editor [data-resize-handle] {
   z-index: 2;
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-base);
 }
 /* The handles show on the image pointed at, being resized or selected.
    Touch screens (#642): only on the selected image (a tap selects it) –
@@ -7413,8 +7415,8 @@ mark[data-color],
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+    border-color var(--motion-base) var(--ease-out),
+    background-color var(--motion-base) var(--ease-out);
 }
 .template-grid > button:hover {
   border-color: var(--blue);
@@ -7798,7 +7800,7 @@ mark[data-color],
   border-radius: var(--radius-full);
   background: var(--hover);
   box-shadow: inset 0 0 0 1px var(--border);
-  transition: background 0.18s var(--ease-out);
+  transition: background var(--motion-base) var(--ease-out);
 }
 .switch > span {
   position: absolute;
@@ -7809,7 +7811,7 @@ mark[data-color],
   border-radius: 50%;
   background: var(--bg);
   box-shadow: 0 1px 3px #1d1a1440;
-  transition: transform 0.18s var(--ease-out);
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .switch[aria-checked="true"] {
   background: var(--blue);
@@ -7819,7 +7821,7 @@ mark[data-color],
   transform: translateX(16px);
 }
 .switch:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 .switch:focus-visible {
   outline: 2px solid var(--blue);
@@ -8727,7 +8729,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 }
 .history-button:disabled,
 .history-button[aria-disabled="true"] {
-  opacity: 0.35;
+  opacity: var(--disabled-opacity);
   cursor: default;
   background: none;
 }
@@ -10056,7 +10058,7 @@ time.date-chip::before {
   place-items: center;
   color: var(--muted);
   opacity: 0;
-  transition: opacity 0.12s ease;
+  transition: opacity var(--motion-fast) var(--ease-out);
 }
 .document-outline li:hover > .document-outline-link,
 .document-outline li button.document-outline-link:focus-visible {
@@ -10504,7 +10506,7 @@ time.date-chip::before {
   /* The opacity: the dragged row fading in place ([data-drag-source]). */
   transition:
     box-shadow 0.09s var(--ease-out),
-    opacity 0.12s ease;
+    opacity var(--motion-fast) var(--ease-out);
 }
 .page-nav[data-page-id]::before,
 .page-nav[data-page-id]::after {
@@ -12488,7 +12490,7 @@ tr.order-drop-after > td {
   overflow: hidden;
   text-overflow: ellipsis;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) var(--ease-out);
 }
 .cover-credit a {
   color: inherit;
@@ -13502,7 +13504,7 @@ tr.order-drop-after > td {
   display: flex;
   gap: 4px;
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-base);
 }
 .mermaid-block:hover .diagram-tools,
 .mermaid-block:focus-within .diagram-tools {
@@ -13533,7 +13535,7 @@ tr.order-drop-after > td {
   background: var(--hover);
 }
 .diagram-tool:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 .mermaid-block[role="button"] {
@@ -13771,7 +13773,7 @@ tr.order-drop-after > td {
   border-radius: var(--radius-xs);
   z-index: 2;
   user-select: none;
-  transition: opacity 0.12s ease, background-color 0.12s ease;
+  transition: opacity var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
 }
 .document-block-handle.rtl {
   margin-left: 14px;
@@ -13802,7 +13804,7 @@ tr.order-drop-after > td {
   cursor: pointer;
   z-index: 2;
   user-select: none;
-  animation: block-add-in 0.12s ease;
+  animation: block-add-in var(--motion-fast) var(--ease-standard);
 }
 .document-block-add.rtl {
   margin-left: 38px;
@@ -14217,7 +14219,7 @@ details[data-heading] > summary {
   white-space: nowrap;
 }
 .block-menu-item:disabled {
-  opacity: 0.45;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 .block-menu-item:not(:disabled):is(:hover, :focus-visible) {
@@ -14322,7 +14324,7 @@ details[data-heading] > summary {
   color: var(--on-accent);
   cursor: pointer;
   z-index: 2;
-  transition: background 0.12s, border-color 0.12s, transform 0.12s;
+  transition: background var(--motion-fast), border-color var(--motion-fast), transform var(--motion-fast);
 }
 .document-block-pick:hover {
   border-color: var(--blue);
@@ -15147,7 +15149,7 @@ img.inline-comment-mark {
   height: 30px;
   border-radius: 50%;
   font-size: 17px;
-  transition: transform 0.12s var(--ease-out);
+  transition: transform var(--motion-fast) var(--ease-out);
 }
 .reaction-picker button:hover {
   background: var(--hover);
@@ -15709,7 +15711,7 @@ img.inline-comment-mark {
   gap: 10px;
 }
 .template-grid button[disabled] {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 .offline-conflict {
@@ -15778,9 +15780,9 @@ img.inline-comment-mark {
   cursor: pointer;
   user-select: none;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    background-color 0.15s ease;
+    border-color var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out),
+    background-color var(--motion-base) var(--ease-out);
 }
 .fp-select:hover {
   border-color: color-mix(in srgb, var(--border) 60%, var(--muted));
@@ -15819,7 +15821,7 @@ img.inline-comment-mark {
 .fp-select-caret {
   flex-shrink: 0;
   color: var(--muted);
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 .fp-select.open .fp-select-caret {
   transform: rotate(180deg);
@@ -15866,7 +15868,7 @@ img.inline-comment-mark {
   border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.1s ease;
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
 .fp-select-option.active {
   background: var(--hover);
@@ -16025,11 +16027,11 @@ button,
 .tag,
 a {
   transition:
-    background-color 0.14s ease,
-    color 0.14s ease,
-    border-color 0.14s ease,
-    box-shadow 0.14s ease,
-    opacity 0.14s ease;
+    background-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out),
+    opacity var(--motion-base) var(--ease-out);
 }
 /* A pressed button gives a little under the mouse. Not by touch (#377):
    iOS applies :active while a finger rests on a button or swipes over it,
@@ -16093,8 +16095,8 @@ a {
 input,
 textarea {
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out);
 }
 /* Dialogs fade and scale in; side panels slide in from the right. Only
    backwards fill: a scale or translate held after the end would make the
@@ -16177,8 +16179,8 @@ textarea {
 .record-card,
 .recent-card {
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.18s ease;
+    border-color var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out);
 }
 .record-card:hover,
 .recent-card:hover {
@@ -16188,7 +16190,7 @@ textarea {
 .group-toggle svg,
 .nav-caret,
 .fp-select-caret {
-  transition: transform 0.2s var(--ease-out);
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 /* Nothing animates with the system's "reduce motion" or "Animationen:
    Aus": every animation and transition ends at once (still firing their
@@ -16379,7 +16381,7 @@ textarea {
   height: 100%;
   border-radius: inherit;
   background: var(--blue);
-  transition: width 0.2s ease-out;
+  transition: width var(--motion-slow) var(--ease-out);
 }
 .upload-placeholder-status {
   flex: 0 0 auto;
@@ -16405,7 +16407,7 @@ textarea {
   color: var(--text);
 }
 .upload-placeholder-cancel:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -16644,7 +16646,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     opacity: 0;
     transition:
       block-size 0.22s var(--ease-out),
-      opacity 0.18s ease,
+      opacity var(--motion-base) var(--ease-out),
       content-visibility 0.22s allow-discrete;
   }
   .document-editor details[open]::details-content {
@@ -16660,7 +16662,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   animation: presence-pop 0.22s var(--ease-spring) both;
 }
 .presence-item.leaving {
-  animation: presence-out 0.2s ease both;
+  animation: presence-out var(--motion-slow) var(--ease-standard) both;
 }
 .wb-cursor {
   animation: fade-in 0.2s ease both;
@@ -16689,10 +16691,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   gap: 5px;
 }
 .cross-fade-in {
-  animation: fade-in 0.2s ease both;
+  animation: fade-in var(--motion-slow) var(--ease-standard) both;
 }
 .cross-fade-out {
-  animation: fade-out 0.2s ease both;
+  animation: fade-out var(--motion-slow) var(--ease-standard) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -16734,9 +16736,9 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   cursor: pointer;
   user-select: none;
   transition:
-    background-color 0.14s ease,
-    border-color 0.14s ease,
-    color 0.14s ease;
+    background-color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out);
 }
 .multi-options .checkbox-label:hover {
   background: var(--hover);
@@ -18371,7 +18373,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   min-width: 0;
   display: grid;
   gap: 16px;
-  animation: fade-in 0.2s ease backwards;
+  animation: fade-in var(--motion-slow) var(--ease-standard) backwards;
 }
 .settings-body > .settings-section,
 .settings-body > section,
@@ -18578,7 +18580,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   color: var(--text);
   text-decoration: none;
   box-shadow: 0 1px 2px #1724390a;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
 }
 .settings-tile:hover {
   border-color: color-mix(in srgb, var(--blue) 40%, var(--border));
@@ -20369,8 +20371,8 @@ pre,
 .board-column:not(.collapsed) {
   border-radius: var(--radius-md);
   transition:
-    background-color 0.16s ease,
-    box-shadow 0.16s ease;
+    background-color var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out);
 }
 .board-column[data-drop-target] {
   --drop-tint: color-mix(in srgb, var(--blue) 7%, transparent);
@@ -20608,7 +20610,7 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
   .record-card-wrap > .row-order-handle,
   .record-card-wrap .card-open {
     opacity: 0;
-    transition: opacity 0.12s ease;
+    transition: opacity var(--motion-fast) var(--ease-out);
   }
   .record-card-wrap:hover > .row-order-handle,
   .record-card-wrap:focus-within > .row-order-handle,
@@ -20769,8 +20771,8 @@ th[data-field-drop] {
     radial-gradient(28rem 10rem at 100% 0%, var(--blue-light), transparent 70%),
     var(--bg);
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.18s ease;
+    border-color var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out);
 }
 .journal-today.draft {
   border-style: dashed;
@@ -21075,7 +21077,7 @@ th[data-field-drop] {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);
-  transition: border-color 0.15s ease;
+  transition: border-color var(--motion-base) var(--ease-out);
 }
 .journal-memory:hover {
   border-color: color-mix(in srgb, var(--blue) 35%, var(--border));
@@ -21317,7 +21319,7 @@ th[data-field-drop] {
   border-radius: var(--radius-md);
   font-size: 13px;
   border: 1px solid transparent;
-  transition: background 0.15s ease;
+  transition: background var(--motion-base) var(--ease-out);
 }
 .journal-scale.mood button {
   font-size: 18px;
@@ -22333,7 +22335,7 @@ button.task-assignee {
   flex-shrink: 0;
   align-self: center;
   transform: rotate(90deg);
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .my-tasks-group-toggle[aria-expanded="false"] .my-tasks-group-caret {
   transform: none;
@@ -22467,7 +22469,7 @@ button.task-assignee {
    and struck the whole field through once its text was selected. As in the
    documents, ticking off fades the line in (@keyframes strike-in). */
 .my-tasks-group li .my-task-text {
-  transition: color 0.2s ease;
+  transition: color var(--motion-slow) var(--ease-out);
 }
 .my-tasks-group li.checked .my-task-text {
   color: var(--muted);
@@ -22475,7 +22477,7 @@ button.task-assignee {
 }
 @media (prefers-reduced-motion: no-preference) {
   .my-tasks-group li.checked .my-task-text {
-    animation: strike-in 0.15s ease 0.2s backwards;
+    animation: strike-in var(--motion-base) var(--ease-standard) 0.2s backwards;
   }
 }
 /* While the title is edited in place, nothing of a done task's line reaches
@@ -22819,8 +22821,8 @@ button.task-assignee {
 .my-tasks-group {
   border-radius: var(--radius-md);
   transition:
-    background-color 0.12s ease,
-    opacity 0.12s ease;
+    background-color var(--motion-fast) var(--ease-out),
+    opacity var(--motion-fast) var(--ease-out);
 }
 .my-tasks-group.over {
   background: var(--blue-light);
@@ -22850,7 +22852,7 @@ button.task-assignee {
   opacity: 0;
   translate: 0 -50%;
   cursor: grab;
-  transition: opacity 0.12s ease;
+  transition: opacity var(--motion-fast) var(--ease-out);
 }
 .my-tasks-group li:hover > .my-task-handle,
 .my-tasks-group li.dragging > .my-task-handle {
@@ -24297,7 +24299,7 @@ h3 .block-reactions {
   stroke: color-mix(in srgb, var(--text) 22%, transparent);
   stroke-width: 1.2;
   vector-effect: non-scaling-stroke;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) var(--ease-out);
 }
 .graph-edge.parent {
   stroke-dasharray: 3 3;
@@ -24311,14 +24313,14 @@ h3 .block-reactions {
 }
 .graph-node {
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) var(--ease-out);
 }
 .graph-node circle {
   fill: color-mix(in srgb, var(--blue) 70%, var(--bg));
   stroke: var(--bg);
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
-  transition: r 0.15s ease;
+  transition: r var(--motion-base) var(--ease-out);
 }
 .graph-node.kind-database circle { fill: #e0782c; }
 .graph-node.kind-whiteboard circle { fill: #2f9e62; }
@@ -24467,7 +24469,7 @@ h3 .block-reactions {
   background: var(--blue);
   color: var(--on-accent);
   box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--blue) 70%, transparent);
-  transition: transform 0.15s var(--ease-out);
+  transition: transform var(--motion-base) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .voice-recorder .voice-start:hover {
@@ -25786,7 +25788,7 @@ h3 .block-reactions {
   height: 30px;
   border-radius: var(--radius-md);
   font-size: 17px;
-  transition: transform 0.12s var(--ease-out);
+  transition: transform var(--motion-fast) var(--ease-out);
 }
 .text-menu-reactions button:hover {
   background: var(--hover);
@@ -25824,7 +25826,7 @@ h3 .block-reactions {
 /* Cut, copy and paste on right click: a part of them can be unavailable
    (nothing selected, a read-only page, no clipboard to read). */
 .text-menu-clipboard button[aria-disabled="true"] {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 .text-menu-clipboard button[aria-disabled="true"]:hover {
@@ -25930,7 +25932,7 @@ h3 .block-reactions {
 }
 /* All tasks of a checklist at once (#309), greyed out when nothing would change. */
 .text-menu-tasks button:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 .text-menu-tasks button:disabled:hover {
@@ -26227,7 +26229,7 @@ h3 .block-reactions {
   gap: 4px;
   margin: 0 0 2px -6px;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) var(--ease-out);
 }
 .row-title-tools .text-button {
   display: inline-flex;
@@ -26257,7 +26259,7 @@ h3 .block-reactions {
 }
 .row-cover .cover-change {
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) var(--ease-out);
 }
 .row-cover:hover .cover-change,
 .row-cover .cover-change:focus-visible {
@@ -26717,8 +26719,8 @@ h3 .block-reactions {
   text-align: left;
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out);
 }
 .pdf-card:hover,
 .pdf-block:has(> canvas):hover {
@@ -26777,8 +26779,8 @@ h3 .block-reactions {
   text-decoration: none;
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out);
 }
 .model-block:not(:has(.model-card)) > a::before {
   content: "";
@@ -26989,7 +26991,7 @@ h3 .block-reactions {
   display: flex;
   flex-direction: column;
   background: color-mix(in srgb, #16151b 92%, transparent);
-  animation: fade-in 0.15s ease both;
+  animation: fade-in var(--motion-base) var(--ease-standard) both;
 }
 .pdf-viewer-bar {
   display: flex;
@@ -27212,7 +27214,7 @@ h3 .block-reactions {
   color: var(--blue);
 }
 .annotator-tools button:disabled {
-  opacity: 0.35;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 .annotator-tools .annotator-color {
@@ -27521,7 +27523,7 @@ h3 .block-reactions {
   z-index: 2;
 }
 .ink-selection-bar button:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
 }
 .ink-selection-bar .ink-selection-style {
   width: 36px;
@@ -28353,7 +28355,7 @@ h3 .block-reactions {
   font-family: var(--font-ui);
 }
 .flow-link {
-  transition: fill-opacity 0.15s;
+  transition: fill-opacity var(--motion-base);
 }
 .flow-link:hover {
   fill-opacity: 0.6;
@@ -28472,7 +28474,7 @@ h3 .block-reactions {
   color: var(--muted);
   font-size: 14px;
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-base);
 }
 .metric-block:hover .metric-gear,
 .metric-gear:focus-visible,
@@ -29361,7 +29363,7 @@ h3 .block-reactions {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color var(--motion-base), background var(--motion-base);
 }
 .sprint-section.sprint-active {
   border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
@@ -30219,7 +30221,7 @@ h3 .block-reactions {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color var(--motion-base), background var(--motion-base);
 }
 .survey-choice:hover {
   border-color: var(--survey);
@@ -30462,7 +30464,7 @@ h3 .block-reactions {
   border-radius: 50%;
   background: var(--muted);
   opacity: 0.55;
-  transition: background 0.2s, opacity 0.2s, box-shadow 0.2s;
+  transition: background var(--motion-slow), opacity var(--motion-slow), box-shadow var(--motion-slow);
 }
 .survey-save-status.is-pending .survey-save-dot {
   background: transparent;
@@ -30617,7 +30619,7 @@ h3 .block-reactions {
   display: flex;
   flex: none;
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-base);
 }
 .survey-outline li:hover .survey-outline-actions,
 .survey-outline li.selected .survey-outline-actions,
@@ -30763,7 +30765,7 @@ h3 .block-reactions {
   background: var(--bg);
   font-size: 13px;
   text-align: left;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color var(--motion-base), background var(--motion-base);
 }
 .survey-type-grid button:hover,
 .survey-type-grid button:focus-visible {
@@ -31127,7 +31129,7 @@ h3 .block-reactions {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color var(--motion-base), background var(--motion-base);
 }
 .view-type-card:hover {
   border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
@@ -33588,7 +33590,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   padding: 6px 9px;
   border-radius: var(--radius-md);
   text-align: left;
-  transition: background-color 0.15s var(--ease-out, ease);
+  transition: background-color var(--motion-base) var(--ease-out, ease);
 }
 .ai-writer-actions button[role="menuitem"]:hover,
 .ai-writer-actions button[role="menuitem"]:focus-visible {
@@ -34379,7 +34381,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .ai-ask-sources li {
   min-width: 0;
-  animation: ai-chip-in 180ms ease-out both;
+  animation: ai-chip-in var(--motion-base) var(--ease-standard) both;
 }
 .ai-source-chip {
   justify-content: flex-start;
@@ -34607,7 +34609,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-ask-scope .fp-select.ai-ask-pill:focus-within,
 .ai-ask-model .ask-disclosure-button:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--focus-border);
+  box-shadow: 0 0 0 2px var(--blue);
 }
 @media (hover: hover) {
   .ai-ask-scope .fp-select.ai-ask-pill:hover,
@@ -34880,7 +34882,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .ai-ask-only:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--focus-border);
+  box-shadow: 0 0 0 2px var(--blue);
 }
 @media (hover: hover) {
   .ai-ask-only:hover:not(:disabled) {
@@ -35511,7 +35513,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   color: var(--text);
 }
 .ai-ask-sources-toggle svg {
-  transition: transform 160ms ease;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .ai-ask-sources-toggle[aria-expanded="true"] svg {
   transform: rotate(180deg);
@@ -36349,7 +36351,7 @@ td.ai-filled {
   width: 2px;
   background: var(--blue);
   opacity: 0;
-  transition: opacity 0.15s ease 0.1s;
+  transition: opacity var(--motion-base) var(--ease-out) 0.1s;
 }
 .sidebar-resize:hover::after,
 .sidebar-resize:focus-visible::after,
@@ -36648,7 +36650,7 @@ td.ai-filled {
   color: var(--blue);
 }
 .slash-menu-list > .slash-menu-group > button[aria-disabled="true"] {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 .slash-menu-list > .slash-menu-group > button > div {
@@ -36772,7 +36774,7 @@ td.ai-filled {
 @media (hover: hover) and (not (any-pointer: coarse)) {
   .group-fold-tools {
     opacity: 0;
-    transition: opacity 0.12s ease;
+    transition: opacity var(--motion-fast) var(--ease-out);
   }
   .database:hover .group-fold-tools,
   .group-fold-tools:focus-within {
@@ -37523,7 +37525,7 @@ tr:hover .row-open-mark,
   border-color: var(--focus-border);
 }
 .file-thumbs .file-thumb:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
 .file-thumbs-more {
@@ -38522,7 +38524,7 @@ tr:hover .row-open-mark,
     font-weight: 600;
   }
   .mobile-tab:disabled {
-    opacity: 0.4;
+    opacity: var(--disabled-opacity);
   }
   .mobile-tab-icon {
     position: relative;
@@ -39787,7 +39789,7 @@ html.tab-dragging * {
   left: 3px;
   width: 2px;
   background: var(--border);
-  transition: background 0.15s ease;
+  transition: background var(--motion-base) var(--ease-out);
 }
 .split-divider:hover::before,
 .split-divider:focus-visible::before {
@@ -41226,7 +41228,7 @@ html.split-resizing.split-resizing-stacked * {
 /* "Namen ändern" of a member whose name this owner may not change (#975):
    looks disabled, stays focusable and says why when pressed. */
 .ws-item-controls .button[aria-disabled="true"] {
-  opacity: 0.45;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 .ws-item .icon-button,
@@ -41827,7 +41829,7 @@ label.ws-search input {
   background: var(--hover);
 }
 .notebook-menu button:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
 }
 .notebook-notice {
   display: flex;
@@ -42310,7 +42312,7 @@ label.ws-search input {
   background: var(--bg);
 }
 .notebook-selection-actions button:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
 }
 .notebook-selection-actions button.danger {
   color: var(--danger);
@@ -42854,7 +42856,7 @@ label.ws-search input {
   background: #ffffff22;
 }
 .notebook-presentation-bar button:disabled {
-  opacity: 0.35;
+  opacity: var(--disabled-opacity);
 }
 .notebook-presentation-tools {
   display: flex;
@@ -43028,7 +43030,7 @@ label.ws-search input {
 }
 @media (prefers-reduced-motion: no-preference) {
   .ink-block-tip {
-    animation: ink-block-tip-in 200ms ease-out;
+    animation: ink-block-tip-in var(--motion-slow) var(--ease-standard);
   }
 }
 @keyframes ink-block-tip-in {
@@ -44804,7 +44806,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   color: var(--text);
 }
 .journal-daynav button:disabled {
-  opacity: 0.45;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 .journal-daynav-middle {
@@ -46127,11 +46129,11 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   border-radius: var(--radius-xs);
   user-select: none;
   -webkit-user-select: none;
-  transition: opacity 0.12s ease;
+  transition: opacity var(--motion-fast) var(--ease-out);
 }
 .heading-fold svg {
   transform: rotate(90deg);
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .heading-fold[aria-expanded="false"] svg {
   transform: none;
@@ -46175,7 +46177,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   opacity: 0;
   user-select: none;
   -webkit-user-select: none;
-  transition: opacity 0.12s ease;
+  transition: opacity var(--motion-fast) var(--ease-out);
 }
 .document-editor :is(h1, h2, h3, h4, h5, h6):hover > .heading-link {
   opacity: 0.7;
@@ -46640,7 +46642,7 @@ html.native-app body {
   font-size: 13px;
 }
 .ink-image-text:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
 }
 .ink-selection-bar label.ink-image-alpha {
   display: inline-flex;
@@ -48440,7 +48442,7 @@ a.favorite-nav.selected {
   font-size: var(--text-sm);
 }
 .settings-level-switch label:has(input:focus-visible) {
-  outline: 2px solid var(--focus-ring, var(--blue));
+  outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
 /* A search result or link above the level. */
@@ -48941,9 +48943,9 @@ td > span > .required-missing:only-child {
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--hover) 70%, transparent);
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    opacity 0.15s ease;
+    background-color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out),
+    opacity var(--motion-base) var(--ease-out);
 }
 .my-tasks-column h2 {
   display: flex;

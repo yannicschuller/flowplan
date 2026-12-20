@@ -21,8 +21,8 @@ test("page icons come from the icon library in a colour and size", async ({
   const read = async () =>
     (await (await page.request.get(`/api/pages/${p.id}`)).json()).page;
   await page.goto(`/#page=${p.id}`);
-  await page.getByTitle("Seiten-Icon ändern").click();
-  const dialog = page.getByRole("dialog", { name: "Seiten-Icon" });
+  await page.getByTitle("Seitensymbol ändern").click();
+  const dialog = page.getByRole("dialog", { name: "Seitensymbol" });
   await dialog.getByRole("tab", { name: "Symbole" }).click();
   await dialog.getByLabel("Symbole durchsuchen").fill("ziel");
   await dialog.getByRole("radio", { name: "Farbe Rot" }).click();
@@ -33,7 +33,7 @@ test("page icons come from the icon library in a colour and size", async ({
   const hero = page.locator(".large-page-icon svg");
   await expect(hero).toHaveAttribute("fill", "#d44c47");
   const small = (await hero.boundingBox())!.width;
-  await page.getByTitle("Seiten-Icon ändern").click();
+  await page.getByTitle("Seitensymbol ändern").click();
   await dialog.getByLabel("Symbolgröße").selectOption("large");
   await expect.poll(async () => (await read()).icon_size).toBe("large");
   await expect

@@ -390,7 +390,7 @@ function LinkedPage({ ctx, channel, update }: { ctx: ChatContext; channel: Chann
                 aria-expanded={open && matches.length > 0}
                 aria-controls={`${id}-pages`}
                 aria-label={linked ? t("Andere Seite verknüpfen", "Link another page") : t("Seite verknüpfen", "Link a page")}
-                placeholder={linked ? t("Andere Seite suchen …", "Search another page…") : t("Seite oder Datenbank suchen …", "Search a page or database…")}
+                placeholder={linked ? t("Andere Seite suchen …", "Search another page …") : t("Seite oder Datenbank suchen …", "Search a page or database …")}
                 value={query}
                 onFocus={() => setOpen(true)}
                 onChange={(e) => {

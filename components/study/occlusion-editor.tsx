@@ -411,7 +411,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
             <button type="button" aria-label={t("Gruppe lösen", "Ungroup")} title={t("Gruppe lösen (G)", "Ungroup (G)")} disabled={!canUngroup} onClick={ungroup} className="occlusion-ungroup">
               <ExcludeSquare size={18} />
             </button>
-            <button type="button" aria-label={t("Auswahl löschen", "Delete selection")} title={t("Auswahl löschen (Entf)", "Delete selection (Del)")} disabled={!chosen.length} onClick={() => remove(selected)}>
+            <button type="button" aria-label={t("Auswahl löschen", "Delete selection")} title={t("Auswahl löschen", "Delete selection") + keyHints.suffix("Delete")} disabled={!chosen.length} onClick={() => remove(selected)}>
               <Trash size={18} />
             </button>
           </div>

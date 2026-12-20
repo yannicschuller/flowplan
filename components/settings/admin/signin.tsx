@@ -88,10 +88,10 @@ export default function SigninSection() {
         {data.localLogin && (
           <InstanceSwitch
             field="allowSignup"
-            label={t("Registrierung mit E-Mail und Passwort", "Sign-up with email and password")}
+            label={t("Registrierung mit E-Mail und Passwort", "Sign-up with e-mail and password")}
             description={
               s.allowSignup
-                ? t("Jede Person kann sich mit E-Mail und Passwort ein Konto anlegen.", "Anyone can create an account with email and password.")
+                ? t("Jede Person kann sich mit E-Mail und Passwort ein Konto anlegen.", "Anyone can create an account with e-mail and password.")
                 : t(
                     "Aus: Nur eingeladene Adressen legen ein Konto an; der Knopf „Registrieren“ ist ausgeblendet. Das erste Konto einer Instanz verwaltet sie.",
                     "Off: only invited addresses create an account; the “Sign up” button is hidden. The first account of an instance administers it.",
@@ -186,7 +186,7 @@ export default function SigninSection() {
           title={t("Zwei-Faktor-Anmeldung", "Two-factor sign-in")}
           description={t(
             "Für Konten mit E-Mail und Passwort: Authenticator-App oder Passkey. SSO-Konten regelt der Anbieter.",
-            "For accounts with email and password: authenticator app or passkey. SSO accounts are handled by the provider.",
+            "For accounts with e-mail and password: authenticator app or passkey. SSO accounts are handled by the provider.",
           )}
         >
           <InstanceSelect

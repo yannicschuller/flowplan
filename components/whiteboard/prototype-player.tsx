@@ -13,6 +13,7 @@ import { linkTarget } from "@/lib/whiteboard-diagram-model";
 import { followLink, frameContents, hotspots, prototypeFrames } from "@/lib/whiteboard-prototype";
 import { WhiteboardDefs, WhiteboardShape, type PageRef } from "./render";
 import { useBoardColors } from "./board-colors";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 export function PrototypePlayer({
   items,
@@ -25,6 +26,7 @@ export function PrototypePlayer({
   pages: PageRef[];
   onClose: () => void;
 }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const colors = useBoardColors();
   const frames = useMemo(() => prototypeFrames(items), [items]);
@@ -89,7 +91,7 @@ export function PrototypePlayer({
         <button type="button" className={hint ? "active" : undefined} onClick={() => setHint(true)} aria-label={t("Klickbare Stellen zeigen", "Show clickable areas")} title={t("Klickbare Stellen zeigen", "Show clickable areas")}>
           <CursorClick size={18} />
         </button>
-        <button type="button" onClick={onClose} aria-label={t("Prototyp beenden", "Close prototype")} title={t("Beenden (Esc)", "Close (Esc)")}>
+        <button type="button" onClick={onClose} aria-label={t("Prototyp beenden", "Close prototype")} title={t("Beenden", "Close") + keyHints.suffix("Escape")}>
           <X size={18} />
         </button>
       </div>

@@ -106,7 +106,7 @@ export function FeedbackSettings() {
         >
           {choices.length > 0 && (
             <Select id={formId} className="control-md" value={stored ? key(stored) : ""} disabled={status.state === "saving"} onChange={(e) => chooseForm(e.target.value)}>
-              {!stored && <option value="">{t("Formular wählen …", "Choose a form…")}</option>}
+              {!stored && <option value="">{t("Formular wählen …", "Choose a form …")}</option>}
               {options.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}

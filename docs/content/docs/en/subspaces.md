@@ -34,7 +34,7 @@ Open the menu by right-clicking the sub-space, with **⋯** on its row, with the
 - **New page** and **Add sub-space** in this sub-space
 - **Move up** / **Move down**
 - **Expand all** / **Collapse all**: its pages and the sub-spaces below
-- **Copy link**, [Keep offline](/what-works-offline#keep-offline) and **Export as Markdown…**
+- **Copy link**, [Keep offline](/what-works-offline#keep-offline) and **Export as Markdown …**
 - **Delete** (for whoever manages it), with the same question as below
 
 ## Who sees what {since=0.13.0}

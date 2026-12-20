@@ -254,7 +254,7 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
       <h3 className="mon-subhead">{t("Person hinzufügen", "Add a person")}</h3>
       <span className="admin-search dir-members-search">
         <MagnifyingGlass size={16} aria-hidden />
-        <input type="search" aria-label={t("Person suchen", "Search a person")} placeholder={t("Name oder E-Mail suchen …", "Search name or email …")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" aria-label={t("Person suchen", "Search a person")} placeholder={t("Name oder E-Mail suchen …", "Search name or e-mail …")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </span>
       {needle && candidates.length === 0 && <p className="muted">{t("Niemand gefunden.", "Nobody found.")}</p>}
       <ul className="merge-candidates">

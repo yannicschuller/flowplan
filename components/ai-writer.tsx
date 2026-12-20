@@ -39,6 +39,7 @@ import type { WriteRequest } from "@/lib/ai/prompts";
 import { Select } from "./select";
 import { LIST_TURNS, listTurnTransaction, type ListKind } from "@/lib/ai/list-turn";
 import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 export type AiWriterRequest =
   // Actions on selected text (or the current line).
@@ -90,6 +91,7 @@ export function AiWriter({
   // A page of an end-to-end encrypted space: the device only.
   encrypted?: boolean;
 }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const locale = aiLocale(useLocale());
   const box = useRef<HTMLDivElement>(null);
@@ -400,7 +402,7 @@ export function AiWriter({
                 }
               }}
             />
-            <button type="submit" className="icon-button" disabled={!instruction.trim()} aria-label={t("Senden", "Send")} title={t("Senden (Enter)", "Send (Enter)")}>
+            <button type="submit" className="icon-button" disabled={!instruction.trim()} aria-label={t("Senden", "Send")} title={t("Senden", "Send") + keyHints.suffix("Enter")}>
               <PaperPlaneRight size={17} />
             </button>
           </form>

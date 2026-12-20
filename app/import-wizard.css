@@ -24,7 +24,7 @@
   background: var(--surface);
   color: var(--secondary);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color var(--motion-base) var(--ease-out), background var(--motion-base) var(--ease-out);
 }
 .import-wizard-drop > svg {
   flex: none;
@@ -126,7 +126,7 @@
   font-size: var(--text-md);
   font-weight: 550;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color var(--motion-base) var(--ease-out), background var(--motion-base) var(--ease-out);
 }
 .import-wizard-tile input {
   position: absolute;

@@ -483,7 +483,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
           <Legend items={dseries.map((x) => ({ label: x.label, color: x.color }))} />
           <BarChart
             title={t("Zustellungen je Tag", "Deliveries per day")}
-            description={t("Erfolgreich zugestellte Webhooks, Push-Nachrichten und E-Mails je Tag, 7 Tage.", "Successfully delivered webhooks, push messages and emails per day, 7 days.")}
+            description={t("Erfolgreich zugestellte Webhooks, Push-Nachrichten und E-Mails je Tag, 7 Tage.", "Successfully delivered webhooks, push messages and e-mails per day, 7 days.")}
             labels={bg.deliveries.days.map((x) => shortDay(x.day))}
             tips={bg.deliveries.days.map((x) => longDay(x.day))}
             series={dseries}

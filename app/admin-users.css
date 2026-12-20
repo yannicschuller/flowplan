@@ -806,7 +806,7 @@
 .ux-more-caret {
   flex: none;
   color: var(--muted);
-  transition: rotate 0.15s ease;
+  transition: rotate var(--motion-base) var(--ease-out);
 }
 .ux-more[open] .ux-more-caret {
   rotate: 90deg;
@@ -845,7 +845,7 @@
   border-top-color: color-mix(in srgb, #c43a3a 14%, var(--border));
 }
 .ux-danger .button:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 [data-theme="dark"] .modal.ux-drawer {
   box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45);

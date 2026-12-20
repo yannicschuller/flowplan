@@ -307,7 +307,7 @@ export default function UsersSection() {
               <input
                 type="search"
                 aria-label={t("Benutzer suchen", "Search users")}
-                placeholder={t("Name oder E-Mail suchen …", "Search name or email …")}
+                placeholder={t("Name oder E-Mail suchen …", "Search name or e-mail …")}
                 value={query}
                 onChange={(e) => changeQuery(e.target.value)}
               />
@@ -2011,7 +2011,7 @@ function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users:
             <p className="muted">{t("Mit welchem Konto derselben Person?", "With which account of the same person?")}</p>
             <span className="admin-search">
               <MagnifyingGlass size={16} aria-hidden />
-              <input type="search" autoFocus aria-label={t("Konto suchen", "Search account")} placeholder={t("Name oder E-Mail suchen …", "Search name or email …")} value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input type="search" autoFocus aria-label={t("Konto suchen", "Search account")} placeholder={t("Name oder E-Mail suchen …", "Search name or e-mail …")} value={query} onChange={(e) => setQuery(e.target.value)} />
             </span>
             <ul className="merge-candidates">
               {candidates.map((x) => (

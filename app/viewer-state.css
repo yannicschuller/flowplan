@@ -13,7 +13,7 @@
   padding: 0 var(--safe-right, 0px) var(--safe-bottom, 0px) var(--safe-left, 0px);
   background: var(--bg);
   color: var(--text);
-  animation: fade-in 0.15s ease both;
+  animation: fade-in var(--motion-base) var(--ease-standard) both;
 }
 .viewer-state:focus {
   outline: none;
@@ -54,7 +54,7 @@
   color: var(--secondary);
   font-size: 14px;
   /* A quick load shows only the frame, no flash of the spinner. */
-  animation: fade-in 0.2s ease 0.25s both;
+  animation: fade-in var(--motion-slow) var(--ease-standard) 0.25s both;
 }
 .viewer-state-spinner {
   width: 28px;

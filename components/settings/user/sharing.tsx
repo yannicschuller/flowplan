@@ -334,7 +334,7 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
           )}
         </>
       );
-      details = [s.subpages ? t("mit Unterseiten", "with subpages") : "", ...protection(s.password, s.expiresAt), s.since ? t(`seit ${day(s.since)}`, `since ${day(s.since)}`) : "", s.by ? t(`von ${s.by}`, `by ${s.by}`) : ""];
+      details = [s.subpages ? t("mit Unterseiten", "with sub-pages") : "", ...protection(s.password, s.expiresAt), s.since ? t(`seit ${day(s.since)}`, `since ${day(s.since)}`) : "", s.by ? t(`von ${s.by}`, `by ${s.by}`) : ""];
       control =
         row.can.write && s.token && !s.rowId ? (
           <Select aria-label={t(`Recht des Links „${s.name}“`, `Right of the link “${s.name}”`)} value={s.role} disabled={busy} onChange={(e) => void act({ action: "share.role", pageId, token: s.token, role: e.target.value })}>

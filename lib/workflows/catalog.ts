@@ -349,7 +349,7 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
   },
   "notify.person": {
     name: ["Person benachrichtigen", "Notify person"],
-    description: ["Benachrichtigung in der App, per Push, E-Mail oder Chat-App.", "A notification in the app, by push, email or chat app."],
+    description: ["Benachrichtigung in der App, per Push, E-Mail oder Chat-App.", "A notification in the app, by push, e-mail or chat app."],
   },
 };
 

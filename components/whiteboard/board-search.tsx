@@ -93,8 +93,8 @@ export function BoardSearch({
       {tags.length > 0 && (
         <label className="wb-search-tag">
           <Tag size={15} aria-hidden="true" />
-          <span>{t("Nur Zettel mit Schlagwort", "Only notes tagged")}</span>
-          <Select value={tag} onChange={(e) => onTag(e.target.value)} aria-label={t("Nur Zettel mit Schlagwort", "Only notes tagged")}>
+          <span>{t("Nur Zettel mit Tag", "Only notes tagged")}</span>
+          <Select value={tag} onChange={(e) => onTag(e.target.value)} aria-label={t("Nur Zettel mit Tag", "Only notes tagged")}>
             <option value="">{t("– alle –", "– all –")}</option>
             {tags.map((entry) => (
               <option key={entry.tag} value={entry.tag}>

@@ -6629,7 +6629,7 @@ export default function WorkspaceApp({
                   <Dropdown.Separator className="dropdown-separator" />
                   <Dropdown.Item className="dropdown-item" onSelect={() => void openProfileSwitcher()}>
                     <ArrowsLeftRight />
-                    {t("Instanz wechseln …", "Switch instance…")}
+                    {t("Instanz wechseln …", "Switch instance …")}
                   </Dropdown.Item>
                 </>
               )}
@@ -6993,7 +6993,7 @@ export default function WorkspaceApp({
                               <Dropdown.Separator className="dropdown-separator" />
                               <Dropdown.Item className="dropdown-item" onSelect={() => setSpaceExport(space.id)}>
                                 <DownloadSimple />
-                                {t("Als Markdown exportieren …", "Export as Markdown…")}
+                                {t("Als Markdown exportieren …", "Export as Markdown …")}
                               </Dropdown.Item>
                             </>
                           )}
@@ -7003,7 +7003,7 @@ export default function WorkspaceApp({
                               <Dropdown.Separator className="dropdown-separator" />
                               <Dropdown.Item className="dropdown-item" onSelect={() => pickFilePages(space.id, null)}>
                                 <UploadSimple />
-                                {t("Datei hochladen …", "Upload file…")}
+                                {t("Datei hochladen …", "Upload file …")}
                               </Dropdown.Item>
                             </>
                           )}

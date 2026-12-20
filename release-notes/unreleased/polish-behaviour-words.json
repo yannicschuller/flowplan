@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Einheitlicher: Der Tastaturfokus ist überall ein gut sichtbarer Ring in der Akzentfarbe, deaktivierte Knöpfe sind gleich blass, Übergänge folgen der Einstellung „Animationen“, Tooltips zeigen Tastenkürzel in einer Form. Gleiche Wörter: „Tag“ und „Symbol“ statt „Schlagwort“ und „Icon“.",
+  "en": "More consistent: keyboard focus is a clearly visible ring in the accent colour everywhere, disabled buttons dim alike, transitions follow the “Animations” setting and tooltips show shortcuts in one form. The same words for the same things, such as “e-mail” and “sub-page”.",
+  "issues": [
+    1354
+  ]
+}

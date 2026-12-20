@@ -600,7 +600,7 @@ button.sh-value:hover {
 .sh-caret {
   width: 12px;
   height: 12px;
-  transition: transform 0.15s var(--ease-out, ease);
+  transition: transform var(--motion-base) var(--ease-out, ease);
 }
 [dir="rtl"] .sh-caret {
   transform: scaleX(-1);

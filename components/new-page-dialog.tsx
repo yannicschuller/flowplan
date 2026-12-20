@@ -317,7 +317,7 @@ export function NewPageDialog({
           <p className="np-upload">
             <button type="button" className="text-button" onClick={onUploadFiles}>
               <UploadSimple size={15} aria-hidden="true" />
-              {t("Datei hochladen …", "Upload file…")}
+              {t("Datei hochladen …", "Upload file …")}
             </button>
             <span>
               {database
@@ -384,7 +384,7 @@ function TemplatePropertyValues({ fields, values, members, onChange }: TemplateV
               members={members}
               related={{}}
               commit="change"
-              placeholder={t("Wert eingeben …", "Enter value…")}
+              placeholder={t("Wert eingeben …", "Enter value …")}
               onChange={(next) => onChange(property.key, next === "" ? null : next)}
             />
           );

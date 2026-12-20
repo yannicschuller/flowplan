@@ -421,7 +421,7 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
             </label>
           </div>
           <label>
-            {t("Schlagwörter (mit Komma getrennt)", "Tags (separated by commas)")}
+            {t("Tags (mit Komma getrennt)", "Tags (separated by commas)")}
             <input value={tags} onChange={(e) => setTags(e.target.value)} maxLength={400} placeholder={t("z. B. Team, Planung", "e.g. team, planning")} />
           </label>
           <fieldset className="marketplace-pictures">

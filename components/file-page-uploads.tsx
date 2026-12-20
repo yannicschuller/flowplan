@@ -343,7 +343,7 @@ export function FilePageUploadDialog({
           </button>
           <button className="button primary" disabled={!space}>
             <UploadSimple size={15} aria-hidden="true" />
-            {t("Dateien wählen …", "Choose files…")}
+            {t("Dateien wählen …", "Choose files …")}
           </button>
         </div>
       </form>
