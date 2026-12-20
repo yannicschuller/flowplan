@@ -55,11 +55,11 @@ Mit vielen Tags und Eigenschaften wird die Leiste lang. Der Pfeil ganz links kla
 
 | Eigenschaftstyp | Wert |
 | --- | --- |
-| Text, Webadresse, E-Mail, Telefon | Text bis 2.000 Zeichen; Webadresse, E-Mail und Telefon als Link |
+| Text, URL, E-Mail, Telefon | Text bis 2.000 Zeichen; URL, E-Mail und Telefon als Link |
 | Zahl | eine Zahl |
 | Datum | ein Tag, auf Wunsch mit Uhrzeit |
 | Auswahl / Mehrfachauswahl | eine bzw. mehrere der festgelegten Optionen |
-| Kontrollkästchen | ja oder nein |
+| Checkbox | ja oder nein |
 | Person | ein Mitglied des Arbeitsbereichs |
 | Erstellt am, Geändert am, Erstellt von, Geändert von | werden automatisch aus der Seite gelesen |
 

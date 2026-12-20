@@ -72,7 +72,7 @@ test("databases for notes: kind on creation, capture, share and Markdown import"
   });
   const importing = page.getByRole("dialog", { name: "Markdown importieren" });
   await expect(importing).toContainText("1 Datei wird zu einem Eintrag.");
-  await expect(importing.getByLabel("Fehlende Eigenschaften anlegen")).toBeChecked();
+  await expect(importing.getByLabel("Fehlende Eigenschaften erstellen")).toBeChecked();
   await expect(importing).toContainText("bereich");
   await page.screenshot({ path: `test-results/markdown-import-${info.project.name}.png` });
   await importing.getByRole("button", { name: "Importieren" }).click();

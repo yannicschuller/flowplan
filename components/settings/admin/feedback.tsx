@@ -99,14 +99,14 @@ export function FeedbackSettings() {
                   "A form view of a database you can see. The form must be enabled; whoever may not fill it in gets a notice. Matching text or select properties (Version, Browser, OS, Area, Type) are filled in ahead.",
                 )
               : t(
-                  "Noch kein Formular zur Auswahl: Lege in einer Datenbank eine Formularansicht an und aktiviere sie unter „Formular teilen“.",
+                  "Noch kein Formular zur Auswahl: Erstelle in einer Datenbank eine Formularansicht und aktiviere sie unter „Formular teilen“.",
                   "No form to choose yet: add a form view to a database and enable it under “Share form”.",
                 )
           }
         >
           {choices.length > 0 && (
             <Select id={formId} className="control-md" value={stored ? key(stored) : ""} disabled={status.state === "saving"} onChange={(e) => chooseForm(e.target.value)}>
-              {!stored && <option value="">{t("Formular wählen …", "Choose a form…")}</option>}
+              {!stored && <option value="">{t("Formular wählen …", "Choose a form …")}</option>}
               {options.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}

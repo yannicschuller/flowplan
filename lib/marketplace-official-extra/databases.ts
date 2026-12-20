@@ -182,7 +182,7 @@ export const extraDatabases: ExtraDatabase[] = [
       en: "Track income and expenses by category and month – with totals, a monthly chart and a view of fixed costs.",
     },
     description: {
-      de: "Den Überblick über das eigene Geld behalten.\n\n- Eigenschaften: **Posten**, **Betrag** (Ausgaben negativ), **Art**, **Kategorie**, **Monat**, **Fix**\n- Ansichten: **Diesen Monat** mit Summe, **Nach Kategorie** als Diagramm, **Fixkosten**\n\nEinmal im Monat Kontoauszüge durchgehen, oder Einträge unterwegs über das Formular anlegen.",
+      de: "Den Überblick über das eigene Geld behalten.\n\n- Eigenschaften: **Posten**, **Betrag** (Ausgaben negativ), **Art**, **Kategorie**, **Monat**, **Fix**\n- Ansichten: **Diesen Monat** mit Summe, **Nach Kategorie** als Diagramm, **Fixkosten**\n\nEinmal im Monat Kontoauszüge durchgehen, oder Einträge unterwegs über das Formular erstellen.",
       en: "Keep an overview of your money.\n\n- properties: **item**, **amount** (expenses negative), **type**, **category**, **month**, **fixed**\n- views: **this month** with total, **by category** as a chart, **fixed costs**\n\nGo through the bank statements once a month, or add entries on the go with the form.",
     },
     fields: [

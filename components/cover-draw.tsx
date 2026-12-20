@@ -84,7 +84,7 @@ export default function CoverDraw({
             try {
               png = await renderCover(ink.doc);
             } catch {
-              setError(t("Die Zeichnung konnte nicht gespeichert werden.", "The drawing could not be saved."));
+              setError(t("Die Zeichnung konnte nicht gespeichert werden. Versuche es noch einmal.", "The drawing could not be saved. Try again."));
               setBusy(false);
               return;
             }

@@ -201,7 +201,7 @@ export default function DatabaseForm({
             if (files) throw new Error(t("Dateien lassen sich nur über den Link der Umfrage hochladen.", "Files can only be uploaded through the survey link."));
             // An answer is checked by the server (#333): offline the note.
             requireConnection();
-            if (!(await act({ action: "form.submit", cells: answers }))) throw new Error(t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
+            if (!(await act({ action: "form.submit", cells: answers }))) throw new Error(t("Antwort konnte nicht gespeichert werden. Versuche es noch einmal.", "The answer could not be saved. Try again."));
           }}
           after={
             <button className="button" onClick={() => setDone((d) => !d)}>
@@ -259,7 +259,7 @@ export default function DatabaseForm({
           submitLabel={texts.submitLabel}
           onSubmit={async (values) => {
             requireConnection();
-            if (!(await act({ action: "form.submit", cells: values }))) throw new Error(t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
+            if (!(await act({ action: "form.submit", cells: values }))) throw new Error(t("Antwort konnte nicht gespeichert werden. Versuche es noch einmal.", "The answer could not be saved. Try again."));
             // The thank-you placeholders read formatted answers as text (#1269).
             setSent(plainRichAnswers(fields, asked, values));
           }}

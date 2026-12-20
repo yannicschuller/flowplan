@@ -13,14 +13,14 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 
 | Knoten | Typ | Was er tut | Ausgänge | Ausgaben |
 | --- | --- | --- | --- | --- |
-| Neuer Eintrag ⚡ | `trigger.record.created` | Ein Eintrag wird in einer Datenbank angelegt. | out | `record`, `actor`, `via` |
+| Neuer Eintrag ⚡ | `trigger.record.created` | Ein Eintrag wird in einer Datenbank erstellt. | out | `record`, `actor`, `via` |
 | Eintrag geändert ⚡ | `trigger.record.changed` | Eigenschaften eines Eintrags ändern sich. | out | `record`, `before`, `changed`, `actor` |
 | Eintrag erledigt ⚡ | `trigger.record.done` | Ein Eintrag wird erledigt. | out | `record`, `actor` |
 | Datum erreicht | `trigger.record.date` | Ein Datum eines Eintrags ist erreicht oder überfällig. | out | `record`, `date` |
 | SLA gefährdet oder verpasst | `trigger.record.sla` | Eine [SLA](/projects-and-tickets#sla)-Frist eines Eintrags ist gefährdet oder verpasst. | out | `record`, `level`, `target` |
 | Formularantwort ⚡ | `trigger.form.submitted` | Jemand schickt das Formular einer Datenbank ab. | out | `record`, `answers`, `respondent` |
 | Zeitplan | `trigger.schedule` | Täglich, wöchentlich oder monatlich zu einer Uhrzeit. | out | `slot` |
-| Neue Seite | `trigger.page.created` | Eine Seite wird angelegt. | out | `page`, `actor` |
+| Neue Seite | `trigger.page.created` | Eine Seite wird erstellt. | out | `page`, `actor` |
 | Seite geändert | `trigger.page.changed` | Titel oder Inhalt einer Seite ändert sich (Titel nach 10 Sekunden, Inhalt 2 Minuten nach der letzten Änderung; einstellbar). | out | `page`, `actor`, `changes` |
 | Seite verschoben | `trigger.page.moved` | Eine Seite bekommt eine neue Elternseite oder einen neuen Bereich. | out | `page`, `from`, `to`, `actor` |
 | Tag hinzugefügt | `trigger.page.tagged` | Eine Seite bekommt einen Tag. | out | `page`, `tag`, `actor` |
@@ -29,7 +29,7 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 | Manuell starten | `trigger.manual` | Startet über „Ausführen“, die API oder einen Knopf. | out | `inputs`, `startedBy`, `source` |
 | Eingehender Webhook | `trigger.webhook` | Ein anderer Dienst ruft die Adresse des Workflows auf. | out | `body`, `query`, `headers`, `receivedAt` |
 | E-Mail empfangen | `trigger.mail.received` | Eine E-Mail kommt an einer Adresse an, die an diesen Workflow geht. | out | `mail`, `authenticated` |
-| Neuer Journaltag | `trigger.journal.day` | Die Seite eines Tages wird im Journal angelegt. | out | `day`, `date`, `journal` |
+| Neuer Journaltag | `trigger.journal.day` | Die Seite eines Tages wird im Journal erstellt. | out | `day`, `date`, `journal` |
 
 **Wann „Seite geändert“ auslöst**: Der Auslöser wartet, bis eine Weile nichts mehr geändert wird, und läuft dann einmal. Ändert sich nur der Titel, sind es 10 Sekunden nach der letzten Änderung; sobald auch der Inhalt geändert wurde, 2 Minuten. Unter **Warten nach der letzten Änderung** stellst du das je Auslöser ein: **Sofort**, **10 Sek.**, **1 Min.**, **2 Min.** oder **5 Min.** Ein Auslöser, der nur auf Titel achtet, wird durch Tippen im Text nicht aufgehalten; einer, der auf beides achtet, läuft je Änderungsrunde nur einmal, mit allen Änderungen in `changes`. {since=0.13.0}
 
@@ -49,7 +49,7 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 
 | Knoten | Typ | Was er tut | Ausgänge | Ausgaben |
 | --- | --- | --- | --- | --- |
-| Eintrag anlegen | `action.record.create` | Legt einen Eintrag in einer Datenbank an. | out | `record` |
+| Eintrag erstellen | `action.record.create` | Erstellt einen Eintrag in einer Datenbank. | out | `record` |
 | Eintrag ändern ⚡ | `action.record.update` | Ändert Eigenschaften eines Eintrags. | out | `record`, `before` |
 | Einträge finden | `action.record.find` | Sucht Einträge nach Bedingungen. | out | `records`, `first`, `count` |
 | Vorlage anwenden ⚡ | `action.record.template` | Wendet eine Eintragsvorlage auf einen Eintrag an. | out | `record` |
@@ -59,12 +59,12 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 
 | Knoten | Typ | Was er tut | Ausgänge | Ausgaben |
 | --- | --- | --- | --- | --- |
-| Seite anlegen | `action.page.create` | Legt eine Seite unter einer Elternseite an, auf Wunsch aus einer Seitenvorlage. Der Titel (mit Platzhaltern) gilt auch dann; der Name der Vorlage nur, wenn er leer bleibt. | out | `page` |
+| Seite erstellen | `action.page.create` | Erstellt eine Seite unter einer Elternseite, auf Wunsch aus einer Seitenvorlage. Der Titel (mit Platzhaltern) gilt auch dann; der Name der Vorlage nur, wenn er leer bleibt. | out | `page` |
 | An Seite anhängen | `action.page.append` | Fügt Blöcke am Ende, am Anfang oder unter einer Überschrift ein. | out | `page`, `appended` |
 | Seite taggen | `action.page.tag` | Fügt einer Seite Tags hinzu oder entfernt sie. | out | `page` |
 | Seite verschieben | `action.page.move` | Verschiebt eine Seite unter eine neue Elternseite. | out | `page` |
 | Aufgabe erstellen | `action.task.create` | Schreibt eine Aufgabe in eine Seite, auf Wunsch mit Person und Fälligkeit. | out | `page`, `task` |
-| An Journaltag anhängen | `action.journal.append` | Schreibt Markdown mit Platzhaltern in den heutigen, gestrigen oder einen bestimmten Tag eines Journals – am Ende oder unter einer Überschrift. Fehlt der Tag, wird er wie beim Öffnen angelegt. | out | `day`, `date`, `journal`, `created`, `completed` {since=0.9.6} |
+| An Journaltag anhängen | `action.journal.append` | Schreibt Markdown mit Platzhaltern in den heutigen, gestrigen oder einen bestimmten Tag eines Journals – am Ende oder unter einer Überschrift. Fehlt der Tag, wird er wie beim Öffnen erstellt. | out | `day`, `date`, `journal`, `created`, `completed` {since=0.9.6} |
 | PDF erzeugen | `action.pdf.create` | Legt ein PDF ab ([Details](/print-and-pdf#pdfs-aus-workflows-und-skripten)). {since=0.15.0} | out | `file`, `pages` |
 | Journaltag lesen | `action.journal.read` | Liest den heutigen, gestrigen oder einen bestimmten Tag eines Journals – seinen Text und was „An diesem Tag erledigt“ wurde – zum Beispiel für einen KI-Schritt. Ändert nichts. | out | `content`, `completed`, `day`, `date`, `journal`, `found` {since=0.9.6} |
 

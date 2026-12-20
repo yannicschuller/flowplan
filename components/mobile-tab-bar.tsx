@@ -374,7 +374,7 @@ export function MobileTabBar({
         disabled={!onNew}
         // Only the round "+" shows (#297), so the name is given here.
         aria-label={t("Neue Seite", "New page")}
-        title={onNew ? t("Neue Seite", "New page") : t("Du kannst hier keine Seiten anlegen.", "You cannot create pages here.")}
+        title={onNew ? t("Neue Seite", "New page") : t("Du kannst hier keine Seiten erstellen.", "You cannot create pages here.")}
       >
         <span className="mobile-tab-new-icon" aria-hidden="true">
           <Plus size={24} weight="bold" />

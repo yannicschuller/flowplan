@@ -1,5 +1,5 @@
 "use client";
-// The page icon dialog ("Seiten-Icon": emoji, icon set, image and size),
+// The page icon dialog ("Seitensymbol": emoji, icon set, image and size),
 // the same for the main frame (components/workspace-app.tsx) and the split
 // view's right frame (components/split-pane.tsx, #652), for every kind of
 // page. The tabs Emoji · Symbole · Bild and "Symbol entfernen" (#787) are
@@ -37,7 +37,7 @@ export function PageIconPicker({
     if (await act({ action: "page.update", pageId: page.id, patch: { icon } })) onClose();
   };
   return (
-    <Modal open={open} sheet onClose={onClose} title={t("Seiten-Icon", "Page icon")}>
+    <Modal open={open} sheet onClose={onClose} title={t("Seitensymbol", "Page icon")}>
       {open && page && (
         <IconChoice
           current={page.icon}

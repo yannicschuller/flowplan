@@ -136,7 +136,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
             </option>
           ))}
         </Select>
-        <small>{t("E-Mails werden Unterseiten einer Seite oder Einträge einer Datenbank – oder starten einen Workflow (Auslöser „E-Mail empfangen“).", "E-mails become subpages of a page or records of a database – or start a workflow (trigger “E-mail received”).")}</small>
+        <small>{t("E-Mails werden Unterseiten einer Seite oder Einträge einer Datenbank – oder starten einen Workflow (Auslöser „E-Mail empfangen“).", "E-mails become sub-pages of a page or records of a database – or start a workflow (trigger “E-mail received”).")}</small>
       </div>
       <div className="ws-field">
         <label htmlFor="inbound-label">{t("Bezeichnung (optional)", "Label (optional)")}</label>
@@ -178,7 +178,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
             <div className="ws-field">
               <label htmlFor="inbound-requester">{t("Eigenschaft für die anfragende Person", "Property for the requester")}</label>
               <Select id="inbound-requester" value={requesterField} onChange={(e) => setRequesterField(e.target.value)}>
-                <option value="">{t("„Anfragende Person“ (wird angelegt, falls nötig)", "“Requester” (created if needed)")}</option>
+                <option value="">{t("„Anfragende Person“ (wird erstellt, falls nötig)", "“Requester” (created if needed)")}</option>
                 {emailFields.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name}
@@ -213,7 +213,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
           {t("Abbrechen", "Cancel")}
         </button>
         <button className="button primary" disabled={busy || !pageId || (!senders.trim() && !everyone)}>
-          {editing ? t("Speichern", "Save") : t("Adresse anlegen", "Create address")}
+          {editing ? t("Speichern", "Save") : t("Adresse erstellen", "Create address")}
         </button>
       </div>
     </form>
@@ -224,12 +224,12 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
       title={t("E-Mail-Eingang", "Inbound e-mail")}
       description={t(
         "Weitergeleitete E-Mails werden zu Unterseiten einer Seite oder zu Einträgen einer Datenbank, mit Anhängen. Nur Absender aus der Liste werden angenommen; HTML wird bereinigt, externe Bilder entfernt. Höchstens 60 E-Mails pro Stunde und Adresse.",
-        "Forwarded e-mails become subpages of a page or records of a database, attachments included. Only senders on the list are accepted; HTML is cleaned and remote images are removed. At most 60 e-mails per hour and address.",
+        "Forwarded e-mails become sub-pages of a page or records of a database, attachments included. Only senders on the list are accepted; HTML is cleaned and remote images are removed. At most 60 e-mails per hour and address.",
       )}
       actions={
         !!data?.addresses.length && !adding ? (
           <button type="button" className="button" onClick={() => setAdding(true)}>
-            <Plus aria-hidden /> {t("Adresse anlegen", "Create address")}
+            <Plus aria-hidden /> {t("Adresse erstellen", "Create address")}
           </button>
         ) : undefined
       }
@@ -242,11 +242,11 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
             title={t("Noch keine Adresse", "No address yet")}
             action={
               <button type="button" className="button primary" onClick={() => setAdding(true)}>
-                <Plus aria-hidden /> {t("Adresse anlegen", "Create address")}
+                <Plus aria-hidden /> {t("Adresse erstellen", "Create address")}
               </button>
             }
           >
-            {t("Lege eine Adresse an, um E-Mails in eine Seite oder Datenbank zu leiten.", "Create an address to route e-mails into a page or database.")}
+            {t("Erstelle eine Adresse, um E-Mails in eine Seite oder Datenbank zu leiten.", "Create an address to route e-mails into a page or database.")}
           </EmptyState>
         </div>
       )}

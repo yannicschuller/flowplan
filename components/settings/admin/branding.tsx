@@ -158,7 +158,7 @@ function BrandingEditor({
   const profile = view.id !== "instance";
   const upload = (slot: BrandSlot) => async (file: File) => {
     try {
-      onView((await uploadBrandFile({ brandingId: view.id }, slot, file, t("Hochladen fehlgeschlagen.", "Upload failed."))) as AdminBranding);
+      onView((await uploadBrandFile({ brandingId: view.id }, slot, file, t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."))) as AdminBranding);
     } catch (e) {
       onError((e as Error).message);
     }

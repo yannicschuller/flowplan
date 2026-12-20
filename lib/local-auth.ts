@@ -215,7 +215,7 @@ export async function register(input: unknown, locale: Locale, address = "") {
   // opens sign-up, the account joins below (and the link counts it).
   const joining = !first && (await joinOpensSignup(parsed.data.join));
   if (!first && !(await instanceSettings()).allowSignup && !byAddress && !linked && !joining)
-    throw new HttpError(403, t("Neue Konten legen hier nur Admins an – oder du wirst eingeladen.", "Only administrators create new accounts here – or you get invited."));
+    throw new HttpError(403, t("Neue Konten erstellen hier nur Admins – oder du wirst eingeladen.", "Only administrators create new accounts here – or you get invited."));
   const passwordHash = await hashPassword(password.data);
   if (await accountByEmail(email) || await db.one("SELECT 1 FROM users WHERE lower(email)=lower(?) AND subject LIKE 'local:%'", email)) {
     // With e-mail set up, the answer does not tell whether the address has an
@@ -288,7 +288,7 @@ async function noteExistingAccount(email: string, locale: Locale) {
     subject: t("Du hast schon ein Konto", "You already have an account"),
     title: t("Du hast schon ein Konto", "You already have an account"),
     lines: [
-      t("Jemand wollte mit dieser E-Mail-Adresse ein neues Flowplan-Konto anlegen. Es gibt schon eines – melde dich einfach an.", "Someone tried to create a new Flowplan account with this e-mail address. There already is one – just sign in."),
+      t("Jemand wollte mit dieser E-Mail-Adresse ein neues Flowplan-Konto erstellen. Es gibt schon eines – melde dich einfach an.", "Someone tried to create a new Flowplan account with this e-mail address. There already is one – just sign in."),
       t("Passwort vergessen? Auf der Anmeldeseite kannst du es zurücksetzen. Warst du das nicht, kannst du diese E-Mail ignorieren.", "Forgot your password? You can reset it on the sign-in page. If this wasn't you, you can ignore this e-mail."),
     ],
     label: t("Anmelden", "Sign in"),

@@ -614,7 +614,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             pages={composerPages}
             workspaceId={ctx.workspaceId}
             attach={!encrypted}
-            upload={!encrypted ? (file) => (ctx.upload ? ctx.upload(channelId, file) : uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded."))) : undefined}
+            upload={!encrypted ? (file) => (ctx.upload ? ctx.upload(channelId, file) : uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again."))) : undefined}
             clips={!encrypted}
             presence={presence}
             disabled={!channel || (encrypted && !keyOpen)}
@@ -648,7 +648,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               disabled={encrypted && !keyOpen}
               attach={!encrypted}
               presence={presence}
-              upload={!encrypted ? (file) => uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded.")) : undefined}
+              upload={!encrypted ? (file) => uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again.")) : undefined}
               onSend={(text, files, also) => send(text, files, thread, also)}
               onTyping={sayThreadTyping}
             />
@@ -710,7 +710,7 @@ function ThreadComposer({
     <ChatComposer
       draftKey={`thread:${threadId}`}
       label={t("Antworten", "Reply")}
-      placeholder={t("Antworten …", "Reply…")}
+      placeholder={t("Antworten …", "Reply …")}
       people={people}
       channelMention={channelMention}
       pages={ctx.pages}

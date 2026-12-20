@@ -431,7 +431,7 @@ export function CommentComposer({
         form.set("file", file);
         const response = await postUpload(form, { headers: idempotencyHeaders() });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(serverMessage(data.error) || t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded."));
+        if (!response.ok) throw new Error(serverMessage(data.error) || t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again."));
         const attachment: CommentAttachment = { src: data.url, name: data.name || file.name, mime: data.mime || file.type, size: file.size };
         if (!editor.isDestroyed) emit(normalizeCommentContent(editor.getJSON()), { files: [...live.current.files, attachment] });
       } catch (e) {

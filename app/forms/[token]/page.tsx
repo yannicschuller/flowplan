@@ -83,7 +83,7 @@ export default async function FormPage({
         <p>
           {e instanceof HttpError
             ? e.message
-            : t("Formular konnte nicht geladen werden.", "The form could not be loaded.")}
+            : t("Formular konnte nicht geladen werden. Lade die Seite neu.", "The form could not be loaded. Reload the page.")}
         </p>
         {e instanceof HttpError && e.status === 401 && (
           // The sign-in page with every way this instance offers (password,

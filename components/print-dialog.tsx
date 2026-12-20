@@ -620,7 +620,7 @@ export function PresetManager({
 function summary(options: PrintOptions, t: Say) {
   const parts: string[] = [];
   if (!options.cover) parts.push(t("ohne Titelbild", "no cover image"));
-  if (!options.icon) parts.push(t("ohne Icon", "no icon"));
+  if (!options.icon) parts.push(t("ohne Symbol", "no icon"));
   if (!options.tags) parts.push(t("ohne Tags", "no tags"));
   if (!options.properties) parts.push(t("ohne Eigenschaften", "no properties"));
   if (!options.pageNumbers) parts.push(t("ohne Seitenzahlen", "no page numbers"));

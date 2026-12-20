@@ -311,7 +311,7 @@ function ConnectForm({
           <label>
             {t("App-Token", "App token")}
             <input type="password" autoComplete="off" required={!existing?.hasSecret} value={fields.token || ""} onChange={set("token")} />
-            <small>{kept || t("In Gotify unter Apps → neue App anlegen.", "In Gotify under Apps → create an app.")}</small>
+            <small>{kept || t("In Gotify unter Apps → neue App erstellen.", "In Gotify under Apps → create an app.")}</small>
           </label>
         </>
       )}

@@ -1,5 +1,5 @@
 "use client";
-// Next to an appointment of a journal day: "Besprechungsnotiz anlegen"
+// Next to an appointment of a journal day: "Besprechungsnotiz erstellen"
 // creates a meeting note (lib/meeting-notes.ts) and opens it; once there is
 // one, "Notiz öffnen".
 import { useState } from "react";
@@ -50,7 +50,7 @@ export function MeetingNoteButton({ dayId, event, editable, onError }: { dayId: 
   };
   return (
     <button type="button" className="text-button meeting-note-link" disabled={busy} onClick={() => void create()}>
-      <NotePencil size={14} aria-hidden="true" /> {t("Besprechungsnotiz anlegen", "Create meeting note")}
+      <NotePencil size={14} aria-hidden="true" /> {t("Besprechungsnotiz erstellen", "Create meeting note")}
     </button>
   );
 }

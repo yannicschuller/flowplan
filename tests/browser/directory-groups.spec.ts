@@ -53,7 +53,7 @@ test("directory groups: add and remove in a person's details, and the members di
     // A new name: created as a SCIM group, with the keyboard.
     const input = groups.getByLabel("Zu Gruppe hinzufügen");
     await input.fill(group);
-    await expect(groups).toContainText("wird als SCIM-Gruppe angelegt");
+    await expect(groups).toContainText("wird als SCIM-Gruppe erstellt");
     await input.press("Enter");
     const item = groups.getByRole("listitem").filter({ hasText: group });
     await expect(item).toContainText("von Hand");

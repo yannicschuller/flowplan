@@ -25,6 +25,7 @@ import {
   writeSidePanelWidth,
   type SidePanelKind,
 } from "@/lib/side-panel";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 export const SIDE_DOCK_ROOT = "side-dock-root";
 
@@ -75,6 +76,7 @@ export function SidePanel({
   autoFocus?: boolean;
   onKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void;
 }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const headingId = useId();
   const [root, setRoot] = useState<HTMLElement | null>(null);
@@ -194,7 +196,7 @@ export function SidePanel({
         </h2>
         <span className="side-panel-actions">
           {actions}
-          <button type="button" className="icon-button side-panel-close" aria-label={t("Seitenfenster schließen", "Close side panel")} title={t("Schließen (Esc)", "Close (Esc)")} onClick={() => close.current()}>
+          <button type="button" className="icon-button side-panel-close" aria-label={t("Seitenfenster schließen", "Close side panel")} title={t("Schließen", "Close") + keyHints.suffix("Escape")} onClick={() => close.current()}>
             <X size={18} />
           </button>
         </span>

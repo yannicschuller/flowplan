@@ -189,7 +189,7 @@ export function InlineComments({
         const data = await response.json();
         if (!response.ok)
           throw new Error(
-            serverMessage(data.error) || t("Kommentare konnten nicht geladen werden.", "Comments could not be loaded."),
+            serverMessage(data.error) || t("Kommentare konnten nicht geladen werden. Lade die Seite neu.", "Comments could not be loaded. Reload the page."),
           );
         if (mounted.current && inflight.current === controller) {
           setThreads(data);

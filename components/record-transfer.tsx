@@ -177,7 +177,7 @@ export function TransferDialog({
         </div>
         <label className="checkbox-label">
           <input type="checkbox" checked={addMissing} onChange={(e) => setAddMissing(e.target.checked)} />
-          {t("Fehlende Eigenschaften im Ziel anlegen", "Create missing properties in the target")}
+          {t("Fehlende Eigenschaften im Ziel erstellen", "Create missing properties in the target")}
         </label>
         <p className="muted small">
           {t("Eigenschaften werden nach Namen zugeordnet; fehlende Auswahl-Optionen kommen dazu.", "Properties are matched by name; missing select options are added.")}

@@ -182,7 +182,7 @@ export function SharedInteractions({
                   files={[...(data.files || []), ...uploaded]}
                   upload={async (file) => {
                     const result = await upload(file);
-                    if (!result) throw new Error(t("Upload fehlgeschlagen.", "Upload failed."));
+                    if (!result) throw new Error(t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
                     return result.url;
                   }}
                   disabled={busy}

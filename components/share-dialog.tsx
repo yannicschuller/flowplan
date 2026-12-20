@@ -135,7 +135,7 @@ export function ShareDialog({
       setStatus(t("Link kopiert", "Link copied"));
       setTimeout(() => setCopied((c) => (c === what ? null : c)), 1800);
     } catch {
-      onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+      onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
     }
   };
   const publish = (patch: { enabled: boolean; includeChildren?: boolean; autoChildren?: boolean; allowCopy?: boolean; externalLinkIcon?: boolean; appearance?: PublicAppearanceChange }) => {

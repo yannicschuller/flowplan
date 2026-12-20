@@ -63,7 +63,7 @@
   color: var(--text);
 }
 .expand-viewer-button:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
 }
 .expand-viewer-button[aria-pressed="true"] {
   color: var(--blue);

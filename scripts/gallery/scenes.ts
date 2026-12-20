@@ -1101,6 +1101,7 @@ const pages: Scene[] = [
     id: "meetings-list",
     group: "Pages",
     title: "Meetings – the next days",
+    covers: ["app/page-loading.css"],
     realTime: true,
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
@@ -1283,6 +1284,7 @@ const pages: Scene[] = [
     id: "sidebar-tool-menu",
     group: "Pages",
     title: "Sidebar – menu of a bottom symbol",
+    covers: ["components/sidebar-tools.tsx"],
     path: "#home",
     devices: ["desktop"],
     steps: async (page) => {
@@ -1453,7 +1455,7 @@ const pages: Scene[] = [
     id: "tasks-postpone",
     group: "Pages",
     title: "My tasks – postpone a task",
-    covers: ["components/move-to-menu.tsx"],
+    covers: ["components/move-to-menu.tsx", "app/postpone-options.css", "app/mobile-ux.css"],
     path: "#tasks",
     steps: async (page) => {
       await page.locator(".my-tasks-group li", { hasText: "Book a room for the workshop" }).getByRole("button", { name: /^Move .* to …$/ }).click();
@@ -1651,7 +1653,7 @@ const pages: Scene[] = [
       await page.locator("#report-title").waitFor();
     },
   },
-  { id: "tags", group: "Pages", title: "Tags", path: "#tags" },
+  { id: "tags", group: "Pages", title: "Tags", path: "#tags", covers: ["components/tag-view.tsx"] },
   { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings" },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
@@ -4504,7 +4506,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Import",
     path: "#settings/data",
-    covers: ["components/import-wizard.tsx", "components/step-dialog.tsx"],
+    covers: ["components/import-wizard.tsx", "components/step-dialog.tsx", "app/mobile-ux.css"],
     steps: async (page) => {
       await page.getByRole("button", { name: "Import …" }).click();
       await page.getByRole("dialog", { name: "Import" }).waitFor();
@@ -5111,6 +5113,19 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
 
 const authScenes: Scene[] = [
   { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true },
+  // The language menu of the sign-in page: a popover, a sheet on phones.
+  {
+    id: "sign-in-language",
+    group: "Auth",
+    title: "Sign-in – language menu",
+    path: "/login",
+    signedOut: true,
+    covers: ["components/i18n.tsx"],
+    steps: async (page) => {
+      await page.getByRole("button", { name: /^Language: / }).click();
+      await menu(page).waitFor();
+    },
+  },
   {
     id: "sign-in-password",
     group: "Auth",
@@ -5331,6 +5346,38 @@ const mobileScenes: Scene[] = [
       await page.keyboard.press("Enter");
       await page.keyboard.type("/");
       await page.locator(".slash-menu").waitFor();
+    },
+  },
+  // Editing on phones (#1354): the toolbar on the keyboard starts with what
+  // is used most there (undo, bold, italic, link, text style, task list, list).
+  {
+    id: "phone-editor-toolbar",
+    group: "Mobile-only",
+    title: "Formatting toolbar on a phone",
+    devices: ["phone"],
+    covers: ["components/editor.tsx", "app/mobile-ux.css"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Toolbar");
+      await editor(page).getByText("Bravo", { exact: true }).tap();
+      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: /^Task list/ }).waitFor();
+    },
+  },
+  // A table cell's date on a phone (#1354): a sheet along the bottom edge,
+  // not a small box beside the cell; the table ends above the round "+".
+  {
+    id: "phone-database-table-date",
+    group: "Mobile-only",
+    title: "Date cell editor as a sheet",
+    devices: ["phone"],
+    covers: ["components/cell-popover.tsx", "app/database-phone.css"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      await page.getByRole("button", { name: "Show as a table", exact: true }).click();
+      const cell = page.locator(".data-table tbody tr").first().locator("td:has(.date-cell)").first();
+      await cell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
+      const box = (await cell.boundingBox())!;
+      await cell.click({ position: { x: box.width - 12, y: box.height / 2 } });
+      await page.locator(".cell-popover.cell-popover-sheet input[type=date]").waitFor();
     },
   },
   {

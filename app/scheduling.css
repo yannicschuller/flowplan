@@ -540,7 +540,7 @@
   }
 }
 .mp-more > summary svg {
-  transition: transform 0.15s var(--ease-out);
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .mp-more[open] > summary svg {
   transform: rotate(90deg);

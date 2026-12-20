@@ -62,7 +62,7 @@ function McpSettings({ origin, token }: { origin: string; token: string }) {
       "In Claude Desktop open Settings → Developer → Edit config, add this to claude_desktop_config.json and restart Claude (needs Node.js).",
     ),
     chatgpt: t(
-      "In ChatGPT (Entwicklermodus) unter Einstellungen → Apps & Konnektoren einen Konnektor mit dieser Adresse anlegen und, falls angeboten, Authentifizierung per Token wählen.",
+      "In ChatGPT (Entwicklermodus) unter Einstellungen → Apps & Konnektoren einen Konnektor mit dieser Adresse erstellen und, falls angeboten, Authentifizierung per Token wählen.",
       "In ChatGPT (developer mode) create a connector under Settings → Apps & Connectors with this address and, where offered, choose token authentication.",
     ),
     other: t(
@@ -75,7 +75,7 @@ function McpSettings({ origin, token }: { origin: string; token: string }) {
       id="mcp"
       title={t("KI-Assistenten (MCP)", "AI assistants (MCP)")}
       description={t(
-        "Verbinde Claude, ChatGPT oder andere MCP-Clients mit deinem Flowplan. Sie suchen, lesen und – mit einem Schreib-Token – legen Seiten und Datensätze an, immer nur mit deinen Rechten. Lege dafür oben ein eigenes Token an.",
+        "Verbinde Claude, ChatGPT oder andere MCP-Clients mit deinem Flowplan. Sie suchen, lesen und – mit einem Schreib-Token – erstellen Seiten und Datensätze, immer nur mit deinen Rechten. Erstelle dafür oben ein eigenes Token.",
         "Connect Claude, ChatGPT or other MCP clients to your Flowplan. They search, read and – with a write token – create pages and records, always with your permissions only. Create a dedicated token above.",
       )}
     >
@@ -197,7 +197,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
         <div className="setting-row wide">
           {tokens && !tokens.length ? (
             <EmptyState icon={<Key size={20} />} title={t("Noch keine Tokens", "No tokens yet")}>
-              {t("Lege unten ein Token an, z. B. für Home Assistant oder einen KI-Assistenten.", "Create a token below, e.g. for Home Assistant or an AI assistant.")}
+              {t("Erstelle unten ein Token, z. B. für Home Assistant oder einen KI-Assistenten.", "Create a token below, e.g. for Home Assistant or an AI assistant.")}
             </EmptyState>
           ) : (
             <div className="integration-list">
@@ -226,7 +226,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
                     ),
                   },
                   { key: "used", header: t("Zuletzt benutzt", "Last used"), render: (token) => when(token.last_used_at) },
-                  { key: "created", header: t("Angelegt", "Created"), hideOnPhone: true, render: (token) => when(token.created_at) },
+                  { key: "created", header: t("Erstellt", "Created"), hideOnPhone: true, render: (token) => when(token.created_at) },
                   {
                     key: "actions",
                     header: t("Aktionen", "Actions"),

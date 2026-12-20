@@ -239,7 +239,7 @@ export default function StudyCardList({
     stability: t("Stabilität", "Stability"),
     difficulty: t("Schwierigkeit", "Difficulty"),
     reps: t("Wiederholungen", "Reviews"),
-    tags: t("Schlagwörter", "Tags"),
+    tags: t("Tags", "Tags"),
   };
   // A heading that sorts by its column: first ascending, then descending,
   // then back to the order added.

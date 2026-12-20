@@ -68,7 +68,7 @@
   color: var(--blue);
 }
 .sd-tab:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--blue));
+  outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
 .sd-panel {
@@ -210,7 +210,7 @@ input.sd-switch {
     var(--hover);
   box-shadow: inset 0 0 0 1px var(--border);
   cursor: pointer;
-  transition: background-position 0.18s var(--ease-out), background-color 0.18s var(--ease-out);
+  transition: background-position var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out);
 }
 input.sd-switch:checked {
   background:
@@ -219,7 +219,7 @@ input.sd-switch:checked {
   box-shadow: none;
 }
 input.sd-switch:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 input.sd-switch:focus-visible {
@@ -299,7 +299,7 @@ input.sd-switch:focus-visible {
 .sd-disclosure-toggle svg {
   flex: none;
   color: var(--muted);
-  transition: rotate 0.15s var(--ease-out);
+  transition: rotate var(--motion-base) var(--ease-out);
 }
 .sd-disclosure-toggle[aria-expanded="true"] svg {
   rotate: 90deg;
@@ -311,7 +311,7 @@ input.sd-switch:focus-visible {
   }
 }
 .sd-disclosure-toggle:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--blue));
+  outline: 2px solid var(--blue);
   outline-offset: 0;
 }
 .sd-disclosure-body {
@@ -407,7 +407,7 @@ input.sd-switch:focus-visible {
   border: 5px solid var(--blue);
 }
 .sd-choice:has(input:focus-visible) {
-  outline: 2px solid var(--focus-ring, var(--blue));
+  outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
 .sd-choice:has(input:disabled) {
@@ -420,7 +420,7 @@ input.sd-switch:focus-visible {
   cursor: default;
 }
 .sd-segmented label:has(input:focus-visible) {
-  outline: 2px solid var(--focus-ring, var(--blue));
+  outline: 2px solid var(--blue);
 }
 /* The danger zone: at the end of "Allgemein", red outline buttons. */
 .sd-danger {

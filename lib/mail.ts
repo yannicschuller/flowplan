@@ -322,7 +322,7 @@ export async function queueInviteMail(input: {
     : null;
   const text = what
     ? t(
-        `${input.inviter} hat ${what} in ${await instanceName()} mit dir geteilt.\n\nMelde dich mit dieser E-Mail-Adresse an (oder lege ein Konto an), dann ist die Seite sofort da:\n${url}\n`,
+        `${input.inviter} hat ${what} in ${await instanceName()} mit dir geteilt.\n\nMelde dich mit dieser E-Mail-Adresse an (oder erstelle ein Konto), dann ist die Seite sofort da:\n${url}\n`,
         `${input.inviter} shared ${what} in ${await instanceName()} with you.\n\nSign in with this e-mail address (or create an account) and the page is there right away:\n${url}\n`,
       )
     : t(
@@ -338,7 +338,7 @@ export async function queueInviteMail(input: {
             `${escape(input.inviter)} shared the page <strong>${escape(input.page)}</strong> in the workspace ${escape(input.workspace)} with you.`,
           ),
           t(
-            "Melde dich mit dieser E-Mail-Adresse an (oder lege ein Konto an), dann ist die Seite sofort da.",
+            "Melde dich mit dieser E-Mail-Adresse an (oder erstelle ein Konto), dann ist die Seite sofort da.",
             "Sign in with this e-mail address (or create an account) and the page is there right away.",
           ),
         ]

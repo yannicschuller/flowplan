@@ -64,7 +64,7 @@ test("the empty trash notice does not flash before records and files load", asyn
   await page.addInitScript(() => {
     const w = window as unknown as { emptySeen?: boolean };
     new MutationObserver(() => {
-      if (document.querySelector(".empty-state")?.textContent?.includes("Dein Papierkorb ist leer.")) w.emptySeen = true;
+      if (document.querySelector(".ui-empty-state")?.textContent?.includes("Dein Papierkorb ist leer.")) w.emptySeen = true;
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
   await ownWorkspace(page);

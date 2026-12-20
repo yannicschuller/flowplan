@@ -1418,7 +1418,7 @@ export default function DatabaseTimeline({
                   config.milestoneOnlyField
                     ? t("Nur die gewählte Eigenschaft macht Einträge zu Meilensteinen (◆).", "Only the chosen property turns records into milestones (◆).")
                     : t("Eintägige Einträge sind immer Meilensteine (◆).", "Records of one day are always milestones (◆)."),
-                  checkboxFields.length ? "" : t("Eine Kontrollkästchen-Eigenschaft macht abgehakte Einträge zu Meilensteinen.", "A checkbox property turns ticked records into milestones."),
+                  checkboxFields.length ? "" : t("Eine Checkbox-Eigenschaft macht abgehakte Einträge zu Meilensteinen.", "A checkbox property turns ticked records into milestones."),
                 ]
                   .filter(Boolean)
                   .join(" ")}
@@ -1439,7 +1439,7 @@ export default function DatabaseTimeline({
                 className="button compact"
                 disabled={busy}
                 title={t(
-                  "Legt eine Kontrollkästchen-Eigenschaft „Meilenstein“ an; abgehakte Einträge erscheinen als Raute (◆).",
+                  "Erstellt eine Checkbox-Eigenschaft „Meilenstein“; abgehakte Einträge erscheinen als Raute (◆).",
                   "Adds a checkbox property “Milestone”; ticked records show as a diamond (◆).",
                 )}
                 onClick={() => void setUp("milestone")}
@@ -1541,7 +1541,7 @@ export default function DatabaseTimeline({
                 aria-label={t("Timeline: Farbe nach", "Timeline: colour by")}
                 value={colorField?.id || ""}
                 disabled={busy || !viewEditable || !selectFields.length}
-                title={selectFields.length ? t("Die Balken nehmen die Farbe der Option an.", "Bars take the colour of the option.") : t("Dafür eine Auswahl-Eigenschaft anlegen.", "Create a select property for that.")}
+                title={selectFields.length ? t("Die Balken nehmen die Farbe der Option an.", "Bars take the colour of the option.") : t("Dafür eine Auswahl-Eigenschaft erstellen.", "Create a select property for that.")}
                 onChange={(event) => void configure({ colorField: event.target.value || undefined })}
               >
                 <option value="">{t("Einheitlich", "Uniform")}</option>
@@ -1561,7 +1561,7 @@ export default function DatabaseTimeline({
                 title={
                   relations.length
                     ? undefined
-                    : t("Dafür eine Relation auf diese Datenbank anlegen.", "Create a relation to this database for that.")
+                    : t("Dafür eine Relation auf diese Datenbank erstellen.", "Create a relation to this database for that.")
                 }
                 onChange={(event) => void configureDependencies(event.target.value)}
               >
@@ -1581,7 +1581,7 @@ export default function DatabaseTimeline({
               <button
                 className="button compact"
                 disabled={busy}
-                title={t("Legt eine Eigenschaft an, in der jeder Eintrag die Einträge nennt, auf die er wartet.", "Adds a property in which each record names the records it waits for.")}
+                title={t("Erstellt eine Eigenschaft, in der jeder Eintrag die Einträge nennt, auf die er wartet.", "Adds a property in which each record names the records it waits for.")}
                 onClick={async () => {
                   setBusy(true);
                   setError("");

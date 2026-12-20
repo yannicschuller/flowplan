@@ -956,9 +956,9 @@ test("page emoji search saves localized icons and survives reload", async ({
   const created = await response.json();
   await page.goto(`/#page=${created.id}`);
   await page
-    .getByRole("button", { name: "Seiten-Icon ändern", exact: true })
+    .getByRole("button", { name: "Seitensymbol ändern", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Seiten-Icon", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Seitensymbol", exact: true });
   await expect(dialog.getByRole("status")).toContainText("Emojis gefunden");
   await page.screenshot({
     path: `test-results/${testInfo.project.name}-emoji-picker.png`,
@@ -969,14 +969,14 @@ test("page emoji search saves localized icons and survives reload", async ({
   await dialog.getByRole("button", { name: "Rakete 🚀", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Seiten-Icon ändern", exact: true }),
+    page.getByRole("button", { name: "Seitensymbol ändern", exact: true }),
   ).toContainText("🚀");
   await page.reload();
   await expect(
-    page.getByRole("button", { name: "Seiten-Icon ändern", exact: true }),
+    page.getByRole("button", { name: "Seitensymbol ändern", exact: true }),
   ).toContainText("🚀");
   await page
-    .getByRole("button", { name: "Seiten-Icon ändern", exact: true })
+    .getByRole("button", { name: "Seitensymbol ändern", exact: true })
     .click();
   await dialog
     .getByRole("searchbox", { name: "Emoji suchen", exact: true })
@@ -989,7 +989,7 @@ test("page emoji search saves localized icons and survives reload", async ({
     })
     .click();
   await expect(
-    page.getByRole("button", { name: "Seiten-Icon ändern", exact: true }),
+    page.getByRole("button", { name: "Seitensymbol ändern", exact: true }),
   ).toContainText("👋🏿");
   expect(
     await page.evaluate(

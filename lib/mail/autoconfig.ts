@@ -126,7 +126,14 @@ function decodeEntities(text: string): string {
 
 /** A small, tolerant XML reader for the autoconfig format (no DTDs, no namespaces needed). */
 export function parseXml(xml: string): XmlNode | null {
-  const source = xml.replace(/<\?[\s\S]*?\?>/g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/<!DOCTYPE[^>]*>/gi, "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, data: string) => data.replace(/&/g, "&amp;").replace(/</g, "&lt;"));
+  let stripped = xml;
+  // Until nothing changes: a comment or processing instruction split by another one cannot survive.
+  for (let i = 0; i < 100; i++) {
+    const next = stripped.replace(/<\?[\s\S]*?\?>/g, "").replace(/<!--[\s\S]*?-->/g, "");
+    if (next === stripped) break;
+    stripped = next;
+  }
+  const source = stripped.replace(/<!DOCTYPE[^>]*>/gi, "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, data: string) => data.replace(/&/g, "&amp;").replace(/</g, "&lt;"));
   const root: XmlNode = { name: "#root", attrs: {}, children: [], text: "" };
   const stack: XmlNode[] = [root];
   const tag = /<(\/?)([A-Za-z_][\w.\-:]*)((?:\s+[\w.\-:]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;

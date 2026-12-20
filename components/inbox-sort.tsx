@@ -360,7 +360,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
             }}
           />
         ) : !queue ? (
-          <p className="muted">{failed ? t("Der Eingang konnte nicht geladen werden.", "The inbox could not be loaded.") : t("Wird geladen …", "Loading …")}</p>
+          <p className="muted">{failed ? t("Der Eingang konnte nicht geladen werden. Lade die Seite neu.", "The inbox could not be loaded. Reload the page.") : t("Wird geladen …", "Loading …")}</p>
         ) : atEnd ? (
           <div className="inbox-sort-empty">
             <Check size={28} aria-hidden="true" />
@@ -614,7 +614,7 @@ function SortRules({
               <button type="button" className="icon-button" aria-label={t("Nach unten", "Move down")} disabled={i === rules.length - 1} onClick={() => moveRule(i, 1)}>
                 <ArrowDown size={15} />
               </button>
-              <button type="button" className="icon-button" aria-label={t("Regel entfernen", "Remove rule")} onClick={() => setRules((list) => list.filter((_, k) => k !== i))}>
+              <button type="button" className="icon-button" aria-label={t("Regel löschen", "Delete rule")} onClick={() => setRules((list) => list.filter((_, k) => k !== i))}>
                 <X size={15} />
               </button>
             </span>

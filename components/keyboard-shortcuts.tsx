@@ -132,7 +132,7 @@ const editorLabels: Record<string, [string, string]> = {
   ai: ["KI-Schreibassistent", "AI writing assistant"],
   foldSection: ["Abschnitt (in der Überschrift) oder aufklappbaren Block ein- oder ausklappen", "Collapse or expand the section (in the heading) or the toggle"],
   blockLink: ["Link zum Block kopieren", "Copy link to block"],
-  taskStatus: ["Aufgabe anlegen oder ihren Status wechseln", "Make a task or change its status"],
+  taskStatus: ["Aufgabe erstellen oder ihren Status wechseln", "Make a task or change its status"],
 };
 function conflictText(conflict: Conflict, t: T) {
   if (conflict.kind === "action")
