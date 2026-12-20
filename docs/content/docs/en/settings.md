@@ -43,7 +43,7 @@ You open **Settings** in the sidebar. Your personal settings and – if you are 
 
 ### The sidebar {since=0.11.6}
 
-At the very top is **Overview**, the start page. Below it come the sections in the groups **Personal**, **Connections**, **Workspace** and **Help & info** – each up to your [level](#settings-levels). Admins then see the heading **Instance – admins only** with **Overview** ([Instance at a glance](/administration#instance-at-a-glance), {since=0.13.0}) and the groups **People**, **Data**, **Services**, **Security** and **Operations**. A dot next to a section means a warning is waiting there. A click on a group's heading folds and unfolds it, **Expand all** and **Collapse all** do so for every group; your device remembers it, the instance's groups start folded, and the group of the open section always stays open. {since=0.12.3} While a section is open, the sidebar has a search field of its own. There is no separate administration any more; in the command palette (++⌘/Ctrl K++), **Settings: Instance** takes you to the instance's settings.
+At the very top is **Overview**, the start page. Below it come the sections in the groups **Personal**, **Connections**, **Workspace** and **Help & info** – each up to your [level](#settings-levels). Admins then see the heading **Instance – admins only** with **Overview** ([Instance at a glance](/administration#instance-at-a-glance), {since=0.13.0}) and the groups **People**, **Data**, **Services**, **Security** and **Operations**. A dot next to a section means a warning is waiting there. A click on a group's heading folds and unfolds it, **Expand all** and **Collapse all** do so for every group; your device remembers it, the instance's groups start folded, and the group of the open section always stays open. {since=0.12.3} While a section is open, the sidebar has a search field of its own.
 
 ### The start page {since=0.11.6}
 
@@ -53,7 +53,6 @@ At the very top is **Overview**, the start page. Below it come the sections in t
 - **Instance** (admins only): one card with the instance's state – problems and notices, version, uptime – and **To the instance overview**, which opens [Instance at a glance](/administration#instance-at-a-glance). {since=0.13.0}
 - **Settings level**: the switch for your [level](#settings-levels).
 
-Every tile leads into its section.
 
 ### Previews {since=0.11.6}
 
