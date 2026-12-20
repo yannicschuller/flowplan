@@ -79,6 +79,7 @@ export const FOLDERS = {
   "lib/marketplace-official-extra": ["marketplace", true],
   "lib/calls": ["calls", false],
   "lib/scheduling": ["scheduling", false],
+  "components/ui-kit": ["ui", true],
   "components/study": ["study", false],
   "components/whiteboard": ["whiteboards", false],
   "components/workflow": ["workflows", false],
