@@ -1,6 +1,7 @@
 import { elementOf } from "@/modules/ui/dom-target";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, startPointerDrag, type RecordDropDetail, type RecordOverDetail } from "@/modules/ui/ui/pointer-drag";
 import { useCallback, useMemo, useRef } from "react";
+import { haptic } from "@/modules/ui/haptics";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { flipList, type Point } from "@/modules/ui/motion";
 import type { Page } from "@/modules/shared/types";
@@ -201,7 +202,7 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
         timer: setTimeout(() => {
           if (!press.current) return;
           press.current.opened = true;
-          navigator.vibrate?.(10);
+          haptic("light");
           open(x, y);
         }, 480),
       };
@@ -222,6 +223,12 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
     onPointerCancel: () => {
       clearTimeout(press.current?.timer);
       press.current = null;
+    },
+    // The lift that ends a long press sends no mouse events: on phones the
+    // menu is a sheet over the row (#1354), where they would land on its
+    // scrim and take the focus out of the menu.
+    onTouchEnd: (e: React.TouchEvent) => {
+      if (press.current?.opened && e.cancelable) e.preventDefault();
     },
     // Nor may its mousedown move the focus to the entry: the menu would
     // close again (focus outside).

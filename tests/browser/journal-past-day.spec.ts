@@ -84,7 +84,7 @@ test("a past day without an entry is created from the day picker, a future one i
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   const cell = picker.locator(`[data-date="${past}"]`);
   await expect(cell).toBeFocused();
-  await expect(cell).toHaveAccessibleName(`Eintrag für ${pickerDate(past)} anlegen`);
+  await expect(cell).toHaveAccessibleName(`Eintrag für ${pickerDate(past)} erstellen`);
   await expect(cell).not.toHaveAttribute("aria-disabled", "true");
   await cell.click();
   await expect(page.locator(".page-title")).toHaveValue(dayTitle(past));
@@ -138,11 +138,11 @@ test("a past day without an entry is created from the journal's calendar view", 
   // Tomorrow is visible as a plain day, even if it starts the next month.
   if (tomorrow.slice(0, 7) !== today.slice(0, 7)) await calendar.getByRole("button", { name: "Nächster Monat" }).click();
   await expect(calendar.locator(".journal-calendar-grid > span").getByText(String(Number(tomorrow.slice(8))), { exact: true })).toBeVisible();
-  await expect(calendar.getByRole("button", { name: `Eintrag für ${tomorrow} anlegen`, exact: true })).toHaveCount(0);
+  await expect(calendar.getByRole("button", { name: `Eintrag für ${tomorrow} erstellen`, exact: true })).toHaveCount(0);
 
   // Three days ago, in its month.
   if (past.slice(0, 7) !== tomorrow.slice(0, 7)) await calendar.getByRole("button", { name: "Vorheriger Monat" }).click();
-  const cell = calendar.getByRole("button", { name: `Eintrag für ${past} anlegen`, exact: true });
+  const cell = calendar.getByRole("button", { name: `Eintrag für ${past} erstellen`, exact: true });
   await expect(cell).toHaveClass(/can-create/);
   await cell.click();
   await expect(page.locator(".page-title")).toHaveValue(dayTitle(past));

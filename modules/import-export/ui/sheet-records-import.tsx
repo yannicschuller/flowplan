@@ -257,7 +257,7 @@ export function SheetDatabaseUpload({
       key={index}
       title={t(`„${file.name}“ als Datenbank`, `“${file.name}” as a database`)}
       sheets={sheets}
-      action={t("Datenbank anlegen", "Create database")}
+      action={t("Datenbank erstellen", "Create database")}
       hint={t(
         "Das gewählte Blatt wird eine neue Datenbank: Die erste Zeile nennt die Eigenschaften. Die Datei selbst wird nicht gespeichert.",
         "The chosen sheet becomes a new database: the first row names the properties. The file itself is not stored.",

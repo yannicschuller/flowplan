@@ -689,7 +689,7 @@ function ChartSettings<SaveResult>({
               t("Das Diagramm konnte nicht gespeichert werden. Bitte erneut versuchen.", "The chart could not be saved. Please try again."),
             );
         } catch {
-          setError(t("Speichern fehlgeschlagen.", "Saving failed."));
+          setError(t("Speichern fehlgeschlagen. Versuche es noch einmal.", "Saving failed. Try again."));
         }
         setBusy(false);
       }}

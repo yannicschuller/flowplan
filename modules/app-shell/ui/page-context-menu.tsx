@@ -10,6 +10,7 @@ import type { Screen } from "./screen";
 import type { useFrameTabs } from "./frame-tabs";
 import type { useCenterPage } from "./use-center-page";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { runWorkspaceAction } from "./background-tasks";
 import {
   CalendarDot,
@@ -132,7 +133,7 @@ export function PageContextMenu({
           />
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content
+          <MenuContent
             className="dropdown page-context-menu"
             onCloseAutoFocus={(event) => {
               const from = pageMenu.focusBack;
@@ -242,7 +243,7 @@ export function PageContextMenu({
                         await navigator.clipboard.writeText(url());
                         notify(t("Link kopiert", "Link copied"));
                       } catch {
-                        notifyError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+                        notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
                       }
                     }}
                   >
@@ -401,7 +402,7 @@ export function PageContextMenu({
                 </>
               );
             })()}
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
     )}

@@ -7,6 +7,7 @@
 // (modules/app-shell/ui/workspace-app.tsx). The "?" key still opens the shortcuts.
 import type { ReactElement } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { BookOpen, Bug, ChatsCircle, Keyboard, Lightbulb, type Icon } from "@phosphor-icons/react";
 import { bugReportUrl, DISCORD_URL, feedbackFormUrl, ideaUrl, type FeedbackContext, type FeedbackView } from "@/modules/app-shell/feedback";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -103,7 +104,7 @@ export function HelpMenu({
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger asChild>{trigger}</Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content className="dropdown help-menu" side="top" align="start" sideOffset={6} collisionPadding={safeCollisionPadding()} aria-label={t("Hilfe", "Help")}>
+        <MenuContent className="dropdown help-menu" side="top" align="start" sideOffset={6} collisionPadding={safeCollisionPadding()} aria-label={t("Hilfe", "Help")}>
           <Dropdown.Item className="dropdown-item" onSelect={onShortcuts}>
             <Keyboard />
             {t("Tastenkürzel", "Keyboard shortcuts")}
@@ -115,7 +116,7 @@ export function HelpMenu({
             </a>
           </Dropdown.Item>
           <FeedbackItems entries={feedback()} />
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

@@ -384,7 +384,7 @@ function InboxRound({ pageId, onClose, onChanged }: InboxProps) {
           />
         ) : failed ? (
           <div>
-            <p className="muted">{t("Der Eingang konnte nicht geladen werden.", "The inbox could not be loaded.")}</p>
+            <p className="muted">{t("Der Eingang konnte nicht geladen werden. Lade die Seite neu.", "The inbox could not be loaded. Reload the page.")}</p>
             <button type="button" className="button" onClick={() => refresh(keep)}>{t("Erneut versuchen", "Try again")}</button>
           </div>
         ) : !queue || loading ? (
@@ -653,7 +653,7 @@ function SortRules({
               <button type="button" className="icon-button" aria-label={t("Nach unten", "Move down")} disabled={saving || i === rules.length - 1} onClick={() => moveRule(i, 1)}>
                 <ArrowDown size={15} />
               </button>
-              <button type="button" className="icon-button" aria-label={t("Regel entfernen", "Remove rule")} disabled={saving} onClick={() => setRules((list) => list.filter((_, k) => k !== i))}>
+              <button type="button" className="icon-button" aria-label={t("Regel löschen", "Delete rule")} disabled={saving} onClick={() => setRules((list) => list.filter((_, k) => k !== i))}>
                 <X size={15} />
               </button>
             </span>

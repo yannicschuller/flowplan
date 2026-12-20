@@ -181,7 +181,7 @@ test("paper templates: members add a picture or a PDF page; only the one who add
   assert.deepEqual(seen.templates.map((t) => t.canEdit), [false, false]);
   const byOwner = (await library.listTemplates(owner, nb)).map((t) => t.canEdit);
   assert.deepEqual(byOwner, [true, true]);
-  await assert.rejects(command(editor, { action: "notebook.template.update", templateId: dots.id, name: "Meins" }), /Nur wer die Vorlage angelegt hat/);
+  await assert.rejects(command(editor, { action: "notebook.template.update", templateId: dots.id, name: "Meins" }), /Nur wer die Vorlage erstellt hat/);
   await command(owner, { action: "notebook.template.update", templateId: planner.id, name: "Woche" });
   assert.equal((await library.libraryFile(viewer, planner.id)).mime, "application/pdf");
   await assert.rejects(library.libraryFile(stranger, planner.id), /Berechtigung/);

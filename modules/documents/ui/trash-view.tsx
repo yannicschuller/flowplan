@@ -10,6 +10,7 @@ import type { Bootstrap, Page, Space } from "@/modules/shared/types";
 import type { Locale } from "@/modules/i18n/i18n";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, PageIcon } from "@/modules/ui/ui/ui";
+import { EmptyState } from "@/modules/ui/ui/ui-kit";
 import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { relativeTime } from "@/modules/ui/ui/format";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
@@ -222,11 +223,8 @@ function WorkspaceTrash({
       />
       <FileTrash key={`files-${rowsVersion}`} workspaceId={boot.workspace.id} act={act} left={left} onCount={setFileCount} />
       {empty && (
-        <div className="empty-state text-center items-center">
-          <Trash size={38} />
-          {/* One line, not "Alles aufgeräumt" saying the same (#586). */}
-          <h3>{t("Dein Papierkorb ist leer.", "Your trash is empty.")}</h3>
-        </div>
+        // One line, not "Alles aufgeräumt" saying the same (#586).
+        <EmptyState icon={<Trash />} title={t("Dein Papierkorb ist leer.", "Your trash is empty.")} />
       )}
       <Modal sheet
         open={!!purging}

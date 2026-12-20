@@ -12,7 +12,7 @@ Flowplan läuft im Browser, lässt sich als App installieren und funktioniert au
 
 Dokumente speichert Flowplan immer zuerst lokal im Browser (IndexedDB) und gleicht sie mit dem Server ab, sobald er erreichbar ist. Bricht die Verbindung ab, schreibst du einfach weiter; Änderungen anderer werden beim Wiederverbinden zusammengeführt.
 
-Ohne Verbindung steht rechts in der oberen Leiste ein kleines gelbes Symbol statt eines Banners über die ganze Breite. Ein Tipp darauf erklärt, dass du den zuletzt gespeicherten Stand siehst; <kbd>Esc</kbd> oder ein Tipp daneben schließt die Erklärung. Screenreader sagen den Wechsel weiter an. {since=0.9.7}
+Ohne Verbindung steht rechts in der oberen Leiste ein kleines gelbes Symbol. Ein Tipp darauf erklärt, dass du den zuletzt gespeicherten Stand siehst; <kbd>Esc</kbd> oder ein Tipp daneben schließt die Erklärung. Screenreader sagen den Wechsel an. {since=0.9.7} Ein Abbruch von wenigen Sekunden (ein Tunnel) zeigt nichts an. {since=0.15.1}
 
 **Während der Server neu startet** (Update, Wartung), antwortet der Reverse Proxy statt Flowplan – Traefik etwa mit „404 page not found“. Flowplan bleibt auf der Seite, auf der du bist, und behält, was du tippst; es geht an den Server, sobald er wieder da ist. Lädst du die Seite in der Zeit neu, öffnet sich die gespeicherte Kopie, wenn auf diesem Gerät die [Offline-Nutzung](#offline-nutzung-einschalten) an ist. {since=0.9.7}
 
@@ -104,7 +104,7 @@ Unter **Einstellungen → Web-Clipper** liegt der Knopf **In Flowplan speichern*
 
 ### Erfassen in eine Datenbank
 
-Für einen Eingang („Inbox“), etwa nach PARA: **Schnell erfassen** auf der Startseite, ++⌘ ⌥ N++, `> erfassen` in der Schnellsuche oder – bei der installierten App – ein langer Druck auf das App-Symbol → **Erfassen** öffnen ein kleines Fenster mit Titel und Text. Gespeichert wird als Eintrag in der gewählten Datenbank; ohne Verbindung wartet er auf dem Gerät und wird angelegt, sobald die Verbindung zurück ist.
+Für einen Eingang („Inbox“), etwa nach PARA: **Schnell erfassen** auf der Startseite, ++⌘ ⌥ N++, `> erfassen` in der Schnellsuche oder – bei der installierten App – ein langer Druck auf das App-Symbol → **Erfassen** öffnen ein kleines Fenster mit Titel und Text. Gespeichert wird als Eintrag in der gewählten Datenbank; ohne Verbindung wartet er auf dem Gerät und wird erstellt, sobald die Verbindung zurück ist.
 
 **Text verbessern** (mit dem KI-Symbol) unter den Feldern lässt den [Schreibassistenten](/ai-writing#schreibassistent) Rechtschreibung und Grammatik von Titel und Text verbessern. Das Ergebnis erscheint als Vorschau: **Übernehmen** setzt es in die Felder, **Original behalten** lässt alles, wie es war – gespeichert wird erst mit **Erfassen**. Kürzel wie `#tag`, `@Person`, `!hoch` oder „morgen“ und Links soll die KI unverändert lassen; hat sie eines davon verändert oder entfernt, nennt die Vorschau es, bevor du übernimmst. Den Knopf gibt es nur mit Verbindung und wenn der Schreibassistent für dich und die gewählte Datenbank erlaubt ist; er läuft wie im Editor über den Server oder [auf dem Gerät](/ai#ki-auf-dem-geraet-apple). Das Erfassen-Fenster der Desktop-App bekommt denselben Knopf mit der nächsten Version (siehe [Schnell erfassen (Desktop)](/desktop-capture#ki-vorschlag-optional)).
 

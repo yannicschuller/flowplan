@@ -226,7 +226,7 @@ function DocumentComments({
   const [floating, setFloating] = useState(false);
   // The hover preview (#450): the thread and the hovered highlight's box.
   const [preview, setPreview] = useState<{ id: string; box: Box } | null>(null);
-  const loadError = t("Kommentare konnten nicht geladen werden.", "Comments could not be loaded.");
+  const loadError = t("Kommentare konnten nicht geladen werden. Lade die Seite neu.", "Comments could not be loaded. Reload the page.");
   useSubscription(() => {
     const subscription = watchActiveThread(
       pageId, rowId, active, loadError,

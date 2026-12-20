@@ -39,7 +39,7 @@ export function ReportForm({ target, url, error: initialError = "" }: { target: 
       });
       const answer: { reference?: string; mailed?: boolean; error?: string; details?: string[] } = await response.json().catch(() => ({}));
       if (!response.ok || !answer.reference) {
-        setError(serverMessage(answer.details?.[0] || answer.error) || t("Die Meldung konnte nicht gesendet werden.", "The report could not be sent."));
+        setError(serverMessage(answer.details?.[0] || answer.error) || t("Die Meldung konnte nicht gesendet werden. Versuche es noch einmal.", "The report could not be sent. Try again."));
         return;
       }
       setDone({ reference: answer.reference, mailed: !!answer.mailed });

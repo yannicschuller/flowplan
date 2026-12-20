@@ -111,7 +111,7 @@ export function defaultTemplate(event: NoticeEvent | "test" | "workflow.message"
   const say = translate(lang);
   switch (event) {
     case "row.created":
-      return say("{actor} hat [{title}]({url}) in **{page}** angelegt.", "{actor} created [{title}]({url}) in **{page}**.");
+      return say("{actor} hat [{title}]({url}) in **{page}** erstellt.", "{actor} created [{title}]({url}) in **{page}**.");
     case "row.updated":
       return say("{actor} hat [{title}]({url}) in **{page}** geändert.", "{actor} changed [{title}]({url}) in **{page}**.");
     case "row.done":
@@ -119,7 +119,7 @@ export function defaultTemplate(event: NoticeEvent | "test" | "workflow.message"
     case "form.submitted":
       return say("Neue Formularantwort in **{page}**: [{title}]({url})", "New form response in **{page}**: [{title}]({url})");
     case "page.created":
-      return say("{actor} hat die Seite [{title}]({url}) angelegt.", "{actor} created the page [{title}]({url}).");
+      return say("{actor} hat die Seite [{title}]({url}) erstellt.", "{actor} created the page [{title}]({url}).");
     case "comment.created":
       return say("{actor} kommentiert [{title}]({url}):\n> {text}", "{actor} commented on [{title}]({url}):\n> {text}");
     case "mention":

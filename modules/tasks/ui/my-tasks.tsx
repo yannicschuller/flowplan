@@ -184,13 +184,16 @@ import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useCallback, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { CaretRight, MagnifyingGlass } from "@phosphor-icons/react";
+import { CaretRight, CheckSquare, FunnelSimple, MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import { api, reportError, SHEET_MEDIA } from "@/modules/ui/ui/ui";
 import { showUndo } from "@/modules/ui/ui/toast";
+import { Button, EmptyState } from "@/modules/ui/ui/ui-kit";
+import { PullToRefresh } from "@/modules/ui/ui/pull-to-refresh-lazy";
+import { PAGE_REMINDERS_CHANGED } from "@/modules/notifications/ui/page-reminder-open";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 import type { TaskStatus } from "@/modules/document-model/task-status";
 import { parseTaskRepeat, type TaskRepeat } from "@/modules/document-model/task-repeat";
@@ -236,7 +239,7 @@ type AssignTarget = { kind: "task"; key: string; task: Task } | { kind: "record"
 const WORKSPACE_CHIP = "inline-flex items-center max-w-55 phone-sheet:flex-none phone-sheet:h-8";
 const GROUP_LIST = "list-none m-0 p-0 border-t border-t-border";
 // A due group of the list (and of "Aus anderen Arbeitsbereichen").
-const GROUP = "my-tasks-group rounded-md [transition:background-color_0.12s_ease,opacity_0.12s_ease] motion-reduce:[transition:none]";
+const GROUP = "my-tasks-group rounded-md [transition:background-color_var(--motion-fast)_var(--ease-out),opacity_var(--motion-fast)_var(--ease-out)] motion-reduce:[transition:none]";
 const MyTasksBoard = dynamic(() => loadView(() => import("./my-tasks-board").then((m) => ({ default: m.MyTasksBoard }))), {
   ssr: false,
   loading: () => <ListSkeleton rows={4} />,
@@ -1187,12 +1190,34 @@ export function MyTasks({
   };
 
   // Why the list is empty, in the words of the filters that made it so.
+  // The empty list (#1354): what is empty, and the next step – write a
+  // task, or reset the filters that hide them.
+  const resetFilters = () => {
+    if (everywhere) setScope("here");
+    setFilters(MY_TASKS_DEFAULTS);
+    chooseDatabase("");
+    chooseQuery("");
+    if (unassigned) chooseUnassigned(false).catch(reportError);
+  };
   const empty = () => {
     if (person === "own")
-      return t("Keine eigenen Aufgaben offen. Schreib oben eine – sie landet auf deiner Seite „Aufgaben“.", "No tasks of your own are open. Write one above – it goes to your page “Tasks”.");
-    if (filtered || done || (everywhere && chosenShown.length)) return t("Nichts passt zu diesen Filtern.", "Nothing matches these filters.");
-    if (everywhere) return t("Keine offenen Aufgaben in deinen Arbeitsbereichen.", "No open tasks in your workspaces.");
-    return t("Keine offenen Aufgaben.", "No open tasks.");
+      return (
+        <EmptyState
+          icon={<CheckSquare />}
+          title={t("Keine eigenen Aufgaben offen", "No tasks of your own are open")}
+          text={t("Schreib oben eine – sie landet auf deiner Seite „Aufgaben“.", "Write one above – it goes to your page “Tasks”.")}
+        />
+      );
+    if (filtered || done || (everywhere && chosenShown.length))
+      return (
+        <EmptyState
+          icon={<FunnelSimple />}
+          title={t("Nichts passt zu diesen Filtern.", "Nothing matches these filters.")}
+          action={<Button onClick={resetFilters}>{t("Filter zurücksetzen", "Reset filters")}</Button>}
+        />
+      );
+    if (everywhere) return <EmptyState icon={<CheckSquare />} title={t("Keine offenen Aufgaben in deinen Arbeitsbereichen.", "No open tasks in your workspaces.")} />;
+    return <EmptyState icon={<CheckSquare />} title={t("Keine offenen Aufgaben.", "No open tasks.")} />;
   };
 
   const target = personal.target;
@@ -1307,6 +1332,12 @@ export function MyTasks({
   }
   return (
     <div className={`utility-content my-tasks ${layout === "board" ? " max-w-[90rem]" : ""}${dragging ? " pb-[calc(5rem+100vh)]" : ""}`} ref={list}>
+      <PullToRefresh
+        onRefresh={() => {
+          window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
+          return Promise.all([reloadTasks(), reloadRecords()]);
+        }}
+      />
       <div className="utility-title mb-5">
         <h1 className="m-0 text-[1.75rem] leading-[1.2] phone-sheet:text-[1.5rem]">{t("Meine Aufgaben", "My tasks")}</h1>
       </div>
@@ -1384,18 +1415,15 @@ export function MyTasks({
       ) : search.searching && !found.length ? (
         // Nothing found (#865) – unless only the other workspaces have some.
         !otherShown.length && (
-          <div className="empty-state text-center items-center my-tasks-search-empty">
-            <MagnifyingGlass size={28} />
-            <p>{t(`Keine Aufgaben zu „${search.search.trim()}“`, `No tasks for “${search.search.trim()}”`)}</p>
-            <button type="button" className="button mt-1" onClick={() => search.reset(true)}>
-              {t("Suche zurücksetzen", "Reset search")}
-            </button>
-          </div>
+          <EmptyState
+            className="my-tasks-search-empty"
+            icon={<MagnifyingGlass />}
+            title={t(`Keine Aufgaben zu „${search.search.trim()}“`, `No tasks for “${search.search.trim()}”`)}
+            action={<Button onClick={() => search.reset(true)}>{t("Suche zurücksetzen", "Reset search")}</Button>}
+          />
         )
       ) : !entries.length ? (
-        <div className="empty-state text-center items-center mx-auto max-w-120 py-10">
-          <p>{empty()}</p>
-        </div>
+        empty()
       ) : layout === "board" ? (
         <MyTasksBoard cards={found.map(card)} touch={phone} />
       ) : (
@@ -1442,7 +1470,7 @@ export function MyTasks({
                     }
                   >
                     <CaretRight
-                      className="shrink-0 self-center [transform:rotate(90deg)] [transition:transform_0.15s_ease] motion-reduce:[transition:none] [[aria-expanded=false]>&]:[transform:none]"
+                      className="shrink-0 self-center [transform:rotate(90deg)] [transition:transform_var(--motion-base)_var(--ease-out)] motion-reduce:[transition:none] [[aria-expanded=false]>&]:[transform:none]"
                       size={12}
                       weight="bold"
                       aria-hidden="true"

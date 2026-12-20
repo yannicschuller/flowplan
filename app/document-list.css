@@ -161,7 +161,7 @@ button.doclist-place:hover {
   }
 }
 .doclist-item:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
 .doclist-item > :first-child {

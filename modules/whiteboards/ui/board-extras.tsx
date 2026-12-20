@@ -67,6 +67,7 @@ import { boardEmbed, cleanCrop, type PlayerEmbed } from "@/modules/whiteboards/w
 import { parsePageLocation } from "@/modules/ui/page-location";
 import type { Draft } from "@/modules/whiteboards/whiteboard-template-gallery";
 import { shortcutLetter } from "@/modules/ui/keymap";
+import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 
 export type ExtraAction = {
   key: string;
@@ -119,6 +120,7 @@ class LiveBoard {
 }
 
 export function useBoardExtras(api: BoardApi) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const { items, byId, selection, editable, presenting, slides, framesOpen, setFramesOpen } = api;
   const liveRef = useLiveRef(api);
@@ -858,7 +860,7 @@ export function useBoardExtras(api: BoardApi) {
     {
       key: "search",
       label: t("Suchen", "Search"),
-      title: t("Auf dem Board suchen (Strg/⌘+F)", "Search the board (Ctrl/⌘+F)"),
+      title: t("Auf dem Board suchen", "Search the board") + keyHints.suffix("Mod+F"),
       icon: <MagnifyingGlass size={16} />,
       active: searchOpen,
       pressed: searchOpen,

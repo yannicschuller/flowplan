@@ -55,7 +55,7 @@
   font-weight: 500;
 }
 .move-target-option[aria-disabled="true"] {
-  opacity: 0.45;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 .move-target-option[data-kind="space"] {

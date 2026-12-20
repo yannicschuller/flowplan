@@ -77,7 +77,7 @@ export function useFilePageUploads({
         if (!current) return;
         const made = done.filter((i) => i.state === "done" && !i.record).length;
         const tr = current.t;
-        setNote(made === 1 ? tr("1 Seite aus einer Datei angelegt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien angelegt`, `${made} pages created from files`) : "");
+        setNote(made === 1 ? tr("1 Seite aus einer Datei erstellt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien erstellt`, `${made} pages created from files`) : "");
         const records = done.filter((i) => i.state === "done" && i.record && !reported.has(i.key));
         for (const i of records) reported.add(i.key);
         if (records.length) current.onRecords?.(records.map((i) => i.record!));
@@ -148,11 +148,11 @@ export function useFilePageUploads({
                 ? t(`Hochladen … ${done} von ${items.length}`, `Uploading … ${done} of ${items.length}`)
                 : asRecords
                   ? done === 1
-                    ? t("1 Eintrag angelegt", "1 record created")
-                    : t(`${done} Einträge angelegt`, `${done} records created`)
+                    ? t("1 Eintrag erstellt", "1 record created")
+                    : t(`${done} Einträge erstellt`, `${done} records created`)
                   : done === 1
-                  ? t("1 Seite angelegt", "1 page created")
-                  : t(`${done} Seiten angelegt`, `${done} pages created`)}
+                  ? t("1 Seite erstellt", "1 page created")
+                  : t(`${done} Seiten erstellt`, `${done} pages created`)}
             </strong>
             {active > 1 && (
               <button type="button" className="text-button" onClick={() => uploader.cancelAll()}>
@@ -188,15 +188,15 @@ export function useFilePageUploads({
                         ? `${percent(share)} · ${of(item.loaded, item.size)}`
                         : item.state === "done"
                           ? item.record
-                            ? t("Eintrag angelegt", "Record created")
-                            : t("Seite angelegt", "Page created")
+                            ? t("Eintrag erstellt", "Record created")
+                            : t("Seite erstellt", "Page created")
                           : item.state === "cancelled"
                             ? t("Abgebrochen", "Cancelled")
                             : ""}
                   </span>
                   {item.state === "failed" && (
                     <span className="file-page-upload-error col-span-full text-upload-error [font-size:var(--text-sm)] [line-height:1.4]" role="alert">
-                      {item.error || t("Hochladen fehlgeschlagen.", "Upload failed.")}
+                      {item.error || t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again.")}
                     </span>
                   )}
                   {going && (
@@ -331,7 +331,7 @@ export function FilePageUploadDialog({
           </button>
           <button className="button primary" disabled={!space}>
             <UploadSimple size={15} aria-hidden="true" />
-            {t("Dateien wählen …", "Choose files…")}
+            {t("Dateien wählen …", "Choose files …")}
           </button>
         </div>
       </form>

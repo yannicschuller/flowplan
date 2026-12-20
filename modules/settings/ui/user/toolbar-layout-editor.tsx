@@ -13,6 +13,7 @@
 // default. Each change is saved right away.
 import { useState, type DragEvent, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { ArrowCounterClockwise, ArrowDown, ArrowSquareOut, ArrowUp, CaretDown, DotsSixVertical, LineVertical, LinkBreak, Stack, X } from "@phosphor-icons/react";
 import {
   addToolbarDivider,
@@ -277,7 +278,7 @@ export function ToolbarLayoutCustomizer({
     <div className="editor-toolbar toolbar-layout-preview" role="group" aria-label={t("Vorschau der Formatierungsleiste", "Preview of the formatting toolbar")}>
       {toolbarEntries(layout).map((entry, i) =>
         entry === TOOLBAR_DIVIDER ? (
-          <span key={`divider-${i}`} className="toolbar-separator pointer-events-none h-fixed-18 w-fixed-1 [background:var(--border)]" role="separator" />
+          <span key={`divider-${i}`} className="toolbar-separator pointer-events-none h-fixed-16 w-fixed-1 [background:var(--border)]" role="separator" />
         ) : isToolbarGroup(entry) ? (
           <ToolbarGroupMenu
             key={entry.join("+")}
@@ -329,11 +330,11 @@ export function ToolbarLayoutCustomizer({
                     key={preset}
                     type="button"
                     className="button"
-                    aria-label={t(`Gruppe „${name}“ anlegen`, `Create group “${name}”`)}
+                    aria-label={t(`Gruppe „${name}“ erstellen`, `Create group “${name}”`)}
                     disabled={hasGroupPreset(layout, preset)}
                     onClick={() => {
                       apply(applyGroupPreset(layout, preset), false, (fresh) => applyGroupPreset(fresh, preset));
-                      setNote(t(`Gruppe „${name}“ angelegt.`, `Group “${name}” created.`));
+                      setNote(t(`Gruppe „${name}“ erstellt.`, `Group “${name}” created.`));
                     }}
                   >
                     <Stack size={16} aria-hidden />
@@ -351,14 +352,14 @@ export function ToolbarLayoutCustomizer({
                   </button>
                 </Dropdown.Trigger>
                 <Dropdown.Portal>
-                  <Dropdown.Content className="dropdown" align="start" sideOffset={6} collisionPadding={safeCollisionPadding()}>
+                  <MenuContent className="dropdown" align="start" sideOffset={6} collisionPadding={safeCollisionPadding()}>
                     <Dropdown.Label className="toolbar-layout-menu-label">{t("Trennlinie einfügen nach …", "Add divider after …")}</Dropdown.Label>
                     {places.map((index) => (
                       <Dropdown.Item key={index} className="dropdown-item" onSelect={() => insertDivider(index)}>
                         {nameOfEntry(order[index])}
                       </Dropdown.Item>
                     ))}
-                  </Dropdown.Content>
+                  </MenuContent>
                 </Dropdown.Portal>
               </Dropdown.Root>
             </div>

@@ -24,6 +24,7 @@ export const SECTION_TABS = {
       { id: "features", anchors: ["modules-off", "instance-feature-assistant", "modules-default"] },
       { id: "new-accounts", anchors: ["editor", "toolbar-layout-default", "starter"] },
       { id: "calls", anchors: ["calls-media"] },
+      { id: "mail", anchors: ["mail-client"] },
       { id: "file", anchors: ["settings-file"] },
     ],
   }),

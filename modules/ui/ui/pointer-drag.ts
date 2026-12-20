@@ -26,7 +26,8 @@
 import { nodeOf } from "@/modules/ui/dom-target";
 import { useCallback, useRef } from "react";
 import { useSubscription } from "./effects";
-import { holdAppEdge, nativeApp } from "@/modules/ui/native-app";
+import { holdAppEdge } from "@/modules/ui/native-app";
+import { haptic } from "@/modules/ui/haptics";
 import {
   autoScrollStep,
   LONG_PRESS_MS,
@@ -120,17 +121,13 @@ type Press = {
 /**
  * A finger has held a handle long enough: the handle (and `lifted`, the
  * thing it moves) lift a little and the phone ticks – through the app's
- * haptics in the iPhone/Android app, else navigator.vibrate where there is
- * one. Returns the function that sets them down again.
+ * haptics in the iPhone/Android app, else a vibration on touch phones
+ * (modules/ui/haptics.ts). Returns the function that sets them down again.
  */
 export function liftFeedback(...lifted: (HTMLElement | null | undefined)[]) {
   const marked = lifted.filter((el): el is HTMLElement => !!el);
   for (const el of marked) el.setAttribute("data-drag-lifted", "");
-  try {
-    const app = nativeApp();
-    if (app?.haptic) app.haptic("light");
-    else navigator.vibrate?.(8);
-  } catch {}
+  haptic("light");
   // Something kept from the edge swipes (a block handle at the screen's
   // left edge, #1315): the iOS app's back swipe leaves this finger alone
   // until it lets go (modules/ui/native-app.ts holdAppEdge).

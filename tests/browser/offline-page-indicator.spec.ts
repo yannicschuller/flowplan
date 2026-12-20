@@ -63,7 +63,7 @@ test("offline on an open page: one indicator, no connection toast (#332)", async
   const offlineIcon = topbar.locator(".offline-status-button");
 
   await context.setOffline(true);
-  await expect(offlineIcon).toBeVisible();
+  await expect(offlineIcon).toBeVisible({ timeout: 15_000 }); // After a few seconds offline (#1354).
   await page.keyboard.press("Enter");
   await page.keyboard.type("Offline weitergeschrieben.");
   // Over to the other page and back, from their kept copies.

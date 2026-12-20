@@ -85,7 +85,7 @@ export function OfflinePageNotice({
           {online && syncing
             ? t("Noch nicht synchronisiert – wird gerade übertragen …", "Not yet synced – being sent …")
             : t(
-                "Noch nicht synchronisiert: Diese Seite gibt es bisher nur auf diesem Gerät. Sie wird angelegt, sobald die Verbindung zurück ist.",
+                "Noch nicht synchronisiert: Diese Seite gibt es bisher nur auf diesem Gerät. Sie wird erstellt, sobald die Verbindung zurück ist.",
                 "Not yet synced: so far this page exists only on this device. It is created as soon as the connection is back.",
               )}
         </span>

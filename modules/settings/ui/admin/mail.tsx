@@ -4,13 +4,13 @@
 // collapsed history) and a test e-mail.
 import { adminRequestError } from "../admin-directory";
 import { useState } from "react";
-import { ArrowClockwise, Check, PaperPlaneTilt, Trash } from "@phosphor-icons/react";
+import { ArrowClockwise, Check, CheckCircle, PaperPlaneTilt, Trash } from "@phosphor-icons/react";
 import type { MailFailure, MailFailures } from "@/modules/notifications/mail-failures";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { ResponsiveTable, SaveState, StatusBadge, type Column } from "@/modules/ui/ui/form-primitives";
+import { EmptyState, ResponsiveTable, SaveState, StatusBadge, type Column } from "@/modules/ui/ui/form-primitives";
 import { useAdmin, useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { dateTime, num } from "./monitoring-format";
@@ -240,7 +240,9 @@ function GivenUp({ failures }: { failures: MailFailures }) {
           {open > failures.open.length && <p className="muted">{t(`Die neuesten ${failures.open.length} von ${num(open)}.`, `The latest ${failures.open.length} of ${num(open)}.`)}</p>}
         </>
       ) : (
-        <p className="muted">{t("Keine offenen – alles erledigt.", "None open – all resolved.")}</p>
+        <div className="setting-row wide">
+          <EmptyState icon={<CheckCircle size={20} />} title={t("Keine offenen – alles erledigt.", "None open – all resolved.")} />
+        </div>
       )}
       {failures.resolvedTotal > 0 && (
         <details className="setting-row wide admin-details">

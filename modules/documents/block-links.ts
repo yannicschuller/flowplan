@@ -74,7 +74,7 @@ export async function blockPreview(user: Identity, pageId: string, blockId: stri
 // reading it, a locked page, or a page linked from another one through the
 // "@" dialog). Readers, guests and read-only API tokens get a refusal and
 // the document stays as it is.
-export const BLOCK_ID_READ_ONLY = "Dieser Block hat noch keinen Link. Ihn anlegen kann nur, wer die Seite bearbeiten darf.";
+export const BLOCK_ID_READ_ONLY = "Dieser Block hat noch keinen Link. Ihn erstellen kann nur, wer die Seite bearbeiten darf.";
 export async function ensureBlockIds(user: Identity, pageId: string, rowId: string | null, index: number, text: string) {
   const { page } = await readableDocument(user, pageId, rowId);
   if (await isEncryptedPage(page)) throw new HttpError(400, PLAINTEXT_REFUSED);

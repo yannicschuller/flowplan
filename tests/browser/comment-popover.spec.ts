@@ -367,4 +367,40 @@ test.describe("comments beside their passage (#450)", () => {
     await expect(sheet).toHaveCount(0);
     expect(f.errors).toEqual([]);
   });
+
+  // #1354: with the keyboard up, "Tastatur ausblenden" floats at the right
+  // above it – right where the reply's send button ends the sheet. The
+  // sheet keeps a strip free for it, so neither covers the other. The
+  // keyboard is emulated as Android's web view shows it: the viewport gets
+  // shorter while the reply has the focus.
+  test("phone: the keyboard and its button never cover the reply's send button", async ({ page, browser }, info) => {
+    test.skip(info.project.name !== "mobile", "Phones.");
+    const f = await fixture(page, browser);
+    await open(page, `#page=${f.doc.id}`);
+    await selectWord(page, "India");
+    await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
+    const form = page.locator(".comment-popover .inline-comment-new");
+    await form.getByRole("textbox", { name: "Kommentar zur Textstelle" }).fill("Four weeks or three?");
+    await form.getByRole("button", { name: "Kommentar senden", exact: true }).click();
+    const sheet = popover(page);
+    await expect(sheet.locator(".inline-comment-message")).toContainText("Four weeks", { timeout: LOAD });
+    await sheet.getByRole("button", { name: "Antworten", exact: true }).click();
+    const reply = sheet.getByRole("textbox", { name: "Antwort", exact: true });
+    await reply.click();
+    await page.keyboard.type("Three");
+    const full = page.viewportSize()!;
+    await page.setViewportSize({ width: full.width, height: 480 });
+    const fab = page.locator(".hide-keyboard-fab");
+    await expect(fab).toBeVisible();
+    const send = sheet.getByRole("button", { name: "Antwort senden" });
+    await expect.poll(async () => {
+      const a = (await fab.boundingBox())!;
+      const b = (await send.boundingBox())!;
+      const apart = a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
+      return apart && b.y + b.height <= 480;
+    }).toBe(true);
+    await expect(page.locator("html")).toHaveClass(/hide-keyboard-fab-shown/);
+    await page.screenshot({ path: `${shots}/reply-keyboard-phone.png` });
+    expect(f.errors).toEqual([]);
+  });
 });

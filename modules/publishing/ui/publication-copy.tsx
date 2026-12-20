@@ -58,7 +58,7 @@ function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: strin
     onStart: () => {
       if (open && !appHref) setError("");
     },
-    onError: () => setError(t("Arbeitsbereiche konnten nicht geladen werden.", "Workspaces could not be loaded.")),
+    onError: () => setError(t("Arbeitsbereiche konnten nicht geladen werden. Lade die Seite neu.", "Workspaces could not be loaded. Reload the page.")),
   });
   const requested = request.workspaceId;
   const loading = !!requested && requested !== workspace;
@@ -143,7 +143,7 @@ function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: strin
             </Select>
           </label>
           <button className="button primary" disabled={busy || !canCopy}>
-            {busy ? t("Wird kopiert …", "Copying …") : t("Kopie anlegen", "Create copy")}
+            {busy ? t("Wird kopiert …", "Copying …") : t("Kopie erstellen", "Create copy")}
           </button>
           <p className="muted">
             {t("Kopiert werden die veröffentlichten Seiten, sichtbare Eigenschaften und veröffentlichte Dateien. Kommentare, Versionen und Freigaben bleiben beim Original.", "The published pages, visible properties and published files are copied. Comments, versions and shares stay with the original.")}

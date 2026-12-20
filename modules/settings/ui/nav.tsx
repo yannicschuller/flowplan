@@ -263,7 +263,7 @@ export function SettingsNav({
                       <span className="min-w-0 truncate" title={groupName(g)}>{groupName(g)}</span>
                       <CaretDown
                         size={14}
-                        className="flex-none text-muted-foreground [transition:transform_0.15s_ease] motion-reduce:[transition:none] [[aria-expanded=false]>&]:[transform:rotate(-90deg)] [:disabled>&]:opacity-40"
+                        className="flex-none text-muted-foreground [transition:transform_var(--motion-base)_var(--ease-out)] motion-reduce:[transition:none] [[aria-expanded=false]>&]:[transform:rotate(-90deg)] [:disabled>&]:opacity-40"
                         aria-hidden
                       />
                     </button>

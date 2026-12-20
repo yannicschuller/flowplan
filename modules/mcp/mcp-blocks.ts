@@ -218,9 +218,9 @@ export async function mcpMarkdownHtml(
         const [blockId, source, compact, width] = args;
         const node = stored().linked.get(blockId);
         if (!node)
-          throw new HttpError(409, "Diese verknüpfte Datenbank (id=) gibt es in diesem Text nicht. Lies ihn neu mit read_page; eine neue legt ::database{source=…} an.");
+          throw new HttpError(409, "Diese verknüpfte Datenbank (id=) gibt es in diesem Text nicht. Lies ihn neu mit read_page; eine neue erstellt ::database{source=…}.");
         const attrs = node.attrs ?? {};
-        if (source && source !== String(attrs.source).toLowerCase()) throw refused("Die Quelle einer bestehenden verknüpften Datenbank lässt sich nicht ändern; lege mit ::database{source=…} eine neue an.");
+        if (source && source !== String(attrs.source).toLowerCase()) throw refused("Die Quelle einer bestehenden verknüpften Datenbank lässt sich nicht ändern; erstelle mit ::database{source=…} eine neue.");
         return { html: blockHtml({ ...node, attrs: { ...attrs, compact: compact === "true", fullWidth: width === "full" } }) };
       }
       case "database": {

@@ -23,7 +23,7 @@ curl -H "Authorization: Bearer fp_…" https://flowplan.example.com/api/bootstra
 
 - **Lesen**: alle `GET`-Endpunkte, etwa `/api/bootstrap` (Arbeitsbereich, Seiten), `/api/pages/<id>` (Dokument oder Datenbank mit Einträgen).
   In der Antwort einer Datenbank stehen die Einträge unter `rows` (mit `preview` statt des vollständigen Dokuments); `related` enthält verknüpfte Datenbanken, die eigenen Einträge nur unter `rows`.
-- **Schreiben**: `POST /api/command` mit derselben Aktion wie die Oberfläche, z. B. einen Eintrag anlegen:
+- **Schreiben**: `POST /api/command` mit derselben Aktion wie die Oberfläche, z. B. einen Eintrag erstellen:
 
 ```bash
 curl -X POST https://flowplan.example.com/api/command \
@@ -45,7 +45,7 @@ Statt `pageId` exportiert `spaceId` einen ganzen [Bereich](/export#einen-ganzen-
 
 {since=0.14.1} **Große Datenbanken:** `GET /api/pages/{pageId}?rows=slim` schickt die Einträge einer Datenbank ohne das, was jeder wiederholt oder leer lässt (kein `page_id`, keine leeren Texte, `access` nur, wenn nicht `inherit` …), dazu `rowsCursor`; mit `&rowsSince=<cursor>` enthält die Antwort nur, was sich seither geändert hat (`rowsDelta`: geänderte Einträge und die Kennungen entfernter), oder wieder alle Einträge, wenn der Cursor zu alt ist. `GET /api/pages/{pageId}/rows?view=…&offset=…&limit=…` liefert die Einträge einer Ansicht in Ausschnitten, mit ihren Filtern, Sortierungen und der Suche `q` auf dem Server; `select=ids`, `all=1` und `format=csv` umfassen alle Einträge. Ohne `rows` behält `GET /api/pages/{pageId}` seine volle Form.
 
-Tokens bekommen nie Administratorrechte und können keine weiteren Tokens anlegen. Widerrufen geht jederzeit in derselben Liste; gesperrte Konten verlieren ihre Tokens automatisch.
+Tokens bekommen nie Administratorrechte und können keine weiteren Tokens erstellen. Widerrufen geht jederzeit in derselben Liste; gesperrte Konten verlieren ihre Tokens automatisch.
 
 Um Claude, ChatGPT oder andere KI-Assistenten anzubinden, nutzt du den [MCP-Server](/mcp) mit einem solchen Token.
 
@@ -112,7 +112,7 @@ Export eines anderen Tools zuordnen: Betreff → Titel, `status` → Eigenschaft
 
 ## Webhooks
 
-Webhooks haben einen eigenen Abschnitt: **Einstellungen → Webhooks** (Gruppe „Verbindungen“, nur für Eigentümer). Eigentümer eines Arbeitsbereichs legen dort mit **Webhook anlegen** Webhooks an: Adresse, Ereignisse und optional eine einzelne Datenbank. Die Liste zeigt jeden Webhook mit Format, letzter Zustellung und Ereignissen. Jeder Webhook hat eine eigene Seite (`/#settings/webhooks/<id>`) mit den Karten **Ziel** (Format, Adresse, Datenbank, Zugangsdaten für Slack/Matrix), **Ereignisse** (ein Schalter je Ereignis), **Nachricht** (nur Chat-Formate), **Vorschau** und – bei bestehenden Webhooks – **Zustellung** mit **Testnachricht senden**; gespeichert wird mit **Änderungen speichern**, gelöscht in der **Gefahrenzone** mit **Webhook löschen …**. Der geheime Schlüssel erscheint nach dem Anlegen einmal über der Liste.
+Webhooks haben einen eigenen Abschnitt: **Einstellungen → Webhooks** (Gruppe „Verbindungen“, nur für Eigentümer). Eigentümer eines Arbeitsbereichs legen dort mit **Webhook erstellen** Webhooks an: Adresse, Ereignisse und optional eine einzelne Datenbank. Die Liste zeigt jeden Webhook mit Format, letzter Zustellung und Ereignissen. Jeder Webhook hat eine eigene Seite (`/#settings/webhooks/<id>`) mit den Karten **Ziel** (Format, Adresse, Datenbank, Zugangsdaten für Slack/Matrix), **Ereignisse** (ein Schalter je Ereignis), **Nachricht** (nur Chat-Formate), **Vorschau** und – bei bestehenden Webhooks – **Zustellung** mit **Testnachricht senden**; gespeichert wird mit **Änderungen speichern**, gelöscht in der **Gefahrenzone** mit **Webhook löschen …**. Der geheime Schlüssel erscheint nach dem Anlegen einmal über der Liste.
 
 Gespeicherte Zugangsdaten (das Token für Slack oder Matrix) gehen nie an eine neue Adresse: Wer die Adresse eines Webhooks mit Token oder sein Format ändert, gibt das Token erneut ein, sonst wird nicht gespeichert.
 

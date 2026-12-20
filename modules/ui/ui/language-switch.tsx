@@ -6,6 +6,7 @@
 import { useHydrated } from "@tanstack/react-router";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { CaretDown, Check } from "@phosphor-icons/react";
 import { LANGUAGES, LOCALES, isLocale } from "@/modules/i18n/i18n";
 import { setLocale, useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -25,7 +26,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
         <CaretDown size={11} aria-hidden />
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content className="dropdown language-menu" side="top" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()}>
+        <MenuContent className="dropdown language-menu" sheetTitle={t("Sprache", "Language")} side="top" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()}>
           <Dropdown.RadioGroup value={locale} onValueChange={(l) => isLocale(l) && l !== locale && setLocale(l)}>
             {LOCALES.map((l) => (
               <Dropdown.RadioItem key={l} value={l} lang={l} className="dropdown-item">
@@ -37,7 +38,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
               </Dropdown.RadioItem>
             ))}
           </Dropdown.RadioGroup>
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

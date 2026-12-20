@@ -78,7 +78,7 @@ export async function loadForm(token: string) {
   } catch (e) {
     return {
       error:
-        e instanceof HttpError ? localizedMessage(e.message, locale) : t("Formular konnte nicht geladen werden.", "The form could not be loaded."),
+        e instanceof HttpError ? localizedMessage(e.message, locale) : t("Formular konnte nicht geladen werden. Lade die Seite neu.", "The form could not be loaded. Reload the page."),
       login: e instanceof HttpError && e.status === 401,
     }
   }

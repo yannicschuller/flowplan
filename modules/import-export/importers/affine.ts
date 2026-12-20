@@ -743,7 +743,7 @@ function docProperties(ws: AWorkspace, docId: string): Record<string, Frontmatte
     const fallback = {
       text: () => ct("Text", "Text"),
       number: () => ct("Zahl", "Number"),
-      checkbox: () => ct("Kontrollkästchen", "Checkbox"),
+      checkbox: () => ct("Checkbox", "Checkbox"),
       date: () => ct("Datum", "Date"),
       progress: () => ct("Fortschritt", "Progress"),
     };

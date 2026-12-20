@@ -101,11 +101,11 @@ export function AiPlanCard({
 
   const label = (step: PlanPreview) =>
     ({
-      create_page: step.step && step.step.parentId ? t("Unterseite anlegen", "Create sub-page") : t("Seite anlegen", "Create page"),
-      create_database: t("Datenbank anlegen", "Create database"),
-      create_tasks: t("Aufgaben anlegen", "Create tasks"),
+      create_page: step.step && step.step.parentId ? t("Unterseite erstellen", "Create sub-page") : t("Seite erstellen", "Create page"),
+      create_database: t("Datenbank erstellen", "Create database"),
+      create_tasks: t("Aufgaben erstellen", "Create tasks"),
       append_text: t("Text anfügen", "Append text"),
-      create_record: t("Eintrag anlegen", "Create record"),
+      create_record: t("Eintrag erstellen", "Create record"),
       update_record: t("Eintrag ändern", "Change record"),
       insert_link: t("Link einfügen", "Insert link"),
       set_relation: t("Einträge verknüpfen", "Link records"),

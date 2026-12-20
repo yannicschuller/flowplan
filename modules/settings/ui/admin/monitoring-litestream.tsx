@@ -49,7 +49,7 @@ export function LitestreamWarning({ s, reload }: { s: SystemOverview; reload: ()
     if (
       await confirmDanger(
         t(
-          "Replik jetzt neu aufbauen? Beim nächsten Neustart löscht K-Note den Ordner db/ der Litestream-Replik im Bucket und lädt einen vollständigen Snapshot hoch. Bis dahin gibt es im Bucket keinen früheren Zeitpunkt zum Wiederherstellen; Dateien, Sicherungen und die Datenbank im Volume bleiben. Sind geplante Sicherungen an, legt K-Note vorher eine an.",
+          "Replik jetzt neu aufbauen? Beim nächsten Neustart löscht K-Note den Ordner db/ der Litestream-Replik im Bucket und lädt einen vollständigen Snapshot hoch. Bis dahin gibt es im Bucket keinen früheren Zeitpunkt zum Wiederherstellen; Dateien, Sicherungen und die Datenbank im Volume bleiben. Sind geplante Sicherungen an, erstellt K-Note vorher eine.",
           "Rebuild the replica now? On the next restart K-Note deletes the db/ folder of the Litestream replica in the bucket and uploads a full snapshot. Until then there is no earlier point in time to restore from the bucket; files, backups and the database in the volume stay. If scheduled backups are on, K-Note makes one first.",
         ),
         t("Neu aufbauen", "Rebuild"),

@@ -107,7 +107,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
       icon: "ListPlus",
       name: t("Unterseiten auf der Übersicht verlinken", "Link sub-pages on the overview"),
       description: t(
-        "Wird direkt unter einer Seite eine neue Seite angelegt, hängt der Workflow einen Link mit einem Satz Beschreibung an die Übersicht an – nie doppelt.",
+        "Wird direkt unter einer Seite eine neue Seite erstellt, hängt der Workflow einen Link mit einem Satz Beschreibung an die Übersicht an – nie doppelt.",
         "When a new page is created directly below a page, the workflow appends a link with a one-sentence description to the overview – never twice.",
       ),
       gaps: [
@@ -254,7 +254,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
       icon: "Newspaper",
       name: t("Wochenbericht", "Weekly report"),
       description: t(
-        "Freitags um 15:00 sucht der Workflow die in dieser Woche erledigten Einträge, lässt die KI zusammenfassen, legt eine Berichtsseite an und postet sie im Chat.",
+        "Freitags um 15:00 sucht der Workflow die in dieser Woche erledigten Einträge, lässt die KI zusammenfassen, erstellt eine Berichtsseite und postet sie im Chat.",
         "On Fridays at 15:00 the workflow finds the records completed this week, has the AI summarise them, creates a report page and posts it to the chat.",
       ),
       gaps: [
@@ -274,7 +274,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
             limit: 100,
           }),
           node("n_summary", "ai.summarize", t("Zusammenfassung", "Summary"), { text: '{{n_records.records | join: "\n"}}', length: "bullets", language: "workflow" }, { onError: { retry: 1, [ERROR_ACTION_KEY]: "continue" } }),
-          node("n_report", "action.page.create", t("Berichtsseite anlegen", "Create the report page"), {
+          node("n_report", "action.page.create", t("Berichtsseite erstellen", "Create the report page"), {
             parent: str(a.parent),
             title: t('Wochenbericht {{$today | date: "dd.MM.yyyy"}}', 'Weekly report {{$today | date: "yyyy-MM-dd"}}'),
             blocks: [
@@ -325,7 +325,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
             },
             { onError: { retry: 1, [ERROR_ACTION_KEY]: "continue" } },
           ),
-          node("n_create", "action.record.create", t("Ticket anlegen", "Create the ticket"), {
+          node("n_create", "action.record.create", t("Ticket erstellen", "Create the ticket"), {
             database: db,
             values: {
               [title]: '{{n_extract.fields.title | default: n_trigger.mail.subject}}',
@@ -368,7 +368,7 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
               { name: "description", type: "text" },
             ],
           }),
-          node("n_create", "action.record.create", t("Eintrag anlegen", "Create the record"), {
+          node("n_create", "action.record.create", t("Eintrag erstellen", "Create the record"), {
             database: db,
             values: { [title]: "{{n_trigger.body.title | required}}", ...(!!description && { [description]: "{{n_trigger.body.description}}" }) },
             template: "",

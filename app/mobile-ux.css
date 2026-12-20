@@ -3,12 +3,36 @@
    in balance. Kept apart from globals.css (loaded after it, app/layout.tsx),
    so the rules are found in one place. */
 
-/* ===== Sheets (modules/ui/ui/sheet-drag.ts, Modal `sheet` in modules/ui/ui/ui.tsx).
-   Up to 600 px a dialog with `sheet` rises from the bottom edge with a grab
-   handle; it follows the finger down and closes when let go far or fast
-   enough. The handle stays at the top while the content scrolls. ===== */
+/* ===== One sheet for dialogs and menus on phones (#1354, mobile track;
+   modules/ui/ui/sheet-drag.ts). Up to 600 px every dialog (Modal, modules/ui/ui/
+   ui.tsx) and every menu (modules/ui/ui/menu-sheet.tsx, the context menus of
+   modules/ui/ui/context-menu.tsx) rises from the bottom edge with the same
+   grab handle and heading (SheetHeader, modules/ui/ui/ui-kit), follows the
+   finger down and closes when let go far or fast enough. The handle stays
+   at the top while the content scrolls; the end keeps clear of the home
+   indicator, and with the keyboard up the sheet ends above it. ===== */
+:root {
+  --sheet-radius: 16px;
+  --sheet-handle-height: 18px;
+  --sheet-max-height: min(92dvh, calc(100dvh - var(--safe-top) - 12px));
+  --menu-sheet-scrim: #17243845;
+}
 .sheet-handle {
   display: none;
+}
+/* The grab bar: one look in every sheet (dialogs, menus, the comment
+   thread, the side panels, the Ask panel, the whiteboard's tools). */
+.sheet-handle::before {
+  content: "";
+  position: absolute;
+  top: var(--sheet-grabber-top, 7px);
+  left: 50%;
+  width: 36px;
+  height: 5px;
+  margin-left: -18px;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  opacity: 0.45;
 }
 @media (max-width: 600px) {
   .modal.modal-sheet {
@@ -16,7 +40,7 @@
     margin: 0;
     width: 100%;
     max-width: none;
-    max-height: min(92dvh, calc(100dvh - var(--safe-top) - 12px));
+    max-height: var(--sheet-max-height);
     /* The plain border, not the dialog's thick one (globals.css, #205): the
        grab handle sits right at the top edge, and phones show scrollbars
        only while scrolling, over the content. */
@@ -25,7 +49,7 @@
     border-top-width: 1px;
     border-bottom-width: 0;
     outline: none;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
     --modal-pad-top: 0px;
     --modal-pad-left: calc(20px + var(--safe-left));
     --modal-pad-right: calc(20px + var(--safe-right));
@@ -34,48 +58,30 @@
     /* Backwards only: a held translate would capture fixed children (#75). */
     animation: sheet-in var(--motion-slow) var(--ease-standard) backwards;
   }
-  /* Room at the end for "Tastatur ausblenden" (modules/app-shell/ui/hide-keyboard-
-     button.tsx) while it shows: it sat on the sheet's main button at the
-     bottom right ("Erfassen", "Speichern", …). */
-  html.hide-keyboard-fab-shown .modal.modal-sheet {
-    padding-bottom: calc(76px + var(--safe-bottom));
-  }
   /* Across the screen whatever width the dialog has on wide screens
      (.modal-wide, a dialog's own width). */
   html .modal.modal-sheet {
     width: 100%;
     max-width: none;
   }
-  .modal.modal-sheet > .sheet-handle {
+  :is(.modal.modal-sheet, .menu-sheet) > .sheet-handle {
     display: block;
     position: sticky;
     top: 0;
     z-index: 3;
-    height: 18px;
+    height: var(--sheet-handle-height);
     margin: 0 calc(-20px - var(--safe-right)) 0 calc(-20px - var(--safe-left));
     background: var(--bg);
     touch-action: none;
     cursor: grab;
   }
-  .modal.modal-sheet > .sheet-handle::before {
-    content: "";
-    position: absolute;
-    top: 7px;
-    left: 50%;
-    width: 36px;
-    height: 5px;
-    margin-left: -18px;
-    border-radius: 3px;
-    background: var(--muted);
-    opacity: 0.45;
-  }
   /* Room for the close button's focus ring below the handle; the heading
      stays right below the handle while the content scrolls (#139). */
-  .modal.modal-sheet > .sheet-handle + .modal-heading {
-    top: 18px;
-    padding-top: 4px;
+  :is(.modal.modal-sheet, .menu-sheet) > .sheet-handle + .modal-heading {
+    top: var(--sheet-handle-height);
+    padding-top: var(--space-1);
   }
-  .modal.modal-sheet[data-sheet-dragging] > .sheet-handle {
+  :is(.modal.modal-sheet, .menu-sheet)[data-sheet-dragging] > .sheet-handle {
     cursor: grabbing;
   }
   /* A record's formatting toolbar, docked at the screen's bottom edge or
@@ -88,9 +94,132 @@
   html.keyboard-docked .modal.modal-sheet[data-sheet-moved] .editor-toolbar.record-toolbar {
     translate: var(--sheet-pin-x, 0px) var(--sheet-pin-top, 0px);
   }
+
+  /* Menus (modules/ui/ui/menu-sheet.tsx): Radix places its menu with a
+     transform on a wrapper of its own (inline styles, hence !important).
+     On phones the wrapper covers the screen as the sheet's scrim – a tap
+     on it is outside the menu and closes it – and the menu sits at its
+     bottom edge like a dialog's sheet. */
+  [data-radix-popper-content-wrapper]:has(> .menu-sheet) {
+    position: fixed !important;
+    inset: 0 !important;
+    transform: none !important;
+    min-width: 0 !important;
+    background: var(--menu-sheet-scrim);
+    animation: fade-in var(--motion-fast) ease both;
+  }
+  .dropdown.menu-sheet,
+  .menu-sheet {
+    --modal-pad-top: 0px;
+    --modal-bg: var(--bg);
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    max-height: var(--sheet-max-height);
+    overflow: auto;
+    overscroll-behavior-y: contain;
+    margin: 0;
+    padding: 0 calc(20px + var(--safe-right)) calc(var(--space-3) + var(--safe-bottom)) calc(20px + var(--safe-left));
+    border-width: 1px 0 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    box-shadow: var(--shadow);
+    animation: sheet-in var(--motion-slow) var(--ease-standard) backwards;
+  }
+  .menu-sheet > .modal-heading {
+    margin-bottom: var(--space-2);
+  }
+  .menu-sheet > .modal-heading h2 {
+    font-size: var(--text-lg);
+  }
+  /* A sheet's or dialog's title on one line, cut short with an ellipsis
+     (#1354): a long one wrapped unevenly before, its "…" on a line of its
+     own, and pushed the close button off its row. The close button keeps
+     its size at the right end; a subtitle meant to wrap (two lines in the
+     task dialogs) keeps wrapping. */
+  :is(.modal, .menu-sheet) > .modal-heading h2 {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :is(.modal, .menu-sheet) > .modal-heading > .icon-button {
+    flex: none;
+  }
+  .modal:is(.my-task-move-modal, .my-task-repeat-dialog) .modal-subtitle {
+    white-space: normal;
+  }
+  /* Rows a finger hits (44 px) in the text size of the sheets – the same
+     in a dropdown's sheet and a context menu's (modules/ui/ui/context-menu-
+     sheet.tsx): icon and label, a line between groups. */
+  :is(.menu-sheet, .context-menu-sheet) :is(.dropdown-item, [role^="menuitem"]) {
+    justify-content: flex-start;
+    min-height: var(--control-touch);
+    font-size: var(--text-base);
+    text-align: start;
+  }
+
+  /* The keyboard never covers a sheet's fields or buttons: with the
+     keyboard up the sheet ends at its top edge (--keyboard-visible-end,
+     modules/app-shell/ui/mobile-tab-bar.tsx) – placed from the top, since iOS
+     resolves bottom: against the height from before the keyboard (#120) –
+     and is never taller than the visible area. `translate`, not
+     `transform`, which dragging the sheet down sets. Not for sheets with a
+     docked toolbar (fixed inside, #75), with rich-text fields (their
+     formatting bar is fixed at the selection: `translate` would move it
+     off the field) or their own placement (the new-page dialog,
+     app/new-page-dialog.css). */
+  html.keyboard-docked :is(.modal.modal-sheet:not(.np-dialog, :has(.editor-toolbar, .rich-text-field)), .menu-sheet) {
+    top: var(--keyboard-visible-end);
+    bottom: auto;
+    translate: 0 -100%;
+    max-height: max(160px, calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px) - var(--safe-top, 0px) - 12px));
+    padding-bottom: 20px;
+  }
+  /* Room at the end for "Tastatur ausblenden" (modules/app-shell/ui/hide-keyboard-
+     button.tsx) while it shows: it sat on the sheet's main button at the
+     bottom right ("Erfassen", "Speichern", …) and on the send button of a
+     comment's reply. */
+  html.hide-keyboard-fab-shown :is(.modal.modal-sheet, .menu-sheet) {
+    padding-bottom: calc(76px + var(--safe-bottom));
+  }
+  html.hide-keyboard-fab-shown.keyboard-docked :is(.modal.modal-sheet, .menu-sheet) {
+    padding-bottom: 76px;
+  }
+}
+/* A context menu's rows are buttons (modules/ui/ui/context-menu-sheet.tsx):
+   the look of a menu's items. */
+.menu-sheet-list {
+  display: flex;
+  flex-direction: column;
+}
+.context-menu-sheet button.dropdown-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+}
+.context-menu-sheet .dropdown-item:is(:active, :focus-visible) {
+  background: var(--hover);
+  color: var(--text);
+}
+.context-menu-sheet .dropdown-item.danger {
+  color: var(--danger);
+}
+.context-menu-sheet .dropdown-item[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+}
+.menu-sheet-check {
+  flex: none;
+  margin-left: auto;
+  color: var(--blue);
 }
 /* The tools sheet of the whiteboard on phones has a handle as well. */
 .wb-sheet > .sheet-handle {
+  --sheet-grabber-top: 6px;
   display: block;
   position: sticky;
   top: -10px;
@@ -99,18 +228,6 @@
   margin: -10px -8px 0;
   background: var(--bg);
   touch-action: none;
-}
-.wb-sheet > .sheet-handle::before {
-  content: "";
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  width: 36px;
-  height: 5px;
-  margin-left: -18px;
-  border-radius: 3px;
-  background: var(--muted);
-  opacity: 0.45;
 }
 /* While a finger holds a sheet nothing in it reacts to hovering. */
 [data-sheet-dragging] {
@@ -125,7 +242,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .modal.modal-sheet {
+  .modal.modal-sheet,
+  .menu-sheet {
     animation: fade-in 0.01s both;
   }
 }
@@ -186,6 +304,7 @@
   .home-board-column h3,
   .home-gallery h3,
   .empty-state :is(h2, h3),
+  .ui-empty-state-title,
   .login-card h1,
   .public-page h1,
   .onboarding-body h2,
@@ -198,6 +317,7 @@
 }
 :is(
   .empty-state p,
+  .ui-empty-state-text,
   .modal p.muted,
   .settings-home-head p,
   .settings-detail-head p,
@@ -1521,5 +1641,133 @@ label.hit-check {
 @media (pointer: coarse) and (max-width: 767.98px) {
   .sidebar .page-nav:not([data-handles]) > :is(.nav-drag, .nav-add) {
     display: none;
+  }
+}
+
+/* ===== Pull to refresh (modules/ui/ui/pull-to-refresh.tsx, #1354): a round
+   indicator comes down with the finger over the top of the list (--pull,
+   --pull-turn from script), turns blue once letting go refreshes, and spins
+   while the list loads. Touch phones only; with reduced motion it does not
+   follow the finger but shows where it waits. ===== */
+.pull-refresh {
+  display: none;
+}
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .pull-refresh {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    justify-content: center;
+    height: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .pull-refresh-ring {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-lg);
+    height: var(--control-lg);
+    margin-top: calc(-1 * var(--control-lg) - var(--space-2));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    background: var(--bg);
+    box-shadow: var(--shadow);
+    color: var(--muted);
+    opacity: 0;
+    translate: 0 var(--pull, 0px);
+    rotate: var(--pull-turn, 0deg);
+    transition:
+      translate var(--motion-base) var(--ease-standard),
+      opacity var(--motion-fast) ease;
+  }
+  .pull-refresh[data-pulling] .pull-refresh-ring {
+    opacity: 1;
+  }
+  .pull-refresh[data-dragging] .pull-refresh-ring {
+    transition: opacity var(--motion-fast) ease;
+  }
+  .pull-refresh[data-armed] .pull-refresh-ring {
+    color: var(--blue);
+  }
+  .pull-refresh[data-refreshing] .pull-refresh-ring svg {
+    animation: pull-refresh-spin 0.8s linear infinite;
+  }
+  .pull-refresh[data-reduced] .pull-refresh-ring {
+    translate: 0 calc(var(--control-lg) + var(--space-4));
+    rotate: none;
+  }
+}
+@keyframes pull-refresh-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ===== Editing on phones, part 2 (#1354): documents and databases ===== */
+@media (max-width: 600px) {
+  /* A table cell's date editor as a sheet along the bottom edge (modules/databases/ui/
+     cell-popover.tsx): next to the cell it was a small box at the screen's
+     edge. Over the tab bar, like the other sheets; its own placement and
+     following are left out. */
+  .fp-select-list.cell-popover.cell-popover-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    max-width: none;
+    max-height: var(--sheet-max-height);
+    overflow: auto;
+    overscroll-behavior-y: contain;
+    padding: var(--space-4) calc(var(--space-5) + var(--safe-right)) calc(var(--space-4) + var(--safe-bottom)) calc(var(--space-5) + var(--safe-left));
+    border-width: 1px 0 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    font-size: var(--text-lg);
+    /* Not moved up by its height as above a cell near the bottom (.up). */
+    transform: none;
+    transform-origin: bottom center;
+    animation: sheet-in var(--motion-slow) var(--ease-standard) backwards;
+  }
+  .cell-popover-title {
+    margin-bottom: var(--space-3);
+    overflow: hidden;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* With the keyboard up it ends at the keyboard's top edge, placed from the
+     top like the other sheets (#120). */
+  html.keyboard-docked .fp-select-list.cell-popover.cell-popover-sheet {
+    top: var(--keyboard-visible-end);
+    bottom: auto;
+    translate: 0 -100%;
+    max-height: max(160px, calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px) - var(--safe-top, 0px) - 12px));
+    padding-bottom: var(--space-4);
+  }
+  /* Room at the end for "Tastatur ausblenden" (modules/app-shell/ui/hide-keyboard-
+     button.tsx) like the other sheets: it sat on the last button ("+ Zeit"). */
+  html.hide-keyboard-fab-shown .fp-select-list.cell-popover.cell-popover-sheet {
+    padding-bottom: calc(76px + var(--safe-bottom));
+  }
+  html.hide-keyboard-fab-shown.keyboard-docked .fp-select-list.cell-popover.cell-popover-sheet {
+    padding-bottom: 76px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-select-list.cell-popover.cell-popover-sheet {
+    animation: fade-in 0.01s both;
+  }
+}
+@media (pointer: coarse) and (max-width: 767.98px) {
+  /* The way back from a second level of the "/" menu (the callout's kinds,
+     modules/editor-kit/ui/slash-menu.tsx): 44 px to hit, drawn as before. */
+  .slash-menu-back {
+    position: relative;
+  }
+  .slash-menu-back::after {
+    content: "";
+    position: absolute;
+    inset: calc((var(--control-touch) - 24px) / -2);
   }
 }

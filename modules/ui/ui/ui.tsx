@@ -151,7 +151,8 @@ export const viewIcons = {
   checklist: ListChecks,
 };
 // Where a Modal with `sheet` is a bottom sheet (app/mobile-ux.css, "Sheets").
-export const SHEET_MEDIA = "(max-width: 600px)";
+import { SHEET_MEDIA } from "@/modules/ui/sheet-media";
+export { SHEET_MEDIA };
 export function Modal({
   open,
   onClose,
@@ -163,7 +164,7 @@ export function Modal({
   onEscapeKeyDown,
   className = "",
   actions,
-  sheet = false,
+  sheet = true,
   subtitle,
   bare = false,
   closeFirst = false,
@@ -178,7 +179,9 @@ export function Modal({
   subtitle?: string;
   actions?: ReactNode;
   // Phones (up to 600 px): a bottom sheet with a grab handle that is
-  // dragged down to close (modules/ui/ui/sheet-drag.ts).
+  // dragged down to close (modules/ui/ui/sheet-drag.ts) – every dialog by
+  // default (#1354); false only for what fills the phone's screen anyway
+  // (editors with a canvas, wizards, the command palette).
   sheet?: boolean;
   open: boolean;
   onClose: () => void;

@@ -334,12 +334,29 @@ Typ an.
 - Linien vor Schatten. Schatten (`--shadow`) nur für schwebende Ebenen:
   Menüs, Dialoge, Popover, gezogene Elemente. Warm getönt, nie grau-blau.
 
+## Zustände
+
+Jedes Bedienelement (Knopf, Symbolknopf, Chip, Listenzeile, Menüeintrag,
+Tab) zeigt dieselben Zustände (#1354):
+
+| Zustand | So sieht er aus |
+| --- | --- |
+| Fokus (Tastatur) | `:focus-visible` mit `outline: 2px solid var(--blue)`; der Abstand (`outline-offset`) passt sich an, in Listen und Tabs nach innen (`-2px`). Nicht `--focus-border` oder `--focus-ring`: die sind für den Rahmen und Schein von Eingabefeldern und auf Knöpfen kaum zu sehen. Ausnahmen nur auf dunklen Flächen (Anruf, Bildschirm-Bühne) |
+| Hover | `--hover`-Fläche, nur in `@media (hover: hover)` |
+| Gedrückt | Maus: `scale: 0.98`; Finger: `data-pressing` (`modules/ui/ui/touch-feedback.tsx`) |
+| Deaktiviert | `opacity: var(--disabled-opacity)` (0,45), Zeiger `not-allowed` |
+
 ## Bewegung
 
-- Tokens `--ease-out` (Standard) und `--ease-spring` (leichtes Nachfedern
-  bei Erscheinen und Markenmomenten).
-- Dauer: 120–180 ms für Hover/Zustände, 200–320 ms für Ebenen und
-  Seitenwechsel, Gleiten nach dem Verschieben bis 280 ms.
+- Dauer nur aus den Tokens `--motion-fast` (100 ms: Hover, Farben,
+  Einblenden kleiner Teile), `--motion-base` (150 ms: Zustände, Aufklappen,
+  Dialoge) und `--motion-slow` (200 ms: Seitenleisten, Paneele). Die Stufe
+  „Animationen: Reduziert“ kürzt sie, „Aus“ und `prefers-reduced-motion`
+  schalten sie ab. Feste Werte nur für Gesten, Ziehen und
+  Fortschrittsanzeigen, die an Skript-Zeiten hängen.
+- Kurven: `--ease-out` für Übergänge (`transition`), `--ease-standard` für
+  Öffnen und Schließen (`animation`), `--ease-spring` (leichtes Nachfedern)
+  nur bei Erscheinen und Markenmomenten, nie in Menüs und Dialogen.
 - **Board-Karten** heben sich beim Ziehen ab: eine leicht gekippte Kopie
   (3°, weicher Schatten) folgt dem Zeiger, das Original bleibt als blasser
   Platzhalter stehen, und die Zielspalte öffnet gleitend eine Lücke. Beim
@@ -390,10 +407,47 @@ damit sich die 44-px-Trefferflächen nicht überlappen.
   Akzentschrift.
 - **Leere Zustände und Skelette** nutzen `--surface`/`--hover`, keine
   eigenen Grautöne.
+- **Tastenkürzel in Tooltips** immer über `useKeyboardHints().suffix(…)`
+  (`modules/ui/keyboard-hints.ts`): `t("Schließen", "Close") + keyHints.suffix("Escape")`
+  ergibt „Schließen (Esc)“, auf dem Mac „(⌘ G)“, sonst „(Ctrl + G)“, und
+  auf Touch-Geräten nichts. Nie „(Strg/⌘+G)“ von Hand in den Text, nie in
+  `aria-label`.
+
+## Wörter
+
+Dasselbe Ding heißt überall gleich (#1354). Texte stehen deutsch und
+englisch nebeneinander (`t("…", "…")`), deutsch in der Du-Form.
+
+| Deutsch | English | Wofür |
+| --- | --- | --- |
+| Seite | page | alles im Seitenbaum, gleich welcher Art |
+| Dokument | document | nur die Seitenart mit Fließtext |
+| Datenbank | database | die Seitenart mit Einträgen; **Tabelle** / table nur für die Ansicht und den Tabellenblock |
+| Eintrag | record | eine Zeile einer Datenbank |
+| Unterseite | sub-page | |
+| Arbeitsbereich | workspace | |
+| Bereich | space | |
+| Papierkorb | trash | |
+| Tag | tag | der Tag, die Tags (nicht „Schlagwort“) |
+| Symbol | icon | auch „Seitensymbol“ (nicht „Icon“) |
+| E-Mail | e-mail | |
+| Checkbox | checkbox | der Eigenschaftstyp (nicht „Kontrollkästchen“) |
+| URL | URL | der Eigenschaftstyp (nicht „Webadresse“) |
+| erstellen | create | etwas Neues machen: „Seite erstellen“, „Konto erstellt“ (nicht „anlegen“) |
+| löschen | delete | das Ding ist danach weg (Seite, Eintrag, Kommentar, Regel, Datei) |
+| entfernen | remove | das Ding bleibt, nur seine Verknüpfung, Zuordnung oder sein Platz hier geht (Tag von einer Seite, Link aus dem Text, Person aus einer Gruppe, Eigenschaft aus einer Ansicht, Filter); auch das Entfernen eines Kommentars durch die Moderation, das einen Platzhalter stehen lässt |
+
+- Englische Knöpfe und Menüeinträge in Satzschreibung: „New page“, nicht
+  „New Page“.
+- Auslassungspunkte „…“ (ein Zeichen) mit Leerzeichen davor, in beiden
+  Sprachen: „Suchen …“, „Upload file …“ – an Einträgen, die erst einen
+  Dialog öffnen, und in Platzhaltern. Ohne Leerzeichen nur, wo ein Wort
+  gekürzt ist („Adresse {0}…“) oder ein fremdes Menü zitiert wird (macOS
+  „Settings…“).
 
 ## Leere Seite und neue Seite
 
-- **Neue Seite** in der Seitenleiste legt sofort eine Seite ohne Titel an
+- **Neue Seite** in der Seitenleiste erstellt sofort eine Seite ohne Titel
   und setzt den Cursor in den Titel; Umschalt-Klick öffnet die Auswahl
   (Art, Bereich, Vorlage).
 - **Start-Chips** unter dem Text einer leeren Seite: Pillen (32 px hoch,

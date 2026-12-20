@@ -410,7 +410,7 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
       )}
       {done.length > 0 && (
         <>
-          {filter.status === "all" && <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650] security-done-heading">{t("Erledigt", "Resolved")}</h3>}
+          {filter.status === "all" && <h3 className="security-sub text-sm font-semibold text-secondary-text security-done-heading">{t("Erledigt", "Resolved")}</h3>}
           <ul className="security-incidents" aria-label={t("Erledigte Vorfälle", "Resolved incidents")}>
             {done.map((i) => (
               <IncidentItem key={i.id} i={i} act={act} busy={busy} />
@@ -835,7 +835,7 @@ function Addresses({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         label={t("Adressen mit Fehlversuchen", "Addresses with failures")}
         rows={d.addresses}
         rowKey={(r) => r.address}
-        empty={<p className="muted">{t("Keine Fehlversuche in den letzten 24 Stunden.", "No failures in the last 24 hours.")}</p>}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Keine Fehlversuche in den letzten 24 Stunden.", "No failures in the last 24 hours.")} />}
         columns={[
           { key: "network", header: t("Netz", "Network"), primary: true, render: (r) => <span className="mono">{r.network || "–"}</span> },
           { key: "failures", header: t("Fehlversuche", "Failures"), align: "end", render: (r) => num(r.failures) },
@@ -943,7 +943,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
         label={t("Sicherheitsereignisse", "Security events")}
         rows={shown.events}
         rowKey={(e) => String(e.id)}
-        empty={<p className="muted">{readError || (loading ? t("Wird geladen …", "Loading …") : t("Keine Ereignisse.", "No events."))}</p>}
+        empty={readError || loading ? <p className="muted">{readError || t("Wird geladen …", "Loading …")}</p> : <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Ereignisse.", "No events.")} />}
         columns={[
           { key: "at", header: t("Zeit", "Time"), render: (e) => <span title={new Date(e.at).toISOString()}>{dateTime(e.at)}</span> },
           {
@@ -986,7 +986,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         label={t("Angemeldete Personen", "Signed-in people")}
         rows={d.sessions}
         rowKey={(s) => s.id}
-        empty={<p className="muted">{t("Niemand angemeldet.", "Nobody signed in.")}</p>}
+        empty={<EmptyState icon={<Info size={20} />} title={t("Niemand angemeldet.", "Nobody signed in.")} />}
         columns={[
           {
             key: "name",
@@ -1033,12 +1033,12 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         </a>
       }
     >
-      <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t(`API-Tokens (${d.tokens.length})`, `API tokens (${d.tokens.length})`)}</h3>
+      <h3 className="security-sub text-sm font-semibold text-secondary-text">{t(`API-Tokens (${d.tokens.length})`, `API tokens (${d.tokens.length})`)}</h3>
       <ResponsiveTable
         label={t("API-Tokens", "API tokens")}
         rows={d.tokens}
         rowKey={(r) => r.id}
-        empty={<p className="muted">{t("Keine Tokens.", "No tokens.")}</p>}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Keine Tokens.", "No tokens.")} />}
         columns={[
           { key: "name", header: t("Token", "Token"), primary: true, render: (r) => `${r.name} (${r.prefix}…)` },
           { key: "owner", header: t("Person", "Person"), render: (r) => r.owner || r.email },
@@ -1055,12 +1055,12 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
           },
         ]}
       />
-      <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t(`Freigabelinks (${d.links.shares.length})`, `Share links (${d.links.shares.length})`)}</h3>
+      <h3 className="security-sub text-sm font-semibold text-secondary-text">{t(`Freigabelinks (${d.links.shares.length})`, `Share links (${d.links.shares.length})`)}</h3>
       <ResponsiveTable
         label={t("Freigabelinks", "Share links")}
         rows={d.links.shares}
         rowKey={(r) => r.id}
-        empty={<p className="muted">{t("Keine Freigabelinks.", "No share links.")}</p>}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Keine Freigabelinks.", "No share links.")} />}
         columns={[
           { key: "page", header: t("Seite", "Page"), primary: true, render: (r) => <a href={`#page=${r.pageId}`}>{r.page || t("Ohne Titel", "Untitled")}</a> },
           { key: "name", header: t("Link", "Link"), render: (r) => r.name },
@@ -1077,12 +1077,12 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
           },
         ]}
       />
-      <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t(`Öffentliche Seiten (${d.links.published.length})`, `Public pages (${d.links.published.length})`)}</h3>
+      <h3 className="security-sub text-sm font-semibold text-secondary-text">{t(`Öffentliche Seiten (${d.links.published.length})`, `Public pages (${d.links.published.length})`)}</h3>
       <ResponsiveTable
         label={t("Öffentliche Seiten", "Public pages")}
         rows={d.links.published}
         rowKey={(r) => r.id}
-        empty={<p className="muted">{t("Keine öffentlichen Seiten.", "No public pages.")}</p>}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Keine öffentlichen Seiten.", "No public pages.")} />}
         columns={[
           { key: "page", header: t("Seite", "Page"), primary: true, render: (r) => <a href={`#page=${r.id}`}>{r.page || t("Ohne Titel", "Untitled")}</a> },
           {
@@ -1113,7 +1113,7 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         label={t("Sperren", "Blocks||ip")}
         rows={d.blocks}
         rowKey={(b) => b.id}
-        empty={<p className="muted">{t("Nichts gesperrt.", "Nothing blocked.")}</p>}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Nichts gesperrt.", "Nothing blocked.")} />}
         columns={[
           { key: "label", header: t("Adresse oder Netz", "Address or network"), primary: true, render: (b) => <span className="mono">{b.label}</span> },
           { key: "kind", header: t("Art", "Kind"), render: (b) => (b.kind === "network" ? t("Netz", "Network") : t("Adresse", "Address")) },
@@ -1191,7 +1191,7 @@ function Setup({ d }: { d: Overview }) {
   const on = (value: boolean, label: string) => <StatusBadge tone={value ? "ok" : "off"}>{label}</StatusBadge>;
   return (
     <SettingGroup id="setup" title={t("Erkennung & Anbindung", "Detection & connection")} description={<a href={docs("security-monitoring", "sicherheit", "security")} target="_blank" rel="noreferrer">{t("Anleitung: Logs, OpenTelemetry, Prometheus, fail2ban und CrowdSec", "Guide: logs, OpenTelemetry, Prometheus, fail2ban and CrowdSec")}</a>}>
-      <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t("Regeln", "Rules")}</h3>
+      <h3 className="security-sub text-sm font-semibold text-secondary-text">{t("Regeln", "Rules")}</h3>
       <ul className="security-rules [list-style:none] m-[0] p-[0] display-grid gap-fixed-8">
         {d.rules.map((r) => (
           <li key={r.rule}>
@@ -1204,7 +1204,7 @@ function Setup({ d }: { d: Overview }) {
           </li>
         ))}
       </ul>
-      <h3 className="security-sub [font-size:var(--text-md)] [font-weight:650]">{t("Wohin die Ereignisse gehen", "Where the events go")}</h3>
+      <h3 className="security-sub text-sm font-semibold text-secondary-text">{t("Wohin die Ereignisse gehen", "Where the events go")}</h3>
       <dl className="security-setup display-grid m-[0] [font-size:var(--text-md)]">
         <dt>{t("Log-Zeilen (stdout, JSON)", "Log lines (stdout, JSON)")}</dt>
         <dd>{on(d.setup.logMode !== "off", d.setup.logMode === "on" ? t("mit Adresse", "with address") : d.setup.logMode === "anonymous" ? t("ohne Adresse", "without address") : t("aus", "off"))} <code>FLOWPLAN_SECURITY_LOG</code></dd>

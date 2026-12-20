@@ -4,6 +4,7 @@ import type { usePageSelection } from "./use-page-selection";
 import { PAGES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { runWorkspaceAction } from "../background-tasks";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { DotsThree } from "@phosphor-icons/react";
 import type { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 export function PageSelectionBar({
@@ -93,7 +94,7 @@ export function PageSelectionBar({
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content
+              <MenuContent
                 className="dropdown"
                 align="end"
                 sideOffset={4}
@@ -101,7 +102,7 @@ export function PageSelectionBar({
                 aria-label={t("Weitere Aktionen für die Auswahl", "More actions for the selection")}
               >
                 {selectionMenuItems()}
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
         </div>

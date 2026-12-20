@@ -63,7 +63,7 @@ Ein Eintrag kann eigene Seiten enthalten, etwa Notizen und eine Spezifikation:
 **Seitenaktionen → In Datenbank verschieben …** macht aus einer Seite einen Eintrag einer Datenbank, in die du schreiben darfst; ziehst du die Seite auf eine Datenbank (Ansicht oder Seitenleiste), ist sie gleich gewählt {since=0.13.2}. Der Dialog nennt vorher, was sich ändert.
 
 - **Dokumente:** Titel, Symbol, Cover und Inhalt werden die des Eintrags; Dateien und Bilder bleiben dieselben (sie gehören dann zur Datenbank).
-- **Dateiseiten** (eine als Seite hochgeladene Datei) {since=0.13.2}: Die Datei (dieselbe, keine Kopie) kommt in eine Eigenschaft **Dateien** – bei mehreren wählst du eine; gibt es keine, legt **Dateien-Eigenschaft anlegen** eine an, wenn du die Eigenschaften ändern darfst. {since=0.13.3} Was die Seite davon zeigte, bleibt auch oben im Dokument des Eintrags.
+- **Dateiseiten** (eine als Seite hochgeladene Datei) {since=0.13.2}: Die Datei (dieselbe, keine Kopie) kommt in eine Eigenschaft **Dateien** – bei mehreren wählst du eine; gibt es keine, legt **Dateien-Eigenschaft erstellen** eine an, wenn du die Eigenschaften ändern darfst. {since=0.13.3} Was die Seite davon zeigte, bleibt auch oben im Dokument des Eintrags.
 - **Whiteboards, Notizbücher, Journale, Dashboards und Workflows** {since=0.13.2} bleiben Seiten: Ein neuer Eintrag mit demselben Titel und Symbol bekommt sie als [Unterseiten](#unterseiten-eines-eintrags), im Bereich der Datenbank. Eine Datenbank lässt sich nicht in eine Datenbank verschieben.
 - Die Tags der Seite kommen in die (erste) Mehrfachauswahl der Datenbank mit den [Tags des Arbeitsbereichs](/database-properties#mehrfachauswahl-mit-den-tags-des-arbeitsbereichs), sofern du sie ändern darfst. Kommentare, Textkommentare, Aufgaben, Versionen und Favoriten ziehen mit; Links auf die Seite zeigen danach auf den Eintrag.
 - Unterseiten werden [Unterseiten des Eintrags](#unterseiten-eines-eintrags); liegt die Datenbank in einem anderen Bereich, rücken sie eine Ebene nach oben und behalten die Rechte der Seite für Personen.
@@ -101,7 +101,7 @@ Im Dialog wählst du die Ziel-Datenbank desselben Arbeitsbereichs:
 
 - **Kopieren** legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; ein Verweis auf eine andere Datei bleibt ein Verweis und behält deren Berechtigungen.
 - **Verschieben** nimmt den Eintrag selbst mit: Inhalt, Kommentare, Versionsverlauf, erfasste Zeiten und Git-Verknüpfungen bleiben erhalten. In der neuen Datenbank bekommt er die nächste Nummer (Ticket-ID).
-- Eigenschaften werden **nach Namen** zugeordnet, der Titel immer zum Titel. Passende Typen werden umgewandelt (Text ↔ E-Mail, Auswahl ↔ Mehrfachauswahl, Zahl → Text …); fehlende Auswahloptionen kommen im Ziel dazu. **Fehlende Eigenschaften im Ziel anlegen** erstellt Eigenschaften, die das Ziel noch nicht hat.
+- Eigenschaften werden **nach Namen** zugeordnet, der Titel immer zum Titel. Passende Typen werden umgewandelt (Text ↔ E-Mail, Auswahl ↔ Mehrfachauswahl, Zahl → Text …); fehlende Auswahloptionen kommen im Ziel dazu. **Fehlende Eigenschaften im Ziel erstellen** erstellt Eigenschaften, die das Ziel noch nicht hat.
 - Berechnete Werte (Formeln, Rollups, Fortschritt, Erstellt/Geändert) entstehen im Ziel neu.
 
 Schneller geht es per Ziehen: Einträge am Griff (mit der Maus auch an der Karte) **in eine Datenbank der Seitenleiste ziehen** verschiebt sie dorthin – die Zieldatenbank wird hervorgehoben –, mit gedrückter <kbd>Alt</kbd>-Taste beim Loslassen werden sie kopiert. Vorher sichert Flowplan einen Stand der Quelle.
@@ -149,7 +149,7 @@ Im Eintrag kann jede Person für jedes gefüllte Datumsfeld eine persönliche Er
 Über das Rechte-Symbol oben im Eintrag lässt sich ein Eintrag über die Rechte der Datenbank hinaus einschränken:
 
 - **Rechte wie Datenbank**: Standard.
-- **Schreibgeschützter Eintrag**: nur die Verwaltenden (Seiteneigentümer und die Person, die den Eintrag angelegt hat) und ausdrücklich Freigegebene ändern ihn.
+- **Schreibgeschützter Eintrag**: nur die Verwaltenden (Seiteneigentümer und die Person, die den Eintrag erstellt hat) und ausdrücklich Freigegebene ändern ihn.
 - **Privater Eintrag**: nur Verwaltende und Freigegebene sehen ihn – samt seinen Kommentaren, Aufgaben und Dateien (in Dateiliste, Suche, Mediathek, Kopien, Vorlagen und Sicherungen).
 
 Freigaben an Personen oder Gruppen gehen nie über die Rolle an der Datenbankseite hinaus.

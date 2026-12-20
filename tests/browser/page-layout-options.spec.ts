@@ -219,7 +219,7 @@ test("above the text: the header's „Kommentar hinzufügen“, a text comment s
   const composer = section.locator(".comment-input");
   await expect(composer).toBeFocused();
   await expect(section.getByRole("button", { name: "Kommentare filtern" })).toHaveCount(0);
-  await expect(section.locator(".empty-state")).toHaveCount(0);
+  await expect(section.locator(":is(.empty-state, .ui-empty-state)")).toHaveCount(0);
   await page.keyboard.type("Wer holt die Lieferung ab?");
   await page.screenshot({ path: `test-results/page-layout-options/composer-${info.project.name}.png` });
   await page.keyboard.press("Enter");

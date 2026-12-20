@@ -87,6 +87,7 @@ import {
   ListChecks,
 } from "@phosphor-icons/react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { CellSelection } from "@tiptap/pm/tables";
 import { blockToMath, blockToToggle } from "@/modules/documents/block-turn";
 import { highlightColors, textColors } from "@/modules/document-model/text-marks";
@@ -737,7 +738,7 @@ export function TextMenu({
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content
+        <MenuContent
           className="dropdown text-menu-sub"
           side="bottom"
           align="start"
@@ -747,7 +748,7 @@ export function TextMenu({
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
           {props.children}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
     );

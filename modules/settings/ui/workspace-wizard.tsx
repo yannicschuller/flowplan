@@ -234,7 +234,7 @@ export function WorkspaceWizard({
         failed && (
           <p className="step-dialog-failed m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--danger-soft)] text-danger [font-size:var(--text-sm-plus)]" role="status">
             {t(
-              "Der Arbeitsbereich wurde nicht angelegt – nichts davon ist gespeichert. Prüfe die Angabe oben und versuch es noch einmal.",
+              "Der Arbeitsbereich wurde nicht erstellt – nichts davon ist gespeichert. Prüfe die Angabe oben und versuch es noch einmal.",
               "The workspace was not created – none of it was saved. Check the message above and try again.",
             )}
           </p>
@@ -354,7 +354,7 @@ function FeaturesStep({
         change({ off: mergeAiBlocks(draft.off, blocks) });
         setNotes(Object.fromEntries(blocks.map((b) => [b.id, [{ text: b.reason || (b.on ? t("Einschalten", "Switch on") : t("Ausschalten", "Switch off")), ai: true }]])));
       } catch (e) {
-        if (!controller.signal.aborted) setError(errorMessage(e) || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
+        if (!controller.signal.aborted) setError(errorMessage(e) || t("Die KI-Anfrage ist fehlgeschlagen. Versuche es noch einmal.", "The AI request failed. Try again."));
       }
     };
     await work().finally(() => {
@@ -365,7 +365,7 @@ function FeaturesStep({
     <div ref={attachFeatures} className="wizard-features display-grid gap-fixed-12">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t(
-          "Ausgeschaltet kann niemand in diesem Arbeitsbereich etwas davon anlegen. Du kannst das jederzeit unter Einstellungen → Arbeitsbereich → Funktionen ändern.",
+          "Ausgeschaltet kann niemand in diesem Arbeitsbereich etwas davon erstellen. Du kannst das jederzeit unter Einstellungen → Arbeitsbereich → Funktionen ändern.",
           "Switched off, nobody in this workspace can create anything of it. You can change this at any time under Settings → Workspace → Features.",
         )}
       </p>

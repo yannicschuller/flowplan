@@ -42,7 +42,7 @@ export const journalOptionsSchema = z.object({
   // work, #169). Off: such a day counts as empty (modules/journal/journal-days.ts
   // emptyJournalDay), for the automatic tidying and "Leere Tage suchen".
   keepCompleted: z.boolean().default(false),
-  // "Seite des Tages anlegen": when the day starts (auto) or with the first
+  // "Seite des Tages erstellen": when the day starts (auto) or with the first
   // keystroke, ticked task, tracker value or file (write; modules/journal/journal-days.ts).
   create: z.enum(["auto", "write"]).default("auto"),
   // How the days appear in the page tree (modules/shared/journal-nav.ts).

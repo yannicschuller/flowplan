@@ -180,7 +180,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
           <h3 className="text-foreground m-0">{t("Noch keine Lernkarten", "No flashcards yet")}</h3>
           <p className="muted">
             {t(
-              "Lege eine neue Datenbank der Art „Lernkarten“ an oder füge einer Datenbank die Ansicht „Lernen“ hinzu – jeder Eintrag wird zur Karte.",
+              "Erstelle eine neue Datenbank der Art „Lernkarten“ oder füge einer Datenbank die Ansicht „Lernen“ hinzu – jeder Eintrag wird zur Karte.",
               "Create a database of the kind “Flashcards” or add the view “Study” to a database – every record becomes a card.",
             )}
           </p>

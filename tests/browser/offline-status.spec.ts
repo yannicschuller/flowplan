@@ -2,7 +2,8 @@ import { test, expect } from "@playwright/test";
 
 // Offline shows as a small icon at the end of the top bar (#296), not as a
 // banner over the page: a tap opens the explanation, Escape closes it, and
-// it goes away once the connection is back.
+// it goes away once the connection is back. A drop of a moment (a tunnel)
+// shows nothing (#1354, modules/offline/calm-offline.ts).
 const origin = () => process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.OFFLINE_SHOTS;
 
@@ -17,9 +18,20 @@ test("offline is a small icon in the top bar with the explanation on a tap", asy
   await expect(page.locator(".route-pending")).toHaveCount(0, { timeout: 20_000 });
   const before = (await topbar.boundingBox())!.y;
 
-  await context.setOffline(true);
   const icon = topbar.locator(".offline-status-button");
-  await expect(icon).toBeVisible();
+  // A second offline and back: no icon, no announcement.
+  await context.setOffline(true);
+  await page.waitForTimeout(1000);
+  await context.setOffline(false);
+  await page.waitForTimeout(3000);
+  await expect(icon).toHaveCount(0);
+  await expect(topbar.getByRole("status").filter({ hasText: /^Offline$/ })).toHaveCount(0);
+
+  await context.setOffline(true);
+  // Not at once …
+  await expect(icon).toHaveCount(0);
+  // … but after a few seconds offline.
+  await expect(icon).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".offline-banner")).toHaveCount(0);
   // The page does not move down.
   expect((await topbar.boundingBox())!.y).toBe(before);

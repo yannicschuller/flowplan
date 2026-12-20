@@ -92,7 +92,7 @@ type Checked = { step: PlanStep; view: PlanView; needs: number[]; touches: Pick<
 const bad = (message: string): never => {
   throw new HttpError(400, message);
 };
-const REF_UNKNOWN = "Der Schritt verweist auf etwas, das kein früherer Schritt anlegt.";
+const REF_UNKNOWN = "Der Schritt verweist auf etwas, das kein früherer Schritt erstellt.";
 const REF_KIND = "Der Verweis passt nicht zu diesem Schritt.";
 const ENCRYPTED = "In verschlüsselten Bereichen ändert die KI nichts.";
 
@@ -132,7 +132,7 @@ async function parentFor(ctx: Ctx, parentId: string | null | undefined, spaceId:
   }
   const parent = await writablePage(ctx, parentId);
   if (parent.space_id !== spaceId) bad("Übergeordnete Seite liegt in anderem Bereich.");
-  if (parent.kind !== "document") bad("Unterseiten legt die KI nur unter Dokumenten an.");
+  if (parent.kind !== "document") bad("Unterseiten erstellt die KI nur unter Dokumenten.");
   return { title: parent.title, page: parent };
 }
 // A document to write into: existing, or one the plan creates.
@@ -327,7 +327,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
           parentTitle = v.title;
         } else {
           const parent = await writablePage(ctx, step.parentId);
-          if (parent.kind !== "document") bad("Unterseiten legt die KI nur unter Dokumenten an.");
+          if (parent.kind !== "document") bad("Unterseiten erstellt die KI nur unter Dokumenten.");
           spaceId = parent.space_id;
           parentTitle = parent.title;
         }
@@ -370,7 +370,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
       const mayCreate = await canCreateTags(user, workspaceId, spaceId);
       const addTags = [...new Set(step.addTags.map((name) => tags.find((t) => foldName(t.name) === foldName(name))?.name ?? name))];
       for (const name of addTags)
-        if (!tags.some((t) => t.name === name) && !mayCreate) throw new HttpError(403, "Neue Tags legen nur Mitglieder mit Bearbeitungsrechten an.");
+        if (!tags.some((t) => t.name === name) && !mayCreate) throw new HttpError(403, "Neue Tags erstellen nur Mitglieder mit Bearbeitungsrechten.");
       const current = page ? new Set((await pageMeta(page.id)).tags) : new Set<string>();
       const removeTags = step.removeTags
         .map((name) => tags.find((t) => foldName(t.name) === foldName(name)))

@@ -109,7 +109,7 @@ test("offline, today's entry still says so and can be written; back online it is
   });
   await page.goto(`/#page=${journalId}`);
   const today = page.locator(".journal-today");
-  await expect(today).toContainText("wird angelegt", { timeout: 30_000 });
+  await expect(today).toContainText("wird erstellt", { timeout: 30_000 });
   await context.setOffline(true);
   release();
   await expect(today).toContainText(offlineText);

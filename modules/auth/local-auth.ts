@@ -217,7 +217,7 @@ export async function register(input: Parameters<typeof registerSchema.safeParse
   // opens sign-up, the account joins below (and the link counts it).
   const joining = !first && (await joinOpensSignup(parsed.data.join));
   if (!first && !(await instanceSettings()).allowSignup && !byAddress && !linked && !joining)
-    throw new HttpError(403, t("Neue Konten legen hier nur Admins an – oder du wirst eingeladen.", "Only administrators create new accounts here – or you get invited."));
+    throw new HttpError(403, t("Neue Konten erstellen hier nur Admins – oder du wirst eingeladen.", "Only administrators create new accounts here – or you get invited."));
   const passwordHash = await hashPassword(password.data);
   const localUser = async () =>
     !!(await orm.select({ one: sql`1` }).from(usersTable).where(and(same(usersTable.email, email), like(usersTable.subject, "local:%"))).limit(1)).length;
@@ -292,7 +292,7 @@ async function noteExistingAccount(email: string, locale: Locale) {
     subject: t("Du hast schon ein Konto", "You already have an account"),
     title: t("Du hast schon ein Konto", "You already have an account"),
     lines: [
-      t("Jemand wollte mit dieser E-Mail-Adresse ein neues K-Note-Konto anlegen. Es gibt schon eines – melde dich einfach an.", "Someone tried to create a new K-Note account with this e-mail address. There already is one – just sign in."),
+      t("Jemand wollte mit dieser E-Mail-Adresse ein neues K-Note-Konto erstellen. Es gibt schon eines – melde dich einfach an.", "Someone tried to create a new K-Note account with this e-mail address. There already is one – just sign in."),
       t("Passwort vergessen? Auf der Anmeldeseite kannst du es zurücksetzen. Warst du das nicht, kannst du diese E-Mail ignorieren.", "Forgot your password? You can reset it on the sign-in page. If this wasn't you, you can ignore this e-mail."),
     ],
     label: t("Anmelden", "Sign in"),

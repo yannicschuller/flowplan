@@ -43,9 +43,11 @@ fixedToolbarTest("one list button with a menu, indent and outdent next to it (#7
     await expect(list).toBeVisible();
     await expect(list).toHaveAttribute("aria-label", "Liste");
     await expect(list).toHaveAttribute("aria-haspopup", "menu");
-    // The task list is in the menu, not a button of its own; indent and
-    // outdent in text too (a block indent), right after the list button.
-    await expect(bar.getByRole("button", { name: "Aufgabenliste", exact: true })).toHaveCount(0);
+    // The task list is in the menu, not a button of its own – except on a
+    // phone, whose default toolbar has it as a button too (#1354, one tap;
+    // modules/shared/toolbar-layout.ts phoneToolbarLayout); indent and outdent in text
+    // too (a block indent), right after the list button.
+    await expect(bar.getByRole("button", { name: "Aufgabenliste", exact: true })).toHaveCount(touch ? 1 : 0);
     await expect(indent).toBeEnabled();
     await expect(outdent).toBeDisabled();
     const names = () => bar.evaluate((el) => [...el.children].map((c) => c.getAttribute("aria-label") || c.getAttribute("title") || ""));

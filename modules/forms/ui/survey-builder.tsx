@@ -356,7 +356,7 @@ export function SurveyBuilder({
                       {i.showIf && <span className="flex-none rounded-[0.25rem] bg-hover px-1.25 py-0 text-2xs font-semibold text-secondary-text">{t("wenn", "if")}</span>}
                     </button>
                     {editable && (
-                      <span className={cn("no-select flex flex-none opacity-0 [transition:opacity_0.15s] focus-within:opacity-100 hover-none:opacity-100 [li:hover_&]:opacity-100 [&_.icon-button]:size-6.5", chosen && "opacity-100")}>
+                      <span className={cn("no-select flex flex-none opacity-0 [transition:opacity_var(--motion-base)] focus-within:opacity-100 hover-none:opacity-100 [li:hover_&]:opacity-100 [&_.icon-button]:size-6.5", chosen && "opacity-100")}>
                         <button type="button" className="icon-button" aria-label={t(`${label} nach oben`, `${label} up`)} disabled={index === 0} onClick={() => move(i.id, -1)}>
                           <ArrowUp />
                         </button>
@@ -414,7 +414,7 @@ export function SurveyBuilder({
                           <button
                             key={type}
                             type="button"
-                            className="flex items-center justify-start gap-2.5 rounded-md border border-border [background:var(--bg)] px-3 py-2.5 text-left text-md-plus [transition:border-color_0.15s,background_0.15s] focus-visible:border-primary focus-visible:bg-blue-light hover-any:border-primary hover-any:bg-blue-light"
+                            className="flex items-center justify-start gap-2.5 rounded-md border border-border [background:var(--bg)] px-3 py-2.5 text-left text-md-plus [transition:border-color_var(--motion-base),background_var(--motion-base)] focus-visible:border-primary focus-visible:bg-blue-light hover-any:border-primary hover-any:bg-blue-light"
                             onClick={() => add(type)}
                           >
                             <Icon aria-hidden className="size-4.5 flex-none text-primary" />
@@ -660,7 +660,7 @@ function SaveStatus({ state, problem, onRetry }: { state: "saved" | "pending" | 
       title={state === "paused" ? problem : calm ? t("Änderungen werden automatisch gespeichert", "Changes are saved automatically") : undefined}>
       <span
         className={cn(
-          "size-1.75 flex-none rounded-[50%] bg-muted-foreground opacity-55 [transition:background_0.2s,opacity_0.2s,box-shadow_0.2s]",
+          "size-1.75 flex-none rounded-[50%] bg-muted-foreground opacity-55 [transition:background_var(--motion-slow),opacity_var(--motion-slow),box-shadow_var(--motion-slow)]",
           state === "pending" && "bg-transparent shadow-inset-muted",
           state === "saving" && "animate-save-pulse bg-primary opacity-100 motion-reduce:animate-none",
           (state === "paused" || state === "failed") && "bg-signal opacity-100",

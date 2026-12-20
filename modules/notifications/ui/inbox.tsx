@@ -11,6 +11,7 @@ import { formatDateValueHere, meetingWhenHere } from "@/modules/ui/clock-date";
 import { useClockVersion } from "@/modules/ui/use-clock";
 import { Fragment, useRef, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import {
   Alarm,
   ArrowRight,
@@ -41,6 +42,7 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { api, Avatar, friendlyError } from "@/modules/ui/ui/ui";
+import { EmptyState } from "@/modules/ui/ui/ui-kit";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { NotificationText } from "./notification-text";
@@ -51,6 +53,7 @@ import { notificationCategories, type NotificationCategory } from "@/modules/pla
 import type { Locale } from "@/modules/i18n/i18n";
 import type { Bootstrap } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
+import { PullToRefresh } from "@/modules/ui/ui/pull-to-refresh-lazy";
 
 type Note = Bootstrap["notifications"][number];
 type Item = { n: Note; line: NotificationLine; unread: boolean; date: Date };
@@ -169,6 +172,8 @@ export type InboxProps = {
   onWorkspace: (n: Note, workspaceId: string, hash?: string) => void;
   // As a panel: the head gets its close button and the list scrolls itself.
   onClose?: () => void;
+  // Pull to refresh on phones (#1354): loads the notifications again.
+  onRefresh?: () => Promise<unknown>;
 };
 
 export function Inbox(props: InboxProps) {
@@ -411,7 +416,7 @@ export function Inbox(props: InboxProps) {
             <DotsThree weight="bold" aria-hidden />
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content
+            <MenuContent
               className="dropdown"
               align="end"
               loop
@@ -435,7 +440,7 @@ export function Inbox(props: InboxProps) {
                   </a>
                 </Dropdown.Item>
               )}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       </li>
@@ -496,7 +501,7 @@ export function Inbox(props: InboxProps) {
             <time className={TIME} dateTime={first.date.toISOString()}>{relativeTime(first.n.created_at, now, props.locale)}</time>
             {isOpen ? <CaretDown className={CARET} aria-hidden /> : <CaretRight className={CARET} aria-hidden />}
           </button>
-          <span className={cn(TOOLS, "group-focus-within:flex hover-none:flex pointer-coarse:[&>button]:size-11")}>
+          <span className={cn(TOOLS, "group-focus-within:flex hover-none:flex pointer-coarse:gap-0 pointer-coarse:[&>button]:size-11")}>
             {unread > 0 && (
               <button type="button" className="icon-button" aria-label={t("Alle davon als gelesen markieren", "Mark all of these as read")} title={t("Alle davon als gelesen markieren", "Mark all of these as read")} onClick={() => change(list, "read")}>
                 <Checks aria-hidden />
@@ -529,12 +534,12 @@ export function Inbox(props: InboxProps) {
       <header className="flex flex-none items-center gap-0.5 px-3 pt-2.5 pb-1.5">
         <h1 className="m-0 mr-auto text-md-plus font-bold leading-[1.2]">{t("Posteingang", "Inbox")}</h1>
         {props.onClose && (
-          <button type="button" className="icon-button" aria-label={t("Posteingang schließen", "Close inbox")} title={t("Posteingang schließen", "Close inbox")} onClick={props.onClose}>
+          <button type="button" className="icon-button pointer-coarse:size-11" aria-label={t("Posteingang schließen", "Close inbox")} title={t("Posteingang schließen", "Close inbox")} onClick={props.onClose}>
             <CaretDoubleLeft aria-hidden />
           </button>
         )}
         <Dropdown.Root modal={false}>
-          <Dropdown.Trigger className="icon-button relative" aria-label={t("Benachrichtigungen filtern", "Filter notifications")} title={t("Filtern", "Filter")}>
+          <Dropdown.Trigger className="icon-button relative pointer-coarse:size-11" aria-label={t("Benachrichtigungen filtern", "Filter notifications")} title={t("Filtern", "Filter")}>
             <Funnel aria-hidden weight={filtering ? "fill" : "regular"} className={filtering ? "text-accent-strong" : undefined} />
             {filtering && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent-strong" aria-hidden />}
           </Dropdown.Trigger>
@@ -565,7 +570,7 @@ export function Inbox(props: InboxProps) {
           </Dropdown.Portal>
         </Dropdown.Root>
         <Dropdown.Root modal={false}>
-          <Dropdown.Trigger className="icon-button" aria-label={t("Weitere Aktionen", "More actions")} title={t("Weitere Aktionen", "More actions")}>
+          <Dropdown.Trigger className="icon-button pointer-coarse:size-11" aria-label={t("Weitere Aktionen", "More actions")} title={t("Weitere Aktionen", "More actions")}>
             <DotsThree weight="bold" aria-hidden />
           </Dropdown.Trigger>
           <Dropdown.Portal>
@@ -581,6 +586,7 @@ export function Inbox(props: InboxProps) {
         </Dropdown.Root>
       </header>
       <div className={cn(panel && "min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6")}>
+        {props.onRefresh && <PullToRefresh onRefresh={props.onRefresh} />}
         {commandError && <p role="alert" className="mx-3">{commandError}</p>}
         {groupBy(shown, (i) => dayOf(i.date, now), DAYS).map(([day, list]) => {
           // Similar ones together, in the order of their newest.
@@ -611,11 +617,12 @@ export function Inbox(props: InboxProps) {
           </p>
         )}
         {!items.length && (
-          <div className="empty-state text-center items-center">
-            <Bell size={38} />
-            <h3>{t("Du bist auf dem Laufenden", "You are all caught up")}</h3>
-            <p>{t("Erwähnungen, Kommentare, Aufgaben und Freigaben erscheinen hier.", "Mentions, comments, tasks and shares appear here.")}</p>
-          </div>
+          <EmptyState
+            size={panel ? "sm" : "md"}
+            icon={<Bell />}
+            title={t("Du bist auf dem Laufenden", "You are all caught up")}
+            text={t("Erwähnungen, Kommentare, Aufgaben und Freigaben erscheinen hier.", "Mentions, comments, tasks and shares appear here.")}
+          />
         )}
         {more && !!items.length && (
           <div className="flex flex-col items-center gap-1.5 mt-5.5">

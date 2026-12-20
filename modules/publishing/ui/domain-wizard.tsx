@@ -173,7 +173,7 @@ export function DomainWizard({
       onSubmit={async () => {
         if (step === 0) {
           if (await add()) {
-            showToast({ text: t("Die Domain ist eingetragen – lege jetzt den TXT-Eintrag an.", "The domain is added – now create the TXT record.") });
+            showToast({ text: t("Die Domain ist eingetragen – erstelle jetzt den TXT-Eintrag.", "The domain is added – now create the TXT record.") });
             onClose();
           }
           return;
@@ -269,7 +269,7 @@ function DnsStep({ domain, appHost }: { domain: DomainState["domain"]; appHost: 
     <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t(
-          `Lege diese zwei Einträge bei dem Anbieter an, der die DNS-Zone ${zone} verwaltet. Die Namen stehen hier ohne „.${zone}“ – so wollen es die meisten Anbieter; wer den vollen Namen will, bekommt ihn unten.`,
+          `Erstelle diese zwei Einträge bei dem Anbieter, der die DNS-Zone ${zone} verwaltet. Die Namen stehen hier ohne „.${zone}“ – so wollen es die meisten Anbieter; wer den vollen Namen will, bekommt ihn unten.`,
           `Create these two records at the provider that manages the DNS zone ${zone}. The names are shown without “.${zone}” – as most providers want them; the full name is below.`,
         )}
       </p>
@@ -313,7 +313,7 @@ function CheckStep({ domain, busy, error, onVerify }: { domain: DomainState["dom
         <SetupNote tone="warn" title={t("Noch nicht bestätigt", "Not verified yet")}>
           <p>
             {problem === "dns"
-              ? t("Die DNS-Abfrage ist fehlgeschlagen – meist kurz nach dem Anlegen oder bei einer Störung beim Anbieter. Versuch es in ein paar Minuten noch einmal.", "The DNS lookup failed – usually right after creating the record or during an outage at the provider. Try again in a few minutes.")
+              ? t("Die DNS-Abfrage ist fehlgeschlagen – meist kurz nach dem Erstellen oder bei einer Störung beim Anbieter. Versuch es in ein paar Minuten noch einmal.", "The DNS lookup failed – usually right after creating the record or during an outage at the provider. Try again in a few minutes.")
               : t(
                   "Der TXT-Eintrag ist noch nicht zu finden. Prüfe Name und Wert (ohne Anführungszeichen) und warte ein paar Minuten – neue Einträge brauchen Zeit.",
                   "The TXT record cannot be found yet. Check name and value (without quotation marks) and wait a few minutes – new records take time.",

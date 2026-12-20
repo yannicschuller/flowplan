@@ -259,9 +259,9 @@ export function NewPageDialog({
             {aiDatabase && (
               <div className="np-row">
                 <span className="np-row-label [font-weight:500]" aria-hidden="true">
-                  {t("Anlegen", "Create")}
+                  {t("Erstellen", "Create")}
                 </span>
-                <div className="segmented np-segmented" role="radiogroup" aria-label={t("Wie anlegen?", "How to create?")}>
+                <div className="segmented np-segmented" role="radiogroup" aria-label={t("Wie erstellen?", "How to create?")}>
                   <label data-active={!aiCreate}>
                     <input type="radio" name="np-ai-create" checked={!aiCreate} onChange={() => onAiCreate(false)} />
                     {t("Vorlage wählen", "Choose a template")}
@@ -317,7 +317,7 @@ export function NewPageDialog({
           <p className="np-upload flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)] m-[theme(--spacing-fixed-6)_0_0] text-muted-foreground [font-size:var(--text-sm-plus)]">
             <button type="button" className="text-button" aria-describedby="np-upload-hint" onClick={onUploadFiles}>
               <UploadSimple size={15} aria-hidden="true" />
-              {t("Datei hochladen …", "Upload file…")}
+              {t("Datei hochladen …", "Upload file …")}
             </button>
             <span id="np-upload-hint" className={database ? undefined : "sr-only"}>
               {database
@@ -394,7 +394,7 @@ function TemplatePropertyValues({ fields, values, members, onChange }: TemplateV
               members={members}
               related={{}}
               commit="change"
-              placeholder={t("Wert eingeben …", "Enter value…")}
+              placeholder={t("Wert eingeben …", "Enter value …")}
               onChange={(next) => onChange(property.key, parsedJson.optional().parse(next === "" ? null : next))}
             />
           );

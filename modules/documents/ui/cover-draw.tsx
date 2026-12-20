@@ -52,7 +52,7 @@ export default function CoverDraw({
   const [error, setError] = useState("");
   const empty = !(ink.doc.pages[COVER_DRAWING_PAGE] || []).length;
   return (
-    <Modal
+    <Modal sheet={false}
       open
       wide
       className="cover-draw"
@@ -86,7 +86,7 @@ export default function CoverDraw({
             try {
               png = await renderCover(ink.doc);
             } catch {
-              setError(t("Die Zeichnung konnte nicht gespeichert werden.", "The drawing could not be saved."));
+              setError(t("Die Zeichnung konnte nicht gespeichert werden. Versuche es noch einmal.", "The drawing could not be saved. Try again."));
               setBusy(false);
               return;
             }

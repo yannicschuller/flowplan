@@ -4,7 +4,7 @@ import { keyTokens, shortcutMatches } from "../modules/app-shell/shortcut-search
 import { formatCombo } from "../modules/ui/keymap";
 
 const taskRow = (mac: boolean) => ({
-  labels: ["Aufgabe anlegen oder ihren Status wechseln", "Make a task or change its status"],
+  labels: ["Aufgabe erstellen oder ihren Status wechseln", "Make a task or change its status"],
   keys: [formatCombo("Mod+L", mac)],
 });
 const strikeRow = (mac: boolean) => ({ labels: ["Durchstreichen", "Strikethrough"], keys: [formatCombo("Mod+Shift+S", mac)] });

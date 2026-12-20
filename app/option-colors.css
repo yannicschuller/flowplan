@@ -78,7 +78,7 @@
   text-overflow: ellipsis;
 }
 .option-color-button:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 .option-color-button svg {
@@ -118,7 +118,7 @@
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 .option-input-trigger:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 .option-input-trigger > .tag {
@@ -271,7 +271,7 @@
   background: var(--blue-light);
 }
 .option-drag-handle:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
 .option-colors-list.reordering,

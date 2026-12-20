@@ -118,7 +118,7 @@ const templates: [string, string, (dialog: ReturnType<Page["getByRole"]>, ids: I
     "Eingehende Mail → Ticket",
     async (d, ids) => {
       await d.getByLabel("Erlaubter Absender (Adresse oder Domain)").fill("example.com");
-      await d.getByRole("button", { name: "Adresse anlegen" }).click();
+      await d.getByRole("button", { name: "Adresse erstellen" }).click();
       await expect(d.getByLabel("E-Mail-Adresse *")).not.toHaveValue("", { timeout: 10_000 });
       await d.getByLabel("Ticket-Datenbank *").selectOption(ids.dbId);
       await d.getByLabel("Beschreibung (optional)").selectOption("body");
@@ -174,10 +174,10 @@ for (const [id, name, fill] of templates)
       await page.locator(`[data-template="${id}"]`).click();
       const dialog = page.getByRole("dialog", { name });
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole("button", { name: "Als Entwurf anlegen" })).toBeDisabled();
+      await expect(dialog.getByRole("button", { name: "Als Entwurf erstellen" })).toBeDisabled();
       await fill(dialog, ids);
       if (id === "form-triage") await shot(page, "templates-assistant");
-      await dialog.getByRole("button", { name: "Als Entwurf anlegen" }).click();
+      await dialog.getByRole("button", { name: "Als Entwurf erstellen" }).click();
       await expect(dialog).toBeHidden();
       await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 10_000 });
       await expect(page.locator(".wf-check-state")).toHaveText(/Keine Probleme|Warnung/, { timeout: 15_000 });

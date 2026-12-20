@@ -10,9 +10,9 @@ Flowplan runs in the browser, can be installed as an app and keeps working witho
 
 ## Work without a connection
 
-Flowplan always saves documents locally in the browser first (IndexedDB) and syncs them with the server as soon as it can be reached. If the connection drops, you simply keep writing; other people's changes are merged when you reconnect.
+Flowplan saves documents in the browser first (IndexedDB) and syncs them with the server once it can be reached. If the connection drops, keep writing; other people's changes are merged when you reconnect.
 
-Without a connection, a small yellow icon sits at the right of the top bar instead of a full-width banner. A tap explains that you see the last saved state; <kbd>Esc</kbd> or a tap outside closes it. Screen readers still hear the change. {since=0.9.7}
+Without a connection, a small yellow icon sits at the right of the top bar. A tap explains that you see the last saved state; <kbd>Esc</kbd> or a tap outside closes it. Screen readers hear the change. {since=0.9.7} A drop of a few seconds (a tunnel) shows nothing. {since=0.15.1}
 
 **While the server restarts** (an update, maintenance) the reverse proxy answers instead of Flowplan – Traefik for example with “404 page not found”. Flowplan stays on the page you are on and keeps what you type; it is sent as soon as the server is back. Reloading the page in that time opens the stored copy if [offline use](#turn-on-offline-use) is on on this device. {since=0.9.7}
 

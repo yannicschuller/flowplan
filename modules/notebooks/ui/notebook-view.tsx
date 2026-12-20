@@ -630,7 +630,7 @@ function NotebookSession({
     try {
       await attach();
     } catch (e) {
-      if (!(e instanceof Error && e.name === "AbortError")) activeRef.current?.onError(e instanceof Error && e.message || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
+      if (!(e instanceof Error && e.name === "AbortError")) activeRef.current?.onError(e instanceof Error && e.message || t("Das PDF konnte nicht hochgeladen werden. Versuche es noch einmal.", "The PDF could not be uploaded. Try again."));
     }
     setBusy("");
   };
@@ -659,7 +659,7 @@ function NotebookSession({
       const response = await postUpload(form, { headers: idempotencyHeaders() });
       const uploaded = await response.json();
       if (!activeRef.current?.canEdit) return;
-      if (!response.ok) throw new Error(uploaded.error || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
+      if (!response.ok) throw new Error(uploaded.error || t("Das PDF konnte nicht hochgeladen werden. Versuche es noch einmal.", "The PDF could not be uploaded. Try again."));
       if (uploaded.mime !== "application/pdf") throw new Error(t("Bitte ein PDF wählen.", "Please choose a PDF."));
       const doc = await loadPdf(uploaded.url);
       const count = Math.min(doc.numPages, room);
@@ -676,7 +676,7 @@ function NotebookSession({
         activeRef.current?.onError(t("Das Inhaltsverzeichnis konnte nicht gelesen werden.", "The table of contents could not be read."));
         return [];
       })).filter((item) => item.page <= count);
-      setBusy(t("Blätter werden angelegt …", "Adding sheets …"));
+      setBusy(t("Blätter werden erstellt …", "Adding sheets …"));
       const answer = await run({ action: "notebook.import", fileId: uploaded.id, pages, ...place, replaceEmpty: true, ...(!!outline.length && { outline }) });
       if (answer && doc.numPages > count)
         setNotice({ text: t(`Nur die ersten ${count} von ${doc.numPages} Seiten wurden übernommen.`, `Only the first ${count} of ${doc.numPages} pages were taken over.`) });
@@ -737,7 +737,7 @@ function NotebookSession({
           );
           return true;
         } catch (e) {
-          if (!(e instanceof Error && e.name === "AbortError")) activeRef.current?.onError(e instanceof Error && e.message || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
+          if (!(e instanceof Error && e.name === "AbortError")) activeRef.current?.onError(e instanceof Error && e.message || t("Das Bild konnte nicht hochgeladen werden. Versuche es noch einmal.", "The picture could not be uploaded. Try again."));
           return false;
         }
       };

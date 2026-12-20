@@ -9,6 +9,7 @@ import { type useProfileSwitcherWay, openProfileSwitcher } from "@/modules/ui/na
 import type { Screen } from "../screen";
 import { type Icon, CaretDown, Plus, ArrowsLeftRight, GearSix, SignOut, UserPlus } from "@phosphor-icons/react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
 import { HeldKeyBadge } from "../held-keys";
 import { workspaceNumber } from "@/modules/app-shell/workspace-shortcuts";
@@ -92,7 +93,7 @@ export function AccountMenu({
             signed in, the workspaces, then the account's entries (on
             phones too: "Mehr" holds the tools alone, #613) and signing
             out last, apart. */}
-        <Dropdown.Content collisionPadding={safePadding} className="dropdown workspace-menu" side="top" align="start" sideOffset={4}>
+        <MenuContent collisionPadding={safePadding} className="dropdown workspace-menu" side="top" align="start" sideOffset={4}>
           <Dropdown.Label className="workspace-menu-person">
             <Avatar name={boot.user.name} userId={boot.user.id} small />
             <span className="workspace-menu-person-name min-w-[0] text-foreground [font-size:var(--text-base)] [font-weight:600]">
@@ -154,7 +155,7 @@ export function AccountMenu({
                 }}
               >
                 <ArrowsLeftRight />
-                {t("Instanz wechseln …", "Switch instance…")}
+                {t("Instanz wechseln …", "Switch instance …")}
               </Dropdown.Item>
             </>
           )}
@@ -181,7 +182,7 @@ export function AccountMenu({
             <SignOut />
             {t("Abmelden", "Sign out")}
           </Dropdown.Item>
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
     {!phone && <TrashPopover open={trashOpen} onOpenChange={setTrashOpen} anchor={footer} boot={boot} act={act} onOpenAll={() => go("trash")} />}

@@ -69,7 +69,7 @@ test("offline: pages, a database with records, a board, a notebook, a template p
 
   const offlineIcon = page.locator(".topbar .offline-status-button");
   await context.setOffline(true);
-  await expect(offlineIcon).toBeVisible();
+  await expect(offlineIcon).toBeVisible({ timeout: 15_000 }); // After a few seconds offline (#1354).
 
   // A picture into a page the server has: shown from the device, the
   // document waits for its upload.
@@ -284,7 +284,7 @@ test("offline: a page the server refuses keeps its content and its sub-pages unt
   const editor = page.locator(".page-content .ProseMirror").first();
   await expect(editor).toBeVisible({ timeout: 30_000 });
   await context.setOffline(true);
-  await expect(page.locator(".topbar .offline-status-button")).toBeVisible();
+  await expect(page.locator(".topbar .offline-status-button")).toBeVisible({ timeout: 15_000 });
 
   // A sub-page below the stored page, and one below that.
   const dialog = page.getByRole("dialog", { name: "Neue Seite" });

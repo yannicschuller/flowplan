@@ -146,7 +146,7 @@ function Workers({ ops }: { ops: OpsOverview | null }) {
           />
           {!!ops.webhooks.recent.length && (
             <div className="mon-sent border-t border-t-border px-5.5 pt-3 pb-4 main-narrow:px-4 main-narrow:pb-3">
-              <h3 className="m-0 mb-2 text-md">{t("Fehlgeschlagene Webhooks", "Failing webhooks")}</h3>
+              <h3 className="m-0 mb-2 text-sm font-semibold text-secondary-text">{t("Fehlgeschlagene Webhooks", "Failing webhooks")}</h3>
               <ul className="display-grid m-0 list-none gap-2 p-0">
                 {ops.webhooks.recent.map((w, i) => (
                   <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-md">

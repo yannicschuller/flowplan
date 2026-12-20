@@ -2,8 +2,18 @@
 import { nodeOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "./effects";
 import { CaretRight } from "@phosphor-icons/react";
-import { useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { safeInsets } from "./safe-area";
+import { useMedia } from "./use-media";
+import { SHEET_MEDIA } from "@/modules/ui/sheet-media";
+import { phoneChunk } from "@/modules/ui/phone-chunk";
+
+// The phone's sheet loads when a menu first opens there: the Modal
+// (modules/ui/ui/ui.tsx) stays out of the pages that only import this file
+// for its floating menu (the PDF viewer of the shared shell, #1354).
+type SheetChunk = { ContextMenuSheet: (props: { title: string; items: ContextMenuItem[]; onClose: () => void }) => ReactNode };
+const loadSheet = phoneChunk<SheetChunk>(() => import("./context-menu-sheet"), SHEET_MEDIA, { ContextMenuSheet: () => null });
+const ContextMenuSheet = lazy(() => loadSheet().then((m) => ({ default: m.ContextMenuSheet })));
 
 // `checked`: one of a choice (a colour), as a radio item. `hint`: a quieter
 // text at the right (where a postpone option moves a task, #1031).
@@ -17,9 +27,31 @@ export type ContextMenuItem =
   | { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; checkbox?: boolean; keepOpen?: boolean; hint?: string; shortcut?: { label: string; keys: string }; submenu?: ContextMenuItem[] }
   | "separator";
 
-// A small menu at the pointer (right-click): arrow keys move, Escape,
-// scrolling or a click elsewhere close it.
-export function ContextMenu({ x, y, label, items, onClose, className = "" }: { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void; className?: string }) {
+type ContextMenuProps = { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void; className?: string };
+
+// A small menu at the pointer (right-click, a long press): on phones the
+// one sheet of dialogs and menus (#1354) – the same items as rows, the
+// menu's label as the sheet's title. A submenu opens in the sheet's place:
+// its items as the rows, its item's label as the title.
+export function ContextMenu(props: ContextMenuProps) {
+  const sheet = useMedia(SHEET_MEDIA);
+  const [sheetSub, setSheetSub] = useState<number | null>(null);
+  if (sheet) {
+    const opened = sheetSub === null ? undefined : props.items[sheetSub];
+    const subItems = opened && opened !== "separator" ? opened.submenu : undefined;
+    const rows = subItems ?? props.items.map((item, index) => (item !== "separator" && item.submenu ? { ...item, keepOpen: true, run: () => setSheetSub(index) } : item));
+    return (
+      <Suspense fallback={null}>
+        <ContextMenuSheet title={opened && opened !== "separator" && subItems ? opened.label : props.label} items={rows} onClose={props.onClose} />
+      </Suspense>
+    );
+  }
+  return <FloatingContextMenu {...props} />;
+}
+
+// At the pointer: arrow keys move, Escape, scrolling or a click elsewhere
+// close it.
+function FloatingContextMenu({ x, y, label, items, onClose, className = "" }: ContextMenuProps) {
   const menu = useRef<HTMLDivElement>(null),
     submenuBox = useRef<HTMLDivElement>(null);
   const closeFromListener = useEffectEvent(onClose);
@@ -120,8 +152,8 @@ export function ContextMenu({ x, y, label, items, onClose, className = "" }: { x
         >
           {item.icon}
           <span>{item.label}</span>
-          {item.hint && <span className="dropdown-item-hint ml-auto pl-fixed-16 text-muted-foreground [font-size:var(--text-xs)] [font-variant-numeric:tabular-nums] whitespace-nowrap">{item.hint}</span>}
-          {item.shortcut && <kbd className="dropdown-item-hint ml-auto pl-fixed-16 text-muted-foreground [font-family:inherit] [font-size:var(--text-xs)] whitespace-nowrap" aria-hidden="true">{item.shortcut.label}</kbd>}
+          {item.hint && <span className="dropdown-item-hint ml-auto pl-fixed-12 text-muted-foreground [font-size:var(--text-xs)] [font-variant-numeric:tabular-nums] whitespace-nowrap">{item.hint}</span>}
+          {item.shortcut && <kbd className="dropdown-item-hint ml-auto pl-fixed-12 text-muted-foreground [font-family:inherit] [font-size:var(--text-xs)] whitespace-nowrap" aria-hidden="true">{item.shortcut.label}</kbd>}
           {item.submenu && <CaretRight size={12} className="ml-auto text-muted-foreground" aria-hidden />}
         </button>
       ),

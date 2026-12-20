@@ -29,7 +29,7 @@ export const CHECK = cn("m-0 flex flex-row items-center gap-1.5 text-sm [&_input
 
 // A tool of the "Werkzeuge" tab (a fieldset with its legend).
 export const TOOL = cn(
-  "m-0 flex min-w-0 flex-col gap-2 rounded-md border border-border px-2.5 pt-2 pb-2.5 disabled:opacity-60",
+  "m-0 flex min-w-0 flex-col gap-2 rounded-md border border-border px-2.5 pt-2 pb-2.5 disabled:opacity-(--disabled-opacity)",
   "[&>legend]:inline-flex [&>legend]:items-center [&>legend]:gap-1 [&>legend]:px-1 [&>legend]:py-0 [&>legend]:text-sm [&>legend]:font-semibold",
 );
 export const TOOLS = cn("flex flex-col gap-2.5");
@@ -49,7 +49,7 @@ export function badge(kind?: "hand" | "subtle" | "muted" | "stalled"): string {
 export function control({ on = false, small = false, leave = false, toolbar = false }: { on?: boolean; small?: boolean; leave?: boolean; toolbar?: boolean } = {}): string {
   return cn(
     "relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[50%] border border-border text-foreground",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-45",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-(--disabled-opacity)",
     leave
       ? "border-destructive [background:var(--danger-solid)] text-destructive-foreground enabled:hover-any:[background:var(--danger-solid-hover)]"
       : "[background:var(--surface)] enabled:hover-any:[background:var(--hover)] hover:[background:var(--hover)] aria-expanded:border-primary aria-expanded:[background:var(--hover)]",
@@ -64,12 +64,12 @@ export const POPOVER = cn("absolute bottom-[calc(100%+0.375rem)] z-5 flex w-max 
 // A reaction (an emoji button).
 export const REACTION = cn(
   "h-9 w-9 cursor-pointer rounded-control border border-border [background:var(--surface)] text-[1.125rem] hover-any:[background:var(--hover)]",
-  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
 );
 // An item of a popover's menu; its check shows while it is on.
 export const MENU_ITEM = cn(
-  "flex w-full cursor-pointer items-center gap-2.5 rounded-control border-0 border-none [background:none] px-2.5 py-2 text-left font-call-sm text-foreground enabled:hover-any:[background:var(--hover)] hover:[background:var(--hover)] disabled:cursor-default disabled:opacity-45",
-  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+  "flex w-full cursor-pointer items-center gap-2.5 rounded-control border-0 border-none [background:none] px-2.5 py-2 text-left font-call-sm text-foreground enabled:hover-any:[background:var(--hover)] hover:[background:var(--hover)] disabled:cursor-default disabled:opacity-(--disabled-opacity)",
+  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
 );
 export const MENU_TEXT = cn("min-w-0 flex-1");
 export const MENU_CHECK = cn("invisible text-primary [[aria-checked=true]_&]:visible");

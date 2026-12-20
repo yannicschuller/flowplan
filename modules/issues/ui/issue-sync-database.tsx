@@ -214,7 +214,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
     { key: "number", label: t("Issue-Nummer", "Issue number"), hint: t("Zahl, nur lesen", "Number, read-only"), create: t("Issue-Nummer", "Issue number") },
     { key: "url", label: t("Issue-Adresse", "Issue address"), hint: t("URL, nur lesen", "URL, read-only"), create: t("Issue-Adresse", "Issue address") },
   ];
-  // "Eigenschaft anlegen" / "Alle fehlenden anlegen": created on the
+  // "Eigenschaft erstellen" / "Alle fehlenden erstellen": created on the
   // server with the property dialog's checks, then mapped here.
   const create = (keys: IssueField[]) =>
     work(async () => {
@@ -279,7 +279,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
             render: (row: (typeof rows)[number]) =>
               mapped(config, row.key) ? null : (
                 <button type="button" className="button compact" disabled={busy} onClick={() => create([row.key])}>
-                  <Plus aria-hidden /> {t("Eigenschaft anlegen", "Create property")}
+                  <Plus aria-hidden /> {t("Eigenschaft erstellen", "Create property")}
                 </button>
               ),
           },
@@ -440,13 +440,13 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
               <SettingGroup
                 title={t("Zuordnung", "Mapping")}
                 description={t(
-                  "Welche Eigenschaft welchem Teil eines Issues entspricht. Fehlt eine, legst du sie hier mit dem passenden Typ an.",
+                  "Welche Eigenschaft welchem Teil eines Issues entspricht. Fehlt eine, erstellst du sie hier mit dem passenden Typ.",
                   "Which property matches which part of an issue. If one is missing, create it here with the fitting type.",
                 )}
                 actions={
                   canCreate && missing.length > 0 ? (
                     <button type="button" className="button" disabled={busy} onClick={() => create(missing)}>
-                      <Plus aria-hidden /> {t(`Alle fehlenden anlegen (${missing.length})`, `Create all missing (${missing.length})`)}
+                      <Plus aria-hidden /> {t(`Alle fehlenden erstellen (${missing.length})`, `Create all missing (${missing.length})`)}
                     </button>
                   ) : undefined
                 }

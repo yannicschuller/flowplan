@@ -355,7 +355,7 @@ function JournalPage({
               : trashed
                 ? t("Die Seite für heute liegt im Papierkorb.", "Today's page is in the trash.")
                 : editable
-                  ? t("Die Seite für heute wird angelegt …", "Creating today's page …")
+                  ? t("Die Seite für heute wird erstellt …", "Creating today's page …")
                   : t("Für heute gibt es noch keinen Eintrag.", "There is no entry for today yet.")}
           </span>
         </span>
@@ -384,7 +384,7 @@ function JournalPage({
               setBusy(false);
             }}
           >
-            {t("Neu anlegen", "Create again")}
+            {t("Neu erstellen", "Create again")}
           </button>
           <button
             type="button"
@@ -702,8 +702,8 @@ function JournalCalendar({
               key={date}
               type="button"
               className={`can-create${date === today ? " today" : ""}`}
-              aria-label={t(`Eintrag für ${longDate(utc(date))} anlegen`, `Create an entry for ${longDate(utc(date))}`)}
-              title={t("Eintrag anlegen", "Create entry")}
+              aria-label={t(`Eintrag für ${longDate(utc(date))} erstellen`, `Create an entry for ${longDate(utc(date))}`)}
+              title={t("Eintrag erstellen", "Create entry")}
               onClick={() => onCreate(date)}
             >
               {content}

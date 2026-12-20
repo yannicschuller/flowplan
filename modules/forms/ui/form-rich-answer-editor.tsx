@@ -113,7 +113,7 @@ function ToolbarButton({ title, icon, active, disabled, onRun }: { title: string
       aria-label={title}
       title={title}
       className={cn(
-        "inline-grid min-h-9 min-w-9 cursor-pointer place-items-center rounded-[0.375rem] border p-0 text-fixed-lg hover:enabled:bg-hover hover:enabled:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-default disabled:opacity-50",
+        "inline-grid min-h-9 min-w-9 cursor-pointer place-items-center rounded-[0.375rem] border p-0 text-fixed-lg hover:enabled:bg-hover hover:enabled:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50",
         active ? "border-border bg-hover text-foreground" : "border-transparent bg-transparent text-secondary-text",
       )}
       disabled={disabled}
@@ -184,7 +184,7 @@ export default function FormRichAnswerEditor({
         editor.chain().focus().insertContent({ type: "formImage", attrs: { ref, src, alt: file.name.slice(0, 200) } }).run();
       }
     } catch (e) {
-      setProblem((e instanceof Error && e.message) || t("Upload fehlgeschlagen.", "Upload failed."));
+      setProblem((e instanceof Error && e.message) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
     } finally {
       setBusy(false);
     }

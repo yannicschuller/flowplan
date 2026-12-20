@@ -127,7 +127,7 @@ export default function AuditSection() {
                 // An account an administrator created (#433): with its address.
                 a.action === "admin.createAccount" ? (
                   <span className="admin-break wrap-anywhere [word-break:break-word]">
-                    {t("Konto angelegt", "Account created")}: {a.detail} <code>{a.action}</code>
+                    {t("Konto erstellt", "Account created")}: {a.detail} <code>{a.action}</code>
                   </span>
                 ) : hasLabel(a.action) && unconfirmedLabels[a.action] ? (
                   // Accounts with an unconfirmed address (#436): each step with its account.

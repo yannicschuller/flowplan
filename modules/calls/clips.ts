@@ -52,7 +52,7 @@ export type { ClipSource, ClipTranscriptState, ClipView };
 export const CLIP_TEXTS = {
   notFound: "Clip nicht gefunden.",
   notVideo: "Ein Clip ist ein Video.",
-  notOwn: "Nur wer das Video hochgeladen hat, legt den Clip an.",
+  notOwn: "Nur wer das Video hochgeladen hat, erstellt den Clip.",
   tooLong: "Ein Clip dauert höchstens fünf Minuten.",
   browserOnly: "Clips gibt es nur in der Browser-App.",
 } as const;

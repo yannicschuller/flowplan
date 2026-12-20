@@ -299,7 +299,7 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
         <canvas
           ref={canvas}
           className={cn(
-            "viewer3d-canvas absolute inset-0 block w-full h-full touch-none opacity-0 transition-opacity duration-200 ease-plain [&.is-measuring]:cursor-crosshair focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2",
+            "viewer3d-canvas absolute inset-0 block w-full h-full touch-none opacity-0 transition-opacity duration-(--motion-slow) ease-out [&.is-measuring]:cursor-crosshair focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2",
             ready && "opacity-100",
           )}
           tabIndex={0}

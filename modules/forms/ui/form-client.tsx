@@ -96,7 +96,7 @@ export default function FormClient({
       } else {
         result = await api<Reply>(formApiPath(token), { cells: answers, ...extra }, headers);
       }
-      if (!result?.ok) throw new Error(t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
+      if (!result?.ok) throw new Error(t("Antwort konnte nicht gespeichert werden. Versuche es noch einmal.", "The answer could not be saved. Try again."));
       pending.current = null;
       spam.done(proof);
       if (result.ticket) setTicket({ url: ticketPath(result.ticket), mailed: !!result.mailed });

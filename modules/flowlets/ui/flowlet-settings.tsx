@@ -77,7 +77,7 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
       form.set("file", picked);
       const response = await fetch("/api/flowlets", { method: "POST", body: form });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(serverMessage(body.error) || t("Hochladen fehlgeschlagen.", "Upload failed."));
+      if (!response.ok) throw new Error(serverMessage(body.error) || t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
       showToast({
         text: body.existed
           ? t("Diese Version gibt es schon.", "This version exists already.")

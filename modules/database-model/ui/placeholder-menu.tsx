@@ -5,6 +5,7 @@
 // applied to (modules/database-model/record-placeholders.ts). The draft of a saved page
 // template offers the page's properties the same way (#653).
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { BracketsCurly } from "@phosphor-icons/react";
 import type { Editor } from "@tiptap/core";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
@@ -64,7 +65,7 @@ export function PlaceholderMenu({
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content
+        <MenuContent
           collisionPadding={safeCollisionPadding()}
           className="dropdown"
           align="end"
@@ -92,7 +93,7 @@ export function PlaceholderMenu({
               </Dropdown.Item>
             );
           })}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

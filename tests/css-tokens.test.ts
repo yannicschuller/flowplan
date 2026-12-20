@@ -18,6 +18,7 @@ import { contrast } from "../modules/appearance/workspace-theme";
 
 // Set from script (element.style.setProperty, CSSOM) or by a library.
 const RUNTIME: [string, string[], string][] = [
+  ["modules/databases/ui/rich-text-editor.tsx", ["--bar-shift"], "the format bar moved sideways to stay inside the window"],
   // A workspace's look (#196, #277, #591): written into :root only when the
   // look sets an accent or a logo colour; every use keeps a fallback with
   // Flowplan's own colour (tests/accent-literals.test.ts).
@@ -60,6 +61,7 @@ const RUNTIME: [string, string[], string][] = [
   ["modules/calls/ui/call-stage.tsx", ["--call-pointer-x", "--call-pointer-y", "--call-zoom", "--call-pan-x", "--call-pan-y", "--call-cols"], "a pointer on a shared screen in a call (#952), its zoom, the gallery's columns"],
   ["modules/ui/ui/pdf-links.tsx", ["--pdf-link-x", "--pdf-link-y", "--pdf-link-w", "--pdf-link-h"], "a PDF link's area on its page (#813)"],
   ["modules/notebooks/ui/sheet-tapes.tsx", ["--tape-x", "--tape-y", "--tape-w", "--tape-h"], "a tape strip's box on its sheet (#814)"],
+  ["modules/ui/ui/pull-to-refresh.tsx", ["--pull", "--pull-turn"], "pull to refresh following the finger (#1354)"],
   ["modules/comments/ui/comment-popover.tsx", ["--comment-sheet-room", "--popover-left", "--popover-top", "--popover-max-height", "--sheet-bottom", "--sheet-height"], "the comment popover and sheet"],
   ["modules/documents/ui/code-block-static.ts", ["--code-collapsed-lines", "--code-gutter"], "a code block's line count and gutter"],
   ["modules/ui/ui/contact-avatar.tsx", ["--contact-hue"], "a contact's hue by name"],

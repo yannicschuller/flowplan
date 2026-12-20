@@ -57,7 +57,7 @@ export function useJournalDay({ core, env, places }: { core: PageDataState; env:
       });
       const same = result.dayId === draftData.page.id && result.generation === draftData.generation;
       if (!same) {
-        notify(t("Die Seite für heute wurde inzwischen angelegt und wird geöffnet.", "Today's page was created meanwhile and opens now."));
+        notify(t("Die Seite für heute wurde inzwischen erstellt und wird geöffnet.", "Today's page was created meanwhile and opens now."));
         runWorkspaceAction(openPageRef.current(result.dayId));
       } else refreshInBackground();
       return same;

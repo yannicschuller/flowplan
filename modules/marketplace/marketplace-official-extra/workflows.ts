@@ -29,11 +29,11 @@ export const extraWorkflows: ExtraWorkflow[] = [
     title: { de: "Statuswechsel melden", en: "Notify on status change" },
     tags: ["Workflow", "Status", "Benachrichtigung"],
     summary: {
-      de: "Ändert sich der Status eines Eintrags, bekommen die Verantwortlichen und wer den Eintrag angelegt hat eine Benachrichtigung mit dem neuen Status.",
+      de: "Ändert sich der Status eines Eintrags, bekommen die Verantwortlichen und wer den Eintrag erstellt hat eine Benachrichtigung mit dem neuen Status.",
       en: "When a record's status changes, the people responsible and whoever created the record get a notification with the new status.",
     },
     description: {
-      de: "Ein kleiner Workflow für jede Datenbank mit Status – Aufgaben, Fehler-Tracker, Anfragen.\n\n- **Auslöser**: Die Status-Eigenschaft eines Eintrags ändert sich.\n- **Aktion**: Benachrichtigung in der App und per Push an die Personen der Eigenschaft „Verantwortlich“ und an die Person, die den Eintrag angelegt hat.\n\nBeim Import Datenbank, Status-Eigenschaft und (optional) die Personen-Eigenschaft wählen. Der Workflow startet pausiert – nach dem Prüfen aktivieren.",
+      de: "Ein kleiner Workflow für jede Datenbank mit Status – Aufgaben, Fehler-Tracker, Anfragen.\n\n- **Auslöser**: Die Status-Eigenschaft eines Eintrags ändert sich.\n- **Aktion**: Benachrichtigung in der App und per Push an die Personen der Eigenschaft „Verantwortlich“ und an die Person, die den Eintrag erstellt hat.\n\nBeim Import Datenbank, Status-Eigenschaft und (optional) die Personen-Eigenschaft wählen. Der Workflow startet pausiert – nach dem Prüfen aktivieren.",
       en: "A small workflow for any database with a status – tasks, bug trackers, requests.\n\n- **trigger**: a record's status property changes.\n- **action**: an in-app and push notification to the people of the “responsible” property and to the person who created the record.\n\nPick the database, the status property and (optionally) the person property when importing. The workflow starts paused – activate it after checking.",
     },
     gaps: [
@@ -105,14 +105,14 @@ export const extraWorkflows: ExtraWorkflow[] = [
     kind: "workflow",
     id: "weekly-meeting-page",
     category: "meetings",
-    title: { de: "Protokollseite für den Jour fixe anlegen", en: "Create the weekly meeting page" },
+    title: { de: "Protokollseite für den Jour fixe erstellen", en: "Create the weekly meeting page" },
     tags: ["Workflow", "Jour fixe", "Protokoll", "Zeitplan"],
     summary: {
-      de: "Jeden Montag um 8:00 legt der Workflow die Protokollseite für den Teamtermin mit Agenda, Ergebnissen und Aufgaben an und sagt der Moderation Bescheid.",
+      de: "Jeden Montag um 8:00 erstellt der Workflow die Protokollseite für den Teamtermin mit Agenda, Ergebnissen und Aufgaben und sagt der Moderation Bescheid.",
       en: "Every Monday at 8:00 the workflow creates the minutes page for the team meeting with agenda, outcomes and tasks and tells the facilitator.",
     },
     description: {
-      de: "Nie wieder mit einer leeren Seite in den Termin.\n\n- **Zeitplan**: montags um 8:00 – Tag und Uhrzeit im Auslöser anpassen\n- **Seite anlegen** unter der gewählten Seite, Titel „Jour fixe“ mit Datum, mit festen Abschnitten\n- **Benachrichtigung** an die Moderation mit Link zur Seite\n\nBeim Import die Elternseite (z. B. „Protokolle“) und die Person wählen. Wer eine eigene Seitenvorlage hat, kann sie im Schritt „Seite anlegen“ auswählen.",
+      de: "Nie wieder mit einer leeren Seite in den Termin.\n\n- **Zeitplan**: montags um 8:00 – Tag und Uhrzeit im Auslöser anpassen\n- **Seite erstellen** unter der gewählten Seite, Titel „Jour fixe“ mit Datum, mit festen Abschnitten\n- **Benachrichtigung** an die Moderation mit Link zur Seite\n\nBeim Import die Elternseite (z. B. „Protokolle“) und die Person wählen. Wer eine eigene Seitenvorlage hat, kann sie im Schritt „Seite erstellen“ auswählen.",
       en: "Never go into the meeting with an empty page again.\n\n- **schedule**: Mondays at 8:00 – change the day and time in the trigger\n- **create a page** below the chosen page, titled “Jour fixe” with the date, with fixed sections\n- **notify** the facilitator with a link to the page\n\nPick the parent page (e.g. “Minutes”) and the person when importing. If you have your own page template, choose it in the “create page” step.",
     },
     gaps: [
@@ -159,7 +159,7 @@ export const extraWorkflows: ExtraWorkflow[] = [
       en: "Every new day in the journal automatically gets prompts for the morning and evening: gratitude, the most important thing today and what I learned.",
     },
     description: {
-      de: "Für alle, die ihr Journal regelmäßig, aber ohne leere Seite beginnen wollen.\n\n- **Auslöser**: Ein neuer Tag wird im Journal angelegt\n- **An Seite anhängen**: Abschnitte „Morgens“ und „Abends“ mit Fragen und einer Aufgabe für das Wichtigste des Tages\n\nBeim Import das Journal wählen (leer lassen: alle Journale). Die Fragen im Schritt „Fragen eintragen“ nach Belieben ändern.",
+      de: "Für alle, die ihr Journal regelmäßig, aber ohne leere Seite beginnen wollen.\n\n- **Auslöser**: Ein neuer Tag wird im Journal erstellt\n- **An Seite anhängen**: Abschnitte „Morgens“ und „Abends“ mit Fragen und einer Aufgabe für das Wichtigste des Tages\n\nBeim Import das Journal wählen (leer lassen: alle Journale). Die Fragen im Schritt „Fragen eintragen“ nach Belieben ändern.",
       en: "For everyone who wants to keep a journal regularly, without starting from an empty page.\n\n- **trigger**: a new day is created in the journal\n- **append to the page**: “morning” and “evening” sections with prompts and a task for the most important thing of the day\n\nPick the journal when importing (leave it empty for all journals). Change the prompts in the “add prompts” step as you like.",
     },
     gaps: [{ id: "journal", kind: "page", label: { de: "Journal (leer: alle)", en: "Journal (empty: all)" }, optional: true }],

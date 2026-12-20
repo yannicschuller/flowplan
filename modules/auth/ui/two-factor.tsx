@@ -514,7 +514,7 @@ export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string
       response = await startRegistration({ optionsJSON: options });
     } catch {
       throw new AuthNotice(
-        t("Passkey wurde nicht angelegt.", "The passkey was not created."),
+        t("Passkey wurde nicht erstellt.", "The passkey was not created."),
       );
     }
     const device =
@@ -526,7 +526,7 @@ export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string
       name: device ? `Passkey · ${device}` : "Passkey",
     });
     location.reload();
-    return t("Passkey angelegt", "Passkey added");
+    return t("Passkey erstellt", "Passkey added");
   };
   const addPasskey = async () => {
     if (methods && !methods.recentOk) return setConfirming(true);
@@ -547,7 +547,7 @@ export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string
       intro={
         <p>
           {t(
-            `Hallo ${name}, auf dieser Instanz meldest du dich mit zwei Faktoren an. Richte eine Authenticator-App ein – oder lege einen Passkey an.`,
+            `Hallo ${name}, auf dieser Instanz meldest du dich mit zwei Faktoren an. Richte eine Authenticator-App ein – oder erstelle einen Passkey.`,
             `Hello ${name}, this instance requires two-factor sign-in. Set up an authenticator app – or add a passkey.`,
           )}
         </p>
@@ -568,13 +568,13 @@ export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string
           onClick={addPasskey}
         >
           {busy ? <SpinnerGap className="spin" /> : <Fingerprint size={19} />}
-          {t("Stattdessen Passkey anlegen", "Add a passkey instead")}
+          {t("Stattdessen Passkey erstellen", "Add a passkey instead")}
         </button>
       )}
       {confirming && methods && (
         <StepUpDialog
           pending={{
-            title: t("Passkey anlegen", "Add a passkey"),
+            title: t("Passkey erstellen", "Add a passkey"),
             text: t(
               "Ein Passkey meldet dich an und bestätigt Änderungen an deinem Konto. Darum bestätigst du zuerst, dass du es bist.",
               "A passkey signs you in and confirms changes to your account. So you first confirm that it is you.",

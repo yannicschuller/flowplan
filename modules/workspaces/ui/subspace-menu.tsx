@@ -5,6 +5,7 @@
 // stays out of the shared bundle. Each entry shows only when the person may
 // do it; the workspace passes what applies and does the work.
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import {
   ArrowDown,
   ArrowSquareOut,
@@ -60,7 +61,7 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
         <span className="context-anchor position-fixed w-[0] h-[0] pointer-events-none" style={{ left: props.x, top: props.y }} aria-hidden="true" />
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content
+        <MenuContent
           className="dropdown"
           align="start"
           sideOffset={2}
@@ -78,7 +79,7 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
           {props.onSettings && (
             <Dropdown.Item className="dropdown-item" onSelect={props.onSettings}>
               <GearSix />
-              {t("Einstellungen …", "Settings…")}
+              {t("Einstellungen …", "Settings …")}
             </Dropdown.Item>
           )}
           {(props.onNewPage || props.onNewSubspace) && <Dropdown.Separator className="dropdown-separator" />}
@@ -137,7 +138,7 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
           {props.onExport && (
             <Dropdown.Item className="dropdown-item" onSelect={props.onExport}>
               <DownloadSimple />
-              {t("Als Markdown exportieren …", "Export as Markdown…")}
+              {t("Als Markdown exportieren …", "Export as Markdown …")}
             </Dropdown.Item>
           )}
           {props.onDelete && (
@@ -149,7 +150,7 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
               </Dropdown.Item>
             </>
           )}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

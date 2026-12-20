@@ -54,7 +54,7 @@ const kindHints = {
   ],
   page_reminder: ["Was du dir mit „Erinnern …“ an einer Seite oder einem Eintrag vorgemerkt hast – zur gewählten Uhrzeit.", "What you set with “Remind me …” on a page or record – at the time you chose."],
   guest: ["Kommentare und Einträge über Freigabelinks und Formulare.", "Comments and records through share links and forms."],
-  change: ["Jemand bearbeitet eine Seite, der du folgst – auch eigene Seiten, denen du beim Anlegen folgst.", "Someone edits a page you follow – also your own pages, which you follow when creating them."],
+  change: ["Jemand bearbeitet eine Seite, der du folgst – auch eigene Seiten, denen du beim Erstellen folgst.", "Someone edits a page you follow – also your own pages, which you follow when creating them."],
   automation: ["Benachrichtigungen aus Automationen in Datenbanken.", "Notifications from automations in databases."],
   sla: [
     "Wenn die Frist für die erste Antwort oder die Lösung eines Eintrags bald abläuft oder abgelaufen ist – für die Personen des Eintrags und die Verantwortlichen der Datenbank.",
@@ -216,7 +216,7 @@ export function NotificationSettings({
   const allChannels = [
     { key: "inbox", name: t("Posteingang", "Inbox"), label: (kind: NotificationKind) => t(`${notificationKinds[kind]} im Posteingang`, `${t(notificationKinds[kind])} in the inbox`) },
     { key: "push", name: t("Push", "Push"), label: (kind: NotificationKind) => t(`${notificationKinds[kind]} als Push`, `${t(notificationKinds[kind])} as push`) },
-    { key: "email", name: "E-Mail", label: (kind: NotificationKind) => t(`${notificationKinds[kind]} per E-Mail`, `${t(notificationKinds[kind])} by email`) },
+    { key: "email", name: "E-Mail", label: (kind: NotificationKind) => t(`${notificationKinds[kind]} per E-Mail`, `${t(notificationKinds[kind])} by e-mail`) },
     { key: "messenger", name: t("Chat-Apps", "Chat apps"), label: (kind: NotificationKind) => t(`${notificationKinds[kind]} in Chat-Apps`, `${t(notificationKinds[kind])} in chat apps`) },
   ] as const;
   const channels = allChannels.filter((c) => c.key !== "messenger" || messenger);

@@ -297,7 +297,7 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
                   files={[...(data.files || []), ...uploaded]}
                   upload={async (file) => {
                     const result = await upload(file);
-                    if (!result) throw new Error(t("Upload fehlgeschlagen.", "Upload failed."));
+                    if (!result) throw new Error(t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
                     return result.url;
                   }}
                   disabled={busy}
@@ -439,7 +439,7 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
             className="button primary"
             disabled={busy || !newTitle.trim()}
           >
-            {t("Eintrag anlegen", "Create record")}
+            {t("Eintrag erstellen", "Create record")}
           </button>
         </form>
       )}

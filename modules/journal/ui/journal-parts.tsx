@@ -44,7 +44,7 @@ export type JournalSettings = {
   trackers: Tracker[];
   locked: boolean;
   icsUrl?: string;
-  // create: "Seite des Tages anlegen" – when the day starts or on the first write.
+  // create: "Seite des Tages erstellen" – when the day starts or on the first write.
   // completed: "An diesem Tag erledigt" below each day (#169).
   // keepCompleted: days with nothing but that list are kept, not tidied (#547).
   // carried: where the open tasks of the day before go in a new day (#247).
@@ -792,7 +792,7 @@ export function JournalSettingsDialog({
       {tab === "days" && (
         <SettingsSection
           title={t("Tage", "Days")}
-          hint={t("Wie die Tage in der Seitenleiste stehen, wie sie heißen und wann sie angelegt werden.", "How the days show in the sidebar, what they are called and when they are created.")}
+          hint={t("Wie die Tage in der Seitenleiste stehen, wie sie heißen und wann sie erstellt werden.", "How the days show in the sidebar, what they are called and when they are created.")}
         >
           <SettingsGroup labelled title={t("Tage in der Seitenleiste", "Days in the sidebar")}>
             <SettingsBlock>
@@ -817,7 +817,7 @@ export function JournalSettingsDialog({
             <SettingsBlock>
               <small className="muted">
                 {t(
-                  "Wie neue Tage automatisch heißen. Bereits angelegte Tage behalten ihren Titel, umbenannte Tage bleiben umbenannt.",
+                  "Wie neue Tage automatisch heißen. Bereits erstellte Tage behalten ihren Titel, umbenannte Tage bleiben umbenannt.",
                   "What new days are called automatically. Existing days keep their title, renamed days stay renamed.",
                 )}
               </small>
@@ -904,7 +904,7 @@ export function JournalSettingsDialog({
               </p>
               <p className="js-intro m-[0] [font-size:var(--text-md)] text-secondary-text [line-height:1.5]">
                 {t(
-                  "Eine PIN macht das Journal privat: Beim Sperren werden seine Freigabelinks, Veröffentlichungen und öffentlichen Formulare widerrufen, und neue lassen sich nicht anlegen.",
+                  "Eine PIN macht das Journal privat: Beim Sperren werden seine Freigabelinks, Veröffentlichungen und öffentlichen Formulare widerrufen, und neue lassen sich nicht erstellen.",
                   "A PIN makes the journal private: locking it revokes its share links, publications and public forms, and no new ones can be created.",
                 )}
               </p>

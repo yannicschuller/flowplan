@@ -94,7 +94,7 @@ export async function resolveTag(user: Identity | null, scope: MetaScope, ref: s
   if (user && !(await canCreateTags(user, workspaceId, spaceId)))
     throw new HttpError(
       403,
-      spaceId ? "Neue Tags legen nur Mitglieder mit Bearbeitungsrechten an." : "Tags für den ganzen Arbeitsbereich legen nur Eigentümer an.",
+      spaceId ? "Neue Tags erstellen nur Mitglieder mit Bearbeitungsrechten." : "Tags für den ganzen Arbeitsbereich erstellen nur Eigentümer.",
     );
   // Its missing ancestors come along ("Health" and "Health/Skin" for
   // "Health/Skin/Eczema"), so filters and the tag view can name them; one

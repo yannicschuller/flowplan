@@ -15,6 +15,11 @@ export async function instanceSettingsChanged(user: Identity, previous: Instance
   // (modules/auth/security-detect.ts, #321).
   for (const key of ["allowSignup", "publicDemo", "inviteLinks"] as const)
     if (previous[key] !== saved[key]) securityEvent("admin.settings", { actorId: user.id, detail: `${key} ${saved[key] ? "on" : "off"}` });
+  // The mail client (docs/specs/mail.md) and its AI: whether mail text may
+  // pass this server at all is a privacy decision, so each change is a
+  // security event of its own.
+  for (const key of ["mailClient", "mailClientAi"] as const)
+    if (previous[key] !== saved[key]) securityEvent("admin.settings", { actorId: user.id, detail: `${key} ${saved[key] ? "on" : "off"}` });
   if (previous.twoFactor !== saved.twoFactor) securityEvent("admin.settings", { actorId: user.id, detail: `twoFactor ${previous.twoFactor}→${saved.twoFactor}` });
   // Switching the emergency access (#281) suspends or resumes every
   // granted access: a security event of its own.

@@ -34,7 +34,7 @@ await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid,
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const act = async <Input extends { action: string }>(as: Identity, input: Input) => await command(as, input);
 const page = createdResult(await act(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Notizen", kind: "document" })).id;
-// What the editor sends for "Tag „…“ anlegen" (modules/screens/ui/editor.tsx).
+// What the editor sends for "Tag „…“ erstellen" (modules/screens/ui/editor.tsx).
 const createFromText = (as: Identity, name: string) => act(as, { action: "tag.save", workspaceId: wid, name, spaceId: team });
 
 test("members who may edit create a tag of the page's space from the text", async () => {

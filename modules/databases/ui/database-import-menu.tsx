@@ -10,6 +10,7 @@
 // opens the table import straight away, as before.
 import { useRef, type RefObject } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { CaretRight, Files, Table, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
@@ -33,7 +34,7 @@ export function DatabaseImportMenu({ onTable, onFiles }: { onTable: () => void; 
           </button>
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
             <Dropdown.Item className="dropdown-item" onSelect={onTable}>
               <Table />
               {t("CSV, Excel, Numbers oder Markdown", "CSV, Excel, Numbers or Markdown")}
@@ -49,7 +50,7 @@ export function DatabaseImportMenu({ onTable, onFiles }: { onTable: () => void; 
               <Files />
               {t("Dateien (je ein Eintrag)", "Files (one record each)")}
             </Dropdown.Item>
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
       <DatabaseImportInput inputRef={input} onFiles={onFiles} />

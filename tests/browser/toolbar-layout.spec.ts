@@ -72,9 +72,9 @@ fixedToolbarTest("customizing the formatting toolbar: hide, reorder, group, rese
     }
     // The preset group "Listen", and "Hochgestellt" grouped with the next
     // button ("Tiefgestellt"); "Kommentieren" cannot join "Farbe" (a menu).
-    await page.getByRole("button", { name: "Gruppe „Listen“ anlegen" }).click();
+    await page.getByRole("button", { name: "Gruppe „Listen“ erstellen" }).click();
     await expect.poll(async () => (await layoutOf(page)).order.find((e) => Array.isArray(e))).toEqual(["bulletList", "orderedList", "taskList"]);
-    await expect(page.getByRole("button", { name: "Gruppe „Listen“ anlegen" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Gruppe „Listen“ erstellen" })).toBeDisabled();
     await expect(list.getByRole("list", { name: "Gruppe Listen" }).getByRole("checkbox")).toHaveCount(3);
     await expect(list.getByRole("button", { name: "Kommentieren mit der nächsten Schaltfläche gruppieren" })).toBeDisabled();
     await list.getByRole("button", { name: "Hochgestellt mit der nächsten Schaltfläche gruppieren" }).click();
@@ -142,7 +142,7 @@ fixedToolbarTest("customizing the toolbar: preview, dividers, blocks as buttons,
     const list = setting.getByRole("list", { name: "Schaltflächen der Formatierungsleiste" });
 
     // A preset group shows in the preview as one button whose menu opens.
-    await setting.getByRole("button", { name: "Gruppe „Listen“ anlegen" }).click();
+    await setting.getByRole("button", { name: "Gruppe „Listen“ erstellen" }).click();
     const group = preview.getByRole("button", { name: "Listen", exact: true });
     await expect(group).toHaveAttribute("aria-haspopup", "menu");
     await group.click();

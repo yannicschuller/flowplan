@@ -213,7 +213,7 @@
   }
   .ai-results-fields-toggle > svg {
     color: var(--muted);
-    transition: transform 0.2s ease;
+    transition: transform var(--motion-slow) var(--ease-out);
   }
   .ai-results-fields-toggle[aria-expanded="true"] > svg {
     transform: rotate(180deg);

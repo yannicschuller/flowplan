@@ -107,7 +107,7 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
           <section
             key={column.name}
             aria-label={dueGroupName(column.name, t)}
-            className={`my-tasks-column flex flex-col min-w-0 min-h-45 p-2.5 border rounded-[0.75rem] [transition:background-color_0.15s_ease,border-color_0.15s_ease,opacity_0.15s_ease] phone-sheet:snap-start ${column.name === "Überfällig" ? "overdue" : ""} ${over === column.name ? "over border-primary border-dashed bg-blue-light" : "border-transparent bg-hover-soft"} ${dragging && !target ? "closed opacity-55" : ""}`}
+            className={`my-tasks-column flex flex-col min-w-0 min-h-45 p-2.5 border rounded-[0.75rem] [transition:background-color_var(--motion-base)_var(--ease-out),border-color_var(--motion-base)_var(--ease-out),opacity_var(--motion-base)_var(--ease-out)] phone-sheet:snap-start ${column.name === "Überfällig" ? "overdue" : ""} ${over === column.name ? "over border-primary border-dashed bg-blue-light" : "border-transparent bg-hover-soft"} ${dragging && !target ? "closed opacity-55" : ""}`}
             data-column={column.name}
             onDragOver={
               target && !touch

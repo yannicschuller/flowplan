@@ -78,7 +78,7 @@ export function WorkspaceLifecycle<Result>({
           description={
             canDelete
               ? t("Löscht alle Bereiche, Seiten, Einträge und Anhänge für alle Mitglieder endgültig.", "Deletes all spaces, pages, records and attachments permanently for all members.")
-              : t("Lege zuerst einen weiteren Arbeitsbereich an, um diesen endgültig löschen zu können.", "Create another workspace first to be able to delete this one permanently.")
+              : t("Erstelle zuerst einen weiteren Arbeitsbereich, um diesen endgültig löschen zu können.", "Create another workspace first to be able to delete this one permanently.")
           }
         >
           <button className="button danger" disabled={!canDelete} onClick={() => open("delete")}>

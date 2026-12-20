@@ -7,6 +7,7 @@
 import { displayDateTime, displayTime } from "@/modules/shared/display-date";
 import { useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Smiley, Trash, WebhooksLogo } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar } from "@/modules/ui/ui/ui";
@@ -256,7 +257,7 @@ export function ChatMessageItem({
               <DotsThree size={16} />
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content className="dropdown pointer-coarse:[&_.dropdown-item]:min-h-11" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+              <MenuContent className="dropdown pointer-coarse:[&_.dropdown-item]:min-h-11" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                 {m.mayEdit && readable && (
                   <Dropdown.Item className="dropdown-item" onSelect={() => setEditing(toComposer(text ?? "", refs, { untitled: t("Ohne Titel", "Untitled") }))}>
                     <PencilSimple /> {t("Bearbeiten", "Edit")}
@@ -290,7 +291,7 @@ export function ChatMessageItem({
                     <Trash /> {t("Löschen", "Delete")}
                   </Dropdown.Item>
                 )}
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
         </div>

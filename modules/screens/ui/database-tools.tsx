@@ -6,6 +6,7 @@ export type { ToolPanel } from "@/modules/screens/ui/tool-panel";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
 import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, LinkBreak, TrafficSignal } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "@/modules/calendar/ui/calendar-sync-dialog";
@@ -120,7 +121,7 @@ export function DatabaseTools<Result>({
           </button>
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
             {exportImport}
             {exportImport && <Dropdown.Separator className="dropdown-separator" />}
             {onAddProperty && item(<Plus />, t("Eigenschaft hinzufügen …", "Add property …"), onAddProperty)}
@@ -135,7 +136,7 @@ export function DatabaseTools<Result>({
                   <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
                 </Dropdown.SubTrigger>
                 <Dropdown.Portal>
-                  <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                  <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                     <Dropdown.RadioGroup value={colorBy?.id ?? ""} onValueChange={(id) => colorMentions(id || null)}>
                       {[{ id: "", name: t("Ohne Farbe", "No colour") }, ...colorChoices].map((f) => (
                         <Dropdown.RadioItem key={f.id} value={f.id} className="dropdown-item">
@@ -146,7 +147,7 @@ export function DatabaseTools<Result>({
                         </Dropdown.RadioItem>
                       ))}
                     </Dropdown.RadioGroup>
-                  </Dropdown.SubContent>
+                  </MenuSubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
             )}
@@ -182,7 +183,7 @@ export function DatabaseTools<Result>({
                   <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
                 </Dropdown.SubTrigger>
                 <Dropdown.Portal>
-                  <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                  <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                     <Dropdown.RadioGroup
                       value={String(retention ?? "")}
                       onValueChange={(value) => act({ action: "database.settings", settings: { requesterRetentionDays: value ? Number(value) : null } }).catch(reportDatabaseError)}
@@ -196,7 +197,7 @@ export function DatabaseTools<Result>({
                         </Dropdown.RadioItem>
                       ))}
                     </Dropdown.RadioGroup>
-                  </Dropdown.SubContent>
+                  </MenuSubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
             )}
@@ -210,7 +211,7 @@ export function DatabaseTools<Result>({
             <IssueSyncMenuItem pageId={page.id} />
             {/* A setup step, rarely opened: here rather than as a button of its own (#605). */}
             {moduleShown("calendar") && calendarSyncAvailable(database.fields, editable) && item(<CalendarSyncIcon />, t("Kalender-Sync", "Calendar sync"), () => setCalendarSync(true))}
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
       <IssueSyncDialog page={page} database={database} editable={editable} />

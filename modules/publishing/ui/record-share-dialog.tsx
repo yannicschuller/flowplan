@@ -121,7 +121,7 @@ function RecordPanel<Result>({ open, onClose, pageId, rowId, title, mutate, onEr
       setStatus(t("Link kopiert", "Link copied"));
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+      onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
     }
   };
   const [now] = useState(() => Date.now());

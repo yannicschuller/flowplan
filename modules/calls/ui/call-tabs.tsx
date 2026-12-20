@@ -32,7 +32,7 @@ const TABS_BOX = cn(
 const TAB = cn(
   "-mb-px inline-flex min-w-0 flex-[1_1_0] cursor-pointer items-center justify-center gap-1.5 border-none [border-bottom:0.125rem_solid_transparent] [background:none] px-1.5 pt-2.25 pb-2 font-call-sm whitespace-nowrap text-muted-foreground [&>svg]:flex-none call-tabs-narrow:[&>svg]:hidden",
   "hover-any:text-foreground hover:[background:var(--hover)] aria-selected:border-b-accent-strong aria-selected:font-semibold aria-selected:text-foreground",
-  "rounded-control focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+  "rounded-control focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
 );
 const TAB_BADGE = cn("inline-flex min-w-4.5 flex-none items-center justify-center gap-0.5 rounded-control bg-primary px-1.25 text-2xs leading-4.5 font-semibold text-primary-foreground");
 

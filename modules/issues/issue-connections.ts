@@ -436,8 +436,8 @@ const defaultNames = {
   url: "Issue-Adresse",
 } satisfies Record<IssueField, string>;
 // POST /api/issue-sync { op: "createFields" }: a property of the right
-// type for each named issue field ("Eigenschaft anlegen", "Alle fehlenden
-// anlegen") – through the property dialog's command ("database.update",
+// type for each named issue field ("Eigenschaft erstellen", "Alle fehlenden
+// erstellen") – through the property dialog's command ("database.update",
 // modules/api/api.ts, through modules/platform/command-runner.ts) with all of its
 // checks – and, when the database is already mapped, mapped at once.
 // Returns the new property per field, and the status mapping of a new

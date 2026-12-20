@@ -3,7 +3,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
-// Administration → Benutzer → "Konto anlegen" (#433) on an instance without
+// Administration → Benutzer → "Konto erstellen" (#433) on an instance without
 // e-mail (the browser specs' server sends none): the administrator creates
 // the account with a workspace, copies the link, and the person opens it in
 // a browser of their own, sets the password and lands in that workspace.
@@ -42,18 +42,18 @@ test("an administrator creates an account, hands over the link, and the person s
     const name = `Rosa Neu ${stamp}`;
     const email = `rosa-${stamp}@example.test`;
     await page.goto(`${origin}/#settings/instance/users`);
-    await page.getByRole("button", { name: "Konto anlegen" }).click();
-    const dialog = page.getByRole("dialog", { name: "Konto anlegen" });
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Konto erstellen" });
     await expect(dialog).toContainText("Diese Instanz versendet keine E-Mails");
     await dialog.getByLabel("Name", { exact: true }).fill(name);
     await dialog.getByLabel("E-Mail-Adresse").fill(email);
     await expect(dialog.getByLabel("Rolle")).toHaveValue("member");
-    await expect(dialog.getByLabel("Auch einen Arbeitsbereich für die Person anlegen")).toBeChecked();
+    await expect(dialog.getByLabel("Auch einen Arbeitsbereich für die Person erstellen")).toBeChecked();
     // Prefilled from the first name.
     const workspace = dialog.getByLabel("Name des Arbeitsbereichs");
     await expect(workspace).toHaveValue("Rosas Arbeitsbereich");
     await workspace.fill(`Rosas Ecke ${stamp}`);
-    await dialog.getByRole("button", { name: "Konto anlegen" }).click();
+    await dialog.getByRole("button", { name: "Konto erstellen" }).click();
     const field = dialog.getByLabel("Link zum Festlegen des Passworts");
     await expect(field).toHaveValue(/\/welcome\?token=/);
     await expect(dialog).toContainText("7 Tage");
@@ -67,10 +67,10 @@ test("an administrator creates an account, hands over the link, and the person s
     const row = page.locator(".user-row", { hasText: name });
     await expect(row).toContainText("Eingeladen");
     // The same address once more is refused.
-    await page.getByRole("button", { name: "Konto anlegen" }).click();
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
     await dialog.getByLabel("Name", { exact: true }).fill("Doppelt");
     await dialog.getByLabel("E-Mail-Adresse").fill(email.toUpperCase());
-    await dialog.getByRole("button", { name: "Konto anlegen" }).click();
+    await dialog.getByRole("button", { name: "Konto erstellen" }).click();
     await expect(dialog.getByRole("alert")).toContainText("gibt es schon ein Konto");
     await dialog.getByRole("button", { name: "Abbrechen" }).click();
 

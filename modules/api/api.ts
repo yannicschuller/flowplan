@@ -249,6 +249,7 @@ import type { Filter, Identity, Page, Space, Field, Row, View, Workspace } from 
 import { captureTemplateFiles } from "@/modules/templates/template-files";
 import { detachOccurrence } from "@/modules/calendar/recurrence-detach";
 import { instanceSettings, saveInstanceSettings } from "@/modules/instance/instance-settings";
+import { mailClientBoot } from "@/modules/mail/mail-client-config";
 import { adminBrandingView, createBrandingProfile, deleteBrandingProfile, removeBrandingAsset, saveBranding, workspaceBrand, workspaceBrandingView } from "@/modules/publishing/branding";
 import { starterSettingsInput } from "@/modules/workspaces/starter-content";
 import { feedbackFor, feedbackSettingsInput } from "@/modules/admin-console/feedback-target";
@@ -710,6 +711,10 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
       // instance (#386): diagrams stay as pictures, the editor does not open.
       drawio: (await moduleOffIn("drawio", workspace.id)) ? null : drawioServerConfig(),
       mail: !!mailConfig(),
+      // The mail client (docs/specs/mail.md, modules/mail/mail-client-config.ts):
+      // the relay's address, "KI für Mail", the public OAuth client ids and
+      // the limits; left out while it is off or not for this account.
+      ...(await mailClientBoot(user).then((mailClient) => (mailClient ? { mailClient } : {}))),
       // Invitation links (#320): for the configurator of a new workspace.
       inviteLinks: await inviteLinksEnabled(),
       // Google Drive and Docs as click-to-load embeds (#1095, modules/document-model/embed-providers.ts).
@@ -1073,7 +1078,7 @@ async function runCommand(
         if (!(await instanceSettings()).allowWorkspaceCreation && !user.isAdmin)
           throw new HttpError(
             403,
-            "Neue Arbeitsbereiche legen auf dieser Instanz nur Admins an.",
+            "Neue Arbeitsbereiche erstellen auf dieser Instanz nur Admins.",
           );
         await assertMayCreateWorkspace(user);
         // With the configurator's settings (modules/feature-modules/workspace-setup.ts): checked
@@ -5416,7 +5421,7 @@ async function runCommand(
         result = { url: await adminResetLink(uuid.parse(b.userId)) };
         securityEvent("admin.user", { actorId: user.id, detail: `password reset link ${String(b.userId)}` });
         break;
-      // "Konto anlegen" (#433, modules/admin/account-create.ts): an account with
+      // "Konto erstellen" (#433, modules/admin/account-create.ts): an account with
       // e-mail and password for someone else, and its link once more.
       case "admin.createAccount":
         requireAdmin(user);

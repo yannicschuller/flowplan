@@ -355,7 +355,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
   const previewTarget = targets.find((target) => target.masks.some((id) => selected.includes(id))) || targets[0];
   const previewIndex = previewTarget ? targets.indexOf(previewTarget) : -1;
   return (
-    <Modal
+    <Modal sheet={false}
       open
       wide
       title={t("Bildverdeckung bearbeiten", "Edit image occlusion")}
@@ -419,7 +419,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
             <button type="button" aria-label={t("Gruppe lösen", "Ungroup")} title={t("Gruppe lösen (G)", "Ungroup (G)")} disabled={!canUngroup} onClick={ungroup} className="enabled:text-secondary-text">
               <ExcludeSquare size={18} />
             </button>
-            <button type="button" aria-label={t("Auswahl löschen", "Delete selection")} title={t("Auswahl löschen (Entf)", "Delete selection (Del)")} disabled={!chosen.length} onClick={() => remove(selected)}>
+            <button type="button" aria-label={t("Auswahl löschen", "Delete selection")} title={t("Auswahl löschen", "Delete selection") + keyHints.suffix("Delete")} disabled={!chosen.length} onClick={() => remove(selected)}>
               <Trash size={18} />
             </button>
           </div>
@@ -477,7 +477,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
                 {size && (
                   <svg
                     ref={svg}
-                    className={`occlusion-edit-layer ${OCCLUSION_LAYER} touch-none outline-none rounded-[0.375rem] focus-visible:shadow-focus-ring ${!polygon && tool === "select" ? "cursor-default" : "cursor-crosshair"}`}
+                    className={`occlusion-edit-layer ${OCCLUSION_LAYER} touch-none outline-none rounded-[0.375rem] focus-visible:shadow-[0_0_0_0.125rem_var(--blue)] ${!polygon && tool === "select" ? "cursor-default" : "cursor-crosshair"}`}
                     viewBox={`0 0 ${W} ${H}`}
                     preserveAspectRatio="none"
                     tabIndex={0}

@@ -935,7 +935,7 @@ const loadingScenes: Scene[] = [
 
 const pages: Scene[] = [
   { id: "home", group: "Pages", title: "Start page", path: "#home", covers: ["modules/app-shell/ui/sidebar/shell-sidebar.tsx"] },
-  { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox" },
+  { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox", covers: ["modules/notifications/ui/inbox.tsx"] },
   // The chat (#951): switched on for the seeded workspace first.
   {
     id: "chat-overview",
@@ -1124,6 +1124,7 @@ const pages: Scene[] = [
     id: "meetings-list",
     group: "Pages",
     title: "Meetings – the next days",
+    covers: ["app/page-loading.css"],
     realTime: true,
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
@@ -1183,6 +1184,27 @@ const pages: Scene[] = [
       await page.locator(".meetings-screen").getByText("Design review").first().click();
       await page.locator(".mv-top").getByRole("button", { name: /^(Join|Beitreten)$/ }).click();
       await page.locator(".pre-join").waitFor();
+    },
+  },
+  // An incoming call (modules/calls/ui/call-host.tsx): the card at the
+  // bottom, on phones above the tab bar and clear of the system's gesture
+  // bar (#1354).
+  {
+    id: "call-ring",
+    group: "Pages",
+    title: "Call – incoming call",
+    covers: ["modules/calls/ui/call-button.css"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.open("#home");
+      await page.evaluate(
+        (context) =>
+          window.dispatchEvent(
+            new CustomEvent("flowplan:call-ring", { detail: { call: "00000000-0000-4000-8000-0000000000c1", context, by: "Kim", at: Date.now(), quiet: true } }),
+          ),
+        `page:${ctx.ids.documentId}`,
+      );
+      await page.locator(".call-ring").waitFor();
     },
   },
   // "Meeting planen" as steps (modules/scheduling/ui/meeting-wizard.tsx):
@@ -1285,6 +1307,7 @@ const pages: Scene[] = [
     id: "sidebar-tool-menu",
     group: "Pages",
     title: "Sidebar – menu of a bottom symbol",
+    covers: ["modules/app-shell/ui/sidebar-tools.tsx"],
     path: "#home",
     devices: ["desktop"],
     steps: async (page) => {
@@ -1434,7 +1457,7 @@ const pages: Scene[] = [
     id: "tasks-postpone",
     group: "Pages",
     title: "My tasks – postpone a task",
-    covers: ["modules/tasks/ui/move-to-menu.tsx"],
+    covers: ["modules/tasks/ui/move-to-menu.tsx", "app/postpone-options.css", "app/mobile-ux.css"],
     path: "#tasks",
     steps: async (page) => {
       await page.locator(".my-tasks-group li", { hasText: "Book a room for the workshop" }).getByRole("button", { name: /^Move .* to …$/ }).click();
@@ -1632,7 +1655,7 @@ const pages: Scene[] = [
       await page.locator("#report-title").waitFor();
     },
   },
-  { id: "tags", group: "Pages", title: "Tags", path: "#tags" },
+  { id: "tags", group: "Pages", title: "Tags", path: "#tags", covers: ["modules/documents/ui/tag-view.tsx"] },
   { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings" },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
@@ -2149,6 +2172,30 @@ const editorScenes: Scene[] = [
       await ctx.open("#settings/instance/extensions");
       await page.locator("#nextcloud-embeds").scrollIntoViewIfNeeded();
       await page.locator("#nextcloud-embeds textarea").waitFor();
+    },
+  },
+  {
+    // The mail client (docs/specs/mail.md): Settings → Instance → Name &
+    // version → Mail, switched on with OAuth client ids and a host list
+    // (shown from a stand-in of the administration's data, nothing saved).
+    id: "admin-mail-client",
+    group: "Admin",
+    title: "Name & version: mail client",
+    covers: ["modules/settings/ui/admin/mail-client.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin", async (route) => {
+        const response = await route.fetch();
+        const d = await response.json();
+        d.settings = {
+          ...d.settings,
+          mailClient: true,
+          mailClientGoogleId: "1234567890-example.apps.googleusercontent.com",
+          mailRelayAllowHosts: ["gmail.com", "outlook.office365.com"],
+        };
+        await route.fulfill({ response, json: d });
+      });
+      await ctx.open("#settings/instance/general/mail");
+      await page.locator("#mail-client textarea").first().waitFor();
     },
   },
   {
@@ -3175,7 +3222,7 @@ const databaseScenes: Scene[] = [
   // A database's issue sync (#1184), opened by its address
   // ("&issueSync=1"): connected to a GitHub repository, a status whose
   // open/closed is suggested, and five issue fields without a property
-  // ("Eigenschaft anlegen", "Alle fehlenden anlegen (5)").
+  // ("Eigenschaft erstellen", "Alle fehlenden erstellen (5)").
   {
     id: "database-issue-sync",
     group: "Databases",
@@ -4475,7 +4522,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Import",
     path: "#settings/data",
-    covers: ["modules/import-export/ui/import-wizard.tsx", "modules/ui/ui/step-dialog.tsx"],
+    covers: ["modules/import-export/ui/import-wizard.tsx", "modules/ui/ui/step-dialog.tsx", "app/mobile-ux.css"],
     steps: async (page) => {
       await page.getByRole("button", { name: "Import …" }).click();
       await page.getByRole("dialog", { name: "Import" }).waitFor();
@@ -5057,11 +5104,27 @@ const dialogScenes: Scene[] = [
 
 // One scene per section of the settings and the administration
 // (modules/settings-kit/settings-sections.ts), so a new section shows up by itself.
+// The files whose look a section page shows, where the file's name does
+// not lead to the section's scene (scripts/gallery/pr-scenes.ts).
+const SECTION_COVERS: Record<string, string[]> = {
+  "admin-threats": ["modules/settings/ui/admin/security-center.tsx"],
+  "admin-mail": ["modules/settings/ui/admin/mail.tsx"],
+  "admin-monitoring": ["modules/settings/ui/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+  "admin-general": ["modules/settings/ui/admin/branding.tsx"],
+  "admin-extensions": ["modules/settings/ui/admin/flowlets.tsx"],
+  "admin-users": ["app/admin-users.css"],
+  "admin-ai": ["modules/ai/ui/ai-settings.tsx"],
+  "settings-security": ["modules/settings/ui/user/security.tsx"],
+  "settings-tags": ["modules/settings/ui/user/tags.tsx"],
+  "settings-ai": ["modules/ai/ui/ai-settings.tsx"],
+};
+
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   id: `${s.area}-${s.id}`,
   group: s.area === "admin" ? "Admin" : "Settings",
   title: s.title.en,
   path: settingsHash({ area: s.area, section: s.id }),
+  ...(SECTION_COVERS[`${s.area}-${s.id}`] ? { covers: SECTION_COVERS[`${s.area}-${s.id}`] } : {}),
   steps: async (page: Page) => {
     await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
   },
@@ -5069,6 +5132,19 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
 
 const authScenes: Scene[] = [
   { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true },
+  // The language menu of the sign-in page: a popover, a sheet on phones.
+  {
+    id: "sign-in-language",
+    group: "Auth",
+    title: "Sign-in – language menu",
+    path: "/login",
+    signedOut: true,
+    covers: ["modules/i18n/ui/i18n.tsx"],
+    steps: async (page) => {
+      await page.getByRole("button", { name: /^Language: / }).click();
+      await menu(page).waitFor();
+    },
+  },
   {
     id: "sign-in-password",
     group: "Auth",
@@ -5180,8 +5256,11 @@ const errorScenes: Scene[] = [
     steps: async (page) => {
       await page.context().setOffline(true);
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-      await page.waitForTimeout(1500);
+      // The icon comes after a few seconds offline (modules/offline/calm-offline.ts).
+      await page.locator(".offline-status-button").waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(500);
     },
+    covers: ["modules/offline/ui/offline-status.tsx"],
   },
 ];
 
@@ -5286,6 +5365,38 @@ const mobileScenes: Scene[] = [
       await page.keyboard.press("Enter");
       await page.keyboard.type("/");
       await page.locator(".slash-menu").waitFor();
+    },
+  },
+  // Editing on phones (#1354): the toolbar on the keyboard starts with what
+  // is used most there (undo, bold, italic, link, text style, task list, list).
+  {
+    id: "phone-editor-toolbar",
+    group: "Mobile-only",
+    title: "Formatting toolbar on a phone",
+    devices: ["phone"],
+    covers: ["modules/screens/ui/editor.tsx", "app/mobile-ux.css"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Toolbar");
+      await editor(page).getByText("Bravo", { exact: true }).tap();
+      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: /^Task list/ }).waitFor();
+    },
+  },
+  // A table cell's date on a phone (#1354): a sheet along the bottom edge,
+  // not a small box beside the cell; the table ends above the round "+".
+  {
+    id: "phone-database-table-date",
+    group: "Mobile-only",
+    title: "Date cell editor as a sheet",
+    devices: ["phone"],
+    covers: ["modules/databases/ui/cell-popover.tsx", "app/database-phone.css"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      await page.getByRole("button", { name: "Show as a table", exact: true }).click();
+      const cell = page.locator(".data-table tbody tr").first().locator("td:has(.date-cell)").first();
+      await cell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
+      const box = (await cell.boundingBox())!;
+      await cell.click({ position: { x: box.width - 12, y: box.height / 2 } });
+      await page.locator(".cell-popover.cell-popover-sheet input[type=date]").waitFor();
     },
   },
   {
@@ -5429,6 +5540,96 @@ const mobileScenes: Scene[] = [
       await phoneDatabase(page, ctx, { groupBy: "status" });
       await page.getByRole("toolbar", { name: "View tools" }).getByRole("button", { name: "Group" }).click();
       await waitDialog(page, "Grouping");
+    },
+  },
+  // One sheet for dialogs and menus on phones (#1354, mobile track): the
+  // same grab handle and heading (SheetHeader) everywhere.
+  {
+    id: "phone-dialog-sheet",
+    group: "Mobile-only",
+    title: "A dialog as the sheet (Invite member)",
+    path: "#settings/members",
+    devices: ["phone"],
+    covers: ["modules/ui/ui/ui.tsx", "modules/ui/ui/ui-kit/panels.tsx"],
+    steps: async (page) => {
+      await page.getByRole("button", { name: /Invite member|Invite/ }).first().click();
+      await page.locator(".modal.modal-sheet > .sheet-handle + .modal-heading").last().waitFor();
+    },
+  },
+  {
+    id: "phone-menu-sheet",
+    group: "Mobile-only",
+    title: "A dropdown menu as the sheet (a card's ⋯)",
+    devices: ["phone"],
+    covers: ["modules/ui/ui/menu-sheet.tsx"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      await page.locator(".phone-card-more").first().click();
+      await page.locator(".menu-sheet > .sheet-handle + .modal-heading").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "phone-context-menu-sheet",
+    group: "Mobile-only",
+    title: "A view's context menu as the sheet (long press)",
+    devices: ["phone"],
+    covers: ["modules/ui/ui/context-menu.tsx", "modules/ui/ui/context-menu-sheet.tsx"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      const chip = page.locator('.phone-view-chip[aria-current="true"]');
+      const box = (await chip.boundingBox())!;
+      await touchHold(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      await page.locator(".context-menu-sheet").waitFor();
+    },
+  },
+  // The keyboard never covers a sheet's fields or buttons: the comment's
+  // reply with the keyboard up (the viewport shortened as Android's web
+  // view does) – "Hide keyboard" keeps clear of "Send".
+  {
+    id: "phone-comment-reply-keyboard",
+    group: "Mobile-only",
+    title: "Comment reply above the keyboard",
+    devices: ["phone"],
+    covers: ["modules/app-shell/ui/hide-keyboard-button.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
+      await ctx.open(`#page=${id}`);
+      await documentReady(page);
+      await selectText(page, "We ship the new version in the autumn, after the beta has run for four weeks.");
+      await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
+      const form = page.locator(".inline-comment-new").filter({ visible: true });
+      await form.getByLabel("Comment on the passage", { exact: true }).fill("Four weeks or three?");
+      await button(form, "Send comment").click();
+      const sheet = page.locator(".comment-popover");
+      await sheet.locator(".inline-comment-message").waitFor();
+      await button(sheet, "Reply").click();
+      await sheet.getByRole("textbox", { name: "Reply", exact: true }).fill("Three should be enough.");
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width: size.width, height: Math.round(size.height * 0.58) });
+      await page.locator(".hide-keyboard-fab").waitFor();
+      await ctx.settle();
+    },
+  },
+  // Pull to refresh (#1354): the indicator held down over the inbox, armed.
+  {
+    id: "phone-pull-to-refresh",
+    group: "Mobile-only",
+    title: "Pull to refresh (Inbox)",
+    path: "#inbox",
+    devices: ["phone"],
+    covers: ["modules/ui/ui/pull-to-refresh.tsx"],
+    steps: async (page) => {
+      await page.locator(".inbox-header").waitFor();
+      const box = (await page.locator(".inbox-header").boundingBox())!;
+      const from = { x: box.x + box.width / 2, y: box.y + 10 };
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y + (240 * i) / 12 }] });
+        await page.waitForTimeout(16);
+      }
+      await page.locator(".pull-refresh[data-armed]").waitFor();
     },
   },
 ];

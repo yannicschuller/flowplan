@@ -60,7 +60,7 @@ export default function AppPasskeyAdd({
       try {
         response = await startRegistration({ optionsJSON: options.current });
       } catch {
-        throw new AuthNotice(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
+        throw new AuthNotice(t("Passkey wurde nicht erstellt.", "The passkey was not created."));
       }
       // The ceremony is used up by this, whatever the answer.
       options.current = null;
@@ -86,7 +86,7 @@ export default function AppPasskeyAdd({
       : !account
         ? t("Link abgelaufen", "Link expired")
         : state === "added"
-          ? t("Passkey angelegt", "Passkey added")
+          ? t("Passkey erstellt", "Passkey added")
           : t("Passkey hinzufügen", "Add a passkey");
   return (
     <AuthScreen {...frame} screen="passkey-add" title={heading}>
@@ -127,7 +127,7 @@ export default function AppPasskeyAdd({
             </div>
           )}
           <button type="button" className="button primary wide" disabled={state === "busy"} onClick={add}>
-            {state === "error" ? t("Erneut versuchen", "Try again") : t("Passkey anlegen", "Create passkey")}
+            {state === "error" ? t("Erneut versuchen", "Try again") : t("Passkey erstellen", "Create passkey")}
           </button>
           {backLink(state === "error" ? "failed" : "cancelled", false, t("Abbrechen", "Cancel"))}
         </>

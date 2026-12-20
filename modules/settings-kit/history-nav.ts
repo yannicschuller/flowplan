@@ -26,6 +26,7 @@ import { z } from "zod";
 import { stepOf } from "./navigation-place";
 import { HISTORY_TITLES_KEY, RECENT_PLACES_KEY } from "@/modules/shared/tab-storage";
 import type { DesktopHistory } from "@/modules/shared/native-app-types";
+import { noteViewDirection } from "./view-direction";
 
 export { stepOf };
 
@@ -315,6 +316,7 @@ export function goToStep(step: Step) {
 export function goBack() {
   const step = steps.back[0];
   if (!step) return false;
+  noteViewDirection("back");
   goToStep(step);
   return true;
 }

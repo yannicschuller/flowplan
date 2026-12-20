@@ -115,7 +115,7 @@ export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"
   const known = view?.existing.some((n) => n.toLowerCase() === trimmed.toLowerCase());
   return (
     <section className="ux-block dir-groups" aria-label={t("Verzeichnisgruppen", "Directory groups")}>
-      <h3 className="dir-groups-head flex justify-between gap-fixed-12 m-[0_0_theme(--spacing-fixed-8)] text-secondary-text [font-size:var(--text-md)] [font-weight:500]">
+      <h3 className="dir-groups-head flex justify-between gap-fixed-12 m-[0_0_theme(--spacing-fixed-8)] text-secondary-text text-sm font-semibold">
         {t("Verzeichnisgruppen", "Directory groups")}
         {view && <strong>{view.groups.length}</strong>}
       </h3>
@@ -181,7 +181,7 @@ export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"
       </span>
       <small id={hintId} className="limit-source block text-secondary-text [font-size:var(--text-sm)]">
         {trimmed && !known
-          ? t(`„${trimmed}“ gibt es noch nicht: wird als SCIM-Gruppe angelegt, die SCIM-Clients (z. B. die Abrechnung) ebenso sehen.`, `“${trimmed}” does not exist yet: created as a SCIM group that SCIM clients (e.g. billing) see as well.`)
+          ? t(`„${trimmed}“ gibt es noch nicht: wird als SCIM-Gruppe erstellt, die SCIM-Clients (z. B. die Abrechnung) ebenso sehen.`, `“${trimmed}” does not exist yet: created as a SCIM group that SCIM clients (e.g. billing) see as well.`)
           : t(
               "SCIM-Gruppen behalten von Hand hinzugefügte Mitglieder (die Abrechnung meldet sie nur). Bei LDAP- und SSO-Gruppen gilt die Mitgliedschaft von Hand zusätzlich und übersteht Abgleich und Anmeldung.",
               "SCIM groups keep members added by hand (billing only reports them). For LDAP and SSO groups the membership by hand applies in addition and survives syncs and sign-ins.",
@@ -230,7 +230,7 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
     <Modal open onClose={() => !busy && onClose()} title={t(`Mitglieder von „${groupName}“`, `Members of “${groupName}”`)} className="dir-members-dialog" wide sheet>
       <p className="muted dir-members-note">
         {info?.scim
-          ? t("SCIM-Gruppe: SCIM-Clients sehen von Hand hinzugefügte Mitglieder, die sie selbst angelegt haben; die Abrechnung meldet sie nur, sie entfernt sie nicht.", "SCIM group: SCIM clients see members added by hand that they provisioned themselves; billing only reports them, it does not remove them.")
+          ? t("SCIM-Gruppe: SCIM-Clients sehen von Hand hinzugefügte Mitglieder, die sie selbst erstellt haben; die Abrechnung meldet sie nur, sie entfernt sie nicht.", "SCIM group: SCIM clients see members added by hand that they provisioned themselves; billing only reports them, it does not remove them.")
           : t("Mitglieder aus LDAP oder der SSO-Anmeldung ändern sich dort; von Hand hinzugefügte gelten zusätzlich und überstehen Abgleich und Anmeldung.", "Members from LDAP or the SSO sign-in change there; members added by hand apply in addition and survive syncs and sign-ins.")}
       </p>
       {!info ? (
@@ -266,7 +266,7 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
       <h3 className={monitoringSubhead}>{t("Person hinzufügen", "Add a person")}</h3>
       <span className="admin-search inline-flex items-center gap-fixed-8 p-[0_theme(--spacing-fixed-10)] [background:var(--bg)] text-muted-foreground dir-members-search mb-fixed-8">
         <MagnifyingGlass size={16} aria-hidden />
-        <input type="search" aria-label={t("Person suchen", "Search a person")} placeholder={t("Name oder E-Mail suchen …", "Search name or email …")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" aria-label={t("Person suchen", "Search a person")} placeholder={t("Name oder E-Mail suchen …", "Search name or e-mail …")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </span>
       {needle && candidates.length === 0 && <p className="muted">{t("Niemand gefunden.", "Nobody found.")}</p>}
       <ul className="merge-candidates display-grid gap-fixed-4 m-[0] p-[0] [list-style:none]">

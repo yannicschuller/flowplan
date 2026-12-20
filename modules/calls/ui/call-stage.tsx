@@ -98,7 +98,7 @@ function tileActions(small: boolean, shown: boolean): string {
 }
 const TILE_ACTION = cn(
   "inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-control border-0 border-none bg-call-action p-0 text-white",
-  "not-aria-pressed:hover-any:bg-call-action-hover aria-pressed:[background:var(--accent-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+  "not-aria-pressed:hover-any:bg-call-action-hover aria-pressed:[background:var(--accent-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
 );
 // A person's tile: its frame's shape, the ring only while the person speaks.
 const TILE = cn(

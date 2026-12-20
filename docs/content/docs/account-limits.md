@@ -86,7 +86,7 @@ Beispiel für eine gehostete Instanz: `CALLS_DEFAULT_MEDIA_SERVER=off`; Plus, Pr
 
 Gegen Missbrauch öffentlicher Seiten – Phishing, Spam – auf Instanzen, bei denen sich jede Person registrieren kann. Unter **Grenzen & Aufbewahrung → Öffentlich teilen**:
 
-- **Mindestalter des Kontos** (Tage): Veröffentlichen, Links aus **Erweitert** und öffentliche Formulare erst so viele Tage nach dem Anlegen des Kontos und nur mit bestätigter E-Mail-Adresse. 0 = sofort, ohne Bestätigung (Standard). Für eine gehostete Instanz mit freier Registrierung: 7.
+- **Mindestalter des Kontos** (Tage): Veröffentlichen, Links aus **Erweitert** und öffentliche Formulare erst so viele Tage nach dem Erstellen des Kontos und nur mit bestätigter E-Mail-Adresse. 0 = sofort, ohne Bestätigung (Standard). Für eine gehostete Instanz mit freier Registrierung: 7.
 - **Neue öffentliche Links pro Tag**: Veröffentlichungen, öffentliche Links und öffentliche Formulare, die eine Person in 24 Stunden neu anlegen darf. 0 = unbegrenzt (Standard). Eine bestehende Veröffentlichung zu ändern oder ein Formular, das öffentlich bleibt, zählt nicht.
 
 Beides gibt es auch unter [Grenzen pro Gruppe](#grenzen-pro-gruppe) (**Öffentlich teilen ab (Tage)**, **Öffentliche Links pro Tag**) und je Konto. Wie beim Speicher: der eigene Wert des Kontos, sonst der großzügigste seiner Gruppen – weniger Tage, mehr Links, 0 –, sonst der Standard. Für Admins gelten keine Grenzen. Eine bezahlte Tarifgruppe mit 0 und 0 hebt beides für ihre Mitglieder auf. Der Server prüft jeden Weg, etwas öffentlich zu machen – App, API und MCP; der Teilen-Dialog sagt der Person, ab wann es geht.

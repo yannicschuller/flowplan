@@ -19,7 +19,7 @@ export default function WebhooksSection() {
       <EmptyState icon={<WebhooksLogo size={20} />} title={t("Nur für Eigentümer des Arbeitsbereichs", "Only for owners of the workspace")}>
         {boot.user.demo
           ? t("In der Demo nicht verfügbar.", "Not available in the demo.")
-          : t("Webhooks gelten für den ganzen Arbeitsbereich; sie legen Eigentümerinnen und Eigentümer an.", "Webhooks apply to the whole workspace; owners create them.")}
+          : t("Webhooks gelten für den ganzen Arbeitsbereich; sie erstellen Eigentümerinnen und Eigentümer.", "Webhooks apply to the whole workspace; owners create them.")}
       </EmptyState>
     );
   return <WebhookSettings workspaceId={boot.workspace.id} pages={boot.pages.filter((p) => !p.deleted_at)} onError={onError} view={route.section === "webhooks" ? route.anchor : null} />;

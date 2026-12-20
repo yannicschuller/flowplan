@@ -11,6 +11,7 @@
 // list itself) and a footer; a Sub is a submenu in the dropdown and a
 // section of its own in the sheet.
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
 import { Children, createContext, isValidElement, useContext, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CaretRight, MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -65,13 +66,13 @@ export function Root({
           {icon}
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown page-menu" align="end" sideOffset={4}>
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown page-menu" align="end" sideOffset={4}>
             <SearchField query={query} onQuery={setQuery} />
             <Query.Provider value={query}>
               {children}
               {!query.trim() && footer}
             </Query.Provider>
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
     );
@@ -359,9 +360,9 @@ export function Sub({ label, icon, value, children }: { label: string; icon: Rea
         <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
       </Dropdown.SubTrigger>
       <Dropdown.Portal>
-        <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+        <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
           {children}
-        </Dropdown.SubContent>
+        </MenuSubContent>
       </Dropdown.Portal>
     </Dropdown.Sub>
   );

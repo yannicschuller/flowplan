@@ -1230,7 +1230,7 @@ test("AFFiNE templates become templates of the workspace, not pages (#116)", asy
   assert.equal(await importTemplateVisibility(viewer, wid), "private");
   assert.equal(await importTemplateVisibility(owner, wid), "workspace");
   assert.equal(await importTemplateVisibility({ ...owner, apiScope: "read" }, wid), "private");
-  const fallback = "Die Vorlagen werden nur für dich gespeichert („Nur für mich“): Vorlagen für den Arbeitsbereich legt an, wer ihn bearbeiten darf.";
+  const fallback = "Die Vorlagen werden nur für dich gespeichert („Nur für mich“): Vorlagen für den Arbeitsbereich erstellt, wer ihn bearbeiten darf.";
   assert.equal(englishMessage(fallback), "The templates are saved for you only (“Only me”): templates for the workspace are created by whoever may edit it.");
 
   await importFromSource(owner, wid, space, { name: "t.affine", bytes });

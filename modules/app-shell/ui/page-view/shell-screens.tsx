@@ -222,6 +222,7 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
             act={act}
             onOpen={openNotification}
             onWorkspace={(n, id, hash) => runWorkspaceAction(openAddedWorkspace(n, id, hash))}
+            onRefresh={() => refresh({ page: false })}
           />
         </div>
       )}

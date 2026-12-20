@@ -1,0 +1,141 @@
+"use client";
+// Administration → Name & version → Mail (docs/specs/mail.md,
+// modules/mail/mail-client-config.ts): the mail client for everyone on the instance
+// (off by default), "KI für Mail", the public OAuth client ids for sign-in
+// with Google and Microsoft (PKCE in the browser – never a client secret)
+// and the relay's limits and host lists. Each person adds their own mail
+// accounts; their credentials and mails never reach this server unencrypted.
+import { useId } from "react";
+import { useT } from "@/modules/i18n/ui/i18n";
+import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
+import { SaveState } from "@/modules/ui/ui/form-primitives";
+import { InstanceNumber, InstanceSwitch, InstanceText, useAdminSave, useDocs, useInstanceSettings, useSettingDraft } from "./parts";
+
+const listOf = (text: string) =>
+  text
+    .split(/[\n,]/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+export function MailClientSettings() {
+  const t = useT();
+  const docs = useDocs();
+  const { settings } = useInstanceSettings();
+  const on = !!settings?.mailClient;
+  return (
+    <SettingGroup
+      id="mail-client"
+      title={t("Mail-Client", "Mail client")}
+      description={
+        <>
+          {t(
+            "Jede Person verbindet ihre eigenen Mailkonten. Der Browser spricht verschlüsselt (TLS) direkt mit dem Mailserver; dieser Server leitet nur verschlüsselte Daten weiter und speichert Zugangsdaten nur verschlüsselt mit einer Passphrase, die er nie erfährt.",
+            "Everyone connects their own mail accounts. The browser talks to the mail server encrypted (TLS) itself; this server only passes encrypted data on and stores credentials only encrypted with a passphrase it never learns.",
+          )}{" "}
+          <a href={docs("mail-client")} target="_blank" rel="noreferrer">
+            {t("Mehr dazu", "Learn more")}
+          </a>
+        </>
+      }
+    >
+      <InstanceSwitch field="mailClient" label={t("Mail-Client einschalten", "Switch on the mail client")} description={t("Ein Tab „Mail“ neben Seiten, Chat und Kalender. Jede Person kann ihn für sich ausblenden.", "A “Mail” tab next to Pages, Chat and Calendar. Everyone can hide it for themselves.")} />
+      <InstanceSwitch
+        field="mailClientAi"
+        disabled={!on}
+        label={t("KI für Mail", "AI for mail")}
+        description={t(
+          "Zusammenfassungen, Aufgaben und Entwürfe aus einer Mail – nur auf Klick. Dann geht der Text dieser Mail über diesen Server an den KI-Anbieter; die Person sieht vorher einen Hinweis.",
+          "Summaries, tasks and drafts from a mail – only on a click. Then that mail's text goes through this server to the AI provider; the person sees a notice first.",
+        )}
+      />
+      {on && (
+        <>
+          <InstanceText
+            field="mailClientGoogleId"
+            maxLength={200}
+            label={t("Google: öffentliche Client-ID", "Google: public client ID")}
+            placeholder="1234567890-abc.apps.googleusercontent.com"
+            description={t(
+              "Für „Mit Google anmelden“ (OAuth mit PKCE im Browser). Nur die Client-ID eintragen, nie ein Client-Secret. Leer: Gmail nur mit App-Passwort.",
+              "For “Sign in with Google” (OAuth with PKCE in the browser). Enter only the client ID, never a client secret. Empty: Gmail only with an app password.",
+            )}
+          />
+          <InstanceText
+            field="mailClientMicrosoftId"
+            maxLength={36}
+            label={t("Microsoft: Anwendungs-ID", "Microsoft: application ID")}
+            placeholder="00000000-0000-0000-0000-000000000000"
+            description={t(
+              "Für „Mit Microsoft anmelden“ (Outlook, Microsoft 365) als öffentlicher Client mit PKCE. Kein Client-Secret.",
+              "For “Sign in with Microsoft” (Outlook, Microsoft 365) as a public client with PKCE. No client secret.",
+            )}
+          />
+          <InstanceNumber
+            field="mailRelayConnections"
+            label={t("Verbindungen je Person", "Connections per person")}
+            description={t("Gleichzeitige Verbindungen zu Mailservern.", "Connections to mail servers at once.")}
+            min={1}
+            max={50}
+            fallback={4}
+          />
+          <InstanceNumber
+            field="mailRelayDailyMb"
+            label={t("Datenmenge je Person und Tag", "Data per person and day")}
+            description={t("Beide Richtungen zusammen (0: unbegrenzt).", "Both directions together (0: unlimited).")}
+            unit="MB"
+            min={0}
+            max={1_000_000}
+            fallback={2048}
+          />
+          <HostList
+            field="mailRelayAllowHosts"
+            label={t("Nur diese Mailserver", "Only these mail servers")}
+            description={t(
+              "Leer: alle öffentlichen Mailserver. Sonst je Zeile ein Hostname (mit Subdomains), *.domain, eine IP-Adresse oder ein CIDR-Bereich. Interne Adressen sind immer gesperrt.",
+              "Empty: every public mail server. Otherwise one host name (with subdomains), *.domain, IP address or CIDR range per line. Internal addresses are always blocked.",
+            )}
+            placeholder={"gmail.com\noutlook.office365.com"}
+          />
+          <HostList
+            field="mailRelayDenyHosts"
+            label={t("Gesperrte Mailserver", "Blocked mail servers")}
+            description={t("Je Zeile ein Hostname, *.domain, eine IP-Adresse oder ein CIDR-Bereich.", "One host name, *.domain, IP address or CIDR range per line.")}
+            placeholder="mail.example.org"
+          />
+        </>
+      )}
+    </SettingGroup>
+  );
+}
+
+function HostList({ field, label, description, placeholder }: { field: "mailRelayAllowHosts" | "mailRelayDenyHosts"; label: string; description: string; placeholder: string }) {
+  const t = useT();
+  const id = useId();
+  const { settings, save } = useInstanceSettings();
+  const [status, run] = useAdminSave();
+  const stored = (settings?.[field] ?? []).join("\n");
+  const [draft, setDraft] = useSettingDraft(stored);
+  const dirty = listOf(draft).join("\n") !== stored;
+  return (
+    <SettingRow wide id={id} label={label} description={description}>
+      <div className="admin-text-setting multiline flex-wrap items-center gap-fixed-8 w-full">
+        <textarea id={id} rows={3} maxLength={20_000} placeholder={placeholder} value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
+        {(dirty || status.state !== "idle") && (
+          <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
+            {dirty && (
+              <>
+                <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
+                  {t("Verwerfen", "Discard")}
+                </button>
+                <button type="button" className="button primary" onClick={() => run(() => save({ [field]: listOf(draft) }))} disabled={status.state === "saving"}>
+                  {t("Speichern", "Save")}
+                </button>
+              </>
+            )}
+            <SaveState status={status} />
+          </span>
+        )}
+      </div>
+    </SettingRow>
+  );
+}

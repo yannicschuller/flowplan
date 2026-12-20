@@ -1,6 +1,7 @@
 "use client";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { displayDate } from "@/modules/shared/display-date";
+import { haptic } from "@/modules/ui/haptics";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { FILES_BULK_MAX } from "@/modules/shared/bulk-limits";
@@ -11,6 +12,7 @@ import { isHtmlName } from "@/modules/files/html-files";
 import { isPreviewableSheet, isSheetName, sheetKindOf } from "@/modules/files/sheet-files";
 import { isOfficeName, isPresentationKind, isPreviewableOffice, officeKindOf } from "@/modules/files/office-files";
 import { Modal } from "@/modules/ui/ui/ui";
+import { Button, EmptyState } from "@/modules/ui/ui/ui-kit";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { sheetAsDatabase } from "./sheet-as-database";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
@@ -160,7 +162,7 @@ export function MediaLibrary({
         opened: false,
         timer: window.setTimeout(() => {
           held.opened = true;
-          navigator.vibrate?.(10);
+          haptic("light");
           setMenu({ x, y, item, element });
         }, 500),
       });
@@ -215,8 +217,8 @@ export function MediaLibrary({
     if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => sheetAsDatabase(item.url, t).catch(console.error) });
     if (renderTarget && !item.chat)
       items.push(
-        { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database…"), run: () => setTarget({ mode: "record", item }) },
-        { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page…"), run: () => setTarget({ mode: "page", item }) },
+        { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database …"), run: () => setTarget({ mode: "record", item }) },
+        { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page …"), run: () => setTarget({ mode: "page", item }) },
       );
     if (item.canRename) items.push({ icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(item.id) });
     if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => trash([item.id]).catch(console.error) });
@@ -334,7 +336,7 @@ export function MediaLibrary({
         {onUpload && (
           <button type="button" className="button compact media-upload" onClick={onUpload}>
             <UploadSimple size={15} aria-hidden="true" />
-            {t("Hochladen …", "Upload…")}
+            {t("Hochladen …", "Upload …")}
           </button>
         )}
       </div>
@@ -590,17 +592,30 @@ export function MediaLibrary({
         </ul>
       )}
       {usage !== "duplicates" && !loading && !items.length && !error && (
-        <div className="empty-state text-center items-center">
-          <Images size={38} />
-          <h3>{t("Keine Dateien", "No files")}</h3>
-          <p>
-            {usage === "unused" && !query && kind === "all"
+        <EmptyState
+          icon={<Images />}
+          title={t("Keine Dateien", "No files")}
+          text={
+            usage === "unused" && !query && kind === "all"
               ? t("Alle Dateien werden verwendet.", "Every file is in use.")
               : query || kind !== "all" || usage !== "all"
                 ? t("Keine Datei passt zu diesem Filter.", "No file matches this filter.")
-                : t("Lade Bilder oder Dateien in eine Seite hoch.", "Upload images or files to a page.")}
-          </p>
-        </div>
+                : t("Lade Bilder oder Dateien in eine Seite hoch.", "Upload images or files to a page.")
+          }
+          action={
+            (query || kind !== "all" || usage !== "all") && (
+              <Button
+                onClick={() => {
+                  setQuery("");
+                  setKind("all");
+                  setUsage("all");
+                }}
+              >
+                {t("Filter zurücksetzen", "Reset filters")}
+              </Button>
+            )
+          }
+        />
       )}
       {usage !== "duplicates" && items.length < total && (
         <button

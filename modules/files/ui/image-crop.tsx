@@ -121,7 +121,7 @@ export function ImageCropDialog({
     "Arrow keys move it, with Shift in bigger steps. Enter applies, Escape cancels.",
   );
   return (
-    <Modal open wide title={t("Bild zuschneiden", "Crop image")} onClose={onClose}>
+    <Modal sheet={false} open wide title={t("Bild zuschneiden", "Crop image")} onClose={onClose}>
       <div className="image-crop-tools flex flex-wrap items-center justify-between gap-fixed-8 mb-fixed-12">
         <div className="image-crop-ratios" role="group" aria-label={t("Seitenverhältnis", "Aspect ratio")}>
           {RATIOS.map((name) => (

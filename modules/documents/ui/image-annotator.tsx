@@ -898,7 +898,7 @@ function ImageForm({
         const type = /\.(jpe?g|webp|heic)(\?|$)/i.test(base) ? "image/jpeg" : "image/png";
         const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, type, 0.9));
         if (!blob) {
-          setError(t("Das Bild konnte nicht gespeichert werden.", "The image could not be saved."));
+          setError(t("Das Bild konnte nicht gespeichert werden. Versuche es noch einmal.", "The image could not be saved. Try again."));
           return;
         }
         if (!currentImage()) return;
@@ -1043,7 +1043,7 @@ function ImageForm({
     }
   }
   return (
-    <Modal open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} onEscapeKeyDown={escape}>
+    <Modal sheet={false} open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} onEscapeKeyDown={escape}>
       <div className="annotator" inert={busy}>
         <div className="annotator-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
           <div role="radiogroup" aria-label={t("Werkzeug", "Tool")}>

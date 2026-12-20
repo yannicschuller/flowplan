@@ -39,16 +39,16 @@ const layout = (text: string | null) => tabs.sidebarTabLayoutOf(text);
 const all = { chat: true, calendar: true, tasks: true };
 
 test("the layout: read leniently from the column or the API, written compactly, the default as NULL", () => {
-  assert.deepEqual(layout(null), { order: ["pages", "chat", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] });
+  assert.deepEqual(layout(null), { order: ["pages", "chat", "calendar", "mail", "tasks", "favorites"], hidden: ["tasks", "favorites"] });
   assert.equal(tabs.formatSidebarTabLayout(layout(null)), null, "the default is not stored");
   const mine = layout("calendar,-chat,pages,favorites,-tasks");
-  assert.deepEqual(mine, { order: ["calendar", "chat", "pages", "favorites", "tasks"], hidden: ["chat", "tasks"] });
-  assert.equal(tabs.formatSidebarTabLayout(mine), "calendar,-chat,pages,favorites,-tasks");
+  assert.deepEqual(mine, { order: ["calendar", "chat", "pages", "favorites", "tasks", "mail"], hidden: ["chat", "tasks"] });
+  assert.equal(tabs.formatSidebarTabLayout(mine), "calendar,-chat,pages,favorites,-tasks,mail");
   assert.deepEqual(tabs.sidebarTabLayoutOf({ order: mine.order, hidden: mine.hidden }), mine, "the API's object");
   // Unknown ids and repeats drop out; a tab the stored order lacks follows
   // at the end with its default visibility.
-  assert.deepEqual(layout("chat,evil,chat,pages"), { order: ["chat", "pages", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] });
-  assert.deepEqual(layout("calendar,pages"), { order: ["calendar", "pages", "chat", "tasks", "favorites"], hidden: ["tasks", "favorites"] });
+  assert.deepEqual(layout("chat,evil,chat,pages"), { order: ["chat", "pages", "calendar", "mail", "tasks", "favorites"], hidden: ["tasks", "favorites"] });
+  assert.deepEqual(layout("calendar,pages"), { order: ["calendar", "pages", "chat", "mail", "tasks", "favorites"], hidden: ["tasks", "favorites"] });
   assert.deepEqual(tabs.sidebarTabLayoutOf(42), layout(null));
   assert.deepEqual(tabs.sidebarTabLayoutOf({ order: "x", hidden: [1] }), layout(null));
 });
@@ -80,18 +80,29 @@ test("showing and hiding a tab; the last one shown stays", () => {
   assert.deepEqual(tabs.setSidebarTabShown(onlyChat, "pages", false, all).hidden, ["pages", "calendar", "tasks", "favorites"]);
 });
 
+test("the Mail tab: only while the instance offers the mail client, hidden like any other", () => {
+  const l = layout(null);
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: l, ...all }), ["pages", "chat", "calendar"], "mail off: no tab");
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: l, ...all, mail: true }), ["pages", "chat", "calendar", "mail"]);
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: l, chat: false, calendar: false, mail: true }), ["pages", "mail"], "mail alone makes tabs");
+  const hidden = tabs.setSidebarTabShown(l, "mail", false, { ...all, mail: true });
+  assert.deepEqual(hidden.hidden, ["mail", "tasks", "favorites"]);
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: hidden, ...all, mail: true }), ["pages", "chat", "calendar"], "the person hid it");
+  assert.deepEqual(tabs.sidebarTabsOffered(l, all), ["pages", "chat", "calendar", "tasks", "favorites"], "not offered while off");
+});
+
 test("moving a tab among the ones shown: a step, to another tab, by dragging", () => {
   const l = layout("pages,chat,-calendar,tasks,-favorites");
   const shown = tabs.sidebarTabsShown({ on: true, layout: l, ...all });
   assert.deepEqual(shown, ["pages", "chat", "tasks"]);
   // Right past Chat; the hidden Calendar keeps its place among the others.
-  assert.deepEqual(tabs.moveSidebarTab(l, "pages", shown, 1).order, ["chat", "pages", "calendar", "tasks", "favorites"]);
-  assert.deepEqual(tabs.moveSidebarTab(l, "tasks", shown, -1).order, ["pages", "tasks", "chat", "calendar", "favorites"]);
+  assert.deepEqual(tabs.moveSidebarTab(l, "pages", shown, 1).order, ["chat", "pages", "calendar", "tasks", "favorites", "mail"]);
+  assert.deepEqual(tabs.moveSidebarTab(l, "tasks", shown, -1).order, ["pages", "tasks", "chat", "calendar", "favorites", "mail"]);
   assert.equal(tabs.moveSidebarTab(l, "pages", shown, -1), l, "already first");
   assert.equal(tabs.moveSidebarTab(l, "tasks", shown, 1), l, "already last");
   assert.equal(tabs.moveSidebarTab(l, "calendar", shown, 1), l, "a hidden tab does not move");
-  assert.deepEqual(tabs.moveSidebarTab(l, "pages", shown, { to: "tasks" }).order, ["chat", "calendar", "tasks", "pages", "favorites"]);
-  assert.deepEqual(tabs.moveSidebarTab(l, "tasks", shown, { to: "pages" }).order, ["tasks", "pages", "chat", "calendar", "favorites"]);
+  assert.deepEqual(tabs.moveSidebarTab(l, "pages", shown, { to: "tasks" }).order, ["chat", "calendar", "tasks", "pages", "favorites", "mail"]);
+  assert.deepEqual(tabs.moveSidebarTab(l, "tasks", shown, { to: "pages" }).order, ["tasks", "pages", "chat", "calendar", "favorites", "mail"]);
   assert.deepEqual(tabs.moveSidebarTab(l, "tasks", shown, -1).hidden, l.hidden, "hidden stays hidden");
   // Dragging: past the middle of a neighbour.
   const mids = [20, 60, 100];
@@ -294,14 +305,14 @@ test("the setting: on by default, saved per person, with the bootstrap, validate
   // nullable column: modules/platform/db.ts migrateSidebarTabLayout).
   assert.ok(commandActionNames.includes("profile.sidebarTabLayout"));
   assert.deepEqual((await bootstrap(anna, wid)).sidebarTabLayout, tabs.DEFAULT_SIDEBAR_TAB_LAYOUT, "never chosen: the default");
-  const mine = { order: ["calendar", "pages", "chat", "favorites", "tasks"], hidden: ["tasks"] };
+  const mine = { order: ["calendar", "pages", "chat", "mail", "favorites", "tasks"], hidden: ["tasks"] };
   assert.deepEqual(await command(anna, { action: "profile.sidebarTabLayout", sidebarTabLayout: mine }), { sidebarTabLayout: mine });
-  assert.equal((await one<{ sidebar_tab_layout: string | null }>("SELECT sidebar_tab_layout FROM users WHERE id=?", anna.id))?.sidebar_tab_layout, "calendar,pages,chat,favorites,-tasks");
+  assert.equal((await one<{ sidebar_tab_layout: string | null }>("SELECT sidebar_tab_layout FROM users WHERE id=?", anna.id))?.sidebar_tab_layout, "calendar,pages,chat,mail,favorites,-tasks");
   assert.deepEqual((await bootstrap(anna, wid)).sidebarTabLayout, mine);
   assert.deepEqual((await bootstrap(ben, wid)).sidebarTabLayout, tabs.DEFAULT_SIDEBAR_TAB_LAYOUT, "only for that person");
   // A partial order is completed; the default is stored as NULL.
   assert.deepEqual(await command(anna, { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["chat"], hidden: [] } }), {
-    sidebarTabLayout: { order: ["chat", "pages", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] },
+    sidebarTabLayout: { order: ["chat", "pages", "calendar", "mail", "tasks", "favorites"], hidden: ["tasks", "favorites"] },
   });
   await command(anna, { action: "profile.sidebarTabLayout", sidebarTabLayout: tabs.DEFAULT_SIDEBAR_TAB_LAYOUT });
   assert.equal((await one<{ sidebar_tab_layout: string | null }>("SELECT sidebar_tab_layout FROM users WHERE id=?", anna.id))?.sidebar_tab_layout, null);

@@ -80,7 +80,7 @@ function fallbackText(t: T, problem: TaskTargetProblem, target: TaskTarget | und
       : problem === "missing"
         ? t(`Die Datenbank „${name}“ gibt es nicht mehr`, `The database “${name}” no longer exists`)
         : problem === "readonly"
-          ? t(`In „${name}“ darfst du keine Einträge mehr anlegen`, `You can no longer add records to “${name}”`)
+          ? t(`In „${name}“ darfst du keine Einträge mehr erstellen`, `You can no longer add records to “${name}”`)
           : t(`„${name}“ hat keinen Status und kein Erledigt-Häkchen mehr`, `“${name}” no longer has a status or a done checkbox`);
   return t(`${why} – neue Aufgaben landen auf deiner Seite „Aufgaben“.`, `${why} – new tasks go to your page “Tasks”.`);
 }
@@ -450,7 +450,7 @@ export function MyTasksAdd({
           {targetDatabases && !targetDatabases.length && !searching && (
             <p className="muted mt-1 mx-2.5 mb-1.5 text-sm">
               {t(
-                "Keine Datenbank mit Status oder Erledigt-Häkchen, in der du Einträge anlegen darfst.",
+                "Keine Datenbank mit Status oder Erledigt-Häkchen, in der du Einträge erstellen darfst.",
                 "No database with a status or a done checkbox that you may add records to.",
               )}
             </p>
@@ -557,15 +557,15 @@ export function MyTasksAdd({
           <small id={uid("my-tasks-add-hint")} className={`my-tasks-add-hint col-start-2 pb-[0.5625rem] text-sm text-muted-foreground ${draft.length > 0 ? "block" : "hidden"}`}>
             {intoJournal
               ? t(
-                  `Enter legt sie im heutigen Tag von „${linkName}“ an – „morgen“ oder „Freitag“ setzen das Datum.`,
+                  `Enter erstellt sie im heutigen Tag von „${linkName}“ – „morgen“ oder „Freitag“ setzen das Datum.`,
                   `Enter adds it to today in “${linkName}” – “tomorrow” or “Friday” set the date.`,
                 )
               : intoDatabase
                 ? t(
-                    `Enter legt sie als Eintrag in „${targetName(t, target)}“ an – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
+                    `Enter erstellt sie als Eintrag in „${targetName(t, target)}“ – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
                     `Enter adds it as a record to “${targetName(t, target)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
                   )
-                : t("Enter legt sie auf deiner Seite „Aufgaben“ an – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}{" "}
+                : t("Enter erstellt sie auf deiner Seite „Aufgaben“ – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}{" "}
             {t("„jeden Montag“ oder „alle 2 Wochen“ wiederholen sie.", "“every Monday” or “every 2 weeks” repeat it.")}{" "}
             {t("„!“ erinnert zur Fälligkeit, „!30m“, „!1h“, „!1d“ so lange vorher.", "“!” reminds at the due time, “!30m”, “!1h”, “!1d” that long before.")}
           </small>

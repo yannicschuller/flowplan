@@ -139,7 +139,8 @@ test("DialogHeader draws the Modal's heading markup; SheetHeader adds the grab h
   assert.match(html(h(DialogHeader, { title: "Filter", closeLabel: "Close filter", onClose: () => {} })), /aria-label="Close filter"/);
   // Without a way to close, no close button.
   assert.doesNotMatch(html(h(DialogHeader, { title: "Filter" })), /icon-button/);
-  // The same markup as the Modal of modules/ui/ui/ui.tsx, which it replaces.
+  // The Modal of modules/ui/ui/ui.tsx draws its heading with them (#1354):
+  // the sheet's on phones, Radix's Title and Close inside.
   const ui = readFileSync("modules/ui/ui/ui.tsx", "utf8");
   assert.match(ui, /<div className=\{`modal-heading\$\{bare \? " modal-heading-bare" : ""\}`\} data-stuck=\{stuck \|\| undefined\}>/);
   assert.match(ui, /<span className="modal-subtitle(?: [^"]+)?" title=\{subtitle\}>/);

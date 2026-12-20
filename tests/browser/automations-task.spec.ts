@@ -68,7 +68,7 @@ test("rules create tasks in the record and in a task database", async ({ page },
 
   // (b) A new record: a record in the task database, linked back.
   await dialog.getByRole("button", { name: "Eigene Regel" }).click();
-  await dialog.getByLabel("Name", { exact: true }).fill("Aufgabe anlegen");
+  await dialog.getByLabel("Name", { exact: true }).fill("Aufgabe erstellen");
   await dialog.getByLabel("Aktion", { exact: true }).selectOption("task");
   await dialog.getByLabel("Wohin kommt die Aufgabe?").selectOption("database");
   await dialog.getByRole("button", { name: "Regel speichern" }).click();

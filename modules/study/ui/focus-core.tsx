@@ -50,6 +50,7 @@ import { clockOptions } from "@/modules/ui/clock";
 import { useCallback, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { ArrowCounterClockwise, DotsThree, Fire, Flag, Hourglass, Lightbulb, NotePencil, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { localeTag } from "@/modules/i18n/i18n";
@@ -72,6 +73,7 @@ import { LEARN_AHEAD_MS } from "@/modules/study/study-queue";
 import { MAX_DURATION_MS } from "@/modules/study/study-offline";
 import type { Fit } from "@/modules/study/fsrs/optimize";
 import type { ModelInfo } from "@/modules/study/study-params";
+import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 
 // The scratchpad brings the ink engine: loaded when it is first opened.
 const Scratchpad = dynamic(() => import("./scratchpad"), { ssr: false });
@@ -236,6 +238,7 @@ export function FocusSession({
   // Documents of a public link: their embeds through the share.
   shareToken?: string;
 }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const locale = useLocale();
   const format = useNumberFormat();
@@ -730,7 +733,7 @@ export function FocusSession({
   return (
     <div className="study-focus position-fixed inset-0 z-1000 flex flex-col [background:var(--bg)] text-foreground outline-none [padding:var(--safe-top,0)_var(--safe-right,0)_var(--safe-bottom,0)_var(--safe-left,0)]" role="dialog" aria-modal="true" aria-label={t(`Lernen: ${title}`, `Study: ${title}`)} tabIndex={-1} ref={focusSession}>
       <header className="flex-none flex items-center gap-2.5 px-3.5 py-2.5 study-phone:flex-wrap study-phone:px-2.5 study-phone:py-2">
-        <button className="icon-button" onClick={onClose} title={t("Sitzung beenden (Esc)", "End session (Esc)")} aria-label={t("Sitzung beenden", "End session")}>
+        <button className="icon-button" onClick={onClose} title={t("Sitzung beenden", "End session") + keyHints.suffix("Escape")} aria-label={t("Sitzung beenden", "End session")}>
           <X size={20} />
         </button>
         <span className="font-semibold overflow-hidden text-ellipsis whitespace-nowrap min-w-0 study-phone:flex-1">{title}</span>
@@ -760,7 +763,7 @@ export function FocusSession({
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content
+              <MenuContent
                 collisionPadding={safeCollisionPadding()}
                 className="dropdown z-1003"
                 align="end"
@@ -782,7 +785,7 @@ export function FocusSession({
                     withKeys
                   />
                 )}
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
         )}

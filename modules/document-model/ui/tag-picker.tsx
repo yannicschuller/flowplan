@@ -99,14 +99,14 @@ export function TagPicker({
           {
             key: "new",
             label: createScopes
-              ? t(`„${typed}“ in diesem Bereich anlegen`, `Create “${typed}” in this space`)
-              : t(`„${typed}“ anlegen`, `Create “${typed}”`),
+              ? t(`„${typed}“ in diesem Bereich erstellen`, `Create “${typed}” in this space`)
+              : t(`„${typed}“ erstellen`, `Create “${typed}”`),
             ref: typed,
           },
         ]
       : []),
     ...(typed && !exact && createScopes?.workspace
-      ? [{ key: "new-workspace", label: t(`„${typed}“ im ganzen Arbeitsbereich anlegen`, `Create “${typed}” for the whole workspace`), ref: typed, scope: "workspace" as const }]
+      ? [{ key: "new-workspace", label: t(`„${typed}“ im ganzen Arbeitsbereich erstellen`, `Create “${typed}” for the whole workspace`), ref: typed, scope: "workspace" as const }]
       : []),
   ];
   const creating = options.some((option) => !option.tag);
@@ -179,7 +179,7 @@ export function TagPicker({
         aria-autocomplete="list"
         aria-activedescendant={options[active] ? `${listId}-${options[active].key}` : undefined}
         aria-label={t("Tag hinzufügen", "Add tag")}
-        placeholder={taxonomy.createTags ? t("Tag suchen oder anlegen", "Find or create a tag") : t("Tag suchen", "Find a tag")}
+        placeholder={taxonomy.createTags ? t("Tag suchen oder erstellen", "Find or create a tag") : t("Tag suchen", "Find a tag")}
         value={query}
         maxLength={60}
         onChange={(e) => {

@@ -293,6 +293,15 @@ async function measureScreens(page: Page, prefix = "") {
     await expect(dialog.locator(duplicates).nth(1)).toBeVisible();
     found.push(...report(`${prefix}new page with property values`, await smallTargets(page, '[role="dialog"]', dense, duplicates)));
     await template.cleanup();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    // The inbox (#1354): the filter, "Alle als gelesen markieren" and
+    // whatever notifications the demo account has.
+    await page.goto("/#inbox");
+    await expect(page.locator(".inbox")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(300);
+    found.push(...report(`${prefix}inbox`, await smallTargets(page, "body", dense)));
   }
   return found;
 }

@@ -124,7 +124,7 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
             {t("Abbrechen", "Cancel")}
           </button>
           <button type="submit" className={PRIMARY} disabled={busy || !name.trim() || !spaceId}>
-            {t("Kanal anlegen", "Create channel")}
+            {t("Kanal erstellen", "Create channel")}
           </button>
         </div>
       </form>
@@ -179,7 +179,7 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
         max={DIRECT_OTHERS}
         label={t("An", "To")}
         hint={t(`Eine Person oder eine Gruppe von bis zu ${DIRECT_OTHERS}.`, `One person or a group of up to ${DIRECT_OTHERS}.`)}
-        full={t(`${DIRECT_OTHERS} Personen gewählt – mehr passen nicht in eine Direktnachricht. Für mehr leg einen privaten Kanal an.`, `${DIRECT_OTHERS} people chosen – a direct message holds no more. For more, create a private channel.`)}
+        full={t(`${DIRECT_OTHERS} Personen gewählt – mehr passen nicht in eine Direktnachricht. Für mehr erstelle einen privaten Kanal.`, `${DIRECT_OTHERS} people chosen – a direct message holds no more. For more, create a private channel.`)}
         workspaceId={ctx.workspaceId}
         autoFocus
       />
@@ -213,7 +213,7 @@ export function MessageToDialog({ ctx, message, kind, spaceId, onClose }: { ctx:
       );
       onClose();
       showToast({
-        text: kind === "task" ? t("Aufgabe angelegt.", "Task created.") : t("Seite angelegt.", "Page created."),
+        text: kind === "task" ? t("Aufgabe erstellt.", "Task created.") : t("Seite erstellt.", "Page created."),
         action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, made.rowId ?? null) },
       });
     } catch (e) {
@@ -223,7 +223,7 @@ export function MessageToDialog({ ctx, message, kind, spaceId, onClose }: { ctx:
   };
   const options = kind === "task" ? databases.map((d) => ({ id: d.id, name: d.title || t("Ohne Titel", "Untitled") })) : spaces;
   return (
-    <Modal open onClose={onClose} title={kind === "task" ? t("Als Aufgabe anlegen", "Create as a task") : t("Als Seite anlegen", "Create as a page")} sheet>
+    <Modal open onClose={onClose} title={kind === "task" ? t("Als Aufgabe erstellen", "Create as a task") : t("Als Seite erstellen", "Create as a page")} sheet>
       <label className="flex flex-col gap-3">
         <span>{kind === "task" ? t("Datenbank", "Database") : t("Bereich", "Space")}</span>
         <Select value={target} onChange={(e) => setTarget(e.target.value)}>
@@ -234,13 +234,13 @@ export function MessageToDialog({ ctx, message, kind, spaceId, onClose }: { ctx:
           ))}
         </Select>
       </label>
-      {!options.length && <p className="muted">{kind === "task" ? t("Du kannst in keiner Datenbank Einträge anlegen.", "You can't add records to any database.") : t("Du kannst in keinem Bereich Seiten anlegen.", "You can't create pages in any space.")}</p>}
+      {!options.length && <p className="muted">{kind === "task" ? t("Du kannst in keiner Datenbank Einträge erstellen.", "You can't add records to any database.") : t("Du kannst in keinem Bereich Seiten erstellen.", "You can't create pages in any space.")}</p>}
       <div className="modal-actions">
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>
         <button type="button" className={PRIMARY} disabled={busy || !target} onClick={make}>
-          {t("Anlegen", "Create")}
+          {t("Erstellen", "Create")}
         </button>
       </div>
     </Modal>

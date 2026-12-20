@@ -92,7 +92,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
         id="scim"
         title="SCIM"
         description={t(
-          "Identitätsanbieter wie Okta oder Microsoft Entra ID legen Konten über SCIM an, ändern und deaktivieren sie. SCIM-Gruppen wirken wie SSO-Gruppen: Die Zuordnungen oben geben Rollen und Gruppen.",
+          "Identitätsanbieter wie Okta oder Microsoft Entra ID erstellen Konten über SCIM, ändern und deaktivieren sie. SCIM-Gruppen wirken wie SSO-Gruppen: Die Zuordnungen oben geben Rollen und Gruppen.",
           "Identity providers such as Okta or Microsoft Entra ID create, update and deactivate accounts over SCIM. SCIM groups work like SSO groups: the mappings above give roles and groups.",
         )}
         actions={scim.tokens.length ? <StatusBadge tone="ok">{t("Aktiv", "Active")}</StatusBadge> : <StatusBadge tone="off">{t("Aus", "Off")}</StatusBadge>}

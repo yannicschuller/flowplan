@@ -32,7 +32,7 @@
   cursor: pointer;
 }
 .onboarding-source:has(input:focus-visible) {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 .onboarding-source[data-active] {
@@ -255,7 +255,7 @@
 .getting-started-toggle svg {
   flex: none;
   transform: rotate(-90deg);
-  transition: transform 0.15s;
+  transition: transform var(--motion-base);
 }
 .getting-started-toggle svg[data-open] {
   transform: none;

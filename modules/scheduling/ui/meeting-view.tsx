@@ -220,7 +220,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             </button>
           </div>
           <p className="text-sm leading-[1.5] text-muted-foreground">
-            {t("Auch aus dem Kalender: In der Kalenderansicht einer Datenbank legt „Meeting planen“ den Termin zugleich als Eintrag an.", "From a calendar too: in a database's calendar view, “Plan a meeting” also adds the meeting as a record.")}
+            {t("Auch aus dem Kalender: In der Kalenderansicht einer Datenbank erstellt „Meeting planen“ den Termin zugleich als Eintrag.", "From a calendar too: in a database's calendar view, “Plan a meeting” also adds the meeting as a record.")}
           </p>
         </div>
       ) : (

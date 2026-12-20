@@ -34,7 +34,7 @@ export function JournalLockScreen({
   // sign-in.
   const [stepUp, setStepUp] = useState<{ pending: Pending; methods: StepUpMethods } | null>(null);
   const reset = async () => {
-    if (!(await confirmDanger(t("PIN entfernen? Das Journal ist dann für alle mit Zugriff wieder offen. Wer es angelegt hat, wird benachrichtigt.", "Remove the PIN? The journal is then open again to everyone with access. Whoever created it is notified."), t("Entfernen", "Remove"))))
+    if (!(await confirmDanger(t("PIN entfernen? Das Journal ist dann für alle mit Zugriff wieder offen. Wer es erstellt hat, wird benachrichtigt.", "Remove the PIN? The journal is then open again to everyone with access. Whoever created it is notified."), t("Entfernen", "Remove"))))
       return;
     setBusy(true);
     setError("");

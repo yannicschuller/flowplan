@@ -394,7 +394,7 @@ const activeUser = async (userId: string) =>
   !!(await orm.select({ one: q`1` }).from(usersTable).where(and(eq(usersTable.id, userId), eq(usersTable.disabled, 0))).limit(1)).length;
 export async function setJournalLock(user: Identity, journal: Page, pin: string | null, current?: string) {
   if (!(await mayManageJournalLock(user, journal)))
-    throw new HttpError(403, "Die PIN setzen nur, wer das Journal angelegt hat, und Besitzer des Arbeitsbereichs.");
+    throw new HttpError(403, "Die PIN setzen nur, wer das Journal erstellt hat, und Besitzer des Arbeitsbereichs.");
   await ensureSettings(journal.id);
   const row = await settingsRow(journal.id);
   // Changing or removing an existing lock needs the PIN – except for an

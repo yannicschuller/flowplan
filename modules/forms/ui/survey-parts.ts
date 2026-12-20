@@ -17,7 +17,7 @@ export const SURVEY_TEXT_BODY = "m-0 whitespace-pre-wrap text-secondary-text";
 // Choices: the list, a choice (chosen: active), its radio or box, its text.
 export const CHOICES = "display-grid max-w-130 gap-1.5";
 export const CHOICE =
-  "flex min-h-11 cursor-pointer flex-row items-center justify-start gap-2.5 rounded-control border border-border px-3 py-2 text-left [transition:border-color_0.15s,background_0.15s] [&:hover]:border-survey";
+  "flex min-h-11 cursor-pointer flex-row items-center justify-start gap-2.5 rounded-control border border-border px-3 py-2 text-left [transition:border-color_var(--motion-base),background_var(--motion-base)] [&:hover]:border-survey";
 export const CHOICE_ACTIVE = "border-survey bg-survey-soft";
 export const CHOICE_BOX = "m-0 h-4.5 w-4.5 flex-none accent-survey";
 export const CHOICE_LABEL = "flex-1";

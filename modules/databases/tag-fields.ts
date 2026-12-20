@@ -42,7 +42,7 @@ import { tagPath } from "@/modules/shared/tag-paths";
 
 export { isTagField, rewriteTagValues, syncTagFieldOptions, syncTagFieldOptionsAsync, taggedRecords, type TaggedRecord };
 export const TAG_FIELD_LIMIT = 100;
-const NEW_TAG_REFUSED = "Neue Tags legen nur Mitglieder mit Bearbeitungsrechten an.";
+const NEW_TAG_REFUSED = "Neue Tags erstellen nur Mitglieder mit Bearbeitungsrechten.";
 
 
 

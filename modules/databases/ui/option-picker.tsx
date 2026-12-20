@@ -4,7 +4,7 @@
 // property's options – case and accents aside, those starting with the
 // text first. ArrowUp/Down move, Enter takes the highlighted one, Escape
 // closes; a tap picks. Without an exact match, people who may change the
-// database's properties get "„…“ anlegen": the option is added to the
+// database's properties get "„…“ erstellen": the option is added to the
 // property (as from the column header) and set on the record in one go.
 // A multi-select stays open for more. Like the tags' picker of
 // tag-backed multi-selects (modules/databases/ui/tag-cell-input.tsx, #79).
@@ -554,7 +554,7 @@ function OptionSearch({
   const label = (entry: Entry) =>
     entry.kind === "create" ? (
       <span className="option-picker-new inline-flex items-center gap-fixed-6 min-w-[0] overflow-hidden text-ellipsis whitespace-nowrap">
-        <Plus size={13} aria-hidden /> {t(`„${entry.value}“ anlegen`, `Create “${entry.value}”`)}
+        <Plus size={13} aria-hidden /> {t(`„${entry.value}“ erstellen`, `Create “${entry.value}”`)}
       </span>
     ) : (
       <span className={look.chip(entry.value)}>{look.content(entry.value)}</span>
@@ -597,11 +597,11 @@ function OptionSearch({
           look.person
             ? t(`${field.name}: Person suchen`, `${field.name}: find a person`)
             : create
-              ? t(`${field.name}: Option suchen oder anlegen`, `${field.name}: find or create an option`)
+              ? t(`${field.name}: Option suchen oder erstellen`, `${field.name}: find or create an option`)
               : t(`${field.name}: Option suchen`, `${field.name}: find an option`)
         }
         aria-busy={busy || undefined}
-        placeholder={create && !look.person ? t("Option wählen oder anlegen", "Select an option or create one") : t("Suchen …", "Find …")}
+        placeholder={create && !look.person ? t("Option wählen oder erstellen", "Select an option or create one") : t("Suchen …", "Find …")}
         autoComplete="off"
         // Not focused on opening on a touch screen (#625), nor by the
         // record's panel around it (modules/databases/ui/record-property-value.tsx).

@@ -435,7 +435,7 @@ export function CommentComposer({
     reserved.current = 0;
     return () => controller.abort();
   }, [pageId, rowId, attachments]);
-  const uploadFailed = t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded.");
+  const uploadFailed = t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again.");
   const uploadDropped = useRef<(dropped: Dropped) => void>(() => {});
   uploadDropped.current = (dropped) => {
     const scope = uploadScope.current;

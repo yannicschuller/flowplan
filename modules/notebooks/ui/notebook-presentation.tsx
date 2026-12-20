@@ -30,6 +30,7 @@ import type { NotebookLinkTarget } from "@/modules/notebooks/notebook-organize-m
 import { pointerTrail, type TrailPoint } from "@/modules/notebooks/notebook-pointer";
 import { shortcutLetter } from "@/modules/ui/keymap";
 import { exitAnyFullscreen, fullscreenElement, requestFullscreen } from "@/modules/shared/fullscreen";
+import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 
 type Tool = "laser" | "marker" | "hand";
 type Stroke = { points: TrailPoint[]; ended: number | null };
@@ -167,6 +168,7 @@ export function NotebookPresentation({
   onFollowLink: (target: { page: string }) => void;
   onClose: (sheetId: string) => void;
 }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const fileUrl = useFileSrc();
   const root = useRef<HTMLDivElement>(null);
@@ -381,7 +383,7 @@ export function NotebookPresentation({
         <span className="notebook-presentation-count min-w-fixed-64 p-[0_theme(--spacing-fixed-8)] [font-size:var(--text-md)] [font-variant-numeric:tabular-nums] text-center" aria-live="polite">
           {t(`${shownIndex + 1} / ${sheets.length}`, `${shownIndex + 1} / ${sheets.length}`)}
         </span>
-        <button type="button" aria-label={follow ? t("Nicht mehr folgen", "Stop following") : t("Präsentation beenden", "End presentation")} title={(follow ? t("Nicht mehr folgen", "Stop following") : t("Präsentation beenden", "End presentation")) + " (Esc)"} onClick={close}>
+        <button type="button" aria-label={follow ? t("Nicht mehr folgen", "Stop following") : t("Präsentation beenden", "End presentation")} title={(follow ? t("Nicht mehr folgen", "Stop following") : t("Präsentation beenden", "End presentation")) + keyHints.suffix("Escape")} onClick={close}>
           <X size={20} />
         </button>
       </div>

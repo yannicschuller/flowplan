@@ -7,7 +7,8 @@ import { join } from "node:path";
 
 // The bell in a conversation's header (modules/chat/ui/chat-conversation.tsx):
 // its menu "Benachrichtigen bei" is the app's menu – it opens below the bell
-// with a gap, never over the header's buttons; it is opaque and lies above
+// with a gap (on phones as the bottom sheet of menus, #1354), never over the
+// header's buttons; it is opaque and lies above
 // the header and the messages (nothing of them, no divider line, shows
 // through); its heading is the small muted menu label, its text aligned with
 // the items' text; the chosen level has the check; on touch screens every
@@ -121,11 +122,19 @@ async function checkMenu(page: Page, menu: Locator, header: Locator, scheme: str
   const m = (await menu.boundingBox())!;
   const b = (await header.locator('button[aria-label^="Benachrichtigungen:"]').boundingBox())!;
   const viewport = page.viewportSize()!;
-  // Below the bell, with a gap, and inside the screen.
-  expect(m.y, scheme).toBeGreaterThanOrEqual(b.y + b.height + 2);
-  expect(m.y - (b.y + b.height), scheme).toBeLessThanOrEqual(12);
-  expect(m.x, scheme).toBeGreaterThanOrEqual(0);
-  expect(m.x + m.width, scheme).toBeLessThanOrEqual(viewport.width + 0.5);
+  if (viewport.width <= 600) {
+    // A phone: the one sheet of menus and dialogs (#1354, modules/ui/ui/
+    // menu-sheet.tsx) – across the screen, on its bottom edge.
+    await expect(menu).toHaveClass(/menu-sheet/);
+    expect(Math.round(m.y + m.height), scheme).toBe(viewport.height);
+    expect(Math.round(m.width), scheme).toBe(viewport.width);
+  } else {
+    // Below the bell, with a gap, and inside the screen.
+    expect(m.y, scheme).toBeGreaterThanOrEqual(b.y + b.height + 2);
+    expect(m.y - (b.y + b.height), scheme).toBeLessThanOrEqual(12);
+    expect(m.x, scheme).toBeGreaterThanOrEqual(0);
+    expect(m.x + m.width, scheme).toBeLessThanOrEqual(viewport.width + 0.5);
+  }
   // Over none of the header's buttons.
   for (const button of await header.locator("button").all()) {
     if (!(await button.isVisible())) continue;

@@ -262,7 +262,7 @@ export function PageComment({
       <Modal sheet open={deleting} onClose={() => setDeleting(false)} title={t("Kommentar löschen", "Delete comment")}>
         <p>
           {t(
-            "Der Kommentar wird mit seinen Reaktionen entfernt. Angehängte Dateien, die sonst nirgends verwendet werden, kommen in den Papierkorb.",
+            "Der Kommentar wird mit seinen Reaktionen gelöscht. Angehängte Dateien, die sonst nirgends verwendet werden, kommen in den Papierkorb.",
             "The comment is removed with its reactions. Attached files that are not used anywhere else go to the trash.",
           )}
         </p>

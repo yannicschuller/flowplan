@@ -317,7 +317,7 @@ async function deliver(job: Job, q: Queue) {
       const made = await providerCall(access.provider, endpoint, token, method, path, { body });
       const id = z.union([z.number(), z.string()]).safeParse(jsonMembers(made).id);
       commentId = id.success ? String(id.data).slice(0, 64) : "";
-      if (!/^\d+$/.test(commentId)) throw new HttpError(502, "Der Git-Anbieter hat keinen Kommentar angelegt.", { service: "git", host: endpoint.api });
+      if (!/^\d+$/.test(commentId)) throw new HttpError(502, "Der Git-Anbieter hat keinen Kommentar erstellt.", { service: "git", host: endpoint.api });
     }
     await record(pageId, target.url, { commentId, hash, status: null, error: null });
   } catch (error) {

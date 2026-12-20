@@ -58,7 +58,7 @@ export function MarkdownRecordsImport({
     ["text", t("Text", "Text")],
     ["number", t("Zahl", "Number")],
     ["date", t("Datum", "Date")],
-    ["checkbox", t("Kontrollkästchen", "Checkbox")],
+    ["checkbox", t("Checkbox", "Checkbox")],
     ["select", t("Auswahl", "Select||property type")],
     ["multiselect", t("Mehrfachauswahl", "Multi-select")],
     ["url", "URL"],
@@ -114,7 +114,7 @@ export function MarkdownRecordsImport({
             <>
               <label className="checkbox-label">
                 <input type="checkbox" checked={createMissing} onChange={(e) => setCreateMissing(e.target.checked)} />
-                {t("Fehlende Eigenschaften anlegen", "Create missing properties")}
+                {t("Fehlende Eigenschaften erstellen", "Create missing properties")}
               </label>
               <ul className="markdown-import-missing flex flex-wrap gap-fixed-6 m-[theme(--spacing-fixed-8)_0_theme(--spacing-fixed-12)] p-[0] [list-style:none]">
                 {plan.missing.map((m) => (
@@ -132,8 +132,8 @@ export function MarkdownRecordsImport({
             <label className="checkbox-label">
               <input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} />
               {plan.existing === 1
-                ? t("1 Eintrag stammt aus dieser Datenbank: aktualisieren statt neu anlegen", "1 record came from this database: update it instead of adding a new one")
-                : t(`${plan.existing} Einträge stammen aus dieser Datenbank: aktualisieren statt neu anlegen`, `${plan.existing} records came from this database: update them instead of adding new ones`)}
+                ? t("1 Eintrag stammt aus dieser Datenbank: aktualisieren statt neu erstellen", "1 record came from this database: update it instead of adding a new one")
+                : t(`${plan.existing} Einträge stammen aus dieser Datenbank: aktualisieren statt neu erstellen`, `${plan.existing} records came from this database: update them instead of adding new ones`)}
             </label>
           )}
           {plan.skipped.length > 0 && (

@@ -279,6 +279,9 @@ function BackLinkSettings<Result>({
             <small className="muted">{scopes(draft.provider)}</small>
           </label>
           <div className="modal-actions">
+            <button type="button" className="button" disabled={busy} onClick={() => setDraft(null)}>
+              {t("Abbrechen", "Cancel")}
+            </button>
             <button
               type="button"
               className="button primary"
@@ -286,9 +289,6 @@ function BackLinkSettings<Result>({
               onClick={() => run({ provider: draft.provider, baseUrl: draft.baseUrl.trim(), token: draft.token.trim() })}
             >
               {t("Speichern", "Save")}
-            </button>
-            <button type="button" className="button" disabled={busy} onClick={() => setDraft(null)}>
-              {t("Abbrechen", "Cancel")}
             </button>
           </div>
         </div>

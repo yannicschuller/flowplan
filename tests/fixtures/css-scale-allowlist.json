@@ -1,7 +1,7 @@
 {
   "app/admin-users.css": {
     "fontSize": 2,
-    "hex": 4
+    "hex": 3
   },
   "app/backup-restore.css": {
     "hex": 4
@@ -37,9 +37,9 @@
     "hex": 4
   },
   "app/globals.css": {
-    "radius": 162,
-    "fontSize": 116,
-    "hex": 492
+    "radius": 155,
+    "fontSize": 114,
+    "hex": 491
   },
   "app/group-access.css": {
     "fontSize": 1
@@ -51,7 +51,7 @@
     "hex": 1
   },
   "app/mobile-ux.css": {
-    "radius": 4,
+    "radius": 1,
     "fontSize": 2,
     "hex": 1
   },
@@ -91,7 +91,6 @@
     "hex": 1
   },
   "app/side-panel.css": {
-    "radius": 2,
     "hex": 6
   },
   "app/study.css": {

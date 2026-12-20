@@ -32,7 +32,7 @@ test("the introduction walks through settings, starter pages and the tour", asyn
   await dialog.getByRole("button", { name: /^Aufgaben/ }).click();
   await expect(dialog.getByRole("button", { name: /^Aufgaben/ })).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: `test-results/onboarding-2-${info.project.name}.png` });
-  await dialog.getByRole("button", { name: "1 anlegen und weiter" }).click();
+  await dialog.getByRole("button", { name: "1 erstellen und weiter" }).click();
 
   await expect(dialog.getByRole("heading", { name: "Das kann K-Note" })).toBeVisible();
   await dialog.getByRole("tab", { name: "Whiteboards" }).click();
@@ -48,7 +48,7 @@ test("the introduction walks through settings, starter pages and the tour", asyn
   await expect(dialog.getByRole("heading", { name: /^(Auch ohne Verbindung arbeiten\?|Alles bereit!)$/ })).toBeVisible();
   if (await dialog.getByRole("heading", { name: "Auch ohne Verbindung arbeiten?" }).isVisible()) await dialog.getByRole("button", { name: "Später" }).click();
   await expect(dialog.getByRole("heading", { name: "Alles bereit!" })).toBeVisible();
-  await expect(dialog).toContainText("Angelegt: Aufgaben");
+  await expect(dialog).toContainText("Erstellt: Aufgaben");
   await page.screenshot({ path: `test-results/onboarding-4-${info.project.name}.png` });
   await dialog.getByRole("button", { name: "Los geht's" }).click();
   await expect(dialog).toBeHidden();

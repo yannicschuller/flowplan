@@ -233,6 +233,9 @@ function notifyRuns(runs: InlineRun[], raws: string[] | null): InlineRun[] {
   return mergeRuns(out);
 }
 
+// Room the format bar needs above a selection (its height and gap).
+const BAR_ROOM = 64;
+
 export function runsToContent(runs: InlineRun[], raws: string[] = []): JSONContent {
   const content: JSONContent[] = [];
   for (const run of runs) {
@@ -391,7 +394,8 @@ export default function RichTextEditor({
   const wrap = useRef<HTMLDivElement>(null);
   const saved = useRef(value);
   const live = useRef({ onChange, onCancel, commit, multiline });
-  const [bar, setBar] = useState<{ x: number; y: number } | null>(null);
+  const [bar, setBar] = useState<{ x: number; y: number; below?: boolean } | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState(false);
   const [colors, setColors] = useState(false);
@@ -514,7 +518,11 @@ export default function RichTextEditor({
     const { from, to } = editor.state.selection;
     const start = editor.view.coordsAtPos(from),
       end = editor.view.coordsAtPos(to);
-    setBar({ x: (start.left + end.right) / 2, y: Math.min(start.top, end.top) });
+    const top = Math.min(start.top, end.top);
+    // Below the selection when there is no room above it (a field near the
+    // top of a phone's sheet): the bar went off the screen.
+    const below = top < BAR_ROOM;
+    setBar({ x: (start.left + end.right) / 2, y: below ? Math.max(start.bottom, end.bottom) : top, below });
   };
 
   // The options once: a new options object on every render would make the
@@ -726,12 +734,24 @@ export default function RichTextEditor({
     </button>
   );
 
+  // Kept inside the window on narrow screens: centred on a selection near
+  // the edge, the bar's buttons stuck out of a phone's screen.
+  useLayoutSync(() => {
+    const el = barRef.current;
+    if (!el || !bar) return;
+    el.style.removeProperty("--bar-shift");
+    const box = el.getBoundingClientRect();
+    const shift = box.left < 8 ? 8 - box.left : box.right > window.innerWidth - 8 ? window.innerWidth - 8 - box.right : 0;
+    if (shift) el.style.setProperty("--bar-shift", `${shift}px`);
+  }, [bar, link, colors]);
+
   return (
     <div className="rich-text-field relative min-w-[0] w-full" ref={registerField}>
       <EditorContent editor={editor} />
       {editor && !disabled && (bar || link !== null) && (
         <div
-          className="text-menu selection rich-text-bar"
+          ref={barRef}
+          className={`text-menu selection rich-text-bar${bar?.below ? " below" : ""}`}
           role="toolbar"
           aria-label={t("Formatieren", "Format")}
           style={bar ? { left: bar.x, top: bar.y } : undefined}

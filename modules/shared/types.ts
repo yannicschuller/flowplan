@@ -332,6 +332,21 @@ export type PageCounts = {
   spaces: Record<string, { pages: number; days: number }>;
 };
 export type PersonalFont = string | null;
+// What the browser needs of the mail client (bootstrap `instance.mailClient`,
+// filled by modules/mail/mail-client-config.ts): here so the bootstrap names
+// it without an upward edge.
+export type MailClientBoot = {
+  // Where the relay listens (same origin, ws:// or wss://).
+  relay: string;
+  // "KI für Mail" allowed by the administrators.
+  ai: boolean;
+  // Public OAuth client ids for sign-in with PKCE in the browser; null: not offered.
+  oauth: { google: string | null; microsoft: string | null };
+  // The relay's limits, to explain a refusal.
+  connections: number;
+  dailyMb: number;
+};
+
 export type Bootstrap = {
   user: Identity;
   localAccount?: boolean;
@@ -545,6 +560,9 @@ export type Bootstrap = {
     // when the address is unusable.
     drawio?: import("@/modules/shared/drawio-types").DrawioConfig | null;
     mail?: boolean;
+    // The mail client (docs/specs/mail.md, modules/mail/mail-client-config.ts);
+    // missing: off for the instance or not for this account – no Mail tab.
+    mailClient?: MailClientBoot | null;
     // Invitation links switched on (modules/workspaces/invite-links.ts).
     inviteLinks?: boolean;
     // Google embeds allowed by the administrators (#1095).

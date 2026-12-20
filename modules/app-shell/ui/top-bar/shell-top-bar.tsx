@@ -126,7 +126,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
       await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: data.page.id })}`);
       notify(t("Link kopiert", "Link copied"));
     } catch {
-      notifyError(new Error(t("Link konnte nicht kopiert werden.", "The link could not be copied.")));
+      notifyError(new Error(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard.")));
     }
   };
   // "Seiteninhalt kopieren": the page as Markdown, the text of "Als Markdown bearbeiten".
@@ -172,8 +172,9 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
           pageId={pageId}
           busy={busy}
         />
-        {/* Offline: a small icon instead of a banner over the page (#296). */}
-        {!online && <OfflineStatus />}
+        {/* Offline: a small icon instead of a banner over the page (#296),
+            after a few seconds offline (#1354). */}
+        <OfflineStatus online={online} />
         {screen === "page" && data?.offlineNew && localOpen ? (
           <span className="topbar-note items-center gap-fixed-7 text-muted-foreground [font-size:var(--text-xs)] journal-draft-note">
             <OfflineMark state={localOpen.state} />
@@ -187,8 +188,8 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
           <span className="topbar-note items-center gap-fixed-7 text-muted-foreground [font-size:var(--text-xs)] journal-draft-note" role="status">
             <span className="subtle-dot size-fixed-5 [background:theme(--color-topbar-dot)] rounded-[50%]" />
             {data.draft.local
-              ? t("Offline-Entwurf – wird angelegt, sobald die Verbindung zurück ist", "Offline draft – created once the connection is back")
-              : t("Entwurf – wird beim ersten Schreiben angelegt", "Draft – created when you start writing")}
+              ? t("Offline-Entwurf – wird erstellt, sobald die Verbindung zurück ist", "Offline draft – created once the connection is back")
+              : t("Entwurf – wird beim ersten Schreiben erstellt", "Draft – created when you start writing")}
           </span>
         ) : screen === "page" && data ? (
           <div className="page-top-actions items-center shrink-0">

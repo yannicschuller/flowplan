@@ -6314,7 +6314,7 @@
       "to": [
         "instrumentation.ts"
       ],
-      "note": "Japanese (ja) UI language, the fork default: the DEFAULT_LOCALE catalogue is loaded at start, so texts outside of a request find it."
+      "note": "Japanese (ja) UI language, the fork default: the DEFAULT_LOCALE catalogue is loaded at start, so texts outside of a request find it. The mail relay (installMailRelay on http.Server, modules/mail/mail-relay-install.ts) is installed first in prepareNode(), before the peer stamp."
     },
     {
       "from": "scripts/quality-check.mjs",
@@ -92033,6 +92033,41 @@
         "tests/browser/offline-create-record.spec.ts"
       ],
       "note": "Simulate quota refusal on a genuine IndexedDB open request and stop the upgrade event before aborting, so application migration handlers never observe an aborted upgrade. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. Wait for the offline editor to become editable and focused before typing."
+    },
+    {
+      "from": "app/api/mail/vault/handler.ts",
+      "names": [
+        "failure",
+        "caller",
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/api/mail/vault/handler.ts"
+      ],
+      "note": "The fork has no Next.js: Response.json for NextResponse.json, no runtime/dynamic exports (dispatched by app/api/[...path]/route.ts through app/http-entry.ts). failure() reads the message only from an HttpError; caller() narrows the account with an explicit 401 instead of a non-null assertion."
+    },
+    {
+      "from": "components/settings/admin/mail-client.tsx",
+      "names": [
+        "MailClientSettings",
+        "HostList"
+      ],
+      "to": [
+        "modules/settings/ui/admin/mail-client.tsx",
+        "modules/settings/ui/admin/parts.tsx"
+      ],
+      "note": "Tailwind: admin-text-setting and admin-text-actions carry parts.tsx's utilities (converted-class). HostList uses parts.tsx's useAdminSave and useSettingDraft (now exported) instead of useSaveState and a draft-resetting useEffect, as InstanceText does."
+    },
+    {
+      "from": "components/context-menu-sheet.tsx",
+      "names": [
+        "ContextMenuSheet"
+      ],
+      "to": [
+        "modules/ui/ui/context-menu-sheet.tsx"
+      ],
+      "note": "Tailwind: the item hint (dropdown-item-hint) carries the utilities context-menu.tsx gives it (converted-class), as the fork moved .dropdown-item-hint out of app/postpone-options.css."
     }
   ]
 }

@@ -416,21 +416,21 @@ export default function SharedEditor({
         }}
       >
         <HeadingMenu editor={editor} />
-        <span className="toolbar-separator pointer-events-none h-fixed-18 w-fixed-1 [background:var(--border)]" />
+        <span className="toolbar-separator pointer-events-none h-fixed-16 w-fixed-1 [background:var(--border)]" />
         {tool(t("Fett", "Bold"), <TextB />, () => chain()?.toggleBold().run(), on("bold"))}
         {tool(t("Kursiv", "Italic"), <TextItalic />, () => chain()?.toggleItalic().run(), on("italic"))}
         {tool(t("Unterstrichen", "Underline"), <TextUnderline />, () => chain()?.toggleUnderline().run(), on("underline"))}
         {tool(t("Durchgestrichen", "Strikethrough"), <TextStrikethrough />, () => chain()?.toggleStrike().run(), on("strike"))}
         {tool(t("Inline-Code", "Inline code"), <CodeSimple />, () => chain()?.toggleCode().run(), on("code"))}
         {tool(t("Markieren", "Highlight"), <Highlighter />, () => chain()?.toggleHighlight().run(), on("highlight"))}
-        <span className="toolbar-separator pointer-events-none h-fixed-18 w-fixed-1 [background:var(--border)]" />
+        <span className="toolbar-separator pointer-events-none h-fixed-16 w-fixed-1 [background:var(--border)]" />
         {tool(t("Aufzählung", "Bulleted list"), <ListBullets />, () => chain()?.toggleBulletList().run(), on("bulletList"))}
         {tool(t("Nummerierte Liste", "Numbered list"), <ListNumbers />, () => chain()?.toggleOrderedList().run(), on("orderedList"))}
         {tool(t("Aufgabenliste", "Task list"), <CheckSquare />, () => chain()?.toggleTaskList().run(), on("taskList"))}
         {tool(t("Einrücken", "Indent"), <TextIndent />, () => shiftText(false), false, !shiftable.includes("i"))}
         {tool(t("Ausrücken", "Outdent"), <TextOutdent />, () => shiftText(true), false, !shiftable.includes("o"))}
         <AlignMenu editor={editor} />
-        <span className="toolbar-separator pointer-events-none h-fixed-18 w-fixed-1 [background:var(--border)]" />
+        <span className="toolbar-separator pointer-events-none h-fixed-16 w-fixed-1 [background:var(--border)]" />
         {tool(t("Inline-Formel", "Inline formula"), <FunctionIcon />, () => setMath({ type: "mathInline", expression: "" }))}
         {tool(t("Mermaid-Diagramm", "Mermaid diagram"), <Graph />, () => setDiagram({ source: DEFAULT_DIAGRAM }))}
         {upload && tool(t("Datei einfügen", "Insert file"), <FileArrowUp />, chooseFile)}

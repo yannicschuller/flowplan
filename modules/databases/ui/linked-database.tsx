@@ -24,6 +24,7 @@ import { linkedDatabaseAccess, readingAllows } from "@/modules/databases/embed-a
 import { unresolvedThisRecord } from "@/modules/database-model/this-record";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/modules/database-model/linked-block-options";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { ArrowSquareOut, Check, DotsThree, MagnifyingGlass, Trash } from "@phosphor-icons/react";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { registerLinkedDatabase } from "./linked-database-registry";
@@ -193,7 +194,7 @@ function LinkedDatabaseView({
             </button>
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content
+            <MenuContent
               collisionPadding={safeCollisionPadding()}
               className="dropdown"
               align="end"
@@ -235,7 +236,7 @@ function LinkedDatabaseView({
                 <Trash size={15} aria-hidden />
                 {t("Entfernen", "Remove")}
               </Dropdown.Item>
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       )}

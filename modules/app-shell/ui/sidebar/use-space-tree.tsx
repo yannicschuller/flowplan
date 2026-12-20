@@ -612,7 +612,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
             await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${subspaceHash(sub.id)}`);
             notify(t("Link kopiert", "Link copied"));
           } catch {
-            notifyError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+            notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
           }
         }}
         onOffline={(keep) => runWorkspaceAction(offlineKeep.toggle(item, keep))}

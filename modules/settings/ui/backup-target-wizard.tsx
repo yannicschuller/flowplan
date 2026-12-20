@@ -94,7 +94,7 @@ function problemText(t: T, problem: SftpProblem, storageBox: boolean) {
     case "key":
       return t("Der private Schlüssel lässt sich nicht lesen. Füge die ganze Datei ein (mit -----BEGIN … und -----END …) und prüfe die Passphrase.", "The private key cannot be read. Paste the whole file (with -----BEGIN … and -----END …) and check the passphrase.");
     case "folder":
-      return t("Der Ordner lässt sich nicht anlegen oder beschreiben. Prüfe den Pfad und die Rechte des Benutzers.", "The folder cannot be created or written. Check the path and the user's rights.");
+      return t("Der Ordner lässt sich nicht erstellen oder beschreiben. Prüfe den Pfad und die Rechte des Benutzers.", "The folder cannot be created or written. Check the path and the user's rights.");
     case "hostkey":
       return t("Der Hostschlüssel ist noch nicht bestätigt.", "The host key is not confirmed yet.");
     case "decrypt":
@@ -429,7 +429,7 @@ function ConnectionStep({ draft, change }: StepProps) {
       <label className="setup-field">
         {t("Ordner auf dem Server", "Folder on the server")}
         <input value={draft.directory} spellCheck={false} placeholder={DEFAULT_BACKUP_FOLDER} onChange={(e) => change({ directory: e.target.value })} />
-        <small>{t("Relativ zum Anmeldeordner oder absolut (/srv/backups). K-Note legt ihn an.", "Relative to the login folder or absolute (/srv/backups). K-Note creates it.")}</small>
+        <small>{t("Relativ zum Anmeldeordner oder absolut (/srv/backups). K-Note erstellt ihn.", "Relative to the login folder or absolute (/srv/backups). K-Note creates it.")}</small>
       </label>
       {touched &&
         problems.map((p) => (
@@ -622,7 +622,7 @@ function TestStep({
     <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">
         {t(
-          "„Verbindung testen“ meldet sich an, legt den Ordner an, schreibt eine Testdatei, löscht sie wieder und liest den freien Platz.",
+          "„Verbindung testen“ meldet sich an, erstellt den Ordner, schreibt eine Testdatei, löscht sie wieder und liest den freien Platz.",
           "“Test connection” signs in, creates the folder, writes a test file, deletes it again and reads the free space.",
         )}
       </p>

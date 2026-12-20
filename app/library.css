@@ -237,9 +237,6 @@
 .library-pages a {
   color: var(--secondary);
 }
-.library-empty {
-  padding: 40px 20px;
-}
 
 /* Search in the library. */
 .library-results ul {

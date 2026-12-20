@@ -80,7 +80,7 @@ export function useInstanceSettings() {
   return { settings: data?.settings ?? null, save };
 }
 
-function useSettingDraft<T extends boolean | string>(stored: T, source: T | number | null = stored) {
+export function useSettingDraft<T extends boolean | string>(stored: T, source: T | number | null = stored) {
   const [previous, setPrevious] = useState(source);
   const [draft, setDraft] = useState(stored);
   if (!Object.is(previous, source)) {
@@ -282,7 +282,7 @@ export function InstanceText({
   maxLength,
   multiline = false,
 }: {
-  field: "name" | "announcement" | "moreLimitsUrl" | "contentReportsContact";
+  field: "name" | "announcement" | "moreLimitsUrl" | "contentReportsContact" | "mailClientGoogleId" | "mailClientMicrosoftId";
   label: string;
   description?: ReactNode;
   placeholder?: string;

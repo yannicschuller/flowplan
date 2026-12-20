@@ -76,7 +76,7 @@ test.describe("desktop", () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel("Datenbank")).toHaveValue(db);
     // No Files property yet: the dialog offers to add one.
-    await expect(dialog.getByLabel("Dateien-Eigenschaft anlegen")).toBeChecked();
+    await expect(dialog.getByLabel("Dateien-Eigenschaft erstellen")).toBeChecked();
     await expect(dialog.getByText("Die Seite selbst kommt in den Papierkorb.")).toBeVisible();
     await page.screenshot({ path: `test-results/database-drop-dialog.png` });
     await dialog.getByRole("button", { name: "Verschieben" }).click();
@@ -107,12 +107,12 @@ test.describe("desktop", () => {
     await expect(page.locator(".database-drop-hint")).toHaveText("Loslassen: jede Datei wird ein Eintrag");
     await drop(page, ".database", { files });
     // The database has no Files property yet: ask, then add one.
-    const dialog = page.getByRole("dialog", { name: "Dateien als Einträge anlegen" });
-    await expect(dialog.getByLabel("Dateien-Eigenschaft anlegen")).toBeChecked();
-    await dialog.getByRole("button", { name: "Einträge anlegen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Dateien als Einträge erstellen" });
+    await expect(dialog.getByLabel("Dateien-Eigenschaft erstellen")).toBeChecked();
+    await dialog.getByRole("button", { name: "Einträge erstellen" }).click();
     const panel = page.getByRole("region", { name: "Dateien als Einträge hochladen" });
-    await expect(panel.getByText("2 Einträge angelegt")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("2 Einträge aus Dateien angelegt.")).toBeVisible();
+    await expect(panel.getByText("2 Einträge erstellt")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("2 Einträge aus Dateien erstellt.")).toBeVisible();
     await page.screenshot({ path: `test-results/database-drop-gallery.png` });
     await expect(page.locator(".database [data-row-id]", { hasText: "Hafen" }).first()).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".database [data-row-id]", { hasText: "Leuchtturm" }).first()).toBeVisible();
@@ -141,13 +141,13 @@ test("the Import button picks files, one record each, on desktop and phones", as
     { name: `Vertrag ${stamp}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") },
   ]);
   // No Files property yet: the same question as for dropped files.
-  const dialog = page.getByRole("dialog", { name: "Dateien als Einträge anlegen" });
+  const dialog = page.getByRole("dialog", { name: "Dateien als Einträge erstellen" });
   await expect(dialog.getByText("Jede der 2 Dateien wird ein Eintrag")).toBeVisible({ timeout: 20_000 });
-  await expect(dialog.getByLabel("Dateien-Eigenschaft anlegen")).toBeChecked();
+  await expect(dialog.getByLabel("Dateien-Eigenschaft erstellen")).toBeChecked();
   await page.screenshot({ path: `test-results/database-import-files-${info.project.name}.png` });
-  await dialog.getByRole("button", { name: "Einträge anlegen" }).click();
+  await dialog.getByRole("button", { name: "Einträge erstellen" }).click();
   const panel = page.getByRole("region", { name: "Dateien als Einträge hochladen" });
-  await expect(panel.getByText("2 Einträge angelegt")).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByText("2 Einträge erstellt")).toBeVisible({ timeout: 20_000 });
   await expect
     .poll(async () => z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await (await page.request.get(`/api/pages/${db}`)).json()).rows).map((r) => r.cells.title).sort())
     .toEqual([`Quittung ${stamp}`, `Vertrag ${stamp}`]);

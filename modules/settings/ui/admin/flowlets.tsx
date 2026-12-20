@@ -5,10 +5,11 @@
 // regardless) and a switch per Flowlet that blocks it everywhere.
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useCallback, useId, useState } from "react";
+import { PuzzlePiece } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { EmptyState, SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { InstanceSwitch, useInstanceSettings } from "./parts";
 
 type Row = { id: string; name: string; version: string; workspace: string; enabled: boolean; blocked: boolean };
@@ -117,7 +118,7 @@ export function FlowletAdminSettings() {
             ))}
           </ul>
         ) : (
-          <p className="ws-note">{t("Noch keine Flowlets.", "No Flowlets yet.")}</p>
+          <EmptyState icon={<PuzzlePiece size={20} />} title={t("Noch keine Flowlets", "No Flowlets yet")} />
         )}
       </SettingRow>
     </SettingGroup>

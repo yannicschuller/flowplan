@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Telefone: Alle Dialoge und Menüs öffnen als Blatt von unten mit Griff und Wischen zum Schließen, auch nach langem Drücken. Die Tastatur verdeckt keine Felder und Knöpfe mehr. Ziehen zum Aktualisieren in Posteingang, Aufgaben und Datenbanken, kurzes Gleiten beim Seitenwechsel, Haptik beim Abhaken.",
+  "en": "Phones: every dialog and menu opens as a sheet from the bottom with a handle and swipe to close, also after a long press. The keyboard no longer covers fields and buttons. Pull to refresh in the inbox, My tasks and databases, a short slide between pages, haptics when ticking and deleting.",
+  "issues": [
+    1354
+  ]
+}

@@ -232,6 +232,24 @@ export function defaultToolbarLayout(): ToolbarLayout {
   return { order: [...DEFAULT_TOOLBAR_ORDER], hidden: [...DEFAULT_HIDDEN] };
 }
 
+// On a touch phone the toolbar is one row above the keyboard that scrolls
+// sideways (#1354, mobile track): about eight 44 px buttons fit on screen,
+// so the default order put the link, headings and lists out of reach behind
+// underline, code and colour. There the default starts with what is used
+// most while writing on a phone – undo, bold, italic and the link, then the
+// text style, the task list (a button of its own: one tap, not the list
+// menu's two) and the list menu with indent and outdent right after it
+// (#785, what Tab and ⇧Tab do); the rest follows in its usual order. Only
+// the default changes: a layout of one's own (or the instance's) stays
+// exactly as chosen.
+export const PHONE_TOOLBAR_FIRST: ToolbarEntry[] = ["undo", "redo", "imageTools", "|", "bold", "italic", "link", "|", "heading", "taskList", "list", "indent", "outdent", "|"];
+export function phoneToolbarLayout(layout: ToolbarLayout): ToolbarLayout {
+  if (!isDefaultToolbarLayout(layout)) return layout;
+  const first = new Set(PHONE_TOOLBAR_FIRST.filter((e): e is ToolbarItem => e !== TOOLBAR_DIVIDER));
+  const rest = layout.order.filter((e) => isToolbarGroup(e) || e === TOOLBAR_DIVIDER || !first.has(e));
+  return { order: tidy([...PHONE_TOOLBAR_FIRST, ...rest]), hidden: layout.hidden.filter((item) => item !== "taskList") };
+}
+
 // Groups to apply with one click in the settings (#292's examples).
 export const TOOLBAR_GROUP_PRESETS = {
   lists: ["bulletList", "orderedList", "taskList"],

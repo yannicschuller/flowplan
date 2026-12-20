@@ -123,7 +123,7 @@ export default function TasksToDatabase<Result>({
       ) : !plan.tasks ? (
         <p className="muted">{t("Dieses Dokument enthält keine Aufgaben.", "This document has no tasks.")}</p>
       ) : !plan.databases.length ? (
-        <p className="muted">{t("Es gibt keine Datenbank, in der du Einträge anlegen darfst.", "There is no database you may add records to.")}</p>
+        <p className="muted">{t("Es gibt keine Datenbank, in der du Einträge erstellen darfst.", "There is no database you may add records to.")}</p>
       ) : (
         <form
           className="transfer-dialog tasks-to-database"

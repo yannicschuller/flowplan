@@ -117,7 +117,7 @@ export async function setRowAccess(user: Identity, raw: Parameters<typeof access
   if (!(await canManageRow(user, page, row)))
     throw new HttpError(
       403,
-      "Nur Besitzer der Datenbank und wer den Eintrag angelegt hat, ändern seine Rechte.",
+      "Nur Besitzer der Datenbank und wer den Eintrag erstellt hat, ändern seine Rechte.",
     );
   const seen = new Set<string>();
   for (const g of b.grants) {

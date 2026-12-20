@@ -214,7 +214,7 @@ async function intoDatabase(input: TaskRun, owner: Identity, action: TaskAction,
   try {
     await requirePage(owner, stored.id, true);
   } catch {
-    throw fail(rule, `${personName(owner)} darf in „${stored.title || "Ohne Titel"}“ nichts anlegen.`, 403);
+    throw fail(rule, `${personName(owner)} darf in „${stored.title || "Ohne Titel"}“ nichts erstellen.`, 403);
   }
   if (stored.locked) throw fail(rule, `„${stored.title || "Ohne Titel"}“ ist gesperrt.`, 409);
   if (await isEncryptedPage(stored)) throw fail(rule, "die Datenbank liegt in einem verschlüsselten Bereich, dort kann der Server nichts schreiben.");

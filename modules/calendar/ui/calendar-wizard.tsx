@@ -588,7 +588,7 @@ function CaldavStep({ draft, change, busy, connected, onConnect, missing }: Step
         />
         <small className="wizard-hint text-secondary-text text-sm-plus leading-body font-normal">
           {t(
-            "Lege dafür beim Anbieter ein eigenes App-Passwort an (bei iCloud Pflicht). K-Note speichert es verschlüsselt und nutzt es nur für die Synchronisierung.",
+            "Erstelle dafür beim Anbieter ein eigenes App-Passwort (bei iCloud Pflicht). K-Note speichert es verschlüsselt und nutzt es nur für die Synchronisierung.",
             "Create an app password of its own for this at your provider (required for iCloud). K-Note stores it encrypted and only uses it for the sync.",
           )}
         </small>
@@ -676,7 +676,7 @@ function SyncStep({ draft, change, calendars, status }: StepProps & { calendars:
       <dl className="m-0 display-grid gap-2.5">
         <div className={FACT_ROW}>
           <dt className="font-medium text-secondary-text">{t("Richtung", "Direction")}</dt>
-          <dd className="m-0">{t("In beide Richtungen: Einträge der Ansicht erscheinen im Kalender, und was du dort anlegst, verschiebst oder löschst, landet in der Datenbank", "Both ways: the view's records appear in the calendar, and what you add, move or delete there lands in the database")}</dd>
+          <dd className="m-0">{t("In beide Richtungen: Einträge der Ansicht erscheinen im Kalender, und was du dort erstellst, verschiebst oder löschst, landet in der Datenbank", "Both ways: the view's records appear in the calendar, and what you add, move or delete there lands in the database")}</dd>
         </div>
         <div className={FACT_ROW}>
           <dt className="font-medium text-secondary-text">{t("Wie oft", "How often")}</dt>

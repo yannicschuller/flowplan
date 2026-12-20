@@ -19,7 +19,8 @@ import { useEffectEvent } from "react";
 import { canScrollBack, sidewaysBoxes } from "@/modules/app-shell/sideways-scroll";
 import { OPEN_EDGE, drawerSwipeApplies, openFrom } from "@/modules/ui/edge-swipe";
 import { edgeSwipePref, onEdgeSwipePref as subscribeEdgeSwipePref, reportEdgeSwipe } from "@/modules/ui/edge-swipe-pref";
-import { nativeApp, nativeHaptic } from "@/modules/ui/native-app";
+import { nativeApp } from "@/modules/ui/native-app";
+import { haptic } from "@/modules/ui/haptics";
 import { PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { navDrawerShown } from "@/modules/app-shell/nav-drawer";
 
@@ -238,7 +239,7 @@ export function useDrawerSwipe(
         release();
         // Settled open or closed by the swipe: a light tick in the app
         // (#777); springing back to where it was stays quiet.
-        if (next !== was.open) nativeHaptic("light");
+        if (next !== was.open) haptic("light");
       }, 300);
     };
     // Once the drawer has the gesture, the page underneath gets nothing more

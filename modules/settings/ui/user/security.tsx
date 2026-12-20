@@ -88,7 +88,7 @@ function HtmlScripts({ data, act, busy }: { data: MySecurity; act: Act; busy: bo
         label={t("HTML-Dateien mit Skripten", "HTML files with scripts")}
         rows={files}
         rowKey={(f) => f.fileId}
-        empty={<p className="muted">{t("Keine Dateien – Skripte laufen nur, wenn du sie im Viewer startest.", "No files – scripts only run when you start them in the viewer.")}</p>}
+        empty={<EmptyState icon={<ShieldCheck size={20} />} title={t("Keine Dateien – Skripte laufen nur, wenn du sie im Viewer startest.", "No files – scripts only run when you start them in the viewer.")} />}
         columns={[
           { key: "file", header: t("Datei", "File"), primary: true, render: (f) => (f.available ? f.name : <span className="muted">{t("Nicht mehr verfügbar", "No longer available")}</span>) },
           { key: "page", header: t("Seite", "Page"), render: (f) => (f.available ? <a href={`#page=${f.pageId}`}>{f.page || t("Ohne Titel", "Untitled")}</a> : "") },
@@ -125,9 +125,9 @@ function checkText(c: SecurityCheck, t: T): CheckText {
       return c.state === "ok"
         ? { title: n === 1 ? t("1 Passkey eingerichtet", "1 passkey set up") : t(`${n} Passkeys eingerichtet`, `${n} passkeys set up`), text: t("Anmelden ohne Passwort – sicher gegen Phishing.", "Sign in without a password – safe against phishing.") }
         : {
-            title: t("Passkey anlegen", "Add a passkey"),
+            title: t("Passkey erstellen", "Add a passkey"),
             text: t("Fingerabdruck, Gesicht oder Geräte-PIN statt Passwort. Passkeys lassen sich nicht abfischen.", "Fingerprint, face or device PIN instead of a password. Passkeys cannot be phished."),
-            link: [account("passkeys"), t("Passkey anlegen", "Add passkey")],
+            link: [account("passkeys"), t("Passkey erstellen", "Add passkey")],
           };
     case "recovery":
       return c.state === "ok"
@@ -262,7 +262,7 @@ function Shared({ data }: { data: MySecurity }) {
     <SettingGroup
       id="shared"
       title={t("Was du geteilt hast", "What you shared")}
-      description={t("Links, öffentliche Seiten und Personen mit eigenem Zugriff auf Seiten, die du angelegt hast. Alles einzeln ansehen und schließen kannst du unter Freigaben.", "Links, public pages and people with their own access to pages you created. See and close each of them under Sharing.")}
+      description={t("Links, öffentliche Seiten und Personen mit eigenem Zugriff auf Seiten, die du erstellt hast. Alles einzeln ansehen und schließen kannst du unter Freigaben.", "Links, public pages and people with their own access to pages you created. See and close each of them under Sharing.")}
       actions={
         <a className="button" href={sharing}>
           {t("Alle Freigaben", "All shares")}
@@ -311,7 +311,7 @@ function Activity({ data }: { data: MySecurity }) {
         label={t("Anmeldungen & Änderungen", "Sign-ins & changes")}
         rows={data.activity}
         rowKey={(e) => String(e.id)}
-        empty={<p className="muted">{t("Noch nichts aufgezeichnet.", "Nothing recorded yet.")}</p>}
+        empty={<EmptyState icon={<Info size={20} />} title={t("Noch nichts aufgezeichnet.", "Nothing recorded yet.")} />}
         columns={[
           { key: "at", header: t("Wann", "When"), render: (e) => <span title={dateTime(e.at)}>{ago(e.at, t)}</span> },
           {

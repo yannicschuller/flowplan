@@ -287,7 +287,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                         "You're offline: what you write here stays on this device and goes into the day's page as soon as the connection is back.",
                       )
                     : t(
-                        "Noch nicht gespeichert: Die Seite für heute wird angelegt, sobald du etwas schreibst, eine Aufgabe abhakst, einen Wert einträgst oder eine Datei hinzufügst.",
+                        "Noch nicht gespeichert: Die Seite für heute wird erstellt, sobald du etwas schreibst, eine Aufgabe abhakst, einen Wert einträgst oder eine Datei hinzufügst.",
                         "Not saved yet: today's page is created as soon as you write something, tick a task, enter a value or add a file.",
                       )}
                 </p>

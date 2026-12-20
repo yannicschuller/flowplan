@@ -63,7 +63,7 @@ test("offline: a new record opens with an empty document; its text and title rea
   const { db, entry } = await setUp(page, `Offline-Einträge ${info.project.name} ${Date.now()}`);
 
   await context.setOffline(true);
-  await expect(page.locator(".topbar .offline-status-button")).toBeVisible();
+  await expect(page.locator(".topbar .offline-status-button")).toBeVisible({ timeout: 15_000 }); // After a few seconds offline (#1354).
   const content = await newRecord(page, entry, "Offline-Eintrag", "Unterwegs geschrieben.");
   await expect(entry.locator(".row-document-heading [role=status]")).toHaveText("Offline gespeichert");
   // Closed and opened again: the text comes from the device.
@@ -119,7 +119,7 @@ test("offline with a full device: a new record's document works in this window a
   const { db, entry } = await setUp(page, `Offline voll ${Date.now()}`);
 
   await context.setOffline(true);
-  await expect(page.locator(".topbar .offline-status-button")).toBeVisible();
+  await expect(page.locator(".topbar .offline-status-button")).toBeVisible({ timeout: 15_000 });
   await newRecord(page, entry, "Ohne Platz", "Nur im Fenster.");
   await expect(entry.locator(".row-document-heading [role=status]")).toHaveText("Nur in diesem Fenster – auf dem Gerät ist kein Platz");
 

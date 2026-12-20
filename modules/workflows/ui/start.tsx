@@ -129,7 +129,7 @@ export function StartScreen(props: Props) {
           intro={
             importing.unresolved.length
               ? t("Diese Verweise gibt es hier nicht. Wähle, was stattdessen gilt – oder lass sie leer und ergänze sie im Entwurf.", "These references do not exist here. Choose what applies instead – or leave them empty and fill them in the draft.")
-              : t("Alle Verweise sind zugeordnet. Der Workflow wird als Entwurf angelegt.", "All references are matched. The workflow is added as a draft.")
+              : t("Alle Verweise sind zugeordnet. Der Workflow wird als Entwurf erstellt.", "All references are matched. The workflow is added as a draft.")
           }
           gaps={unresolvedGaps(importing.unresolved, importing.mapped, t)}
           pageId={props.pageId}
@@ -236,7 +236,7 @@ function GapAssistant({
               });
             }}
           >
-            {t("Als Entwurf anlegen", "Create the draft")}
+            {t("Als Entwurf erstellen", "Create the draft")}
           </button>
         </div>
       </div>
@@ -382,7 +382,7 @@ function ResourceGap({ gap, id, label, value, pageId, ws, onChange, t }: { gap: 
               });
             }}
           >
-            {t("Adresse anlegen", "Create an address")}
+            {t("Adresse erstellen", "Create an address")}
           </button>
           {error && <small role="alert">{error}</small>}
         </div>

@@ -235,7 +235,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
         } else setNotice(null);
         return true;
       } catch (e) {
-        setNotice({ text: errorMessage(e) || t("Die Anmerkungen konnten nicht gespeichert werden.", "The annotations could not be saved."), error: true });
+        setNotice({ text: errorMessage(e) || t("Die Anmerkungen konnten nicht gespeichert werden. Versuche es noch einmal.", "The annotations could not be saved. Try again."), error: true });
         return false;
       }
     };

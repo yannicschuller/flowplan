@@ -357,7 +357,7 @@ export function Onboarding<RefreshResult>({
   const shown = features[feature];
   const stopped = busy || importing;
   return (
-    <Modal
+    <Modal sheet={false}
       open
       wide
       className="onboarding"
@@ -536,7 +536,7 @@ export function Onboarding<RefreshResult>({
                   </p>
                 )}
                 <p className="muted">
-                  {t(`Wir legen die gewählten Seiten im Bereich „${space.name}“ an. Du kannst auch einfach leer anfangen.`, `We create the chosen pages in the space “${space.name}”. You can also simply start empty.`)}
+                  {t(`Wir erstellen die gewählten Seiten im Bereich „${space.name}“. Du kannst auch einfach leer anfangen.`, `We create the chosen pages in the space “${space.name}”. You can also simply start empty.`)}
                 </p>
                 <div className="onboarding-starters display-grid gap-fixed-10 mt-fixed-12" role="group" aria-label={t("Seiten zum Start", "Pages to start with")}>
                   {offered.map((kind) => {
@@ -567,7 +567,7 @@ export function Onboarding<RefreshResult>({
                   <div className="onboarding-sample display-grid gap-fixed-12 items-center mt-fixed-12 p-[theme(--spacing-fixed-12)_theme(--spacing-fixed-14)]">
                     <Flask size={22} weight="duotone" aria-hidden />
                     <span>
-                      <strong>{sample ? t(`„${sample.name}“ ist angelegt`, `“${sample.name}” is ready`) : t("Erst einmal ausprobieren?", "Try things out first?")}</strong>
+                      <strong>{sample ? t(`„${sample.name}“ ist erstellt`, `“${sample.name}” is ready`) : t("Erst einmal ausprobieren?", "Try things out first?")}</strong>
                       <small>
                         {sample
                           ? t("Ein privater Bereich mit Beispielseiten. Entfernen nimmt genau diese Seiten wieder heraus.", "A private space with sample pages. Removing takes out exactly these pages again.")
@@ -575,7 +575,7 @@ export function Onboarding<RefreshResult>({
                       </small>
                     </span>
                     <button type="button" className="button compact" disabled={busy} onClick={toggleSample}>
-                      {sample ? t("Beispielbereich entfernen", "Remove sample space") : t("Beispielbereich anlegen", "Create sample space")}
+                      {sample ? t("Beispielbereich entfernen", "Remove sample space") : t("Beispielbereich erstellen", "Create sample space")}
                     </button>
                   </div>
                 )}
@@ -682,7 +682,7 @@ export function Onboarding<RefreshResult>({
             <h2 id="onboarding-done" tabIndex={-1} ref={heading}>{t("Alles bereit!", "All set!")}</h2>
             {[...created, ...importedPages].length > 0 && (
               <p>
-                {t("Angelegt:", "Created:")}{" "}
+                {t("Erstellt:", "Created:")}{" "}
                 {[...created, ...importedPages].map((page, index) => (
                   <span key={page.id}>
                     {index > 0 && ", "}
@@ -772,7 +772,7 @@ export function Onboarding<RefreshResult>({
             {current === "done"
               ? t("Los geht's", "Let's go")
               : current === "start" && starters.length
-                ? t(`${starters.length} anlegen und weiter`, `Create ${starters.length} and continue`)
+                ? t(`${starters.length} erstellen und weiter`, `Create ${starters.length} and continue`)
                 : t("Weiter", "Continue")}
           </button>
         )}

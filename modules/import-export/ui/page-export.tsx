@@ -81,7 +81,7 @@ export function PageExportDialog({
         showToast({ text: t("In die Zwischenablage kopiert.", "Copied to the clipboard.") });
         onClose();
       } catch (error) {
-        setError(actionMessage(error, t("Kopieren fehlgeschlagen.", "Copying failed.")));
+        setError(actionMessage(error, t("Kopieren fehlgeschlagen. Bitte erlaube den Zugriff auf die Zwischenablage.", "Copying failed. Please allow access to the clipboard.")));
       } finally {
         setBusy(false);
       }
@@ -112,7 +112,7 @@ export function PageExportDialog({
       else downloadBlob(`${exportName(page.title)}.${format === "zip" ? "zip" : "md"}`, await (await markdown()).blob());
       onClose();
     } catch (error) {
-      setError(actionMessage(error, t("Export fehlgeschlagen.", "Export failed.")));
+      setError(actionMessage(error, t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again.")));
     } finally {
       setBusy(false);
     }

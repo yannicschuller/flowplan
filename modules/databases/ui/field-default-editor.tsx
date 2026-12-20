@@ -29,8 +29,8 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
   const hint =
     draft.type === "date" && choice === "now"
       ? draft.noTime
-        ? t("Neue Einträge bekommen das Datum des Tages, an dem sie angelegt werden.", "New records get the date of the day they are created.")
-        : t("Neue Einträge bekommen den Zeitpunkt, zu dem sie angelegt werden.", "New records get the moment they are created.")
+        ? t("Neue Einträge bekommen das Datum des Tages, an dem sie erstellt werden.", "New records get the date of the day they are created.")
+        : t("Neue Einträge bekommen den Zeitpunkt, zu dem sie erstellt werden.", "New records get the moment they are created.")
       : t(
           "Neue Einträge ohne eigenen Wert bekommen ihn – auch aus Formularen, Automationen, Workflows und der API. Vorhandene Einträge ändern sich nicht.",
           "New records without a value of their own get it – also from forms, automations, workflows and the API. Existing records do not change.",
@@ -40,7 +40,7 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
     return (
       <SettingsGroup className="field-default" title={t("Standardwert", "Default value")}>
         {draft.type === "person" ? (
-          <SettingsToggle label={t("Ersteller – wer den Eintrag anlegt", "Creator – whoever creates the record")} hint={hint} checked={choice === "creator"} disabled={disabled} onChange={(on) => set(on ? { kind: "creator" } : undefined)} />
+          <SettingsToggle label={t("Ersteller – wer den Eintrag erstellt", "Creator – whoever creates the record")} hint={hint} checked={choice === "creator"} disabled={disabled} onChange={(on) => set(on ? { kind: "creator" } : undefined)} />
         ) : (
           <SettingsToggle label={t("Neue Einträge sind angehakt", "New records are checked")} hint={hint} checked={value === true} disabled={disabled} onChange={(on) => set(on ? { kind: "value", value: true } : undefined)} />
         )}
@@ -78,7 +78,7 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
         ))}
       </div>
     ) : (
-      <small className="muted">{t("Lege zuerst Optionen an.", "Add options first.")}</small>
+      <small className="muted">{t("Erstelle zuerst Optionen.", "Add options first.")}</small>
     );
   } else if (draft.type === "number")
     control = (

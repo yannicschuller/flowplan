@@ -96,8 +96,8 @@ export function RowAccess({
             <>
               <p className="muted">
                 {access === "private"
-                  ? t("Nur Besitzer der Datenbank, wer den Eintrag angelegt hat und die Freigaben unten sehen ihn.", "Only the database's owners, whoever created the record and the shares below see it.")
-                  : t("Alle mit Zugriff auf die Datenbank sehen den Eintrag; ändern dürfen ihn nur Besitzer, wer ihn angelegt hat und Freigaben mit „Bearbeiten“.", "Everyone with access to the database sees the record; only owners, whoever created it and shares with “Edit” may change it.")}{" "}
+                  ? t("Nur Besitzer der Datenbank, wer den Eintrag erstellt hat und die Freigaben unten sehen ihn.", "Only the database's owners, whoever created the record and the shares below see it.")
+                  : t("Alle mit Zugriff auf die Datenbank sehen den Eintrag; ändern dürfen ihn nur Besitzer, wer ihn erstellt hat und Freigaben mit „Bearbeiten“.", "Everyone with access to the database sees the record; only owners, whoever created it and shares with “Edit” may change it.")}{" "}
                 {t("Freigaben gehen nie über die Rechte an der Datenbank hinaus.", "Shares never go beyond the permissions on the database.")}
               </p>
               {grants.map((g) => (

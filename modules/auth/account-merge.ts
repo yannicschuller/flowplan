@@ -283,6 +283,10 @@ const userReferences = {
   "page_view_prefs.user_id": "move",
   // Personal filters on views (#1347): where both have them, the target's stay.
   "view_personal_filters.user_id": "move",
+  // The mail client's encrypted vault (docs/specs/mail.md): moves along
+  // unless the target has one of its own (then the target's stays). It is
+  // not bound to the account, so its passphrase still opens it.
+  "mail_vault.user_id": "move",
   "page_ink.updated_by": "move",
   "page_ink_versions.created_by": "move",
   "notebook_recordings.created_by": "move",

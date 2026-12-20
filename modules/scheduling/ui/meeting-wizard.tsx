@@ -155,7 +155,7 @@ export function MeetingWizard({
       showToast({ text: poll ? t("Terminabstimmung verschickt.", "Poll sent.") : t("Meeting geplant.", "Meeting planned.") });
       onSaved(created.id);
     } catch (e) {
-      setFailed(e instanceof Error && e.message.trim() ? e.message : t("Unbekannter Fehler.", "Unknown error."));
+      setFailed(e instanceof Error && e.message.trim() ? e.message : t("Das hat nicht geklappt. Bitte erneut versuchen.", "That did not work. Try again."));
     } finally {
       setBusy(false);
     }
@@ -189,7 +189,7 @@ export function MeetingWizard({
       note={
         failed ? (
           <p className="step-dialog-failed m-0 py-fixed-10 px-fixed-12 [background:var(--danger-soft)] text-danger text-sm-plus" role="alert">
-            {failed} {t("Das Meeting wurde nicht angelegt – nichts davon ist gespeichert.", "The meeting was not created – none of it was saved.")}
+            {failed} {t("Das Meeting wurde nicht erstellt – nichts davon ist gespeichert.", "The meeting was not created – none of it was saved.")}
           </p>
         ) : missing.length ? (
           <p className="step-dialog-failed m-0 py-fixed-10 px-fixed-12 [background:var(--danger-soft)] text-danger text-sm-plus" role="alert">
@@ -261,7 +261,7 @@ function WhatStep({ draft, change, field, missing, busy }: StepProps & { field: 
               "“Start the poll” proposes three times on the next working days right away – “Continue setting up” takes you through times, invitees and extras.",
             )
           : t(
-              "„Planen“ legt das Meeting gleich an – zur nächsten halben Stunde, 30 Minuten lang. „Weiter einrichten“ führt dich durch Zeit, Eingeladene und Extras.",
+              "„Planen“ erstellt das Meeting gleich – zur nächsten halben Stunde, 30 Minuten lang. „Weiter einrichten“ führt dich durch Zeit, Eingeladene und Extras.",
               "“Plan” creates the meeting right away – at the next half hour, 30 minutes long. “Continue setting up” takes you through time, invitees and extras.",
             )}
       </p>
@@ -386,7 +386,7 @@ function ExtrasStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogCont
       <label className={FIELD}>
         <span className={FIELD_LABEL}>{t("Agenda- und Protokollseite in", "Agenda and minutes page in")}</span>
         <Select value={draft.spaceId} onChange={(e) => change({ spaceId: e.target.value })}>
-          <option value="">{t("Keine Seite anlegen", "Don't create a page")}</option>
+          <option value="">{t("Keine Seite erstellen", "Don't create a page")}</option>
           {ctx.spaces.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}

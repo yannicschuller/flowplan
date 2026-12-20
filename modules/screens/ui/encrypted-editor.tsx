@@ -278,7 +278,7 @@ export default function EncryptedEditor({
     navigator.clipboard
       ?.writeText(`${location.origin}${blockLinkHref({ pageId, blockId: id })}`)
       .then(() => showToast({ text: t("Link zum Block kopiert", "Link to block copied") }))
-      .catch(() => report.current?.onError(t("Der Link konnte nicht kopiert werden.", "The link could not be copied.")));
+      .catch(() => report.current?.onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard.")));
   }), [bindCopyLink, editor, report, pageId, t]);
   // The writing assistant on the device only (never the server's: encrypted).
   const aiWrite = useAiAvailability("write", pageId, { device: true, encrypted: true });
@@ -465,7 +465,7 @@ export default function EncryptedEditor({
       form.set("purpose", "e2ee");
       form.set("file", new Blob([sealed], { type: "application/octet-stream" }), "encrypted.bin");
       const response = await postUpload(form, { headers: idempotencyHeaders() });
-      if (!response.ok) return fail(t("Hochladen fehlgeschlagen.", "Upload failed."));
+      if (!response.ok) return fail(t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
       const result = await response.json();
       if (editor.isDestroyed || !report.current) return;
       editor

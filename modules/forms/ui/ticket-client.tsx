@@ -88,7 +88,7 @@ export default function TicketClient({ token, initial }: { token: string; initia
                 !Array.isArray(data.messages) ||
                 !data.messages.some((m) => m.team === false && m.body === reply && m.id && !previous.has(m.id))
               ) {
-                throw new Error(serverMessage(data?.error) || t("Nachricht konnte nicht gesendet werden.", "The message could not be sent."));
+                throw new Error(serverMessage(data?.error) || t("Nachricht konnte nicht gesendet werden. Versuche es noch einmal.", "The message could not be sent. Try again."));
               }
               setTicket(data);
               setBody("");

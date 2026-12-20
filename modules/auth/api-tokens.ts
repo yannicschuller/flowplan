@@ -46,7 +46,7 @@ const tokenIdInput = z.string();
 // transitional bridge of modules/platform/db.ts (docs/architecture/database.md).
 export async function createApiToken(user: Identity, input: Parameters<typeof createTokenInput.parse>[0]) {
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar.");
-  if (user.apiScope) throw new HttpError(403, "API-Tokens können keine weiteren Tokens anlegen.");
+  if (user.apiScope) throw new HttpError(403, "API-Tokens können keine weiteren Tokens erstellen.");
   const b = createTokenInput.parse(input);
   // In the command's transaction: a person's new tokens are counted one at a time.
   await lockFor(`api-tokens:${user.id}`);

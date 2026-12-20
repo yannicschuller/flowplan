@@ -274,7 +274,7 @@ export default function ImportMapping({
     text: t("Text", "Text"),
     number: t("Zahl", "Number"),
     date: t("Datum", "Date"),
-    checkbox: t("Kontrollkästchen", "Checkbox"),
+    checkbox: t("Checkbox", "Checkbox"),
     url: "URL",
   } satisfies Record<NewFieldType, string>;
   const targets = importTargets(fields);
@@ -473,7 +473,7 @@ export default function ImportMapping({
         {!canCreate && (
           <p className="muted small" role="note">
             {t(
-              "Neue Eigenschaften kann nur anlegen, wer die Eigenschaften dieser Datenbank ändern darf. Spalten ohne Eigenschaft werden nicht übernommen.",
+              "Neue Eigenschaften kann nur erstellen, wer die Eigenschaften dieser Datenbank ändern darf. Spalten ohne Eigenschaft werden nicht übernommen.",
               "Only those who may change this database's properties can add new ones. Columns without a property are skipped.",
             )}
           </p>

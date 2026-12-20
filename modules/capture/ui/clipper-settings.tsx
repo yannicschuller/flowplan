@@ -78,7 +78,7 @@ export function ClipperSettings({
             <PuzzlePiece aria-hidden /> {t("Im Chrome Web Store installieren", "Install from the Chrome Web Store")}
           </a>
           <a className="button" href={settingsHash({ area: "settings", section: "api", anchor: "tokens" })}>
-            <Key aria-hidden /> {t("Token anlegen", "Create token")}
+            <Key aria-hidden /> {t("Token erstellen", "Create token")}
           </a>
         </SettingRow>
       </SettingGroup>

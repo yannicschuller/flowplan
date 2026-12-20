@@ -287,7 +287,7 @@ function WorkspaceWebhooks({ workspaceId, pages, onError, view }: WebhookProps) 
       actions={
         hooks?.length ? (
           <a className="button primary" href={webhookHash("new")}>
-            <Plus size={16} aria-hidden /> {t("Webhook anlegen", "Create webhook")}
+            <Plus size={16} aria-hidden /> {t("Webhook erstellen", "Create webhook")}
           </a>
         ) : undefined
       }
@@ -309,7 +309,7 @@ function WorkspaceWebhooks({ workspaceId, pages, onError, view }: WebhookProps) 
             title={t("Noch keine Webhooks", "No webhooks yet")}
             action={
               <a className="button primary" href={webhookHash("new")}>
-                <Plus size={16} aria-hidden /> {t("Webhook anlegen", "Create webhook")}
+                <Plus size={16} aria-hidden /> {t("Webhook erstellen", "Create webhook")}
               </a>
             }
           >
@@ -748,7 +748,7 @@ function WebhookEditor({
             {t("Abbrechen", "Cancel")}
           </a>
           <button className={cn("button primary", BAR_NARROW)} disabled={!draft.events.length || busy}>
-            {hook ? t("Änderungen speichern", "Save changes") : t("Webhook anlegen", "Create webhook")}
+            {hook ? t("Änderungen speichern", "Save changes") : t("Webhook erstellen", "Create webhook")}
           </button>
         </div>
       </form>

@@ -1,4 +1,4 @@
-// Administration → Benutzer → "Konto anlegen" (#433, modules/auth/account-create.ts):
+// Administration → Benutzer → "Konto erstellen" (#433, modules/admin/account-create.ts):
 // only administrators, the checks of sign-up, a link to set the password
 // (by e-mail or to hand over), once and for seven days, the workspace
 // option and the activity log.
@@ -174,7 +174,7 @@ test("with e-mail the link goes out, and opening it confirms the address", async
   await mail.flushMailQueue();
   const message = sent.find((m) => m.to === "ada@example.test")!;
   assert.ok(message, "an e-mail went out");
-  assert.match(message.subject, /account was created|Konto wurde angelegt/);
+  assert.match(message.subject, /account was created|Konto wurde erstellt/);
   assert.match(message.text, /7/);
   const link = message.text.match(/https:\/\/\S+/)![0];
   assert.match(link, /\/welcome\?token=/);

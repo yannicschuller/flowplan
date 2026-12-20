@@ -46,7 +46,7 @@ export default function WelcomePassword({ token, account, ...frame }: AuthFrame 
         intro={
           <p>
             {t(
-              "Dieser Link ist abgelaufen, wurde schon benutzt oder ist unvollständig. Bitte die Person, die dein Konto angelegt hat, um einen neuen Link. Hast du dein Passwort schon festgelegt, melde dich einfach an.",
+              "Dieser Link ist abgelaufen, wurde schon benutzt oder ist unvollständig. Bitte die Person, die dein Konto erstellt hat, um einen neuen Link. Hast du dein Passwort schon festgelegt, melde dich einfach an.",
               "This link has expired, was used already or is incomplete. Ask the person who created your account for a new link. If you have set your password already, just sign in.",
             )}
           </p>
@@ -66,7 +66,7 @@ export default function WelcomePassword({ token, account, ...frame }: AuthFrame 
       intro={
         <p>
           {t(
-            `Für dich wurde ein Konto angelegt: ${account.name} (${account.email}). Leg jetzt dein Passwort fest – danach bist du direkt angemeldet.`,
+            `Für dich wurde ein Konto erstellt: ${account.name} (${account.email}). Leg jetzt dein Passwort fest – danach bist du direkt angemeldet.`,
             `An account was created for you: ${account.name} (${account.email}). Set your password now – you are signed in right afterwards.`,
           )}
         </p>

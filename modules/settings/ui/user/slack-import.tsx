@@ -241,7 +241,7 @@ export function SlackImportRow() {
           {step.kind === "error" && step.text}
           {step.kind === "done" &&
             t(
-              `${step.summary.conversations.created} Unterhaltungen angelegt, ${step.summary.conversations.existing} ergänzt; ${step.summary.messages} Nachrichten, ${step.summary.replies} Antworten, ${step.summary.reactions} Reaktionen und ${step.summary.files} Dateien importiert. Übersprungen: ${step.summary.conversations.skipped} Unterhaltungen, ${step.summary.skipped.messages + step.summary.skipped.retention} Nachrichten, ${step.summary.skipped.reactions} Reaktionen; ${step.summary.again} waren schon da.`,
+              `${step.summary.conversations.created} Unterhaltungen erstellt, ${step.summary.conversations.existing} ergänzt; ${step.summary.messages} Nachrichten, ${step.summary.replies} Antworten, ${step.summary.reactions} Reaktionen und ${step.summary.files} Dateien importiert. Übersprungen: ${step.summary.conversations.skipped} Unterhaltungen, ${step.summary.skipped.messages + step.summary.skipped.retention} Nachrichten, ${step.summary.skipped.reactions} Reaktionen; ${step.summary.again} waren schon da.`,
               `${step.summary.conversations.created} conversations created, ${step.summary.conversations.existing} added to; ${step.summary.messages} messages, ${step.summary.replies} replies, ${step.summary.reactions} reactions and ${step.summary.files} files imported. Skipped: ${step.summary.conversations.skipped} conversations, ${step.summary.skipped.messages + step.summary.skipped.retention} messages, ${step.summary.skipped.reactions} reactions; ${step.summary.again} were there already.`,
             )}
         </p>

@@ -102,7 +102,7 @@ function DefaultDatabase({ workspaceId }: { workspaceId: string }) {
         id="capture-default"
         label={t("Datenbank zum Erfassen", "Database for capturing")}
         description={t(
-          `Teilen, Web-Clipper und „Schnell erfassen“${keyHints.action("capture") && ` (${keyHints.action("capture")})`} legen Einträge in dieser Datenbank an, etwa in deinem Eingang. Die Standardvorlage der Datenbank wird übernommen.`,
+          `Teilen, Web-Clipper und „Schnell erfassen“${keyHints.action("capture") && ` (${keyHints.action("capture")})`} erstellen Einträge in dieser Datenbank, etwa in deinem Eingang. Die Standardvorlage der Datenbank wird übernommen.`,
           `Share, the web clipper and “Quick capture”${keyHints.action("capture") && ` (${keyHints.action("capture")})`} create records in this database, e.g. your inbox. The database's default record template applies.`,
         )}
       >

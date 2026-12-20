@@ -9,6 +9,7 @@
 //                      accounts see (#378), with "apply to all"
 //   Neue Konten        the default formatting toolbar (#292), starter content (#381)
 //   Anrufe             recordings and transcripts of calls (#954)
+//   Mail               the mail client (docs/specs/mail.md)
 //   Einstellungsdatei  the instance settings file (#447)
 // The version strip, the HTTPS note and a newer release stay above the tabs.
 import { formatDateTime } from "@/modules/ui/clock";
@@ -26,6 +27,7 @@ import { InstanceToolbarLayout } from "./toolbar-layout-default";
 import { StarterContent } from "./starter-content";
 import { InstanceModules, InstanceModulesOff } from "./modules-default";
 import { CallsMedia } from "./calls-media";
+import { MailClientSettings } from "./mail-client";
 import { SettingsFile } from "./settings-file";
 import BrandingSettings from "./branding";
 import { DiagnosticsCopy } from "../diagnostics-copy";
@@ -106,6 +108,7 @@ export default function GeneralSection() {
           features: t("Funktionen", "Features"),
           "new-accounts": t("Neue Konten", "New accounts"),
           calls: t("Anrufe", "Calls"),
+          mail: t("Mail", "Mail"),
           file: t("Einstellungsdatei", "Settings file"),
         }}
       >
@@ -132,6 +135,9 @@ export default function GeneralSection() {
           ) : tab === "calls" ? (
             // Recordings and transcripts of calls (#954).
             <CallsMedia />
+          ) : tab === "mail" ? (
+            // The mail client (docs/specs/mail.md): switch, AI, OAuth client ids, relay limits.
+            <MailClientSettings />
           ) : tab === "file" ? (
             // The instance settings file (#447): instance, AI and limits in one file.
             <SettingsFile />

@@ -18,6 +18,7 @@ import { InkLayer } from "@/modules/notebooks/ui/ink/ink-layer";
 import { useInkEditor } from "@/modules/notebooks/ui/ink/use-ink-editor";
 import { emptyInk } from "@/modules/shared/ink/model";
 import type { PageSize } from "@/modules/shared/ink/coords";
+import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 
 const SHEET = "scratch";
 // Tailwind (unit U4+): study-scratchpad (tests/browser/study-handwriting.spec.ts)
@@ -30,6 +31,7 @@ function textColor(el: Element) {
 }
 
 export default function Scratchpad({ onClose }: { onClose: () => void }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const editor = useInkEditor(emptyInk(), { active: true });
@@ -102,7 +104,7 @@ export default function Scratchpad({ onClose }: { onClose: () => void }) {
         >
           <Trash size={18} />
         </button>
-        <button type="button" className="icon-button" onClick={onClose} title={t("Notizzettel schließen (Esc)", "Close scratchpad (Esc)")} aria-label={t("Notizzettel schließen", "Close scratchpad")}>
+        <button type="button" className="icon-button" onClick={onClose} title={t("Notizzettel schließen", "Close scratchpad") + keyHints.suffix("Escape")} aria-label={t("Notizzettel schließen", "Close scratchpad")}>
           <X size={18} />
         </button>
       </div>

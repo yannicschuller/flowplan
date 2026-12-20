@@ -97,6 +97,7 @@ import { queueDrawingStart } from "@/modules/ui/ui/ink/drawing-start";
 import { newDrawBlockId } from "@/modules/document-model/draw-block-node";
 import { Select } from "@/modules/ui/ui/select";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import {
   FlowCode,
   highlightColors,
@@ -145,7 +146,7 @@ import { showsFormattingToolbar } from "@/modules/shared/toolbar-pref";
 import { useToolbarLayout } from "@/modules/documents/toolbar-layout-client";
 import { moduleShownIn, SLASH_MODULE } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
-import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem } from "@/modules/shared/toolbar-layout";
+import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, phoneToolbarLayout, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem } from "@/modules/shared/toolbar-layout";
 import { toolbarGroupLabel } from "@/modules/documents/toolbar-layout-labels";
 import { collaborationCursors } from "@/modules/editor-kit/collaboration-cursors";
 import { registerSave, takeRide, type Ride } from "@/modules/editor-kit/cursor-ride";
@@ -653,8 +654,10 @@ function TiptapSession({
     else if ((event.type === "focus" || event.type === "focusin") && performance.now() - lastPointer.current < 600) return;
     setToolbarResting(!!target.closest(".linked-database"));
   };
-  // Its buttons as the person chose them (#292, modules/shared/toolbar-layout.ts).
-  const layout = useToolbarLayout();
+  // Its buttons as the person chose them (#292, modules/shared/toolbar-layout.ts); on
+  // a touch phone the default starts with what is used most there.
+  const chosenLayout = useToolbarLayout();
+  const layout = useMemo(() => (touchPhone ? phoneToolbarLayout(chosenLayout) : chosenLayout), [touchPhone, chosenLayout]);
   // With the keyboard open a record's toolbar docks above it (and offers the
   // button) only while one writes in that record (app/globals.css,
   // .row-document … :focus-within, .record-toolbar); a document's is docked
@@ -1682,7 +1685,7 @@ function TiptapSession({
       }
       showToast({ text: t("Link zum Block kopiert", "Link to block copied") });
     } catch (e) {
-      actionFailed(e, t("Der Link konnte nicht kopiert werden.", "The link could not be copied."));
+      actionFailed(e, t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
     }
   }, [blockIdAt, onError, t, pageId, rowId, host, actionFailed]);
   const pluginActions = useMemo<EditorPluginActions>(() => ({
@@ -3149,8 +3152,8 @@ function TiptapSession({
             name: t("Seite", "Page"),
             keywords: SUB_PAGE_KEYWORDS,
             description: rowId
-              ? t("Neue Unterseite des Eintrags anlegen und hier verlinken", "Create a sub-page of the record and link it here")
-              : t("Neue Unterseite anlegen und hier verlinken", "Create a sub-page and link it here"),
+              ? t("Neue Unterseite des Eintrags erstellen und hier verlinken", "Create a sub-page of the record and link it here")
+              : t("Neue Unterseite erstellen und hier verlinken", "Create a sub-page and link it here"),
             icon: FilePlus,
           } satisfies SlashActionItem,
         ]
@@ -3200,7 +3203,7 @@ function TiptapSession({
       group: "media",
       name: t("Whiteboard", "Whiteboard"),
       keywords: ["board", "canvas"],
-      description: t("Board anzeigen oder neu anlegen", "Show or create a board"),
+      description: t("Board anzeigen oder neu erstellen", "Show or create a board"),
       icon: PresentationChart,
       run: () => {
         setBoardSearch("");
@@ -4139,7 +4142,7 @@ function TiptapSession({
                     }
                   >
                     <Dropdown.Portal>
-                      <Dropdown.Content collisionPadding={safeCollisionPadding()}
+                      <MenuContent collisionPadding={safeCollisionPadding()}
                         className="dropdown color-menu"
                         sideOffset={6}
                         onCloseAutoFocus={(event) => event.preventDefault()}
@@ -4184,7 +4187,7 @@ function TiptapSession({
                         >
                           {t("Farben entfernen", "Remove colours")}
                         </Dropdown.Item>
-                      </Dropdown.Content>
+                      </MenuContent>
                     </Dropdown.Portal>
                   </ToolbarDropdown>
                 ),
@@ -4425,7 +4428,7 @@ function TiptapSession({
               };
               return toolbarEntries(layout, applies).map((entry, i) =>
                 entry === TOOLBAR_DIVIDER ? (
-                  <span key={`divider-${i}`} className="toolbar-separator pointer-events-none h-fixed-18 w-fixed-1 [background:var(--border)]" role="separator" />
+                  <span key={`divider-${i}`} className="toolbar-separator pointer-events-none h-fixed-16 w-fixed-1 [background:var(--border)]" role="separator" />
                 ) : isToolbarGroup(entry) ? (
                   <ToolbarGroupMenu
                     key={entry.join("+")}
@@ -4928,7 +4931,7 @@ function TiptapSession({
               }
             }}
           >
-            {t("Neues Whiteboard anlegen", "Create new whiteboard")}
+            {t("Neues Whiteboard erstellen", "Create new whiteboard")}
           </button>
           {pages
             .filter(

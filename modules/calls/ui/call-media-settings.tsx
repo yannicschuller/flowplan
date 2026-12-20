@@ -22,7 +22,7 @@ type T = ReturnType<typeof useT>;
 // A background to choose: its picture (or a sample of the blur) and its name.
 const EFFECT = cn(
   "flex min-w-0 cursor-pointer flex-col items-stretch gap-0.75 rounded-control border border-border [background:var(--surface)] p-0.75 font-call-xs text-foreground",
-  "enabled:hover-any:[background:var(--hover)] hover:[background:var(--hover)] disabled:cursor-default disabled:opacity-50",
+  "enabled:hover-any:[background:var(--hover)] hover:[background:var(--hover)] disabled:cursor-default disabled:opacity-(--disabled-opacity)",
 );
 const SAMPLE = cn("block aspect-video h-auto w-full rounded-[calc(var(--radius)-0.125rem)] object-cover");
 const backgroundName = (t: T, id: Background) =>

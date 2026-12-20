@@ -16,7 +16,7 @@ So verlinkst du jede neue Unterseite einer Übersichtsseite automatisch dort –
 
 1. In der Seitenleiste **+ → Workflow** wählen und einen Titel geben.
 2. Auf der leeren Fläche die Vorlage **Unterseiten auf der Übersicht verlinken** wählen.
-3. Der kurze Assistent fragt nach der **Übersichtsseite** und ob eine **Kurzbeschreibung mit KI** dazukommt. **Als Entwurf anlegen**.
+3. Der kurze Assistent fragt nach der **Übersichtsseite** und ob eine **Kurzbeschreibung mit KI** dazukommt. **Als Entwurf erstellen**.
 4. **Probelauf** (nichts wird verändert) oder **Testlauf** (echt, als du) – das Ergebnis steht an jedem Knoten.
 5. **Aktivieren**. Ab jetzt landet jede neue Unterseite als „• Link – Kurztext“ auf der Übersicht, nie doppelt.
 
@@ -35,8 +35,8 @@ Eine neue Workflow-Seite zeigt vier Wege:
 | Erinnerung vor Fälligkeit | Zwei Tage vor dem Datum um 9:00 → nur wenn nicht erledigt → Verantwortliche per Push erinnern |
 | Formular → KI-Kategorie → Zuweisung | Formularantwort → KI ordnet einer Kategorie zu → je Kategorie zuständig machen und benachrichtigen; unklar → Teamleitung |
 | Wochenbericht | Freitags 15:00 → diese Woche erledigte Einträge finden → KI fasst zusammen → Berichtsseite anlegen → optional im Chat posten |
-| Eingehende Mail → Ticket | E-Mail an die Adresse des Workflows → KI liest Titel, Beschreibung, Dringlichkeit → Eintrag anlegen → Absender bestätigen |
-| Webhook → Eintrag | Ein anderer Dienst ruft die Adresse des Workflows auf → Eintrag anlegen |
+| Eingehende Mail → Ticket | E-Mail an die Adresse des Workflows → KI liest Titel, Beschreibung, Dringlichkeit → Eintrag erstellen → Absender bestätigen |
+| Webhook → Eintrag | Ein anderer Dienst ruft die Adresse des Workflows auf → Eintrag erstellen |
 
 - **Mit KI entwerfen** – ein Satz genügt, siehe [KI-Builder](#ki-builder).
 - **Aus Datei importieren** – eine exportierte Workflow-Datei, siehe [Export und Import](#export-und-import).
@@ -71,7 +71,7 @@ Eingebaute Werte: `$heute`, `$jetzt`, `$lauf`, `$workflow`, `$ausführende`, in 
 
 ## Testen
 
-- **Probelauf**: Schreibende Knoten berichten nur, was sie täten („würde Eintrag anlegen …“); E-Mail, Chat und Push gehen nicht raus, Warten wird übersprungen, Freigaben gelten als genehmigt oder abgelehnt (wählbar). KI-Knoten laufen und kosten Tokens. Ein Probelauf prüft dieselben Rechte wie Test- und Live-Läufe: An privaten Einträgen, geschützten Eigenschaften, Journalen mit PIN und verschlüsselten Bereichen scheitert er genauso. {since=0.11.5}
+- **Probelauf**: Schreibende Knoten berichten nur, was sie täten („würde Eintrag erstellen …“); E-Mail, Chat und Push gehen nicht raus, Warten wird übersprungen, Freigaben gelten als genehmigt oder abgelehnt (wählbar). KI-Knoten laufen und kosten Tokens. Ein Probelauf prüft dieselben Rechte wie Test- und Live-Läufe: An privaten Einträgen, geschützten Eigenschaften, Journalen mit PIN und verschlüsselten Bereichen scheitert er genauso. {since=0.11.5}
 - **Testlauf**: führt echt aus – als **du**, nicht als die ausführende Person. Bestimmen KI- oder Auslöser-Daten Empfänger oder Ziele, braucht auch ein Testlauf die [Einstellung dafür](#einstellungen-des-workflows); ein Probelauf geht immer. {since=0.10.0}
 - Daten des Auslösers: **Beispiel**, **letztes echtes Ereignis**, ein **Eintrag** oder eine **Seite** zum Auswählen oder **eigene Werte**. Das Beispiel nennt keine echte Seite und keinen echten Eintrag: Schreibt ein Schritt in die Seite oder den Eintrag des Auslösers, sagt der Lauf, dass du dafür eine Seite, einen Eintrag oder das letzte echte Ereignis wählen sollst. {since=0.13.0}
 

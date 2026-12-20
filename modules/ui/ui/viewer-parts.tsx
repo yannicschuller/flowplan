@@ -61,7 +61,7 @@ export function ViewerTool({ labelled, className, ...props }: ComponentProps<"bu
     <button
       type="button"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center gap-1.5 min-w-8.5 h-8.5 py-0 px-2 rounded-[0.5rem] bg-transparent text-secondary-text text-md cursor-pointer [&:hover:not(:disabled):not([aria-pressed=true]):not([aria-expanded=true])]:bg-hover [&:hover:not(:disabled):not([aria-pressed=true]):not([aria-expanded=true])]:text-foreground aria-pressed:bg-blue-light aria-pressed:text-accent-strong aria-expanded:bg-blue-light aria-expanded:text-accent-strong disabled:opacity-45 disabled:cursor-default focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2",
+        "inline-flex shrink-0 items-center justify-center gap-1.5 min-w-8.5 h-8.5 py-0 px-2 rounded-[0.5rem] bg-transparent text-secondary-text text-md cursor-pointer [&:hover:not(:disabled):not([aria-pressed=true]):not([aria-expanded=true])]:bg-hover [&:hover:not(:disabled):not([aria-pressed=true]):not([aria-expanded=true])]:text-foreground aria-pressed:bg-blue-light aria-pressed:text-accent-strong aria-expanded:bg-blue-light aria-expanded:text-accent-strong disabled:opacity-(--disabled-opacity) disabled:cursor-default focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2",
         labelled && "max-sm:[&_span]:hidden",
         className,
       )}
@@ -121,7 +121,7 @@ export function ViewerProblem({ problem, text, src, name }: { problem: PreviewPr
             ? t("Die Datei ist zu groß für die Vorschau. Du kannst sie herunterladen.", "The file is too large for the preview. You can download it.")
             : problem === "missing"
               ? t("Diese Datei ist nicht (mehr) verfügbar.", "This file is not available (any more).")
-              : t("Die Vorschau konnte nicht geladen werden.", "The preview could not be loaded."))}
+              : t("Die Vorschau konnte nicht geladen werden. Du kannst die Datei herunterladen.", "The preview could not be loaded. You can download the file."))}
       </p>
       {problem !== "missing" && (
         <a className="button" href={src} download={name}>

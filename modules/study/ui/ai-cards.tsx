@@ -364,7 +364,7 @@ export function StudyAiCards({
             )}
             <p className="muted">
               {t(
-                "Die KI schlägt nur Karten aus der Quelle vor; du prüfst sie, bevor etwas angelegt wird.",
+                "Die KI schlägt nur Karten aus der Quelle vor; du prüfst sie, bevor etwas erstellt wird.",
                 "The AI only proposes cards from the source; you review them before anything is added.",
               )}
             </p>

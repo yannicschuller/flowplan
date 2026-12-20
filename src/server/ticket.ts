@@ -20,7 +20,7 @@ export async function ticketData(token: string) {
               "Diese Anfrage gibt es nicht oder nicht mehr. Prüfe den Link aus deiner E-Mail.",
               "This request does not exist or no longer exists. Check the link from your e-mail.",
             )
-          : t("Die Anfrage konnte nicht geladen werden.", "The request could not be loaded."),
+          : t("Die Anfrage konnte nicht geladen werden. Lade die Seite neu.", "The request could not be loaded. Reload the page."),
     }
   }
 }

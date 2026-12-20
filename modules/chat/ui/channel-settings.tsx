@@ -432,7 +432,7 @@ function LinkedPage({ ctx, channel, update }: { ctx: ChatContext; channel: Chann
                 aria-expanded={open && matches.length > 0}
                 aria-controls={`${id}-pages`}
                 aria-label={linked ? t("Andere Seite verknüpfen", "Link another page") : t("Seite verknüpfen", "Link a page")}
-                placeholder={linked ? t("Andere Seite suchen …", "Search another page…") : t("Seite oder Datenbank suchen …", "Search a page or database…")}
+                placeholder={linked ? t("Andere Seite suchen …", "Search another page …") : t("Seite oder Datenbank suchen …", "Search a page or database …")}
                 value={query}
                 onFocus={() => setOpen(true)}
                 onChange={(e) => {
@@ -523,7 +523,7 @@ function MembersSection({
     p.admin === "space"
       ? t("Verwaltet den Bereich", "Manages the space")
       : p.admin === "creator"
-        ? t("Hat den Kanal angelegt", "Created the channel")
+        ? t("Hat den Kanal erstellt", "Created the channel")
         : p.admin === "promoted"
           ? t("Kanal-Admin", "Channel admin")
           : null;
@@ -667,7 +667,7 @@ function MembersSection({
         {isChannel && (
           <p className="m-0 border-t border-t-border px-4 py-3 text-sm leading-normal text-muted-foreground">
             {t(
-              "Kanal-Admins sind, wer den Bereich verwaltet, wer den Kanal angelegt hat, und wen ein Kanal-Admin dazu macht. Sie legen die Rechte fest.",
+              "Kanal-Admins sind, wer den Bereich verwaltet, wer den Kanal erstellt hat, und wen ein Kanal-Admin dazu macht. Sie legen die Rechte fest.",
               "Channel admins are the people who manage the space, whoever created the channel and anyone a channel admin promotes. They set the permissions.",
             )}
           </p>

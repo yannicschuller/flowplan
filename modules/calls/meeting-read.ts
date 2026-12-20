@@ -50,7 +50,7 @@ export const TEXTS = {
   occurrence: "Zu dieser Zeit findet kein Termin der Serie statt.",
   poll: "Für dieses Meeting läuft keine Terminabstimmung.",
   slot: "Diese Zeit steht nicht zur Wahl.",
-  space: "Wähle einen Bereich, in dem du Seiten anlegen darfst.",
+  space: "Wähle einen Bereich, in dem du Seiten erstellen darfst.",
   past: "Der Beginn liegt zu weit in der Vergangenheit.",
 };
 

@@ -31,7 +31,7 @@
   color: var(--text);
 }
 .dp-head .dp-nav:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 .dp-title {

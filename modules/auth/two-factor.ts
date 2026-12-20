@@ -228,7 +228,7 @@ export async function disableTotp(userId: string, input: Parameters<typeof confi
   const t = tr(locale);
   if (!(await totpEnabled(userId))) return await twoFactorStatus(userId);
   if (await twoFactorRequired(userId) && !(await hasPasskey(userId)))
-    throw new HttpError(409, t("Auf dieser Instanz ist die Zwei-Faktor-Anmeldung vorgeschrieben. Lege zuerst einen Passkey an.", "Two-factor sign-in is required on this instance. Add a passkey first."));
+    throw new HttpError(409, t("Auf dieser Instanz ist die Zwei-Faktor-Anmeldung vorgeschrieben. Erstelle zuerst einen Passkey.", "Two-factor sign-in is required on this instance. Add a passkey first."));
   await confirmWithPasswordOrCode(userId, input, address, t);
   // An administrator's account is marked: whether they were one at this
   // moment decides the incident (modules/auth/security-detect.ts), not later.

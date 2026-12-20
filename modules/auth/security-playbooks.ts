@@ -163,7 +163,7 @@ export const securityPlaybooks = {
   },
   instance_policy_change: {
     meaning: {
-      de: "Ein Admin hat den Zugang zur Instanz geöffnet – Registrierung für alle, Demo-Konten, Einladungslinks oder Notfallzugriff eingeschaltet, die Zwei-Faktor-Pflicht gelockert – oder eine SSO-Gruppenzuordnung angelegt oder entfernt, die ganze Gruppen des Identitätsanbieters in einen Arbeitsbereich bringt.",
+      de: "Ein Admin hat den Zugang zur Instanz geöffnet – Registrierung für alle, Demo-Konten, Einladungslinks oder Notfallzugriff eingeschaltet, die Zwei-Faktor-Pflicht gelockert – oder eine SSO-Gruppenzuordnung erstellt oder entfernt, die ganze Gruppen des Identitätsanbieters in einen Arbeitsbereich bringt.",
       en: "An admin opened access to the instance – sign-up for everyone, demo accounts, invite links or emergency access switched on, the two-factor requirement relaxed – or added or removed an SSO group mapping, which brings whole groups of the identity provider into a workspace.",
     },
     harmless: { de: "Eine geplante Änderung durch einen Admin – dann reicht es, sie zu bestätigen.", en: "A planned change by an admin – then it is enough to confirm it." },

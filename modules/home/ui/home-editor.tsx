@@ -11,6 +11,7 @@ import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useCallback, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import {
   ArrowDown,
   ArrowUp,
@@ -386,7 +387,7 @@ export default function HomeEditor({
               <DotsThree size={16} aria-hidden />
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content className="dropdown" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()}>
+              <MenuContent className="dropdown" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()}>
                 <Dropdown.CheckboxItem className="dropdown-item" checked={everywhere} onCheckedChange={(v) => setEverywhere(v === true)}>
                   <Dropdown.ItemIndicator>
                     <Check size={14} />
@@ -407,7 +408,7 @@ export default function HomeEditor({
                 <Dropdown.Item className="dropdown-item danger" onSelect={() => setConfirmReset(true)}>
                   {t("Zurücksetzen …", "Reset …")}
                 </Dropdown.Item>
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
           <button type="button" className="button compact" onClick={() => onDone()} disabled={busy}>
@@ -477,7 +478,7 @@ export default function HomeEditor({
                         <ArrowsOutSimple size={15} />
                       </Dropdown.Trigger>
                       <Dropdown.Portal>
-                        <Dropdown.Content className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+                        <MenuContent className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                           <Dropdown.RadioGroup value={w.size} onValueChange={(v) => {
                             const size = widgetSizes.find((item) => item === v);
                             if (size) resize(w, size);
@@ -491,7 +492,7 @@ export default function HomeEditor({
                               </Dropdown.RadioItem>
                             ))}
                           </Dropdown.RadioGroup>
-                        </Dropdown.Content>
+                        </MenuContent>
                       </Dropdown.Portal>
                     </Dropdown.Root>
                     <button type="button" className="icon-button" aria-label={t(`${name} einstellen`, `Settings of ${name}`)} title={t("Einstellungen", "Settings")} onClick={() => setSettings(w.id)}>
@@ -1047,7 +1048,7 @@ function HabitFields({ workspaceId, value, onChange }: { workspaceId: string; va
           ))}
         </Select>
       </label>
-      <p className="muted">{t("Eine Datenbank mit einem Datum und Kontrollkästchen: jeder Tag ein Eintrag, jedes Kästchen eine Gewohnheit.", "A database with a date and checkboxes: one record per day, one checkbox per habit.")}</p>
+      <p className="muted">{t("Eine Datenbank mit einem Datum und Checkboxen: jeder Tag ein Eintrag, jedes Kästchen eine Gewohnheit.", "A database with a date and checkboxes: one record per day, one checkbox per habit.")}</p>
     </>
   );
 }

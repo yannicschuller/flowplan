@@ -137,7 +137,7 @@ export function QuestionEditor({
           <button type="button" className="text-button" disabled={disabled || options.length >= 60} onClick={() => onText({ options: [...options, t(`Option ${options.length + 1}`, `Option ${options.length + 1}`)] })}>
             <Plus /> {t("Antwort hinzufügen", "Add answer")}
           </button>
-          <small className="muted">{t("Tipp: mehrere Zeilen einfügen legt mehrere Antworten an.", "Tip: pasting several lines adds several answers.")}</small>
+          <small className="muted">{t("Tipp: mehrere Zeilen einfügen erstellt mehrere Antworten.", "Tip: pasting several lines adds several answers.")}</small>
           <div className={ROW}>
             {q.type !== "ranking" && (
               <label className="checkbox-label">

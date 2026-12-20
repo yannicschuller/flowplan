@@ -51,7 +51,7 @@ export async function filePagePlace(user: Identity, raw: { spaceId: unknown; par
   const space = await one<SpaceRow>("SELECT * FROM spaces WHERE id=? AND deleted_at IS NULL", spaceId);
   if (!space) throw new HttpError(404, ct("Bereich nicht gefunden.", "Space not found."));
   await requireMember(user, space.workspace_id, "editor");
-  if (!writes(await spaceRole(user, space))) throw new HttpError(403, ct("Du darfst in diesem Bereich keine Seiten anlegen.", "You may not create pages in this space."));
+  if (!writes(await spaceRole(user, space))) throw new HttpError(403, ct("Du darfst in diesem Bereich keine Seiten erstellen.", "You may not create pages in this space."));
   if (space.encrypted || space.encrypt_titles)
     throw new HttpError(409, ct("In verschlüsselten Bereichen geht das Hochladen als Seite nicht.", "Uploading as pages is not available in encrypted spaces."));
   await requireModule(kindModule(kind));

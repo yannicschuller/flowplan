@@ -98,7 +98,7 @@ export default function SpacesSection() {
         ) : (
           <div className="setting-row wide">
             <EmptyState icon={<FolderSimple size={20} />} title={t("Keine Bereiche mit Verwaltungsrechten", "No spaces you can manage")}>
-              {t("Bereiche, die du anlegst oder die dir übertragen werden, erscheinen hier.", "Spaces you create or that are handed to you show here.")}
+              {t("Bereiche, die du erstellst oder die dir übertragen werden, erscheinen hier.", "Spaces you create or that are handed to you show here.")}
             </EmptyState>
           </div>
         )}

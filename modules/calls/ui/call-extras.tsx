@@ -284,7 +284,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
                 ) : (
                   boards.create && (
                     <label className={CHECK}>
-                      <input type="checkbox" checked={newBoard} onChange={(e) => setNewBoard(e.target.checked)} /> {t("Whiteboard für die Räume anlegen", "Create a whiteboard for the rooms")}
+                      <input type="checkbox" checked={newBoard} onChange={(e) => setNewBoard(e.target.checked)} /> {t("Whiteboard für die Räume erstellen", "Create a whiteboard for the rooms")}
                     </label>
                   )
                 )}

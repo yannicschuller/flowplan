@@ -59,7 +59,7 @@ export function addImportedOptions(fields: Field[], rows: Row["cells"][]) {
   if (total > IMPORT_NEW_OPTIONS_LIMIT)
     throw new HttpError(
       400,
-      `Der Import würde ${total} neue Auswahl-Optionen anlegen (höchstens ${IMPORT_NEW_OPTIONS_LIMIT}). Passt die Spalte zur Eigenschaft?`,
+      `Der Import würde ${total} neue Auswahl-Optionen erstellen (höchstens ${IMPORT_NEW_OPTIONS_LIMIT}). Passt die Spalte zur Eigenschaft?`,
     );
   for (const f of next)
     if (added.has(f.id) && (f.options?.length || 0) > OPTIONS_MAX)

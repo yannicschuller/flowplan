@@ -267,7 +267,7 @@ function StartTiles({ area, list }: { area: "settings" | "admin"; list: StartTil
         <li key={tile.id}>
           <a
             className={cn(
-              "sv-start-tile display-grid h-full gap-1.5 rounded-[0.875rem] border bg-background px-4 py-3.5 text-foreground no-underline shadow-settings-card [align-content:start] [transition:border-color_0.14s_ease,box-shadow_0.14s_ease] hover:shadow-settings-card-hover [&>[class^=status-]]:[justify-self:start]",
+              "sv-start-tile display-grid h-full gap-1.5 rounded-[0.875rem] border bg-background px-4 py-3.5 text-foreground no-underline shadow-settings-card [align-content:start] [transition:border-color_var(--motion-base)_var(--ease-out),box-shadow_var(--motion-base)_var(--ease-out)] hover:shadow-settings-card-hover [&>[class^=status-]]:[justify-self:start]",
               "main-narrow:min-h-0 main-narrow:p-3",
               area === "settings" ? "min-h-0" : "min-h-33",
               tile.tone === "error" ? "border-danger-border" : "border-border hover:border-tile-edge-hover",

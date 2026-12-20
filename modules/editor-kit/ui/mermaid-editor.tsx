@@ -181,7 +181,7 @@ export function DiagramEditorDialog({
           {target.getPos && (
             <button
               type="button"
-              className="button"
+              className="button danger"
               onClick={() => apply(true)}
             >
               {t("Diagramm löschen", "Delete diagram")}

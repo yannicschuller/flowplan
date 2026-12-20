@@ -187,7 +187,7 @@ function CalDavSync({ pageId, viewId, active, onChange }: { pageId: string; view
       <h3 className="m-0 text-[0.9375rem]">{t("In beide Richtungen synchronisieren (CalDAV)", "Sync both ways (CalDAV)")}</h3>
       <p className="muted small">
         {t(
-          "Termine erscheinen in Apple Kalender, Thunderbird oder DAVx⁵ (Android) – und was du dort verschiebst, umbenennst, anlegst oder löschst, landet in dieser Datenbank. Google Kalender unterstützt CalDAV-Konten nicht; dafür bleibt das Abo oben.",
+          "Termine erscheinen in Apple Kalender, Thunderbird oder DAVx⁵ (Android) – und was du dort verschiebst, umbenennst, erstellst oder löschst, landet in dieser Datenbank. Google Kalender unterstützt CalDAV-Konten nicht; dafür bleibt das Abo oben.",
           "Events appear in Apple Calendar, Thunderbird or DAVx⁵ (Android) – and what you move, rename, add or delete there lands in this database. Google Calendar does not support CalDAV accounts; use the subscription above for it.",
         )}
       </p>

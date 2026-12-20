@@ -273,15 +273,15 @@
 }
 @utility animate-fade-in {
   animation-name: fade-in;
-  animation-duration: 0.15s;
-  animation-timing-function: ease;
+  animation-duration: var(--motion-base);
+  animation-timing-function: var(--ease-standard);
   animation-fill-mode: both;
 }
 /* A quick load shows only the frame, no flash of what comes late. */
 @utility animate-fade-in-late {
   animation-name: fade-in;
-  animation-duration: 0.2s;
-  animation-timing-function: ease;
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-standard);
   animation-delay: 0.25s;
   animation-fill-mode: both;
 }
@@ -301,8 +301,8 @@
 /* A menu opening (the 3D viewer's View menu). */
 @utility animate-fade-in-quick {
   animation-name: fade-in;
-  animation-duration: 0.12s;
-  animation-timing-function: ease;
+  animation-duration: var(--motion-fast);
+  animation-timing-function: var(--ease-standard);
   animation-fill-mode: both;
 }
 /* A popover over the page: the app's --shadow (the 3D viewer's View menu). */
@@ -836,8 +836,8 @@
 /* Not named after the chip: [class*="-chip"] of globals.css would take it for chrome. */
 @utility animate-ai-pop-in {
   animation-name: ai-chip-in;
-  animation-duration: 180ms;
-  animation-timing-function: ease-out;
+  animation-duration: var(--motion-base);
+  animation-timing-function: var(--ease-standard);
   animation-fill-mode: both;
 }
 @utility animate-ai-shimmer {
@@ -1487,7 +1487,7 @@
  * writes them. A section's content fades in (fill-mode backwards). */
 @theme inline reference {
   --color-tile-edge-strong: color-mix(in srgb, var(--blue) 40%, var(--border));
-  --color-tile-alert-edge: color-mix(in srgb, #c43a3a 45%, var(--border));
+  --color-tile-alert-edge: color-mix(in srgb, var(--danger) 45%, var(--border));
   --color-instance-ok-surface: var(--chip-green-bg);
   --color-instance-danger-surface: var(--chip-red-bg);
   --color-instance-warn-text: #6f5b22;
@@ -1497,8 +1497,8 @@
 }
 @utility animate-fade-in-backwards {
   animation-name: fade-in;
-  animation-duration: 0.2s;
-  animation-timing-function: ease;
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-standard);
   animation-fill-mode: backwards;
 }
 
@@ -1847,7 +1847,7 @@
 @custom-variant figures-small (@container main (21.25rem < width <= 40rem));
 @custom-variant figures-single (@container main (width <= 21.25rem));
 @theme inline reference {
-  --color-figures-error: color-mix(in srgb, #c43a3a 45%, var(--border));
+  --color-figures-error: color-mix(in srgb, var(--danger) 45%, var(--border));
   --color-figures-alert: #d1544f;
   --color-figures-alert-dark: #eb6e6e;
 }
@@ -2088,7 +2088,7 @@
 /* Partial JSX migrations outside the scanned files. */
 @source inline("-bottom-fixed-7 -left-fixed-10 -left-fixed-10000 -ml-fixed-7 -ml-fixed-8 -mt-fixed-12 -mt-fixed-2");
 @source inline("-mt-fixed-26 -mx-fixed-4 -right-fixed-11 -right-fixed-7 -top-fixed-10 -top-fixed-11 -top-fixed-12");
-@source inline("@container-size [align-self:end] [background:color-mix(in_srgb,_#c43a3a_5%,_var(--bg))]");
+@source inline("@container-size [align-self:end] [background:color-mix(in_srgb,_var(--danger)_5%,_var(--bg))]");
 @source inline("[background:color-mix(in_srgb,_#d9a400_10%,_var(--bg))]");
 @source inline("[background:color-mix(in_srgb,_var(--blue)_14%,_transparent)]");
 @source inline("[background:color-mix(in_srgb,_var(--blue)_5.098%,_transparent)]");

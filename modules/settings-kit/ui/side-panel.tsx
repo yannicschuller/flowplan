@@ -28,6 +28,7 @@ import {
   type SidePanelKind,
   SIDE_DOCK_ROOT,
 } from "@/modules/ui/side-panel";
+import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 
 const noSubscription = () => () => {};
 
@@ -82,6 +83,7 @@ export function SidePanel({
   // title stays as the panel's name for screen readers only.
   bare?: boolean;
 }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const headingId = useId();
   const root = useSyncExternalStore(noSubscription, () => (inline ? null : document.getElementById(SIDE_DOCK_ROOT)), () => null);
@@ -196,7 +198,7 @@ export function SidePanel({
         </h2>
         <span className="side-panel-actions">
           {actions}
-          <button type="button" className="icon-button side-panel-close" aria-label={t("Seitenfenster schließen", "Close side panel")} title={t("Schließen (Esc)", "Close (Esc)")} onClick={() => onClose()}>
+          <button type="button" className="icon-button side-panel-close" aria-label={t("Seitenfenster schließen", "Close side panel")} title={t("Schließen", "Close") + keyHints.suffix("Escape")} onClick={() => onClose()}>
             {bare ? <CaretDoubleRight size={17} /> : <X size={18} />}
           </button>
         </span>

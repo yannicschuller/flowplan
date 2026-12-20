@@ -161,7 +161,7 @@ test("journal: statistics, memories, trackers, template, review and PIN", async 
   await page.goto(`/#page=${journalId}`);
   const trashed = page.locator(".journal-trashed");
   await expect(trashed).toContainText("gelöscht");
-  await trashed.getByRole("button", { name: "Neu anlegen" }).click();
+  await trashed.getByRole("button", { name: "Neu erstellen" }).click();
   await expect(page.locator(".journal-today")).toBeEnabled();
   await expect(trashed).toHaveCount(0);
   expect(errors, info.project.name).toEqual([]);

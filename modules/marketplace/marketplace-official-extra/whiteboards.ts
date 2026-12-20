@@ -152,7 +152,7 @@ export const extraWhiteboards: ExtraWhiteboard[] = [
       en: "The week at a glance: seven day columns, the three priorities, habits to tick off and room for notes.",
     },
     description: {
-      de: "Ein visueller Wochenplan zum Verschieben.\n\n- **Prioritäten der Woche** oben – maximal drei\n- **Montag bis Sonntag** als Spalten für Termine und Aufgaben\n- **Gewohnheiten** als Tabelle zum Abhaken\n- **Notizen** und ein Feld **Nicht vergessen**\n\nHaftnotizen zwischen den Tagen verschieben, wenn sich Pläne ändern. Jede Woche eine Kopie des Boards anlegen.",
+      de: "Ein visueller Wochenplan zum Verschieben.\n\n- **Prioritäten der Woche** oben – maximal drei\n- **Montag bis Sonntag** als Spalten für Termine und Aufgaben\n- **Gewohnheiten** als Tabelle zum Abhaken\n- **Notizen** und ein Feld **Nicht vergessen**\n\nHaftnotizen zwischen den Tagen verschieben, wenn sich Pläne ändern. Jede Woche eine Kopie des Boards erstellen.",
       en: "A visual weekly plan to move things around.\n\n- **priorities of the week** at the top – three at most\n- **Monday to Sunday** as columns for appointments and tasks\n- **habits** as a table to tick off\n- **notes** and a **don't forget** field\n\nMove sticky notes between days when plans change. Copy the board each week.",
     },
     items: [

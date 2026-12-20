@@ -84,7 +84,7 @@
   font-size: var(--text-md);
   font-weight: 550;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color var(--motion-base) var(--ease-out), background var(--motion-base) var(--ease-out);
 }
 .assistant-tile input {
   position: absolute;

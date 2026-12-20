@@ -2705,15 +2705,15 @@ export type CommandProfileSidebarTabsResult = {
 export type CommandProfileSidebarTabLayout = {
   action: "profile.sidebarTabLayout";
   sidebarTabLayout: {
-    order: ("pages" | "chat" | "calendar" | "tasks" | "favorites")[];
-    hidden: ("pages" | "chat" | "calendar" | "tasks" | "favorites")[];
+    order: ("pages" | "chat" | "calendar" | "mail" | "tasks" | "favorites")[];
+    hidden: ("pages" | "chat" | "calendar" | "mail" | "tasks" | "favorites")[];
   };
 };
 
 export type CommandProfileSidebarTabLayoutResult = {
   sidebarTabLayout: {
-    order: ("pages" | "chat" | "calendar" | "tasks" | "favorites")[];
-    hidden: ("pages" | "chat" | "calendar" | "tasks" | "favorites")[];
+    order: ("pages" | "chat" | "calendar" | "mail" | "tasks" | "favorites")[];
+    hidden: ("pages" | "chat" | "calendar" | "mail" | "tasks" | "favorites")[];
   };
 };
 

@@ -133,7 +133,7 @@ test("add view with a name, the header's visible properties, New's templates, se
   // A select cell's search.
   const cell = page.locator(".data-table tbody tr[data-row-id]").first().locator("td").nth(3);
   await cell.click();
-  await expect(page.getByPlaceholder("Option wählen oder anlegen")).toBeVisible();
+  await expect(page.getByPlaceholder("Option wählen oder erstellen")).toBeVisible();
   await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
 });

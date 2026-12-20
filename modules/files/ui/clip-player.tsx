@@ -71,7 +71,7 @@ export function ClipPlayer({ src, name }: { src: string; name?: string }) {
           </button>
         ))}
       </div>
-      {clip?.transcript === "pending" && <p className="clip-transcript muted">{t("Das Transkript wird erstellt …", "The transcript is being made…")}</p>}
+      {clip?.transcript === "pending" && <p className="clip-transcript muted">{t("Das Transkript wird erstellt …", "The transcript is being made …")}</p>}
       {clip?.transcript === "done" && clip.text && (
         <details className="clip-transcript">
           <summary>{t("Transkript", "Transcript")}</summary>

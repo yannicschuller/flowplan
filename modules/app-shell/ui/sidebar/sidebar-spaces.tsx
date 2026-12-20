@@ -12,6 +12,7 @@ import { CaretRight, ArrowUp, ArrowUpRight, ArrowDown, CheckSquare, Plus, GearSi
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { Collapse } from "@/modules/ui/ui/motion";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { childSpaces, rootSpaces } from "@/modules/workspaces/subspace-tree";
 import { carriesFiles } from "@/modules/files/file-page-uploads";
 import { takeDropped } from "@/modules/files/dropped-files";
@@ -267,7 +268,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                   <DotsThree size={16} />
                 </Dropdown.Trigger>
                 <Dropdown.Portal>
-                  <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown sidebar-row-menu" align="end">
+                  <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown sidebar-row-menu" align="end">
                     {canCreate && (
                       <>
                         <Dropdown.Item className="dropdown-item" onSelect={() => (selecting ? clearSelection() : setSelecting(true))}>
@@ -330,7 +331,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                         <Dropdown.Separator className="dropdown-separator" />
                         <Dropdown.Item className="dropdown-item" onSelect={() => setSpaceExport(space.id)}>
                           <DownloadSimple />
-                          {t("Als Markdown exportieren …", "Export as Markdown…")}
+                          {t("Als Markdown exportieren …", "Export as Markdown …")}
                         </Dropdown.Item>
                       </>
                     )}
@@ -340,7 +341,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                         <Dropdown.Separator className="dropdown-separator" />
                         <Dropdown.Item className="dropdown-item" onSelect={() => pickFilePages(space.id, null)}>
                           <UploadSimple />
-                          {t("Datei hochladen …", "Upload file…")}
+                          {t("Datei hochladen …", "Upload file …")}
                         </Dropdown.Item>
                       </>
                     )}
@@ -408,7 +409,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                       <SlidersHorizontal />
                       {t("Seitenleiste anpassen", "Customize sidebar")}
                     </Dropdown.Item>
-                  </Dropdown.Content>
+                  </MenuContent>
                 </Dropdown.Portal>
               </Dropdown.Root>
           </span>

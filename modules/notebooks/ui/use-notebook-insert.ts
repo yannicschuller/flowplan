@@ -98,7 +98,7 @@ export function useNotebookInsert({
         stopped = !(await upload());
         if (!stopped) offset += 18;
       } catch (e) {
-        if (available()) activeRef.current?.onError(errorMessage(e) || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
+        if (available()) activeRef.current?.onError(errorMessage(e) || t("Das Bild konnte nicht hochgeladen werden. Versuche es noch einmal.", "The picture could not be uploaded. Try again."));
       }
       if (activeRef.current?.pageId === pageId) activeRef.current.onBusy("");
       if (stopped) return;

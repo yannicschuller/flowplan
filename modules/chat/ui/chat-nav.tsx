@@ -19,6 +19,7 @@ import "@/modules/chat/ui/chat.css";
 import { cn } from "@/modules/ui/cn";
 import { AVATAR_DOT, AVATAR_PRESENCE, STATUS_EMOJI } from "./chat-classes";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { At, CaretRight, ChatsCircle, Hash, Lock, MagnifyingGlass, PhoneCall, Plus, Smiley, SortDescending, SpeakerHigh, UsersThree } from "@phosphor-icons/react";
@@ -272,7 +273,7 @@ export default function ChatNav({
               <Plus size={14} />
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content className="dropdown pointer-coarse:[&_.dropdown-item]:min-h-11" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+              <MenuContent className="dropdown pointer-coarse:[&_.dropdown-item]:min-h-11" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                 {onNewChannel && (
                   <Dropdown.Item className="dropdown-item" onSelect={onNewChannel}>
                     <Hash /> {t("Neuer Kanal", "New channel")}
@@ -281,7 +282,7 @@ export default function ChatNav({
                 <Dropdown.Item className="dropdown-item" onSelect={onNewDirect}>
                   <At /> {t("Neue Direktnachricht", "New direct message")}
                 </Dropdown.Item>
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
           {headingTools}

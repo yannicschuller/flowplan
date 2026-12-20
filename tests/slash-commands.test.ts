@@ -97,7 +97,7 @@ test("recently used blocks are kept, newest first, at most five; without storage
 test("/page, /newpage, /subpage, /seite, /unterseite and /neue seite find the new sub-page first (#444)", () => {
   // The neighbours that share words with it, as in modules/screens/ui/editor.tsx.
   const menu = (de: boolean): SlashCommand[] => [
-    { id: "subpage", group: "basic", name: de ? "Seite" : "Page", description: de ? "Neue Unterseite anlegen und hier verlinken" : "Create a sub-page and link it here", keywords: SUB_PAGE_KEYWORDS },
+    { id: "subpage", group: "basic", name: de ? "Seite" : "Page", description: de ? "Neue Unterseite erstellen und hier verlinken" : "Create a sub-page and link it here", keywords: SUB_PAGE_KEYWORDS },
     { id: "mention", group: "inline", name: de ? "Seite, Eintrag oder Person erwähnen" : "Mention a page, record or person", description: "", keywords: ["mention", "link", "@", "seite", "person", "eintrag", "record"] },
     { id: "page-break", group: "advanced", name: de ? "Seitenumbruch" : "Page break", description: "", keywords: ["seitenumbruch", "pagebreak", "page break", "umbruch", "newpage", "break", "drucken", "print", "pdf"] },
   ];

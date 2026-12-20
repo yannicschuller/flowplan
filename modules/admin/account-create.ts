@@ -1,4 +1,4 @@
-// Administration → Benutzer → "Konto anlegen" (#433): an administrator
+// Administration → Benutzer → "Konto erstellen" (#433): an administrator
 // creates an account with e-mail and password for someone else.
 //
 // - Only instance administrators, only while password sign-in is on
@@ -79,10 +79,10 @@ async function sendWelcome(user: Pick<User, "id" | "name" | "email">, inviter: s
   const url = linkOf(await issue(user.id, "welcome"));
   await queueLinkMail({
     to: user.email,
-    subject: t("Dein K-Note-Konto wurde angelegt", "Your K-Note account was created"),
+    subject: t("Dein K-Note-Konto wurde erstellt", "Your K-Note account was created"),
     title: t("Willkommen bei K-Note", "Welcome to K-Note"),
     lines: [
-      t(`Hallo ${user.name}, ${inviter} hat dir ein Konto bei K-Note angelegt.`, `Hello ${user.name}, ${inviter} created a K-Note account for you.`),
+      t(`Hallo ${user.name}, ${inviter} hat dir ein Konto bei K-Note erstellt.`, `Hello ${user.name}, ${inviter} created a K-Note account for you.`),
       t(
         `Mit diesem Link legst du dein Passwort fest und meldest dich an. Er gilt ${WELCOME_DAYS} Tage und nur einmal.`,
         `This link lets you set your password and sign in. It is valid for ${WELCOME_DAYS} days and only once.`,
@@ -121,7 +121,7 @@ export type CreatedAccount = { userId: string; email: string; mailed: boolean; u
 
 export async function adminCreateAccount(admin: Identity, input: Parameters<typeof createSchema.safeParse>[0], locale: Locale, now = Date.now()): Promise<CreatedAccount> {
   const t = translate(locale);
-  if (!admin.isAdmin) throw new HttpError(403, t("Nur Admins legen Konten an.", "Only administrators create accounts."));
+  if (!admin.isAdmin) throw new HttpError(403, t("Nur Admins erstellen Konten.", "Only administrators create accounts."));
   if (!localLoginEnabled())
     throw new HttpError(
       409,
@@ -177,7 +177,7 @@ export async function adminCreateAccount(admin: Identity, input: Parameters<type
 // first sign-in, by e-mail or to hand over. The previous link stops working.
 export async function adminResendWelcome(admin: Identity, userId: string, locale: Locale, now = Date.now()) {
   const t = translate(locale);
-  if (!admin.isAdmin) throw new HttpError(403, t("Nur Admins legen Konten an.", "Only administrators create accounts."));
+  if (!admin.isAdmin) throw new HttpError(403, t("Nur Admins erstellen Konten.", "Only administrators create accounts."));
   if (!localLoginEnabled()) throw new HttpError(409, t("Anmeldung mit Passwort ist ausgeschaltet.", "Password sign-in is turned off."));
   // Raw: a whole-row read of users.
   const user = await one<User>("SELECT * FROM users WHERE id=?", userId);

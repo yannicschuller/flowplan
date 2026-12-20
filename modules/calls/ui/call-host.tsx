@@ -99,18 +99,18 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
     <>
       {active && <CallScreen key={active.key} self={self} />}
       {ringing && (
-        <div className="position-fixed right-4 bottom-4 z-(--z-toast) flex max-w-[min(26.25rem,calc(100vw-2rem))] items-center gap-2.5 rounded-md border border-border bg-popover px-3.5 py-3 text-foreground shadow-raised" role="alert">
+        <div className="call-ring position-fixed right-[calc(1rem+var(--safe-right,0rem))] bottom-[calc(1rem+var(--safe-bottom,0rem))] z-(--z-toast) flex max-w-[min(26.25rem,calc(100vw-2rem-var(--safe-left,0rem)-var(--safe-right,0rem)))] items-center gap-2.5 rounded-md border border-border bg-popover px-3.5 py-3 text-foreground shadow-raised max-[47.99875rem]:right-[calc(0.75rem+var(--safe-right,0rem))] max-[47.99875rem]:bottom-[calc(max(var(--tab-bar-space,0rem),var(--safe-bottom,0rem))+0.75rem)] max-[47.99875rem]:left-[calc(0.75rem+var(--safe-left,0rem))] max-[47.99875rem]:max-w-none" role="alert">
           <PhoneCall size={20} aria-hidden />
           <span className="min-w-0 flex-1">
             {t(`${ring.by} ruft dich an.`, `${ring.by} is calling you.`)}
             {ring.quiet && <small className="muted"> {t("(lautlos – bitte nicht stören)", "(silent – do not disturb)")}</small>}
           </span>
-          <button type="button" className="button compact" onClick={() => setRing(null)}>
+          <button type="button" className="button compact pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:inset-[min(0rem,calc((100%-var(--control-touch))/2))_0] pointer-coarse:after:content-['']" onClick={() => setRing(null)}>
             {t("Ablehnen", "Decline")}
           </button>
           <button
             type="button"
-            className="button compact primary"
+            className="button compact primary pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:inset-[min(0rem,calc((100%-var(--control-touch))/2))_0] pointer-coarse:after:content-['']"
             onClick={accept}
           >
             {t("Annehmen", "Accept")}

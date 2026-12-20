@@ -19,6 +19,7 @@ import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { documentFailed } from "./document-action";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import {
   CalendarBlank,
   CaretRight,
@@ -99,9 +100,9 @@ export function typeLabel(type: PagePropertyType, t: (de: string, en: string) =>
     date: t("Datum", "Date"),
     select: t("Auswahl", "Select||property type"),
     multiselect: t("Mehrfachauswahl", "Multi-select"),
-    checkbox: t("Kontrollkästchen", "Checkbox"),
+    checkbox: t("Checkbox", "Checkbox"),
     person: t("Person", "Person"),
-    url: t("Webadresse", "URL"),
+    url: t("URL", "URL"),
     email: t("E-Mail", "Email"),
     phone: t("Telefon", "Phone"),
     created_at: t("Erstellt am", "Created at"),
@@ -338,7 +339,7 @@ export function PagePropertyBar({
                         </button>
                       </Dropdown.Trigger>
                       <Dropdown.Portal>
-                        <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+                        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                           {addable.map((def) => {
                             const TypeIcon = TYPE_ICONS[def.type];
                             return (
@@ -356,7 +357,7 @@ export function PagePropertyBar({
                               {t("Neue Eigenschaft …", "New property …")}
                             </Dropdown.Item>
                           )}
-                        </Dropdown.Content>
+                        </MenuContent>
                       </Dropdown.Portal>
                     </Dropdown.Root>
                   )}

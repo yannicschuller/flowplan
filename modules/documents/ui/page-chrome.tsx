@@ -143,7 +143,7 @@ export function PageHeader({
   const chip = hintable && !suggest && !storedDismissed && dismissedPage !== page.id;
   return (
     <div className={`document-header relative grid-cols-[auto_minmax(0,_1fr)]${iconPlace === "inline" ? " icon-inline" : ""}`}>
-      <button className="large-page-icon" title={t("Seiten-Icon ändern", "Change page icon")} onClick={() => onIcon?.()}>
+      <button className="large-page-icon" title={t("Seitensymbol ändern", "Change page icon")} onClick={() => onIcon?.()}>
         <PageIcon name={shownPageIcon(page.icon, page.kind)} size={iconPixels[page.icon_size || ""]} />
       </button>
       {/* Above the title, on hovering the header or with the focus in it: what

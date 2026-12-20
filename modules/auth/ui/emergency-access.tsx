@@ -374,7 +374,7 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
   const exportSpace = async (spaceId: string, name: string) => {
     const download = async () => {
       const r = await fetch(`${base}/export?space=${spaceId}`, { cache: "no-store" });
-      if (!r.ok) throw new AuthNotice(t("Export fehlgeschlagen.", "Export failed."));
+      if (!r.ok) throw new AuthNotice(t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again."));
       downloadBlob(`${exportName(name) || "flowplan"}.zip`, await r.blob());
     };
     try {

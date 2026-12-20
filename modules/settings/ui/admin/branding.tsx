@@ -13,7 +13,7 @@ import { z } from "zod";
 import { errorText } from "@/modules/platform/error-message";
 import { useId, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { Plus, Trash } from "@phosphor-icons/react";
+import { Globe, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { Select } from "@/modules/ui/ui/select";
@@ -79,7 +79,7 @@ export default function BrandingSettings() {
         )}
       >
         {view.profiles.length === 0 && (
-          <EmptyState title={t("Noch keine Domain-Profile", "No domain profiles yet")}>
+          <EmptyState icon={<Globe size={20} />} title={t("Noch keine Domain-Profile", "No domain profiles yet")}>
             {t("Ohne Profil gilt auf jeder Adresse das Branding der Instanz.", "Without a profile, every address shows the instance branding.")}
           </EmptyState>
         )}
@@ -143,7 +143,7 @@ function AddProfile({ hosts, onCall }: { hosts: AdminBranding["hosts"]; onCall: 
         </Select>
         <input className="control-md" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Name", "Name")} aria-label={t("Name des Profils", "Profile name")} />
         <button className="button compact" disabled={!host || !name.trim()}>
-          <Plus aria-hidden /> {t("Anlegen", "Add")}
+          <Plus aria-hidden /> {t("Erstellen", "Add")}
         </button>
       </form>
     </SettingRow>
@@ -168,7 +168,7 @@ function BrandingEditor({
   const profile = view.id !== "instance";
   const upload = (slot: BrandSlot) => async (file: File) => {
     try {
-      onView(adminBranding.parse(await uploadBrandFile({ brandingId: view.id }, slot, file, t("Hochladen fehlgeschlagen.", "Upload failed."))));
+      onView(adminBranding.parse(await uploadBrandFile({ brandingId: view.id }, slot, file, t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."))));
     } catch (e) {
       onError(errorText(e));
     }

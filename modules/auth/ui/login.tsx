@@ -515,7 +515,7 @@ export default function Login({
       {lastUsedHint("passkey")}
       {passkeyTouchId && (
         <p className="login-browser login-app-passkey">
-          {t("Passkey in dieser App angelegt?", "Passkey created in this app?")}{" "}
+          {t("Passkey in dieser App erstellt?", "Passkey created in this app?")}{" "}
           <button type="button" className="text-button" onClick={passkey} disabled={!hydrated || !!busy} data-app-passkey="">
             {busy === "passkey" ? <SpinnerGap size={14} className="spin" /> : <Fingerprint size={14} />}
             {t("Mit Touch ID dieser App", "With this app's Touch ID")}
@@ -637,7 +637,7 @@ export default function Login({
           {restoring ? null : mode === "register" && firstAccount ? (
             <p>
               {t(
-                "Lege das erste Konto an. Es verwaltet die Instanz und kann weitere Personen einladen.",
+                "Erstelle das erste Konto. Es verwaltet die Instanz und kann weitere Personen einladen.",
                 "Create the first account. It administers the instance and can invite others.",
               )}
             </p>

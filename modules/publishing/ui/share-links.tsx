@@ -8,6 +8,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useId, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { Check, Copy, DotsThree, Link as LinkIcon, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
 import type { ShareLink } from "@/modules/publishing/share-links";
 import { ExpiryEditor, PasswordEditor, ProtectionChips, fromLocalInput, type ProtectionPatch, type ShareResult } from "./link-protection";
@@ -199,7 +200,7 @@ export function ShareLinks({
                       <DotsThree weight="bold" />
                     </Dropdown.Trigger>
                     <Dropdown.Portal>
-                      <Dropdown.Content className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+                      <MenuContent className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                         <Dropdown.Item className="dropdown-item" onSelect={() => setEditing(open ? null : link.token)}>
                           <PencilSimple />
                           {t("Passwort und Ablaufdatum", "Password and expiry date")}
@@ -209,7 +210,7 @@ export function ShareLinks({
                           <Trash />
                           {t("Widerrufen", "Revoke")}
                         </Dropdown.Item>
-                      </Dropdown.Content>
+                      </MenuContent>
                     </Dropdown.Portal>
                   </Dropdown.Root>
                 </div>

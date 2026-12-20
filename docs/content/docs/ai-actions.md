@@ -12,10 +12,10 @@ Aus einer Antwort von **KI fragen**, aus dem Schreibassistenten (**Aktionen vors
 
 | Aktion | Was passiert |
 | --- | --- |
-| **Seite anlegen** | Neue Seite mit Titel und Inhalt in einem Bereich, in dem du Seiten anlegen darfst. |
-| **Aufgaben anlegen** | Aufgaben am Ende eines Dokuments, auf Wunsch mit verantwortlicher Person (@Erwähnung) und Fälligkeitsdatum – sie erscheinen in **Meine Aufgaben** wie selbst geschriebene. |
+| **Seite erstellen** | Neue Seite mit Titel und Inhalt in einem Bereich, in dem du Seiten erstellen darfst. |
+| **Aufgaben erstellen** | Aufgaben am Ende eines Dokuments, auf Wunsch mit verantwortlicher Person (@Erwähnung) und Fälligkeitsdatum – sie erscheinen in **Meine Aufgaben** wie selbst geschriebene. |
 | **Text anfügen** | Etwa eine Zusammenfassung am Ende eines Dokuments. |
-| **Eintrag anlegen** / **Eintrag ändern** | In einer Datenbank, nur in Eigenschaften, die du ändern darfst, und nur mit gültigen Werten (vorhandene Auswahloptionen, Mitglieder, Datumsangaben). |
+| **Eintrag erstellen** / **Eintrag ändern** | In einer Datenbank, nur in Eigenschaften, die du ändern darfst, und nur mit gültigen Werten (vorhandene Auswahloptionen, Mitglieder, Datumsangaben). |
 
 **Nichts geschieht ohne dich:** Die Vorschläge erscheinen als **Vorschau mit Kästchen**. Was nicht möglich ist – etwa ein Bereich ohne Schreibrecht, eine gesperrte Eigenschaft oder eine für die KI gesperrte Datenbank –, steht ausgegraut mit dem Grund daneben. Erst **Ausführen** legt die gewählten Aktionen an.
 
@@ -67,8 +67,8 @@ Gibst du in [KI fragen](/ask-ai#anweisungen-geben) eine Anweisung, schlägt die 
 
 | Schritt | Was passiert |
 | --- | --- |
-| **Unterseite anlegen** | Neue Seite unter einem Dokument – auch unter einer Seite, die der Plan gerade anlegt. |
-| **Datenbank anlegen** | Wie bei [Datenbank mit KI erstellen](#datenbank-mit-ki-erstellen). |
+| **Unterseite erstellen** | Neue Seite unter einem Dokument – auch unter einer Seite, die der Plan gerade anlegt. |
+| **Datenbank erstellen** | Wie bei [Datenbank mit KI erstellen](#datenbank-mit-ki-erstellen). |
 | **Link einfügen** | Link auf eine Seite oder einen Eintrag – am Ende eines Abschnitts oder der Seite. |
 | **Einträge verknüpfen** | Fügt Einträge zu einer Relation hinzu; vorhandene bleiben. |
 | **Umbenennen** / **Verschieben** | Neuer Titel; anderer Bereich oder andere übergeordnete Seite. |

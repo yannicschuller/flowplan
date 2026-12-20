@@ -26,7 +26,7 @@ import { AVATAR_DOT, AVATAR_PRESENCE, STATUS_EMOJI } from "./chat-classes";
 const CHIP = cn("no-select inline-flex h-7 max-w-full min-w-0 items-center gap-1.25 rounded-control bg-hover py-0 pr-0.5 pl-0.75 text-sm [&_.avatar.small]:size-5.5");
 const CHIP_NAME = cn("no-select min-w-0 truncate");
 const CHIP_REMOVE = cn("no-select size-5.5 flex-none rounded-control p-0 text-secondary-text hover:[background:var(--border)] hover:text-foreground");
-const OPTION = cn("flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control px-1.5 py-1.25 aria-disabled:cursor-not-allowed aria-disabled:opacity-50");
+const OPTION = cn("flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control px-1.5 py-1.25 aria-disabled:cursor-not-allowed aria-disabled:opacity-(--disabled-opacity)");
 const TEXT = cn("display-grid min-w-0 flex-1 leading-[1.3]");
 const NAME = cn("flex min-w-0 items-center gap-1.5 [&>span:first-child]:truncate");
 const SUB = cn("truncate text-sm text-muted-foreground");
@@ -256,7 +256,7 @@ export function PeoplePicker({
               if (!focused) setFocused(true);
               if (shown.length) setActive((current + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length);
             } else if (e.key === "Enter") {
-              // Never submits the surrounding form ("Kanal anlegen", "Einladen").
+              // Never submits the surrounding form ("Kanal erstellen", "Einladen").
               e.preventDefault();
               choose(shown[current]);
             } else if ((e.key === "," || e.key === ";") && typed) {

@@ -21,7 +21,7 @@ import type { Mover, Task } from "./my-tasks-data";
 
 // The drag handle left of a row (mouse and pen), shown while hovered or dragged.
 const HANDLE =
-  "my-task-handle absolute top-1/2 left-[-1.375rem] flex items-center justify-center w-4.5 h-6 rounded-[0.25rem] text-muted-foreground opacity-0 [translate:0_-50%] cursor-grab [transition:opacity_0.12s_ease] motion-reduce:[transition:none] [li:hover>&]:opacity-100 [li.dragging>&]:opacity-100 hover-any:bg-hover hover-any:text-foreground";
+  "my-task-handle absolute top-1/2 left-[-1.375rem] flex items-center justify-center w-4.5 h-6 rounded-[0.25rem] text-muted-foreground opacity-0 [translate:0_-50%] cursor-grab [transition:opacity_var(--motion-fast)_var(--ease-out)] motion-reduce:[transition:none] [li:hover>&]:opacity-100 [li.dragging>&]:opacity-100 hover-any:bg-hover hover-any:text-foreground";
 // "Verschieben nach …" of a row: in the last column, on hover only with a mouse.
 const ROW_MOVE =
   "my-task-move row-1 col-[-2] size-6 text-muted-foreground hover-any:text-foreground focus-visible:text-foreground aria-expanded:text-foreground pointer-fine-hover:[li:not(:hover,:focus-within)>&:not([aria-expanded=true])]:opacity-0 tasks-touch:size-11 tasks-touch:-my-2.5";

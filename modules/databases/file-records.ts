@@ -68,7 +68,7 @@ export async function fileFieldOptions(user: Identity, database: Page, fields?: 
 
 const NO_FILE_FIELD = "Die Datenbank hat keine Dateien-Eigenschaft, die du ändern darfst.";
 const CHOOSE_FILE_FIELD = "Wähle die Dateien-Eigenschaft, in die die Datei kommt.";
-const CANNOT_ADD = "Du darfst die Eigenschaften dieser Datenbank nicht ändern, also keine Dateien-Eigenschaft anlegen.";
+const CANNOT_ADD = "Du darfst die Eigenschaften dieser Datenbank nicht ändern, also keine Dateien-Eigenschaft erstellen.";
 
 // The property the file goes into (see above). `dryRun`: checks only,
 // creates nothing (an upload refused before its file is sent).

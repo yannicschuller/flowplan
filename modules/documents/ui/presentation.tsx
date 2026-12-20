@@ -17,6 +17,7 @@ import { ReadOnlyDocument } from "./read-only-document";
 import { printPage } from "@/modules/ui/ui/print-page";
 import { planSlides } from "@/modules/documents/slides";
 import { applyTheme, syncThemeColor } from "@/modules/appearance/theme";
+import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 
 // The slides and the messages with the presenter view are in modules/ui/ui/presenter-channel.ts
 // (whiteboard presentations use them too); re-exported for the callers here.
@@ -87,6 +88,7 @@ function reducedMotionAt(_slide: number) {
 }
 
 export function Presentation({ html, title, onClose }: { html: string; title: string; onClose: () => void }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const deck = buildDeck(html, title);
   const count = deck.slides.length;
@@ -262,7 +264,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
         <button type="button" className="icon-button" onClick={() => enterFullscreen(root.current)} aria-label={t("Vollbild", "Full screen")} title={t("Vollbild", "Full screen")}>
           <CornersOut size={18} />
         </button>
-        <button type="button" className="icon-button" onClick={onClose} aria-label={t("Präsentation beenden (Esc)", "End presentation (Esc)")} title={t("Präsentation beenden (Esc)", "End presentation (Esc)")}>
+        <button type="button" className="icon-button" onClick={onClose} aria-label={t("Präsentation beenden", "End presentation")} title={t("Präsentation beenden", "End presentation") + keyHints.suffix("Escape")}>
           <X size={18} />
         </button>
       </div>

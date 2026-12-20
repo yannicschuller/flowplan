@@ -17,6 +17,7 @@
 // (use-sidebar-tabs.ts `editLayout`).
 import { useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { ArrowDown, ArrowRight, ArrowUp, ArrowsDownUp, Check, CaretRight, DotsSixVertical, ListNumbers, Plus, Rows, SlidersHorizontal, X } from "@phosphor-icons/react";
 import { elementOf } from "@/modules/ui/dom-target";
 import { usePointerDrag } from "@/modules/ui/ui/pointer-drag";
@@ -412,7 +413,7 @@ function RowMenu({
         <span className="context-anchor position-fixed size-fixed-0 pointer-events-none" style={{ left: x, top: y }} aria-hidden="true" />
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content className="dropdown sidebar-row-menu" aria-label={t(`${row.label}: Menü`, `${row.label}: menu`)} collisionPadding={safeCollisionPadding()}>
+        <MenuContent className="dropdown sidebar-row-menu" aria-label={t(`${row.label}: Menü`, `${row.label}: menu`)} collisionPadding={safeCollisionPadding()}>
           {sortable && (
             <Dropdown.Sub>
               <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
@@ -508,7 +509,7 @@ function RowMenu({
               </Dropdown.Item>
             </>
           )}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

@@ -40,6 +40,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { LIST_TURNS, listTurnTransaction, type ListKind } from "@/modules/ai/list-turn";
 import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
 import { cn } from "@/modules/ui/cn";
+import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { WRITER_ASK, WRITER_LINKED } from "./ai-writer-parts";
 
 // The writer's panel, an option under its question (page as context, link
@@ -50,7 +51,7 @@ const WRITER =
 const CONTEXT = "display-grid grid-cols-[auto_1fr] items-center gap-x-2 px-1 py-0 text-md";
 const CONTEXT_NOTE = "col-start-2 text-sm text-muted-foreground";
 const ACTION =
-  "display-grid w-full [justify-content:start] justify-items-start rounded-control px-2.25 py-1.5 text-left [transition:background-color_0.15s_var(--ease-out,ease)] [&:hover]:bg-hover focus-visible:bg-hover motion-reduce:[transition:none]";
+  "display-grid w-full [justify-content:start] justify-items-start rounded-control px-2.25 py-1.5 text-left [transition:background-color_var(--motion-base)_var(--ease-out,ease)] [&:hover]:bg-hover focus-visible:bg-hover motion-reduce:[transition:none]";
 const ACTION_NAME = "text-md font-[550]";
 const ACTION_HINT = "truncate text-xs-plus text-muted-foreground";
 const SUB = "display-grid [align-content:start] gap-1";
@@ -118,6 +119,7 @@ export function AiWriter({
   // A page of an end-to-end encrypted space: the device only.
   encrypted?: boolean;
 }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const locale = aiLocale(useLocale());
   const box = useRef<HTMLDivElement>(null);
@@ -417,7 +419,7 @@ export function AiWriter({
                 }
               }}
             />
-            <button type="submit" className="icon-button disabled:opacity-40" disabled={!instruction.trim()} aria-label={t("Senden", "Send")} title={t("Senden (Enter)", "Send (Enter)")}>
+            <button type="submit" className="icon-button disabled:opacity-40" disabled={!instruction.trim()} aria-label={t("Senden", "Send")} title={t("Senden", "Send") + keyHints.suffix("Enter")}>
               <PaperPlaneRight size={17} />
             </button>
           </form>
@@ -559,7 +561,7 @@ export function AiWriter({
                     className="button compact"
                     onClick={() =>
                       setActions({
-                        instruction: job?.label || instruction || t("Was lässt sich aus diesem Text anlegen?", "What can be created from this text?"),
+                        instruction: job?.label || instruction || t("Was lässt sich aus diesem Text erstellen?", "What can be created from this text?"),
                         context: request.kind === "transcript" ? `${request.text}\n\n${answer}` : answer,
                         pageId,
                         mode: request.kind === "transcript" ? "transcript" : "general",

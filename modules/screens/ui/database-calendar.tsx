@@ -1150,7 +1150,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
                                 key={i}
                                 className="calendar-hour"
                                 style={{ top: i * 60 * PX }}
-                                aria-label={t(`Termin am ${day.date} um ${text} UTC${label.offset} anlegen`, `Create event on ${day.date} at ${text} UTC${label.offset}`)}
+                                aria-label={t(`Termin am ${day.date} um ${text} UTC${label.offset} erstellen`, `Create event on ${day.date} at ${text} UTC${label.offset}`)}
                                 disabled={!canEdit || busy}
                                 onClick={() =>
                                   // A start property without time (#327):

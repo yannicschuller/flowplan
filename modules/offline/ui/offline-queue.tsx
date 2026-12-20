@@ -717,7 +717,7 @@ export function OfflineConflicts({
         >
           {conflict.current
             ? t("Meine Änderung übernehmen", "Apply my change")
-            : t("Als neuen Eintrag anlegen", "Create as a new record")}
+            : t("Als neuen Eintrag erstellen", "Create as a new record")}
         </button>
       </div>
     </Modal>

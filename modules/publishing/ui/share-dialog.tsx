@@ -183,7 +183,7 @@ function SharePanel({
       setStatus(t("Link kopiert", "Link copied"));
       setTimeout(() => setCopied((c) => (c === what ? null : c)), 1800);
     } catch {
-      onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+      onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
     }
   };
   const publish = async (patch: PublishOptions) => {
@@ -368,7 +368,7 @@ function SharePanel({
                     <div className="sh-opt relative flex items-center justify-between min-h-fixed-42 p-[theme(--spacing-fixed-4)_0]">
                       <span className="sh-opt-label min-w-[0]">
                         <span id={`${id}-children`}>{t("Aktuell vorhandene Unterseiten mit veröffentlichen", "Also publish the current sub-pages")}</span>
-                        <Hint text={t("Später angelegte Unterseiten kommen erst dazu, wenn du die Auswahl ergänzt.", "Sub-pages created later only join once you add them to the selection.")} />
+                        <Hint text={t("Später erstellte Unterseiten kommen erst dazu, wenn du die Auswahl ergänzt.", "Sub-pages created later only join once you add them to the selection.")} />
                       </span>
                       <button
                         type="button"
@@ -387,7 +387,7 @@ function SharePanel({
                         <span id={`${id}-auto-children`}>{t("Neue Unterseiten automatisch veröffentlichen", "Publish new sub-pages automatically")}</span>
                         <Hint
                           text={t(
-                            "Auch Seiten, die andere später unter dieser Seite anlegen oder hierher verschieben, werden dann öffentlich – mit Passwort, Ablauf und Aussehen dieser Veröffentlichung.",
+                            "Auch Seiten, die andere später unter dieser Seite erstellen oder hierher verschieben, werden dann öffentlich – mit Passwort, Ablauf und Aussehen dieser Veröffentlichung.",
                             "Pages that others later create under this page or move here become public too – with this publication's password, expiry and look.",
                           )}
                         />

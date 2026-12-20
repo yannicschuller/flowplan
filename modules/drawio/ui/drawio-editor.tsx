@@ -253,7 +253,7 @@ export function DrawioEditorDialog({
         case "export":
           if (saving === null) return;
           apply(saving || message.xml, svgFromDataUrl(message.data)).catch(() =>
-            fail(t("Das Diagramm konnte nicht gespeichert werden.", "The diagram could not be saved.")),
+            fail(t("Das Diagramm konnte nicht gespeichert werden. Versuche es noch einmal.", "The diagram could not be saved. Try again.")),
           );
           return;
         case "exit":
@@ -286,7 +286,7 @@ export function DrawioEditorDialog({
   const sizeLabel = maximized ? t("Verkleinern", "Restore size") : t("Maximieren", "Maximize");
   const sizeClasses = maximized ? "drawio-maximized drawio-fullscreen" : "drawio-windowed drawio-phone:drawio-fullscreen";
   return (
-    <Modal
+    <Modal sheet={false}
       open
       wide
       className={`drawio-dialog drawio-heading flex max-h-none flex-col ${sizeClasses}`}

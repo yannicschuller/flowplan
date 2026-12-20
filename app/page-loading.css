@@ -385,8 +385,9 @@ html[data-route-shape="whiteboard"] .route-pending > .route-pending-page[data-sh
   margin: 0 auto;
   padding: 40px 48px 80px;
 }
+/* The list: as wide as the other list pages (.utility-content, #1354). */
 .meetings-screen[data-selected="false"] {
-  max-width: 860px;
+  max-width: var(--list-page-width);
 }
 .meetings-header {
   display: flex;

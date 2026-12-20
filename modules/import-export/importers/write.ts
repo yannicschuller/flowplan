@@ -238,7 +238,7 @@ export async function previewImport(user: Identity, workspaceId: string, spaceId
   const templates = tree.templates?.length || 0;
   const templateVisibility = templates ? (await importTemplateVisibility(user, workspaceId)) : undefined;
   if (templateVisibility === "private")
-    warnings.push("Die Vorlagen werden nur für dich gespeichert („Nur für mich“): Vorlagen für den Arbeitsbereich legt an, wer ihn bearbeiten darf.");
+    warnings.push("Die Vorlagen werden nur für dich gespeichert („Nur für mich“): Vorlagen für den Arbeitsbereich erstellt, wer ihn bearbeiten darf.");
   if (unused > 0) warnings.push(`${unused} Dateien werden von keiner Seite verwendet und nicht übernommen.`);
   const pages = pagesFor(tree, mode);
   const boards = tree.pages.filter((p) => p.kind === "whiteboard").length;

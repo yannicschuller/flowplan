@@ -96,7 +96,7 @@ Der Knopf **{}** neben **Aufgabe** und **Unter der Überschrift** – oder `{{` 
 Beispiel: *Wenn* Status sich auf „Erledigt“ ändert, *dann* Aufgabe „Rechnung zu {{Titel}} schreiben“ in der Datenbank „Buchhaltung“, Person „Anna“, fällig +2 Tage, verknüpft über „Projekt“.
 
 > [!NOTE]
-> Eine Regel erstellt ihre Aufgabe einmal je Eintrag – auch wenn der Status später hin- und herwechselt. Sie handelt mit den Rechten der Person, die sie gespeichert hat: Wer die Regel speichert, muss in der Aufgaben-Datenbank Einträge anlegen dürfen; Formulare und Gäste lösen sie trotzdem aus. Fehlt dieses Recht später, wird die auslösende Änderung mit einer Meldung abgelehnt, die die Regel nennt. Für einen Eintrag, den diese Person nicht sehen darf, entsteht keine Aufgabe, und Titel verknüpfter Einträge kommen nur so in den Aufgabentext, wie sie sie sehen darf. {since=0.11.5} Einträge, die eine Regel so anlegt, durchlaufen die Regeln ihrer Datenbank einmal; deren Aufgaben erzeugen aber keine weiteren – so entsteht keine Kette. Regeln mit „Aufgabe erstellen“ lassen sich noch nicht im Canvas öffnen.
+> Eine Regel erstellt ihre Aufgabe einmal je Eintrag – auch wenn der Status später hin- und herwechselt. Sie handelt mit den Rechten der Person, die sie gespeichert hat: Wer die Regel speichert, muss in der Aufgaben-Datenbank Einträge erstellen dürfen; Formulare und Gäste lösen sie trotzdem aus. Fehlt dieses Recht später, wird die auslösende Änderung mit einer Meldung abgelehnt, die die Regel nennt. Für einen Eintrag, den diese Person nicht sehen darf, entsteht keine Aufgabe, und Titel verknüpfter Einträge kommen nur so in den Aufgabentext, wie sie sie sehen darf. {since=0.11.5} Einträge, die eine Regel so anlegt, durchlaufen die Regeln ihrer Datenbank einmal; deren Aufgaben erzeugen aber keine weiteren – so entsteht keine Kette. Regeln mit „Aufgabe erstellen“ lassen sich noch nicht im Canvas öffnen.
 
 ### Im Canvas öffnen: aus einer Regel wird ein Workflow
 
@@ -112,7 +112,7 @@ Der Unterschied: Eine Regel handelt für die Datenbank, ein Workflow läuft als 
 Mit dem Auslöser **es so weit ist (Zeitplan)** legt eine Regel regelmäßig einen neuen Eintrag an, etwa für Wochenberichte, Monatsabschlüsse oder Wartungen:
 
 - **Wann**: täglich bzw. alle N Tage, wöchentlich bzw. alle N Wochen an einem Wochentag oder monatlich bzw. alle N Monate an einem Tag (der 31. wird in kürzeren Monaten zum letzten Tag), jeweils zu einer Uhrzeit in deiner Zeitzone. Beispiele: „Jeden Montag 09:00“, „Monatlich am 1.“, „Alle 3 Tage“.
-- **Dann**: **Datensatz anlegen** aus einer Datensatzvorlage (Eigenschaften und Text) oder leer. Datumsfelder lassen sich relativ zum Termin setzen, z. B. „Fällig: +3 Tage“; 0 heißt am Tag selbst. Oder **Aufgabe erstellen** als Eintrag in einer Aufgaben-Datenbank, etwa „Standup {{Heute}}“ für die Person, die die Regel speichert {since=0.11.0}. Klappt das einmal nicht, gilt der Termin als erledigt, und die Meldung steht in deinem Posteingang.
+- **Dann**: **Datensatz erstellen** aus einer Datensatzvorlage (Eigenschaften und Text) oder leer. Datumsfelder lassen sich relativ zum Termin setzen, z. B. „Fällig: +3 Tage“; 0 heißt am Tag selbst. Oder **Aufgabe erstellen** als Eintrag in einer Aufgaben-Datenbank, etwa „Standup {{Heute}}“ für die Person, die die Regel speichert {since=0.11.0}. Klappt das einmal nicht, gilt der Termin als erledigt, und die Meldung steht in deinem Posteingang.
 
 Der Vorschlag „Jeden Montag 09:00 einen Datensatz anlegen“ richtet das mit der Standardvorlage ein.
 

@@ -472,7 +472,7 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
             </label>
           </div>
           <label className={FIELD}>
-            {t("Schlagwörter (mit Komma getrennt)", "Tags (separated by commas)")}
+            {t("Tags (mit Komma getrennt)", "Tags (separated by commas)")}
             <input className={INPUT} value={tags} onChange={(e) => setTags(e.target.value)} maxLength={400} placeholder={t("z. B. Team, Planung", "e.g. team, planning")} />
           </label>
           <fieldset className="m-0 p-0 [border:0] min-w-0 display-grid gap-2">
@@ -1035,7 +1035,7 @@ function ImportDialog({
             </label>
             {!allowedHere && (
               <p className={ERROR}>
-                {ownerOnly ? t("Das dürfen nur Eigentümer dieses Arbeitsbereichs.", "Only owners of this workspace may do this.") : t("Hier darfst du nichts anlegen.", "You may not create anything here.")}
+                {ownerOnly ? t("Das dürfen nur Eigentümer dieses Arbeitsbereichs.", "Only owners of this workspace may do this.") : t("Hier darfst du nichts erstellen.", "You may not create anything here.")}
               </p>
             )}
             {spaceChoice && (

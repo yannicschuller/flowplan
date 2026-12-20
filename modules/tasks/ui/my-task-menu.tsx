@@ -24,6 +24,7 @@
 // (modules/tasks/ui/my-task-assign-dialog.tsx).
 import { useSubscription } from "@/modules/ui/ui/effects";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
 import { Fragment, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
 import { ArrowSquareOut, ArrowsLeftRight, Bell, BellRinging, BellSlash, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Repeat, Trash, UserPlus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -181,7 +182,7 @@ export function useTaskMenu() {
           <span aria-hidden className="task-status-anchor position-fixed pointer-events-none" style={{ left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height }} />
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content
+          <MenuContent
             ref={setContent}
             collisionPadding={safeCollisionPadding()}
             className="dropdown task-status-menu my-task-menu min-w-55 max-w-[min(20rem,calc(100vw-1rem))] pointer-coarse:[&_.dropdown-item]:min-h-11"
@@ -236,7 +237,7 @@ export function useTaskMenu() {
                   <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
                 </Dropdown.SubTrigger>
                 <Dropdown.Portal>
-                  <Dropdown.SubContent
+                  <MenuSubContent
                     className="dropdown page-menu-sub my-task-menu-sub pointer-coarse:[&_.dropdown-item]:min-h-11"
                     aria-label={t("Verschieben nach", "Move to")}
                     sideOffset={4}
@@ -249,11 +250,11 @@ export function useTaskMenu() {
                         <Dropdown.Item className="dropdown-item" onSelect={choice.run}>
                           {choice.icon}
                           <span>{choice.label}</span>
-                          {choice.hint && <span className="dropdown-item-hint ml-auto pl-fixed-16 text-muted-foreground text-xs tabular-nums whitespace-nowrap">{choice.hint}</span>}
+                          {choice.hint && <span className="dropdown-item-hint ml-auto pl-fixed-12 text-muted-foreground text-xs tabular-nums whitespace-nowrap">{choice.hint}</span>}
                         </Dropdown.Item>
                       </Fragment>
                     ))}
-                  </Dropdown.SubContent>
+                  </MenuSubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
             )}
@@ -277,7 +278,7 @@ export function useTaskMenu() {
                   <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
                 </Dropdown.SubTrigger>
                 <Dropdown.Portal>
-                  <Dropdown.SubContent className="dropdown page-menu-sub my-task-menu-sub pointer-coarse:[&_.dropdown-item]:min-h-11" aria-label={t("Erinnerung", "Reminder")} sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                  <MenuSubContent className="dropdown page-menu-sub my-task-menu-sub pointer-coarse:[&_.dropdown-item]:min-h-11" aria-label={t("Erinnerung", "Reminder")} sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                     {target.remind.paused && <p className="dropdown-hint muted">{t("Erledigt – Erinnerung pausiert", "Done – reminder paused")}</p>}
                     {target.remind.choices.map((choice) => (
                       <Dropdown.Item key={choice.key} className={choice.key === "off" ? "dropdown-item danger" : "dropdown-item"} onSelect={choice.run}>
@@ -285,7 +286,7 @@ export function useTaskMenu() {
                         {choice.label}
                       </Dropdown.Item>
                     ))}
-                  </Dropdown.SubContent>
+                  </MenuSubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
             )}
@@ -326,7 +327,7 @@ export function useTaskMenu() {
                 </Dropdown.Item>
               </>
             )}
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
     );

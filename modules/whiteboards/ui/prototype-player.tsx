@@ -16,6 +16,7 @@ import { WhiteboardDefs, WhiteboardItemView, type PageRef } from "./render";
 import { useBoardColors } from "./board-colors";
 import { BOARD_LINK_BADGE } from "./rich-styles";
 import { PLAYER_FRAME } from "./player-styles";
+import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 
 const BAR_BUTTON =
   "inline-flex rounded-control p-2 text-inherit bg-transparent bg-position-[initial] data-hint:bg-wb-player-hover hover-any:enabled:bg-wb-player-hover disabled:opacity-35 " +
@@ -38,6 +39,7 @@ export function PrototypePlayer({
   pages: PageRef[];
   onClose: () => void;
 }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const colors = useBoardColors();
   const frames = prototypeFrames(items);
@@ -101,7 +103,7 @@ export function PrototypePlayer({
         <button type="button" className={BAR_BUTTON} data-hint={hint || undefined} onClick={() => setHint(true)} aria-label={t("Klickbare Stellen zeigen", "Show clickable areas")} title={t("Klickbare Stellen zeigen", "Show clickable areas")}>
           <CursorClick size={18} />
         </button>
-        <button type="button" className={BAR_BUTTON} onClick={onClose} aria-label={t("Prototyp beenden", "Close prototype")} title={t("Beenden (Esc)", "Close (Esc)")}>
+        <button type="button" className={BAR_BUTTON} onClick={onClose} aria-label={t("Prototyp beenden", "Close prototype")} title={t("Beenden", "Close") + keyHints.suffix("Escape")}>
           <X size={18} />
         </button>
       </div>
@@ -154,7 +156,7 @@ export function PrototypePlayer({
           })}
         </svg>
       ) : (
-        <p className={`${CAPTION} flex flex-1 items-center justify-center text-base`}>{t("Lege Rahmen als Bildschirme an und verknüpfe Elemente mit „Bei Klick“.", "Add frames as screens and link elements with “On click”.")}</p>
+        <p className={`${CAPTION} flex flex-1 items-center justify-center text-base`}>{t("Erstelle Rahmen als Bildschirme und verknüpfe Elemente mit „Bei Klick“.", "Add frames as screens and link elements with “On click”.")}</p>
       )}
       <p className={`${CAPTION} text-sm`} aria-hidden="true">
         {t("Klicke auf verknüpfte Elemente · ← zurück · Esc beendet", "Click linked elements · ← back · Esc closes")}

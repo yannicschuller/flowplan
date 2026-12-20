@@ -137,7 +137,7 @@ export function FileFieldPicker({ options, value, onChange }: { options: FileFie
     return (
       <p className="file-field-missing m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-size:var(--text-md)]" role="note">
         {t(
-          "Diese Datenbank hat keine Dateien-Eigenschaft, und du darfst ihre Eigenschaften nicht ändern. Bitte jemanden, der das darf, eine anzulegen, oder wähle eine andere Datenbank.",
+          "Diese Datenbank hat keine Dateien-Eigenschaft, und du darfst ihre Eigenschaften nicht ändern. Bitte jemanden, der das darf, eine zu erstellen, oder wähle eine andere Datenbank.",
           "This database has no Files property, and you may not change its properties. Ask someone who may to add one, or choose another database.",
         )}
       </p>
@@ -147,7 +147,7 @@ export function FileFieldPicker({ options, value, onChange }: { options: FileFie
       <p>{t("Diese Datenbank hat noch keine Dateien-Eigenschaft.", "This database has no Files property yet.")}</p>
       <label className="checkbox-label">
         <input type="checkbox" checked={!!value?.createFileField} onChange={(e) => onChange(e.target.checked ? { createFileField: true } : null)} />
-        {t("Dateien-Eigenschaft anlegen", "Add a Files property")}
+        {t("Dateien-Eigenschaft erstellen", "Add a Files property")}
       </label>
     </div>
   );
@@ -172,7 +172,7 @@ export function DroppedFilesToRecords({
   const [value, setValue] = useState<FileFieldValue>(() => initialFileField(options));
   const name = database || t("Ohne Titel", "Untitled");
   return (
-    <Modal open onClose={onClose} title={t("Dateien als Einträge anlegen", "Create records from files")} sheet>
+    <Modal open onClose={onClose} title={t("Dateien als Einträge erstellen", "Create records from files")} sheet>
       <form
         className="page-to-record"
         onSubmit={(e) => {
@@ -194,7 +194,7 @@ export function DroppedFilesToRecords({
             {t("Abbrechen", "Cancel")}
           </button>
           <button className="button primary" disabled={!value}>
-            {t("Einträge anlegen", "Create records")}
+            {t("Einträge erstellen", "Create records")}
           </button>
         </div>
       </form>

@@ -8,6 +8,7 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Bell, ChatCircle, Check, Funnel, LinkSimple, Quotes, X } from "@phosphor-icons/react";
 import { api, Avatar } from "@/modules/ui/ui/ui";
+import { Button, EmptyState } from "@/modules/ui/ui/ui-kit";
 import { PageComment } from "./page-comment";
 import { COMMENT_HOVER, CommentPill } from "./comment-pill";
 import { CommentQuote } from "./comment-quote";
@@ -142,6 +143,7 @@ export function CommentHub({
     const name = authorOf(item)?.name;
     if (name) authors.set(authorKey(item), name);
   }
+  const onlyOpen = statuses.size === 1 && statuses.has("open") && !people.size;
   const filtering = kinds.size !== 2 || statuses.size !== 1 || !statuses.has("open") || people.size > 0;
   const flip = <V,>(now: ReadonlySet<V>, value: V) => {
     const next = new Set(now);
@@ -314,14 +316,23 @@ export function CommentHub({
         ),
       )}
       {!items.length && (
-        <div className="empty-state text-center items-center small">
-          <ChatCircle size={30} />
-          <p>
-            {statuses.size === 1 && statuses.has("open") && !people.size && (comments.length || threads.length)
+        <EmptyState
+          size="sm"
+          icon={<ChatCircle />}
+          title={
+            onlyOpen && (comments.length || threads.length)
               ? t("Keine offenen Kommentare.", "No open comments.")
-              : t("Ein guter Austausch beginnt mit einem Kommentar.", "A good conversation starts with a comment.")}
-          </p>
-        </div>
+              : t("Ein guter Austausch beginnt mit einem Kommentar.", "A good conversation starts with a comment.")
+          }
+          action={
+            onlyOpen &&
+            !!(comments.length || threads.length) && (
+              <Button size="sm" onClick={() => setStatuses(new Set(["open", "resolved"]))}>
+                {t("Alle anzeigen", "Show all")}
+              </Button>
+            )
+          }
+        />
       )}
     </div>
   );

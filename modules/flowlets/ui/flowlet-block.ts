@@ -44,7 +44,7 @@ export function grantLabel(grant: string, t: (de: string, en: string) => string 
     case "records.update":
       return t("Datensätze ändern", "Change records");
     case "records.create":
-      return t("Datensätze anlegen", "Create records");
+      return t("Datensätze erstellen", "Create records");
     case "page.read":
       return t("Den Titel der Seite lesen", "Read the page's title");
     case "user.self":

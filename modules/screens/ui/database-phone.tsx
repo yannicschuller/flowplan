@@ -14,6 +14,7 @@ import type { Row } from "@/modules/shared/types";
 // (modules/ui/phone-media.ts).
 import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import {
   ArrowRight,
   CalendarBlank,
@@ -42,8 +43,8 @@ import { Modal, api } from "@/modules/ui/ui/ui";
 import { useRecordExportItems, type RecordExportProps } from "@/modules/import-export/ui/record-export";
 import { ScrollFade } from "@/modules/databases/ui/scroll-fade";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
-import type { ContextMenuItem } from "@/modules/ui/ui/context-menu";
-import { nativeHaptic } from "@/modules/ui/native-app";
+import { ContextMenuSheet } from "@/modules/ui/ui/context-menu-sheet";
+import { haptic } from "@/modules/ui/haptics";
 import { appCache, pageKey } from "@/modules/shared/swr-cache";
 import { feedViewFoldsOf, type FeedFolds, type FeedViewFolds } from "@/modules/database-model/feed-folds";
 import {
@@ -338,7 +339,7 @@ export function PhoneCard({
             if (!g || g.axis) return;
             g.pressed = true;
             swallowClick.current = true;
-            nativeHaptic("light");
+            haptic("light");
             onSelect(!selected);
           }, LONG_PRESS_MS);
           gesture.current = start;
@@ -382,12 +383,12 @@ export function PhoneCard({
             if (outcome === "primary" && primary) {
               setRevealed(false);
               settle(0);
-              nativeHaptic("success");
+              haptic("success");
               primary.run();
             } else if (outcome === "reveal" || (revealed && g.dx < -REVEAL_PX / 2)) {
               setRevealed(true);
               settle(-REVEAL_PX);
-              nativeHaptic("light");
+              haptic("light");
             } else {
               setRevealed(false);
               settle(0);
@@ -458,9 +459,16 @@ export function PhoneCard({
             </button>
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+            <MenuContent className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
               {primary && (
-                <Dropdown.Item className="dropdown-item" onSelect={() => primary.run()}>
+                <Dropdown.Item
+                  className="dropdown-item"
+                  onSelect={() => {
+                    // The same tick as the swipe that does it.
+                    haptic("success");
+                    primary.run();
+                  }}
+                >
                   <CheckCircle size={16} /> {primary.label}
                 </Dropdown.Item>
               )}
@@ -472,7 +480,7 @@ export function PhoneCard({
                   {a.icon} {a.label}
                 </Dropdown.Item>
               ))}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       </div>
@@ -488,7 +496,20 @@ export function cardActions(
   const list: CardAction[] = [];
   if (run.move) list.push({ id: "move", label: t("Verschieben", "Move"), icon: <ArrowRight size={16} />, run: run.move });
   if (run.duplicate) list.push({ id: "duplicate", label: t("Duplizieren", "Duplicate"), icon: <Copy size={16} />, run: run.duplicate });
-  if (run.remove) list.push({ id: "delete", label: t("Löschen", "Delete"), icon: <Trash size={16} />, danger: true, run: run.remove });
+  const remove = run.remove;
+  // Deleting ticks in the hand (modules/ui/haptics.ts), from the swipe's button and
+  // the ⋯ menu alike.
+  if (remove)
+    list.push({
+      id: "delete",
+      label: t("Löschen", "Delete"),
+      icon: <Trash size={16} />,
+      danger: true,
+      run: () => {
+        haptic("warning");
+        remove();
+      },
+    });
   return list;
 }
 
@@ -783,7 +804,7 @@ export function useLongPress(onPress: (id: string, at: { x: number; y: number })
   const fire = (id: string, at: { x: number; y: number }) => {
     stop();
     swallow.current = true;
-    nativeHaptic("light");
+    haptic("light");
     pressRef.current?.(id, at);
   };
   return {
@@ -824,49 +845,8 @@ export function useLongPress(onPress: (id: string, at: { x: number; y: number })
   };
 }
 
-/**
- * A view's menu on a phone (#1013): the items of the desktop tab's menu
- * (modules/screens/ui/database-view.tsx) as rows of a bottom sheet, its separators
- * as groups. The sheet closes first; what an item opens (the rename sheet,
- * the question before deleting) comes after it.
- */
-export function PhoneViewMenu({ title, items, onClose }: { title: string; items: ContextMenuItem[]; onClose: () => void }) {
-  const groups: Exclude<ContextMenuItem, "separator">[][] = [[]];
-  for (const item of items) {
-    if (item === "separator") groups.push([]);
-    else groups[groups.length - 1].push(item);
-  }
-  return (
-    <Modal sheet open title={title} onClose={onClose} className="phone-action-sheet phone-view-menu">
-      {groups
-        .filter((g) => g.length)
-        .map((g, index) => (
-          <div key={index} className="phone-rows flex flex-col [background:var(--bg)] overflow-hidden" role="menu" aria-label={title}>
-            {g.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                className={`phone-row w-full m-[0] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-14)] text-left phone-row-button${item.danger ? " danger" : ""}`}
-                aria-disabled={item.disabled || undefined}
-                onClick={() => {
-                  if (item.disabled) return;
-                  onClose();
-                  setTimeout(item.run, 0);
-                }}
-              >
-                <span className="phone-row-label flex-1 inline-flex items-center gap-fixed-12 min-w-[0]">
-                  {item.icon}
-                  <span>{item.label}</span>
-                </span>
-                {item.checked && <Check size={16} weight="bold" className="phone-row-check" aria-hidden />}
-              </button>
-            ))}
-          </div>
-        ))}
-    </Modal>
-  );
-}
+/** A view's menu on a phone (#1013): the context menu's sheet (modules/ui/ui/context-menu.tsx). */
+export const PhoneViewMenu = ContextMenuSheet;
 
 /** Renaming a view on a phone: its name in a small sheet. */
 export function PhoneViewRename({ name, onSave, onClose }: { name: string; onSave: (name: string) => void; onClose: () => void }) {
@@ -951,6 +931,8 @@ export function PhoneQuickAdd<SaveResult>({
     });
     setBusy(false);
     if (!result) return;
+    // A record made: the tick a completed one gets.
+    haptic("success");
     setSaved((n) => n + 1);
     reset();
     if (next) requestAnimationFrame(() => input.current?.focus());
@@ -1302,7 +1284,7 @@ export function useRecordSwipe(root: HTMLElement | null, onPrevious: (() => void
       const outcome = swipeOutcome(dx, root.clientWidth || 360, velocity);
       const go = outcome === "primary" ? handlersRef.current?.onPrevious : outcome === "reveal" ? handlersRef.current?.onNext : null;
       if (!go) return;
-      nativeHaptic("light");
+      haptic("light");
       go();
     };
     const cancel = () => (start = null);

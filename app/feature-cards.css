@@ -42,7 +42,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg);
-  transition: border-color 0.18s ease, background 0.18s ease;
+  transition: border-color var(--motion-base) var(--ease-out), background var(--motion-base) var(--ease-out);
 }
 .feature-card:hover {
   border-color: color-mix(in srgb, var(--blue) 35%, var(--border));
@@ -154,7 +154,7 @@
   outline-offset: -2px;
 }
 .feature-card-more svg {
-  transition: transform 0.18s ease;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .feature-card.open .feature-card-more svg {
   transform: rotate(180deg);
@@ -186,7 +186,7 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--motion-slow) var(--ease-out);
 }
 .feature-card-media.playing video {
   opacity: 1;

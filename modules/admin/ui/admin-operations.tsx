@@ -123,7 +123,7 @@ export function AlertsForm({
       </form>
       {!!alerts.sent.length && (
         <div className="mon-sent border-t border-t-border px-5.5 pt-3 pb-4 admin-main-narrow:px-4 admin-main-narrow:pb-3" data-alert-history>
-          <h3 className="m-0 mb-2 text-[0.8125rem]">{t("Zuletzt gesendet", "Last sent")}</h3>
+          <h3 className="m-0 mb-2 text-sm font-semibold text-secondary-text">{t("Zuletzt gesendet", "Last sent")}</h3>
           <ul className="display-grid m-0 list-none gap-2 p-0">
             {alerts.sent.map((s) => (
               <li key={`${s.event}:${s.day}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem]">

@@ -237,7 +237,7 @@ export function MyTasksFilterRow({
         <label
           className={`${DONE_LABEL} ${checkHeight}`}
           title={t(
-            "Offene Aufgaben ohne @Person und ohne Datum aus Seiten, die du angelegt hast – auf allen Geräten",
+            "Offene Aufgaben ohne @Person und ohne Datum aus Seiten, die du erstellt hast – auf allen Geräten",
             "Open tasks without an @person and without a date from pages you created – on all your devices",
           )}
         >

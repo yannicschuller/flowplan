@@ -65,7 +65,7 @@ const TOOL_BUTTON = "icon-button h-7 w-7 p-0 rounded-control text-muted-foregrou
 // A quiet pill of the composer's bottom row: where to look, the model.
 const PILL =
   "gap-1 h-7 py-0 px-2 border-0 border-none border-current rounded-control bg-transparent bg-position-[0_0] text-secondary-text text-sm-plus font-medium whitespace-nowrap hover:bg-hover hover:text-foreground";
-const PILL_FOCUS = "focus-visible:[outline:none] focus-visible:shadow-focus-ring";
+const PILL_FOCUS = "focus-visible:[outline:none] focus-visible:shadow-[0_0_0_0.125rem_var(--blue)]";
 // The round send (stop) button of the composer.
 const SEND =
   "flex-none w-8 h-8 ml-auto p-0 rounded-[50%] [background:var(--blue)] text-primary-foreground [transition:background-color_var(--motion-fast,0.15s)_ease,color_var(--motion-fast,0.15s)_ease] enabled:hover:bg-primary-hover disabled:[background:var(--hover)] disabled:text-muted-foreground disabled:opacity-100 disabled:cursor-default";
@@ -727,7 +727,7 @@ function Conversation({
                         title={t("Aktionen vorschlagen – Aufgaben, Termine oder Seiten aus der Antwort", "Propose actions – tasks, events or pages from the answer")}
                         onClick={() =>
                           setActions({
-                            instruction: messages[i - 1]?.content || t("Was lässt sich aus dieser Antwort anlegen?", "What can be created from this answer?"),
+                            instruction: messages[i - 1]?.content || t("Was lässt sich aus dieser Antwort erstellen?", "What can be created from this answer?"),
                             context: m.content,
                             pageId: currentPage?.id || null,
                             sources: (m.sources || []).filter((s) => s.pageId && (!s.workspaceId || s.workspaceId === workspaceId)).map((s) => ({ pageId: s.pageId, rowId: s.rowId || null })),
@@ -806,7 +806,7 @@ function Conversation({
               <span className="relative inline-flex flex-initial items-center min-w-0" title={t("Wo soll gesucht werden?", "Where to look?")}>
                 <MagnifyingGlass size={13} aria-hidden="true" className="absolute left-2.25 z-1 text-muted-foreground pointer-events-none" />
                 <Select
-                  className={cn(PILL, "max-w-full pl-6.5 focus-within:[outline:none] focus-within:shadow-focus-ring [&_.fp-select-caret]:flex-none [&_.fp-select-caret]:text-muted-foreground")}
+                  className={cn(PILL, "max-w-full pl-6.5 focus-within:[outline:none] focus-within:shadow-[0_0_0_0.125rem_var(--blue)] [&_.fp-select-caret]:flex-none [&_.fp-select-caret]:text-muted-foreground")}
                   aria-label={t("Wo soll gesucht werden?", "Where to look?")}
                   value={across ? "all" : scope}
                   onChange={(e) => {
@@ -841,7 +841,7 @@ function Conversation({
                   title={
                     onlyAnswer
                       ? t("Nur antworten: Die KI beantwortet alles als Frage und schlägt keine Änderungen vor.", "Only answer: the AI answers everything as a question and proposes no changes.")
-                      : t("Anweisungen wie „Lege … an“ bekommen einen Plan zum Bestätigen. Klicken, um nur zu antworten.", "Instructions like “Create …” get a plan to confirm. Click to only answer.")
+                      : t("Anweisungen wie „Erstelle …“ bekommen einen Plan zum Bestätigen. Klicken, um nur zu antworten.", "Instructions like “Create …” get a plan to confirm. Click to only answer.")
                   }
                   onClick={() => setOnlyAnswer((on) => !on)}
                 >
@@ -1049,7 +1049,7 @@ function SourceList({ text, sources, workspaceId, onOpen }: { text: string; sour
             : hidden.length === 1
               ? t("1 weitere Quelle", "1 more source")
               : t(`${hidden.length} weitere Quellen`, `${hidden.length} more sources`)}
-          <CaretDown size={12} aria-hidden="true" className="[transition:transform_0.16s_ease] [[aria-expanded=true]>&]:[transform:rotate(180deg)] motion-reduce:[transition:none]" />
+          <CaretDown size={12} aria-hidden="true" className="[transition:transform_var(--motion-base)_var(--ease-out)] [[aria-expanded=true]>&]:[transform:rotate(180deg)] motion-reduce:[transition:none]" />
         </button>
       )}
     </div>

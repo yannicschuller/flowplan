@@ -4,6 +4,7 @@
 // items and the hint below them are shared with the menu of a task in My
 // tasks (#882, modules/tasks/ui/my-task-menu.tsx).
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { useMemo, useState } from "react";
 import { Check } from "@phosphor-icons/react";
 import type { Editor } from "@tiptap/react";
@@ -79,7 +80,7 @@ export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | n
         />
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content
+        <MenuContent
           ref={setContent}
           collisionPadding={safeCollisionPadding()}
           className="dropdown task-status-menu"
@@ -115,7 +116,7 @@ export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | n
             </>
           )}
           <TaskStatusHint />
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

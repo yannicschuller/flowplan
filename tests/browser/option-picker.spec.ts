@@ -11,7 +11,7 @@ type KeyboardViewport = { height: number | null; offsetTop: number };
 
 // Select and multi-select values found by typing (#423): the search opens
 // with the cell, filters (case and accents aside), Enter takes the
-// highlighted option; without a match "„…“ anlegen" adds the option to the
+// highlighted option; without a match "„…“ erstellen" adds the option to the
 // property and sets it at once. A multi-select stays open for more;
 // readers cannot change or create anything.
 async function setup(page: Page, title: string, initial: Record<string, JsonValue | undefined> = {}) {
@@ -65,7 +65,7 @@ test("select cells: type to filter, Enter picks, a new option is created and set
   const row = page.locator(".data-table tbody tr[data-row-id]").first();
   await expect(row).toBeVisible();
   const status = row.locator("td").nth(2);
-  const search = page.getByRole("combobox", { name: "Status: Option suchen oder anlegen" });
+  const search = page.getByRole("combobox", { name: "Status: Option suchen oder erstellen" });
   const list = page.getByRole("listbox", { name: "Optionen von Status" });
 
   // Opening the cell focuses the search (a phone: a tap on it); every
@@ -75,7 +75,7 @@ test("select cells: type to filter, Enter picks, a new option is created and set
   await expect(list.getByRole("option")).toHaveText(["Offen", "In Arbeit", "Erledigt", "Café"]);
   // Typing filters; without an exact match it offers to create.
   await page.keyboard.type("ARB");
-  await expect(list.getByRole("option")).toHaveText(["In Arbeit", "„ARB“ anlegen"]);
+  await expect(list.getByRole("option")).toHaveText(["In Arbeit", "„ARB“ erstellen"]);
   await expect(search).toHaveAttribute("aria-activedescendant", z.string().parse(await list.getByRole("option").first().getAttribute("id")));
   await page.keyboard.press("Enter");
   await expect(search).toBeHidden();
@@ -94,7 +94,7 @@ test("select cells: type to filter, Enter picks, a new option is created and set
   await status.click();
   await toSearch(search, mobile);
   await page.keyboard.type("e");
-  await expect(list.getByRole("option")).toHaveText(["Erledigt", "Offen", "In Arbeit", "Café", "„e“ anlegen"]);
+  await expect(list.getByRole("option")).toHaveText(["Erledigt", "Offen", "In Arbeit", "Café", "„e“ erstellen"]);
   await page.keyboard.press("ArrowDown");
   await expect(list.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
@@ -104,7 +104,7 @@ test("select cells: type to filter, Enter picks, a new option is created and set
   await status.click();
   await toSearch(search, mobile);
   await page.keyboard.type("Wartet auf Kunde");
-  await expect(list.getByRole("option")).toHaveText(["„Wartet auf Kunde“ anlegen"]);
+  await expect(list.getByRole("option")).toHaveText(["„Wartet auf Kunde“ erstellen"]);
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await cells()).status).toBe("Wartet auf Kunde");
   expect(await options("status")).toEqual(["Offen", "In Arbeit", "Erledigt", "Café", "Wartet auf Kunde"]);
@@ -140,11 +140,11 @@ test("multi-select cells stay open: two options, one of them new", async ({ page
   const row = page.locator(".data-table tbody tr[data-row-id]").first();
   await expect(row).toBeVisible();
   await row.locator("td").nth(3).click();
-  const search = page.getByRole("combobox", { name: "Labels: Option suchen oder anlegen" });
+  const search = page.getByRole("combobox", { name: "Labels: Option suchen oder erstellen" });
   const list = page.getByRole("listbox", { name: "Optionen von Labels" });
   await toSearch(search, mobile);
   await page.keyboard.type("grün");
-  await expect(list.getByRole("option")).toHaveText(["„grün“ anlegen"]);
+  await expect(list.getByRole("option")).toHaveText(["„grün“ erstellen"]);
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await cells()).labels).toEqual(["grün"]);
   expect(await options("labels")).toEqual(["Rot", "Blau", "grün"]);
@@ -182,7 +182,7 @@ test("multi-select cells stay open: two options, one of them new", async ({ page
   await expect(entry.getByRole("button", { name: "Labels: Blau, Rot, ändern" })).toBeFocused();
   // The single select in the record: the same search.
   await entry.getByRole("button", { name: /^Status: / }).click();
-  const statusSearch = page.getByRole("combobox", { name: "Status: Option suchen oder anlegen" });
+  const statusSearch = page.getByRole("combobox", { name: "Status: Option suchen oder erstellen" });
   await toSearch(statusSearch, mobile);
   await page.keyboard.type("erl");
   await page.keyboard.press("Enter");
@@ -211,7 +211,7 @@ test("chosen values above the search: Backspace, Delete and the chips' ✕", asy
 
   // Multi-select: the chips above the search, each with its ✕.
   await row.locator("td").nth(3).click();
-  const search = page.getByRole("combobox", { name: "Labels: Option suchen oder anlegen" });
+  const search = page.getByRole("combobox", { name: "Labels: Option suchen oder erstellen" });
   await toSearch(search, mobile);
   const chosen = page.getByRole("group", { name: "Gewählt: Labels" });
   await expect(chosen.getByRole("button", { name: "„Rot“ entfernen" })).toBeVisible();
@@ -286,7 +286,7 @@ test("a phone: the record's select opens without the keyboard and stays open whe
   await expect(value).toBeVisible({ timeout: 30_000 });
   await value.tap();
   const sheet = page.getByRole("dialog", { name: "Status ändern" });
-  const search = page.getByRole("combobox", { name: "Status: Option suchen oder anlegen" });
+  const search = page.getByRole("combobox", { name: "Status: Option suchen oder erstellen" });
   const list = page.getByRole("listbox", { name: "Optionen von Status" });
   await expect(sheet).toBeVisible();
   // No focus in the search (no keyboard), every option in view.
@@ -369,7 +369,7 @@ for (const mode of ["ios", "resize"] as const)
     const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
     await entry.getByRole("button", { name: "Status: In Arbeit, ändern" }).tap({ timeout: 30_000 });
     const sheet = page.getByRole("dialog", { name: "Status ändern" });
-    const search = page.getByRole("combobox", { name: "Status: Option suchen oder anlegen" });
+    const search = page.getByRole("combobox", { name: "Status: Option suchen oder erstellen" });
     const list = page.getByRole("listbox", { name: "Optionen von Status" });
     await expect(sheet).toBeVisible();
     await expect(list.getByRole("option")).toHaveText(["Offen", "In Arbeit", "Erledigt", "Café"]);
@@ -414,7 +414,7 @@ for (const mode of ["ios", "resize"] as const)
     }
     // Typing filters as before; a tap on an option sets it.
     await page.keyboard.type("erl");
-    await expect(list.getByRole("option")).toHaveText(["Erledigt", "„erl“ anlegen"]);
+    await expect(list.getByRole("option")).toHaveText(["Erledigt", "„erl“ erstellen"]);
     await list.getByRole("option", { name: "Erledigt" }).tap();
     await expect.poll(async () => (await cells()).status).toBe("Erledigt");
     await expect(sheet).toBeHidden();

@@ -113,7 +113,7 @@ test("An instruction becomes a plan: deselect a step, run it, undo all", async (
     await expect(card).toBeVisible({ timeout: 45_000 });
     const steps = card.locator(".ai-plan-step");
     await expect(steps).toHaveCount(4);
-    await expect(steps.nth(0)).toContainText("Seite anlegen");
+    await expect(steps.nth(0)).toContainText("Seite erstellen");
     await expect(steps.nth(0)).toContainText("Gamma Plan");
     await expect(steps.nth(1)).toContainText("Link einfügen");
     await expect(steps.nth(1)).toContainText("am Ende");

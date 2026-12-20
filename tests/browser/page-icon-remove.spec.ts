@@ -39,11 +39,11 @@ test("a document's emoji is chosen, removed with “Symbol entfernen” and stay
   await page.goto(`/#page=${id}`);
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible();
   const header = page.locator(".split-primary .document-header");
-  const dialog = page.getByRole("dialog", { name: "Seiten-Icon" });
+  const dialog = page.getByRole("dialog", { name: "Seitensymbol" });
   const remove = dialog.getByRole("button", { name: "Symbol entfernen" });
 
   // Without an icon of its own there is nothing to remove.
-  await header.getByTitle("Seiten-Icon ändern").click();
+  await header.getByTitle("Seitensymbol ändern").click();
   await expect(dialog.getByRole("status")).toContainText("Emojis gefunden", { timeout: 15000 });
   await expect(remove).toHaveCount(0);
   await dialog.getByRole("searchbox", { name: "Emoji suchen" }).fill("Rakete");
@@ -53,7 +53,7 @@ test("a document's emoji is chosen, removed with “Symbol entfernen” and stay
   await expect(header.locator(".page-emoji")).toHaveText("🚀");
   if (info.project.name !== "mobile") await expect(sidebarRow(page, title).locator(".page-emoji")).toHaveText("🚀");
 
-  await header.getByTitle("Seiten-Icon ändern").click();
+  await header.getByTitle("Seitensymbol ändern").click();
   await expect(remove).toBeVisible();
   // Next to the tabs, as in a record's icon dialog.
   // Measured together: on phones the sheet may still be sliding up.
@@ -80,7 +80,7 @@ test("a document's emoji is chosen, removed with “Symbol entfernen” and stay
   await expect(header.locator(".large-page-icon svg")).toBeVisible();
   await expect(header.locator(".page-emoji")).toHaveCount(0);
   await expect(sidebarRow(page, title).locator(".page-emoji")).toHaveCount(0);
-  await header.getByTitle("Seiten-Icon ändern").click();
+  await header.getByTitle("Seitensymbol ändern").click();
   await expect(remove).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -93,7 +93,7 @@ for (const kind of ["database", "whiteboard", "notebook"]) {
     // "Mehr" is a submenu on desktops; the search lists it flat.
     await searchPageMenu(page, "Icon ändern");
     await page.getByRole("menuitem", { name: "Icon ändern" }).click();
-    const dialog = page.getByRole("dialog", { name: "Seiten-Icon" });
+    const dialog = page.getByRole("dialog", { name: "Seitensymbol" });
     await dialog.getByRole("button", { name: "Symbol entfernen" }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => iconOf(page, id)).toBe("");

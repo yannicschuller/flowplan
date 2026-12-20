@@ -216,9 +216,9 @@ function CoverForm({
       const response = await postUpload(body, { headers: idempotencyHeaders() });
       const result = await response.json();
       if (!response.ok)
-        throw new ApiError(serverMessage(result?.error) || t("Upload fehlgeschlagen.", "Upload failed."), response.status);
+        throw new ApiError(serverMessage(result?.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."), response.status);
       if (!active()) return false;
-      if (!result?.id || !result.url) throw new ApiError(t("Upload fehlgeschlagen.", "Upload failed."), 422);
+      if (!result?.id || !result.url) throw new ApiError(t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."), 422);
       primePlaceholder(result.url, result.placeholder);
       setUploads((prior) => [...prior, result]);
       setCover(result.url);

@@ -307,7 +307,7 @@ export function SlashMenu({
                     <button
                       key={`${section.group}:${item.id}`}
                       type="button"
-                      className="group display-grid min-h-8.25 w-full grid-cols-[1rem_1fr_auto] items-center gap-2.5 rounded-control px-2 py-1 text-left data-[active=true]:[background:var(--hover)] aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                      className="group display-grid min-h-8.25 w-full grid-cols-[1rem_1fr_auto] items-center gap-2.5 rounded-control px-2 py-1 text-left data-[active=true]:[background:var(--hover)] aria-disabled:cursor-not-allowed aria-disabled:opacity-(--disabled-opacity)"
                       role="option"
                       id={`${id}-option-${current}`}
                       data-index={current}

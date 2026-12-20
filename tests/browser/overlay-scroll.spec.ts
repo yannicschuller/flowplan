@@ -145,7 +145,7 @@ test("a cell's option list moves with the row while the page scrolls", async ({ 
   await row.locator("td").nth(2).click();
   const list = page.getByRole("listbox", { name: "Optionen von Status" });
   await expect(list).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Status: Option suchen oder anlegen" })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Status: Option suchen oder erstellen" })).toBeFocused();
   await expectAttached(page, ".option-picker-list", ".data-table .option-picker");
   await expect(list).toBeVisible();
   expect(errors).toEqual([]);

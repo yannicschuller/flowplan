@@ -49,11 +49,11 @@ Unter dem Titel eines Eintrags klappt der Pfeil **Eigenschaften** die Eigenschaf
 
 In den Einstellungen einer Eigenschaft (Überschrift → **Eigenschaft bearbeiten**) legt **Standardwert** fest, was ein neuer Eintrag bekommt, wenn er für die Eigenschaft keinen Wert hat.
 
-- **Feste Werte** für Text, Zahl, Auswahl (auch Status), Mehrfachauswahl, Kontrollkästchen und Datum – etwa „Offen“ als Status oder angehakt.
+- **Feste Werte** für Text, Zahl, Auswahl (auch Status), Mehrfachauswahl, Checkbox und Datum – etwa „Offen“ als Status oder angehakt.
 - **Dynamisch:** **Heute** für ein Datum ohne Uhrzeit, **Jetzt** für eines mit Uhrzeit; **Ersteller** für eine Person – wer den Eintrag anlegt.
 - **Wann:** nur beim **Anlegen** eines Eintrags, wenn der Wert fehlt oder leer ist – in Tabelle, Board und jeder anderen Ansicht, über [Formulare](/forms) (auch für ausgeblendete und leer gelassene Fragen; eine anonyme Antwort hat keinen Ersteller), Automationen und [Workflows](/workflows), Schnellerfassung, [E-Mail-Eingänge](/inbound-email), Freigabelinks, MCP und die API. Werte einer [Datensatzvorlage](/templates#datensatzvorlagen) gehen vor. **Vorhandene Einträge ändern sich nie** – auch nicht, wenn du einen Standardwert neu setzt.
 - **Import:** CSV-, Markdown- und vCard-Importe füllen nur Eigenschaften, für die die Datei keine Spalte hat. Ist eine Spalte in einer Zeile leer, bleibt der Wert leer – die Datei sagt es so. Kopien, Wiederherstellungen, Duplikate, wiederkehrende Einträge und Abgleiche mit Kalendern, Issue-Trackern oder LDAP behalten, was sie mitbringen.
-- **Offline** angelegte Einträge zeigen ihre Standardwerte sofort; **Heute** und **Jetzt** zählen ab dem Moment, in dem du den Eintrag angelegt hast, nicht ab dem Senden.
+- **Offline** angelegte Einträge zeigen ihre Standardwerte sofort; **Heute** und **Jetzt** zählen ab dem Moment, in dem du den Eintrag erstellt hast, nicht ab dem Senden.
 - Wird eine Option umbenannt, zieht der Standardwert mit; wird sie gelöscht oder der Typ geändert, entfällt er.
 - **API und MCP:** `database.update` nimmt und liefert `defaultValue` je Eigenschaft: `{"kind": "value", "value": "Offen"}`, `{"kind": "now"}` oder `{"kind": "creator"}`.
 
@@ -72,7 +72,7 @@ In den Einstellungen einer Eigenschaft schaltest du **Pflichtfeld – Darf nicht
 Bei vielen Optionen musst du nicht mehr scrollen: Klickst du in der Tabelle auf eine Zelle einer Auswahl oder Mehrfachauswahl – oder im Eintrag und im Feed auf den Wert –, öffnet sich die Liste der Optionen mit einem Suchfeld.
 
 - **Tippen filtert:** Groß- und Kleinschreibung und Akzente zählen nicht („cafe“ findet „Café“); Optionen, die mit dem Getippten beginnen, stehen oben. Mit den Pfeiltasten wählst du aus, <kbd>Enter</kbd> übernimmt, <kbd>Esc</kbd> schließt ohne Änderung. Auf dem Telefon tippst du auf die Option.
-- **Neue Option:** Gibt es das Getippte noch nicht, steht in der Liste **„…“ anlegen** – <kbd>Enter</kbd> oder ein Tipp darauf legt die Option in der Eigenschaft an (mit der nächsten Farbe der Reihe, wie in den Einstellungen) und setzt sie gleich im Eintrag. Den Umweg über die Spaltenüberschrift brauchst du dafür nicht mehr.
+- **Neue Option:** Gibt es das Getippte noch nicht, steht in der Liste **„…“ erstellen** – <kbd>Enter</kbd> oder ein Tipp darauf legt die Option in der Eigenschaft an (mit der nächsten Farbe der Reihe, wie in den Einstellungen) und setzt sie gleich im Eintrag. Den Umweg über die Spaltenüberschrift brauchst du dafür nicht mehr.
 - **Mehrfachauswahl:** Die Liste bleibt nach jeder Wahl offen, damit du gleich die nächste Option suchen kannst. <kbd>Esc</kbd> schließt.
 - **Abwählen:** Was gewählt ist, steht beim Öffnen als Chips über dem Suchfeld – auch bei langen Listen, ohne zu scrollen. ✕ am Chip entfernt den Wert. Mit der Tastatur: <kbd>Rückschritt</kbd> im leeren Suchfeld entfernt den zuletzt gewählten Wert (bei einer Auswahl leert er das Feld); <kbd>←</kbd> springt vom leeren Suchfeld zu den Chips, <kbd>←</kbd> und <kbd>→</kbd> wechseln zwischen ihnen, <kbd>Entf</kbd> oder <kbd>Rückschritt</kbd> entfernt den Chip, auf dem du stehst. Wie jede Änderung an einem Eintrag lässt sich das rückgängig machen.
 - **Wer darf anlegen:** Nur wer die Eigenschaften der Datenbank ändern darf. Alle anderen, die Einträge bearbeiten (etwa in einer [verknüpften Datenbank](/views#verknuepfte-datenbanken)), finden nur vorhandene Optionen; Leser ändern nichts.

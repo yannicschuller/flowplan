@@ -8,6 +8,7 @@
 // the server answers with "stored · ends in …abcd" at most (modules/ai).
 import { aiError } from "./ai-error";
 import { useCallback, useRef, useState } from "react";
+import { Sparkle } from "@phosphor-icons/react";
 import { z } from "zod";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -1270,7 +1271,7 @@ function AiAccessRules({ boot, view, command, saving }: { boot: Bootstrap; view:
       </SettingRow>
       {view.rules.length === 0 && (
         <div className="setting-row wide">
-          <EmptyState title={t("Noch keine Regeln", "No rules yet")}>{t("Es gilt der Grundsatz oben.", "The default above applies.")}</EmptyState>
+          <EmptyState icon={<Sparkle size={20} />} title={t("Noch keine Regeln", "No rules yet")}>{t("Es gilt der Grundsatz oben.", "The default above applies.")}</EmptyState>
         </div>
       )}
       {view.rules.map((rule) => (

@@ -1149,7 +1149,7 @@ function ResourceSelect({ id, label, kind, value, ctx, onChange, t, empty: empty
         <small className="muted">
           {kind === "chatHooks"
             ? t("Noch kein Webhook für Workflows freigegeben: Eigentümer tun das in den Einstellungen unter Webhooks.", "No webhook released for workflows yet: owners do that in the settings under Webhooks.")
-            : t("Noch keine Adresse, die an diesen Workflow geht: Eigentümer legen sie in den Einstellungen unter E-Mail-Eingang an (Ziel: diese Seite).", "No address goes to this workflow yet: owners create one in the settings under Inbound e-mail (target: this page).")}
+            : t("Noch keine Adresse, die an diesen Workflow geht: Eigentümer erstellen sie in den Einstellungen unter E-Mail-Eingang (Ziel: diese Seite).", "No address goes to this workflow yet: owners create one in the settings under Inbound e-mail (target: this page).")}
         </small>
       )}
     </Labeled>

@@ -86,7 +86,7 @@ const SLACK_ID = /^[A-Z0-9]{2,30}$/;
 export const SLACK_TEXTS = {
   owners: "Einen Slack-Export importieren nur die Eigentümer des Arbeitsbereichs.",
   space: CHAT_TEXTS.spaceNotFound,
-  spaceRights: "In diesen Bereich darfst du keine Kanäle anlegen.",
+  spaceRights: "In diesen Bereich darfst du keine Kanäle erstellen.",
   encrypted: "In verschlüsselte Bereiche lässt sich kein Slack-Export importieren.",
   noExport: "Das ist kein Slack-Export: users.json fehlt oder ist ungültig.",
   badFile: "Eine Datei des Slack-Exports ist ungültig.",

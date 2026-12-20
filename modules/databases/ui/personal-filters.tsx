@@ -6,6 +6,7 @@
 // (modules/databases/personal-filters-server.ts); nobody else sees them.
 import { useRef, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { Funnel, FunnelSimple, Plus, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ChipPopover } from "@/modules/ui/ui/chip-popover";
@@ -140,7 +141,7 @@ export function PersonalFilterBar({
             </button>
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content
+            <MenuContent
               collisionPadding={safeCollisionPadding()}
               className="dropdown personal-filter-menu"
               align="start"
@@ -162,7 +163,7 @@ export function PersonalFilterBar({
                 <FunnelSimple size={15} aria-hidden />
                 {t("Erweiterter Filter", "Advanced filter")}
               </Dropdown.Item>
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       )}

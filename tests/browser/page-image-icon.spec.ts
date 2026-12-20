@@ -31,9 +31,9 @@ test("pages accept an uploaded image as icon, show it in navigation and switch b
     (await page.request.get(`/api/pages/${p.id}`)).json();
   await page.goto(`/#page=${p.id}`);
   await expect(page.locator(".tiptap")).toBeVisible();
-  const changeIcon = page.getByRole("button", { name: "Seiten-Icon ändern", exact: true });
+  const changeIcon = page.getByRole("button", { name: "Seitensymbol ändern", exact: true });
   await changeIcon.click();
-  const dialog = page.getByRole("dialog", { name: "Seiten-Icon", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Seitensymbol", exact: true });
   await dialog.getByRole("tab", { name: "Bild", exact: true }).click();
   await dialog.locator('input[type="file"]').setInputFiles({
     name: "logo.png",

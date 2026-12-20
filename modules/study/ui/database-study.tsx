@@ -24,6 +24,7 @@ import { usePanelKey, usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { displayDate } from "@/modules/shared/display-date";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { Brain, CalendarCheck, ChartBar, ChatCircleText, Cards, CaretDown, Rows, DownloadSimple, GearSix, Lightning, ListBullets, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
@@ -246,14 +247,14 @@ export default function DatabaseStudy<Result>({
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+              <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                 <Dropdown.Item className="dropdown-item" onSelect={() => more({ new: 10 })}>
                   <span>{t("+10 neue Karten", "+10 new cards")}</span>
                 </Dropdown.Item>
                 <Dropdown.Item className="dropdown-item" onSelect={() => more({ review: 50 })}>
                   <span>{t("+50 Wiederholungen", "+50 reviews")}</span>
                 </Dropdown.Item>
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
           <button className="button" disabled={!overview?.configured || !overview.total} onClick={() => !needsConnection() && setCustomOpen(true)}>
@@ -274,7 +275,7 @@ export default function DatabaseStudy<Result>({
         )}
         {overview && overview.total === 0 && overview.blocked !== "hidden" && (
           <p className="muted mx-0 mt-3 mb-0">
-            {t("Noch keine Karten: Lege Einträge mit Vorder- und Rückseite an.", "No cards yet: add records with a front and a back.")}
+            {t("Noch keine Karten: Erstelle Einträge mit Vorder- und Rückseite.", "No cards yet: add records with a front and a back.")}
           </p>
         )}
       </section>
@@ -328,7 +329,7 @@ export default function DatabaseStudy<Result>({
                 </button>
               </Dropdown.Trigger>
               <Dropdown.Portal>
-                <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+                <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                   <Dropdown.Item asChild className="dropdown-item">
                     <a href={`/api/pages/${page.id}/study/export?${new URLSearchParams({ zone: localZone(), view: view.id })}`} download onClick={(e) => needsConnection() && e.preventDefault()}>
                       <span>{t("Karten als CSV", "Cards as CSV")}</span>
@@ -344,7 +345,7 @@ export default function DatabaseStudy<Result>({
                       <span>{t("Als Anki-Paket (.apkg, ohne Lernstand)", "As an Anki package (.apkg, without learning state)")}</span>
                     </a>
                   </Dropdown.Item>
-                </Dropdown.Content>
+                </MenuContent>
               </Dropdown.Portal>
             </Dropdown.Root>
             {editable && (

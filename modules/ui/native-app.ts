@@ -130,15 +130,6 @@ export function holdAppEdge(held: boolean) {
   } catch {}
 }
 
-// A short tick through the app's haptics (#777: "moderate" – a sheet swiped
-// away, the drawer settling, a ticked checkbox or task). Only in the
-// iPhone/Android app; in a browser nothing happens (no vibrate fallback).
-export function nativeHaptic(kind: "light" | "success" | "warning" | "error" = "light") {
-  try {
-    nativeApp()?.haptic?.(kind);
-  } catch {}
-}
-
 // The desktop app (flowplan-desktop) puts `window.FlowplanDesktop` into the
 // pages of its own instance. Electron has no Web Push, so the desktop app
 // fetches new notifications itself (GET /api/notifications) and shows them as

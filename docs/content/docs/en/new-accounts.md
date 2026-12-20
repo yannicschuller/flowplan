@@ -13,7 +13,7 @@ How people get an account – they sign up themselves, are invited, sign in thro
 
 An account comes about in one of these ways:
 
-- **Signing up**: with **Sign-up with email and password** on under **Sign-in & SSO**, anyone can create an account with **Create account** on the sign-in page. Without this setting, only the instance's first account and invited addresses can ([E-mail and password](/sign-in#e-mail-and-password)).
+- **Signing up**: with **Sign-up with e-mail and password** on under **Sign-in & SSO**, anyone can create an account with **Create account** on the sign-in page. Without this setting, only the instance's first account and invited addresses can ([E-mail and password](/sign-in#e-mail-and-password)).
 - **Invitation to a workspace**: an owner invites an e-mail address under **Settings → Members → Invite member**. The invitation creates an account for exactly this address, even if sign-ups are otherwise closed ([Invite members](/workspaces-and-permissions#invite-members)). With an [invite link for several people](/workspaces-and-permissions#invite-links-for-several-people), anyone who has it can create an account while it is valid.
 - **Single sign-on**: with an OIDC provider, the account comes about at the first sign-in via **Sign in with SSO**; the admin right comes from the group at the provider. `OIDC_NEW_ACCOUNTS=false` lets in existing accounts only ([SSO with OIDC](/sso-oidc)).
 - **LDAP and SCIM**: with an LDAP directory, the account comes about at the first sign-in with the directory's credentials ([Sign-in with LDAP](/scim-and-ldap#sign-in-with-ldap)); with SCIM, your identity provider creates accounts before anyone signs in, and deactivates them again ([SCIM](/scim-and-ldap#user-provisioning-scim)).

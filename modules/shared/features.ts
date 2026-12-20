@@ -48,13 +48,13 @@ export const AI_FEATURES = [
   {
     id: "database",
     label: ["KI in Datenbanken", "AI in databases"],
-    description: ["KI-Eigenschaften, Felder ausfüllen, Datenbanken aus einer Beschreibung anlegen.", "AI properties, filling in fields, creating databases from a description."],
+    description: ["KI-Eigenschaften, Felder ausfüllen, Datenbanken aus einer Beschreibung erstellen.", "AI properties, filling in fields, creating databases from a description."],
   },
   {
     id: "actions",
     label: ["KI-Aktionen", "AI actions"],
     description: [
-      "Seiten, Aufgaben und Einträge aus Antworten und Transkripten vorschlagen – angelegt wird erst nach Bestätigung.",
+      "Seiten, Aufgaben und Einträge aus Antworten und Transkripten vorschlagen – erstellt wird erst nach Bestätigung.",
       "Propose pages, tasks and records from answers and transcripts – nothing is created before you confirm.",
     ],
   },
@@ -81,7 +81,7 @@ export const AI_FEATURES = [
     id: "flashcards",
     label: ["Lernkarten erstellen", "Create flashcards"],
     description: [
-      "Karten aus Seiten, PDFs und Auswahl vorschlagen – angelegt wird erst nach deiner Prüfung.",
+      "Karten aus Seiten, PDFs und Auswahl vorschlagen – erstellt wird erst nach deiner Prüfung.",
       "Propose cards from pages, PDFs and selections – nothing is added before you review it.",
     ],
   },

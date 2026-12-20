@@ -13,6 +13,14 @@ export function bootstrapNode(options: BootstrapOptions = {}) {
 }
 
 async function prepareNode() {
+  // The mail client's relay (modules/mail/mail-relay.ts, docs/specs/mail.md): a
+  // WebSocket at /api/mail/relay, taken from the HTTP server's `upgrade`
+  // events before the request handler sees them. Installed before the peer
+  // stamp below, so the stamp (which wraps it) runs first.
+  {
+    const [{ installMailRelay }, http] = await Promise.all([import("./modules/mail/mail-relay-install"), import("node:http")]);
+    installMailRelay(http.Server);
+  }
   // Sign-in through a reverse proxy (AUTH_PROXY_USER_HEADER): the address
   // of each request's connection is
   // stamped into the request (modules/auth/proxy-auth-config.ts). As early as

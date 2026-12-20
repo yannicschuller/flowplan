@@ -57,7 +57,7 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
       downloadBlob(`${exportName(space.name)}.zip`, await response.blob());
       onClose();
     } catch (e) {
-      setError(actionMessage(e, t("Export fehlgeschlagen.", "Export failed.")));
+      setError(actionMessage(e, t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again.")));
     } finally {
       setBusy(false);
     }

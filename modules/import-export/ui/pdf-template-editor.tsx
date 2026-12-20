@@ -279,7 +279,7 @@ export function PdfTemplateEditor({
       : "file";
 
   return (
-    <Modal
+    <Modal sheet={false}
       open
       wide
       onClose={onClose}

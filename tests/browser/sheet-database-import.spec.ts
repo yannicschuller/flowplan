@@ -85,7 +85,7 @@ test("Neue Seite, kind Datenbank, Datei hochladen: a workbook becomes a database
   await expect(sheets.getByRole("radio")).toHaveCount(2, { timeout: 20_000 });
   await expect(sheets.getByRole("radio", { name: "Notizen" })).toBeChecked();
   await sheets.getByRole("radio", { name: "Ausgaben" }).check();
-  await picker.getByRole("button", { name: "Datenbank anlegen" }).click();
+  await picker.getByRole("button", { name: "Datenbank erstellen" }).click();
   await expect(picker).toBeHidden({ timeout: 20_000 });
   // The new database opens, with the sheet's records.
   await expect.poll(async () => {
@@ -139,7 +139,7 @@ test("Neue Seite, kind Datenbank: a CSV becomes a database at once; other kinds 
   await dialog.getByRole("button", { name: "Datei hochladen …" }).click();
   await (await second).setFiles({ name: `Liste ${stamp}.csv`, mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") });
   const panel = page.getByRole("region", { name: "Dateien als Seiten hochladen" });
-  await expect(panel.getByText("1 Seite angelegt")).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByText("1 Seite erstellt")).toBeVisible({ timeout: 20_000 });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const made = z.array(z.looseObject({ title: z.string(), kind: z.string() })).parse(boot.pages).find((p) => p.title === `Liste ${stamp}`);
   expect(made?.kind).toBe("document");

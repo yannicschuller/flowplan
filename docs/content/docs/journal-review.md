@@ -13,7 +13,7 @@ Serie, Heatmap und Tracker-Verlauf auf der Journalseite, dazu der Rückblick auf
 - **An diesem Tag**: Einträge von vor einer Woche, einem Monat, einem halben Jahr und vor ganzen Jahren.
 - **Letzte 30 Tage**: der Verlauf jedes Trackers.
 - **Liste oder Kalender**: Die Liste zeigt Auszug, Ort, Stimmung und das erste Foto jedes Tages; der Kalender einen Monat mit Fotos als Hintergrund.
-- **Einen Tag im Kalender nachtragen:** Darfst du im Journal schreiben, legt ein Klick auf einen vergangenen Tag ohne Eintrag ihn an (**Eintrag anlegen**) – wie im [Monatskalender einer Tagesseite](/journal#von-tag-zu-tag). Tage nach heute bleiben gesperrt. {since=0.12.3}
+- **Einen Tag im Kalender nachtragen:** Darfst du im Journal schreiben, legt ein Klick auf einen vergangenen Tag ohne Eintrag ihn an (**Eintrag erstellen**) – wie im [Monatskalender einer Tagesseite](/journal#von-tag-zu-tag). Tage nach heute bleiben gesperrt. {since=0.12.3}
 
 ## Rückblick
 

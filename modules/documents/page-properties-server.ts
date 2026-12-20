@@ -460,7 +460,7 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
         const clash = await scopeClash("page_tags", b.workspaceId, spaceId, name);
         if (clash) throw new HttpError(409, await clashMessage("page_tags", clash));
         if (!(await canCreateTags(user, b.workspaceId, spaceId)))
-          throw new HttpError(403, spaceId ? "Keine Schreibrechte in diesem Bereich." : "Tags für den ganzen Arbeitsbereich legen nur Eigentümer an.");
+          throw new HttpError(403, spaceId ? "Keine Schreibrechte in diesem Bereich." : "Tags für den ganzen Arbeitsbereich erstellen nur Eigentümer.");
         const tagId = await resolveTag(user, { workspaceId: b.workspaceId, spaceId }, name, b.color, { icon: b.icon });
         await audit(user.id, "tag.create", tagId!, `${name}${spaceId ? ` (${spaceId})` : ""}`);
         return { ok: true, id: tagId };
@@ -1171,7 +1171,7 @@ export async function saveTag(user: Identity, input: z.input<typeof tagSaveSchem
       const clash = await tagClash(b.workspaceId, spaceId, name);
       if (clash) throw new HttpError(409, await clashMessage("page_tags", clash));
       if (!(await canCreateTags(user, b.workspaceId, spaceId)))
-        throw new HttpError(403, spaceId ? "Keine Schreibrechte in diesem Bereich." : "Tags für den ganzen Arbeitsbereich legen nur Eigentümer an.");
+        throw new HttpError(403, spaceId ? "Keine Schreibrechte in diesem Bereich." : "Tags für den ganzen Arbeitsbereich erstellen nur Eigentümer.");
       // Missing ancestors come along (#1045), as in resolveTag().
       for (const ancestor of tagAncestors(name))
         if (!(await tagClash(b.workspaceId, spaceId, ancestor))) await createTag(user, b.workspaceId, spaceId, ancestor);

@@ -40,8 +40,8 @@ export const securityKinds = {
   "admin.granted": { severity: "critical", de: "Adminrechte vergeben", en: "Admin rights granted" },
   "admin.revoked": { severity: "warn", de: "Adminrechte entzogen", en: "Admin rights removed" },
   "admin.user": { severity: "warn", de: "Konto durch Admin geändert", en: "Account changed by an admin" },
-  // Administration → Benutzer → "Konto anlegen" (#433, modules/admin/account-create.ts).
-  "admin.account_created": { severity: "warn", de: "Konto durch Admin angelegt", en: "Account created by an admin" },
+  // Administration → Benutzer → "Konto erstellen" (#433, modules/admin/account-create.ts).
+  "admin.account_created": { severity: "warn", de: "Konto durch Admin erstellt", en: "Account created by an admin" },
   // Accounts with an unconfirmed address marked for deletion (#436, modules/auth/unconfirmed-deletion.ts).
   "admin.deletion_marked": { severity: "warn", de: "Unbestätigte Konten zur Löschung vorgemerkt", en: "Unconfirmed accounts marked for deletion" },
   "admin.deletion_cancelled": { severity: "info", de: "Vorgemerkte Löschung abgebrochen", en: "Pending deletion cancelled" },

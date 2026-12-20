@@ -110,6 +110,7 @@ import { PHONE_CARD_MAX, filterChipText, filterChips, pagerPosition, phoneCardFi
 import { PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { useMedia } from "@/modules/ui/ui/use-media";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { parsePageLocation, pageLocationHash } from "@/modules/ui/page-location";
 import { plainClick, relationClick } from "@/modules/databases/related-record";
 import { RelatedRecord, useRelatedRecord } from "@/modules/databases/ui/related-record";
@@ -325,6 +326,7 @@ import { studyViewSchema } from "@/modules/shared/study-schema";
 import { InlineText } from "@/modules/ui/ui/inline-text";
 import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsGroup, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "@/modules/settings-kit/ui/settings-dialog";
 import { Modal, viewIcons, download, Avatar, api, ApiError, PageIcon, reportError, requireConnection } from "@/modules/ui/ui/ui";
+import { Button, EmptyState } from "@/modules/ui/ui/ui-kit";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";
 import { coverCredit } from "@/modules/ui/cover-credit";
 import { fileIdOf, fileLabel, fileUrls } from "@/modules/database-model/file-cells";
@@ -424,6 +426,7 @@ import { PDF_MAX_RECORDS } from "@/modules/shared/print-options";
 const matchAnswer = z.object({ matched: z.number(), readOnly: z.number(), ambiguous: z.number(), missing: z.number(), ambiguousKeys: z.array(z.string()) }) satisfies z.ZodType<MatchAnswer>;
 // What a relation column's values find (rows.import.relations, #1268).
 const relationMatchAnswer = z.object({ matched: z.number(), missing: z.number(), ambiguous: z.number(), missingValues: z.array(z.string()), ambiguousValues: z.array(z.string()) }) satisfies z.ZodType<RelationMatchAnswer>;
+import { PullToRefresh } from "@/modules/ui/ui/pull-to-refresh-lazy";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 // The options of a select in the property settings, with their colours
@@ -561,7 +564,7 @@ const viewTypeHints = {
   gallery: ["Karten mit Bildern", "Cards with pictures"],
   list: ["Kompakte Liste", "Compact list"],
   timeline: ["Balken über die Zeit", "Bars over time"],
-  form: ["Fragen, die Einträge anlegen", "Questions that create records"],
+  form: ["Fragen, die Einträge erstellen", "Questions that create records"],
   chart: ["Balken, Linien, Torten", "Bars, lines, pies"],
   feed: ["Einträge mit Inhalt untereinander", "Records with their content"],
   sprint: ["Backlog und Sprintplanung", "Backlog and sprint planning"],
@@ -1902,7 +1905,7 @@ function DatabaseViewBody({
       );
       showToast({ text: t("Link kopiert", "Link copied") });
     } catch {
-      onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+      onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
     }
   };
   // How this record opens from now on, for this view.
@@ -2154,7 +2157,7 @@ function DatabaseViewBody({
             await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id })}`);
             showToast({ text: t("Link kopiert", "Link copied") });
           } catch {
-            onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+            onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
           }
         },
       },
@@ -2626,7 +2629,7 @@ function DatabaseViewBody({
     if (options > IMPORT_NEW_OPTIONS_LIMIT)
       throw new Error(
         t(
-          `Der Import würde ${options} neue Auswahl-Optionen anlegen (höchstens ${IMPORT_NEW_OPTIONS_LIMIT}). Passt die Spalte zur Eigenschaft?`,
+          `Der Import würde ${options} neue Auswahl-Optionen erstellen (höchstens ${IMPORT_NEW_OPTIONS_LIMIT}). Passt die Spalte zur Eigenschaft?`,
           `The import would add ${options} new select options (at most ${IMPORT_NEW_OPTIONS_LIMIT}). Does the column match the property?`,
         ),
       );
@@ -2712,8 +2715,8 @@ function DatabaseViewBody({
         text: added
           .map((f) =>
             f.options.length === 1
-              ? t(`Neue Option „${f.options[0]}“ in „${f.name}“ angelegt.`, `New option “${f.options[0]}” added to “${f.name}”.`)
-              : t(`${f.options.length} neue Optionen in „${f.name}“ angelegt.`, `${f.options.length} new options added to “${f.name}”.`),
+              ? t(`Neue Option „${f.options[0]}“ in „${f.name}“ erstellt.`, `New option “${f.options[0]}” added to “${f.name}”.`)
+              : t(`${f.options.length} neue Optionen in „${f.name}“ erstellt.`, `${f.options.length} new options added to “${f.name}”.`),
           )
           .join(" "),
       });
@@ -3932,7 +3935,7 @@ function DatabaseViewBody({
     body.set("file", file);
     const response = await postUpload(body, { headers: idempotencyHeaders() });
     const result: { url: string; placeholder?: PlaceholderInfo; error?: string } = await response.json();
-    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen.", "Upload failed."));
+    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
     primePlaceholder(result.url, result.placeholder);
     return result.url;
   }
@@ -5933,7 +5936,7 @@ function DatabaseViewBody({
                 {t("Filter entfernen", "Remove filters")}
               </button>
             ) : editable && !phoneLocked ? (
-              <small>{t("Tippe auf +, um den ersten Eintrag anzulegen.", "Tap + to add the first record.")}</small>
+              <small>{t("Tippe auf +, um den ersten Eintrag zu erstellen.", "Tap + to add the first record.")}</small>
             ) : null}
           </div>
         )}
@@ -7229,6 +7232,8 @@ function DatabaseViewBody({
         });
       }}
     >
+      {/* Pull to refresh on phones (#1354): a table or list opened as its page. */}
+      {phoneLayout && routeNavigation && !compact && !record && (view.type === "table" || view.type === "list") && <PullToRefresh onRefresh={onRefresh} />}
       {backgroundDrop && (
         <div className="database-drop-hint absolute top-fixed-8 left-[50%] z-5 max-w-[calc(100%-theme(--spacing-fixed-16))] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)] [background:var(--blue-light)] text-foreground [font-size:var(--text-fixed-md)] [font-weight:500] pointer-events-none" aria-hidden="true">
           {backgroundDrop === "page"
@@ -7360,7 +7365,7 @@ function DatabaseViewBody({
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+              <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
                 {viewTabs.more.map((v) => {
                   const Icon = viewIcons[v.type];
                   return (
@@ -7378,7 +7383,7 @@ function DatabaseViewBody({
                     </Dropdown.Item>
                   );
                 })}
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
         )}
@@ -8622,26 +8627,40 @@ function DatabaseViewBody({
       {!paging.ready && (
         // A large database: the view's records are on their way.
         <p className="database-loading muted" role="status" aria-busy="true">
-          {paging.failed ? t("Die Einträge konnten nicht geladen werden.", "The records could not be loaded.") : t("Einträge werden geladen …", "Loading records …")}
+          {paging.failed ? t("Die Einträge konnten nicht geladen werden. Lade die Seite neu.", "The records could not be loaded. Reload the page.") : t("Einträge werden geladen …", "Loading records …")}
         </p>
       )}
       {paging.ready && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && !(view.type === "checklist" && (editable || !checklistRuleNow)) && (
         // The view's one empty state (#717): the timeline and the feed show
         // no notice of their own. The funnel only while a search or filter
-        // hides records; "Add your first record" is a button.
-        <div className="empty-state text-center items-center database-empty">
-          {appliedQuery || activeFilterCount ? <Funnel size={30} aria-hidden /> : <Rows size={30} aria-hidden />}
-          <h3>{t("Keine Einträge", "No records")}</h3>
-          {appliedQuery || activeFilterCount ? (
-            <p>{t("Passe deine Suche oder Filter an.", "Adjust your search or filters.")}</p>
-          ) : editable ? (
-            <button type="button" className="button primary compact" onClick={() => createRow().catch(reportError)}>
-              {t("Füge deinen ersten Eintrag hinzu", "Add your first record")}
-            </button>
-          ) : (
-            <p>{t("Diese Datenbank hat noch keine Einträge.", "This database has no records yet.")}</p>
-          )}
-        </div>
+        // hides records, with the way back of the phone's cards (clear the
+        // search, remove the filters; the cards show their own buttons);
+        // "Add your first record" is a button.
+        <EmptyState
+          className="database-empty"
+          icon={appliedQuery || activeFilterCount ? <Funnel /> : <Rows />}
+          title={t("Keine Einträge", "No records")}
+          text={
+            appliedQuery || activeFilterCount
+              ? t("Passe deine Suche oder Filter an.", "Adjust your search or filters.")
+              : editable
+                ? undefined
+                : t("Diese Datenbank hat noch keine Einträge.", "This database has no records yet.")
+          }
+          action={
+            appliedQuery || activeFilterCount ? (
+              phoneCards ? undefined : query ? (
+                <Button onClick={() => setQuery("")}>{t("Suche leeren", "Clear search")}</Button>
+              ) : activeFilterCount && viewEditable ? (
+                <Button onClick={() => updateView({ filters: [], filterGroup: { kind: "group", join: "and", rules: [] } }).catch(reportError)}>{t("Filter entfernen", "Remove filters")}</Button>
+              ) : undefined
+            ) : editable ? (
+              <Button variant="primary" size="sm" onClick={() => createRow().catch(reportError)}>
+                {t("Füge deinen ersten Eintrag hinzu", "Add your first record")}
+              </Button>
+            ) : undefined
+          }
+        />
       )}
       </>
       </ViewTransition>
@@ -9329,7 +9348,7 @@ function DatabaseViewBody({
               <small id="tag-options-hint" className="muted">
                 {fieldDraft.tagOptions
                   ? t(
-                      "Die Tags des Arbeitsbereichs mit ihren Farben. Einträge erscheinen in der Tag-Ansicht und unter #Tag in der Suche; ein neuer Wert legt einen Tag an.",
+                      "Die Tags des Arbeitsbereichs mit ihren Farben. Einträge erscheinen in der Tag-Ansicht und unter #Tag in der Suche; ein neuer Wert erstellt einen Tag.",
                       "The workspace's tags with their colours. Records appear in the tag view and under #tag in the search; a new value creates a tag.",
                     )
                   : t(

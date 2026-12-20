@@ -22,6 +22,7 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEscapeLayer } from "@/modules/ui/ui/escape-layers";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 
 export type SidebarTool = {
   id: string;
@@ -215,7 +216,7 @@ export function SidebarToolRow({ tools, onHide, onCustomize, onChoose }: ToolPro
             document.body,
           )}
           <Dropdown.Portal>
-            <Dropdown.Content
+            <MenuContent
               className="dropdown sidebar-tool-menu"
               side="top"
               align="start"
@@ -256,7 +257,7 @@ export function SidebarToolRow({ tools, onHide, onCustomize, onChoose }: ToolPro
                   {t("Leiste anpassen …", "Customize toolbar…")}
                 </Dropdown.Item>
               )}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       )}

@@ -23,7 +23,7 @@ export function PublicSharingNote({ status }: { status: PublicSharingStatus | nu
   if (status.reason === "age") {
     const day = displayDate(new Date(status.until));
     text = t(
-      `Öffentlich teilen kannst du ab dem ${day}: Auf dieser Instanz geht das erst ${status.days} Tage nach dem Anlegen des Kontos.`,
+      `Öffentlich teilen kannst du ab dem ${day}: Auf dieser Instanz geht das erst ${status.days} Tage nach dem Erstellen des Kontos.`,
       `You can share publicly from ${day}: on this instance that is possible ${status.days} days after the account was created.`,
     );
   } else if (status.reason === "email")
@@ -31,7 +31,7 @@ export function PublicSharingNote({ status }: { status: PublicSharingStatus | nu
   else {
     const time = displayDateTime(new Date(status.until));
     text = t(
-      `Du hast heute schon ${status.daily} öffentliche Links oder Veröffentlichungen angelegt. Der nächste ist ab ${time} möglich.`,
+      `Du hast heute schon ${status.daily} öffentliche Links oder Veröffentlichungen erstellt. Der nächste ist ab ${time} möglich.`,
       `You have already created ${status.daily} public links or publications today. The next one is possible from ${time}.`,
     );
   }

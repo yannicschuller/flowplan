@@ -3238,7 +3238,7 @@ export default function Whiteboard({
     body.set("file", file);
     const response = await postUpload(body, { headers: idempotencyHeaders() });
     const result = await response.json();
-    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen.", "Upload failed."));
+    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
     primePlaceholder(result.url, result.placeholder);
     return { url: result.url, placeholder: result.placeholder };
   }
@@ -4093,7 +4093,7 @@ export default function Whiteboard({
           </button>
           <button
             aria-label={t("Löschen", "Delete")}
-            title={t("Löschen (Entf)", "Delete (Del)")}
+            title={t("Löschen", "Delete") + keyHints.suffix("Delete")}
             onClick={() => {
               removeSelected();
               setSelection(new Set());
@@ -4354,7 +4354,7 @@ export default function Whiteboard({
               setCardOpen(true);
             }),
             ...(subPageCreator()
-              ? [{ key: "new-page", label: t("Neue Seite", "New page"), title: t("Neue Seite unter diesem Board anlegen und daneben öffnen", "Create a new page below this board and open it beside it"), icon: <FilePlus size={18} /> } satisfies InsertAction]
+              ? [{ key: "new-page", label: t("Neue Seite", "New page"), title: t("Neue Seite unter diesem Board erstellen und daneben öffnen", "Create a new page below this board and open it beside it"), icon: <FilePlus size={18} /> } satisfies InsertAction]
               : []),
             ...extras.insertActions,
             { key: "mindmap", label: t("Mindmap", "Mind map"), title: t("Mindmap einfügen (Tab: Unterthema, Enter: weiteres Thema)", "Insert mind map (Tab: subtopic, Enter: another topic)"), icon: <Graph size={18} /> },
@@ -4513,14 +4513,14 @@ export default function Whiteboard({
     {
       key: "fit",
       label: t("Alles anzeigen", "Show everything"),
-      title: t("Alles anzeigen (⇧1)", "Show everything (⇧1)"),
+      title: t("Alles anzeigen", "Show everything") + keyHints.suffix("Shift+1"),
       icon: <ArrowsOut size={16} />,
       run: () => fitToContent(),
     },
     {
       key: "fullscreen",
       label: fullscreen ? t("Vollbild beenden", "Exit full screen") : t("Vollbild", "Full screen"),
-      title: fullscreen ? t("Vollbild beenden (Esc)", "Exit full screen (Esc)") : t("Vollbild", "Full screen"),
+      title: fullscreen ? t("Vollbild beenden", "Exit full screen") + keyHints.suffix("Escape") : t("Vollbild", "Full screen"),
       icon: fullscreen ? <CornersIn size={16} /> : <CornersOut size={16} />,
       pressed: fullscreen,
       run: toggleFullscreen,

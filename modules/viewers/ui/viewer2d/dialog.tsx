@@ -169,7 +169,7 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
         <canvas
           ref={canvas}
           className={cn(
-            "viewer2d-canvas absolute inset-0 block w-full h-full touch-none cursor-grab [&:active:not(.is-measuring)]:cursor-grabbing opacity-0 transition-opacity duration-200 ease-plain [&.is-measuring]:cursor-crosshair focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2",
+            "viewer2d-canvas absolute inset-0 block w-full h-full touch-none cursor-grab [&:active:not(.is-measuring)]:cursor-grabbing opacity-0 transition-opacity duration-(--motion-slow) ease-out [&.is-measuring]:cursor-crosshair focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2",
             ready && "is-ready opacity-100",
           )}
           tabIndex={0}

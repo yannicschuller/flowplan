@@ -48,7 +48,7 @@ export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackg
       const byDatabase = new Map<string, string[]>();
       for (const r of records) byDatabase.set(r.pageId, [...(byDatabase.get(r.pageId) || []), r.rowId]);
       showUndo(
-        records.length === 1 ? t("1 Eintrag aus einer Datei angelegt.", "1 record created from a file.") : t(`${records.length} Einträge aus Dateien angelegt.`, `${records.length} records created from files.`),
+        records.length === 1 ? t("1 Eintrag aus einer Datei erstellt.", "1 record created from a file.") : t(`${records.length} Einträge aus Dateien erstellt.`, `${records.length} records created from files.`),
         async () => {
           for (const [db, rows] of byDatabase)
             for (let i = 0; i < rows.length; i += ROWS_BULK_MAX)

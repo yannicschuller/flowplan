@@ -6,6 +6,7 @@
 import { displayDate } from "@/modules/shared/display-date";
 import { formatDateTime } from "@/modules/ui/clock";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import {
   AddressBook,
   ArrowsClockwise,
@@ -303,7 +304,7 @@ function PageContactsMenu({ pageId, title, editable, selected, onChanged, onErro
           </button>
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
             {editable && status?.available && (
               <Dropdown.Item className="dropdown-item" disabled={!directory} onSelect={() => setDialog("ldap")}>
                 <TreeStructure />
@@ -346,7 +347,7 @@ function PageContactsMenu({ pageId, title, editable, selected, onChanged, onErro
               <AddressBook />
               {t("Als Adressbuch abonnieren (CardDAV) …", "Subscribe as address book (CardDAV) …")}
             </Dropdown.Item>
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
       <input

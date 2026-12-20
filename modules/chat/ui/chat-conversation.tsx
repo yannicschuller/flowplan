@@ -13,6 +13,7 @@ import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -339,14 +340,14 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
     toTask: (m) => {
       api<{ pageId: string; rowId: string }>("/api/command", { action: "chat.toTask", messageId: m.id })
         .then((made) =>
-          showToast({ text: t("Aufgabe angelegt.", "Task created."), action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, made.rowId) } }),
+          showToast({ text: t("Aufgabe erstellt.", "Task created."), action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, made.rowId) } }),
         )
         .catch(() => setMakeOf({ m, kind: "task" }));
     },
     toPage: (m) => {
       if (!channel?.spaceId) return setMakeOf({ m, kind: "page" });
       api<{ pageId: string }>("/api/command", { action: "chat.toPage", messageId: m.id })
-        .then((made) => showToast({ text: t("Seite angelegt.", "Page created."), action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, null) } }))
+        .then((made) => showToast({ text: t("Seite erstellt.", "Page created."), action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, null) } }))
         .catch(() => setMakeOf({ m, kind: "page" }));
     },
     remind: (m) => setRemind(m),
@@ -528,7 +529,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
                 {channel.notify === "muted" ? <BellSlash size={18} /> : channel.notify === "all" ? <BellSimpleRinging size={18} /> : <Bell size={18} />}
               </Dropdown.Trigger>
               <Dropdown.Portal>
-                <Dropdown.Content className="dropdown pointer-coarse:[&_.dropdown-item]:min-h-11" data-chat-notify-menu="" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+                <MenuContent className="dropdown pointer-coarse:[&_.dropdown-item]:min-h-11" data-chat-notify-menu="" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                   <Dropdown.Label className="menu-label">{t("Benachrichtigen bei", "Notify me about")}</Dropdown.Label>
                   <Dropdown.RadioGroup value={channel.notify} onValueChange={(v) => {
                     if (v === "all" || v === "mentions" || v === "muted") setLevel(v);
@@ -547,7 +548,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
                       </Dropdown.Item>
                     </>
                   )}
-                </Dropdown.Content>
+                </MenuContent>
               </Dropdown.Portal>
             </Dropdown.Root>
           )}
@@ -663,7 +664,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
             pages={composerPages}
             workspaceId={ctx.workspaceId}
             attach={!encrypted}
-            upload={!encrypted ? (file) => (ctx.upload ? ctx.upload(channelId, file) : uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded."))) : undefined}
+            upload={!encrypted ? (file) => (ctx.upload ? ctx.upload(channelId, file) : uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again."))) : undefined}
             clips={!encrypted}
             presence={presence}
             disabled={!channel || (encrypted && !keyOpen)}
@@ -697,7 +698,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
               disabled={encrypted && !keyOpen}
               attach={!encrypted}
               presence={presence}
-              upload={!encrypted ? (file) => uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded.")) : undefined}
+              upload={!encrypted ? (file) => uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again.")) : undefined}
               onSend={(text, files, also) => send(text, files, thread, also)}
               onTyping={sayThreadTyping}
             />
@@ -759,7 +760,7 @@ function ThreadComposer({
     <ChatComposer
       draftKey={`thread:${ctx.me.id}:${threadId}`}
       label={t("Antworten", "Reply")}
-      placeholder={t("Antworten …", "Reply…")}
+      placeholder={t("Antworten …", "Reply …")}
       people={people}
       channelMention={channelMention}
       pages={ctx.pages}

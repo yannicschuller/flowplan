@@ -105,7 +105,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
             <CaretRight
               size={14}
               weight="bold"
-              className="[transition:transform_0.15s_var(--ease-out)] motion-reduce:[transition:none] [details[open]>summary>&]:[transform:rotate(90deg)]"
+              className="[transition:transform_var(--motion-base)_var(--ease-out)] motion-reduce:[transition:none] [details[open]>summary>&]:[transform:rotate(90deg)]"
               aria-hidden="true"
             />
             {t("Mehr Optionen", "More options")}

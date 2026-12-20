@@ -1,0 +1,230 @@
+// The mail vault's cryptography (docs/specs/mail.md "Vault"), shared by the
+// browser and the tests – WebCrypto only, nothing of Node.js. The server
+// stores what this produces (modules/mail/mail-vault-server.ts) and never sees a key
+// or a plaintext.
+//
+// One random 256-bit vault key encrypts the vault's contents (the person's
+// mail accounts with their passwords and OAuth refresh tokens, as JSON) and
+// is the root of the device cache's key. The vault key is stored only
+// wrapped:
+//   passphrase  the person's own mail passphrase (not the sign-in password):
+//               PBKDF2-SHA256, 600 000 iterations, 16-byte salt → AES-256-GCM,
+//               as the keys of encrypted spaces (modules/auth/e2ee.ts);
+//   recovery    a 256-bit recovery key shown once (52 base32 characters, the
+//               format of modules/auth/e2ee.ts): HKDF-SHA256 → AES-256-GCM;
+//   prf         optional, per passkey: the output of the WebAuthn PRF
+//               extension for that credential and a stored salt: HKDF-SHA256
+//               → AES-256-GCM, so a passkey can unlock instead of typing.
+// The wraps and the blobs carry their own associated data, apart from the
+// encrypted spaces' ("flowplan:mail:…"), so nothing can be moved between the
+// two. The vault is not bound to the account id: merging two accounts moves
+// it along (modules/auth/account-merge.ts), and a vault moved to someone else is
+// useless without its passphrase anyway.
+import {
+  DecryptError,
+  formatRecoveryKey,
+  fromBase64,
+  parseRecoveryKey,
+  PBKDF2_ITERATIONS,
+  randomBytes,
+  RECOVERY_BYTES,
+  toBase64,
+  type PassphraseWrap,
+  type RecoveryWrap,
+} from "@/modules/auth/e2ee";
+
+export { DecryptError };
+export const MAIL_VAULT_FORMAT = 1;
+// What the server stores at most per person (all fields together, as
+// text): far more than a list of accounts needs.
+export const MAIL_VAULT_MAX_BYTES = 256 * 1024;
+// Passkeys that may unlock the vault.
+export const MAIL_VAULT_MAX_PRF = 10;
+export const MAIL_PASSPHRASE_MIN = 10;
+
+export type VaultPrfWrap = {
+  // The WebAuthn credential id (base64url) whose PRF output unwraps.
+  credentialId: string;
+  // The PRF input ("salt" of the extension's eval.first), base64.
+  input: string;
+  wrap: RecoveryWrap;
+};
+export type VaultData = { alg: "AES-256-GCM"; v: number; iv: string; ct: string };
+// What the browser sends with PUT /api/mail/vault (and GET returns, with
+// `version` and `updatedAt`).
+export type VaultBody = { format: number; passphrase: PassphraseWrap; recovery: RecoveryWrap; prf: VaultPrfWrap[]; data: VaultData };
+export type StoredVault = VaultBody & { version: number; updatedAt: number };
+// The unlocked key, only ever in the browser's memory.
+export type VaultKey = { raw: Uint8Array; key: CryptoKey };
+
+const KEY_AAD = "flowplan:mail:vault-key:v1";
+const DATA_AAD = "flowplan:mail:vault-data:v1";
+const RECOVERY_INFO = "flowplan mail recovery v1";
+const PRF_INFO = "flowplan mail prf v1";
+const CACHE_INFO = "flowplan mail device-cache v1";
+const IV_BYTES = 12;
+
+const subtle = () => {
+  const value = globalThis.crypto?.subtle;
+  if (!value) throw new Error("WebCrypto is not available.");
+  return value;
+};
+const encoder = new TextEncoder(),
+  decoder = new TextDecoder();
+const utf8 = (text: string) => encoder.encode(text) as Uint8Array<ArrayBuffer>;
+const buffer = (bytes: Uint8Array) => bytes as Uint8Array<ArrayBuffer>;
+
+async function aesKey(raw: Uint8Array) {
+  return subtle().importKey("raw", buffer(raw), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+async function seal(key: CryptoKey, plain: Uint8Array, aad: string) {
+  const iv = randomBytes(IV_BYTES);
+  const ct = new Uint8Array(await subtle().encrypt({ name: "AES-GCM", iv, additionalData: utf8(aad) }, key, buffer(plain)));
+  return { iv: toBase64(iv), ct: toBase64(ct) };
+}
+async function open(key: CryptoKey, iv: string, ct: string, aad: string) {
+  try {
+    return new Uint8Array(await subtle().decrypt({ name: "AES-GCM", iv: fromBase64(iv), additionalData: utf8(aad) }, key, fromBase64(ct)));
+  } catch {
+    throw new DecryptError();
+  }
+}
+async function passphraseKey(passphrase: string, salt: Uint8Array, iterations: number) {
+  const base = await subtle().importKey("raw", utf8(passphrase.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+  return subtle().deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: buffer(salt), iterations }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function hkdfKey(secret: Uint8Array, salt: Uint8Array, info: string, usages: KeyUsage[] = ["encrypt", "decrypt"]) {
+  const base = await subtle().importKey("raw", buffer(secret), "HKDF", false, ["deriveKey"]);
+  return subtle().deriveKey({ name: "HKDF", hash: "SHA-256", salt: buffer(salt), info: utf8(info) }, base, { name: "AES-GCM", length: 256 }, false, usages);
+}
+
+async function vaultKey(raw: Uint8Array): Promise<VaultKey> {
+  return { raw: new Uint8Array(raw), key: await aesKey(raw) };
+}
+
+// ---- Wraps of the vault key ----
+
+export async function wrapWithPassphrase(key: VaultKey, passphrase: string, iterations = PBKDF2_ITERATIONS): Promise<PassphraseWrap> {
+  const salt = randomBytes(16);
+  const { iv, ct } = await seal(await passphraseKey(passphrase, salt, iterations), key.raw, KEY_AAD);
+  return { alg: "PBKDF2-SHA256/AES-256-GCM", v: MAIL_VAULT_FORMAT, salt: toBase64(salt), iterations, iv, ct };
+}
+async function wrapWithSecret(key: VaultKey, secret: Uint8Array, info: string): Promise<RecoveryWrap> {
+  const salt = randomBytes(16);
+  const { iv, ct } = await seal(await hkdfKey(secret, salt, info), key.raw, KEY_AAD);
+  return { alg: "HKDF-SHA256/AES-256-GCM", v: MAIL_VAULT_FORMAT, salt: toBase64(salt), iv, ct };
+}
+async function unwrapWithSecret(wrap: RecoveryWrap, secret: Uint8Array, info: string) {
+  return vaultKey(await open(await hkdfKey(secret, fromBase64(wrap.salt), info), wrap.iv, wrap.ct, KEY_AAD));
+}
+
+// ---- Contents ----
+
+export async function encryptVault(key: VaultKey, contents: unknown): Promise<VaultData> {
+  const { iv, ct } = await seal(key.key, utf8(JSON.stringify(contents)), DATA_AAD);
+  return { alg: "AES-256-GCM", v: MAIL_VAULT_FORMAT, iv, ct };
+}
+export async function decryptVault<T = unknown>(key: VaultKey, data: VaultData): Promise<T> {
+  return JSON.parse(decoder.decode(await open(key.key, data.iv, data.ct, DATA_AAD))) as T;
+}
+
+// ---- Setting up and unlocking ----
+
+// A new vault: the key, the body to PUT (baseVersion null) and the recovery
+// key to show once (download / print / copy, like encrypted spaces).
+export async function createVault(passphrase: string, contents: unknown, iterations = PBKDF2_ITERATIONS) {
+  if (passphrase.normalize("NFC").length < MAIL_PASSPHRASE_MIN) throw new Error(`The passphrase needs at least ${MAIL_PASSPHRASE_MIN} characters.`);
+  const key = await vaultKey(randomBytes(32));
+  const recovery = randomBytes(RECOVERY_BYTES);
+  const body: VaultBody = {
+    format: MAIL_VAULT_FORMAT,
+    passphrase: await wrapWithPassphrase(key, passphrase, iterations),
+    recovery: await wrapWithSecret(key, recovery, RECOVERY_INFO),
+    prf: [],
+    data: await encryptVault(key, contents),
+  };
+  return { key, body, recoveryKey: formatRecoveryKey(recovery) };
+}
+export async function unlockWithPassphrase(body: Pick<VaultBody, "passphrase">, passphrase: string) {
+  const wrap = body.passphrase;
+  if (wrap.iterations < 100_000) throw new DecryptError();
+  return vaultKey(await open(await passphraseKey(passphrase, fromBase64(wrap.salt), wrap.iterations), wrap.iv, wrap.ct, KEY_AAD));
+}
+// The recovery key as the person types it (spaces, dashes and case do not
+// matter); a malformed one fails like a wrong one.
+export async function unlockWithRecovery(body: Pick<VaultBody, "recovery">, recoveryKey: string) {
+  const bytes = parseRecoveryKey(recoveryKey);
+  if (!bytes) throw new DecryptError();
+  return unwrapWithSecret(body.recovery, bytes, RECOVERY_INFO);
+}
+// A passkey's PRF output for the input stored with its wrap (`prfInput`).
+export async function unlockWithPrf(body: Pick<VaultBody, "prf">, credentialId: string, prfOutput: Uint8Array) {
+  const entry = body.prf.find((p) => p.credentialId === credentialId);
+  if (!entry) throw new DecryptError();
+  return unwrapWithSecret(entry.wrap, prfOutput, PRF_INFO);
+}
+// The PRF input to ask the authenticator with (navigator.credentials.get,
+// extensions.prf.eval.first) for a credential that already unlocks; for a
+// new one, newPrfInput().
+export const prfInput = (body: Pick<VaultBody, "prf">, credentialId: string) => {
+  const entry = body.prf.find((p) => p.credentialId === credentialId);
+  return entry ? fromBase64(entry.input) : null;
+};
+export const newPrfInput = () => randomBytes(32);
+
+// ---- Changes (each returns the body to PUT) ----
+
+export async function sealContents(body: VaultBody, key: VaultKey, contents: unknown): Promise<VaultBody> {
+  return { ...body, data: await encryptVault(key, contents) };
+}
+export async function changePassphrase(body: VaultBody, key: VaultKey, passphrase: string, iterations = PBKDF2_ITERATIONS): Promise<VaultBody> {
+  if (passphrase.normalize("NFC").length < MAIL_PASSPHRASE_MIN) throw new Error(`The passphrase needs at least ${MAIL_PASSPHRASE_MIN} characters.`);
+  return { ...body, passphrase: await wrapWithPassphrase(key, passphrase, iterations) };
+}
+// A new recovery key; the old one no longer unlocks.
+export async function renewRecovery(body: VaultBody, key: VaultKey) {
+  const recovery = randomBytes(RECOVERY_BYTES);
+  return { body: { ...body, recovery: await wrapWithSecret(key, recovery, RECOVERY_INFO) }, recoveryKey: formatRecoveryKey(recovery) };
+}
+// Lets a passkey unlock: its credential id, the PRF input used and the PRF
+// output the authenticator gave for it. Replaces an earlier wrap of the same
+// credential.
+export async function addPrf(body: VaultBody, key: VaultKey, credentialId: string, input: Uint8Array, prfOutput: Uint8Array): Promise<VaultBody> {
+  const rest = body.prf.filter((p) => p.credentialId !== credentialId);
+  if (rest.length >= MAIL_VAULT_MAX_PRF) throw new Error(`At most ${MAIL_VAULT_MAX_PRF} passkeys can unlock the mail vault.`);
+  return { ...body, prf: [...rest, { credentialId, input: toBase64(input), wrap: await wrapWithSecret(key, prfOutput, PRF_INFO) }] };
+}
+export const removePrf = (body: VaultBody, credentialId: string): VaultBody => ({ ...body, prf: body.prf.filter((p) => p.credentialId !== credentialId) });
+
+// ---- The device cache ----
+
+// The key of the encrypted mail cache on this device (IndexedDB): derived
+// from the vault key, so unlocking the vault unlocks the cache and nothing
+// else needs storing. `scope` separates caches (e.g. per mail account id).
+// The associated data of each cached record should name what it is
+// (mailCacheContext).
+export async function deriveCacheKey(key: VaultKey, scope = ""): Promise<CryptoKey> {
+  return hkdfKey(key.raw, utf8(`flowplan:mail:cache-salt:v1:${scope}`), CACHE_INFO);
+}
+export const mailCacheContext = (accountId: string, kind: string, id: string) => `flowplan:mail:cache:v1:${accountId}:${kind}:${id}`;
+export async function encryptCached(cacheKey: CryptoKey, plain: Uint8Array, context: string) {
+  const iv = randomBytes(IV_BYTES);
+  const ct = new Uint8Array(await subtle().encrypt({ name: "AES-GCM", iv, additionalData: utf8(context) }, cacheKey, buffer(plain)));
+  const out = new Uint8Array(1 + IV_BYTES + ct.length);
+  out[0] = MAIL_VAULT_FORMAT;
+  out.set(iv, 1);
+  out.set(ct, 1 + IV_BYTES);
+  return out;
+}
+export async function decryptCached(cacheKey: CryptoKey, data: Uint8Array, context: string) {
+  if (data.length < 1 + IV_BYTES + 16 || data[0] !== MAIL_VAULT_FORMAT) throw new DecryptError();
+  try {
+    return new Uint8Array(await subtle().decrypt({ name: "AES-GCM", iv: buffer(data.subarray(1, 1 + IV_BYTES)), additionalData: utf8(context) }, cacheKey, buffer(data.subarray(1 + IV_BYTES))));
+  } catch {
+    throw new DecryptError();
+  }
+}
+
+// The size the server counts for a body (modules/mail/mail-vault-server.ts): the
+// JSON text of its fields.
+export const vaultBodyBytes = (body: VaultBody) => utf8(JSON.stringify(body)).length;
