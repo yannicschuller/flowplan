@@ -103,7 +103,7 @@ test("the keyboard button keeps a strip free in every sheet that reaches it, wit
   // Shown: a sheet just above the button keeps the strip (no flip-flop).
   assert.equal(sheetReachesFab([510], 500, true, 56), false);
   assert.equal(sheetReachesFab([530], 500, true, 56), true);
-  for (const sheet of [".modal", ".comment-popover-sheet", ".menu-sheet", "[data-sheet-drag]"]) assert.ok(KEYBOARD_SHEETS.includes(sheet));
+  for (const sheet of [".modal", ".comment-popover-sheet", ".menu-sheet", ".cell-popover-sheet", "[data-sheet-drag]"]) assert.ok(KEYBOARD_SHEETS.includes(sheet));
   assert.match(readFileSync("app/comment-margin.css", "utf8"), /html\.hide-keyboard-fab-shown \.comment-popover-sheet \{/);
 });
 
@@ -123,9 +123,8 @@ test("one sheet: every dialog by default, every dropdown through MenuContent, co
       const path = `${dir}/${name}`;
       return statSync(path).isDirectory() ? walk(path) : path.endsWith(".tsx") ? [path] : [];
     });
-  // Radix's menu content only through components/menu-sheet.tsx (the
-  // sidebar's and the language menu's move over with their own changes).
-  const pending = new Set(["components/menu-sheet.tsx", "components/i18n.tsx", "components/sidebar-tools.tsx"]);
+  // Radix's menu content only through components/menu-sheet.tsx.
+  const pending = new Set(["components/menu-sheet.tsx"]);
   for (const file of walk("components")) {
     if (pending.has(file)) continue;
     assert.doesNotMatch(readFileSync(file, "utf8"), /<Dropdown\.(Sub)?Content\b/, file);

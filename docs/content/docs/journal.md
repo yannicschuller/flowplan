@@ -85,7 +85,7 @@ Unter jedem Tag steht **An diesem Tag erledigt**: die Einträge aus Datenbanken,
 
 ### Besprechungsnotizen
 
-Neben jedem Termin steht **Besprechungsnotiz anlegen**. Flowplan legt eine Seite unter dem Journal an – mit Titel und Datum des Termins, den **Teilnehmenden**, einer **Agenda**, **Notizen** und **Aufgaben** – und öffnet sie. Danach steht neben dem Termin **Notiz öffnen**.
+Neben jedem Termin steht **Besprechungsnotiz erstellen**. Flowplan legt eine Seite unter dem Journal an – mit Titel und Datum des Termins, den **Teilnehmenden**, einer **Agenda**, **Notizen** und **Aufgaben** – und öffnet sie. Danach steht neben dem Termin **Notiz öffnen**.
 
 - **Teilnehmende**: aus dem verbundenen Google- oder Outlook-Kalender, aus dem iCal-Link und aus Personen-Eigenschaften des Eintrags. Wer mit seiner E-Mail-Adresse Mitglied des Arbeitsbereichs ist, wird erwähnt; andere stehen mit Name und Adresse da.
 - **Aufgaben** mit @Person erscheinen bei dieser Person sofort unter **Meine Aufgaben**.
@@ -120,7 +120,7 @@ Darunter wählst du den **Titel des Tages** neuer Tage: **Lang** (Voreinstellung
 - **← Vorheriger Tag** und **Nächster Tag →** springen zum vorigen bzw. nächsten Tag mit Eintrag – Lücken werden übersprungen.
 - **Heute** öffnet den heutigen Tag.
 - Der **Monat** (etwa „Oktober 2026“) öffnet einen kleinen Kalender: Tage mit Eintrag sind hervorgehoben und lassen sich öffnen. Mit den Pfeiltasten wanderst du um einen Tag oder eine Woche, mit <kbd>Bild ↑</kbd>/<kbd>Bild ↓</kbd> um einen Monat; <kbd>Esc</kbd> schließt ihn. {since=0.15.0} Er ist derselbe Kalender wie in allen [Datumsfeldern](/links-and-mentions#datum-im-kalender-waehlen): <kbd>Pos1</kbd>/<kbd>Ende</kbd> springen zum Anfang und Ende der Woche, mit <kbd>Umschalt</kbd> blättert <kbd>Bild ↑</kbd>/<kbd>Bild ↓</kbd> um ein Jahr.
-- **Einen früheren Tag nachtragen:** Darfst du im Journal schreiben, ist im Kalender auch ein vergangener Tag ohne Eintrag wählbar (**Eintrag anlegen**). Flowplan legt die Seite für diesen Tag an und öffnet sie – mit der [Tagesvorlage](#tagesvorlage), aber ohne offene Aufgaben herüberzuholen. Heute geht wie gewohnt; Tage nach heute bleiben gesperrt, ebenso Tage, deren Seite im Papierkorb liegt, und ein Journal hinter seiner [PIN](#pin-sperre). {since=0.9.7}
+- **Einen früheren Tag nachtragen:** Darfst du im Journal schreiben, ist im Kalender auch ein vergangener Tag ohne Eintrag wählbar (**Eintrag erstellen**). Flowplan legt die Seite für diesen Tag an und öffnet sie – mit der [Tagesvorlage](#tagesvorlage), aber ohne offene Aufgaben herüberzuholen. Heute geht wie gewohnt; Tage nach heute bleiben gesperrt, ebenso Tage, deren Seite im Papierkorb liegt, und ein Journal hinter seiner [PIN](#pin-sperre). {since=0.9.7}
 
 Von überall geht es mit ++⌘ ⌥ Y++ (Windows/Linux: ++Strg Alt Y++) oder dem Befehl **Journal: Heute** in der Schnellsuche (++⌘ K++) zum heutigen Tag – des zuletzt benutzten Journals. Bei mehreren Journalen bietet die Schnellsuche einen Eintrag pro Journal an. Das Kürzel lässt sich ändern (siehe [Tastenkürzel](/keyboard-shortcuts#eigene-tastenkuerzel)).
 
@@ -134,7 +134,7 @@ Ein Journal mit PIN bleibt privat: Wer die PIN setzt, widerruft damit alle Links
 
 ## Wenn die heutige Seite gelöscht wurde
 
-Liegt die heutige Seite im Papierkorb, sagt das Journal das und bietet **Neu anlegen** (eine frische Seite für heute; bei **Beim ersten Schreiben** ein neuer Entwurf) oder **Aus dem Papierkorb holen** an.
+Liegt die heutige Seite im Papierkorb, sagt das Journal das und bietet **Neu erstellen** (eine frische Seite für heute; bei **Beim ersten Schreiben** ein neuer Entwurf) oder **Aus dem Papierkorb holen** an.
 
 ## Tage in Listen, Suche, Graph und Export
 

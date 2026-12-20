@@ -59,6 +59,6 @@ test("the marketplace import lists only writable workspaces", async ({ page }, i
   await expect(choice.locator("option", { hasText: `Nur lesen ${stamp}` })).toHaveCount(0);
   // The open workspace is listed and may be imported into.
   expect(await choice.inputValue()).not.toBe(readOnly.id);
-  await expect(dialog.getByText("Hier darfst du nichts anlegen.")).toHaveCount(0);
+  await expect(dialog.getByText("Hier darfst du nichts erstellen.")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

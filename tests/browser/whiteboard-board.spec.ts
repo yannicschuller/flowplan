@@ -326,7 +326,7 @@ test("search with tag filter, element links, lists and links in notes", async ({
   await expect(wb.locator(".wb-search-hit.current")).toHaveCount(1);
   await shot(page, "search");
   // Only notes tagged "Finanzen".
-  await search.getByLabel("Nur Zettel mit Schlagwort").selectOption("Finanzen");
+  await search.getByLabel("Nur Zettel mit Tag").selectOption("Finanzen");
   await expect(wb.locator('[data-item="b"]')).toHaveClass(/wb-dim/);
   await expect(wb.locator('[data-item="a"]')).not.toHaveClass(/wb-dim/);
   await shot(page, "tag-filter");
@@ -366,9 +366,9 @@ test("search with tag filter, element links, lists and links in notes", async ({
   await expect(wb2.locator('[data-item="b"] li')).toHaveCount(2);
   // A tag added in the style bar shows as a chip.
   await wb2.locator('[data-item="b"]').click();
-  await wb2.getByRole("button", { name: "Schlagwörter" }).click();
-  await wb2.getByLabel("Neues Schlagwort").fill("Wichtig");
-  await wb2.getByLabel("Neues Schlagwort").press("Enter");
+  await wb2.getByRole("button", { name: "Tags", exact: true }).click();
+  await wb2.getByLabel("Neuer Tag").fill("Wichtig");
+  await wb2.getByLabel("Neuer Tag").press("Enter");
   await expect(wb2.locator('[data-item="b"] .wb-tag', { hasText: "Wichtig" })).toBeVisible();
   await shot(page, "rich-text-tags");
   expect(errors).toEqual([]);

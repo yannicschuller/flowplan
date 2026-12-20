@@ -62,7 +62,7 @@
   border-right: 1.5px solid var(--muted);
   border-bottom: 1.5px solid var(--muted);
   transform: rotate(-45deg);
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .whats-new-version[open] > summary::before {
   transform: rotate(45deg);
@@ -74,7 +74,7 @@
   background: var(--hover);
 }
 .whats-new-version > summary:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
 .whats-new-date {

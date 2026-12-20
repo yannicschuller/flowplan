@@ -64,7 +64,7 @@ function offForEveryone(t: (de: string, en: string) => string, module: FeatureMo
     );
   const label = blockLabel(t, module);
   return t(
-    `„${label}“ für die ganze Instanz ausschalten? Niemand kann es dann nutzen oder Neues anlegen, Hintergrundarbeit dafür pausiert und öffentliche Links dazu sind nicht erreichbar. Vorhandenes bleibt unverändert erhalten und lässt sich nur lesen, exportieren und löschen.`,
+    `„${label}“ für die ganze Instanz ausschalten? Niemand kann es dann nutzen oder Neues erstellen, Hintergrundarbeit dafür pausiert und öffentliche Links dazu sind nicht erreichbar. Vorhandenes bleibt unverändert erhalten und lässt sich nur lesen, exportieren und löschen.`,
     `Switch “${label}” off for the whole instance? Nobody can use it or create anything new, background work for it pauses and public links to it are not available. What exists is kept unchanged and can only be read, exported and deleted.`,
   );
 }

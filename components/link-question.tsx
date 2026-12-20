@@ -49,7 +49,7 @@ export function LinkQuestion({ url, onClose }: { url: string; onClose: () => voi
     <div className="link-question-scrim" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={box} className="link-question" role="alertdialog" aria-modal="true" aria-labelledby={`${id}-text`} aria-describedby={`${id}-url`}>
         <p id={`${id}-text`} className="link-question-text">
-          {mail ? t(`E-Mail schreiben an ${label}?`, `Write an email to ${label}?`) : t(`Link öffnen: ${label}?`, `Open link: ${label}?`)}
+          {mail ? t(`E-Mail schreiben an ${label}?`, `Write an e-mail to ${label}?`) : t(`Link öffnen: ${label}?`, `Open link: ${label}?`)}
         </p>
         <p id={`${id}-url`} className="link-question-url">
           {url}

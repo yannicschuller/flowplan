@@ -48,7 +48,7 @@
 .record-section-caret {
   flex: none;
   color: var(--muted);
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .record-section-toggle[aria-expanded="true"] .record-section-caret {
   transform: rotate(90deg);

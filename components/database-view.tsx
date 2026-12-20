@@ -301,6 +301,7 @@ import { studyViewSchema } from "@/lib/study-schema";
 import { InlineText } from "./inline-text";
 import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsGroup, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "./settings-dialog";
 import { Modal, viewIcons, download, Avatar, api, ApiError, PageIcon, reportError, requireConnection } from "./ui";
+import { Button, EmptyState } from "./ui-kit";
 import { CoverPicker } from "./cover-picker";
 import { CoverCreditLine } from "./cover-credit";
 import { coverCredit } from "@/lib/cover-credit";
@@ -1791,7 +1792,7 @@ function DatabaseViewBody({
               );
               showToast({ text: t("Link kopiert", "Link copied") });
             } catch {
-              onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+              onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
             }
           }}
         >
@@ -1901,7 +1902,7 @@ function DatabaseViewBody({
             await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id })}`);
             showToast({ text: t("Link kopiert", "Link copied") });
           } catch {
-            onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+            onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
           }
         },
       },
@@ -3539,7 +3540,7 @@ function DatabaseViewBody({
     body.set("file", file);
     const response = await postUpload(body, { headers: idempotencyHeaders() });
     const result = await response.json();
-    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen.", "Upload failed."));
+    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
     primePlaceholder(result.url, result.placeholder);
     return result.url as string;
   }
@@ -6864,26 +6865,40 @@ function DatabaseViewBody({
       {!paging.ready && (
         // A large database: the view's records are on their way.
         <p className="database-loading muted" role="status" aria-busy="true">
-          {paging.failed ? t("Die Einträge konnten nicht geladen werden.", "The records could not be loaded.") : t("Einträge werden geladen …", "Loading records …")}
+          {paging.failed ? t("Die Einträge konnten nicht geladen werden. Lade die Seite neu.", "The records could not be loaded. Reload the page.") : t("Einträge werden geladen …", "Loading records …")}
         </p>
       )}
       {paging.ready && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && !(view.type === "checklist" && (editable || !checklistRuleNow)) && (
         // The view's one empty state (#717): the timeline and the feed show
         // no notice of their own. The funnel only while a search or filter
-        // hides records; "Add your first record" is a button.
-        <div className="empty-state database-empty">
-          {appliedQuery || activeFilterCount ? <Funnel size={30} aria-hidden /> : <Rows size={30} aria-hidden />}
-          <h3>{t("Keine Einträge", "No records")}</h3>
-          {appliedQuery || activeFilterCount ? (
-            <p>{t("Passe deine Suche oder Filter an.", "Adjust your search or filters.")}</p>
-          ) : editable ? (
-            <button type="button" className="button primary compact" onClick={() => void createRow()}>
-              {t("Füge deinen ersten Eintrag hinzu", "Add your first record")}
-            </button>
-          ) : (
-            <p>{t("Diese Datenbank hat noch keine Einträge.", "This database has no records yet.")}</p>
-          )}
-        </div>
+        // hides records, with the way back of the phone's cards (clear the
+        // search, remove the filters; the cards show their own buttons);
+        // "Add your first record" is a button.
+        <EmptyState
+          className="database-empty"
+          icon={appliedQuery || activeFilterCount ? <Funnel /> : <Rows />}
+          title={t("Keine Einträge", "No records")}
+          text={
+            appliedQuery || activeFilterCount
+              ? t("Passe deine Suche oder Filter an.", "Adjust your search or filters.")
+              : editable
+                ? undefined
+                : t("Diese Datenbank hat noch keine Einträge.", "This database has no records yet.")
+          }
+          action={
+            appliedQuery || activeFilterCount ? (
+              phoneCards ? undefined : query ? (
+                <Button onClick={() => setQuery("")}>{t("Suche leeren", "Clear search")}</Button>
+              ) : activeFilterCount && viewEditable ? (
+                <Button onClick={() => void updateView({ filters: [], filterGroup: { kind: "group", join: "and", rules: [] } })}>{t("Filter entfernen", "Remove filters")}</Button>
+              ) : undefined
+            ) : editable ? (
+              <Button variant="primary" size="sm" onClick={() => void createRow()}>
+                {t("Füge deinen ersten Eintrag hinzu", "Add your first record")}
+              </Button>
+            ) : undefined
+          }
+        />
       )}
       </>
       </ViewTransition>

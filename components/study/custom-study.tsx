@@ -35,7 +35,7 @@ export function CustomStudyDialog({ onClose, onStart }: { onClose: () => void; o
     ["forgotten", t("Vergessene Karten wiederholen", "Review forgotten cards"), t("Karten, die du in den letzten Tagen mit „Nochmal“ bewertet hast.", "Cards you rated “Again” in the last days.")],
     ["ahead", t("Vorausschauend wiederholen", "Review ahead"), t("Karten, die erst in den nächsten Tagen fällig werden – etwa vor einer Prüfung.", "Cards that only come due in the next days – before an exam, say.")],
     ["preview", t("Neue Karten vorschauen", "Preview new cards"), t("Neue Karten ansehen, ohne sie zu lernen: sie bleiben neu.", "Look at new cards without learning them: they stay new.")],
-    ["cram", t("Pauken", "Cram"), t("Karten nach Schlagwort oder Lernstand üben, ohne sie neu zu planen.", "Practise cards by tag or learning state without rescheduling them.")],
+    ["cram", t("Pauken", "Cram"), t("Karten nach Tag oder Lernstand üben, ohne sie neu zu planen.", "Practise cards by tag or learning state without rescheduling them.")],
   ];
   const rescheduled = reschedules(mode, !practiceOnly);
   return (

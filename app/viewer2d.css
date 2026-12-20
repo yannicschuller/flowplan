@@ -19,7 +19,7 @@
   touch-action: none;
   cursor: grab;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--motion-slow) var(--ease-out);
 }
 .viewer2d-canvas:active {
   cursor: grabbing;

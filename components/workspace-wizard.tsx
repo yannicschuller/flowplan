@@ -360,7 +360,7 @@ function FeaturesStep({
       change({ off: mergeAiBlocks(draft.off, blocks) });
       setNotes(Object.fromEntries(blocks.map((b) => [b.id, [{ text: b.reason || (b.on ? t("Einschalten", "Switch on") : t("Ausschalten", "Switch off")), ai: true }]])));
     } catch (e) {
-      if (!controller.signal.aborted) setError((e as Error).message || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
+      if (!controller.signal.aborted) setError((e as Error).message || t("Die KI-Anfrage ist fehlgeschlagen. Versuche es noch einmal.", "The AI request failed. Try again."));
     } finally {
       if (abort.current === controller) setAsking(false);
     }

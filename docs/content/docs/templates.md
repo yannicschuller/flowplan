@@ -93,7 +93,7 @@ Es gelten dieselben Regeln wie bei Datensatzvorlagen: Werte erscheinen als reine
 
 ### Eigenschaftswerte beim Erstellen {since=0.13.2}
 
-Bringt die gewählte Vorlage [Eigenschaften](/page-tags#tags-und-eigenschaften) mit, zeigt der Dialog **Neue Seite** unter der Vorlage den Abschnitt **Eigenschaftswerte**: jede Eigenschaft der Vorlage in ihrer Reihenfolge, mit dem passenden Feld – Text, Zahl, Datum, Auswahl und Mehrfachauswahl (mit ihren Optionen), Kontrollkästchen, URL, E-Mail, Telefon und Person (die Mitglieder). Das gilt auch, wenn du die Vorlage über **tippe, um eine andere zu wählen** wechselst.
+Bringt die gewählte Vorlage [Eigenschaften](/page-tags#tags-und-eigenschaften) mit, zeigt der Dialog **Neue Seite** unter der Vorlage den Abschnitt **Eigenschaftswerte**: jede Eigenschaft der Vorlage in ihrer Reihenfolge, mit dem passenden Feld – Text, Zahl, Datum, Auswahl und Mehrfachauswahl (mit ihren Optionen), Checkbox, URL, E-Mail, Telefon und Person (die Mitglieder). Das gilt auch, wenn du die Vorlage über **tippe, um eine andere zu wählen** wechselst.
 
 - In jedem Feld steht schon der Wert der Vorlage. Lässt du es, wie es ist, bekommt die Seite diesen Wert; leerst du es, bleibt die Eigenschaft leer. Alle Felder sind freiwillig.
 - Was du einträgst, wird der Eigenschaftswert der neuen Seite – und zwar bevor die Platzhalter eingesetzt werden: `{{Kunde}}` im Text wird also zu dem Kunden, den du hier eingibst.
@@ -120,7 +120,7 @@ Text in doppelten geschweiften Klammern wird beim Anwenden durch die Werte des E
 - **`{{Bereich}}`** (auch `{{Space}}`) ist der Name des Bereichs, in dem die Datenbank liegt. {since=0.12.3}
 - Das Symbol **{ }** neben **Inhalt** eines Eintrags (**Platzhalter einfügen**) setzt Platzhalter an der Schreibmarke ein und listet alle Eigenschaften der Datenbank.
 
-Werte erscheinen wie in der Tabelle: Datumsangaben in deiner Sprache und im Datumsformat der Eigenschaft, Mehrfachauswahl durch Kommas getrennt, Verknüpfungen als Titel der verknüpften Einträge, Personen mit Namen, Kontrollkästchen als ✓ oder ✗. Leere Eigenschaften ergeben leeren Text; unbekannte Platzhalter bleiben stehen. Werte werden immer als reiner Text eingesetzt, nie als Formatierung oder HTML. Eigenschaften, die nur bestimmte Personen sehen dürfen, bleiben leer – der Text ist für alle sichtbar, die den Eintrag sehen.
+Werte erscheinen wie in der Tabelle: Datumsangaben in deiner Sprache und im Datumsformat der Eigenschaft, Mehrfachauswahl durch Kommas getrennt, Verknüpfungen als Titel der verknüpften Einträge, Personen mit Namen, Checkboxen als ✓ oder ✗. Leere Eigenschaften ergeben leeren Text; unbekannte Platzhalter bleiben stehen. Werte werden immer als reiner Text eingesetzt, nie als Formatierung oder HTML. Eigenschaften, die nur bestimmte Personen sehen dürfen, bleiben leer – der Text ist für alle sichtbar, die den Eintrag sehen.
 
 Eigenschaften umbenennen ist kein Problem: Vorlagen merken sich die Eigenschaft, nicht nur ihren Namen. Im Entwurf einer Vorlage bleiben die Platzhalter stehen.
 

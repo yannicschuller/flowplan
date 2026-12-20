@@ -87,7 +87,7 @@ export const MIGRATION_GLOSSARY: Record<GlossaryTool, GlossaryEntry[]> = {
     { theirs: "Doc / Page mode", ours: T.page, match: "same" },
     { theirs: "Edgeless mode", ours: T.whiteboard, match: "similar", note: { de: "In Flowplan ist ein Whiteboard eine eigene Seite, kein zweiter Modus desselben Dokuments; der Import macht daraus Whiteboards.", en: "In Flowplan a whiteboard is a page of its own, not a second mode of the same document; the import turns it into whiteboards." } },
     { theirs: "Frame (Edgeless)", ours: T.frames, match: "same", note: { de: "Auch für Präsentationen.", en: "Also for presentations." } },
-    { theirs: "Collections", ours: T.collections, match: "similar", note: { de: "Sammlungen sind gespeicherte Suchen in der Seitenleiste; der Import legt AFFiNE-Sammlungen als Seiten mit Links an.", en: "Collections are saved searches in the sidebar; the import creates AFFiNE collections as pages with links." } },
+    { theirs: "Collections", ours: T.collections, match: "similar", note: { de: "Sammlungen sind gespeicherte Suchen in der Seitenleiste; der Import erstellt AFFiNE-Sammlungen als Seiten mit Links.", en: "Collections are saved searches in the sidebar; the import creates AFFiNE collections as pages with links." } },
     { theirs: "Folders (Organize)", ours: T.subpages, match: "similar", note: { de: "Ordner werden zu Seiten, unter denen ihre Dokumente liegen.", en: "Folders become pages with their documents below them." } },
     { theirs: "Journals", ours: T.journal, match: "same" },
     { theirs: "Database block", ours: T.database, match: "same" },

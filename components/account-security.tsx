@@ -230,11 +230,11 @@ export function PasskeysRow() {
         try {
           response = await startRegistration({ optionsJSON: options });
         } catch {
-          throw new Error(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
+          throw new Error(t("Passkey wurde nicht erstellt.", "The passkey was not created."));
         }
         const result = await post("passkey-register", { response, name: passkeyName(navigator.userAgent, navigator.maxTouchPoints) });
         listed(result);
-        return t("Passkey angelegt", "Passkey added");
+        return t("Passkey erstellt", "Passkey added");
       },
     );
   // In the app: a one-time link for the system's sign-in sheet, which the
@@ -248,8 +248,8 @@ export function PasskeysRow() {
         await post("passkeys")
           .then(listed)
           .catch(() => {});
-        if (status === "added") return t("Passkey angelegt", "Passkey added");
-        if (status === "failed") throw new Error(t("Passkey wurde nicht angelegt.", "The passkey was not created."));
+        if (status === "added") return t("Passkey erstellt", "Passkey added");
+        if (status === "failed") throw new Error(t("Passkey wurde nicht erstellt.", "The passkey was not created."));
         return "";
       },
     );
@@ -276,7 +276,7 @@ export function PasskeysRow() {
             known,
             { cancelled: () => stopWaiting.current },
           );
-          return result === "added" ? t("Passkey angelegt", "Passkey added") : "";
+          return result === "added" ? t("Passkey erstellt", "Passkey added") : "";
         } finally {
           setWaitingBrowser(false);
         }
@@ -298,27 +298,27 @@ export function PasskeysRow() {
         description={
           desktopLink
             ? t(
-                "Anmelden per Touch ID, Fingerabdruck oder Geräte-PIN – ohne Passwort. „Passkey hinzufügen“ legt ihn in deinem Browser an: auf dem Mac im iCloud-Schlüsselbund, nutzbar auch in Safari und auf dem iPhone.",
+                "Anmelden per Touch ID, Fingerabdruck oder Geräte-PIN – ohne Passwort. „Passkey hinzufügen“ erstellt ihn in deinem Browser: auf dem Mac im iCloud-Schlüsselbund, nutzbar auch in Safari und auf dem iPhone.",
                 "Sign in with Touch ID, your fingerprint or your device PIN – no password needed. “Add a passkey” creates it in your browser: on a Mac in the iCloud Keychain, usable in Safari and on the iPhone too.",
               )
             : inApp === "sheet"
             ? t(
-                "Anmelden per Face ID, Fingerabdruck oder Geräte-PIN – ohne Passwort. Der Passkey wird im Anmeldefenster des Systems angelegt und dort gespeichert (iCloud-Schlüsselbund, Google-Passwortmanager oder dein Passwortmanager).",
+                "Anmelden per Face ID, Fingerabdruck oder Geräte-PIN – ohne Passwort. Der Passkey wird im Anmeldefenster des Systems erstellt und dort gespeichert (iCloud-Schlüsselbund, Google-Passwortmanager oder dein Passwortmanager).",
                 "Sign in with Face ID, your fingerprint or your device PIN – no password needed. The passkey is created in the system's sign-in window and stored there (iCloud Keychain, Google Password Manager or your password manager).",
               )
             : inApp
             ? inApp === "open"
               ? t(
-                  "In der App legst du Passkeys im Browser an, wo sie gespeichert werden (iCloud-Schlüsselbund, Google-Passwortmanager oder dein Passwortmanager). Anmelden per Passkey geht danach auch in der App – über den Browser.",
+                  "In der App erstellst du Passkeys im Browser, wo sie gespeichert werden (iCloud-Schlüsselbund, Google-Passwortmanager oder dein Passwortmanager). Anmelden per Passkey geht danach auch in der App – über den Browser.",
                   "In the app you add passkeys in the browser, where they are stored (iCloud Keychain, Google Password Manager or your password manager). Signing in with a passkey then works in the app too – through the browser.",
                 )
               : t(
-                  "In der App legst du Passkeys im Browser an: Öffne Flowplan in Safari oder Chrome unter Einstellungen → Konto → Passkeys. Anmelden per Passkey geht danach auch in der App – über den Browser.",
+                  "In der App erstellst du Passkeys im Browser: Öffne Flowplan in Safari oder Chrome unter Einstellungen → Konto → Passkeys. Anmelden per Passkey geht danach auch in der App – über den Browser.",
                   "In the app you add passkeys in the browser: open Flowplan in Safari or Chrome under Settings → Account → Passkeys. Signing in with a passkey then works in the app too – through the browser.",
                 )
             : inBrowser
             ? t(
-                "In der Desktop-App legst du Passkeys im Browser an: Navigation → Im Browser öffnen zeigt diese Seite dort, dann „Passkey hinzufügen“. Anmelden per Passkey geht danach auch hier – über den Browser.",
+                "In der Desktop-App erstellst du Passkeys im Browser: Navigation → Im Browser öffnen zeigt diese Seite dort, dann „Passkey hinzufügen“. Anmelden per Passkey geht danach auch hier – über den Browser.",
                 "In the desktop app you add passkeys in the browser: Navigation → Open in Browser shows this page there, then “Add a passkey”. Signing in with a passkey then works here too – through the browser.",
               )
             : supported
@@ -417,7 +417,7 @@ export function PasskeysRow() {
                 <span>
                   {p.name}
                   <small>
-                    {t("Angelegt", "Added")} {date(p.created_at)}
+                    {t("Erstellt", "Added")} {date(p.created_at)}
                     {p.last_used_at ? ` · ${t("zuletzt benutzt", "last used")} ${date(p.last_used_at)}` : ""}
                   </small>
                 </span>

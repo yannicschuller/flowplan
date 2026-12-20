@@ -215,6 +215,7 @@ import type { TaskPropertiesOfDatabase, TaskPropertyField } from "@/lib/my-task-
 import { optimistic } from "@/lib/optimistic";
 import { taskTicked } from "@/lib/task-done-sound-client";
 import { api, Modal, PageIcon, SHEET_MEDIA } from "./ui";
+import { Button, EmptyState } from "./ui-kit";
 import { activeTaskFilters, type TaskFilterKey } from "@/lib/task-filter-count";
 import { RecordRow, RecordTools, RecordViews, type RecordsResult, type RecordView, type TaskRecord } from "./my-records";
 import { ChipPopover } from "./chip-popover";
@@ -2312,17 +2313,38 @@ export function MyTasks({
     );
 
   // Why the list is empty, in the words of the filters that made it so.
+  // The empty list (#1354): what is empty, and the next step – write a
+  // task, or reset the filters that hide them.
   const empty = () => {
     if (person === "own")
-      return t("Keine eigenen Aufgaben offen. Schreib oben eine – sie landet auf deiner Seite „Aufgaben“.", "No tasks of your own are open. Write one above – it goes to your page “Tasks”.");
-    if (filtered || done || (everywhere && chosenShown.length)) return t("Nichts passt zu diesen Filtern.", "Nothing matches these filters.");
-    if (everywhere) return t("Keine offenen Aufgaben in deinen Arbeitsbereichen.", "No open tasks in your workspaces.");
+      return (
+        <EmptyState
+          icon={<CheckSquare />}
+          title={t("Keine eigenen Aufgaben offen", "No tasks of your own are open")}
+          text={t("Schreib oben eine – sie landet auf deiner Seite „Aufgaben“.", "Write one above – it goes to your page “Tasks”.")}
+        />
+      );
+    if (filtered || done || (everywhere && chosenShown.length))
+      return (
+        <EmptyState
+          icon={<FunnelSimple />}
+          title={t("Nichts passt zu diesen Filtern.", "Nothing matches these filters.")}
+          action={<Button onClick={resetFilters}>{t("Filter zurücksetzen", "Reset filters")}</Button>}
+        />
+      );
+    if (everywhere) return <EmptyState icon={<CheckSquare />} title={t("Keine offenen Aufgaben in deinen Arbeitsbereichen.", "No open tasks in your workspaces.")} />;
     return (
-      <>
-        {t("Keine offenen Aufgaben in diesem Arbeitsbereich. Schreib in einem Dokument eine Aufgabe mit", "No open tasks in this workspace. Write a task in a document with")}{" "}<code>[]</code> {t("und erwähne jemanden mit", "and mention someone with")}{" "}
-        <code>@</code>{t(", um sie zu vergeben; das Datum setzt du mit dem Kalender-Knopf in der Werkzeugleiste.", " to assign it; set the date with the calendar button in the toolbar.")}{" "}
-        {t("Einträge aus Datenbanken mit Status erscheinen hier, wenn du in einer Personen-Eigenschaft stehst.", "Records from databases with a status show here when you are in a person property.")}
-      </>
+      <EmptyState
+        icon={<CheckSquare />}
+        title={t("Keine offenen Aufgaben in diesem Arbeitsbereich", "No open tasks in this workspace")}
+        text={
+          <>
+            {t("Schreib in einem Dokument eine Aufgabe mit", "Write a task in a document with")}{" "}<code>[]</code> {t("und erwähne jemanden mit", "and mention someone with")}{" "}
+            <code>@</code>{t(", um sie zu vergeben; das Datum setzt du mit dem Kalender-Knopf in der Werkzeugleiste.", " to assign it; set the date with the calendar button in the toolbar.")}{" "}
+            {t("Einträge aus Datenbanken mit Status erscheinen hier, wenn du in einer Personen-Eigenschaft stehst.", "Records from databases with a status show here when you are in a person property.")}
+          </>
+        }
+      />
     );
   };
 
@@ -3161,19 +3183,15 @@ export function MyTasks({
       ) : searching && !found.length ? (
         // Nothing found (#865) – unless only the other workspaces have some.
         !otherShown.length && (
-          <div className="empty-state my-tasks-search-empty">
-            <MagnifyingGlass size={28} />
-            <p>{t(`Keine Aufgaben zu „${search.trim()}“`, `No tasks for “${search.trim()}”`)}</p>
-            <button type="button" className="button" onClick={() => resetSearch(true)}>
-              {t("Suche zurücksetzen", "Reset search")}
-            </button>
-          </div>
+          <EmptyState
+            className="my-tasks-search-empty"
+            icon={<MagnifyingGlass />}
+            title={t(`Keine Aufgaben zu „${search.trim()}“`, `No tasks for “${search.trim()}”`)}
+            action={<Button onClick={() => resetSearch(true)}>{t("Suche zurücksetzen", "Reset search")}</Button>}
+          />
         )
       ) : !entries.length ? (
-        <div className="empty-state">
-          <CheckSquare size={28} />
-          <p>{empty()}</p>
-        </div>
+        empty()
       ) : layout === "board" ? (
         <MyTasksBoard cards={found.map(card)} touch={phone} />
       ) : (

@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Menüs und Dialoge einheitlicher: Sprachmenü und Seitenleisten-Menü als Blatt auf dem Handy, „Abbrechen“ immer vor der Hauptaktion, lange Dialogtitel in einer Zeile, ungelesene Zahlen im hellen Design gut sichtbar, Posteingang und Meetings so breit wie die anderen Listen.",
+  "en": "More consistent menus and dialogs: the language and sidebar menus as a sheet on phones, “Cancel” always before the main action, long dialog titles on one line, unread counts easy to see in the light theme, Inbox and Meetings as wide as the other lists.",
+  "issues": [1354]
+}

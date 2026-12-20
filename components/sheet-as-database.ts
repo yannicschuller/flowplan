@@ -18,7 +18,7 @@ export async function sheetAsDatabase(src: string, t: T, choice = { sheet: 0, he
     done?.();
     window.location.hash = `page=${created.id}`;
     showToast({
-      text: t(`Datenbank „${created.title}“ angelegt.`, `Database “${created.title}” created.`),
+      text: t(`Datenbank „${created.title}“ erstellt.`, `Database “${created.title}” created.`),
       detail: created.truncated
         ? t("Übernommen wurden höchstens die ersten 5.000 Zeilen und 200 Spalten des Blatts.", "At most the first 5,000 rows and 200 columns of the sheet were taken over.")
         : t("Die Datei bleibt unverändert.", "The file stays unchanged."),

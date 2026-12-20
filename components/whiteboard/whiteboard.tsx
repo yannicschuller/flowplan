@@ -3128,7 +3128,7 @@ export default function Whiteboard({
     body.set("file", file);
     const response = await postUpload(body, { headers: idempotencyHeaders() });
     const result = await response.json();
-    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen.", "Upload failed."));
+    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
     primePlaceholder(result.url, result.placeholder);
     return { url: result.url as string, placeholder: result.placeholder as PlaceholderInfo | undefined };
   }
@@ -3986,7 +3986,7 @@ export default function Whiteboard({
           </button>
           <button
             aria-label={t("Löschen", "Delete")}
-            title={t("Löschen (Entf)", "Delete (Del)")}
+            title={t("Löschen", "Delete") + keyHints.suffix("Delete")}
             onClick={() => {
               removeSelected();
               setSelection(new Set());
@@ -4406,14 +4406,14 @@ export default function Whiteboard({
     {
       key: "fit",
       label: t("Alles anzeigen", "Show everything"),
-      title: t("Alles anzeigen (⇧1)", "Show everything (⇧1)"),
+      title: t("Alles anzeigen", "Show everything") + keyHints.suffix("Shift+1"),
       icon: <ArrowsOut size={16} />,
       run: () => fitToContent(),
     },
     {
       key: "fullscreen",
       label: fullscreen ? t("Vollbild beenden", "Exit full screen") : t("Vollbild", "Full screen"),
-      title: fullscreen ? t("Vollbild beenden (Esc)", "Exit full screen (Esc)") : t("Vollbild", "Full screen"),
+      title: fullscreen ? t("Vollbild beenden", "Exit full screen") + keyHints.suffix("Escape") : t("Vollbild", "Full screen"),
       icon: fullscreen ? <CornersIn size={16} /> : <CornersOut size={16} />,
       pressed: fullscreen,
       run: () => void toggleFullscreen(),

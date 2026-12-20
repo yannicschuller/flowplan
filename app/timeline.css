@@ -6,8 +6,8 @@
 /* ---- arrows ---- */
 .timeline-dependencies > path {
   transition:
-    opacity 0.15s ease-out,
-    stroke-width 0.15s ease-out;
+    opacity var(--motion-base) var(--ease-out),
+    stroke-width var(--motion-base) var(--ease-out);
 }
 .timeline-dependencies marker.critical path {
   fill: #d9480f;
@@ -431,7 +431,7 @@
 .timeline-view.is-unschedule-target .timeline-entry-label {
   background-color: color-mix(in srgb, var(--blue) 6%, var(--bg));
   border-right: 1px dashed var(--blue);
-  transition: background-color 0.12s ease-out;
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
 .timeline-view.is-unschedule-target .timeline-heading > strong {
   outline: 2px dashed color-mix(in srgb, var(--blue) 70%, transparent);

@@ -32,6 +32,7 @@ import type { useTextStyle } from "./text-style-tools";
 import { addTag, boardTags, itemTags, removeTag, tagColor } from "@/lib/whiteboard-tags";
 import { frameSequence } from "@/lib/whiteboard-frames";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 type Props = {
   selected: WhiteboardItem[];
@@ -101,6 +102,7 @@ export function fitBarMenu(menu: HTMLElement | null) {
 const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
 
 export function ItemTools(props: Props) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const { selected, items } = props;
   const [open, setOpen] = useState<"link" | "tags" | "more" | null>(null);
@@ -129,7 +131,7 @@ export function ItemTools(props: Props) {
     <>
       <span className="wb-sep" />
       {props.canGroup && (
-        <button aria-label={t("Gruppieren", "Group||action")} title={t("Gruppieren (Strg/⌘+G)", "Group (Ctrl/⌘+G)")} onClick={props.onGroup}>
+        <button aria-label={t("Gruppieren", "Group||action")} title={t("Gruppieren", "Group||action") + keyHints.suffix("Mod+G")} onClick={props.onGroup}>
           <SquaresFour size={16} />
         </button>
       )}
@@ -265,11 +267,11 @@ export function ItemTools(props: Props) {
       )}
       {single?.type === "sticky" && (
         <span className="wb-arrange">
-          <button className={tags.length ? "active" : ""} aria-label={t("Schlagwörter", "Tags")} aria-expanded={open === "tags"} title={t("Schlagwörter", "Tags")} onClick={() => setOpen(open === "tags" ? null : "tags")}>
+          <button className={tags.length ? "active" : ""} aria-label={t("Tags", "Tags")} aria-expanded={open === "tags"} title={t("Tags", "Tags")} onClick={() => setOpen(open === "tags" ? null : "tags")}>
             <Tag size={16} />
           </button>
           {open === "tags" && (
-            <span ref={fitBarMenu} className="wb-arrange-menu wb-tags-menu" role="dialog" aria-label={t("Schlagwörter", "Tags")}>
+            <span ref={fitBarMenu} className="wb-arrange-menu wb-tags-menu" role="dialog" aria-label={t("Tags", "Tags")}>
               {tags.length > 0 && (
                 <span className="wb-tags-edit">
                   {tags.map((x) => {
@@ -279,7 +281,7 @@ export function ItemTools(props: Props) {
                         key={x}
                         className="wb-tag"
                         style={{ background: bg, color: fg }}
-                        aria-label={t(`Schlagwort „${x}“ entfernen`, `Remove tag “${x}”`)}
+                        aria-label={t(`Tag „${x}“ entfernen`, `Remove tag “${x}”`)}
                         onClick={() => props.onTags(single.id, removeTag(tags, x))}
                       >
                         {x} ×
@@ -304,8 +306,8 @@ export function ItemTools(props: Props) {
                     e.stopPropagation();
                     if (e.key === "Escape") setOpen(null);
                   }}
-                  placeholder={t("Neues Schlagwort", "New tag")}
-                  aria-label={t("Neues Schlagwort", "New tag")}
+                  placeholder={t("Neuer Tag", "New tag")}
+                  aria-label={t("Neuer Tag", "New tag")}
                 />
                 <button className="button compact primary">{t("Hinzufügen", "Add")}</button>
               </form>

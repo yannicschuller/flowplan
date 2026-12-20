@@ -347,7 +347,7 @@
   background: var(--bg);
   color: var(--secondary);
   opacity: 0;
-  transition: opacity 0.12s;
+  transition: opacity var(--motion-fast);
 }
 .wf-edge-add svg {
   width: 12px;

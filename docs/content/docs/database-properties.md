@@ -49,7 +49,7 @@ Unter dem Titel eines Eintrags klappt der Pfeil **Eigenschaften** die Eigenschaf
 
 In den Einstellungen einer Eigenschaft (Klick auf die Spaltenüberschrift) legt **Standardwert** fest, was ein neuer Eintrag bekommt, wenn er für die Eigenschaft keinen Wert hat.
 
-- **Feste Werte** für Text, Zahl, Auswahl (auch Status), Mehrfachauswahl, Kontrollkästchen und Datum – etwa „Offen“ als Status oder angehakt.
+- **Feste Werte** für Text, Zahl, Auswahl (auch Status), Mehrfachauswahl, Checkbox und Datum – etwa „Offen“ als Status oder angehakt.
 - **Dynamisch:** **Heute** für ein Datum ohne Uhrzeit, **Jetzt** für eines mit Uhrzeit; **Ersteller** für eine Person – wer den Eintrag anlegt.
 - **Wann:** nur beim **Anlegen** eines Eintrags, wenn der Wert fehlt oder leer ist – in Tabelle, Board und jeder anderen Ansicht, über [Formulare](/forms) (auch für ausgeblendete und leer gelassene Fragen; eine anonyme Antwort hat keinen Ersteller), Automationen und [Workflows](/workflows), Schnellerfassung, [E-Mail-Eingänge](/inbound-email), Freigabelinks, MCP und die API. Werte einer [Datensatzvorlage](/templates#datensatzvorlagen) gehen vor. **Vorhandene Einträge ändern sich nie** – auch nicht, wenn du einen Standardwert neu setzt.
 - **Import:** CSV-, Markdown- und vCard-Importe füllen nur Eigenschaften, für die die Datei keine Spalte hat. Ist eine Spalte in einer Zeile leer, bleibt der Wert leer – die Datei sagt es so. Kopien, Wiederherstellungen, Duplikate, wiederkehrende Einträge und Abgleiche mit Kalendern, Issue-Trackern oder LDAP behalten, was sie mitbringen.

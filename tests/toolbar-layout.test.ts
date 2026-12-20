@@ -291,3 +291,25 @@ test("each person saves a layout; it comes with the bootstrap, is validated, and
   await run("UPDATE users SET toolbar_layout=? WHERE id=?", "not json", ben.id);
   assert.ok(L.isDefaultToolbarLayout((await bootstrap(ben, wid)).toolbarLayout!), "a broken value reads as the default");
 });
+
+// On a touch phone (#1354) the default starts with what is used most while
+// writing there – all of it on screen in the row above the keyboard; the
+// rest keeps its order. A layout of one's own stays exactly as chosen.
+test("the phone's default toolbar starts with the most used actions; an own layout stays", () => {
+  const phone = L.phoneToolbarLayout(L.defaultToolbarLayout());
+  const shown = L.toolbarEntries(phone, (item) => item !== "imageTools");
+  assert.deepEqual(shown.slice(0, 13), ["undo", "redo", "|", "bold", "italic", "link", "|", "heading", "taskList", "list", "indent", "outdent", "|"]);
+  assert.ok(!phone.hidden.includes("taskList"), "the task list is a button of its own on phones");
+  // Nothing lost, nothing twice, the rest in its usual order.
+  assert.deepEqual([...items(phone.order)].sort(), [...items(L.defaultToolbarLayout().order)].sort());
+  const rest = items(phone.order).slice(11);
+  const usual = items(L.DEFAULT_TOOLBAR_ORDER).filter((item) => rest.includes(item));
+  assert.deepEqual(rest, usual);
+  // Valid as stored (the schema), dividers only between entries.
+  assert.ok(L.toolbarLayoutSchema.safeParse(phone).success);
+  assert.notEqual(phone.order[0], "|");
+  assert.notEqual(phone.order.at(-1), "|");
+  // One's own layout (or the instance's) is not reordered.
+  const own = L.toolbarLayoutOf({ order: ["link", "bold", "|", "italic"], hidden: [] });
+  assert.equal(L.phoneToolbarLayout(own), own);
+});

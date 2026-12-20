@@ -259,9 +259,9 @@ export function NewPageDialog({
             {aiDatabase && (
               <div className="np-row">
                 <span className="np-row-label" aria-hidden="true">
-                  {t("Anlegen", "Create")}
+                  {t("Erstellen", "Create")}
                 </span>
-                <div className="segmented np-segmented" role="radiogroup" aria-label={t("Wie anlegen?", "How to create?")}>
+                <div className="segmented np-segmented" role="radiogroup" aria-label={t("Wie erstellen?", "How to create?")}>
                   <label data-active={!aiCreate}>
                     <input type="radio" name="np-ai-create" checked={!aiCreate} onChange={() => onAiCreate(false)} />
                     {t("Vorlage wählen", "Choose a template")}
@@ -317,7 +317,7 @@ export function NewPageDialog({
           <p className="np-upload">
             <button type="button" className="text-button" onClick={onUploadFiles}>
               <UploadSimple size={15} aria-hidden="true" />
-              {t("Datei hochladen …", "Upload file…")}
+              {t("Datei hochladen …", "Upload file …")}
             </button>
             <span>
               {database
@@ -384,7 +384,7 @@ function TemplatePropertyValues({ fields, values, members, onChange }: TemplateV
               members={members}
               related={{}}
               commit="change"
-              placeholder={t("Wert eingeben …", "Enter value…")}
+              placeholder={t("Wert eingeben …", "Enter value …")}
               onChange={(next) => onChange(property.key, next === "" ? null : next)}
             />
           );

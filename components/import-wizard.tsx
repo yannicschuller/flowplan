@@ -518,7 +518,7 @@ export function ImportWizard({
         const skipped = files.length - made.length - errors.length;
         if (!made.length && errors.length) throw Object.assign(new Error(errors.join(" ")), { partial: "" });
         return {
-          lines: [made.length === 1 ? t("1 Seite angelegt.", "1 page created.") : t(`${made.length} Seiten angelegt.`, `${made.length} pages created.`)],
+          lines: [made.length === 1 ? t("1 Seite erstellt.", "1 page created.") : t(`${made.length} Seiten erstellt.`, `${made.length} pages created.`)],
           warnings: errors,
           open: made[0],
           partial: skipped
@@ -533,7 +533,7 @@ export function ImportWizard({
           // import (mapping, batches with progress and cancel).
           setProgress({ phase: "work", share: null });
           const created = (await mutate({ action: "page.create", workspaceId: workspace.id, spaceId: space, ...(parent ? { parentId: parent } : {}), kind: "database", title: pageTitle(file.name) })) as { id?: string } | null;
-          if (!created?.id) throw new Error(t("Die Datenbank wurde nicht angelegt.", "The database was not created."));
+          if (!created?.id) throw new Error(t("Die Datenbank wurde nicht erstellt.", "The database was not created."));
           queueDatabaseImport(created.id, file);
           await onRefresh();
           onClose();
@@ -607,7 +607,7 @@ export function ImportWizard({
           partial ??
           (route === "source" || route === "zip" || route === "notion" || route === "bookstack"
             ? t(
-                `Was bis zum Fehler angelegt wurde, bleibt im Bereich „${spaceName}“; der Rest wurde nicht importiert. Schau dort nach, bevor du es noch einmal versuchst.`,
+                `Was bis zum Fehler erstellt wurde, bleibt im Bereich „${spaceName}“; der Rest wurde nicht importiert. Schau dort nach, bevor du es noch einmal versuchst.`,
                 `What was created before the error stays in the space “${spaceName}”; the rest was not imported. Have a look there before you try again.`,
               )
             : t("Es wurde nichts importiert.", "Nothing was imported.")),
@@ -1573,7 +1573,7 @@ function OptionsStep({ source, preview, options, setOptions, csvInBatches }: { s
         <p className="wizard-hint">
           {csvInBatches
             ? t(
-                "Die Datei ist größer als ein Import auf einmal: Flowplan legt die Datenbank an und öffnet sie, dort ordnest du die Spalten den Eigenschaften zu – neue Eigenschaften mit dem passenden Typ sind vorgeschlagen. Die Einträge kommen dann in Teilen, mit Fortschritt und Abbrechen.",
+                "Die Datei ist größer als ein Import auf einmal: Flowplan erstellt die Datenbank und öffnet sie, dort ordnest du die Spalten den Eigenschaften zu – neue Eigenschaften mit dem passenden Typ sind vorgeschlagen. Die Einträge kommen dann in Teilen, mit Fortschritt und Abbrechen.",
                 "The file is larger than one import at a time: Flowplan creates the database and opens it, where you match the columns to properties – new properties of the fitting type are proposed. The records then come in parts, with progress and cancel.",
               )
             : t("Für diese Quelle gibt es nichts einzustellen – Flowplan nimmt die üblichen Einstellungen.", "There is nothing to set for this source – Flowplan uses the usual settings.")}
@@ -1725,7 +1725,7 @@ function ProgressLine({ progress }: { progress: Progress }) {
             : step.phase === "prepare"
               ? t(`Seite ${step.done} von ${step.total} wird vorbereitet … ${percent} %`, `Preparing page ${step.done} of ${step.total} … ${percent} %`)
               : step.phase === "create"
-                ? t(`Seite ${step.done} von ${step.total} wird angelegt … ${percent} %`, `Creating page ${step.done} of ${step.total} … ${percent} %`)
+                ? t(`Seite ${step.done} von ${step.total} wird erstellt … ${percent} %`, `Creating page ${step.done} of ${step.total} … ${percent} %`)
                 : t(`Seite ${step.done} von ${step.total} wird gespeichert … ${percent} %`, `Saving page ${step.done} of ${step.total} … ${percent} %`)
           : progress.share
             ? t(`Wird verarbeitet … ${percent} %`, `Processing … ${percent} %`)

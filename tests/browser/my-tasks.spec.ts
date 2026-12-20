@@ -150,7 +150,7 @@ test("Aufgabe hinzufügen: Enter writes into the own page, the filter narrows to
   await expect(chips.getByRole("button")).toHaveText(["Person: Eigene"]);
   await chooseSource(page, "Datenbanken");
   await expect(item).toHaveCount(0);
-  await expect(page.locator(".my-tasks .empty-state")).toBeVisible();
+  await expect(page.locator(".my-tasks .ui-empty-state")).toBeVisible();
   await chooseSource(page, "Dokumente");
   await expect(item).toBeVisible();
   // The tools for records are gone while only documents are shown.

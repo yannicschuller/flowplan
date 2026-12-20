@@ -109,7 +109,7 @@ export default function LimitsSection() {
         id="public-sharing"
         title={t("Öffentlich teilen", "Public sharing")}
         description={t(
-          "Wer veröffentlichen, öffentliche Links anlegen und Formulare öffentlich machen darf – gegen Missbrauch öffentlicher Seiten. Pro Gruppe änderbar (etwa für bezahlte Pläne), für Admins gilt keine Grenze.",
+          "Wer veröffentlichen, öffentliche Links erstellen und Formulare öffentlich machen darf – gegen Missbrauch öffentlicher Seiten. Pro Gruppe änderbar (etwa für bezahlte Pläne), für Admins gilt keine Grenze.",
           "Who may publish, create public links and make forms public – against abuse of public pages. Can differ per group (for example for paid plans); admins are not limited.",
         )}
       >
@@ -117,7 +117,7 @@ export default function LimitsSection() {
           field="publicMinAgeDays"
           label={t("Mindestalter des Kontos", "Minimum account age")}
           description={t(
-            "Erst so viele Tage nach dem Anlegen des Kontos – und nur mit bestätigter E-Mail-Adresse. 0 = sofort, ohne Bestätigung. Für öffentlich erreichbare Instanzen mit freier Registrierung empfohlen: 7.",
+            "Erst so viele Tage nach dem Erstellen des Kontos – und nur mit bestätigter E-Mail-Adresse. 0 = sofort, ohne Bestätigung. Für öffentlich erreichbare Instanzen mit freier Registrierung empfohlen: 7.",
             "Only this many days after the account was created – and only with a confirmed e-mail address. 0 = right away, without confirmation. Recommended for publicly reachable instances with open sign-up: 7.",
           )}
           unit={t("Tage", "days")}
@@ -129,7 +129,7 @@ export default function LimitsSection() {
           field="publicDailyLimit"
           label={t("Neue öffentliche Links pro Tag", "New public links per day")}
           description={t(
-            "Veröffentlichungen, öffentliche Links und öffentliche Formulare, die eine Person in 24 Stunden neu anlegen darf. 0 = unbegrenzt.",
+            "Veröffentlichungen, öffentliche Links und öffentliche Formulare, die eine Person in 24 Stunden neu erstellen darf. 0 = unbegrenzt.",
             "Publications, public links and public forms a person may newly create within 24 hours. 0 = unlimited.",
           )}
           max={10000}
@@ -375,7 +375,7 @@ function GroupLimits() {
                   <NumberInput
                     value={r.limits.publicMinAgeDays ?? null}
                     max={3650}
-                    label={t(`${name(r.target)}: öffentlich teilen ab Tagen nach dem Anlegen`, `${name(r.target)}: public sharing from days after sign-up`)}
+                    label={t(`${name(r.target)}: öffentlich teilen ab Tagen nach dem Erstellen`, `${name(r.target)}: public sharing from days after sign-up`)}
                     placeholder={String(s.publicMinAgeDays ?? 0)}
                     onCommit={(v) => set(r, "publicMinAgeDays", v)}
                   />

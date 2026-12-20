@@ -533,7 +533,7 @@ function PreflightList({ items }: { items: PreflightItem[] }) {
         return [
           "APP_URL",
           t(
-            `Andere Adresse: ${source || "?"} → ${target || "?"}. Passkeys sind an die Domain gebunden und müssen neu angelegt werden; die OIDC-Weiterleitungsadresse beim Anbieter ändern; CalDAV- und CardDAV-Konten, die Server-Adresse in den Apps, eingehende Webhooks (Git, Tickets, E-Mail) und Freigabelinks zeigen noch auf die alte Adresse. Besser die Domain behalten.`,
+            `Andere Adresse: ${source || "?"} → ${target || "?"}. Passkeys sind an die Domain gebunden und müssen neu erstellt werden; die OIDC-Weiterleitungsadresse beim Anbieter ändern; CalDAV- und CardDAV-Konten, die Server-Adresse in den Apps, eingehende Webhooks (Git, Tickets, E-Mail) und Freigabelinks zeigen noch auf die alte Adresse. Besser die Domain behalten.`,
             `Different address: ${source || "?"} → ${target || "?"}. Passkeys are bound to the domain and must be created again; change the OIDC redirect address at the provider; CalDAV and CardDAV accounts, the server address in the apps, incoming webhooks (Git, tickets, e-mail) and share links still point to the old address. Better keep the domain.`,
           ),
         ];

@@ -204,7 +204,7 @@ test("add a passkey and sign in with it", async ({ browser }, info) => {
     const confirmDialog = page.getByRole("dialog", { name: "Passkey hinzufügen" });
     await confirmDialog.getByLabel("Aktuelles Passwort").fill("ein-langes-passwort");
     await confirmDialog.getByRole("button", { name: "Weiter" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Passkey angelegt" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Passkey erstellt" })).toBeVisible();
     await expect(page.locator(".passkey-list li")).toHaveCount(1);
     await context.clearCookies();
     await page.goto("/login");

@@ -165,7 +165,7 @@ export default function GroupsSection() {
                 "Ordne Gruppen aus deinem Identitätsanbieter einer Rolle in diesem Arbeitsbereich und/oder einer Gruppe zu. Bei jeder SSO-Anmeldung kommen passende Personen hinzu; wer die SSO-Gruppe nicht mehr hat, verliert, was die Zuordnung gegeben hat. Die Zuordnung hat immer Vorrang: Rollen und Gruppen, die von Hand geändert wurden, setzt die nächste SSO-Anmeldung wieder so, wie die Zuordnung sagt. Der letzte Eigentümer bleibt immer.",
                 "Map groups from your identity provider to a role in this workspace and/or to a group. At every SSO sign-in matching people are added; whoever no longer has the SSO group loses what the mapping gave. The mapping always wins: roles and groups changed by hand are set back to what the mapping says at the next SSO sign-in. The last owner always stays.",
               )}{" "}
-              {!boot.user.isAdmin && t("Zuordnungen legt die Administration der Instanz an.", "Mappings are set up by the instance's administrators.")}
+              {!boot.user.isAdmin && t("Zuordnungen erstellt die Administration der Instanz.", "Mappings are set up by the instance's administrators.")}
             </>
           }
         >
