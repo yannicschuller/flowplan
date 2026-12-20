@@ -101,7 +101,7 @@
   display: grid;
   gap: 10px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -120,7 +120,7 @@
 .wb-poker header button {
   display: inline-flex;
   padding: 5px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--muted);
 }
 .wb-poker header button:hover {
@@ -147,7 +147,7 @@
 }
 .wb-poker-card {
   min-height: 56px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);

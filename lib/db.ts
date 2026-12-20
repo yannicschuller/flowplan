@@ -1385,6 +1385,17 @@ function migrate(d: DatabaseSync) {
   // ignores the column, so the schema number stays.
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "motion"))
     d.exec("ALTER TABLE users ADD COLUMN motion TEXT");
+  // "Ecken" per person (#1374, lib/corners-pref.ts): users.corners, NULL =
+  // the default ('medium'), 'sharp' or 'round'. Only the interface reads
+  // it – an older version ignores the column – so the schema number stays.
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "corners"))
+    d.exec("ALTER TABLE users ADD COLUMN corners TEXT");
+  // "App installieren" in the sidebar per person (#1374,
+  // lib/install-hint.ts): users.install_hint, how often the hint was
+  // closed (NULL = never); from INSTALL_HINT_LIMIT on it stays away. Only
+  // the interface reads it, so the schema number stays.
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "install_hint"))
+    d.exec("ALTER TABLE users ADD COLUMN install_hint INTEGER");
   // "Seiten in voller Breite anzeigen" per person (#257,
   // lib/page-width-pref.ts): users.full_width_pages, NULL = the default
   // (off), 0 or 1. An older version ignores the column, so the schema number

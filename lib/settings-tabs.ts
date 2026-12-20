@@ -82,6 +82,7 @@ export const SECTION_TABS = {
           "color-theme",
           "whiteboard-canvas",
           "motion",
+          "corners",
           "workspace-look",
           "font",
           "text-size",

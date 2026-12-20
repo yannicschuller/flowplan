@@ -2,11 +2,13 @@
 // Settings → Offline & Geräte: the desktop app's own settings (inside the
 // app only), the offline copy on this device and how offline changes are
 // merged.
+import { useState } from "react";
 import { GearSix } from "@phosphor-icons/react";
+import { INSTALL_HINT_LIMIT, installHintCount, installHintOn, type InstallHintStep } from "@/lib/install-hint";
 import { openDesktopSettings, useDesktopSettings } from "@/lib/desktop-settings";
 import { desktopOnMac } from "@/lib/native-app";
 import { OfflineSettings } from "../../offline-settings";
-import { SettingGroup, SettingRow } from "../../settings-ui";
+import { SettingGroup, SettingRow, SwitchRow } from "../../settings-ui";
 import { useT } from "../../i18n";
 import { useUserSettings } from "../user-context";
 
@@ -15,8 +17,40 @@ export default function DevicesSection() {
   return (
     <>
       <DesktopAppCard />
-      <OfflineSettings userId={boot.user.id} workspaceId={boot.workspace.id} spaces={boot.spaces} pages={boot.pages} />
+      <OfflineSettings userId={boot.user.id} workspaceId={boot.workspace.id} spaces={boot.spaces} pages={boot.pages} appsExtra={<InstallHintRow />} />
     </>
+  );
+}
+
+// "App installieren" in the sidebar (#1374, lib/install-hint.ts): on, or
+// off for good (it also goes after three closes).
+function InstallHintRow() {
+  const t = useT();
+  const { boot, mutate, onRefresh, onError } = useUserSettings();
+  const [count, setCount] = useState(() => installHintCount(boot.installHint));
+  const choose = (on: boolean) => {
+    const step: InstallHintStep = on ? "show" : "never";
+    const before = count;
+    setCount(on ? 0 : INSTALL_HINT_LIMIT);
+    void mutate({ action: "profile.installHint", installHint: step }).then(
+      () => void onRefresh(),
+      (e) => {
+        setCount(before);
+        onError((e as Error).message);
+      },
+    );
+  };
+  return (
+    <SwitchRow
+      anchor="install-hint"
+      label={t("Hinweis „App installieren“ in der Seitenleiste", "“Install the app” hint in the sidebar")}
+      description={t(
+        "Eine kleine Karte unten in der Seitenleiste, nur im Browser. Nach dreimal Schließen kommt sie nicht wieder.",
+        "A small card at the bottom of the sidebar, in the browser only. After closing it three times it does not come back.",
+      )}
+      checked={installHintOn(count)}
+      onChange={choose}
+    />
   );
 }
 
