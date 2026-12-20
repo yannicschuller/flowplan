@@ -397,8 +397,10 @@ export async function handleCalDav(request: Request): Promise<Response> {
       if (row && ifMatch && ifMatch !== "*" && ifMatch !== etag(ctx, row)) return new Response("Geändert", { status: 412 });
       if (!row && request.headers.get("if-none-match") !== "*" && await one("SELECT 1 FROM rows WHERE id=?", rowId)) return new Response("Geändert", { status: 412 });
       const event = parseEvent(body);
-      const { start, end } = scheduleFields(ctx.fields, ctx.view);
+      const { start, end, computed } = scheduleFields(ctx.fields, ctx.view);
       if (!start) return new Response("Diese Ansicht hat kein Datum", { status: 409 });
+      // Placed by a formula (#1385): its events are read-only.
+      if (computed) return new Response("Nur lesen", { status: 403 });
       let recurrence: Recurrence | null;
       try {
         recurrence = eventRecurrence(event, ctx.zone);
