@@ -32,7 +32,7 @@ const probe = (page: Page) =>
     const root = getComputedStyle(document.documentElement);
     return {
       region: region(topbar),
-      buttonRegion: region(topbar.querySelector("button")),
+      buttonRegion: region(Array.from(topbar.querySelectorAll("button")).find((b) => b.getClientRects().length > 0) || null),
       sidebarRegion: region(document.querySelector("aside.sidebar .sidebar-top")),
       padding: parseFloat(getComputedStyle(topbar).paddingRight),
       controls: root.getPropertyValue("--desktop-titlebar-controls").trim(),
@@ -58,7 +58,7 @@ test("the desktop app's overlay title bar: drag area, room for the window button
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/#home");
-  await expect(page.locator(".topbar button").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".topbar button:visible").first()).toBeVisible({ timeout: 60_000 });
 
   // A browser: nothing of the app's frame.
   await setFrame(page, { titlebar: null });
