@@ -1120,7 +1120,6 @@
   "{0} workers failing": "{0} workers a falhar",
   "{0} workspaces": "{0} espaços de trabalho",
   "{0} workspaces (the higher role stays)": "{0} espaços de trabalho (mantém-se a função mais elevada)",
-  "{0} workspaces, {1} pages, {2} accounts": "{0} áreas de trabalho, {1} páginas, {2} contas",
   "{0} would like to record the call ({1}, with a transcript). Recording starts only when everyone agrees.": "{0} quer gravar a chamada ({1}, com transcrição). A gravação só começa quando todos concordarem.",
   "{0} would like to record the call ({1}). Recording starts only when everyone agrees.": "{0} quer gravar a chamada ({1}). A gravação só começa quando todos concordarem.",
   "{0} wrote in “{1}”": "{0} escreveu em “{1}”",

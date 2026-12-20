@@ -1120,7 +1120,6 @@
   "{0} workers failing": "Служб с ошибками: {0}",
   "{0} workspaces": "Рабочих пространств: {0}",
   "{0} workspaces (the higher role stays)": "Рабочих пространств: {0} (сохраняется более высокая роль)",
-  "{0} workspaces, {1} pages, {2} accounts": "Рабочих пространств: {0}, страниц: {1}, учётных записей: {2}",
   "{0} would like to record the call ({1}, with a transcript). Recording starts only when everyone agrees.": "{0} хочет записать звонок ({1}, с расшифровкой). Запись начнётся, только когда все согласятся.",
   "{0} would like to record the call ({1}). Recording starts only when everyone agrees.": "{0} хочет записать звонок ({1}). Запись начнётся, только когда все согласятся.",
   "{0} wrote in “{1}”": "{0} написал(а) в «{1}»",

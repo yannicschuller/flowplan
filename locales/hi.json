@@ -1120,7 +1120,6 @@
   "{0} workers failing": "{0} वर्कर विफल हो रहे हैं",
   "{0} workspaces": "{0} वर्कस्पेस",
   "{0} workspaces (the higher role stays)": "{0} वर्कस्पेस (ऊँची भूमिका बनी रहती है)",
-  "{0} workspaces, {1} pages, {2} accounts": "{0} वर्कस्पेस, {1} पेज, {2} खाते",
   "{0} would like to record the call ({1}, with a transcript). Recording starts only when everyone agrees.": "{0} कॉल रिकॉर्ड करना चाहते हैं ({1}, ट्रांसक्रिप्ट के साथ)। रिकॉर्डिंग तभी शुरू होती है जब सभी सहमत हों।",
   "{0} would like to record the call ({1}). Recording starts only when everyone agrees.": "{0} कॉल रिकॉर्ड करना चाहते हैं ({1})। रिकॉर्डिंग तभी शुरू होती है जब सभी सहमत हों।",
   "{0} wrote in “{1}”": "{0} ने “{1}” में लिखा",

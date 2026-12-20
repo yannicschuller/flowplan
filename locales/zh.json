@@ -1120,7 +1120,6 @@
   "{0} workers failing": "{0} 个后台进程出错",
   "{0} workspaces": "{0} 个工作区",
   "{0} workspaces (the higher role stays)": "{0} 个工作区（保留较高的角色）",
-  "{0} workspaces, {1} pages, {2} accounts": "{0} 个工作区，{1} 个页面，{2} 个账户",
   "{0} would like to record the call ({1}, with a transcript). Recording starts only when everyone agrees.": "{0} 想要录制此通话（{1}，含转写文本）。只有在所有人同意后才会开始录制。",
   "{0} would like to record the call ({1}). Recording starts only when everyone agrees.": "{0} 想要录制此通话（{1}）。只有在所有人同意后才会开始录制。",
   "{0} wrote in “{1}”": "{0} 在“{1}”中发言",
