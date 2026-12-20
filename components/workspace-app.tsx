@@ -406,7 +406,6 @@ import { TextSizeStyle } from "./text-size-style";
 import { setTextSizeLocal, useTextSize } from "@/lib/text-size-pref-client";
 import { textSizeOf } from "@/lib/text-size-pref";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
-import { UiThemeStyle } from "./ui-theme-style";
 import { TopbarEdited } from "./topbar-edited";
 import { PageStarters } from "./page-starters";
 import { clearUiSwitches, setUiSwitchesLocal, useUiSwitches } from "@/lib/ui-theme-client";
@@ -469,6 +468,9 @@ import { CallButton } from "./calls/call-button";
 import { CallHost } from "./calls/call-host";
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "./calls/other-device-call";
+// The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
+// its own: loaded only when a theme other than Flowplan's is active.
+const UiThemeStyle = dynamic(() => import("./ui-theme-style").then((m) => m.UiThemeStyle));
 // Shown while the parts load, in the shape of the part (#1354): the
 // editor's toolbar and text below the page's head, the board's canvas.
 function Loading({ what }: { what: "document" | "whiteboard" }) {
@@ -6813,7 +6815,7 @@ export default function WorkspaceApp({
       {/* The workspace's look (#196), unless this person chose Flowplan's own or their own colours (#796). */}
       {/* A theme (docs/specs/themes.md) brings its own colours and typefaces instead. */}
       <WorkspaceThemeStyle look={boot.uiTheme?.theme ? null : shownLook} />
-      <UiThemeStyle theme={boot.uiTheme?.theme} fonts={boot.uiTheme?.fonts} />
+      {boot.uiTheme?.theme && <UiThemeStyle theme={boot.uiTheme.theme} fonts={boot.uiTheme.fonts} />}
       <WorkspaceFavicon theme={boot.uiTheme?.theme ? { accent: boot.uiTheme.theme.tokens.colors.light.accent } : shownLook?.theme} icon={boot.branding?.icons} />
       {/* The tab's title: what is open (#1083). */}
       <DocumentTitle title={browserTabTitle} />

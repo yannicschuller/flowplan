@@ -17,13 +17,15 @@ import { useT } from "./i18n";
 import { isQueueable, useOfflineQueue } from "./offline-queue";
 import { QuickCapture } from "./quick-capture";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
-import { UiThemeStyle } from "./ui-theme-style";
 import { shownLook } from "@/lib/workspace-theme";
 import { PersonalFontStyle } from "./personal-font-style";
 import { api, friendlyError, isTransient } from "./ui";
 import { BrandMark } from "./brand-mark";
 import { setMotionPrefLocal } from "@/lib/motion-pref-client";
 import { motionAttribute, motionPrefOf, type MotionPref } from "@/lib/motion-pref";
+// The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
+// its own: loaded only when a theme other than Flowplan's is active.
+const UiThemeStyle = dynamic(() => import("./ui-theme-style").then((m) => m.UiThemeStyle));
 
 const loadWorkspace = () => import("./workspace-app");
 const WorkspaceApp = dynamic(loadWorkspace, { ssr: false, loading: () => <StartSplash /> });
@@ -133,7 +135,7 @@ function StartCapture({ initial, onApp }: { initial: WorkspaceProps["initial"]; 
           while the capture start screen shows (#626). */}
       <WorkspaceThemeStyle look={shownLook(initial)} />
       {/* The person's theme (docs/specs/themes.md) over the look. */}
-      <UiThemeStyle theme={initial.uiTheme?.theme} fonts={initial.uiTheme?.fonts} />
+      {initial.uiTheme?.theme && <UiThemeStyle theme={initial.uiTheme.theme} fonts={initial.uiTheme.fonts} />}
       <PersonalFontStyle font={initial.uiFont} />
       <main className="start-capture" aria-labelledby="start-capture-title">
         <header className="start-capture-head">
