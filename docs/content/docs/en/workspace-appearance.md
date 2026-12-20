@@ -1,6 +1,6 @@
 ---
-keywords: appearance, logo, colours, font, branding, automatic links, print template
-new: print-presets 2026-11-12
+keywords: appearance, themes, logo, colours, font, branding, automatic links, print template
+new: print-presets 2026-11-12, themes 2026-12-20
 ---
 
 # Customizing a workspace
@@ -33,6 +33,29 @@ Custom CSS is deliberately not possible: CSS could quietly send content elsewher
 The look and the uploaded fonts are part of the workspace's [content archive](/import-export-versions#content-archive). On import, an owner takes it over into a workspace that still has Flowplan's own look; a look that was already chosen stays.
 
 You'll find ready-made appearances, fonts included, in the [Flowplan Marketplace](https://marketplace.flowplan.org).
+
+## Themes {since=0.15.1}
+
+A **theme** sets the look of the whole interface: colours for light and dark, the three typefaces, type sizes, density, corners and spacing – and a few fixed **layout switches**, such as how the sidebar looks. A theme never contains its own CSS or code. You find the themes under **Settings → Appearance & language → Themes**.
+
+Flowplan comes with four themes:
+
+| Theme | Look |
+| --- | --- |
+| **Flowplan** | Flowplan's own look (the default); here the workspace's appearance above applies |
+| **Clear** | a white sheet, one blue, large calm type, a plain sidebar and tools only when you need them |
+| **Lagoon** | cool, light surfaces, a fresh cyan, the system typeface, floating formatting |
+| **Atelier** | almost black and white with a clear blue, Inter at 15 px and round panels |
+
+Clear, Lagoon and Atelier are inspired by Notion, AppFlowy and AFFiNE; only colours, sizes and ideas were taken.
+
+**Who sees which theme:** owners choose under **The workspace's default** the theme for everyone who hasn't chosen one of their own. Under **Your theme** you choose one for yourself, in every workspace and on every device; **As the workspace** follows the default again. Light or dark, your font, your text size and your corners stay your choice. Admins can install themes for the whole instance.
+
+**Your own themes:** **Duplicate and edit** turns any theme into a copy you adjust. The controls are on the left – colours for light and dark, typefaces, sizes, density, corners, spacing and switches – and on the right a preview shows the sidebar, a document, a table, a card, a calendar, a menu, a dialog, buttons and fields in light and dark. The app changes only with **Save and apply**. If a text is too faint (below 4.5:1), the editor names the place and doesn't save; Flowplan makes the accent readable by itself. Your own theme belongs to you, to the workspace (owners) or to the instance (admins).
+
+**Switches:** a plain sidebar (one head row with the inbox and a new page, Home and Meetings as tabs), the workspace at the bottom of the sidebar, the active row grey and bold, the formatting toolbar only on demand (your own setting wins), “+ Tag / + Property” only when pointing at the page's head, the tools of database views as icons beside the tabs, a quiet top bar with “Edited … ago” and “Copy link”, and **Get started with** on empty pages. No switch removes a function; what it moves stays reachable.
+
+**Sharing:** **Export as a file** saves a theme as a JSON file, **Import a theme from a file …** opens such a file in the editor. **Publish …** submits it to the [marketplace](/marketplace), with four preview pictures Flowplan draws from the theme.
 
 ## Instance branding {since=0.15.0}
 

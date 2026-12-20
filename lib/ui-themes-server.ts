@@ -86,29 +86,29 @@ export async function themesView(user: Identity, workspaceId: string) {
 }
 
 const scopeSchema = z.enum(["instance", "workspace", "user"]);
-const fail = (de: string, en: string, status = 400) => new HttpError(status, ct(de, en));
+const bad = (de: string, en: string, status = 400) => new HttpError(status, ct(de, en));
 function themeOrFail(raw: unknown, customFonts: boolean): ThemeFile {
   try {
     return validateTheme(raw, { customFonts });
   } catch (e) {
     if (!(e instanceof ThemeError)) throw e;
-    if (e.code === "contrast") throw fail("Der Text wäre nicht gut lesbar (Kontrast unter 4,5 : 1).", "The text would be hard to read (contrast below 4.5:1).");
-    if (e.code === "too-large") throw fail("Das Theme ist größer als 16 KB.", "The theme is larger than 16 KB.", 413);
-    throw fail("Das Theme ist ungültig.", "The theme is invalid.");
+    if (e.code === "contrast") throw bad("Der Text wäre nicht gut lesbar (Kontrast unter 4,5 : 1).", "The text would be hard to read (contrast below 4.5:1).");
+    if (e.code === "too-large") throw bad("Das Theme ist größer als 16 KB.", "The theme is larger than 16 KB.", 413);
+    throw bad("Das Theme ist ungültig.", "The theme is invalid.");
   }
 }
 async function requireScope(user: Identity, scope: z.infer<typeof scopeSchema>, workspaceId: string) {
   if (scope === "instance") requireAdmin(user);
   else if (scope === "workspace") await requireMember(user, workspaceId, "owner");
   else await requireMember(user, workspaceId);
-  if (user.apiScope === "read") throw fail("Dieses API-Token darf nur lesen.", "This API token may only read.", 403);
+  if (user.apiScope === "read") throw bad("Dieses API-Token darf nur lesen.", "This API token may only read.", 403);
 }
 async function requireEditable(user: Identity, themeId: string) {
   const row = await one<Row>("SELECT id,scope,workspace_id,user_id,data,updated_at FROM ui_themes WHERE id=?", themeId);
-  if (!row) throw fail("Dieses Theme gibt es nicht.", "This theme does not exist.", 404);
+  if (!row) throw bad("Dieses Theme gibt es nicht.", "This theme does not exist.", 404);
   if (row.scope === "instance") requireAdmin(user);
   else if (row.scope === "workspace") await requireMember(user, row.workspace_id!, "owner");
-  else if (row.user_id !== user.id) throw fail("Dieses Theme gibt es nicht.", "This theme does not exist.", 404);
+  else if (row.user_id !== user.id) throw bad("Dieses Theme gibt es nicht.", "This theme does not exist.", 404);
   return row;
 }
 
@@ -132,7 +132,7 @@ export async function saveTheme(user: Identity, input: { id?: unknown; scope?: u
     scope === "instance" ? "SELECT COUNT(*) n FROM ui_themes WHERE scope='instance'" : scope === "workspace" ? "SELECT COUNT(*) n FROM ui_themes WHERE scope='workspace' AND workspace_id=?" : "SELECT COUNT(*) n FROM ui_themes WHERE scope='user' AND user_id=?",
     ...(scope === "instance" ? [] : [scope === "workspace" ? workspaceId : user.id]),
   );
-  if (Number(count?.n ?? 0) >= THEME_LIMITS.perOwner) throw fail("Höchstens 50 Themes.", "At most 50 themes.");
+  if (Number(count?.n ?? 0) >= THEME_LIMITS.perOwner) throw bad("Höchstens 50 Themes.", "At most 50 themes.");
   const themeId = id();
   const now = Date.now();
   await run(
@@ -153,7 +153,7 @@ async function requireOwnFonts(theme: ThemeFile, workspaceId: string) {
   const custom = FONT_SLOTS.map((s) => customFontId(theme.tokens.fonts?.[s])).filter((x): x is string => !!x);
   if (!custom.length) return;
   const own = new Set((await workspaceFonts(workspaceId)).map((f) => f.id.toLowerCase()));
-  if (custom.some((f) => !own.has(f.toLowerCase()))) throw fail("Unbekannte Schrift.", "Unknown typeface.");
+  if (custom.some((f) => !own.has(f.toLowerCase()))) throw bad("Unbekannte Schrift.", "Unknown typeface.");
 }
 
 export async function deleteTheme(user: Identity, themeId: unknown) {
@@ -170,7 +170,7 @@ export async function deleteTheme(user: Identity, themeId: unknown) {
 // One theme as stored (the marketplace's package, lib/marketplace-package.ts).
 export async function readTheme(user: Identity, themeId: string, workspaceId: string): Promise<ThemeEntry> {
   const entry = (await availableThemes(user.id, workspaceId)).find((e) => e.id === themeId);
-  if (!entry || !entry.theme) throw fail("Dieses Theme gibt es nicht.", "This theme does not exist.", 404);
+  if (!entry || !entry.theme) throw bad("Dieses Theme gibt es nicht.", "This theme does not exist.", 404);
   return entry;
 }
 
@@ -179,7 +179,7 @@ const choiceSchema = z.string().max(64).nullable();
 export async function chooseTheme(user: Identity, input: unknown, workspaceId: string) {
   const choice = choiceSchema.parse(input ?? null);
   if (choice && !BUILTIN_THEME_IDS.includes(choice) && !(await availableThemes(user.id, workspaceId)).some((e) => e.id === choice))
-    throw fail("Dieses Theme gibt es nicht.", "This theme does not exist.", 404);
+    throw bad("Dieses Theme gibt es nicht.", "This theme does not exist.", 404);
   await run("UPDATE users SET ui_theme=? WHERE id=?", choice, user.id);
   return await bootTheme(user.id, workspaceId);
 }
@@ -189,7 +189,7 @@ export async function setWorkspaceTheme(user: Identity, workspaceId: string, inp
   const choice = choiceSchema.parse(input ?? null);
   if (choice && choice !== DEFAULT_THEME_ID) {
     const entry = (await availableThemes(user.id, workspaceId)).find((e) => e.id === choice);
-    if (!entry || entry.scope === "user") throw fail("Nur eingebaute, installierte oder Themes des Arbeitsbereichs.", "Only built-in, installed or the workspace's themes.");
+    if (!entry || entry.scope === "user") throw bad("Nur eingebaute, installierte oder Themes des Arbeitsbereichs.", "Only built-in, installed or the workspace's themes.");
   }
   await run("UPDATE workspaces SET ui_theme=? WHERE id=?", choice === DEFAULT_THEME_ID ? null : choice, workspaceId);
   await audit(user.id, "workspace.uiTheme", workspaceId, choice ?? DEFAULT_THEME_ID);

@@ -77,7 +77,11 @@ export default function ThemesSection() {
 
   const scopeLabel = (scope: ThemeEntry["scope"]) =>
     scope === "builtin" ? t("Eingebaut", "Built in") : scope === "instance" ? t("Instanz", "Instance") : scope === "workspace" ? t("Arbeitsbereich", "Workspace") : t("Eigenes", "Own");
-  const nameOf = (e: ThemeEntry) => themeName(e.theme ?? FLOWPLAN_THEME, locale);
+  // Built-in names and descriptions are in the catalogues (lib/ui-theme.ts); the others as written.
+  const nameOf = (e: ThemeEntry) => {
+    const theme = e.theme ?? FLOWPLAN_THEME;
+    return e.scope === "builtin" ? t(theme.name.de || theme.name.en || "", theme.name.en || "") : themeName(theme, locale);
+  };
   const newScopes = (v: View): EditorScope[] => ["user", ...(v.canSetDefault ? (["workspace"] as const) : []), ...(v.canInstall ? (["instance"] as const) : [])];
 
   async function choose(themeId: string | null) {
@@ -193,7 +197,12 @@ export default function ThemesSection() {
             {view.themes.map((entry) => {
               const theme = entry.theme ?? FLOWPLAN_THEME;
               const active = entry.id === view.active;
-              const description = locale === "de" ? theme.description?.de || theme.description?.en : theme.description?.en || theme.description?.de;
+              const description =
+                entry.scope === "builtin" && theme.description?.en
+                  ? t(theme.description.de || theme.description.en, theme.description.en)
+                  : locale === "de"
+                    ? theme.description?.de || theme.description?.en
+                    : theme.description?.en || theme.description?.de;
               return (
                 <li key={entry.id} className={`theme-card${active ? " active" : ""}`} data-theme-id={entry.id}>
                   <Swatch theme={theme} />

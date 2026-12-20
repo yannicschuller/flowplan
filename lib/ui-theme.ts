@@ -17,6 +17,7 @@
 // lib/ui-themes-server.ts).
 import { z } from "zod";
 import { BUNDLED_FONT_IDS, CUSTOM_PREFIX, DEFAULT_FONTS, FONT_SLOTS, bundledFontFaces, customFontId, fontStack, type FontSlot } from "./theme-fonts";
+import { TOUCH_PHONE_MEDIA } from "./phone-media";
 import { MIN_CONTRAST, contrast, derivePalette, hexToOklch, logoColors, oklchToHex, parseHex, readableOn, toHex, type Mode, type Surfaces } from "./workspace-theme";
 
 export const THEME_FORMAT = "flowplan.theme";
@@ -194,6 +195,8 @@ export class ThemeError extends Error {
     message: string,
     readonly code: "too-large" | "json" | "format" | "invalid" | "contrast",
     readonly problems: ContrastProblem[] = [],
+    // Where an invalid theme first went wrong ("tokens.colors.light.bg").
+    readonly where = "",
   ) {
     super(message);
   }
@@ -217,11 +220,10 @@ export function validateTheme(raw: unknown, options: { customFonts?: boolean } =
   if (!data || typeof data !== "object" || (data as { format?: unknown }).format !== THEME_FORMAT) throw new ThemeError("Keine Theme-Datei (flowplan.theme).", "format");
   const parsed = themeFileSchema.safeParse(data);
   if (!parsed.success) {
-    const where = parsed.error.issues[0]?.path.join(".") || "";
-    throw new ThemeError(`Das Theme ist ungültig${where ? ` (${where})` : ""}.`, "invalid");
+    throw new ThemeError("Das Theme ist ungültig.", "invalid", [], parsed.error.issues[0]?.path.join(".") || "");
   }
   const theme = parsed.data;
-  if (!options.customFonts && FONT_SLOTS.some((slot) => customFontId(theme.tokens.fonts?.[slot]))) throw new ThemeError("Das Theme ist ungültig (tokens.fonts).", "invalid");
+  if (!options.customFonts && FONT_SLOTS.some((slot) => customFontId(theme.tokens.fonts?.[slot]))) throw new ThemeError("Das Theme ist ungültig.", "invalid", [], "tokens.fonts");
   const problems = contrastProblems(theme.tokens);
   if (problems.length) throw new ThemeError("Der Text wäre nicht gut lesbar (Kontrast unter 4,5 : 1).", "contrast", problems);
   return theme;
@@ -367,7 +369,7 @@ export function uiThemeCss(theme: ThemeFile | null | undefined, fonts: { id: str
   if (Object.keys(radius).length) parts.push(`${scope}:not([data-corners]){${declarations(radius)}}`);
   if (t.type?.base) {
     const s = typeScale(t.type.base);
-    parts.push(`@media (pointer: coarse) and (max-width: 767.98px){${scope}{--text-xs:${px(Math.max(14, s.xs))};--text-sm:${px(Math.max(14, s.sm))};--text-md:${px(Math.max(15, s.md))};--text-base:${px(Math.max(15, s.base))}}}`);
+    parts.push(`@media ${TOUCH_PHONE_MEDIA}{${scope}{--text-xs:${px(Math.max(14, s.xs))};--text-sm:${px(Math.max(14, s.sm))};--text-md:${px(Math.max(15, s.md))};--text-base:${px(Math.max(15, s.base))}}}`);
   }
   for (const slot of FONT_SLOTS) {
     const ref = t.fonts?.[slot];

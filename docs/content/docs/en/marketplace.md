@@ -5,7 +5,7 @@ new: checking-an-import 2026-11-12, flashcard-decks 2026-11-19
 
 # Marketplace
 
-In the **Flowplan Marketplace** (marketplace.flowplan.org) people share what they built in Flowplan: document and database templates, workflows, whiteboard templates, appearances and rules for automatic links. Browse it and take templates over into your instance with one click – or publish your own. The templates that come with Flowplan are there too (public domain, CC0).
+In the **Flowplan Marketplace** (marketplace.flowplan.org) people share what they built in Flowplan: document and database templates, workflows, whiteboard templates, appearances, themes and rules for automatic links. Browse it and take templates over into your instance with one click – or publish your own. The templates that come with Flowplan are there too (public domain, CC0).
 
 Browsing and taking over need no marketplace account. To publish, you sign in there with GitHub or an e-mail link. Every submission is reviewed before it becomes public.
 
@@ -18,6 +18,7 @@ Browsing and taking over need no marketplace account. To publish, you sign in th
 | Whiteboard templates | Whiteboard → **Templates → Own templates** | whoever created the template, owners | an own whiteboard template of the workspace |
 | Appearance | Settings → **Appearance** | owners | replaces the workspace's appearance (with its typefaces) |
 | Automatic links | Settings → **Automatic links** | owners | the rules are added to the existing ones |
+| Themes {since=0.15.1} | Settings → Appearance & language → **Themes** | whoever may edit the theme (your own: you, the workspace's: owners, the instance's: admins) | a theme for you (**Only for me**) or the workspace (owners) – applied only once someone chooses it |
 
 Guests never publish anything.
 

@@ -165,7 +165,7 @@
    A page without properties shows its line on hovering the page's head or
    the line, or while one of its buttons has the focus; always on touch
    screens (no hover there). It keeps its place, so nothing moves. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   [data-ui-property-row="hover"] .page-properties.empty {
     opacity: 0;
     transition: opacity var(--motion-fast) var(--ease-standard);
