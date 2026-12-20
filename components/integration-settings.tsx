@@ -10,6 +10,7 @@ import { Copy, Key, Trash } from "@phosphor-icons/react";
 import { api } from "./ui";
 import { Select } from "./select";
 import { CONTROL, EmptyState, ResponsiveTable, SettingGroup, SettingRow, StatusBadge, type Tone } from "./settings-ui";
+import { useModuleShown } from "@/lib/feature-modules-client";
 
 type Token = {
   id: string;
@@ -150,6 +151,8 @@ export function FreshSecret({ label, value }: { label: string; value: string }) 
 // Settings → API & KI-Assistenten: personal tokens and MCP.
 export function IntegrationSettings({ onError }: { onError: (message: string) => void }) {
   const t = useT();
+  // The AI switched off in Funktionen (#1374): tokens without AI, no assistants.
+  const aiShown = useModuleShown("ai");
   const [tokens, setTokens] = useState<Token[] | null>(null),
     [tokenName, setTokenName] = useState(""),
     [scope, setScope] = useState<"read" | "write" | "clipper">("read"),
@@ -249,7 +252,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
             e.preventDefault();
             setBusy(true);
             try {
-              const r = await api<{ token: string }>("/api/command", { action: "token.create", name: tokenName, scope, ai: ai && scope !== "clipper", marketplaceCheck: marketplaceCheck && scope !== "clipper" });
+              const r = await api<{ token: string }>("/api/command", { action: "token.create", name: tokenName, scope, ai: aiShown && ai && scope !== "clipper", marketplaceCheck: marketplaceCheck && scope !== "clipper" });
               setFresh({ label: t(`Token „${tokenName}“`, `Token “${tokenName}”`), value: r.token });
               setTokenName("");
               setAi(false);
@@ -274,10 +277,12 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
               <option value="clipper">{t("Nur Browser-Erweiterung (Web-Clipper)", "Browser extension only (web clipper)")}</option>
             </Select>
           </label>
+          {aiShown && (
           <label className="api-token-ai" title={t("KI-Funktionen, Transkription und Besprechungsnotizen – zählen gegen dieselben KI-Grenzen wie die Oberfläche", "AI features, transcription and meeting notes – count against the same AI limits as the interface")}>
             <input type="checkbox" checked={ai && scope !== "clipper"} disabled={scope === "clipper"} onChange={(e) => setAi(e.target.checked)} />
             {t("KI und Transkription", "AI and transcription")}
           </label>
+          )}
           <label className="api-token-ai" title={t("Prüft Marketplace-Pakete wie ein Import und nimmt alles wieder zurück – importiert nie wirklich", "Checks marketplace packages like an import and undoes everything – never really imports")}>
             <input type="checkbox" checked={marketplaceCheck && scope !== "clipper"} disabled={scope === "clipper"} onChange={(e) => setMarketplaceCheck(e.target.checked)} />
             {t("Marketplace-Prüfung", "Marketplace check")}
@@ -290,7 +295,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
           {t("Beispiel:", "Example:")} <code>curl -H &quot;Authorization: Bearer fp_…&quot; {origin}/api/bootstrap</code>
         </p>
       </SettingGroup>
-      <McpSettings origin={origin} token={fresh?.value.startsWith("fp_") ? fresh.value : ""} />
+      {aiShown && <McpSettings origin={origin} token={fresh?.value.startsWith("fp_") ? fresh.value : ""} />}
     </>
   );
 }

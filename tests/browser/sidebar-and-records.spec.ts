@@ -127,12 +127,11 @@ test("the page filter in the sidebar finds nested pages and keeps their parents"
   await page.goto("/#home");
   if (info.project.name === "mobile") await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
   const sidebar = page.locator(".sidebar");
-  // The phone's compact drawer folds the field until its magnifier opens it.
-  if (info.project.name === "mobile") {
-    await expect(sidebar.getByRole("searchbox", { name: "Seiten filtern" })).toBeHidden();
-    await sidebar.getByRole("button", { name: "Seiten filtern" }).click();
-    await expect(sidebar.getByRole("searchbox", { name: "Seiten filtern" })).toBeFocused();
-  }
+  // The field is folded until its button opens it (#1374; on the phone's
+  // compact drawer the magnifier beside the tabs).
+  await expect(sidebar.getByRole("searchbox", { name: "Seiten filtern" })).toBeHidden();
+  await sidebar.getByRole("button", { name: "Seiten filtern" }).click();
+  await expect(sidebar.getByRole("searchbox", { name: "Seiten filtern" })).toBeFocused();
   await sidebar.getByRole("searchbox", { name: "Seiten filtern" }).fill(`kind ${stamp}`);
   await expect(sidebar.locator(".page-nav")).toHaveCount(2);
   await expect(sidebar.locator(".page-nav", { hasText: `Elternseite ${stamp}` })).toBeVisible();

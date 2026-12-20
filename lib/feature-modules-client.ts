@@ -131,6 +131,11 @@ export function useFeatureModules(boot?: Partial<FeatureModulesBoot> | null): St
 export function useHiddenModules(): FeatureModule[] {
   return useFeatureModules().effective;
 }
+// Whether an entry point of `module` shows, following the switches (#1374:
+// the settings ask it for the AI's sections and parts).
+export function useModuleShown(module: FeatureModule): boolean {
+  return moduleShownIn(useFeatureModules().effective, module);
+}
 // The instance's switches changed (Administration → Instanz, #386): this
 // browser follows at once.
 export function setFeatureModulesOff(off: FeatureModule[]) {
