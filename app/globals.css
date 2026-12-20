@@ -5982,12 +5982,14 @@ label.corner-tile {
   flex: none;
   color: var(--blue);
 }
+.install-hint-link > span {
+  flex: 1;
+  min-width: 0;
+}
 .install-hint-link strong,
 .install-hint-link small {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .install-hint-link strong {
   color: var(--text);

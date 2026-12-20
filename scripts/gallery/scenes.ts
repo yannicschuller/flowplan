@@ -5083,10 +5083,14 @@ const dialogScenes: Scene[] = [
       covers: ["components/settings/user/appearance.tsx", "components/install-hint.tsx"],
       steps: async (page) => {
         await page.locator(".corner-tiles").waitFor();
-        await page.evaluate((value) => {
-          document.documentElement.dataset.corners = value;
-          document.querySelector<HTMLElement>(".app-shell")?.setAttribute("data-corners", value);
-        }, corners);
+        // The tile is chosen as a person would, but the choice is not saved:
+        // the other scenes share the account and keep the default corners.
+        await page.route("**/api/command", async (route) => {
+          if (route.request().postDataJSON()?.action === "profile.corners") await route.fulfill({ json: { ok: true } });
+          else await route.fallback();
+        });
+        await page.locator(`.corner-tile:has(.corner-tile-preview[data-corner="${corners}"])`).click();
+        await page.locator(`html[data-corners="${corners}"]`).waitFor({ state: "attached" });
       },
     }),
   ),
