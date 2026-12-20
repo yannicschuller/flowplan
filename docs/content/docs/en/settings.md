@@ -57,7 +57,7 @@ Every tile leads into its section.
 
 ### Previews {since=0.11.6}
 
-What you set, you see at once: **Appearance & language** shows a sample page that picks up theme, accent colour, the place of the page icon, width and struck-through tasks as you change them. **Notifications** shows an example message per channel, labelled “Example”. Sections of the instance have previews too, such as the [features of this instance](/administration#instance) and the usage under [Storage & backup](/administration#storage-backup).
+What you set, you see at once: **Appearance & language** shows a sample page, **Notifications** an example message per channel; some sections of the instance preview too.
 
 ### On a phone {since=0.11.6}
 
@@ -76,11 +76,11 @@ New accounts start with the instance's default – **Normal**, unless admins set
 
 ## Symbols at the bottom of the sidebar {since=0.12.1}
 
-You choose which symbols sit at the bottom: under **Settings → Appearance & language → Sidebar & opening → Sidebar** {since=0.14.1} with a checkbox per symbol, or right-click a symbol – a long press on touch screens – and pick **Hide from toolbar**. **Customize toolbar…** in the same menu leads to the setting, **Show all** brings everything back. The choice applies to you on all devices.
+You choose which symbols sit at the bottom: under **Settings → Appearance & language → Sidebar & opening → Sidebar** {since=0.14.1} with a checkbox per symbol, or right-click a symbol – a long press on touch screens – and pick **Hide from toolbar**. **Customize toolbar…** in the same menu leads to the setting, **Show all** brings everything back. Applies on all devices.
 
 Hidden places stay reachable through the [quick search](/search-and-notifications). On a phone they are left out under **More** as well; only **Settings** always stays there. If you hide **Settings**, it shows in the workspace menu at the top left. What the workspace hides for everyone (Study, Graph) stays hidden.
 
-**Install the app:** in the browser, a small **Install the app** card sits at the bottom of the sidebar; it leads to **Settings → Offline & devices → Apps** with the desktop app for Windows, macOS and Linux, the Android app and the app for iPhone and iPad. The **×** closes it until your next visit; after closing it three times it does not come back. Switch it off for good there with **“Install the app” hint in the sidebar**. The desktop app and the phone and tablet apps have no such card. {since=0.15.1}
+**Install the app:** in the browser, a small card at the bottom of the sidebar leads to **Settings → Offline & devices → Apps**. **×** closes it until your next visit; after three closes, or with **“Install the app” hint in the sidebar** off, it stays away. Not in the apps. {since=0.15.1}
 
 ## Help and feedback {since=0.13.0}
 
