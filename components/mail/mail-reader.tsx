@@ -33,7 +33,7 @@ import { allowSender, remoteAllowed } from "@/lib/mail-app/prefs";
 import { accountLabel } from "@/lib/mail-app/accounts";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
-import { MenuContent } from "../menu-sheet";
+import { MenuContent, MenuSubContent } from "../menu-sheet";
 import { safeCollisionPadding } from "../safe-area";
 import { downloadBlob } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
@@ -179,7 +179,7 @@ export function MailReader({
                     {t("Verschieben nach …", "Move to …")}
                   </Dropdown.SubTrigger>
                   <Dropdown.Portal>
-                    <Dropdown.SubContent className="dropdown mail-menu" collisionPadding={safeCollisionPadding()}>
+                    <MenuSubContent className="dropdown mail-menu" collisionPadding={safeCollisionPadding()}>
                       {folders
                         .filter((f) => f.selectable && f.path !== folder)
                         .map((f) => (
@@ -188,7 +188,7 @@ export function MailReader({
                             {folderName(f, t)}
                           </Dropdown.Item>
                         ))}
-                    </Dropdown.SubContent>
+                    </MenuSubContent>
                   </Dropdown.Portal>
                 </Dropdown.Sub>
               )}

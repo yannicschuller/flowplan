@@ -99,6 +99,8 @@ export function MailSetup() {
         <h2 id="mail-setup-title">{t("Mail einrichten", "Set up mail")}</h2>
         {!prepared ? (
           <form
+            method="post"
+            action="/api/auth/no-script"
             className="mail-form"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -217,6 +219,8 @@ export function MailUnlock() {
         <LockSimple size={32} aria-hidden="true" className="mail-gate-icon" />
         <h2 id="mail-unlock-title">{t("Mail entsperren", "Unlock mail")}</h2>
         <form
+          method="post"
+          action="/api/auth/no-script"
           className="mail-form"
           onSubmit={(e) => {
             e.preventDefault();

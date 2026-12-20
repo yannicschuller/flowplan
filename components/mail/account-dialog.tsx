@@ -200,6 +200,8 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
   return (
     <Modal open onClose={onClose} title={account ? t("Konto bearbeiten", "Edit account") : t("Konto hinzufügen", "Add account")}>
       <form
+        method="post"
+        action="/api/auth/no-script"
         className="mail-form"
         onSubmit={(e) => {
           e.preventDefault();

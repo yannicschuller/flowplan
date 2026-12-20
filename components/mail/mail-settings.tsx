@@ -137,6 +137,8 @@ export function MailSettingsDialog({ onClose, onPrefs }: { onClose: () => void; 
           </div>
         ) : (
           <form
+            method="post"
+            action="/api/auth/no-script"
             className="mail-form"
             onSubmit={(e) => {
               e.preventDefault();
