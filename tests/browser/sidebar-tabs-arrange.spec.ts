@@ -119,7 +119,7 @@ test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt 
   await page.mouse.move(to.x + 2, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect.poll(() => tabNames(page)).toEqual(["calendar", "chat", "pages", "tasks"]);
-  await expect.poll(() => savedLayout(page)).toEqual({ order: ["calendar", "chat", "pages", "tasks", "favorites"], hidden: ["favorites"] });
+  await expect.poll(() => savedLayout(page)).toEqual({ order: ["calendar", "chat", "pages", "tasks", "mail", "favorites"], hidden: ["favorites"] });
 
   // Kept: after a reload the same row; Alt + 1 … follow it.
   await page.reload();

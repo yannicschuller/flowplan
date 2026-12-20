@@ -655,6 +655,9 @@ export type Bootstrap = {
     // when the address is unusable.
     drawio?: import("./drawio").DrawioConfig | null;
     mail?: boolean;
+    // The mail client (docs/specs/mail.md, lib/mail-client-config.ts);
+    // missing: off for the instance or not for this account – no Mail tab.
+    mailClient?: import("./mail-client-config").MailClientBoot | null;
     // Invitation links switched on (lib/invite-links.ts).
     inviteLinks?: boolean;
     // Google embeds allowed by the administrators (#1095).

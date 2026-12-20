@@ -13,7 +13,7 @@
 // are dragged into another order (with the mouse, or on touch screens held
 // first), and Alt + ← / → move the focused tab.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
-import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, Files, Rows, Square, Star } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, EnvelopeSimple, Files, Rows, Square, Star } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useChatList } from "./chat/chat-store";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
@@ -44,11 +44,12 @@ export function useSidebarTabNames(): Record<SidebarTab, string> {
     pages: t("Seiten", "Pages"),
     chat: t("Chat", "Chat"),
     calendar: t("Kalender", "Calendar"),
+    mail: t("Mail", "Mail"),
     tasks: t("Aufgaben", "Tasks"),
     favorites: t("Favoriten", "Favourites"),
   };
 }
-const ICONS = { pages: Files, chat: ChatsCircle, calendar: CalendarBlank, tasks: CheckSquare, favorites: Star } as const;
+const ICONS = { pages: Files, chat: ChatsCircle, calendar: CalendarBlank, mail: EnvelopeSimple, tasks: CheckSquare, favorites: Star } as const;
 
 // Touch: held this long, a tab opens its menu – or, moved then, is dragged.
 const HOLD_MS = 480;
