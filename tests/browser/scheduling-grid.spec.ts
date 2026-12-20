@@ -106,7 +106,7 @@ test("the grid: overlaps turn red, keys and dragging move the meeting, next free
     await expect(dialog.getByLabel("Beginn", { exact: true })).toHaveValue("13:30");
     // And the other way round: a start typed in moves the frame.
     await dialog.getByLabel("Beginn", { exact: true }).fill("10:15");
-    await expect(frame).toHaveAttribute("aria-valuetext", "10:15–10:45");
+    await expect(frame).toHaveAttribute("aria-valuetext", /^10:15–10:45, belegt: Mara \S+, Ben \S+$/);
     await expect(frame).toHaveClass(/clash/);
   } finally {
     await context.close();
