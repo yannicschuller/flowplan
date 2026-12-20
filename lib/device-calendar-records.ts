@@ -1,0 +1,33 @@
+// The records of a device calendar (lib/device-calendars.ts) in Flowplan:
+// which properties the device keeps, for the database view and for every
+// write path (lib/automations.ts rowChanged). On its own, so the hooks of
+// the write paths do not load the sync.
+import { all, one } from "./db";
+import { HttpError } from "./auth";
+
+// The fixed property ids of a device calendar database; these are the
+// properties the device keeps.
+export const DEVICE_FIELDS = { title: "title", start: "start", end: "end", location: "location", notes: "notes", url: "url" } as const;
+export const DEVICE_FIELD_IDS: string[] = Object.values(DEVICE_FIELDS);
+
+// For the database view (lib/api.ts pageData): where the records come from
+// and which of them the device keeps.
+export async function deviceCalendarPageData(pageId: string) {
+  const link = await one<{ id: string; title: string; device_name: string; platform: string; last_sync_at: number | null }>("SELECT * FROM device_calendar_links WHERE page_id=? AND unlinked_at IS NULL", pageId);
+  if (!link) return undefined;
+  const rows = (await all<{ row_id: string }>("SELECT row_id FROM device_calendar_items WHERE link_id=?", link.id)).map((item) => item.row_id);
+  return { title: link.title, deviceName: link.device_name, platform: link.platform, fields: DEVICE_FIELD_IDS, rows, lastSync: link.last_sync_at };
+}
+// Refuses changes to the properties the device keeps (records of a linked
+// device calendar). The sync itself writes as "system", without this check.
+export async function assertDeviceCalendarWritable(pageId: string, rowId: string, before: Record<string, unknown>, after: Record<string, unknown>) {
+  const item = await one(
+    "SELECT 1 FROM device_calendar_items i JOIN device_calendar_links l ON l.id=i.link_id WHERE i.row_id=? AND l.page_id=? AND l.unlinked_at IS NULL",
+    rowId,
+    pageId,
+  );
+  if (!item) return;
+  for (const key of DEVICE_FIELD_IDS)
+    if (JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
+      throw new HttpError(409, "Dieser Termin kommt aus einem Gerätekalender und kann nur dort geändert werden.");
+}

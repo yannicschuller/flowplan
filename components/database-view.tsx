@@ -205,6 +205,7 @@ import { MarkdownRecordsImport } from "./markdown-records-import";
 import { DatabaseExportMenu, RecordExportMenu } from "./record-export";
 import { DatabaseImportMenu } from "./database-import-menu";
 import { ContactCard, ContactsMenu, LdapMarker, contactLocked, type ContactsData } from "./contacts";
+import { DeviceCalendarNotice, deviceLocked, type DeviceCalendarData } from "./device-calendar-notice";
 import { RecordToPage } from "./record-to-page";
 import { RollupValue } from "./rollup-value";
 import {
@@ -432,6 +433,8 @@ export type DatabaseData = {
   readOnlyFields?: string[];
   // Contacts databases: records the LDAP directory keeps (lib/contacts.ts).
   contacts?: ContactsData;
+  // A calendar on a phone or Mac fills it: records the device keeps (lib/device-calendars.ts).
+  deviceCalendar?: DeviceCalendarData;
   // Whether this person folds the records' properties, on phones and on
   // larger screens (#186; null: the default applies).
   recordPropertiesCollapsed?: RecordPropertiesChoice;
@@ -2662,9 +2665,15 @@ function DatabaseViewBody({
       ? describeRule(f.access?.write, "write", data.groups || [], t)
       : r && contactLocked(data.contacts, r.id, f.id)
         ? t("Kommt aus dem LDAP-Verzeichnis und wird dort gepflegt.", "Comes from the LDAP directory and is kept there.")
-        : undefined;
-  // Also properties of contacts the LDAP directory keeps (lib/contacts.ts).
-  const fieldLocked = (r: Row, f: Field) => lockedFields.has(f.id) || contactLocked(data.contacts, r.id, f.id);
+        : r && deviceLocked(data.deviceCalendar, r.id, f.id)
+          ? t("Kommt aus dem Kalender auf dem Gerät und wird dort geändert.", "Comes from the calendar on the device and is changed there.")
+          : undefined;
+  // Also properties of contacts the LDAP directory keeps (lib/contacts.ts)
+  // and of events a device calendar keeps (lib/device-calendars.ts).
+  const fieldLocked = (r: Row, f: Field) => lockedFields.has(f.id) || contactLocked(data.contacts, r.id, f.id) || deviceLocked(data.deviceCalendar, r.id, f.id);
+  // The calendar and the timeline move whole records: there the device's
+  // properties are locked for every record.
+  const scheduleLocked = data.deviceCalendar ? [...(data.readOnlyFields || []), ...data.deviceCalendar.fields] : data.readOnlyFields;
   // Changes of one record go through one path (lib/row-queue.ts): one after
   // the other, each with the newest version known – the server's answer to
   // the previous change, not only the reloaded data, which may arrive later
@@ -5601,6 +5610,7 @@ function DatabaseViewBody({
       {/* A related record on top of another view: its dialog only (#192);
           a record as a page of its own (#231): only the record. */}
       {!record && !pageRecord && (<>
+      {data.deviceCalendar && !compact && <DeviceCalendarNotice device={data.deviceCalendar} />}
       {/* Compact (#852): only a search field, while asked for or searching. */}
       {compact && (compactSearch || !!query) && (
         <div className="database-compact-search">
@@ -6803,7 +6813,7 @@ function DatabaseViewBody({
           onView={updateView}
           onSchedule={(input) => rowChange(input, (sent) => mutate({ pageId: page.id, ...sent }))}
           titleText={recordTitleText}
-          readOnlyFields={data.readOnlyFields}
+          readOnlyFields={scheduleLocked}
         />
       )}
       {view.type === "timeline" && (
@@ -6819,7 +6829,7 @@ function DatabaseViewBody({
           editable={editable}
           viewEditable={viewEditable}
           selectedId={dockedId}
-          readOnlyFields={data.readOnlyFields}
+          readOnlyFields={scheduleLocked}
           onOpen={setRowId}
           onView={updateView}
           onSchedule={(input) => rowChange(input, (sent) => mutate({ pageId: page.id, ...sent }))}

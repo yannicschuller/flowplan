@@ -6,6 +6,13 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Device calendars (lib/device-calendars.ts).
+  "Ungültiger Zeitraum.": "Invalid range.",
+  "Keine Berechtigung für diese Datenbank.": "No permission for this database.",
+  "Die Datenbank liegt in einem verschlüsselten Bereich.": "The database is in an encrypted space.",
+  "Dieser Kalender ist in Flowplan nicht mehr verbunden. Verbinde ihn in der App erneut.": "This calendar is no longer connected in Flowplan. Connect it again in the app.",
+  "Dieser Kalender wird schon in einen anderen Arbeitsbereich übernommen.": "This calendar is already brought into another workspace.",
+  "Dieser Termin kommt aus einem Gerätekalender und kann nur dort geändert werden.": "This event comes from a device calendar and can only be changed there.",
   // The mail client (docs/specs/mail.md, lib/mail-client-config.ts, lib/mail-vault-server.ts).
   "Der Mail-Client ist für dieses Konto nicht verfügbar.": "The mail client is not available for this account.",
   "KI für Mail ist auf dieser Instanz ausgeschaltet.": "AI for mail is switched off on this instance.",

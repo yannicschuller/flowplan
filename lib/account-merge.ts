@@ -275,6 +275,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // unless the target has one of its own (then the target's stays). It is
   // not bound to the account, so its passphrase still opens it.
   "mail_vault.user_id": "move",
+  // Device calendars (lib/device-calendars.ts): the links move along; where
+  // both synced the same calendar of the same device, the target's stays.
+  "device_calendar_links.user_id": "move",
   "page_ink.updated_by": "move",
   "page_ink_versions.created_by": "move",
   "notebook_recordings.created_by": "move",
