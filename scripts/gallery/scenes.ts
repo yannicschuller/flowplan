@@ -6286,7 +6286,7 @@ const mailScenes: Scene[] = [
     instanceSettings: MAIL_ON,
     group: "Pages",
     title: "Mail card in a document",
-    covers: ["components/mail-card-view.ts", "lib/mail-card.ts", "lib/mail-known.ts", "lib/document-schema.ts", "components/editor.tsx", "app/globals.css"],
+    covers: ["components/mail-card-view.ts", "lib/mail-card.ts", "lib/mail-known.ts", "lib/document-schema.ts", "components/editor.tsx"],
     steps: async (page, ctx) => {
       const card = await mailCardFor({
         account: "gallery1",
