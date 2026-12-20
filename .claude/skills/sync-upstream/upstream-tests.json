@@ -4487,7 +4487,7 @@
     },
     "tests/browser/sidebar-tap-no-scroll.spec.ts": {
       "upstream": "32917115079d8fa4e72f3605b04e2e577b590c18",
-      "fork": "38cd4c9e06e3dbee3f5b58300b152996fae12ca9"
+      "fork": "a2788ee5be501328f599626bf2cad8e93df07379"
     },
     "tests/browser/sidebar-tap-steady.spec.ts": {
       "upstream": "66161099845c2621da75f07669735a46dd02a4e2",
@@ -5067,7 +5067,7 @@
     },
     "tests/browser/whiteboard-label-gap.spec.ts": {
       "upstream": "6acc14a6a70881eefa60473b031eb6e4da7e319a",
-      "fork": "b49f61da29ab10e145c342b9915f0307194b17aa"
+      "fork": "a458643cce64bd208955ae31335590c012236fb0"
     },
     "tests/browser/whiteboard-link-records.spec.ts": {
       "upstream": "27e416f731da9e3661c8d716de40fff8796c0cad",

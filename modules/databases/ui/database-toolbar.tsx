@@ -1219,7 +1219,7 @@ export function PropertyVisibilityBody<Result>({
   };
   const hideable = shown.filter((f) => canHideField(fields, f.id));
   return (
-    <div className="property-visibility">
+    <div className="property-visibility chip-property-list display-grid min-w-[0]">
       <div className="property-section-head">
         <h4>{t("Angezeigt", "Shown")}</h4>
         {editable && hideable.length > 0 && (
