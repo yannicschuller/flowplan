@@ -453,6 +453,30 @@ async function publishedNextcloud(page: Page, ctx: SceneContext) {
   await page.route(`**/api/share/${token}/nextcloud/${NEXTCLOUD_HANDLE}`, (route) => route.fulfill({ status: 200, contentType: "application/pdf", body: samplePdf(["Q3 report – revenue up 12 %", "Costs"]) }));
   return token;
 }
+// A published handbook with sub-pages (lib/public-site.ts): the side bar
+// with its tree and search, the outline of the open page at the right.
+// Opens the page "First day" (two levels down) signed out.
+async function publishedSite(ctx: SceneContext) {
+  const { workspaceId, spaceId } = ctx.ids;
+  const root = await ctx.fixture({
+    title: "Team handbook",
+    html: "<p>Everything new colleagues need in their first weeks: where things are, who to ask and how we work. The coffee machine is on the second floor.</p>",
+  });
+  const create = async (title: string, parentId: string) => (await ctx.command({ action: "page.create", workspaceId, spaceId, parentId, title })).id as string;
+  const onboarding = await create("Onboarding", root);
+  const current = await ctx.fixture({
+    title: "First day",
+    html: "<h2>Before you arrive</h2><p>We send your laptop a week ahead. Bring your ID for the badge.</p><h2>In the morning</h2><p>Your buddy meets you at reception at nine and shows you the coffee corner.</p><h2>In the afternoon</h2><p>Set up your accounts with IT and join the team stand-up.</p>",
+  });
+  await ctx.command({ action: "page.move", pageId: current, targetId: onboarding, placement: "inside" });
+  await create("Accounts and tools", onboarding);
+  const processes = await create("Processes", root);
+  for (const title of ["Expenses", "Holidays", "Working from home"]) await create(title, processes);
+  await create("Contacts", root);
+  await ctx.command({ action: "page.publish", pageId: root, enabled: true, includeChildren: true });
+  const token = (await (await ctx.api.get(`/api/pages/${root}`)).json()).page.public_token as string;
+  await ctx.open(`/share/${token}/${current}`);
+}
 // The Anki deck of the import tests (tests/helpers/anki-fixture.ts) with
 // English decks and notes: the same note types, cards, reviews and media.
 async function englishAnkiFixture() {
@@ -4937,6 +4961,44 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Share page");
     },
   },
+  // The Web tab of a page published with its sub-pages: the side bar
+  // switch among the options (lib/public-site.ts).
+  {
+    id: "share-web-published",
+    group: "Dialogs",
+    title: "Share page: published with sub-pages",
+    covers: ["components/share-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Team handbook" });
+      await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: id, title: "Onboarding" });
+      await ctx.command({ action: "page.publish", pageId: id, enabled: true, includeChildren: true, autoChildren: true });
+      await ctx.open(`#page=${id}`);
+      await openShare(page, ctx);
+      await waitDialog(page, "Share page");
+      await page.getByRole("tab", { name: /Web/ }).click();
+      await page.getByRole("switch", { name: "Side bar with all published pages" }).waitFor();
+    },
+  },
+  // "Publish on the web …" of a space: the whole space as one website,
+  // published, with its start page and options.
+  {
+    id: "space-publish",
+    group: "Dialogs",
+    title: "Publish a space on the web",
+    devices: ["desktop"],
+    covers: ["components/space-publish-dialog.tsx", "components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      const name = `Company wiki ${ctx.variant.id}`;
+      const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name, private: true })).id as string;
+      for (const title of ["Welcome", "Handbook", "Policies"]) await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, title });
+      await ctx.command({ action: "space.publish", spaceId, enabled: true });
+      await ctx.open("#home");
+      await page.getByRole("button", { name: `Manage space ${name}` }).click();
+      await page.getByRole("menuitem", { name: "Publish on the web …" }).click();
+      await waitDialog(page, "Publish space on the web");
+      await page.getByRole("textbox", { name: "Public link" }).waitFor();
+    },
+  },
   {
     id: "move-page",
     group: "Dialogs",
@@ -5717,6 +5779,46 @@ const publicScenes: Scene[] = [
       await page.locator(".public-study-note").waitFor();
       await button(page, /^Show answer/).click();
       await page.locator(".study-ratings").waitFor();
+    },
+  },
+  // A publication with sub-pages: the side bar with the tree (the current
+  // page two levels down, its parents open), the path and the outline; on
+  // a phone the menu button in the top bar.
+  {
+    id: "public-site",
+    group: "Public",
+    title: "Published pages with side bar",
+    signedOut: true,
+    covers: ["components/public-site-nav.tsx", "components/public-page.tsx", "components/document-outline.tsx"],
+    steps: async (page, ctx) => {
+      await publishedSite(ctx);
+      if (!ctx.phone) await page.getByRole("navigation", { name: "Pages of the publication" }).waitFor();
+    },
+  },
+  {
+    id: "public-site-search",
+    group: "Public",
+    title: "Published pages: search in the side bar",
+    signedOut: true,
+    covers: ["components/public-site-nav.tsx"],
+    steps: async (page, ctx) => {
+      await publishedSite(ctx);
+      if (ctx.phone) await button(page, "Show pages").click();
+      await page.getByRole("searchbox", { name: "Search pages" }).fill("coffee");
+      await page.getByRole("list", { name: "Search results" }).getByRole("link").first().waitFor();
+    },
+  },
+  {
+    id: "public-site-drawer",
+    group: "Public",
+    title: "Published pages: side bar as a drawer",
+    signedOut: true,
+    devices: ["phone"],
+    covers: ["components/public-site-nav.tsx"],
+    steps: async (page, ctx) => {
+      await publishedSite(ctx);
+      await button(page, "Show pages").click();
+      await page.getByRole("dialog", { name: "Pages" }).waitFor();
     },
   },
 ];

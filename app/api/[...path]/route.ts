@@ -123,6 +123,7 @@ import * as shareTokenInk from "../share/[token]/ink/handler";
 import * as shareTokenLive from "../share/[token]/live/handler";
 import * as shareTokenNotebook from "../share/[token]/notebook/handler";
 import * as shareToken from "../share/[token]/handler";
+import * as shareTokenSearch from "../share/[token]/search/handler";
 import * as shareTokenUnlock from "../share/[token]/unlock/handler";
 import * as siteInfo from "../site-info/handler";
 import * as ticketsToken from "../tickets/[token]/handler";
@@ -242,6 +243,7 @@ const routes = apiRoutes([
   ["share/[token]/nextcloud/[[...path]]", shareTokenNextcloudPath],
   ["share/[token]/notebook", shareTokenNotebook],
   ["share/[token]", shareToken],
+  ["share/[token]/search", shareTokenSearch],
   ["share/[token]/unlock", shareTokenUnlock],
   ["site-info", siteInfo],
   ["tickets/[token]", ticketsToken],
