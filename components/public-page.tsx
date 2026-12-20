@@ -29,7 +29,7 @@ import { SHARE_COOKIE, shareState, withShareCookie } from "@/lib/share-access";
 import { SharePasswordForm } from "./share-password-form";
 import { all, one } from "@/lib/db";
 import { database, publicRows as rows } from "@/lib/api";
-import { publicPage, publicFile, publicBoardItem, publishedLinkPages, publicationNotice, shareAppearance } from "@/lib/publication";
+import { publicPage, publicFile, publicBoardItem, publishedLinkPages, publicationNotice, shareAppearance, type PublicSite } from "@/lib/publication";
 import { PersonalFontStyle } from "./personal-font-style";
 import { renderedTheme } from "@/lib/custom-domains";
 import { workspaceLook } from "@/lib/workspace-fonts";
@@ -79,6 +79,8 @@ import { renderPublicRecord } from "./public-record";
 import { publicPageClass } from "@/lib/public-page-class";
 import { recordCrumb, recordHref, viewHref, viewScrollKey, viewStateOf, type ViewState } from "@/lib/public-nav";
 import { PublicThemeToggle } from "./public-theme-toggle";
+import { PublicSiteNav } from "./public-site-nav";
+import { showsSidebar, siteAncestors, siteNodes } from "@/lib/public-site";
 import { PublicBackLink, PublicViewMemory } from "./public-view-memory";
 import { PublicRecordPeek } from "./public-record-peek";
 import { sharedStudyCards } from "@/lib/shared-study";
@@ -371,6 +373,15 @@ async function renderPublishedPage({
   const documentHtml = (value: string, row?: string) =>
     publicDocumentHtml(value, { token, pages, page, row, plugins: shownPlugins, customHost: !!customHost, hours });
   const children = pages.filter((p) => p.parent_id === page.id);
+  // The side bar (lib/public-site.ts): a publication with more than one
+  // page, unless its publisher switched it off. A published space is named
+  // after the space.
+  const site: PublicSite | null = publication && "site" in context ? (context.site as PublicSite | null) : null;
+  const siteTitle = site?.space?.name || root.title;
+  const nodes = showsSidebar(site, pages.length)
+    ? siteNodes(pages, root.id).map((n) => ({ ...n, href: href(n.id), icon: linkPages.find((l) => l.id === n.id)?.icon || "file" }))
+    : null;
+  const above = nodes ? siteAncestors(nodes, page.id) : [];
   // Edit links of whiteboards and notebooks: the app's editor through the
   // link (#280, components/shared-canvas.tsx), the picture until it starts.
   const liveCanvas =
@@ -391,7 +402,7 @@ async function renderPublishedPage({
     );
   return (
     <main
-      className={publicPageClass({ wide: !!page.full_width, database: page.kind === "database", compactHeader: compactHead, externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}
+      className={`${publicPageClass({ wide: !!page.full_width, database: page.kind === "database", compactHeader: compactHead, externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}${nodes ? " with-site-nav" : ""}`}
     >
       {/* The look of the workspace (#196) with the publication's own accent
           over it – its palette derived for light and dark (#732). */}
@@ -401,20 +412,30 @@ async function renderPublishedPage({
       {/* Google embeds (#1095): a link card while the administrators switched them off. */}
       <EmbedPolicy google={(await instanceSettings()).googleEmbeds} />
       <header className="public-header">
+        {nodes && (
+          <PublicSiteNav
+            title={siteTitle}
+            homeHref={href(root.id)}
+            nodes={nodes}
+            currentId={page.id}
+            open={[page.id, ...above]}
+            searchUrl={`/api/share/${token}/search`}
+          />
+        )}
         {theme?.logo ? (
           <a href={href(root.id)} className="public-brand public-logo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={theme.logo} alt={root.title} />
+            <img src={theme.logo} alt={siteTitle} />
           </a>
         ) : branding.logo ? (
           <a href={href(root.id)} className="public-brand public-logo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={branding.logo} alt={branding.own ? branding.workspaceName : root.title} />
+            <img src={branding.logo} alt={branding.own ? branding.workspaceName : siteTitle} />
             {!customHost && <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>}
           </a>
         ) : (
           <a href="/" className="public-brand">
-            {customHost ? root.title : "flowplan"}{" "}
+            {customHost ? siteTitle : "flowplan"}{" "}
             {!customHost && <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>}
           </a>
         )}
@@ -441,8 +462,24 @@ async function renderPublishedPage({
       )}
       {(page.id !== root.id || record) && (
         <nav className="public-breadcrumb" aria-label={t("Pfad", "Path")}>
-          <a href={href(root.id)}>{root.title}</a>
-          {page.id !== root.id && (
+          {nodes ? (
+            // With the side bar: every page above this one (a published
+            // space starts with its name).
+            <>
+              {site?.space && <a href={href(root.id)}>{site.space.name}</a>}
+              {[...above].reverse().map((pid, i) => (
+                <span key={pid}>
+                  {(i > 0 || site?.space) && " / "}
+                  <a href={href(pid)}>{nodes.find((n) => n.id === pid)?.title}</a>
+                </span>
+              ))}
+              {(above.length > 0 || site?.space) && " / "}
+              <a href={href(page.id)}>{page.title}</a>
+            </>
+          ) : (
+            <a href={href(root.id)}>{root.title}</a>
+          )}
+          {!nodes && page.id !== root.id && (
             <>
               {" "}
               / <a href={href(page.id)}>{page.title}</a>
@@ -748,7 +785,7 @@ async function renderPublishedPage({
                 ))}
             </dl>
           )}
-          <PublicOutline />
+          <PublicOutline windowMin={nodes ? 1280 : undefined} />
           <ReadOnlyDocument
             className={`font-${page.font}`}
             captionNumbers={!record && !!page.caption_numbers}
@@ -759,8 +796,10 @@ async function renderPublishedPage({
           />
         </>
       )}
+      {/* The list of sub-pages; with the side bar only below 1024 px, where
+          the side bar is a closed drawer (app/public-site.css). */}
       {!record && children.length > 0 && (
-        <nav className="public-children" aria-label={t("Unterseiten", "Sub-pages")}>
+        <nav className={`public-children${nodes ? " with-site-nav" : ""}`} aria-label={t("Unterseiten", "Sub-pages")}>
           <h2>{t("Unterseiten", "Sub-pages")}</h2>
           {children.map((p) => (
             <a key={p.id} href={href(p.id)}>

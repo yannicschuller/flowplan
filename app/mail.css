@@ -282,6 +282,11 @@
   color: var(--text);
   text-decoration: none;
   border-bottom: 1px solid var(--table-row-line);
+  /* A right-click or long press opens the row's menu: no text selected, no
+     link preview (the reader keeps its text selectable). */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .mail-row a:hover {
   background: var(--hover);

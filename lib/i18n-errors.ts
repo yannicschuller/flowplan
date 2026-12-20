@@ -808,6 +808,15 @@ const exact: Record<string, string> = {
   "Diese Regel ist schon als Workflow erweitert.": "This rule has already been extended into a workflow.",
   "Eine neue Version des Entwurfs ist verfügbar. Er wird neu geladen.": "A new version of the draft is available. It is being reloaded.",
   "Workflow-Seiten lassen sich nicht veröffentlichen oder per Link teilen.": "Workflow pages cannot be published or shared by link.",
+  // A whole space as one publication (lib/space-publication.ts).
+  "Diese Seite ist die Startseite des veröffentlichten Bereichs. Ändere die Veröffentlichung im Menü des Bereichs.":
+    "This page is the start page of the published space. Change the publication in the space's menu.",
+  "Verschlüsselte Bereiche lassen sich nicht veröffentlichen.": "Encrypted spaces can't be published.",
+  "Zum Veröffentlichen brauchst du Bearbeitungsrechte im Bereich.": "Publishing needs edit rights in the space.",
+  "Der Bereich hat noch keine Seite, die sich veröffentlichen lässt.": "The space has no page yet that can be published.",
+  "Die Startseite muss in diesem Bereich liegen.": "The start page must be in this space.",
+  "Diese Seite ist schon einzeln veröffentlicht. Beende dort die Veröffentlichung oder wähle eine andere Startseite.":
+    "This page is already published on its own. End that publication or choose another start page.",
   "Workflow-Seiten lassen sich noch nicht als Vorlage speichern.": "Workflow pages cannot be saved as templates yet.",
   "Workflow-Seiten lassen sich nur mit Mitgliedern teilen, nicht mit Gästen.": "Workflow pages can only be shared with members, not with guests.",
   "Workflows sind auf dieser Instanz abgeschaltet.": "Workflows are switched off on this instance.",

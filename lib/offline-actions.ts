@@ -29,6 +29,9 @@ export const onlineOnlyActions: ReadonlySet<string> = new Set([
   "bookmarks.import",
   "vcard.import",
   "publication.copy",
+  // The space's publication dialog reads its answer (lib/space-publication.ts).
+  "space.publication",
+  "space.publish",
   // An answer of a database's form: its checks and defaults are the server's.
   "form.submit",
 ]);

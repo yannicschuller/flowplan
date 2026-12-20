@@ -83,6 +83,7 @@ import "./page-loading.css";
 import "./ui-kit.css";
 import "./sidebar.css";
 import "./ui-theme.css";
+import "./public-site.css";
 import { requestLocale } from "@/lib/i18n-server";
 import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";

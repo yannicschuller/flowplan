@@ -25,6 +25,8 @@ import { blankDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-c
 import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-actions";
 import { pendingMailCardOpen, subscribeMailKnown, takeMailCardOpen } from "@/lib/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
+import { MailRowMenu } from "./mail-row-menu";
+import { haptic } from "@/lib/haptics";
 import { MailSettingsDialog } from "./mail-settings";
 import { listKey, type SendJob } from "./runtime";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
@@ -78,9 +80,30 @@ function useDateFormat() {
   }, [locale]);
 }
 
-function MessageRow({ row, selected, unified, accounts, onOpen }: { row: ThreadRow; selected: boolean; unified: boolean; accounts: MailAccount[]; onOpen: (e: ListedEnvelope) => void }) {
+// A finger held still this long on a row opens its menu.
+const LONG_PRESS_MS = 480;
+
+function MessageRow({
+  row,
+  selected,
+  unified,
+  accounts,
+  onOpen,
+  onMenu,
+}: {
+  row: ThreadRow;
+  selected: boolean;
+  unified: boolean;
+  accounts: MailAccount[];
+  onOpen: (e: ListedEnvelope) => void;
+  onMenu: (row: ThreadRow, x: number, y: number, from: HTMLElement) => void;
+}) {
   const t = useT();
   const format = useDateFormat();
+  // A long press by a finger (iOS sends no contextmenu for it); the click
+  // that ends it, and Android's contextmenu after it, do nothing more.
+  const press = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout>; opened: boolean } | null>(null);
+  useEffect(() => () => clearTimeout(press.current?.timer), []);
   const e = row.latest;
   const unread = row.unread > 0;
   const account = unified && accounts.length > 1 ? accounts.find((a) => a.id === e.account) : null;
@@ -90,10 +113,61 @@ function MessageRow({ row, selected, unified, accounts, onOpen }: { row: ThreadR
       <a
         href={href}
         aria-current={selected ? "true" : undefined}
+        aria-haspopup="menu"
         onClick={(event) => {
+          if (press.current?.opened) {
+            event.preventDefault();
+            press.current = null;
+            return;
+          }
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
           event.preventDefault();
           onOpen(e);
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          if (press.current?.opened) return;
+          onMenu(row, event.clientX, event.clientY, event.currentTarget);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+          event.preventDefault();
+          const box = event.currentTarget.getBoundingClientRect();
+          onMenu(row, box.left + 24, box.top + box.height / 2, event.currentTarget);
+        }}
+        onPointerDown={(event) => {
+          clearTimeout(press.current?.timer);
+          press.current = null;
+          if (event.pointerType === "mouse" || !event.isPrimary) return;
+          const target = event.currentTarget;
+          const at = { x: event.clientX, y: event.clientY };
+          press.current = {
+            ...at,
+            opened: false,
+            timer: setTimeout(() => {
+              if (!press.current) return;
+              press.current.opened = true;
+              haptic("light");
+              onMenu(row, at.x, at.y, target);
+            }, LONG_PRESS_MS),
+          };
+        }}
+        onPointerMove={(event) => {
+          const p = press.current;
+          if (p && !p.opened && Math.hypot(event.clientX - p.x, event.clientY - p.y) > 10) {
+            clearTimeout(p.timer);
+            press.current = null;
+          }
+        }}
+        onPointerUp={() => {
+          if (press.current && !press.current.opened) {
+            clearTimeout(press.current.timer);
+            press.current = null;
+          }
+        }}
+        onPointerCancel={() => {
+          clearTimeout(press.current?.timer);
+          press.current = null;
         }}
       >
         <span className="mail-row-top">
@@ -136,6 +210,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ query: string; envelopes: ListedEnvelope[]; done: boolean; error?: unknown } | null>(null);
   const [extra, setExtra] = useState<ListedEnvelope | null>(null);
+  // A row's context menu, and the row link to focus again when it closes.
+  const [rowMenu, setRowMenu] = useState<{ row: ThreadRow; x: number; y: number; from: HTMLElement } | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const accounts = snapshot.accounts;
@@ -252,23 +328,32 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       .catch((error) => setResults((r) => (r && r.query === q ? { ...r, done: true, error } : r)));
   };
 
-  const reply = (kind: ReplyKind, mail: ParsedMail, aiText?: string) => {
-    if (!selected) return;
-    const target = selected;
+  const replyTo = (kind: ReplyKind, mail: ParsedMail, envelope: ListedEnvelope, aiText?: string) => {
     // A large message was opened without its attachments: forwarding takes the whole one.
     if (kind === "forward" && mail.omitted?.length) {
       void runtime
-        .message(target.account, target.folder, target.uid, { full: true })
-        .then((full) => setCompose(replyDraft(kind, full, target, runtime.account(target.account), runtime.ownAddresses(), t, locale, aiText)))
+        .message(envelope.account, envelope.folder, envelope.uid, { full: true })
+        .then((full) => setCompose(replyDraft(kind, full, envelope, runtime.account(envelope.account), runtime.ownAddresses(), t, locale, aiText)))
         .catch((error) => ctx.notifyError(mailErrorText(error, t, ctx.boot)));
       return;
     }
-    setCompose(replyDraft(kind, mail, target, runtime.account(target.account), runtime.ownAddresses(), t, locale, aiText));
+    setCompose(replyDraft(kind, mail, envelope, runtime.account(envelope.account), runtime.ownAddresses(), t, locale, aiText));
+  };
+  const reply = (kind: ReplyKind, mail: ParsedMail, aiText?: string) => {
+    if (selected) replyTo(kind, mail, selected, aiText);
   };
 
   const onLink = (action: MailLinkAction, mail: ParsedMail) => {
     if (!selected) return;
     setLink({ action, envelope: selected, mail });
+  };
+
+  // The open mail's row left the folder: the next one, as in the reader.
+  const closeRow = (row: ThreadRow) => {
+    if (!selectedRow || row.key !== selectedRow.key) return;
+    const index = rows.findIndex((r) => r === selectedRow);
+    const next = rows[index + 1] ?? rows[index - 1];
+    open(ctx.phone ? null : (next?.latest ?? null));
   };
 
   // ---- Keyboard ----
@@ -455,7 +540,15 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           ) : (
             <ul className="mail-list" ref={listRef} aria-busy={loading || undefined}>
               {rows.map((row) => (
-                <MessageRow key={row.key} row={row} unified={unified} accounts={accounts} selected={!!selectedRow && row.key === selectedRow.key} onOpen={open} />
+                <MessageRow
+                  key={row.key}
+                  row={row}
+                  unified={unified}
+                  accounts={accounts}
+                  selected={!!selectedRow && row.key === selectedRow.key}
+                  onOpen={open}
+                  onMenu={(r, x, y, from) => setRowMenu({ row: r, x, y, from })}
+                />
               ))}
             </ul>
           )}
@@ -482,11 +575,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               onBack={ctx.phone ? () => open(null) : undefined}
               onReply={reply}
               onLink={onLink}
-              onClosed={() => {
-                const index = rows.findIndex((r) => r === selectedRow);
-                const next = rows[index + 1] ?? rows[index - 1];
-                open(ctx.phone ? null : (next?.latest ?? null));
-              }}
+              onClosed={() => selectedRow && closeRow(selectedRow)}
             />
           ) : place.uid ? (
             <p className="muted mail-reader-loading" role="status">
@@ -496,6 +585,22 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             <EmptyState size="sm" icon={<EnvelopeSimple />} title={t("Keine Mail ausgewählt", "No mail selected")} text={t("J und K gehen durch die Liste, C schreibt eine neue.", "J and K go through the list, C writes a new one.")} />
           )}
         </section>
+      )}
+      {rowMenu && (
+        <MailRowMenu
+          row={rowMenu.row}
+          x={rowMenu.x}
+          y={rowMenu.y}
+          onClose={() => {
+            const from = rowMenu.from;
+            setRowMenu(null);
+            if (from.isConnected) from.focus({ preventScroll: true });
+          }}
+          onOpen={open}
+          onReply={replyTo}
+          onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
+          onLeaves={() => closeRow(rowMenu.row)}
+        />
       )}
       {compose && <MailCompose key={compose.key} initial={compose} onClose={() => setCompose(null)} onSend={onSend} />}
       {link && link.action === "card" && <MailCardDialog envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}

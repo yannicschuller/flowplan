@@ -281,6 +281,7 @@ import {
   Crosshair,
   ArrowsLeftRight,
   UploadSimple,
+  Globe,
 } from "@phosphor-icons/react";
 import type {
   Bootstrap,
@@ -541,6 +542,8 @@ const SplitUnsupported = dynamic(() => import("./split-pane").then((m) => m.Spli
 const CenterPage = dynamic(() => loadView(() => import("./center-page")), { ssr: false });
 // The menu of a sub-space's row in the sidebar (#909).
 const SubspaceMenu = dynamic(() => import("./subspace-menu"), { ssr: false });
+// "Im Web veröffentlichen …" of a space (lib/space-publication.ts).
+const SpacePublishDialog = dynamic(() => import("./space-publish-dialog"), { ssr: false });
 const StudyScreen = dynamic(() => loadView(() => import("./study/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // "Lernkarten mit KI erstellen" (lib/ai/flashcards.ts): loaded when opened.
 const StudyAiCards = dynamic(() => import("./study/ai-cards"), { ssr: false });
@@ -891,6 +894,7 @@ export default function WorkspaceApp({
     // The page shown as Markdown ("Als Markdown bearbeiten").
     [sourcePage, setSourcePage] = useState<string | null>(null),
     [spaceExport, setSpaceExport] = useState<string | null>(null),
+    [spacePublish, setSpacePublish] = useState<string | null>(null),
     // The content manager (#806): a space's or the whole workspace's.
     [contentManager, setContentManager] = useState<ContentManagerOpen | null>(null),
     [onboarding, setOnboarding] = useState(!!initial.onboarding),
@@ -5492,6 +5496,7 @@ export default function WorkspaceApp({
         }}
         onOffline={(keep) => void offlineKeep.toggle(item, keep)}
         onExport={encrypted ? undefined : () => setSpaceExport(sub.id)}
+        onPublish={!encrypted && writesIn(sub.id) && featureShown("publishing") ? () => setSpacePublish(sub.id) : undefined}
         onDelete={manage ? () => setSpaceManager({ space: sub, remove: true }) : undefined}
         onClose={close}
         onRestoreFocus={() =>
@@ -7245,6 +7250,13 @@ export default function WorkspaceApp({
                                 <DownloadSimple />
                                 {t("Als Markdown exportieren …", "Export as Markdown …")}
                               </Dropdown.Item>
+                              {/* The whole space as a website; who may write in it. */}
+                              {writesIn(space.id) && featureShown("publishing") && (
+                                <Dropdown.Item className="dropdown-item" onSelect={() => setSpacePublish(space.id)}>
+                                  <Globe />
+                                  {t("Im Web veröffentlichen …", "Publish on the web …")}
+                                </Dropdown.Item>
+                              )}
                             </>
                           )}
                           {/* Each file a page of its own (#569). */}
@@ -9228,6 +9240,7 @@ export default function WorkspaceApp({
           setKeymapOverrides(result.bindings);
         }}
       />
+      {spacePublish && <SpacePublishDialog spaceId={spacePublish} onClose={() => setSpacePublish(null)} onError={notifyError} />}
       {spaceExport && (
         <SpaceExportDialog spaces={boot.spaces} initial={spaceExport} onClose={() => setSpaceExport(null)} />
       )}

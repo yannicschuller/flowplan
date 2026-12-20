@@ -36,7 +36,7 @@ So ziehst du um: [Notion](/migrate#von-notion).
 | Sub-items | Unteraufgaben | gleich |  |
 | Inbox / Updates | Posteingang | gleich |  |
 | Page history | Versionen | gleich |  |
-| Publish / Sites | Im Web veröffentlichen | ähnlich | Seiten einzeln veröffentlichen, mit oder ohne Unterseiten; keine eigenen Websites mit Navigation. |
+| Publish / Sites | Im Web veröffentlichen | ähnlich | Seiten mit ihren Unterseiten oder ganze Bereiche veröffentlichen, mit Seitenleiste, Suche und eigener Domain. |
 | Notion Calendar / Mail | – | keine Entsprechung | Keine eigenen Apps dafür – Datenbanken haben eine Kalenderansicht und lassen sich als Kalender abonnieren. |
 
 ## AFFiNE {since=0.9.7}

@@ -335,6 +335,7 @@ import { convertPersonValues } from "./person-values-server";
 import { field, view } from "./database-schema";
 import { publishPage, publicationSettings, protectPublication } from "./publication";
 import { publicAppearanceSchema } from "./public-appearance";
+import { publishSpace, spacePublication } from "./space-publication";
 import { protectionChanges } from "./share-access";
 import { adminResetTwoFactor } from "./two-factor";
 import { manageShareLink, listShareLinks } from "./share-links";
@@ -4942,10 +4943,20 @@ async function runCommand(
           z.boolean().optional().parse(b.externalLinkIcon),
           // Page icon, font and done tasks for visitors (#526).
           b.appearance === undefined ? undefined : publicAppearanceSchema.parse(b.appearance),
+          // The side bar with the published pages.
+          z.boolean().optional().parse(b.sidebar),
         );
         if (enabled) securityEvent("share.public", { actorId: user.id, detail: `page ${p.id}${b.includeChildren === true ? (b.autoChildren === true ? " with subpages, new ones automatically" : " with subpages") : ""}` });
         break;
       }
+      // A whole space as one publication (lib/space-publication.ts).
+      case "space.publication":
+        result = await spacePublication(user, z.string().parse(b.spaceId));
+        break;
+      case "space.publish":
+        result = await publishSpace(user, b);
+        if (b.enabled === true) securityEvent("share.public", { actorId: user.id, detail: `space ${String(b.spaceId).slice(0, 64)}` });
+        break;
       case "publication.copy":
         result = await copyPublication(user, b);
         break;

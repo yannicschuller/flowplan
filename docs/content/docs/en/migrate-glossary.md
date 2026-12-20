@@ -36,7 +36,7 @@ How to move: [Notion](/migrate#from-notion).
 | Sub-items | Subtasks | the same |  |
 | Inbox / Updates | Inbox | the same |  |
 | Page history | Versions | the same |  |
-| Publish / Sites | Publish on the web | similar | Publish pages one by one, with or without sub-pages; no separate websites with navigation. |
+| Publish / Sites | Publish on the web | similar | Publish pages with their sub-pages or whole spaces, with a side bar, search and your own domain. |
 | Notion Calendar / Mail | – | no counterpart | No separate apps for this – databases have a calendar view and can be subscribed to as a calendar. |
 
 ## AFFiNE {since=0.9.7}
