@@ -61,7 +61,7 @@ test("offline: today's journal entry opens and is created later, records wait, n
   const offlineIcon = page.locator(".topbar .offline-status-button");
 
   await context.setOffline(true);
-  await expect(offlineIcon).toBeVisible();
+  await expect(offlineIcon).toBeVisible({ timeout: 15_000 }); // After a few seconds offline (#1354).
 
   // A new record offline: shown at once, waiting for the connection.
   await newRow.click();
@@ -160,7 +160,7 @@ test("offline: the journal page's own 'Heute' opens the entry kept on this devic
   // the server and cannot be loaded now – the card opens the entry kept
   // on this device instead of failing.
   await context.setOffline(true);
-  await expect(page.locator(".topbar .offline-status-button")).toBeVisible();
+  await expect(page.locator(".topbar .offline-status-button")).toBeVisible({ timeout: 15_000 });
   await card.click();
   await expect(page.locator(".journal-draft-note")).toContainText("Offline-Entwurf");
   await expect(page.locator(".toast-error")).toHaveCount(0);
