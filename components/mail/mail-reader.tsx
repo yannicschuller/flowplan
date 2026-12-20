@@ -26,7 +26,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { sanitizeMailHtml } from "@/lib/mail/sanitize";
-import type { ParsedAttachment, ParsedMail } from "@/lib/mail/mime";
+import type { OmittedAttachment, ParsedAttachment, ParsedMail } from "@/lib/mail/mime";
 import { frameDocument, linkify } from "@/lib/mail-app/content";
 import { isFlagged, isUnread, type ListedEnvelope } from "@/lib/mail-app/inbox";
 import { allowSender, remoteAllowed } from "@/lib/mail-app/prefs";
@@ -281,12 +281,22 @@ export function MailReader({
           </div>
         )}
       </div>
-      {files.length > 0 && <Attachments files={files} />}
+      {(files.length > 0 || !!mail?.omitted?.length) && (
+        <Attachments
+          files={files}
+          omitted={mail?.omitted ?? []}
+          onDownload={(file, name) =>
+            act(async () => downloadBlob(name, new Blob([(await runtime.attachment(account, folder, uid, file)) as BlobPart], { type: file.mimeType || "application/octet-stream" })))
+          }
+        />
+      )}
     </article>
   );
 }
 
-function Attachments({ files }: { files: ParsedAttachment[] }) {
+// `omitted`: attachments of a large message not downloaded to open it
+// (lib/mail/partial.ts), fetched from the server on a click.
+function Attachments({ files, omitted, onDownload }: { files: ParsedAttachment[]; omitted: OmittedAttachment[]; onDownload: (file: OmittedAttachment, name: string) => void }) {
   const t = useT();
   const [urls, setUrls] = useState<string[]>([]);
   useEffect(() => {
@@ -294,10 +304,11 @@ function Attachments({ files }: { files: ParsedAttachment[] }) {
     setUrls(made);
     return () => made.forEach((u) => URL.revokeObjectURL(u));
   }, [files]);
+  const count = files.length + omitted.length;
   return (
     <section className="mail-attachments" aria-label={t("Anhänge", "Attachments")}>
       <h3>
-        <Paperclip size={14} aria-hidden="true" /> {files.length === 1 ? t("1 Anhang", "1 attachment") : t(`${files.length} Anhänge`, `${files.length} attachments`)}
+        <Paperclip size={14} aria-hidden="true" /> {count === 1 ? t("1 Anhang", "1 attachment") : t(`${count} Anhänge`, `${count} attachments`)}
       </h3>
       <ul>
         {files.map((file, i) => {
@@ -316,6 +327,19 @@ function Attachments({ files }: { files: ParsedAttachment[] }) {
                 icon={<DownloadSimple size={16} />}
                 onClick={() => downloadBlob(name, new Blob([file.content as BlobPart], { type: file.mimeType || "application/octet-stream" }))}
               />
+            </li>
+          );
+        })}
+        {omitted.map((file, i) => {
+          const name = file.filename || t(`Anhang ${files.length + i + 1}`, `Attachment ${files.length + i + 1}`);
+          return (
+            <li key={`omitted-${file.section}`} className="mail-attachment">
+              <Paperclip size={18} aria-hidden="true" />
+              <span className="mail-attachment-name" title={name}>
+                {name}
+              </span>
+              <span className="muted">{formatBytes(file.size)}</span>
+              <IconButton size="sm" label={t(`${name} herunterladen`, `Download ${name}`)} icon={<DownloadSimple size={16} />} onClick={() => onDownload(file, name)} />
             </li>
           );
         })}

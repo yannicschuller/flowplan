@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Mail: Mails öffnen schneller. Große Mails mit Anhängen laden zuerst nur den Text, Anhänge kommen beim Herunterladen oder Weiterleiten. Das Öffnen wartet nicht mehr, bis die Ordnerzahlen geholt sind.",
+  "en": "Mail: messages open faster. Large mails with attachments load only the text first; attachments come when you download or forward them. Opening no longer waits until the folder counts are in.",
+  "issues": []
+}
