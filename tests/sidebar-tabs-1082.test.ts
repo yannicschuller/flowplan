@@ -242,8 +242,10 @@ test("the stylesheet hides a tab's panel without unmounting it", () => {
   assert.match(css, /\.sidebar-panel\[hidden\]\s*\{\s*display: none;/);
   const app = readFileSync(new URL("../components/workspace-app.tsx", import.meta.url), "utf8");
   assert.ok(app.includes('role="tabpanel"') && app.includes("hidden={!shown}"), "Pages stays mounted, hidden");
-  assert.ok(app.includes('import("./sidebar-calendar")'), "the Calendar tab is loaded when needed");
-  assert.ok(app.includes('import("./sidebar-tasks")'), "so is the Aufgaben tab");
+  // The panels' chunks: loaded when needed or hovered (components/sidebar-tab-preload.ts).
+  const preload = readFileSync(new URL("../components/sidebar-tab-preload.ts", import.meta.url), "utf8");
+  assert.ok(preload.includes('import("./sidebar-calendar")') && app.includes("dynamic(loadSidebarCalendar,"), "the Calendar tab is loaded when needed");
+  assert.ok(preload.includes('import("./sidebar-tasks")') && app.includes("dynamic(loadSidebarTasks,"), "so is the Aufgaben tab");
   // Swiping never moves the list with reduced motion, and the stylesheet
   // animates only without "reduce motion".
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*\.sidebar-scroll\[data-swipe-enter="left"\]/);

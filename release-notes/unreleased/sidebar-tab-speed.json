@@ -1,0 +1,5 @@
+{
+  "section": "improvements",
+  "de": "Seitenleiste: Die Tabs Chat, Kalender, Mail und Aufgaben laden schneller. Sobald der Mauszeiger auf einem Tab ruht oder er angetippt wird, lädt sein Inhalt schon vorab, und solange noch etwas lädt, zeigt der Tab Platzhalterzeilen statt einer leeren Fläche.",
+  "en": "Sidebar: the Chat, Calendar, Mail and Tasks tabs load faster. As soon as the pointer rests on a tab or it is tapped, its content starts loading ahead, and while something still loads the tab shows placeholder rows instead of an empty area."
+}

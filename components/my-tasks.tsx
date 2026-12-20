@@ -224,7 +224,7 @@ import { ListSkeleton } from "./skeleton";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
 import { dueGroupName, groupByDue } from "@/lib/due-groups";
 import { DUE_RANGES, type DueRange } from "@/lib/due-range";
-import { docTaskShown, MY_TASKS_DEFAULTS, recordsFilter, wantsRecords, type MyTasksFilters, type TaskPerson, type TaskSource } from "@/lib/my-tasks-filter";
+import { docTaskShown, MY_TASKS_DEFAULTS, myRecordsUrl, myTasksUrl, recordsFilter, wantsRecords, type MyTasksFilters, type TaskPerson, type TaskSource } from "@/lib/my-tasks-filter";
 import { isClosedStatus, statusName, type TaskStatus } from "@/lib/task-status";
 import { TaskStatusIcon } from "./task-status-menu";
 import type { TaskTarget, TaskTargetProblem } from "@/lib/my-task-target";
@@ -240,6 +240,7 @@ import { PAGE_REMINDERS_CHANGED } from "./page-reminder-open";
 import { quickReminder, isTaskReminder, recordReminder, reminderLocalDate } from "@/lib/task-reminder-parse";
 import type { PageReminder } from "@/lib/page-reminders";
 import { PullToRefresh } from "./pull-to-refresh-lazy";
+import { prefetchedOr } from "@/lib/tab-prefetch";
 
 type Task = {
   pageId: string;
@@ -698,12 +699,18 @@ export function MyTasks({
   // An answer for the other choice of workspaces, arriving late, is dropped.
   const everywhereNow = useRef(everywhere);
   everywhereNow.current = everywhere;
+  const tasksAsked = useRef(false);
+  const recordsAsked = useRef(false);
   const loadTasks = useCallback(async () => {
     if (!ready) return;
     try {
-      const result = await api<{ tasks: Task[]; others?: Others; personal?: Personal; unassigned?: boolean }>(
-        `/api/tasks?workspace=${workspaceId}${done ? "&done=1" : ""}`,
-      );
+      // The first list may have been asked for ahead (the sidebar's tab
+      // hovered, lib/tab-prefetch.ts); every later one asks the server.
+      const url = myTasksUrl(workspaceId, done);
+      const ask = () => api<{ tasks: Task[]; others?: Others; personal?: Personal; unassigned?: boolean }>(url);
+      const first = !tasksAsked.current;
+      tasksAsked.current = true;
+      const result = await (first ? prefetchedOr(url, ask) : ask());
       if (everywhereNow.current) return;
       setTasks(result.tasks);
       setOthers(result.others || []);
@@ -737,12 +744,17 @@ export function MyTasks({
     if (!ready || !wantRecords) return;
     const turn = ++recordsTurn.current;
     try {
-      const filter = { ...recordFilter, today: today() };
-      const result = await api<RecordsResult>(`/api/records?workspace=${workspaceId}&filter=${encodeURIComponent(JSON.stringify(filter))}`);
+      const url = myRecordsUrl(workspaceId, { person, range, done }, today(), { databases: database ? [database] : [], query });
+      const ask = () => api<RecordsResult>(url);
+      const first = !recordsAsked.current;
+      recordsAsked.current = true;
+      const result = await (first ? prefetchedOr(url, ask) : ask());
       if (turn === recordsTurn.current && !everywhereNow.current) setRecords(result);
     } catch (e) {
       if (turn === recordsTurn.current) onError((e as Error).message);
     }
+    // recordFilter stands for person, range, done, database and query.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, workspaceId, wantRecords, recordFilter, onError]);
   // "Alle Arbeitsbereiche" (#564): tasks and records of every chosen
   // workspace in one request; the records' filter without the database and
