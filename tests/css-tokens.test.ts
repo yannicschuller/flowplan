@@ -17,6 +17,7 @@ import { contrast } from "../lib/workspace-theme";
 // Set from script (element.style.setProperty, CSSOM) or by a library.
 const RUNTIME: [string, string[], string][] = [
   ["components/rich-text-editor.tsx", ["--bar-shift"], "the format bar moved sideways to stay inside the window"],
+  ["components/scheduling/scheduling-grid.tsx", ["--sg-hour"], "the width of an hour in the scheduling grid, from the visible width"],
   // A workspace's look (#196, #277, #591): written into :root only when the
   // look sets an accent or a logo colour; every use keeps a fallback with
   // Flowplan's own colour (tests/accent-literals.test.ts).

@@ -68,6 +68,7 @@ export function SidebarTabBar({
   onLayout,
   onStacked,
   meetings,
+  onIntent,
   after,
   list,
 }: {
@@ -85,6 +86,10 @@ export function SidebarTabBar({
   onStacked: () => void;
   // Scheduled meetings on: the Calendar tab's dot.
   meetings: boolean;
+  // A tab is about to be chosen – hovered, pressed or reached with the
+  // keyboard: its panel's code and data load ahead
+  // (components/sidebar-tab-preload.ts).
+  onIntent?: (tab: SidebarTab) => void;
   // Beside the row (the phone's compact drawer: the filter's magnifier).
   after?: ReactNode;
   // The list below the row: it follows a swipe on the row (phones).
@@ -152,6 +157,7 @@ export function SidebarTabBar({
     press.current = null;
   };
   const onPointerDown = (tab: SidebarTab) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+    onIntent?.(tab);
     if (e.button !== 0) return;
     clearPress();
     const touch = e.pointerType === "touch";
@@ -285,6 +291,8 @@ export function SidebarTabBar({
                 onChoose(tab);
               }}
               onPointerDown={onPointerDown(tab)}
+              onPointerEnter={(e) => e.pointerType === "mouse" && onIntent?.(tab)}
+              onFocus={() => onIntent?.(tab)}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerCancel}

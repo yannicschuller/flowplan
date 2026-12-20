@@ -73,8 +73,7 @@
   margin-top: 6px;
 }
 .chat-nav-empty,
-.chat-nav-more,
-.chat-nav-loading {
+.chat-nav-more {
   display: block;
   margin: 2px 22px;
   text-align: left;
@@ -886,6 +885,14 @@
 .cs-person-name {
   overflow: hidden;
   font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* In a call, in a meeting until …, away until … (components/chat/presence.tsx). */
+.cs-person-status {
+  overflow: hidden;
+  color: var(--secondary);
+  font-size: var(--text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

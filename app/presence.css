@@ -1,5 +1,5 @@
 /* Presence and status (#951, components/chat/presence.tsx): a dot – online,
-   away, offline, busy (in a call or a meeting) –, ringed when the person
+   away, offline, busy (in a call or a meeting), out of office –, ringed when the person
    does not want to be disturbed; the status's emoji beside the name.
    Loaded with presence.tsx: the chat and the people picker
    (components/people-picker.tsx) of other dialogs use it. */
@@ -24,6 +24,11 @@
 .chat-presence.busy {
   border-color: var(--danger);
   background: var(--danger);
+}
+/* Out of office (from a calendar): a filled dot in the colour of away. */
+.chat-presence.out {
+  border-color: var(--warn);
+  background: var(--warn);
 }
 /* The ring around the dot: the colour behind it, --bg unless a place sets
    --presence-ring (the sidebar's rows, app/chat.css, #1081). */

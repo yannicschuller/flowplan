@@ -769,6 +769,12 @@ a.icon-button {
 .sidebar-panel[hidden] {
   display: none;
 }
+/* A tab's content while it loads (its code or its data): rows in the
+   sidebar's own indent, at once instead of an empty panel. */
+.sidebar-panel .skeleton-list {
+  gap: 10px;
+  padding: 8px 12px;
+}
 /* Unread @mentions on the Chat tab: a dot of its own, below the count. */
 .sidebar-tab-mention {
   position: absolute;
@@ -6883,6 +6889,22 @@ td:hover .link-cell-edit,
   border-radius: var(--radius-md);
   background: var(--surface);
   font-size: 13px;
+}
+/* A database a calendar on a phone or Mac fills (lib/device-calendars.ts). */
+.device-calendar-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.device-calendar-notice svg {
+  flex: none;
 }
 /* A related record on top of another view (#192): its database and the
    way there; the database's own views are not shown. */
@@ -30338,6 +30360,9 @@ h3 .block-reactions {
 }
 .caldav-profile .checkbox-row {
   display: flex;
+  /* A row, not the global label's column with its gap below. */
+  flex-direction: row;
+  margin-bottom: 0;
   align-items: flex-start;
   gap: 8px;
   font-size: 14px;

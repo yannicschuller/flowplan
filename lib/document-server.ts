@@ -6,6 +6,7 @@ import { storedNextcloudShare } from "./nextcloud-links";
 import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
 import sanitize from "sanitize-html";
+import { Parser as HtmlTokenizer } from "htmlparser2";
 import { documentSchema } from "./document-schema";
 import { calloutColor, calloutIcon } from "./callout-types";
 import { BLOCK_COLOR_VALUES } from "./block-colors";
@@ -502,7 +503,77 @@ function indexLongChildLists(root: DomNode) {
 // own teardown (the one its window runs when it closes) unlinks every node
 // in one pass; removing the children one by one would again search the
 // parent's list for each.
-export function htmlJson(html: string): Record<string, unknown> {
+//
+// A long text is parsed in parts of about `chunk` characters, cut between
+// two top-level blocks: happy-dom needs some 400 bytes of memory per
+// character of HTML, so a document of a few megabytes held gigabytes at
+// once and ended the worker thread that converted it (MCP read_page: "JS
+// heap out of memory"). Each block is parsed the same on its own (see
+// htmlChunks), so the parts give the same document as the whole.
+export const HTML_JSON_CHUNK = 256 * 1024;
+export function htmlJson(html: string, chunk = HTML_JSON_CHUNK): Record<string, unknown> {
+  if (html.length <= chunk) return htmlJsonPart(html);
+  const parts = htmlChunks(html, chunk);
+  if (parts.length < 2) return htmlJsonPart(html);
+  let doc: Record<string, unknown> | null = null;
+  const content: unknown[] = [];
+  for (const part of parts) {
+    const json = htmlJsonPart(part);
+    doc ??= json;
+    if (Array.isArray(json.content)) for (const node of json.content) content.push(node);
+  }
+  return { ...doc!, content };
+}
+// Top-level elements that ProseMirror parses the same whether their
+// neighbours are in the same parse or not: blocks of their own, never
+// wrapped together with what stands next to them (as list items, table
+// rows, inline content or a <div> without a rule of its own would be).
+const SPLIT_BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table", "blockquote", "pre", "hr", "figure", "details", "aside"]);
+// The HTML in parts of at least `chunk` characters (the last may be
+// shorter), cut only before a top-level SPLIT_BLOCKS element that directly
+// follows another one (nothing but whitespace or comments between them).
+export function htmlChunks(html: string, chunk: number): string[] {
+  const cuts: number[] = [];
+  let depth = 0,
+    from = 0,
+    // The last top-level element was a SPLIT_BLOCKS element, and nothing
+    // but whitespace came after it.
+    clean = false;
+  const parser = new HtmlTokenizer(
+    {
+      onopentag(name) {
+        if (depth === 0) {
+          const at = parser.startIndex;
+          if (clean && SPLIT_BLOCKS.has(name) && at - from >= chunk) {
+            cuts.push(at);
+            from = at;
+          }
+          clean = false;
+        }
+        depth++;
+      },
+      onclosetag(name) {
+        depth = Math.max(0, depth - 1);
+        if (depth === 0) clean = SPLIT_BLOCKS.has(name);
+      },
+      ontext(text) {
+        if (depth === 0 && /\S/.test(text)) clean = false;
+      },
+    },
+    { decodeEntities: false },
+  );
+  parser.end(html);
+  if (!cuts.length) return [html];
+  const parts: string[] = [];
+  let start = 0;
+  for (const cut of cuts) {
+    parts.push(html.slice(start, cut));
+    start = cut;
+  }
+  parts.push(html.slice(start));
+  return parts;
+}
+function htmlJsonPart(html: string): Record<string, unknown> {
   const { window, schema } = serverDom();
   const body = window.document.createElement("body");
   body.innerHTML = html;

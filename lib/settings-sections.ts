@@ -521,6 +521,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     entries: [
       { title: { de: "Kalender verbinden", en: "Connect calendar" }, anchor: "calendar" },
       { title: { de: "Kalender auf iPhone, iPad und Mac", en: "Calendars on iPhone, iPad and Mac" }, keywords: { de: "caldav apple kalender profil konfigurationsprofil mobileconfig", en: "caldav apple calendar profile configuration profile mobileconfig" }, anchor: "caldav-profile" },
+      { title: { de: "Gerätekalender", en: "Device calendars" }, keywords: { de: "iphone ipad android mac gerät kalender app übernehmen", en: "iphone ipad android mac device calendar app import" }, anchor: "device-calendars" },
       { title: { de: "GitHub, GitLab oder Forgejo verbinden", en: "Connect GitHub, GitLab or Forgejo" }, keywords: { de: "forgejo gitea codeberg", en: "forgejo gitea codeberg" }, anchor: "issues" },
     ],
   },

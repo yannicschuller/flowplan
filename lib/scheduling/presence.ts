@@ -1,9 +1,12 @@
 // "Im Meeting" in the chat's presence (#953, lib/chat-presence.ts): the
 // members of a workspace in a running occurrence of a meeting of that
 // workspace they organise or accepted (meetingStatusFor's rule). Only that
-// a person is in a meeting reaches others – never which one.
+// a person is in a meeting reaches others – never which one. With it the
+// automatic state from calendars (lib/scheduling/calendar-status.ts): in a
+// meeting or busy until, out of office until – for who shares busy times.
 import { all } from "../db";
-import { registerStatusSource } from "../chat-presence";
+import { registerStatusSource, type SourceState } from "../chat-presence";
+import { calendarStatuses } from "./calendar-status";
 import { timeOf, type MeetingRow } from "./meetings";
 import { occurrenceStarts } from "./time";
 
@@ -25,4 +28,11 @@ export async function inMeetingNow(workspaceId: string, userIds: string[], now =
   }
   return out;
 }
-registerStatusSource((workspaceId, userIds, now) => inMeetingNow(workspaceId, userIds, now));
+
+export async function presenceStates(workspaceId: string, userIds: string[], now = Date.now()) {
+  const out = new Map<string, SourceState>();
+  for (const id of await inMeetingNow(workspaceId, userIds, now)) out.set(id, { meeting: true });
+  for (const [id, auto] of await calendarStatuses(workspaceId, userIds, now)) out.set(id, { ...out.get(id), auto });
+  return out;
+}
+registerStatusSource((workspaceId, userIds, now) => presenceStates(workspaceId, userIds, now));

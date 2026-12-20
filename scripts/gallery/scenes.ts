@@ -1018,6 +1018,52 @@ const pages: Scene[] = [
       await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
     },
   },
+  // The status from calendars in a channel's member list: a record of a
+  // Flowplan calendar naming the account runs now – "In a meeting until …"
+  // (lib/scheduling/calendar-status.ts, at most a minute late).
+  {
+    id: "chat-members-status",
+    group: "Dialogs",
+    title: "Chat – channel members with the status from calendars",
+    covers: ["components/chat/channel-settings.tsx", "components/chat/presence.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const me = ((await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "") as string;
+      const pageId = await ctx.fixture({ title: "Busy times", kind: "database" });
+      const { database } = await (await ctx.api.get(`/api/pages/${pageId}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Title", type: "text" },
+          { id: "start", name: "Start", type: "date" },
+          { id: "end", name: "End", type: "date" },
+          { id: "people", name: "People", type: "person" },
+        ],
+        views: [{ id: "cal", name: "Calendar", type: "calendar", dateField: "start", endDateField: "end", calendar: { mode: "week", timeZone: "UTC" }, filters: [], sorts: [] }],
+      });
+      const minute = (ms: number) => `${new Date(ms).toISOString().slice(0, 16)}Z`;
+      const hour = 3_600_000;
+      const start = Math.floor(Date.now() / hour) * hour;
+      await ctx.command({ action: "row.create", pageId, cells: { title: "Workshop", start: minute(start), end: minute(start + 3 * hour), people: [me] } });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const known = list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha") as { id: string } | undefined;
+      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" })) as { id: string });
+      await ctx.open(`#chat/${channel.id}`);
+      await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("tab", { name: /Mitglieder|Members/ }).click();
+      // The status is read with the presence, once a minute.
+      for (let attempt = 0; attempt < 4 && !(await dialog.locator(".cs-person-status").count()); attempt++) {
+        await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
+        await page.waitForTimeout(25_000);
+        await dialog.getByRole("tab", { name: /Mitglieder|Members/ }).click();
+        await page.waitForTimeout(1500);
+      }
+    },
+  },
   // Incoming webhooks (#1234, lib/chat-webhooks.ts): the channel settings'
   // "Webhooks" section with one webhook in the list.
   {
@@ -1274,6 +1320,26 @@ const pages: Scene[] = [
       await page.getByRole("dialog").waitFor();
     },
   },
+  // The scheduling grid in "Edit meeting" (components/scheduling/
+  // scheduling-grid.tsx): one row per person over the day, busy times as
+  // grey blocks, the meeting as a frame.
+  {
+    id: "meetings-edit-grid",
+    group: "Dialogs",
+    title: "Meetings – edit a meeting, the scheduling grid",
+    covers: ["components/scheduling/scheduling-grid.tsx", "components/scheduling/meeting-dialog.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await seedMeetings(ctx);
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Find a time" }).click();
+      await dialog.getByRole("grid").waitFor();
+      await dialog.getByRole("slider", { name: "Meeting time" }).scrollIntoViewIfNeeded();
+    },
+  },
   // Similar notifications collapsed into one row, opened.
   {
     id: "inbox-similar",
@@ -1367,7 +1433,7 @@ const pages: Scene[] = [
     id: "sidebar-tab-chat",
     group: "Pages",
     title: "Sidebar – Chat tab with filter and “Unread first”",
-    covers: ["components/chat/chat-nav.tsx"],
+    covers: ["components/chat/chat-nav.tsx", "app/chat.css"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#home");
@@ -1387,6 +1453,34 @@ const pages: Scene[] = [
       await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
       await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
       await page.waitForFunction(() => !document.querySelector("aside.sidebar .sidebar-calendar")?.textContent?.includes("Loading"), undefined, { timeout: 15_000 });
+    },
+  },
+  // A tab while its data still loads: placeholder rows in the list's shape
+  // at once, never an empty panel (today's events held back here).
+  {
+    id: "sidebar-tab-loading",
+    group: "Pages",
+    title: "Sidebar – a tab while it loads",
+    covers: [
+      "components/sidebar-calendar.tsx",
+      "components/sidebar-calendar-data.ts",
+      "components/sidebar-tab-preload.ts",
+      "components/sidebar-tabs.tsx",
+      "components/sidebar-tasks.tsx",
+      "components/skeleton.tsx",
+      "components/mail/mail-sidebar.tsx",
+    ],
+    steps: async (page, ctx) => {
+      await page.route("**/api/home/data", (route) => {
+        const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
+        // Never answered: the placeholder stays for the screenshot.
+        if (!body?.widgets?.some((w) => w.id === "sidebar-today")) return route.continue();
+      });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
+      await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
+      await page.locator("aside.sidebar #sidebar-panel-calendar .skeleton").first().waitFor();
     },
   },
   // The sidebar on the building blocks (#1354): "New" and the search field
@@ -3339,6 +3433,34 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${db}&issueSync=1`);
       await page.getByRole("dialog").last().waitFor();
       await page.getByRole("dialog").last().getByText("Create all missing (5)").waitFor();
+    },
+  },
+  // A calendar of a phone brought in by the app (lib/device-calendars.ts):
+  // the database with its notice; the events are fixed days in 2031, so the
+  // month shown does not hang on today's date.
+  {
+    id: "database-device-calendar",
+    group: "Databases",
+    title: "Device calendar",
+    covers: ["components/device-calendar-notice.tsx"],
+    steps: async (page, ctx) => {
+      const event = (uid: string, title: string, start: string, end: string, allDay = false) => ({ uid, title, start, end, allDay });
+      const answer = await ctx.api.post("/api/device-calendars/sync", {
+        headers: { origin: ctx.origin },
+        data: {
+          workspaceId: ctx.ids.workspaceId,
+          source: { deviceId: "gallery-iphone", deviceName: "Anna's iPhone", platform: "ios", calendarId: "gallery-home", title: "Home", account: "iCloud" },
+          range: { start: "2031-03-01T00:00:00Z", end: "2031-04-01T00:00:00Z" },
+          events: [
+            event("dentist", "Dentist", "2031-03-10T08:00:00Z", "2031-03-10T09:00:00Z"),
+            event("trip", "Weekend trip", "2031-03-14", "2031-03-17", true),
+            event("dinner", "Dinner with Sam", "2031-03-20T18:30:00Z", "2031-03-20T21:00:00Z"),
+          ],
+        },
+      });
+      const { databaseId } = (await answer.json()) as { databaseId: string };
+      await ctx.open(`#page=${databaseId}&view=table`);
+      await page.locator(".device-calendar-notice").waitFor();
     },
   },
   // "Kalender verbinden" as steps (components/calendar-wizard.tsx), from the
@@ -5322,6 +5444,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-features": ["components/settings/user/feature-modules.tsx"],
   "settings-account": ["components/settings/user/account.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx"],
+  "settings-connections": ["components/settings/user/connections.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx"],
 };
 
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({

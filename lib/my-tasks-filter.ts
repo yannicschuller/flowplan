@@ -39,3 +39,13 @@ export const recordsFilter = (f: Pick<MyTasksFilters, "person" | "range" | "done
   tasks: true,
   today,
 });
+
+// The requests of My tasks' list for one workspace (components/my-tasks.tsx)
+// – also asked for ahead by the sidebar's Aufgaben tab (lib/tab-prefetch.ts),
+// so both must build the same address.
+export const myTasksUrl = (workspaceId: string, done: boolean) => `/api/tasks?workspace=${workspaceId}${done ? "&done=1" : ""}`;
+export const myRecordsUrl = (workspaceId: string, f: Pick<MyTasksFilters, "person" | "range" | "done">, today: string, extra: { databases?: string[]; query?: string } = {}) =>
+  `/api/records?workspace=${workspaceId}&filter=${encodeURIComponent(JSON.stringify(recordsFilter(f, today, extra)))}`;
+// The sidebar's Aufgaben tab (components/sidebar-tasks.tsx): due in the next
+// seven days.
+export const SIDEBAR_TASK_FILTERS: MyTasksFilters = { ...MY_TASKS_DEFAULTS, range: "week" };

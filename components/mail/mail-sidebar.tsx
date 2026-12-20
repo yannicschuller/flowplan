@@ -14,6 +14,7 @@ import { MenuContent } from "../menu-sheet";
 import { safeCollisionPadding } from "../safe-area";
 import { confirmDanger } from "../confirm-dialog";
 import { CountBadge, EmptyState, IconButton, ListRow, SectionHeader, Button } from "../ui-kit";
+import { ListSkeleton } from "../skeleton";
 import { FolderIcon, folderName } from "./folder-icon";
 import { AccountDialog } from "./account-dialog";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
@@ -34,7 +35,7 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
   const { runtime, snapshot } = useMail();
   const [editing, setEditing] = useState<MailAccount | "new" | null>(null);
   const go = (place: Partial<MailPlace>) => ctx.navigate(mailHash(place));
-  if (snapshot.phase === "loading") return <p className="mail-sidebar-note muted">{t("Wird geladen …", "Loading …")}</p>;
+  if (snapshot.phase === "loading") return <ListSkeleton rows={4} />;
   if (snapshot.phase !== "unlocked")
     return (
       <EmptyState

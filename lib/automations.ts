@@ -4,6 +4,7 @@
 // pass (their own changes do not trigger further automations, so rules
 // cannot loop). Overdue rules are checked by a background tick.
 import { assertContactWritable } from "./contacts";
+import { assertDeviceCalendarWritable } from "./device-calendar-records";
 import { all, id, inSavepoint, one, run, transaction, nowText } from "./db";
 import { HttpError } from "./auth";
 import { pageRole } from "./permissions";
@@ -137,6 +138,8 @@ export async function rowChanged(user: Identity | null | "system", page: Page, r
   const props = fields || (JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))!.fields) as Field[]);
   // Properties an LDAP directory keeps stay as it says (lib/contacts.ts).
   if (user !== "system") await assertContactWritable(page.id, rowId, before, after);
+  // …and those a device calendar keeps (lib/device-calendars.ts).
+  if (user !== "system") await assertDeviceCalendarWritable(page.id, rowId, before, after);
   await checkParent(page, rowId, props, before, after);
   await checkWipLimits(page, props, before, after);
   await checkWorkflow(user, page, props, settings, before, after);

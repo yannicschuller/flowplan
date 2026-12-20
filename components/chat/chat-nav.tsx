@@ -26,6 +26,7 @@ import { useT } from "../i18n";
 import { Collapse } from "../motion";
 import { Avatar } from "../ui";
 import { CountBadge, IconButton, SectionHeader } from "../ui-kit";
+import { ListSkeleton } from "../skeleton";
 import { safeCollisionPadding } from "../safe-area";
 import { useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
@@ -298,7 +299,7 @@ export default function ChatNav({
             {list && query && !channels.length && !direct.length && (
               <p className="sidebar-empty">{t("Keine Unterhaltung heißt so.", "No conversation has that name.")}</p>
             )}
-            {!list && <div className="sidebar-empty chat-nav-loading">{t("Lädt …", "Loading…")}</div>}
+            {!list && <ListSkeleton rows={4} avatar />}
             {groups.map(([spaceId, items]) => (
               <div key={spaceId} className="chat-nav-group" role="group" aria-label={groups.length > 1 ? spaceName(spaceId) : t("Kanäle", "Channels")}>
                 {groups.length > 1 && <div className="collection-nav-heading chat-nav-heading">{spaceName(spaceId)}</div>}

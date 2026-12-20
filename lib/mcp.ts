@@ -59,7 +59,7 @@ import { directiveMarkdown, mcpMarkdownHtml } from "./mcp-blocks";
 import { boardSource, boardSourceFields, fillBoard, whiteboardTools } from "./mcp-whiteboard";
 import { chatTools } from "./mcp-chat";
 import { schedulingTools } from "./mcp-scheduling";
-import { offThread } from "./worker-pool";
+import { offThread, outOfMemory } from "./worker-pool";
 import { rewriteFormulaReferences } from "./formula";
 import { ticketCounter } from "./ticket-numbers";
 import {
@@ -224,17 +224,38 @@ const BLOCK_DIRECTIVES =
 const CODE_FENCES =
   "Code blocks: fenced with a language id as in VS Code/Shiki (```python, ```typescript, ```terraform, ```svelte …; aliases such as js, ts, py, sh, yml are understood). After the language: {3-5} highlights lines, showLineNumbers and startLine=10 number them, view=preview|split shows the rendering of html, svg, markdown, mermaid, latex and typst blocks (```mermaid shows its diagram by default), collapsed folds a long block.";
 
-async function pageMarkdown(user: Identity, pageId: string) {
+// read_page gives a long text in parts of this many characters (offset),
+// and a database's records READ_PAGE_RECORDS at a time (recordOffset,
+// recordLimit): the whole of a large page – thousands of records with
+// their texts – could neither be built in the memory of a worker thread
+// nor be shown to the client (answers are cut at MAX_TEXT).
+export const READ_PAGE_CHARS = 100_000;
+export const READ_PAGE_RECORDS = 50;
+async function pageMarkdown(user: Identity, pageId: string, recordWindow = { offset: 0, limit: READ_PAGE_RECORDS }) {
   const page = await readable(user, pageId);
-  const { bytes } = await exportMarkdown(user, {
-    pageId: page.id,
-    format: "markdown",
-    includeSubpages: false,
-    // Mentions, badges, link cards, columns, embeds … as directives (#920,
-    // lib/markdown-directives.ts): written back unchanged, they stay.
-    directives: true,
-  });
-  return { page, markdown: bytes.toString("utf8") };
+  try {
+    const { bytes, records } = await exportMarkdown(user, {
+      pageId: page.id,
+      format: "markdown",
+      includeSubpages: false,
+      // Mentions, badges, link cards, columns, embeds … as directives (#920,
+      // lib/markdown-directives.ts): written back unchanged, they stay.
+      directives: true,
+      recordWindow,
+    });
+    return { page, markdown: bytes.toString("utf8"), records };
+  } catch (error) {
+    // The conversion needed more memory than its thread may have: a clear
+    // tool error that says how to read less at once, not a crash (500).
+    if (outOfMemory(error))
+      throw new HttpError(
+        413,
+        page.kind === "database"
+          ? "This database is too large to read at once. Read fewer records per call with recordLimit (and recordOffset for the next ones), or use query_database."
+          : "This page is too large to read at once. Open it in Flowplan, or find the passage you need with search.",
+      );
+    throw error;
+  }
 }
 type StoredDocument = { state: Uint8Array | null; html: string; generation: string };
 async function storedDocument(pageId: string) {
@@ -279,9 +300,39 @@ function sectionHeadings(doc: PMNode) {
 }
 // read_page: the Markdown, and for documents the revision to write against
 // (update_page), the headings and the task references (set_task).
-async function readPage(user: Identity, args: { pageId: string }) {
-  const { page, markdown } = await pageMarkdown(user, args.pageId);
+async function readPage(user: Identity, args: { pageId: string; offset?: number; recordOffset?: number; recordLimit?: number }) {
+  const { page, markdown: whole, records } = await pageMarkdown(user, args.pageId, {
+    offset: args.recordOffset ?? 0,
+    limit: args.recordLimit ?? READ_PAGE_RECORDS,
+  });
   const facts: Record<string, unknown> = { pageId: page.id, title: page.title, kind: page.kind, url: pageLink(page.id) };
+  const notes: string[] = [];
+  // A database's records in parts.
+  if (records) {
+    const next = records.offset + records.count;
+    facts.records = { total: records.total, offset: records.offset, returned: records.count, ...(next < records.total ? { nextRecordOffset: next } : {}) };
+    if (records.offset > 0 || next < records.total)
+      notes.push(
+        records.count
+          ? `Records ${records.offset + 1}–${next} of ${records.total}.${next < records.total ? ` Call read_page again with recordOffset=${next} for the next ones (or use query_database).` : ""}`
+          : `No records from recordOffset=${records.offset} on; the database has ${records.total}.`,
+      );
+  }
+  // A long text in parts.
+  const offset = Math.min(args.offset ?? 0, whole.length);
+  let end = Math.min(whole.length, offset + READ_PAGE_CHARS);
+  // Not between the two halves of a character outside the BMP.
+  if (end < whole.length && /[\uD800-\uDBFF]/.test(whole[end - 1] ?? "")) end--;
+  let markdown = whole.slice(offset, end);
+  if (offset > 0 || end < whole.length) {
+    facts.text = { offset, end, length: whole.length, ...(end < whole.length ? { nextOffset: end } : {}) };
+    notes.push(
+      `This is part of the text: characters ${offset}–${end} of ${whole.length}.` +
+        (end < whole.length ? ` Call read_page again with offset=${end} for the rest.` : "") +
+        (page.kind === "document" ? " Do not write a part back as the whole text (update_page mode replace): change one section (section) instead." : ""),
+    );
+  }
+  if (notes.length) markdown += `\n\n[${notes.join(" ")}]`;
   if (page.kind === "document") {
     const stored = await storedDocument(page.id);
     facts.revision = revisionOf(page, stored);
@@ -1262,8 +1313,14 @@ const tools: Tool[] = [
     name: "read_page",
     title: "Read a page as Markdown",
     description:
-      "Returns a page as Markdown: documents with their text, databases with their records and properties. A second text block (JSON) gives for documents the `revision` to pass to update_page, the headings (update_page `section`) and the tasks with index and key (set_task); for databases the `properties` with ID, name, type and settings (update_property, delete_property) and the `views` with ID, layout, grouping, filters, sorts, visible properties and settings (set_view). Flowplan's own blocks (mentions, status badges, spoilers, link cards, columns, embedded pages, table of contents, sub-page lists, synced blocks, query blocks, linked databases) come as directives such as :mention[Ana]{user=…}, ::embed[Page]{page=…}, ::synced{id=…}, ::query[Title]{mode=items query=\"…\"} or ::database[Title]{id=… source=…}, text and highlight colours as spans such as [text]{.color-red} or [text]{highlight=#e2e1dd}: keep them unchanged when writing the text back and the blocks and colours stay; update_page describes how to write new ones. Whiteboards: use read_whiteboard.",
-    input: z.object({ pageId: id("Page ID") }),
+      "Returns a page as Markdown: documents with their text, databases with their records and properties. A second text block (JSON) gives for documents the `revision` to pass to update_page, the headings (update_page `section`) and the tasks with index and key (set_task); for databases the `properties` with ID, name, type and settings (update_property, delete_property) and the `views` with ID, layout, grouping, filters, sorts, visible properties and settings (set_view). Flowplan's own blocks (mentions, status badges, spoilers, link cards, columns, embedded pages, table of contents, sub-page lists, synced blocks, query blocks, linked databases) come as directives such as :mention[Ana]{user=…}, ::embed[Page]{page=…}, ::synced{id=…}, ::query[Title]{mode=items query=\"…\"} or ::database[Title]{id=… source=…}, text and highlight colours as spans such as [text]{.color-red} or [text]{highlight=#e2e1dd}: keep them unchanged when writing the text back and the blocks and colours stay; update_page describes how to write new ones. Whiteboards: use read_whiteboard." +
+      ` A long text comes in parts of ${READ_PAGE_CHARS.toLocaleString("en-US")} characters (offset), a database's records ${READ_PAGE_RECORDS} at a time (recordOffset, recordLimit); the JSON block's \`text\` and \`records\` say where the next part starts.`,
+    input: z.object({
+      pageId: id("Page ID"),
+      offset: z.number().int().min(0).optional().describe(`Start at this character of the Markdown (facts.text.nextOffset of the previous call); a long text comes in parts of ${READ_PAGE_CHARS.toLocaleString("en-US")} characters`),
+      recordOffset: z.number().int().min(0).max(200000).optional().describe("Databases: skip this many records (facts.records.nextRecordOffset of the previous call)"),
+      recordLimit: z.number().int().min(1).max(200).optional().describe(`Databases: records per call, default ${READ_PAGE_RECORDS}`),
+    }),
     write: false,
     thirdParty: true,
     run: readPage as Tool["run"],

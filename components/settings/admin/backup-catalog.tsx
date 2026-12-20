@@ -410,7 +410,11 @@ function JobRow({ job }: { job: BackupJob }) {
             {[
               r.format === "pg_dump" ? t("PostgreSQL-Dump", "PostgreSQL dump") : t("SQLite-Datenbank, Integrität geprüft", "SQLite database, integrity checked"),
               r.encrypted ? t("entschlüsselt", "decrypted") : "",
-              t(`${r.workspaces} Arbeitsbereiche, ${r.pages} Seiten, ${r.users} Konten`, `${r.workspaces} workspaces, ${r.pages} pages, ${r.users} accounts`),
+              [
+                r.workspaces === 1 ? t("1 Arbeitsbereich", "1 workspace") : t(`${r.workspaces} Arbeitsbereiche`, `${r.workspaces} workspaces`),
+                r.pages === 1 ? t("1 Seite", "1 page") : t(`${r.pages} Seiten`, `${r.pages} pages`),
+                r.users === 1 ? t("1 Konto", "1 account") : t(`${r.users} Konten`, `${r.users} accounts`),
+              ].join(", "),
               r.schema !== undefined ? t(`Schema ${r.schema}`, `schema ${r.schema}`) : "",
               job.finishedAt ? t(`Dauer ${seconds(job.finishedAt - job.startedAt)}`, `took ${seconds(job.finishedAt - job.startedAt)}`) : "",
             ]
