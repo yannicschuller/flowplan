@@ -246,7 +246,7 @@ export default function DatabaseStudy({
         )}
         {overview && overview.total === 0 && overview.blocked !== "hidden" && (
           <p className="muted study-done-line">
-            {t("Noch keine Karten: Lege Einträge mit Vorder- und Rückseite an.", "No cards yet: add records with a front and a back.")}
+            {t("Noch keine Karten: Erstelle Einträge mit Vorder- und Rückseite.", "No cards yet: add records with a front and a back.")}
           </p>
         )}
       </section>

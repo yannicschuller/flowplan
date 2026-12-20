@@ -565,7 +565,7 @@ function CaldavStep({ draft, change, busy, connected, onConnect, missing }: Step
         />
         <small className="wizard-hint">
           {t(
-            "Lege dafür beim Anbieter ein eigenes App-Passwort an (bei iCloud Pflicht). Flowplan speichert es verschlüsselt und nutzt es nur für die Synchronisierung.",
+            "Erstelle dafür beim Anbieter ein eigenes App-Passwort (bei iCloud Pflicht). Flowplan speichert es verschlüsselt und nutzt es nur für die Synchronisierung.",
             "Create an app password of its own for this at your provider (required for iCloud). Flowplan stores it encrypted and only uses it for the sync.",
           )}
         </small>
@@ -653,7 +653,7 @@ function SyncStep({ draft, change, calendars, status }: StepProps & { calendars:
       <dl className="cw-facts">
         <div>
           <dt>{t("Richtung", "Direction")}</dt>
-          <dd>{t("In beide Richtungen: Einträge der Ansicht erscheinen im Kalender, und was du dort anlegst, verschiebst oder löschst, landet in der Datenbank", "Both ways: the view's records appear in the calendar, and what you add, move or delete there lands in the database")}</dd>
+          <dd>{t("In beide Richtungen: Einträge der Ansicht erscheinen im Kalender, und was du dort erstellst, verschiebst oder löschst, landet in der Datenbank", "Both ways: the view's records appear in the calendar, and what you add, move or delete there lands in the database")}</dd>
         </div>
         <div>
           <dt>{t("Wie oft", "How often")}</dt>

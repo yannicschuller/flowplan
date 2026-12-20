@@ -8,10 +8,10 @@ keywords: media library, media, reuse, existing image, existing file, duplicate,
 
 ## Reuse files {since=0.13.4}
 
-- **In a document**: type `/media` (or `/mediathek`) and choose **From the media library**. Search by name, filter **Images** or **Documents** and click a file: it appears as the same block as an upload – a picture, a PDF card, a file card. **Upload from device…** in the same dialog leads to the usual upload.
+- **In a document**: type `/media` (or `/mediathek`) and choose **From the media library**. Search by name, filter **Images** or **Documents** and click a file: it appears as the same block as an upload – a picture, a PDF card, a file card. **Upload from device …** in the same dialog leads to the usual upload.
 - **As a cover**: in **Change cover**, the **Media library** tab lists the images of the workspace.
 - **With @**: the [mention dialog](/links-and-mentions) also finds files by name and inserts a link to the file.
-- **From Media**: every file's menu (right-click, long-press on touch screens) has **As a record in a database…** – a new record named after the file, with the file in a Files property, as when you [drop files onto a database](/databases#drop-files-onto-a-database) – and **Insert into page…**, which adds the file's block at the end of a page.
+- **From Media**: every file's menu (right-click, long-press on touch screens) has **As a record in a database …** – a new record named after the file, with the file in a Files property, as when you [drop files onto a database](/databases#drop-files-onto-a-database) – and **Insert into page …**, which adds the file's block at the end of a page.
 
 The file is not copied: it stays a file of its page, takes up storage once and keeps its address. Whoever can read the page you inserted it into sees it there – as long as that page shows it, also through a share link or a publication of that page. Nobody else gets access this way: a file of a private page stays hidden from people who can read neither that page nor one that shows it. In [encrypted spaces](/encrypted-spaces) files can't be reused. A file moved to the trash is missing everywhere it is shown.
 

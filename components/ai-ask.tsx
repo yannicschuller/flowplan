@@ -664,7 +664,7 @@ export function AskPanel({
                         title={t("Aktionen vorschlagen – Aufgaben, Termine oder Seiten aus der Antwort", "Propose actions – tasks, events or pages from the answer")}
                         onClick={() =>
                           setActions({
-                            instruction: messages[i - 1]?.content || t("Was lässt sich aus dieser Antwort anlegen?", "What can be created from this answer?"),
+                            instruction: messages[i - 1]?.content || t("Was lässt sich aus dieser Antwort erstellen?", "What can be created from this answer?"),
                             context: m.content,
                             pageId: currentPage?.id || null,
                             sources: (m.sources || []).filter((s) => s.pageId && (!s.workspaceId || s.workspaceId === workspaceId)).map((s) => ({ pageId: s.pageId, rowId: s.rowId || null })),
@@ -768,7 +768,7 @@ export function AskPanel({
                   title={
                     onlyAnswer
                       ? t("Nur antworten: Die KI beantwortet alles als Frage und schlägt keine Änderungen vor.", "Only answer: the AI answers everything as a question and proposes no changes.")
-                      : t("Anweisungen wie „Lege … an“ bekommen einen Plan zum Bestätigen. Klicken, um nur zu antworten.", "Instructions like “Create …” get a plan to confirm. Click to only answer.")
+                      : t("Anweisungen wie „Erstelle …“ bekommen einen Plan zum Bestätigen. Klicken, um nur zu antworten.", "Instructions like “Create …” get a plan to confirm. Click to only answer.")
                   }
                   onClick={() => setOnlyAnswer((on) => !on)}
                 >

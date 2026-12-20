@@ -244,7 +244,7 @@ export function SpaceManager({
         <>
           <p>
             {t(
-              "Alle aktiven Seiten, Datenbanken, Einträge und Anhänge werden als unabhängige Kopien angelegt. Interne Links bleiben innerhalb der Kopie verbunden. Kommentare, Verlauf, Freigaben und Papierkorb werden nicht übernommen; kopierte Formulare sind zunächst deaktiviert.",
+              "Alle aktiven Seiten, Datenbanken, Einträge und Anhänge werden als unabhängige Kopien erstellt. Interne Links bleiben innerhalb der Kopie verbunden. Kommentare, Verlauf, Freigaben und Papierkorb werden nicht übernommen; kopierte Formulare sind zunächst deaktiviert.",
               "All active pages, databases, records and attachments are created as independent copies. Internal links stay connected within the copy. Comments, history, shares and trash are not copied; copied forms start switched off.",
             )}
           </p>
@@ -459,7 +459,7 @@ export function SpaceManager({
                 <SettingsRow
                   label={t("Seiten in diesem Bereich öffnen zum", "Open pages in this space for")}
                   hint={t(
-                    "Für alle, die hier bearbeiten dürfen. „Lesen“ passt zu einem Wiki: Dokumente und Einträge öffnen im Lesemodus, der Lesemodus-Knopf schaltet zum Bearbeiten. Neu angelegte Seiten öffnen zum Bearbeiten.",
+                    "Für alle, die hier bearbeiten dürfen. „Lesen“ passt zu einem Wiki: Dokumente und Einträge öffnen im Lesemodus, der Lesemodus-Knopf schaltet zum Bearbeiten. Neu erstellte Seiten öffnen zum Bearbeiten.",
                     "For everyone who may edit here. “Reading” suits a wiki: documents and records open in reading mode, the reading mode button switches to editing. Newly created pages open for editing.",
                   )}
                   wide

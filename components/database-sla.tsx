@@ -218,7 +218,7 @@ export function DatabaseSla({
                   <DurationInput label={t(`Lösung bei ${rule.value}`, `Resolution for ${rule.value}`)} value={rule.resolution} onChange={(m) => setRule(i, { resolution: m })} disabled={disabled} />
                 </span>
                 <span role="cell">
-                  <button type="button" className="icon-button" aria-label={t("Regel entfernen", "Remove rule")} onClick={() => set({ rules: draft.rules.filter((_, j) => j !== i) })}>
+                  <button type="button" className="icon-button" aria-label={t("Regel löschen", "Delete rule")} onClick={() => set({ rules: draft.rules.filter((_, j) => j !== i) })}>
                     <Trash />
                   </button>
                 </span>
@@ -287,7 +287,7 @@ export function DatabaseSla({
         </label>
         <p className="muted">
           {t(
-            "Erste Antwort: der erste Wechsel des Status oder ein Kommentar eines Mitglieds, das den Eintrag nicht angelegt hat. Lösung: der Eintrag ist erledigt.",
+            "Erste Antwort: der erste Wechsel des Status oder ein Kommentar eines Mitglieds, das den Eintrag nicht erstellt hat. Lösung: der Eintrag ist erledigt.",
             "First response: the first change of the status or a comment by a member who didn't create the record. Resolution: the record is done.",
           )}
         </p>

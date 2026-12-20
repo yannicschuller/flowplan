@@ -710,7 +710,7 @@ function ThreadComposer({
     <ChatComposer
       draftKey={`thread:${threadId}`}
       label={t("Antworten", "Reply")}
-      placeholder={t("Antworten …", "Reply…")}
+      placeholder={t("Antworten …", "Reply …")}
       people={people}
       channelMention={channelMention}
       pages={ctx.pages}

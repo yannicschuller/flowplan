@@ -73,7 +73,7 @@ test("a past day without an entry is created from the day picker, a future one i
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   const cell = picker.locator(`[data-date="${past}"]`);
   await expect(cell).toBeFocused();
-  await expect(cell).toHaveAccessibleName(`Eintrag für ${dayTitle(past)} anlegen`);
+  await expect(cell).toHaveAccessibleName(`Eintrag für ${dayTitle(past)} erstellen`);
   await expect(cell).not.toHaveAttribute("aria-disabled", "true");
   await cell.click();
   await expect(page.locator(".page-title")).toHaveValue(dayTitle(past));
@@ -126,7 +126,7 @@ test("a past day without an entry is created from the journal's calendar view", 
   // Three days ago, in its month.
   const past = localDay(-3);
   if (past.slice(0, 7) !== localDay().slice(0, 7)) await calendar.getByRole("button", { name: "Vorheriger Monat" }).click();
-  const label = `Eintrag für ${new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${past}T00:00:00Z`))} anlegen`;
+  const label = `Eintrag für ${new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${past}T00:00:00Z`))} erstellen`;
   const cell = calendar.getByRole("button", { name: label, exact: true });
   await expect(cell).toHaveClass(/can-create/);
   // Days after today stay plain days.

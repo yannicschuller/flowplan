@@ -446,7 +446,7 @@ export function AiDatabaseCreator({
       {busy && <div className="ai-proposal-loading" aria-hidden />}
       {proposal && !busy && (
         <div className="ai-proposal" role="group" aria-label={t("Vorschlag prüfen", "Review proposal")}>
-          <p className="muted">{t("Prüfe den Vorschlag. Erst „Seite erstellen“ legt die Datenbank an.", "Review the proposal. Only “Create page” creates the database.")}</p>
+          <p className="muted">{t("Prüfe den Vorschlag. Erst „Seite erstellen“ erstellt die Datenbank.", "Review the proposal. Only “Create page” creates the database.")}</p>
           <ul>
             {proposal.fields.map((f, i) => (
               <li key={i}>
@@ -489,7 +489,7 @@ export function AiDatabaseCreator({
             <>
               <label className="checkbox-label">
                 <input type="checkbox" checked={proposal.useRows !== false} onChange={(e) => update({ ...proposal, useRows: e.target.checked })} />
-                {t(`${proposal.rows.length} Beispieleinträge anlegen`, `Create ${proposal.rows.length} example records`)}
+                {t(`${proposal.rows.length} Beispieleinträge erstellen`, `Create ${proposal.rows.length} example records`)}
               </label>
               {proposal.useRows !== false && (
                 <div className="ai-proposal-rows">

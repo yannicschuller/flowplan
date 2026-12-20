@@ -452,7 +452,7 @@ export default function AppearanceSection() {
                 anchor="page-mode"
                 label={t("Seiten öffnen zum", "Open pages for")}
                 description={t(
-                  "Ob Dokumente und Einträge zum Bearbeiten oder im Lesemodus öffnen – dann setzt ein Klick in den Text keinen Cursor. Der Lesemodus-Knopf oben an der Seite schaltet sie um; diese Wahl merkt sich das Gerät für die Seite. Was ein Bereich festlegt, gilt dort vor deiner Wahl. Seiten, die du gerade angelegt hast, öffnen immer zum Bearbeiten. Gilt auf allen Geräten.",
+                  "Ob Dokumente und Einträge zum Bearbeiten oder im Lesemodus öffnen – dann setzt ein Klick in den Text keinen Cursor. Der Lesemodus-Knopf oben an der Seite schaltet sie um; diese Wahl merkt sich das Gerät für die Seite. Was ein Bereich festlegt, gilt dort vor deiner Wahl. Seiten, die du gerade erstellt hast, öffnen immer zum Bearbeiten. Gilt auf allen Geräten.",
                   "Whether documents and records open for editing or in reading mode – then a click into the text places no cursor. The reading mode button at the top of the page switches it; the device remembers that choice for the page. What a space sets applies there before your choice. Pages you have just created always open for editing. Applies on all devices.",
                 )}
               >
@@ -688,7 +688,7 @@ export default function AppearanceSection() {
                   {t("Tastenkürzel anzeigen", "Show keyboard shortcuts")}
                 </button>
               </SettingRow>
-              <SettingRow anchor="introduction" label={t("Einführung ansehen", "Show introduction")} description={t("Die kurze Tour durch Flowplan und die ersten Einstellungen, wie nach dem Anlegen des Kontos.", "The short tour of Flowplan and the first settings, as after creating your account.")}>
+              <SettingRow anchor="introduction" label={t("Einführung ansehen", "Show introduction")} description={t("Die kurze Tour durch Flowplan und die ersten Einstellungen, wie nach dem Erstellen des Kontos.", "The short tour of Flowplan and the first settings, as after creating your account.")}>
                 <button type="button" className="button" onClick={() => window.dispatchEvent(new Event("flowplan:onboarding"))}>
                   {t("Einführung starten", "Start introduction")}
                 </button>

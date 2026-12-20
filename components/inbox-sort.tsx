@@ -614,7 +614,7 @@ function SortRules({
               <button type="button" className="icon-button" aria-label={t("Nach unten", "Move down")} disabled={i === rules.length - 1} onClick={() => moveRule(i, 1)}>
                 <ArrowDown size={15} />
               </button>
-              <button type="button" className="icon-button" aria-label={t("Regel entfernen", "Remove rule")} onClick={() => setRules((list) => list.filter((_, k) => k !== i))}>
+              <button type="button" className="icon-button" aria-label={t("Regel löschen", "Delete rule")} onClick={() => setRules((list) => list.filter((_, k) => k !== i))}>
                 <X size={15} />
               </button>
             </span>

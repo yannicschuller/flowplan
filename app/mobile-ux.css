@@ -208,7 +208,7 @@
   color: var(--danger);
 }
 .context-menu-sheet .dropdown-item[aria-disabled="true"] {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 .menu-sheet-check {
   flex: none;

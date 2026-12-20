@@ -63,6 +63,7 @@ import { parsePageLocation } from "@/lib/page-location";
 import type { Draft } from "@/lib/whiteboard-template-gallery";
 import { shortcutLetter } from "@/lib/keymap";
 import type { FrameFolding } from "./frame-collapse";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 type View = { x: number; y: number; zoom: number };
 export type ExtraAction = {
@@ -149,6 +150,7 @@ function boardItemsNow(itemsMap: Y.Map<Y.Map<unknown>>): WhiteboardItem[] {
 }
 
 export function useBoardExtras(api: BoardApi) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const { items, byId, selection, editable, presenting, slides, framesOpen, setFramesOpen } = api;
   const ref = useRef(api);
@@ -877,7 +879,7 @@ export function useBoardExtras(api: BoardApi) {
     {
       key: "search",
       label: t("Suchen", "Search"),
-      title: t("Auf dem Board suchen (Strg/⌘+F)", "Search the board (Ctrl/⌘+F)"),
+      title: t("Auf dem Board suchen", "Search the board") + keyHints.suffix("Mod+F"),
       icon: <MagnifyingGlass size={16} />,
       active: searchOpen,
       pressed: searchOpen,

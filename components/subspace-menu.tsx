@@ -79,7 +79,7 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
           {props.onSettings && (
             <Dropdown.Item className="dropdown-item" onSelect={props.onSettings}>
               <GearSix />
-              {t("Einstellungen …", "Settings…")}
+              {t("Einstellungen …", "Settings …")}
             </Dropdown.Item>
           )}
           {(props.onNewPage || props.onNewSubspace) && <Dropdown.Separator className="dropdown-separator" />}
@@ -138,7 +138,7 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
           {props.onExport && (
             <Dropdown.Item className="dropdown-item" onSelect={props.onExport}>
               <DownloadSimple />
-              {t("Als Markdown exportieren …", "Export as Markdown…")}
+              {t("Als Markdown exportieren …", "Export as Markdown …")}
             </Dropdown.Item>
           )}
           {props.onDelete && (

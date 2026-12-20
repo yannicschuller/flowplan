@@ -1760,7 +1760,7 @@
         "combo": "Mod+L",
         "id": "taskStatus",
         "name": [
-          "Aufgabe anlegen oder ihren Status wechseln",
+          "Aufgabe erstellen oder ihren Status wechseln",
           "Make a task or change its status"
         ]
       }
@@ -1785,7 +1785,7 @@
           "New record"
         ],
         "description": [
-          "Ein Eintrag wird in einer Datenbank angelegt.",
+          "Ein Eintrag wird in einer Datenbank erstellt.",
           "A record is created in a database."
         ]
       },
@@ -1869,7 +1869,7 @@
           "New page"
         ],
         "description": [
-          "Eine Seite wird angelegt.",
+          "Eine Seite wird erstellt.",
           "A page is created."
         ]
       },
@@ -1977,7 +1977,7 @@
           "New journal day"
         ],
         "description": [
-          "Die Seite eines Tages wird im Journal angelegt.",
+          "Die Seite eines Tages wird im Journal erstellt.",
           "A day’s page is created in a journal."
         ]
       },
@@ -2069,11 +2069,11 @@
         "type": "action.record.create",
         "category": "records",
         "name": [
-          "Eintrag anlegen",
+          "Eintrag erstellen",
           "Create record"
         ],
         "description": [
-          "Legt einen Eintrag in einer Datenbank an.",
+          "Erstellt einen Eintrag in einer Datenbank.",
           "Creates a record in a database."
         ]
       },
@@ -2129,11 +2129,11 @@
         "type": "action.page.create",
         "category": "pages",
         "name": [
-          "Seite anlegen",
+          "Seite erstellen",
           "Create page"
         ],
         "description": [
-          "Legt eine Seite unter einer Elternseite an, auf Wunsch aus einer Seitenvorlage. Der Titel (mit Platzhaltern) gilt auch dann; der Name der Vorlage nur, wenn er leer bleibt.",
+          "Erstellt eine Seite unter einer Elternseite, auf Wunsch aus einer Seitenvorlage. Der Titel (mit Platzhaltern) gilt auch dann; der Name der Vorlage nur, wenn er leer bleibt.",
           "Creates a page below a parent page, from a page template if you like. The title (with placeholders) applies then as well; the template’s name only when it comes out empty."
         ]
       },
@@ -2193,7 +2193,7 @@
           "Append to journal day"
         ],
         "description": [
-          "Schreibt Markdown mit Platzhaltern in den heutigen, gestrigen oder einen bestimmten Tag eines Journals – am Ende oder unter einer Überschrift. Fehlt der Tag, wird er wie beim Öffnen angelegt.",
+          "Schreibt Markdown mit Platzhaltern in den heutigen, gestrigen oder einen bestimmten Tag eines Journals – am Ende oder unter einer Überschrift. Fehlt der Tag, wird er wie beim Öffnen erstellt.",
           "Writes Markdown with placeholders into today’s, yesterday’s or a given day of a journal – at the end or below a heading. A missing day is created as opening it would."
         ]
       },
@@ -2230,7 +2230,7 @@
         ],
         "description": [
           "Benachrichtigung in der App, per Push, E-Mail oder Chat-App.",
-          "A notification in the app, by push, email or chat app."
+          "A notification in the app, by push, e-mail or chat app."
         ]
       },
       {

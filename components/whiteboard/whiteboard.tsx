@@ -3986,7 +3986,7 @@ export default function Whiteboard({
           </button>
           <button
             aria-label={t("Löschen", "Delete")}
-            title={t("Löschen (Entf)", "Delete (Del)")}
+            title={t("Löschen", "Delete") + keyHints.suffix("Delete")}
             onClick={() => {
               removeSelected();
               setSelection(new Set());
@@ -4406,14 +4406,14 @@ export default function Whiteboard({
     {
       key: "fit",
       label: t("Alles anzeigen", "Show everything"),
-      title: t("Alles anzeigen (⇧1)", "Show everything (⇧1)"),
+      title: t("Alles anzeigen", "Show everything") + keyHints.suffix("Shift+1"),
       icon: <ArrowsOut size={16} />,
       run: () => fitToContent(),
     },
     {
       key: "fullscreen",
       label: fullscreen ? t("Vollbild beenden", "Exit full screen") : t("Vollbild", "Full screen"),
-      title: fullscreen ? t("Vollbild beenden (Esc)", "Exit full screen (Esc)") : t("Vollbild", "Full screen"),
+      title: fullscreen ? t("Vollbild beenden", "Exit full screen") + keyHints.suffix("Escape") : t("Vollbild", "Full screen"),
       icon: fullscreen ? <CornersIn size={16} /> : <CornersOut size={16} />,
       pressed: fullscreen,
       run: () => void toggleFullscreen(),

@@ -328,11 +328,11 @@ export function ToolbarLayoutCustomizer({
                     key={preset}
                     type="button"
                     className="button"
-                    aria-label={t(`Gruppe „${name}“ anlegen`, `Create group “${name}”`)}
+                    aria-label={t(`Gruppe „${name}“ erstellen`, `Create group “${name}”`)}
                     disabled={hasGroupPreset(layout, preset)}
                     onClick={() => {
                       apply(applyGroupPreset(layout, preset), false, (fresh) => applyGroupPreset(fresh, preset));
-                      setNote(t(`Gruppe „${name}“ angelegt.`, `Group “${name}” created.`));
+                      setNote(t(`Gruppe „${name}“ erstellt.`, `Group “${name}” created.`));
                     }}
                   >
                     <Stack size={16} aria-hidden />

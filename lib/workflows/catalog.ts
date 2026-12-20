@@ -98,8 +98,8 @@ export const PAGE_OUTPUT: OutputField[] = [
   { key: "space", label: ["Bereich", "Space"], type: "object", children: [{ key: "id", label: ["ID", "ID"], type: "text" }, { key: "name", label: ["Name", "Name"], type: "text" }] },
   { key: "tags", label: ["Tags", "Tags"], type: "list", item: "text" },
   { key: "text", label: ["Text", "Text"], type: "text" },
-  { key: "createdAt", label: ["Angelegt am", "Created at"], type: "datetime" },
-  { key: "createdBy", label: ["Angelegt von", "Created by"], type: "person", children: person },
+  { key: "createdAt", label: ["Erstellt am", "Created at"], type: "datetime" },
+  { key: "createdBy", label: ["Erstellt von", "Created by"], type: "person", children: person },
   { key: "updatedAt", label: ["Geändert am", "Updated at"], type: "datetime" },
 ];
 // i18n-table: 1 – [German, English] pairs
@@ -111,8 +111,8 @@ export const RECORD_OUTPUT: OutputField[] = [
   { key: "database", label: ["Datenbank", "Database"], type: "page", children: pageRef },
   // The children are the database's properties (filled in by the editor).
   { key: "fields", label: ["Felder", "Fields"], type: "object" },
-  { key: "createdAt", label: ["Angelegt am", "Created at"], type: "datetime" },
-  { key: "createdBy", label: ["Angelegt von", "Created by"], type: "person", children: person },
+  { key: "createdAt", label: ["Erstellt am", "Created at"], type: "datetime" },
+  { key: "createdBy", label: ["Erstellt von", "Created by"], type: "person", children: person },
   { key: "updatedAt", label: ["Geändert am", "Updated at"], type: "datetime" },
 ];
 // i18n-table: 1 – [German, English] pairs
@@ -148,7 +148,7 @@ export type NodeSpec = {
 const NODE_TEXT: Record<string, { name: [string, string]; description: [string, string] }> = {
   "trigger.record.created": {
     name: ["Neuer Eintrag", "New record"],
-    description: ["Ein Eintrag wird in einer Datenbank angelegt.", "A record is created in a database."],
+    description: ["Ein Eintrag wird in einer Datenbank erstellt.", "A record is created in a database."],
   },
   "trigger.record.changed": {
     name: ["Eintrag geändert", "Record changed"],
@@ -179,7 +179,7 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
   },
   "trigger.page.created": {
     name: ["Neue Seite", "New page"],
-    description: ["Eine Seite wird angelegt.", "A page is created."],
+    description: ["Eine Seite wird erstellt.", "A page is created."],
   },
   "trigger.page.changed": {
     name: ["Seite geändert", "Page changed"],
@@ -215,7 +215,7 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
   },
   "trigger.journal.day": {
     name: ["Neuer Journaltag", "New journal day"],
-    description: ["Die Seite eines Tages wird im Journal angelegt.", "A day’s page is created in a journal."],
+    description: ["Die Seite eines Tages wird im Journal erstellt.", "A day’s page is created in a journal."],
   },
   "logic.if": {
     name: ["Wenn", "If"],
@@ -281,8 +281,8 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
     description: ["Postet in einen Chat-Webhook des Arbeitsbereichs (Slack, Matrix, Teams, Discord).", "Posts to a chat webhook of the workspace (Slack, Matrix, Teams, Discord)."],
   },
   "action.record.create": {
-    name: ["Eintrag anlegen", "Create record"],
-    description: ["Legt einen Eintrag in einer Datenbank an.", "Creates a record in a database."],
+    name: ["Eintrag erstellen", "Create record"],
+    description: ["Erstellt einen Eintrag in einer Datenbank.", "Creates a record in a database."],
   },
   "action.record.update": {
     name: ["Eintrag ändern", "Update record"],
@@ -304,9 +304,9 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
     ],
   },
   "action.page.create": {
-    name: ["Seite anlegen", "Create page"],
+    name: ["Seite erstellen", "Create page"],
     description: [
-      "Legt eine Seite unter einer Elternseite an, auf Wunsch aus einer Seitenvorlage. Der Titel (mit Platzhaltern) gilt auch dann; der Name der Vorlage nur, wenn er leer bleibt.",
+      "Erstellt eine Seite unter einer Elternseite, auf Wunsch aus einer Seitenvorlage. Der Titel (mit Platzhaltern) gilt auch dann; der Name der Vorlage nur, wenn er leer bleibt.",
       "Creates a page below a parent page, from a page template if you like. The title (with placeholders) applies then as well; the template’s name only when it comes out empty.",
     ],
   },
@@ -329,7 +329,7 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
   "action.journal.append": {
     name: ["An Journaltag anhängen", "Append to journal day"],
     description: [
-      "Schreibt Markdown mit Platzhaltern in den heutigen, gestrigen oder einen bestimmten Tag eines Journals – am Ende oder unter einer Überschrift. Fehlt der Tag, wird er wie beim Öffnen angelegt.",
+      "Schreibt Markdown mit Platzhaltern in den heutigen, gestrigen oder einen bestimmten Tag eines Journals – am Ende oder unter einer Überschrift. Fehlt der Tag, wird er wie beim Öffnen erstellt.",
       "Writes Markdown with placeholders into today’s, yesterday’s or a given day of a journal – at the end or below a heading. A missing day is created as opening it would.",
     ],
   },
@@ -349,7 +349,7 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
   },
   "notify.person": {
     name: ["Person benachrichtigen", "Notify person"],
-    description: ["Benachrichtigung in der App, per Push, E-Mail oder Chat-App.", "A notification in the app, by push, email or chat app."],
+    description: ["Benachrichtigung in der App, per Push, E-Mail oder Chat-App.", "A notification in the app, by push, e-mail or chat app."],
   },
 };
 
@@ -418,7 +418,7 @@ const OUT: Record<string, [string, string]> = {
   task: ["Aufgabe", "Task"],
   due: ["Fällig am", "Due on"],
   assignee: ["Zuständig", "Assignee"],
-  created: ["Tag neu angelegt", "Day newly created"],
+  created: ["Tag neu erstellt", "Day newly created"],
   title: ["Titel", "Title"],
   titleChanged: ["Titel gesetzt", "Title set"],
   file: ["Datei", "File"],

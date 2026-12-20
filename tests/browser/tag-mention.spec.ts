@@ -40,7 +40,7 @@ test("“#” suggests tags, Enter puts in a chip that opens the tag; a new name
 
   await page.keyboard.type(`Plan für #${s}ro`);
   await expect(list).toBeVisible({ timeout: 15000 });
-  await expect(list.getByRole("option")).toHaveText([`#${s}Roadmap`, `#${s}Rollout`, `Tag „${s}ro“ anlegen`]);
+  await expect(list.getByRole("option")).toHaveText([`#${s}Roadmap`, `#${s}Rollout`, `Tag „${s}ro“ erstellen`]);
   await expect(list.getByRole("option", { selected: true })).toHaveText(`#${s}Roadmap`);
   if (shots) await page.screenshot({ path: `${shots}/tag-mention-list-${info.project.name}-${scheme}.png` });
   await page.keyboard.press("Enter");
@@ -74,9 +74,9 @@ test("“#” suggests tags, Enter puts in a chip that opens the tag; a new name
   await list.getByRole("option", { name: `#${s}Rollout` }).click();
   await expect(editor.locator("span.tag-mention")).toHaveCount(2);
 
-  // A name no tag has: "Tag „…“ anlegen" creates it in the page's space.
+  // A name no tag has: "Tag „…“ erstellen" creates it in the page's space.
   await page.keyboard.type(`#${s}Neu`);
-  await expect(list.getByRole("option")).toHaveText([`Tag „${s}Neu“ anlegen`]);
+  await expect(list.getByRole("option")).toHaveText([`Tag „${s}Neu“ erstellen`]);
   await page.keyboard.press("Enter");
   await expect(editor.locator("span.tag-mention")).toHaveCount(3);
   await expect(editor.locator("span.tag-mention").nth(2)).toHaveText(`#${s}Neu`);

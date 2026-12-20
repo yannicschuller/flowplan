@@ -147,7 +147,7 @@
 .sv-side-fold-caret {
   flex: none;
   color: var(--muted);
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .sv-side-fold[aria-expanded="false"] .sv-side-fold-caret {
   transform: rotate(-90deg);
@@ -1036,7 +1036,7 @@
   color: var(--text);
   text-decoration: none;
   box-shadow: 0 1px 2px #1724390a;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
 }
 /* Only with a real pointer: on touch screens :hover sticks to the tile
    tapped last and looked like a selection. */

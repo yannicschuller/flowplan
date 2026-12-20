@@ -134,7 +134,7 @@ export function PageHeader({
   const chip = titles && !!aiTitle?.hasContent && !suggest && !dismissed && !page.journal_date && looksLikeFileName(shownTitle);
   return (
     <div className={`document-header${iconPlace === "inline" ? " icon-inline" : ""}`}>
-      <button className="large-page-icon" title={t("Seiten-Icon ändern", "Change page icon")} onClick={() => onIcon?.()}>
+      <button className="large-page-icon" title={t("Seitensymbol ändern", "Change page icon")} onClick={() => onIcon?.()}>
         <PageIcon name={shownPageIcon(page.icon, page.kind)} size={iconPixels[page.icon_size || ""]} />
       </button>
       {((onAddCover && !page.cover) || onAddComment) && (

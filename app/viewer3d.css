@@ -15,7 +15,7 @@
   padding: 0 var(--safe-right, 0px) var(--safe-bottom, 0px) var(--safe-left, 0px);
   background: var(--bg);
   color: var(--text);
-  animation: fade-in 0.15s ease both;
+  animation: fade-in var(--motion-base) var(--ease-standard) both;
 }
 /* Focused when it opens (components/use-viewer-dialog.ts): no ring round
    the whole screen. */
@@ -95,7 +95,7 @@
   color: var(--accent-strong);
 }
 .viewer3d-tool:disabled {
-  opacity: 0.45;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 .viewer3d-tool:focus-visible,
@@ -129,7 +129,7 @@
   /* Fingers turn, pinch and pan the model, not the page. */
   touch-action: none;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--motion-slow) var(--ease-out);
 }
 .viewer3d-canvas.is-ready {
   opacity: 1;
@@ -309,7 +309,7 @@
   border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: var(--shadow);
-  animation: fade-in 0.12s ease both;
+  animation: fade-in var(--motion-fast) var(--ease-standard) both;
 }
 .viewer3d-menu button {
   display: flex;

@@ -184,7 +184,7 @@
   color: var(--danger);
 }
 .tabs-menu button[aria-disabled="true"] {
-  opacity: 0.45;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 .tabs-panels {

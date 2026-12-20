@@ -253,7 +253,7 @@
   border-radius: 1px;
   background: var(--blue);
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) var(--ease-out);
 }
 .editor-columns-resize:is(:hover, :focus-visible, :active)::after {
   opacity: 1;

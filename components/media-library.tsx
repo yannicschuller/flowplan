@@ -202,8 +202,8 @@ export function MediaLibrary({
     if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => void sheetAsDatabase(item.url, t) });
     if (spaces && pages && !item.chat)
       items.push(
-        { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database…"), run: () => setTarget({ mode: "record", item }) },
-        { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page…"), run: () => setTarget({ mode: "page", item }) },
+        { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database …"), run: () => setTarget({ mode: "record", item }) },
+        { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page …"), run: () => setTarget({ mode: "page", item }) },
       );
     if (item.canRename) items.push({ icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(item.id) });
     if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash([item.id]) });
@@ -314,7 +314,7 @@ export function MediaLibrary({
         {onUpload && (
           <button type="button" className="button compact media-upload" onClick={onUpload}>
             <UploadSimple size={15} aria-hidden="true" />
-            {t("Hochladen …", "Upload…")}
+            {t("Hochladen …", "Upload …")}
           </button>
         )}
       </div>

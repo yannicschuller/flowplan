@@ -60,10 +60,10 @@ export function AiActionsPanel({
 
   const toolLabel = (tool: string) =>
     ({
-      create_page: t("Seite anlegen", "Create page"),
-      create_tasks: t("Aufgaben anlegen", "Create tasks"),
+      create_page: t("Seite erstellen", "Create page"),
+      create_tasks: t("Aufgaben erstellen", "Create tasks"),
       append_text: t("Text anfügen", "Append text"),
-      create_record: t("Eintrag anlegen", "Create record"),
+      create_record: t("Eintrag erstellen", "Create record"),
       update_record: t("Eintrag ändern", "Change record"),
     })[tool] || t("Aktion", "Action");
 
@@ -222,7 +222,7 @@ export function AiActionsPanel({
               {okCount === 1 ? t("1 Aktion ausgeführt.", "1 action run.") : t(`${okCount} Aktionen ausgeführt.`, `${okCount} actions run.`)}
             </strong>{" "}
             {t(
-              "Angelegte Seiten und Einträge kannst du hier oder im Papierkorb zurücknehmen; angefügter Text und geänderte Einträge stehen im Versionsverlauf.",
+              "Erstellte Seiten und Einträge kannst du hier oder im Papierkorb zurücknehmen; angefügter Text und geänderte Einträge stehen im Versionsverlauf.",
               "Created pages and records can be undone here or in the trash; appended text and changed records are in the version history.",
             )}
           </p>

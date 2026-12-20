@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CaretDown, CaretUp, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { isFolded, unfoldElement } from "@/lib/heading-folds";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 const MAX = 2000;
 const SKIP = "script, style, noscript, textarea, input, select, .find-bar, [aria-hidden='true'], [hidden]";
@@ -101,6 +102,7 @@ function scrollTo(range: Range | undefined) {
 }
 
 export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose: () => void; focusKey: number }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -193,13 +195,13 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
       <span className="find-count" aria-live="polite">
         {count}
       </span>
-      <button type="button" className="icon-button" disabled={ranges.length < 2} aria-label={t("Vorheriger Treffer", "Previous match")} title={t("Vorheriger Treffer (⇧ Enter)", "Previous match (⇧ Enter)")} onClick={() => step(-1)}>
+      <button type="button" className="icon-button" disabled={ranges.length < 2} aria-label={t("Vorheriger Treffer", "Previous match")} title={t("Vorheriger Treffer", "Previous match") + keyHints.suffix("Shift+Enter")} onClick={() => step(-1)}>
         <CaretUp size={14} />
       </button>
-      <button type="button" className="icon-button" disabled={ranges.length < 2} aria-label={t("Nächster Treffer", "Next match")} title={t("Nächster Treffer (Enter)", "Next match (Enter)")} onClick={() => step(1)}>
+      <button type="button" className="icon-button" disabled={ranges.length < 2} aria-label={t("Nächster Treffer", "Next match")} title={t("Nächster Treffer", "Next match") + keyHints.suffix("Enter")} onClick={() => step(1)}>
         <CaretDown size={14} />
       </button>
-      <button type="button" className="icon-button" aria-label={t("Suche schließen", "Close find")} title={t("Schließen (Esc)", "Close (Esc)")} onClick={onClose}>
+      <button type="button" className="icon-button" aria-label={t("Suche schließen", "Close find")} title={t("Schließen", "Close") + keyHints.suffix("Escape")} onClick={onClose}>
         <X size={14} />
       </button>
     </div>

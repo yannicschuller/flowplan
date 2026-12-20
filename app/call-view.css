@@ -132,7 +132,7 @@
   background: rgb(0 0 0 / 75%);
 }
 .call-tile-action:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
 .call-tile-action[aria-pressed="true"] {
