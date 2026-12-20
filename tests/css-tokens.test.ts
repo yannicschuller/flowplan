@@ -60,7 +60,7 @@ const RUNTIME: [string, string[], string][] = [
   ["modules/comments/ui/comment-popover.tsx", ["--comment-sheet-room", "--popover-left", "--popover-top", "--popover-max-height", "--sheet-bottom", "--sheet-height"], "the comment popover and sheet"],
   ["modules/documents/ui/code-block-static.ts", ["--code-collapsed-lines", "--code-gutter"], "a code block's line count and gutter"],
   ["modules/ui/ui/contact-avatar.tsx", ["--contact-hue"], "a contact's hue by name"],
-  ["modules/screens/ui/database-calendar.tsx", ["--calendar-columns", "--calendar-weekdays"], "the calendar grid"],
+  ["modules/screens/ui/database-calendar.tsx", ["--calendar-columns", "--calendar-weekdays", "--calendar-span"], "the calendar grid; the days an entry spans in its week row"],
   ["modules/databases/ui/database-timeline.tsx", ["--bar-left", "--timeline-depth"], "timeline bars"],
   ["modules/screens/ui/database-view.tsx", ["--sticky-left"], "where each frozen column of a table sticks (#1172)"],
   ["modules/databases/ui/timeline-frame.tsx", ["--timeline-day", "--timeline-line", "--timeline-line-offset", "--timeline-scroll", "--timeline-week-offset", "--timeline-weekend-color", "--timeline-width"], "the timeline's scale"],

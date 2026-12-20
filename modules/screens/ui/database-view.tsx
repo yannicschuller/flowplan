@@ -52,6 +52,8 @@ import TicketThread from "@/modules/forms/ui/ticket-thread";
 import { RecordRecurrence } from "@/modules/databases/ui/record-recurrence";
 import { RecordRepeat } from "@/modules/databases/ui/record-repeat";
 import { CalendarEventSettings } from "@/modules/calendar/ui/calendar-event-settings";
+import { CalendarSubscribe, SubscribeDialog, useCalendarSubscribeShown } from "@/modules/calendar/ui/calendar-subscribe";
+import { useViewTabFit } from "@/modules/databases/ui/view-tab-fit";
 import { DatabaseTools } from "./database-tools";
 import { RecordSubtasks } from "@/modules/databases/ui/record-subtasks";
 import { BoardWipSettings, WipCount } from "@/modules/databases/ui/board-wip";
@@ -303,6 +305,8 @@ import {
   Eye,
   EyeSlash,
   ChatCircle,
+  CalendarPlus,
+  Hash,
 } from "@phosphor-icons/react";
 import { RecordShareDialog } from "@/modules/publishing/ui/record-share-dialog";
 import { RecordSubPages } from "@/modules/databases/ui/record-sub-pages";
@@ -942,9 +946,18 @@ function DatabaseViewBody({
   const cellOpenedByClick = useRef(false);
   const [selection, setSelection] = useState<Map<string, number>>(new Map());
   // Right-click on records, and copying or moving them elsewhere.
-  const [recordMenu, setRecordMenu] = useState<{ x: number; y: number; rowIds: string[] } | null>(null);
+  // `occurrence`: opened on a repeating entry's later date in a calendar.
+  const [recordMenu, setRecordMenu] = useState<{ x: number; y: number; rowIds: string[]; occurrence?: boolean } | null>(null);
+  // "Termin bearbeiten …" in a calendar's record menu: the calendar opens
+  // that record's date dialog. "Kalender abonnieren …" in a view's menu.
+  const [editDateRequest, setEditDateRequest] = useState<{ rowId: string }>();
+  const [subscribeView, setSubscribeView] = useState<string | null>(null);
+  const subscribeShown = useCalendarSubscribeShown();
   // The board or gallery card whose title is edited in place.
+  // The card or list item being renamed: its record and group (a record
+  // shown in two groups has one field open, not two fighting for focus).
   const [renamingCard, setRenamingCard] = useState<string | null>(null);
+  const renameKey = (r: Row, groupKey?: string) => `${groupKey ?? ""}\u0000${r.id}`;
   // View tabs: right-click menu, renaming in place, reordering by dragging.
   // On phones the menu is a bottom sheet (`sheet`), opened from the view
   // chips or by a long press on a tab.
@@ -2186,7 +2199,7 @@ function DatabaseViewBody({
   }
   const allGroups = databaseGroups(shown, groupField, related, members);
   const groups = configuredGroups(allGroups, view);
-  const grouped = !!groupField && ["table", "list"].includes(view.type);
+  const grouped = !!groupField && ["table", "list", "gallery"].includes(view.type);
   const groupSettings = view.groupSettings || {
     hideEmpty: view.type !== "board",
     sort: "manual" as const,
@@ -2195,7 +2208,7 @@ function DatabaseViewBody({
   // The board's group list: every column in its order, the hidden and empty
   // ones too (they are switched in that list).
   const listedGroups =
-    view.type === "board"
+    view.type === "board" || view.type === "gallery"
       ? configuredGroups(allGroups, { ...view, groupSettings: { ...groupSettings, hideEmpty: false, hidden: [] } })
       : groups;
   const hiddenGroups = new Set(groupSettings.hidden);
@@ -2807,7 +2820,15 @@ function DatabaseViewBody({
     if (![start, end].some((f) => !!f && isCellText(row.cells[f.id]) && row.cells[f.id] !== "")) return null;
     return { action: "row.schedule", viewId: view.id, version: data.database.version, rowId, rowVersion: row.version, change: { operation: "clear" } };
   };
-  const unschedule = recordMenu?.rowIds.length === 1 ? unscheduleCommand(recordMenu.rowIds[0]) : null;
+  const unschedule = recordMenu?.rowIds.length === 1 && !recordMenu.occurrence ? unscheduleCommand(recordMenu.rowIds[0]) : null;
+  // A calendar's record whose date this person may change.
+  const calendarDateEditable = (rowId: string) => {
+    if (!editable || view.type !== "calendar") return false;
+    const row = data.rows.find((r) => r.id === rowId);
+    const { start, end, invalidEnd } = scheduleFields(fields, view);
+    const locked = new Set(data.readOnlyFields || []);
+    return !!row && !!start && !invalidEnd && row.role !== "viewer" && !locked.has(start.id) && !(end && locked.has(end.id));
+  };
   async function updateSchema(
     nextFields: Field[] = fields,
     nextViews?: View[],
@@ -2845,7 +2866,10 @@ function DatabaseViewBody({
       setSchemaBusy(false);
     });
   }
-  const viewTabs = visibleViewTabs(views, view.id);
+  // As many tabs as the strip has room for (modules/databases/ui/view-tab-fit.ts).
+  const [tabMeasure, tabFit] = useViewTabFit();
+  // A phone keeps its scrolling strip of up to five tabs.
+  const viewTabs = visibleViewTabs(views, view.id, phoneLayout ? undefined : tabFit);
   function renameView(id: string, name: string) {
     return updateSchema(fields, views.map((v) => (v.id === id ? { ...v, name } : v)));
   }
@@ -4223,8 +4247,24 @@ function DatabaseViewBody({
   // Comments per record, for the count at the foot of a card.
   const commentCounts = new Map<string, number>();
   for (const c of data.comments || []) if (c.row_id) commentCounts.set(c.row_id, (commentCounts.get(c.row_id) || 0) + 1);
-  function card(r: Row, groupKey?: string) {
-    const renaming = renamingCard === r.id;
+  // The quiet "+ New" card at the end of a gallery (or of its section).
+  function galleryNewCard(group?: DatabaseGroup) {
+    return (
+      <button
+        type="button"
+        className="gallery-new-card"
+        title={group ? t(`Eintrag in ${group.label} hinzufügen`, `Add record in ${group.label}`) : undefined}
+        onClick={() =>
+          createRow(group && groupField && canGroupEdit ? { [groupField.id]: groupCellValue(groupField, group.value) } : {}).catch(reportError)
+        }
+      >
+        <Plus size={16} aria-hidden />
+        {newRecordTitle}
+      </button>
+    );
+  }
+  function card(r: Row, groupKey?: string, renameGroup = groupKey) {
+    const renaming = renamingCard === renameKey(r, renameGroup);
     const titleText = recordTitleText(r) || t("Ohne Titel", "Untitled");
     const renamable = rowEditable(r) && titleMode(fields[0]) === "text" && !fieldLocked(r, fields[0]);
     const comments = commentCounts.get(r.id) || 0;
@@ -4240,6 +4280,9 @@ function DatabaseViewBody({
             color={galleryColor(r, galleryConfig)}
           />
         )}
+        {/* No pictures to show: a quiet area above the title, so the
+            gallery still reads as cards. */}
+        {view.type === "gallery" && !galleryCovers && <span className="gallery-preview" aria-hidden="true" />}
         <strong>
           {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
           {renaming ? (
@@ -4337,7 +4380,7 @@ function DatabaseViewBody({
                 className="icon-button"
                 title={t("Titel umbenennen", "Rename")}
                 aria-label={t(`Eintrag umbenennen: ${titleText}`, `Rename record: ${titleText}`)}
-                onClick={() => setRenamingCard(r.id)}
+                onClick={() => setRenamingCard(renameKey(r, renameGroup))}
               >
                 <PencilSimple size={14} aria-hidden />
               </button>
@@ -4507,17 +4550,26 @@ function DatabaseViewBody({
       groupSettings: { ...groupSettings, sort: "manual", order },
     });
   }
-  // A board column's "…" at the right of its header, on hover or focus:
-  // fold it, move it sideways (the mouse also drags the header).
-  function boardColumnMenu(group: DatabaseGroup) {
+  // A group's "…" at the right of a board column's header or a gallery's
+  // section header, on hover or focus: fold it, move it, hide it, hide the
+  // counts, open the group settings and pick the option's colour.
+  function boardColumnMenu(group: DatabaseGroup, section = false) {
     const index = groups.findIndex((g) => g.key === group.key);
+    const colorable =
+      optionsEditable &&
+      !!groupField &&
+      (groupField.type === "select" || groupField.type === "multiselect") &&
+      !isTagField(groupField) &&
+      group.value !== null &&
+      !group.missing;
+    const current = colorable ? optionColor(groupField, group.label) : undefined;
     return (
       <Dropdown.Root>
         <Dropdown.Trigger asChild>
           <button
             type="button"
             className="icon-button column-menu"
-            title={t("Spalte", "Column")}
+            title={section ? t("Gruppe", "Group") : t("Spalte", "Column")}
             aria-label={t(`Menü der Gruppe ${group.label}`, `Menu of group ${group.label}`)}
             onPointerDown={(e) => e.stopPropagation()}
           >
@@ -4525,20 +4577,38 @@ function DatabaseViewBody({
           </button>
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
-            <Dropdown.Item className="dropdown-item" disabled={schemaBusy} onSelect={() => setGroupsCollapsed([group.key], true).catch(reportError)}>
-              <CaretRight aria-hidden />
-              <span>{t("Spalte einklappen", "Collapse column")}</span>
-            </Dropdown.Item>
+          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown group-menu" align="end" sideOffset={4}>
+            {viewEditable && !compact && (
+              <Dropdown.Item className="dropdown-item" onSelect={() => setGroupChipOpen(true)}>
+                <SlidersHorizontal aria-hidden />
+                <span>{t("Gruppen bearbeiten", "Edit groups")}</span>
+              </Dropdown.Item>
+            )}
+            {viewEditable && (
+              <Dropdown.Item
+                className="dropdown-item"
+                disabled={schemaBusy}
+                onSelect={() => updateView({ groupSettings: { ...groupSettings, hideCounts: groupSettings.hideCounts ? undefined : true } }).catch(reportError)}
+              >
+                <Hash aria-hidden />
+                <span>{groupSettings.hideCounts ? t("Anzahl anzeigen", "Show count") : t("Anzahl ausblenden", "Hide count")}</span>
+              </Dropdown.Item>
+            )}
+            {!section && (
+              <Dropdown.Item className="dropdown-item" disabled={schemaBusy} onSelect={() => setGroupsCollapsed([group.key], true).catch(reportError)}>
+                <CaretRight aria-hidden />
+                <span>{t("Spalte einklappen", "Collapse column")}</span>
+              </Dropdown.Item>
+            )}
             {viewEditable && (
               <>
                 <Dropdown.Item className="dropdown-item" disabled={schemaBusy || index <= 0} onSelect={() => moveGroup(group.key, index - 1).catch(reportError)}>
-                  <CaretLeft aria-hidden />
-                  <span>{t("Nach links verschieben", "Move to the left")}</span>
+                  {section ? <CaretUp aria-hidden /> : <CaretLeft aria-hidden />}
+                  <span>{section ? t("Nach oben verschieben", "Move up") : t("Nach links verschieben", "Move to the left")}</span>
                 </Dropdown.Item>
                 <Dropdown.Item className="dropdown-item" disabled={schemaBusy || index >= groups.length - 1} onSelect={() => moveGroup(group.key, index + 1).catch(reportError)}>
-                  <CaretRight aria-hidden />
-                  <span>{t("Nach rechts verschieben", "Move to the right")}</span>
+                  {section ? <CaretDown aria-hidden /> : <CaretRight aria-hidden />}
+                  <span>{section ? t("Nach unten verschieben", "Move down") : t("Nach rechts verschieben", "Move to the right")}</span>
                 </Dropdown.Item>
                 {!compact && (
                   <Dropdown.Item className="dropdown-item" disabled={schemaBusy} onSelect={() => hideGroup(group.key, true).catch(reportError)}>
@@ -4546,6 +4616,25 @@ function DatabaseViewBody({
                     <span>{t("Gruppe ausblenden", "Hide group")}</span>
                   </Dropdown.Item>
                 )}
+              </>
+            )}
+            {colorable && groupField && (
+              <>
+                <Dropdown.Separator className="dropdown-separator" />
+                <Dropdown.Label className="dropdown-label">{t("Farben", "Colours")}</Dropdown.Label>
+                {OPTION_COLORS.map((color) => (
+                  <Dropdown.CheckboxItem
+                    key={color}
+                    className="dropdown-item"
+                    checked={current === color}
+                    disabled={schemaBusy}
+                    onSelect={() => setOptionColor(groupField.id, group.label, color).catch(reportError)}
+                  >
+                    <span className={`option-swatch opt-${color}`} aria-hidden />
+                    <span>{colorLabel(color, t)}</span>
+                    {current === color && <Check className="dropdown-check" aria-hidden />}
+                  </Dropdown.CheckboxItem>
+                ))}
               </>
             )}
           </Dropdown.Content>
@@ -4580,13 +4669,13 @@ function DatabaseViewBody({
     );
   }
   const boardGroupPanel =
-    view.type === "board" && groupField ? (
+    (view.type === "board" || view.type === "gallery") && groupField ? (
       <BoardGroupList
         items={listedGroups.map((g) => ({ key: g.key, chip: groupChip(g), label: g.label, hidden: hiddenGroups.has(g.key) }))}
         editable={viewEditable}
         busy={schemaBusy}
         tint={tintColumns}
-        onTint={(on) => updateView({ tintColumns: on ? undefined : false }).catch(reportError)}
+        onTint={view.type === "board" ? (on) => updateView({ tintColumns: on ? undefined : false }).catch(reportError) : undefined}
         onHide={(keys, value) => hideGroups(keys, value).catch(reportError)}
         onMove={(key, target) => moveGroup(key, target, listedGroups).catch(reportError)}
         add={
@@ -4726,7 +4815,7 @@ function DatabaseViewBody({
   }
   function nestedRows(
     group: DatabaseGroup,
-    render: (r: Row, key: string) => ReactNode,
+    render: (r: Row, key: string, renameGroup?: string) => ReactNode,
     table: boolean,
   ) {
     const list = subgroups.get(group.key);
@@ -4775,12 +4864,15 @@ function DatabaseViewBody({
   function deepRows(
     rows: Row[],
     path: DatabaseGroup[],
-    render: (r: Row, key: string) => ReactNode,
+    render: (r: Row, key: string, renameGroup?: string) => ReactNode,
     table: boolean,
     key: string,
   ): ReactNode {
     const field = deeperFields[path.length - 2];
-    if (!field) return rows.map((r) => render(r, key));
+    if (!field) {
+      const renameGroup = pathCollapseKey(path.map((group) => group.key));
+      return rows.map((r) => render(r, key, renameGroup));
+    }
     return databaseGroups(rows, field, related, members)
       .filter((g) => g.rows.length)
       .map((g) => {
@@ -4871,7 +4963,10 @@ function DatabaseViewBody({
     key: string,
   ): ReactNode {
     const field = deeperFields[path.length - 2];
-    if (!field) return rows.map((r) => card(r, key));
+    if (!field) {
+      const renameGroup = pathCollapseKey(path.map((group) => group.key));
+      return rows.map((r) => card(r, key, renameGroup));
+    }
     return databaseGroups(rows, field, related, members)
       .filter((g) => g.rows.length)
       .map((g) => {
@@ -4951,10 +5046,13 @@ function DatabaseViewBody({
       </div>
     );
   }
-  function groupHeader(group: DatabaseGroup) {
+  // A group's header row in a table or list; a gallery's section header
+  // (`section`) shows the coloured chip and a "…" menu instead of the move
+  // buttons.
+  function groupHeader(group: DatabaseGroup, section = false) {
     return (
       <div
-        className="database-group-header"
+        className={`database-group-header${section ? " gallery-group-header" : ""}`}
         {...rowZone(group)}
       >
         <button
@@ -4972,8 +5070,8 @@ function DatabaseViewBody({
               transform: collapsed(group.key) ? undefined : "rotate(90deg)",
             }}
           />
-          <span className={group.missing ? "group-missing" : undefined}>{group.label}</span>
-          <span className="muted">{group.rows.length}</span>
+          {section ? groupChip(group) : <span className={group.missing ? "group-missing" : undefined}>{group.label}</span>}
+          {!(section && groupSettings.hideCounts) && <span className="muted">{group.rows.length}</span>}
         </button>
         {editable && view.type === "table" && (
           <input
@@ -4997,8 +5095,8 @@ function DatabaseViewBody({
             }}
           />
         )}
-        <span className="group-summary flex gap-fixed-12 [font-size:var(--text-sm)]">{summaries(group.rows)}</span>
-        {groupMoveButtons(group)}
+        {!section && <span className="group-summary flex gap-fixed-12 [font-size:var(--text-sm)]">{summaries(group.rows)}</span>}
+        {section ? boardColumnMenu(group, true) : groupMoveButtons(group)}
         {editable && canGroupEdit && (
           <button
             className="icon-button"
@@ -5266,7 +5364,48 @@ function DatabaseViewBody({
       </tr>
     );
   }
-  function listRow(r: Row, groupKey?: string) {
+  function listRow(r: Row, groupKey?: string, renameGroup = groupKey) {
+    const renaming = renamingCard === renameKey(r, renameGroup);
+    const titleText = recordTitleText(r) || t("Ohne Titel", "Untitled");
+    const renamable = rowEditable(r) && titleMode(fields[0]) === "text" && !fieldLocked(r, fields[0]);
+    const inner = (
+      <>
+        <span className="record-list-title">
+          {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
+          {renaming ? (
+            <input
+              className="card-title-input"
+              autoFocus
+              aria-label={t("Titel des Eintrags", "Record title")}
+              defaultValue={cellText(r.cells[fields[0].id])}
+              onFocus={(e) => e.currentTarget.select()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Escape") {
+                  // The list keeps Escape: the field closes, nothing else.
+                  e.stopPropagation();
+                  e.currentTarget.value = cellText(r.cells[fields[0].id]);
+                  e.currentTarget.blur();
+                }
+              }}
+              onBlur={(e) => {
+                const title = e.currentTarget.value;
+                setRenamingCard(null);
+                if (title !== cellText(r.cells[fields[0].id])) updateCell(r, fields[0], title).catch(reportError);
+              }}
+            />
+          ) : (
+            titleText
+          )}
+        </span>
+        <span>
+          {/* Compact: up to three properties with a value (#130). */}
+          {cardFields(visibleFields, r.cells, [fields[0].id], 3).map((f) => (
+            <span key={f.id}>{display(r, f, "button")}</span>
+          ))}
+        </span>
+      </>
+    );
     return (
       <div
         key={r.id}
@@ -5275,19 +5414,20 @@ function DatabaseViewBody({
         data-row-group={groupKey}
       >
         {editable && orderHandle(r, groupKey)}
-        <button onClick={() => setRowId(r.id)}>
-          <span className="record-list-title">
-            {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
-            {recordTitleText(r) || t("Ohne Titel", "Untitled")}
-          </span>
-          <span>
-            {/* Compact: up to three properties with a value (#130). */}
-            {cardFields(visibleFields, r.cells, [fields[0].id], 3).map((f) => (
-              <span key={f.id}>{display(r, f, "button")}</span>
-            ))}
-          </span>
-        </button>
-        {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
+        {renaming ? <div className="record-list-body">{inner}</div> : <button onClick={() => setRowId(r.id)}>{inner}</button>}
+        {!renaming && renamable && (
+          // The title renamed in place, on hover or focus (a mouse).
+          <button
+            type="button"
+            className="icon-button list-rename"
+            title={t("Titel umbenennen", "Rename")}
+            aria-label={t(`Eintrag umbenennen: ${titleText}`, `Rename record: ${titleText}`)}
+            onClick={() => setRenamingCard(renameKey(r, renameGroup))}
+          >
+            <PencilSimple size={14} aria-hidden />
+          </button>
+        )}
+        {timerButton(r, titleText)}
       </div>
     );
   }
@@ -5803,7 +5943,7 @@ function DatabaseViewBody({
         if (!rowId || !data.rows.some((r) => r.id === rowId)) return;
         e.preventDefault();
         const rowIds = selection.has(rowId) && selection.size > 1 ? [...selection.keys()] : [rowId];
-        setRecordMenu({ x: e.clientX, y: e.clientY, rowIds });
+        setRecordMenu({ x: e.clientX, y: e.clientY, rowIds, ...(record.dataset.occurrence !== undefined && { occurrence: true }) });
       }}
     >
       {backgroundDrop && (
@@ -5828,7 +5968,24 @@ function DatabaseViewBody({
       {phoneTableView && phoneTools()}
       {!compact && !phoneTableView && (<div className={headTitle ? "database-compact-head" : "database-view-head"}>
       {headTitle}
-      <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
+      <ScrollFade
+        className="database-tabs"
+        role="group"
+        aria-label={t("Ansichten", "Views")}
+        after={
+          <div className="database-tabs-measure" ref={tabMeasure} aria-hidden="true" inert>
+            {views.map((v) => {
+              const Icon = viewIcons[v.type];
+              return (
+                <span key={v.id}>
+                  <Icon size={15} />
+                  {v.name}
+                </span>
+              );
+            })}
+          </div>
+        }
+      >
         {viewTabs.shown.map((v) => {
           const Icon = viewIcons[v.type];
           if (renamingView === v.id && !phoneLayout)
@@ -6640,7 +6797,7 @@ function DatabaseViewBody({
                   {g.value !== null && groupField && isTagField(groupField) && <TagSymbol icon={tagByName(tagOptions.tags, g.label).icon} />}
                   {g.label}
                 </span>
-                <WipCount count={g.rows.length} limit={view.wip?.[g.key]} />
+                {(!groupSettings.hideCounts || view.wip?.[g.key]) && <WipCount count={g.rows.length} limit={view.wip?.[g.key]} />}
                 {viewEditable && (
                   <button
                     className="group-drag"
@@ -6692,9 +6849,10 @@ function DatabaseViewBody({
               )}
             </section>
           ))}
-          {/* An embedded board has no toolbar, so no group list: its dashed box. */}
-          {compact && canAddGroup && groupField && (
-            <AddBoardGroup disabled={schemaBusy} existing={groupField.options || []} onAdd={addBoardGroupOption} />
+          {/* "+ New group" after the last column: a quiet button (the group
+              list has the same row); an embedded board's dashed box. */}
+          {canAddGroup && groupField && (
+            <AddBoardGroup ghost={!compact} disabled={schemaBusy} existing={groupField.options || []} onAdd={addBoardGroupOption} />
           )}
           {/* Nothing to group by (#933): the first column creates a select
               property ("Status") and groups the board by it. */}
@@ -6835,14 +6993,41 @@ function DatabaseViewBody({
           }}
         />
       )}
-      {view.type === "gallery" && (
-        <div className={`gallery gallery-size-${galleryConfig.size}${galleryCovers ? "" : " gallery-plain"}`}>
-          {shown.slice(0, rowLimit).map((r) => card(r))}
-          {shown.length > rowLimit && (
-            <MoreRows auto remaining={shown.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />
-          )}
-        </div>
-      )}
+      {view.type === "gallery" &&
+        (grouped ? (
+          // Grouped (#gallery sections): a header with the group's chip, its
+          // count, "…" and "+", then its cards and a "+ New" card.
+          <div className="gallery-groups">
+            {groups.map((g) => {
+              const limit = groupLimits[g.key] ?? ROW_STEP;
+              return (
+                <section key={g.key} className="gallery-group" aria-label={t(`Gruppe ${g.label}`, `Group ${g.label}`)}>
+                  {groupHeader(g, true)}
+                  {!collapsed(g.key) && (
+                    <div className={`gallery gallery-size-${galleryConfig.size}${galleryCovers ? "" : " gallery-plain"}`}>
+                      {g.rows.slice(0, limit).map((r) => card(r, g.key))}
+                      {g.rows.length > limit && (
+                        <MoreRows
+                          remaining={g.rows.length - limit}
+                          onMore={() => setGroupLimits((current) => ({ ...current, [g.key]: limit + ROW_STEP }))}
+                        />
+                      )}
+                      {editable && (canGroupEdit || g.value === null) && galleryNewCard(g)}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        ) : (
+          <div className={`gallery gallery-size-${galleryConfig.size}${galleryCovers ? "" : " gallery-plain"}`}>
+            {shown.slice(0, rowLimit).map((r) => card(r))}
+            {shown.length > rowLimit && (
+              <MoreRows auto remaining={shown.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />
+            )}
+            {editable && shown.length <= rowLimit && galleryNewCard()}
+          </div>
+        ))}
       {view.type === "list" && (
         <div className={`record-list relative${listTitleWidth ? " record-list-sized" : ""}`} ref={listRef}>
           {viewEditable && shown.length > 0 && (
@@ -6862,7 +7047,7 @@ function DatabaseViewBody({
                 >
                   {groupHeader(g)}
                   {!collapsed(g.key) &&
-                    nestedRows(g, (r, key) => listRow(r, key), false)}
+                    nestedRows(g, listRow, false)}
                 </section>
               ))
             : [
@@ -6897,6 +7082,29 @@ function DatabaseViewBody({
           onSchedule={(input) => rowChange(input, (sent) => mutate({ pageId: page.id, ...sent }))}
           titleText={recordTitleText}
           readOnlyFields={data.readOnlyFields}
+          editDateRequest={editDateRequest}
+          openSetting={
+            <label className="calendar-setting">
+              <span>{t("Einträge öffnen als", "Open records as")}</span>
+              <Select
+                aria-label={t("Einträge öffnen als", "Open records as")}
+                disabled={!viewEditable}
+                value={view.recordOpen || ""}
+                onChange={(e) =>
+                  updateView({
+                    recordOpen: recordOpenModes.find((mode) => mode === e.target.value),
+                  }).catch(reportError)
+                }
+              >
+                <option value="">{t(`Wie die Datenbank (${t(recordOpenLabels[recordLayout.open])})`, `Like the database (${t(recordOpenLabels[recordLayout.open])})`)}</option>
+                {recordOpenModes.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {t(recordOpenLabels[mode])}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          }
         />
       )}
       {view.type === "timeline" && (
@@ -6913,6 +7121,7 @@ function DatabaseViewBody({
           viewEditable={viewEditable}
           selectedId={dockedId}
           readOnlyFields={data.readOnlyFields}
+          headerExtra={phoneLayout ? undefined : <CalendarSubscribe pageId={page.id} viewId={view.id} />}
           onOpen={setRowId}
           onView={updateView}
           onSchedule={(input) => rowChange(input, (sent) => mutate({ pageId: page.id, ...sent }))}
@@ -9697,6 +9906,9 @@ function DatabaseViewBody({
               label: v.default ? t("Nicht mehr Standardansicht", "No longer the default view") : t("Als Standardansicht festlegen", "Set as default view"),
               run: () => setDefaultView(v.id).catch(reportError),
             },
+            ...((v.type === "calendar" || v.type === "timeline") && subscribeShown
+              ? [{ icon: <CalendarPlus />, label: t("Kalender abonnieren …", "Subscribe to calendar …"), run: () => setSubscribeView(v.id) }]
+              : []),
             "separator",
             { icon: <ArrowLeft />, label: t("Nach links", "Move left"), disabled: index === 0, run: () => reorderView(v.id, views[index - 1].id, false)?.catch(reportError) },
             { icon: <ArrowRight />, label: t("Nach rechts", "Move right"), disabled: index === views.length - 1, run: () => reorderView(v.id, views[index + 1].id, true)?.catch(reportError) },
@@ -9709,6 +9921,9 @@ function DatabaseViewBody({
             <ContextMenu x={viewMenu.x} y={viewMenu.y} label={t("Ansicht", "View")} onClose={() => setViewMenu(null)} items={items} />
           );
         })()}
+      {subscribeView && (
+        <SubscribeDialog pageId={page.id} viewId={subscribeView} open onClose={() => setSubscribeView(null)} />
+      )}
       {/* Renaming on phones: a sheet (the tabs rename in place). */}
       {renamingView &&
         phoneLayout &&
@@ -9758,7 +9973,7 @@ function DatabaseViewBody({
                 types={editable && allowFieldChanges ? propertyTypes(f).map((x) => ({ id: x.type, label: x.label, disabled: x.disabled })) : []}
                 sorted={view.sorts.find((x) => x.field === f.id)?.direction}
                 grouped={view.groupBy === f.id}
-                groupable={["table", "list", "board"].includes(view.type) && canGroupField(f)}
+                groupable={["table", "list", "board", "gallery"].includes(view.type) && canGroupField(f)}
                 calculation={calculationFor(view.calculations, f.id) ?? "auto"}
                 calculations={view.type === "table" ? calculationChoices(f) : []}
                 canDelete={f.id !== fields[0]?.id}
@@ -9811,6 +10026,7 @@ function DatabaseViewBody({
           }}
           onQrLabels={() => setQrLabels({ rowIds: recordMenu.rowIds })}
           onUnschedule={unschedule ? () => act(unschedule).catch(reportError) : undefined}
+          onEditDate={recordMenu.rowIds.length === 1 && !recordMenu.occurrence && calendarDateEditable(recordMenu.rowIds[0]) ? () => setEditDateRequest({ rowId: recordMenu.rowIds[0] }) : undefined}
           onRemind={() => {
             const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
             if (row) openPageReminder({ pageId: page.id, rowId: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) });
@@ -10039,8 +10255,9 @@ function BoardGroupList({
   items: { key: string; label: string; chip: ReactNode; hidden: boolean }[];
   editable: boolean;
   busy: boolean;
-  tint: boolean;
-  onTint: (on: boolean) => void;
+  // A board's colour switch; a gallery has none.
+  tint?: boolean;
+  onTint?: (on: boolean) => void;
   onHide: (keys: string[], hidden: boolean) => void;
   onMove: (key: string, target: number) => void;
   add: ReactNode;
@@ -10049,10 +10266,12 @@ function BoardGroupList({
   const allHidden = items.length > 0 && items.every((g) => g.hidden);
   return (
     <div className="board-group-list">
-      <label className="checkbox-label">
-        <input type="checkbox" checked={tint} disabled={!editable} onChange={(e) => onTint(e.target.checked)} />
-        {t("Spalten einfärben", "Color columns")}
-      </label>
+      {onTint && (
+        <label className="checkbox-label">
+          <input type="checkbox" checked={!!tint} disabled={!editable} onChange={(e) => onTint(e.target.checked)} />
+          {t("Spalten einfärben", "Color columns")}
+        </label>
+      )}
       <div className="board-group-list-head">
         <strong>{t("Gruppen", "Groups")}</strong>
         {editable && items.length > 0 && (
@@ -10115,11 +10334,14 @@ function AddBoardGroup({
   disabled,
   onAdd,
   row,
+  ghost,
 }: {
   existing: string[];
   disabled: boolean;
   // A row of the group list ("+ New group") instead of the dashed box.
   row?: boolean;
+  // After a board's last column: "+ New group" without a box.
+  ghost?: boolean;
   onAdd: (name: string) => ReturnType<CommandRunner>;
 }) {
   const t = useT();
@@ -10190,9 +10412,9 @@ function AddBoardGroup({
       </div>
     </form>
   ) : (
-    <button type="button" className={`board-add-group self-start${row ? " board-add-group-row" : ""}`} onClick={() => setOpen(true)}>
+    <button type="button" className={`board-add-group self-start${row ? " board-add-group-row" : ""}${ghost ? " board-add-group-ghost" : ""}`} onClick={() => setOpen(true)}>
       <Plus size={16} />
-      {row ? t("Neue Gruppe", "New group") : t("Gruppe hinzufügen", "Add group")}
+      {row || ghost ? t("Neue Gruppe", "New group") : t("Gruppe hinzufügen", "Add group")}
     </button>
   );
 }

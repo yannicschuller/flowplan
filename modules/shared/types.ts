@@ -225,8 +225,10 @@ export type View = {
     sort: "manual" | "asc" | "desc";
     collapsed: string[];
     order?: string[];
-    // Board: groups switched off in the view's group list (the eye).
+    // Groups switched off in the view's group list (the eye).
     hidden?: string[];
+    // No record count next to each group's name.
+    hideCounts?: boolean;
   };
   dateField?: string;
   endDateField?: string;

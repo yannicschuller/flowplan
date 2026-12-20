@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { openPageMenu } from "./page-top-bar";
 import { createdResult } from "../helpers/created-result";
 
@@ -6,6 +6,18 @@ import { createdResult } from "../helpers/created-result";
 // plain field until the formatted composer has loaded: what is typed right
 // after focusing it, while the composer still loads, all reaches the composer.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+async function holdComposerLoad(page: Page) {
+  let release = () => {};
+  const typed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/*.js", async (route) => {
+    await typed;
+    await route.continue();
+  });
+  return release;
+}
 
 test("typing right after focusing the comment field keeps every key while the composer loads", async ({ page }, info) => {
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -26,14 +38,7 @@ test("typing right after focusing the comment field keeps every key while the co
   // composer's chunk is still loading meanwhile. Then the typing goes on,
   // key by key without waiting, while the chunk arrives and the composer
   // takes the field over.
-  let release = () => {};
-  const typed = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/*.js", async (route) => {
-    await typed;
-    await route.continue();
-  });
+  const release = await holdComposerLoad(page);
   await plain.focus();
   await page.keyboard.type("Schnell getippt, ");
   release();
@@ -61,10 +66,12 @@ test("the hidden composer takes no focus while the caret holds the takeover", as
   await (await openPageMenu(page)).getByRole("menuitem", { name: "Kommentare", exact: true }).click();
   const plain = page.getByPlaceholder("Kommentar hinzufügen …");
   await expect(plain).toBeVisible({ timeout: 20_000 });
+  const release = await holdComposerLoad(page);
   await plain.focus();
   await page.keyboard.type("Entwurf");
   // The caret before the end keeps the takeover waiting.
   await page.keyboard.press("ArrowLeft");
+  release();
   const field = page.locator(".comments-panel .comment-input");
   await expect(field).toHaveCount(1, { timeout: 20_000 });
   await expect(plain).toBeVisible();

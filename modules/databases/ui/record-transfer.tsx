@@ -3,7 +3,7 @@ import type { Hosts } from "@/modules/ui/host-slots";
 import { databaseError, useDatabaseAction, useLatestRequest } from "./database-action";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useCallback, useId, useState } from "react";
-import { ArrowSquareOut, BellRinging, CalendarX, Clock, Copy, ArrowsLeftRight, CopySimple, DotsThree, Link as LinkIcon, NotePencil, QrCode, SquaresFour, Star, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, BellRinging, CalendarBlank, CalendarX, Clock, Copy, ArrowsLeftRight, CopySimple, DotsThree, Link as LinkIcon, NotePencil, QrCode, SquaresFour, Star, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, PageIcon, api } from "@/modules/ui/ui/ui";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
@@ -34,6 +34,7 @@ export function RecordMenu({
   onQrLabels,
   onRemind,
   onUnschedule,
+  onEditDate,
   starred,
   onFavorite,
   onCopyLink,
@@ -58,6 +59,8 @@ export function RecordMenu({
   // "Termin entfernen" (#970): in a timeline or calendar, a record with a
   // date that this person may change.
   onUnschedule?: () => void;
+  // "Termin bearbeiten …": in a calendar, the record's date dialog.
+  onEditDate?: () => void;
   // One record: favourite it, copy its link; when it was last edited.
   starred?: boolean;
   onFavorite?: () => void;
@@ -74,6 +77,7 @@ export function RecordMenu({
     if (onFavorite)
       first.push({ icon: <Star weight={starred ? "fill" : "regular"} />, label: starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites"), run: onFavorite });
     if (onOpen) first.push({ icon: <ArrowSquareOut />, label: t("Öffnen in", "Open in"), run: () => {}, submenu: openAsItems(t, { beside: true }, onOpen) });
+    if (onEditDate) first.push({ icon: <CalendarBlank />, label: t("Termin bearbeiten …", "Edit date …"), run: onEditDate });
     if (onCopyLink) first.push({ icon: <LinkIcon />, label: t("Link kopieren", "Copy link"), run: onCopyLink });
     if (editable) first.push({ icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: onDuplicate });
     if (editable) first.push({ icon: <ArrowsLeftRight />, label: t("Verschieben nach …", "Move to …"), run: () => onTransfer("move") });

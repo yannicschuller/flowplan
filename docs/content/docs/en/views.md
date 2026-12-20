@@ -4,7 +4,7 @@ keywords: view, kanban, board, group by, grouping, swimlanes, columns, calendar,
 
 # Views
 
-A database can have as many views as you like, each with its own layout, filters, sorting and groups.
+A database has as many views as you like, with their own layout, filters, sorting and groups.
 
 {since=0.12.0} Records without a value sort last, even descending.
 
@@ -16,15 +16,14 @@ New view: **+** next to the view tabs, then click one of the {{facts.views|word}
 
 A **right-click** or a click on the shown view tab opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (the records are kept; the last view cannot be deleted). Drag tabs to reorder them; a double-click renames. On touch screens a long press opens the menu.
 
-**Default view:** the view that appears first when the database is opened – the board instead of the table, for example. Without it, the first view opens. A star in the tab marks it; it can also be set in the view settings.
+**Default view:** appears first when the database opens (without one, the first view); a star in the tab marks it.
 
 ## Reordering records by dragging
 
 In tables, lists, feeds, boards and galleries, records can be dragged by their **handle** (⋮⋮); cards also by the whole card with the mouse.
 
-- **Mouse:** dragging starts only after the pointer has moved a few pixels – a simple click still opens the record, or on the handle the **Move record** dialog. A lifted copy follows the pointer; a blue line shows the target. Over a group header it lands at that group's end.
-- **Scrolling at the edges:** the view scrolls along near its edge.
-- **Cancel:** <kbd>Esc</kbd> during the drag puts everything back; nothing is changed.
+- **Mouse:** dragging starts only after a few pixels; a click still opens the record, or on the handle **Move record**. A lifted copy follows the pointer; a blue line shows the target. Over a group header it lands at that group's end.
+- Near its edge the view scrolls along; <kbd>Esc</kbd> cancels without changing anything.
 - **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A short tap opens **Move record**. On boards the card handle and the column handle drag right away.
 - **Keyboard:** focus the handle, <kbd>Space</kbd> lifts the record, <kbd>↑</kbd>/<kbd>↓</kbd> move it (on boards <kbd>←</kbd>/<kbd>→</kbd> to the next column, <kbd>Home</kbd>/<kbd>End</kbd> to the start or end), <kbd>Space</kbd> or <kbd>Enter</kbd> drops it, <kbd>Esc</kbd> cancels. ++Alt ↑/↓++ still moves it by one place at once.
 - A record can also be dragged onto a **database in the sidebar** this way (see [Copy and move records](/databases#copy-and-move-records)).
@@ -47,31 +46,31 @@ The kanban view groups cards into columns, for example by status, select, person
 
 - Move cards by drag and drop – into another column this changes the grouping property; the target column opens a gap.
 - **New** at the foot of a column, a bordered row in the column's colour, creates a record right in that group.
-- The header shows name and count; **…** collapses, moves or hides the column. "No group" collects records without a value and only appears when there are such records – or while you drag a card, to clear its group. {since=0.11.6}
+- The header shows name and count; **…** opens **Edit groups**, **Hide count**, collapse, move, **Hide group** and the option's colours {since=0.15.1}. "No group" collects records without a value and only appears when there are such records – or while you drag a card, to clear its group. {since=0.11.6}
 - **Columns and swimlanes:** the **Group** chip in the toolbar opens **Group by**: **Automatic** – the default – takes the first select property, or pick any property. Once a property is picked, **Swimlanes by** splits the board into rows by a second one (**No swimlanes** removes them); **Hide empty groups**, **Sort groups** and **Color columns** follow below. {since=0.15.1}
-- **Groups** in that popover: ▲▼ reorders, the eye hides a column (the records stay), **Hide all** hides all, **New group** creates your own status as a new option and column. {since=0.15.1}
+- **Groups** in that popover: ▲▼ reorders, the eye hides a column (the records stay), **Hide all** hides all, **New group** (also after the last column) creates a new option and column. {since=0.15.1}
 - Without a select property, the board offers **Add group**: it creates a "Status" property with your group as its option and groups the board by it; records stay in "No group". {since=0.13.3}
 - {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations (grey with an icon or dot), people, date, the rest, then the number of comments. **Color columns** (on by default) tints each column and its cards in its option's colour.
-- With multi-select and relations, a card can appear in several columns; moving it only replaces the respective assignment.
+- With multi-select and relations, a card shows in several columns; moving it only replaces that assignment.
 - With a mouse, a pencil (rename in place) and **…** (the record's menu) appear on a card on hover or focus, and the handle at its bottom right. On touch devices the handle stays: drag cards by it (swiping scrolls) and columns by the ⋮⋮ handle in their header. <kbd>Esc</kbd> cancels. {since=0.15.1}
 
 ## Calendar
 
 Month, week and day view by a date field.
 
-- Week and day show an hourly grid with an all-day row and overlaps placed side by side.
+- Week and day: an hourly grid with an all-day row, overlaps side by side.
 - Move appointments in 15-minute steps, extend or shorten them at their edges.
 - Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices by their ⋮⋮ handle; the target day gets a dashed outline, <kbd>Esc</kbd> cancels. With the keyboard, ++Alt ←/→++ moves a focused entry by one day, ++Alt ↑/↓++ in the month view by one week.
-- A click on an hour creates an appointment, **All day +** an all-day record.
-- Every view has its own time zone; without a setting the browser's applies. When it differs from your device's, it shows below the header; otherwise the options panel has the field. {since=0.11.0}
+- Every view has its own time zone (else the browser's); when it differs from your device's, it shows below the header, otherwise in the options. {since=0.11.0}
 - The **week start** (Monday or Sunday) can be set per view; without a setting it follows the reader's language – Sunday in [English (US)](/languages), Monday otherwise.
-- Keyboard: ++Alt ↑/↓++ moves by 15 minutes, ++Alt ←/→++ by one day.
-- **Header:** **‹ Today ›** and the month at the left, **Month/Week/Day** at the right; the sliders icon (**Calendar options**) opens a panel with week start, weekends, **Go to date**, time zone, **Plan a meeting** and **Subscribe**. {since=0.15.1}
-- **On a phone** {since=0.11.0}: the month shows all seven days with the titles as short bars. Tap a day to see its records below – with the ⋮⋮ handle to move one to another day, the calendar icon for its date and **+ New** for a record on that day. The week shows three days at a time and swipes sideways.
+- In week and day, ++Alt ↑/↓++ moves by 15 minutes.
+- **Header:** the month at the left, **Subscribe** and **‹ Today ›** at the right. The **Calendar options** hold the view (month, week, day), date property, open as, weekends, icons, **Wrap titles**, week start, **Go to date**, time zone and **Plan a meeting**. {since=0.15.1}
+- New records: a month day's **+** (on hover or by keyboard), an hour or **All day +**. Records over several days are one bar per week; right-clicking opens their menu with **Edit date …**. {since=0.15.1}
+- **On a phone** {since=0.11.0}: the month shows all seven days with the titles as short bars. A tap on a day lists its records below – with the ⋮⋮ handle to move, the calendar icon for the date and **+ New**. The week shows three days at a time and swipes sideways.
 
 ### Subscribe to a calendar
 
-**Subscribe** in the calendar view creates your personal link for Apple Calendar, Google Calendar or Outlook. It shows the records of this view with its filters – only what you may see – and recurrences as series. The link is secret and shown only once; **Create new link** invalidates the old one, **End subscription** switches it off. If you lose access to the database, the link returns nothing anymore.
+**Subscribe** in a calendar or timeline (also in the view's menu) creates your personal link for Apple Calendar, Google Calendar or Outlook. It shows the records of this view with its filters – only what you may see – and recurrences as series. The link is secret and shown only once; **Create new link** invalidates the old one, **End subscription** switches it off. If you lose access to the database, the link returns nothing anymore.
 
 ### Sync both ways (CalDAV)
 
@@ -136,9 +135,11 @@ Cards with a preview image and every ticked property that has a value (as on the
 
 {since=0.14.0} New galleries start with **Cover, else first image**.
 
+{since=0.15.1} **Group** splits the gallery into sections; the **+ New** card ends it.
+
 ## List
 
-Compact rows with the title and up to three filled-in properties, good for long collections.
+Compact rows with the title and up to three filled-in properties, good for long collections. The pencil on hover renames. {since=0.15.1}
 
 Drag the titles' right edge to set their width, so the properties follow right after them; double-click it for automatic. {since=0.13.3}
 
@@ -159,9 +160,9 @@ Tick off tasks with large boxes, grouped: [Checklist](/databases-on-phones#check
 **Configure chart** (with edit rights only) chooses columns, bars, line or donut, the grouping and the calculation – count, sum, average, minimum, maximum. Dates group by day, week, month or year; a data point shows its records; **Results as CSV** exports the values you may read.
 
 - **Series** split every group by another property, side by side or stacked.
-- **More values** put up to four additional calculations next to the main value, such as "sum of costs" next to "sum of revenue" per month. Every value becomes a series of its own with a legend; series and more values cannot be combined.
+- **More values** put up to four additional calculations next to the main value. Every value becomes a series of its own with a legend; series and more values cannot be combined.
 
-**Sankey diagram (flows)** is one more chart type: every record flows from the value of its **source** to the value of its **target** – two properties such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** such as `€`. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV. Flow diagrams also exist as a block in documents, see [flow diagrams](/en/math-and-code#formulas-diagrams-and-code).
+**Sankey diagram (flows)** is one more chart type: every record flows from the value of its **source** to the value of its **target** – two properties such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** such as `€`. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV.
 
 ## Form
 
@@ -169,7 +170,7 @@ Collects records through a form, also from people without an account. See [Forms
 
 ## Linked databases
 
-In a document, `/db` shows a view of an existing database. The embed has its own views, filters and sorting; records and their changes still belong to the source. The source name in the header opens the full database.
+In a document, `/db` shows a view of an existing database. The embed has its own views, filters and sorting; records still belong to the source. The source name in the header opens the full database.
 
 **Compact** and **Full width**: see [Blocks](/blocks#linked-databases-compact-and-full-width). {since=0.13.0}
 

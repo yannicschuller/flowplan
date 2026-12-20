@@ -758,6 +758,8 @@ export type View = {
     timeZone: string;
     weekStart?: "monday" | "sunday";
     showWeekends?: boolean;
+    showIcons?: boolean;
+    wrapTitles?: boolean;
   };
   filters: ({
     field: string;
@@ -842,6 +844,7 @@ export type View = {
     collapsed: string[];
     order?: string[];
     hidden?: string[];
+    hideCounts?: boolean;
   };
   dateField?: string;
   endDateField?: string;
@@ -4816,6 +4819,8 @@ export type CommandDatabaseUpdate = {
       timeZone: string;
       weekStart?: "monday" | "sunday";
       showWeekends?: boolean;
+      showIcons?: boolean;
+      wrapTitles?: boolean;
     };
     filters: ({
       field: string;
@@ -4900,6 +4905,7 @@ export type CommandDatabaseUpdate = {
       collapsed: string[];
       order?: string[];
       hidden?: string[];
+      hideCounts?: boolean;
     };
     dateField?: string;
     endDateField?: string;

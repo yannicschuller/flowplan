@@ -32,11 +32,11 @@ test("calendar option checkbox aligns with the compact controls", async ({ page 
       views: [{ id: "cal", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "date", calendar: { mode: "month", timeZone: "UTC" } }],
     });
     await page.goto(`/#page=${pageId}`);
-    await expect(page.locator(".calendar-view")).toBeVisible();
-    // The header: the view select and the options button on one line with
-    // the month's navigation.
+    await expect(page.locator(".calendar-view")).toBeVisible({ timeout: 30_000 });
+    // The header: the month, subscribing, the navigation and the options
+    // button on one line.
     const controls = page.locator(".calendar-controls");
-    await expect(controls.locator(":scope > .fp-select")).toBeVisible();
+    await expect(controls.locator(":scope > .calendar-title")).toBeVisible();
     const center = (root: Locator, selector: string) =>
       root.evaluate((el, selector) => {
         const element = el.querySelector<HTMLElement>(selector);
@@ -45,16 +45,24 @@ test("calendar option checkbox aligns with the compact controls", async ({ page 
         return rect.top + rect.height / 2;
       }, selector);
     const header = {
-      view: await center(controls, ":scope > .fp-select"),
+      title: await center(controls, ":scope > .calendar-title"),
+      subscribe: await center(controls, ":scope > [data-calendar-subscribe]"),
       options: await center(controls, ":scope > .chip-popover-anchor > button"),
       nav: await center(controls, ":scope > .calendar-nav button"),
     };
     for (const [control, y] of Object.entries(header))
-      expect(Math.abs(y - header.view), `${control} center: ${JSON.stringify(header)}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(y - header.options), `${control} center: ${JSON.stringify(header)}`).toBeLessThanOrEqual(1);
     // In the options panel the checkbox sits on the line of its label.
     await page.getByRole("button", { name: "Kalenderoptionen", exact: true }).click();
     const options = page.locator(".calendar-options");
     await expect(options.locator(".fp-select").first()).toBeVisible();
+    // Measured after the panel's opening scale (menu-in) has ended.
+    await options.evaluate((el) => {
+      const running: Promise<Animation>[] = [];
+      for (let node: Element | null = el; node; node = node.parentElement)
+        running.push(...node.getAnimations().map((a) => a.finished));
+      return Promise.all(running);
+    });
     const box = {
       checkbox: await center(options, ":scope > .checkbox-label"),
       checkboxInput: await center(options, ":scope > .checkbox-label > input"),

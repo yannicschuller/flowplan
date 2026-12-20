@@ -3042,7 +3042,7 @@ span.task-status-icon[data-status="done"]::after {
   background: var(--bg);
   box-shadow: 0 4px 14px -4px #1d1a1440;
   color: var(--secondary);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .image-tools > button {
   display: grid;
@@ -10522,7 +10522,8 @@ tr.order-drop-after > td {
    take --list-title-width (less where the row is narrower) and the
    properties follow right after them. The handle sits on the titles' edge
    (--list-title-edge) over the whole list. */
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) {
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer),
+.record-list-sized .record-list-item > .record-list-body {
   justify-content: flex-start;
 }
 .record-list-sized .record-list-title {
@@ -10532,7 +10533,8 @@ tr.order-drop-after > td {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child,
+.record-list-sized .record-list-item > .record-list-body > span:last-child {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
@@ -13969,7 +13971,7 @@ img.inline-comment-mark {
     0 2px 6px #1424440f;
   font-size: var(--text-md);
   transform-origin: top center;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 /* In a dialog: against the window, so it neither scrolls the dialog nor is
    cut off by it (#219, modules/ui/ui/select.tsx). */
@@ -14115,6 +14117,8 @@ tr.row-sliding > td {
   --motion-fast: 100ms;
   --motion-base: 150ms;
   --motion-slow: 200ms;
+  /* Menus and popovers: a little slower, from 96 % of their size. */
+  --motion-menu: 200ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   /* Where entering elements start: 98 % of their size, and the full
      distance of a slide (a factor). */
@@ -14127,6 +14131,7 @@ tr.row-sliding > td {
   --motion-fast: 70ms;
   --motion-base: 100ms;
   --motion-slow: 120ms;
+  --motion-menu: 70ms;
   --motion-scale: 1;
   --motion-move: 0;
 }
@@ -15019,7 +15024,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   z-index: 3;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 /* The rail: creation and drawing tools, the "+" panel at its end. */
 .wb-toolbar .wb-has-menu {
@@ -15096,7 +15101,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   font-size: var(--text-md);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-plus-search {
   display: flex;
@@ -15276,7 +15281,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   box-shadow: var(--shadow);
   z-index: 4;
   font-size: var(--text-sm);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 /* A menu of the bar (arrange, link, tags, "Mehr") is above the text field
    being edited (.wb-editor, z-index 5): under it, the field took the clicks
@@ -15496,7 +15501,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   translate: -50% 0;
   /* Placed with translate: fades and scales, never slides (#260). */
   transform-origin: bottom center;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-present span {
   padding: 0 8px;
@@ -15695,7 +15700,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   box-shadow: var(--shadow);
   font-size: var(--text-md);
   user-select: text;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-comment-head {
   display: flex;
@@ -15843,7 +15848,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-size: var(--text-md);
   box-shadow: var(--shadow);
   transform-origin: top center;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-timer strong {
   font-variant-numeric: tabular-nums;
@@ -15890,7 +15895,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   font-size: var(--text-md);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-panel p {
   margin: 0;
@@ -16079,7 +16084,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-sheet h3 {
   margin: 0 6px 4px;
@@ -16147,7 +16152,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   font-size: var(--text-md);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .whiteboard.wb-layout-dock .wb-actions {
   left: auto;
@@ -18744,7 +18749,7 @@ button.task-assignee {
     0 0 0 1px var(--border),
     0 18px 40px -12px #1d1a1440;
   transform-origin: top left;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .emoji-suggest-list {
   display: flex;
@@ -19973,7 +19978,7 @@ h3 .block-reactions {
   color: var(--bg);
   font-size: var(--text-md);
   box-shadow: var(--shadow);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-presenting button {
   padding: 3px 10px;
@@ -20486,7 +20491,7 @@ h3 .block-reactions {
   border-radius: 12px;
   background: var(--bg);
   box-shadow: 0 12px 32px -8px #1d1a1440, 0 2px 6px #1d1a1418;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 /* Placed with translate (and left/top from the script); the opening
    animation scales from the anchor and never touches translate (#260):
@@ -26698,7 +26703,7 @@ td.ai-filled {
   font-size: var(--text-md);
   text-align: left;
   transform-origin: top left;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .chip-popover:focus {
   outline: none;
@@ -35663,6 +35668,439 @@ td > span > .required-missing:only-child {
   padding: 14px 16px;
   gap: 8px;
 }
+
+/* Views, round 3: calendar, board, gallery and list closer to Notion. */
+:root {
+  /* Today in the calendar and the timeline: a filled circle on the day
+     number (white digits, 4.5:1) and, as text, the darker ink. */
+  --today: #d1453b;
+  --today-ink: #b83228;
+}
+[data-theme="dark"] {
+  --today: #d1453b;
+  --today-ink: #ff8a80;
+}
+.timeline-view {
+  --timeline-today: var(--today);
+}
+.timeline-axis-bottom.is-today::before {
+  background: var(--today);
+}
+/* The calendar's head: the month at the left; subscribing, ‹ Today › and
+   the options at the right. */
+.calendar-controls {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.calendar-controls h3.calendar-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.calendar-controls [data-calendar-subscribe],
+.timeline-controls [data-calendar-subscribe] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--secondary);
+}
+@media (hover: hover) {
+  .calendar-controls [data-calendar-subscribe]:hover,
+  .timeline-controls [data-calendar-subscribe]:hover {
+    background: var(--hover);
+  }
+}
+.calendar-today-button {
+  border-color: transparent;
+  background: transparent;
+}
+/* A month's day: the number at the right (today in a filled circle), a
+   "+" at the left on hover or keyboard focus; weekends lightly tinted. */
+.calendar-grid:not(.compact) .calendar-day {
+  padding: 3px 6px 6px;
+}
+.calendar-day.other-month {
+  background: var(--bg);
+}
+.calendar-day.weekend {
+  background: var(--surface);
+}
+.calendar-day-head {
+  min-height: 24px;
+  margin-bottom: 4px;
+}
+.calendar-day-number {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0 4px;
+  border-radius: 12px;
+  color: var(--secondary);
+  font-size: var(--text-fixed-md);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.calendar-day.other-month .calendar-day-number {
+  color: var(--muted);
+}
+.calendar-day .calendar-day-number.today,
+.calendar-day .today {
+  background: var(--today);
+  color: #fff !important;
+}
+.calendar-day-add.icon-button {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--secondary);
+  opacity: 0;
+}
+.calendar-day:hover .calendar-day-add,
+.calendar-day-add:focus-visible {
+  opacity: 1;
+}
+/* No hover on touch screens: the "+" stays in view. */
+@media (hover: none) {
+  .calendar-day-add.icon-button {
+    opacity: 1;
+  }
+}
+/* Entries as white cards with a hairline ring; the date button only on
+   hover or focus (touch screens keep it). */
+.calendar-grid:not(.compact) .calendar-chip,
+.calendar-all-day .calendar-chip {
+  position: relative;
+  min-height: 28px;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 2px 4px rgb(0 0 0 / 4%);
+}
+@media (hover: hover) {
+  .calendar-grid:not(.compact) .calendar-chip:hover,
+  .calendar-all-day .calendar-chip:hover {
+    background: var(--hover);
+  }
+}
+.calendar-grid:not(.compact) .calendar-chip .calendar-event,
+.calendar-all-day .calendar-chip .calendar-event {
+  margin: 0;
+  padding: 3px 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-fixed-md);
+  font-weight: 600;
+  line-height: 22px;
+}
+.calendar-event .calendar-event-icon {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.calendar-chip .calendar-event-time {
+  color: var(--secondary);
+  font-weight: 500;
+}
+.calendar-chip.wrap .calendar-event {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) and (pointer: fine) {
+  .calendar-grid:not(.compact) .calendar-chip .calendar-edit,
+  .calendar-all-day .calendar-chip .calendar-edit {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    height: 24px;
+    border-radius: 4px;
+    background: var(--hover);
+    opacity: 0;
+  }
+  .calendar-chip:hover .calendar-edit,
+  .calendar-chip:focus-within .calendar-edit {
+    opacity: 1;
+  }
+}
+/* An entry of several days: one bar across its days in each week row,
+   joined over the day lines, its title only where the bar starts. */
+.calendar-chip-slot {
+  height: 28px;
+  margin-bottom: 4px;
+}
+.calendar-grid:not(.compact) .calendar-chip.joins-before {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.calendar-grid:not(.compact) .calendar-chip.joins-after {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.calendar-grid:not(.compact) .calendar-chip.continues {
+  margin-left: -6px;
+}
+.calendar-grid:not(.compact) .calendar-chip.goes-on {
+  margin-right: -7px;
+}
+.calendar-chip.continues :is(.calendar-event-title, .calendar-event-time, .calendar-event-icon) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.calendar-grid:not(.compact) .calendar-chip.calendar-span.goes-on:not(.continues) .calendar-event {
+  overflow: visible;
+}
+.calendar-grid:not(.compact) .calendar-chip.calendar-span.goes-on:not(.continues) .calendar-event-title {
+  position: relative;
+  z-index: 2;
+  display: inline-block;
+  max-width: calc(var(--calendar-span, 1) * (100% + 13px) - 13px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  pointer-events: none;
+}
+/* A new month slides in from the side it comes from. */
+.calendar-grid.calendar-slide-next {
+  animation: calendar-from-right var(--motion-slow) var(--ease-standard) backwards;
+}
+.calendar-grid.calendar-slide-previous {
+  animation: calendar-from-left var(--motion-slow) var(--ease-standard) backwards;
+}
+@keyframes calendar-from-right {
+  from {
+    opacity: 0;
+    translate: calc(16px * var(--motion-move)) 0;
+  }
+}
+@keyframes calendar-from-left {
+  from {
+    opacity: 0;
+    translate: calc(-16px * var(--motion-move)) 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-grid:is(.calendar-slide-next, .calendar-slide-previous) {
+    animation: none;
+  }
+}
+[data-motion="off"] .calendar-grid:is(.calendar-slide-next, .calendar-slide-previous) {
+  animation: none;
+}
+/* Today's column in the week and day view: its date in the today ink. */
+.calendar-hours-heading.calendar-today {
+  box-shadow: inset 0 3px 0 var(--today);
+}
+.calendar-hours-heading.calendar-today > strong {
+  color: var(--today-ink);
+}
+
+/* Board columns 276 px apart by 12 px; a quiet "+ New group" after them. */
+.board:not(.board-swimlanes) {
+  gap: 12px;
+}
+.board-column:not(.collapsed) {
+  width: 276px;
+}
+.board-add-group.board-add-group-ghost:not(.open) {
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .board-add-group.board-add-group-ghost:not(.open):hover {
+    background: var(--hover);
+    color: var(--secondary);
+  }
+}
+/* The colours of a group's "…" menu. */
+.group-menu .dropdown-label {
+  padding: 6px 10px 2px;
+  color: var(--muted);
+  font-size: var(--text-fixed-sm);
+}
+.group-menu .dropdown-check {
+  margin-left: auto;
+}
+
+/* A gallery grouped into sections: header with chip, count, "…" and "+". */
+.gallery-groups {
+  display: grid;
+  gap: 18px;
+  padding-top: 6px;
+}
+.gallery-group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.gallery-group-header > .group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.gallery-group-header > .icon-button {
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gallery-group-header > .icon-button {
+    opacity: 0;
+  }
+  .gallery-group-header:hover > .icon-button,
+  .gallery-group-header:focus-within > .icon-button,
+  .gallery-group-header > .icon-button[data-state="open"] {
+    opacity: 1;
+  }
+}
+.gallery-group > .gallery {
+  padding-top: 8px;
+}
+/* A gallery card without pictures: a quiet area above the title. */
+.gallery.gallery-plain .record-card {
+  overflow: hidden;
+  padding-top: 0;
+}
+.gallery.gallery-plain .gallery-preview {
+  display: block;
+  height: 96px;
+  margin: 0 -16px 4px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  transition: background-color 0.15s ease;
+}
+@media (hover: hover) {
+  .gallery.gallery-plain .record-card:hover .gallery-preview {
+    background: var(--hover);
+  }
+}
+/* The "+ New" card at the end of a gallery or section. */
+.gallery-new-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 96px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-fixed-md);
+}
+@media (hover: hover) {
+  .gallery-new-card:hover {
+    background: var(--hover);
+    color: var(--secondary);
+  }
+}
+
+/* List rows: 34 px, the title in 14 px semibold, a grey hover and the
+   pencil for renaming on hover or focus (a mouse). */
+.record-list-item {
+  border-bottom: 0;
+  border-radius: 6px;
+}
+@media (hover: hover) {
+  .record-list-item:hover {
+    background: var(--hover);
+  }
+}
+.record-list-item > button:not(.row-order-handle):not(.row-timer),
+.record-list-item > .record-list-body {
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 8px;
+}
+.record-list-item > .record-list-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 12px;
+}
+.record-list-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-fixed-md);
+  font-weight: 600;
+}
+.record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
+  font-size: var(--text-fixed-md);
+}
+.record-list-item > button.list-rename.icon-button:not(.row-timer) {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .record-list-item > button.list-rename {
+    opacity: 0;
+  }
+  .record-list-item:hover > button.list-rename,
+  .record-list-item > button.list-rename:focus-visible {
+    opacity: 1;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .record-list-item > button.list-rename {
+    display: none;
+  }
+}
+.record-list-item .card-title-input {
+  min-width: 0;
+}
+
+/* The hidden copy of the view tabs that measures how many fit
+   (modules/databases/ui/view-tab-fit.ts): like .database-tabs > button. */
+.database-tabs-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 2px;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.database-tabs-measure > span {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: var(--text-base);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 /* The editor's link popover (modules/documents/ui/link-popover.tsx):
    Notion's, one field under the selection and the pages below it. */
 .link-popover {

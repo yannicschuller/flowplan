@@ -120,8 +120,7 @@ test("the text menu appears at its final place: it fades and scales, nothing tra
   const [selection] = await openings(page);
   expect(selection.names).toEqual(["menu-in"]);
   expect(selection.properties.sort()).toEqual(["opacity", "scale"]);
-  expect(selection.duration).toBeGreaterThanOrEqual(100);
-  expect(selection.duration).toBeLessThanOrEqual(120);
+  expect(selection.duration).toBe(200);
   // At the first frame it is where it ends, 98 %: the compact panel unfolds
   // from the corner at the selection's end (its right edge; its top below
   // the selection, its bottom above it).
@@ -140,6 +139,7 @@ test("the text menu appears at its final place: it fades and scales, nothing tra
   await expect(page.locator(".text-menu.context")).toBeVisible();
   await expect.poll(async () => (await openings(page)).length).toBe(2);
   const context = (await openings(page))[1];
+  expect(context.duration).toBe(200);
   expect(context.properties.sort()).toEqual(["opacity", "scale"]);
   expect(Math.abs(context.first.x - context.last.x)).toBeLessThan(1);
   expect(Math.abs(context.first.y - context.last.y)).toBeLessThan(1);
