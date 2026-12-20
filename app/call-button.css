@@ -38,15 +38,17 @@
 .call-running-join {
   font-weight: 600;
 }
+/* Clear of the system's bars when the page draws edge to edge (an Android
+   phone's gesture bar, the home indicator, a notch in landscape; #1354). */
 .call-ring {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: calc(16px + var(--safe-right, 0px));
+  bottom: calc(16px + var(--safe-bottom, 0px));
   z-index: var(--z-toast);
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: min(420px, calc(100vw - 32px));
+  max-width: min(420px, calc(100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)));
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -57,6 +59,27 @@
 .call-ring-text {
   flex: 1;
   min-width: 0;
+}
+/* On phones above the tab bar instead of over it, across the width. */
+@media (max-width: 767.98px) {
+  .call-ring {
+    left: calc(12px + var(--safe-left, 0px));
+    right: calc(12px + var(--safe-right, 0px));
+    bottom: calc(max(var(--tab-bar-space, 0px), var(--safe-bottom, 0px)) + 12px);
+    max-width: none;
+  }
+}
+/* "Ablehnen" and "Annehmen": 44 px high to hit by touch, drawn as they are
+   (the card's padding is the room). */
+@media (pointer: coarse) {
+  .call-ring > .button {
+    position: relative;
+  }
+  .call-ring > .button::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2)) 0;
+  }
 }
 @media (max-width: 767.98px) {
   .call-running-label {

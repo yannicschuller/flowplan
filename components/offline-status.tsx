@@ -2,15 +2,33 @@
 // Offline as a small icon at the end of the top bar (#296) instead of a
 // full-width banner: tapping it opens the explanation. Screen readers still
 // hear the change once (the status text below), without the banner taking
-// the page's room while offline.
+// the page's room while offline. A drop of a moment (a tunnel) shows
+// nothing: the icon waits a few seconds (lib/calm-offline.ts, #1354).
 import { useEffect, useRef, useState } from "react";
 import { WifiSlash } from "@phosphor-icons/react";
+import { calmOffline } from "@/lib/calm-offline";
 import { useT } from "./i18n";
 
-export function OfflineStatus() {
+export function OfflineStatus({ online }: { online: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
+  const calm = useRef<ReturnType<typeof calmOffline> | null>(null);
   const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const c = calmOffline((value) => {
+      setShown(value);
+      if (!value) setOpen(false);
+    });
+    calm.current = c;
+    return () => {
+      c.stop();
+      calm.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    calm.current?.update(online);
+  }, [online]);
   const explanation = t(
     "Offline – du siehst den zuletzt gespeicherten Stand. Textänderungen werden später abgeglichen.",
     "Offline – you see the last saved state. Text changes are synced later.",
@@ -30,27 +48,34 @@ export function OfflineStatus() {
       document.removeEventListener("keydown", escape);
     };
   }, [open]);
+  // The live region stays in place (an empty one while online), so the
+  // word "Offline" arriving in it is announced once; going back online
+  // only empties it, without an announcement.
   return (
-    <span className="offline-status" ref={box}>
-      <button
-        type="button"
-        className="icon-button offline-status-button"
-        aria-label={t("Offline – Details", "Offline – details")}
-        title={t("Offline", "Offline")}
-        aria-expanded={open}
-        aria-controls="offline-status-note"
-        onClick={() => setOpen((value) => !value)}
-      >
-        <WifiSlash size={18} weight="bold" />
-      </button>
+    <>
       <span className="sr-only" role="status">
-        {t("Offline", "Offline")}
+        {shown ? t("Offline", "Offline") : ""}
       </span>
-      {open && (
-        <span className="offline-status-note" id="offline-status-note" role="note">
-          {explanation}
+      {shown && (
+        <span className="offline-status" ref={box}>
+          <button
+            type="button"
+            className="icon-button offline-status-button"
+            aria-label={t("Offline – Details", "Offline – details")}
+            title={t("Offline", "Offline")}
+            aria-expanded={open}
+            aria-controls="offline-status-note"
+            onClick={() => setOpen((value) => !value)}
+          >
+            <WifiSlash size={18} weight="bold" />
+          </button>
+          {open && (
+            <span className="offline-status-note" id="offline-status-note" role="note">
+              {explanation}
+            </span>
+          )}
         </span>
       )}
-    </span>
+    </>
   );
 }

@@ -1162,6 +1162,27 @@ const pages: Scene[] = [
       await page.locator(".pre-join").waitFor();
     },
   },
+  // An incoming call (components/calls/call-host.tsx): the card at the
+  // bottom, on phones above the tab bar and clear of the system's gesture
+  // bar (#1354).
+  {
+    id: "call-ring",
+    group: "Pages",
+    title: "Call – incoming call",
+    covers: ["app/call-button.css"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.open("#home");
+      await page.evaluate(
+        (context) =>
+          window.dispatchEvent(
+            new CustomEvent("flowplan:call-ring", { detail: { call: "00000000-0000-4000-8000-0000000000c1", context, by: "Kim", at: Date.now(), quiet: true } }),
+          ),
+        `page:${ctx.ids.documentId}`,
+      );
+      await page.locator(".call-ring").waitFor();
+    },
+  },
   // "Meeting planen" as steps (components/scheduling/meeting-wizard.tsx):
   // the first step with the quick path, then the time.
   {
@@ -5039,11 +5060,27 @@ const dialogScenes: Scene[] = [
 
 // One scene per section of the settings and the administration
 // (lib/settings-sections.ts), so a new section shows up by itself.
+// The files whose look a section page shows, where the file's name does
+// not lead to the section's scene (scripts/gallery/pr-scenes.ts).
+const SECTION_COVERS: Record<string, string[]> = {
+  "admin-threats": ["components/settings/admin/security-center.tsx"],
+  "admin-mail": ["components/settings/admin/mail.tsx"],
+  "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+  "admin-general": ["components/settings/admin/branding.tsx"],
+  "admin-extensions": ["components/settings/admin/flowlets.tsx"],
+  "admin-users": ["app/admin-users.css"],
+  "admin-ai": ["components/ai-settings.tsx"],
+  "settings-security": ["components/settings/user/security.tsx"],
+  "settings-tags": ["components/settings/user/tags.tsx"],
+  "settings-ai": ["components/ai-settings.tsx"],
+};
+
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   id: `${s.area}-${s.id}`,
   group: s.area === "admin" ? "Admin" : "Settings",
   title: s.title.en,
   path: settingsHash({ area: s.area, section: s.id }),
+  ...(SECTION_COVERS[`${s.area}-${s.id}`] ? { covers: SECTION_COVERS[`${s.area}-${s.id}`] } : {}),
   steps: async (page: Page) => {
     await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
   },
@@ -5175,8 +5212,11 @@ const errorScenes: Scene[] = [
     steps: async (page) => {
       await page.context().setOffline(true);
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-      await page.waitForTimeout(1500);
+      // The icon comes after a few seconds offline (lib/calm-offline.ts).
+      await page.locator(".offline-status-button").waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(500);
     },
+    covers: ["components/offline-status.tsx"],
   },
 ];
 
