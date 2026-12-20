@@ -9,7 +9,6 @@
   --inbox-green-bg: #e4f4ec;
   --inbox-violet: #6b3fc4;
   --inbox-violet-bg: #efe8fb;
-  max-width: 860px;
 }
 [data-theme="dark"] .inbox {
   --inbox-red: #ff9b8f;

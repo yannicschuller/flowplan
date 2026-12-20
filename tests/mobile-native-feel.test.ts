@@ -123,9 +123,8 @@ test("one sheet: every dialog by default, every dropdown through MenuContent, co
       const path = `${dir}/${name}`;
       return statSync(path).isDirectory() ? walk(path) : path.endsWith(".tsx") ? [path] : [];
     });
-  // Radix's menu content only through components/menu-sheet.tsx (the
-  // sidebar's and the language menu's move over with their own changes).
-  const pending = new Set(["components/menu-sheet.tsx", "components/i18n.tsx", "components/sidebar-tools.tsx"]);
+  // Radix's menu content only through components/menu-sheet.tsx.
+  const pending = new Set(["components/menu-sheet.tsx"]);
   for (const file of walk("components")) {
     if (pending.has(file)) continue;
     assert.doesNotMatch(readFileSync(file, "utf8"), /<Dropdown\.(Sub)?Content\b/, file);

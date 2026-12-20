@@ -18,6 +18,7 @@ import { EyeSlash, SlidersHorizontal, Toolbox, type Icon } from "@phosphor-icons
 import { Modal } from "./ui";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
+import { MenuContent } from "./menu-sheet";
 
 export type SidebarTool = {
   id: string;
@@ -144,7 +145,7 @@ export function SidebarToolRow({ tools, onHide, onCustomize }: { tools: SidebarT
             <span className="context-anchor" style={{ left: menu.x, top: menu.y }} aria-hidden="true" />
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content
+            <MenuContent
               className="dropdown sidebar-tool-menu"
               side="top"
               align="start"
@@ -184,7 +185,7 @@ export function SidebarToolRow({ tools, onHide, onCustomize }: { tools: SidebarT
                   {t("Leiste anpassen …", "Customize toolbar…")}
                 </Dropdown.Item>
               )}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       )}
