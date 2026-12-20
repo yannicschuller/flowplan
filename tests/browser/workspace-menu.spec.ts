@@ -65,13 +65,26 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   expect(workspace(name)).toBeGreaterThanOrEqual(0);
   const create = texts.indexOf("Arbeitsbereich erstellen");
   expect(create).toBeGreaterThan(workspace(name));
-  // The account's entries in one group below, signing out last.
+  // Creating one is a button in the accent right below the list, without a
+  // line between (#1374).
+  await expect(menu.locator(".workspace-menu-list + .workspace-menu-create")).toHaveText("Arbeitsbereich erstellen");
+  // The account's entries in one group below (#1374): the workspace's
+  // settings, "Über Flowplan | Was ist neu" in one row ("Was ist neu" an
+  // icon with its name as a tooltip), the design; signing out last, in the
+  // danger colour.
   const account = menu.getByRole("group", { name: "Konto" });
   const entries = (await account.getByRole("menuitem").allTextContents()).map((s) => s.trim());
-  expect(entries.slice(0, 3)).toEqual(["Dunkles Design", "Über Flowplan", "Was ist neu"]);
+  expect(entries[0]).toBe("Arbeitsbereich-Einstellungen");
+  expect(entries.slice(-3)).toEqual(["Über Flowplan", "Was ist neu", "Dunkles Design"]);
   expect(texts.slice(create + 1, create + 1 + entries.length)).toEqual(entries);
+  const row = account.locator(".workspace-menu-split").filter({ hasText: "Über Flowplan" });
+  await expect(row.getByRole("menuitem")).toHaveCount(2);
+  await expect(row.getByRole("menuitem", { name: "Was ist neu" })).toHaveAttribute("title", "Was ist neu");
+  const [about, news] = [await row.getByRole("menuitem").first().boundingBox(), await row.getByRole("menuitem").last().boundingBox()];
+  expect(Math.abs((about?.y ?? 0) - (news?.y ?? 1))).toBeLessThan(2);
   expect(texts.at(-1)).toBe("Abmelden");
   await expect(account.getByRole("menuitem", { name: "Abmelden" })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Abmelden" })).toHaveClass(/workspace-menu-sign-out/);
 
   // A proper menu: arrow keys, End and typeahead move the focus.
   await page.keyboard.press("End");
@@ -95,6 +108,11 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   await showSidebar(page, phone && !(await page.locator(".app-shell.nav-open").count()));
   await (await openMenu(page)).getByRole("menuitem", { name: "Über Flowplan" }).click();
   await expect(page).toHaveURL(/#settings\/about$/);
+
+  // "Arbeitsbereich-Einstellungen" leads to the workspace's settings (#1374).
+  await showSidebar(page, phone && !(await page.locator(".app-shell.nav-open").count()));
+  await (await openMenu(page)).getByRole("menuitem", { name: "Arbeitsbereich-Einstellungen" }).click();
+  await expect(page).toHaveURL(/#settings\/workspace$/);
 
   // Switching the workspace works as before, and back.
   await showSidebar(page, phone && !(await page.locator(".app-shell.nav-open").count()));
@@ -120,6 +138,52 @@ test("signing out from the workspace menu", async ({ browser }, info) => {
     expect((await page.request.get(`${origin}/api/bootstrap`)).ok()).toBe(false);
   } finally {
     await context.close();
+  }
+});
+
+// "App installieren" at the bottom of the sidebar (#1374): in the browser,
+// closed for a visit with ×, gone after three closes or once switched off
+// in Settings → Offline & Geräte; it leads to the apps there. (Switched off
+// for the other specs, tests/browser/global-setup.ts; switched off again at
+// the end.)
+test("the install hint in the sidebar", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "the sidebar's bottom, one run");
+  await signIn(page);
+  const hint = (step: string) => page.request.post("/api/command", { headers: { origin }, data: { action: "profile.installHint", installHint: step } });
+  try {
+    expect((await hint("show")).ok()).toBe(true);
+    await page.goto("/#home");
+    const card = sidebar(page).getByRole("complementary", { name: "App installieren" });
+    await expect(card).toBeVisible();
+    await card.getByRole("link", { name: /App installieren/ }).click();
+    await expect(page).toHaveURL(/#settings\/devices\/apps$/);
+    // The apps: computers first, then Android, then iPhone and iPad.
+    const apps = page.locator("section#apps .setting-label");
+    await expect(apps.nth(0)).toHaveText("Windows, macOS und Linux");
+    await expect(apps.nth(1)).toHaveText("Android");
+    await expect(apps.nth(2)).toHaveText("iPhone und iPad");
+    // Three closes, each until the next visit; then it stays away.
+    for (let i = 1; i <= 3; i++) {
+      await page.goto("/#home");
+      await page.reload();
+      await expect(card).toBeVisible();
+      await card.getByRole("button", { name: "Hinweis schließen" }).click();
+      await expect(card).toHaveCount(0);
+    }
+    await page.reload();
+    await expect(sidebar(page).locator(".sidebar-bottom")).toBeVisible();
+    await expect(card).toHaveCount(0);
+    // The settings' switch brings it back.
+    await page.goto("/#settings/devices/install-hint");
+    const toggle = page.getByRole("switch", { name: "Hinweis „App installieren“ in der Seitenleiste" });
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await page.goto("/#home");
+    await page.reload();
+    await expect(card).toBeVisible();
+  } finally {
+    await hint("never");
   }
 });
 

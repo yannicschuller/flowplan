@@ -125,7 +125,7 @@ If an idea doesn't fit, you'll get an honest answer, and often there's another w
 
 ### About Flowplan
 
-**Account in the workspace menu:** a click on the workspace name at the top shows who is signed in (name and e-mail), the workspaces to switch to or create, in the app **Switch instance …**, and below them the theme (light/dark), **About Flowplan**, **What's new** and the legal notice and privacy policy if set up; **Sign out** is last. {since=0.12.0}
+**Account in the workspace menu:** the workspace name at the top opens who is signed in, the workspaces, **Create workspace**, in the app **Switch instance …**, then **Workspace settings**, **Legal notice** and **Privacy policy** (if set up; they open outside the app), **About Flowplan**, **What's new** (an icon) and the theme; **Sign out** comes last, in red. {since=0.15.1}
 
 **Settings → Help & info → About Flowplan** (`/#settings/about`, also in the workspace menu at the top of the sidebar and with ++⌘/Ctrl K++ → “About Flowplan”) shows:
 

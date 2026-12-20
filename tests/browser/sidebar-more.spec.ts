@@ -112,7 +112,7 @@ test("on phones the less used places open from Mehr as a labelled list", async (
   await sidebar(page).locator(".workspace-switch").tap();
   const menu = page.getByRole("menu");
   const account = menu.getByRole("group", { name: "Konto" });
-  await expect(account.getByRole("menuitem")).toHaveText(["Dunkles Design", "Über Flowplan", "Was ist neu"]);
+  await expect(account.getByRole("menuitem")).toHaveText(["Arbeitsbereich-Einstellungen", "Über Flowplan", "Was ist neu", "Dunkles Design"]);
   await expect(menu.getByRole("menuitem").last()).toHaveText("Abmelden");
   for (const entry of await account.getByRole("menuitem").all()) await expect(entry).toBeInViewport();
   await account.getByRole("menuitem", { name: "Über Flowplan" }).tap();

@@ -15,7 +15,6 @@
     "hex": 5
   },
   "app/block-display.css": {
-    "radius": 1,
     "fontSize": 5,
     "hex": 3
   },
@@ -90,7 +89,7 @@
     "fontSize": 2
   },
   "app/globals.css": {
-    "radius": 153,
+    "radius": 96,
     "fontSize": 1179,
     "hex": 631
   },
@@ -148,17 +147,17 @@
     "fontSize": 4
   },
   "app/notebook-panels.css": {
-    "radius": 23,
+    "radius": 12,
     "fontSize": 31,
     "hex": 52
   },
   "app/notebook-tape.css": {
-    "radius": 2,
+    "radius": 1,
     "fontSize": 1,
     "hex": 2
   },
   "app/notebook-text-style.css": {
-    "radius": 5,
+    "radius": 1,
     "fontSize": 8,
     "hex": 8
   },
@@ -261,12 +260,12 @@
     "hex": 3
   },
   "app/whiteboard-board.css": {
-    "radius": 39,
+    "radius": 22,
     "fontSize": 41,
     "hex": 54
   },
   "app/whiteboard-diagrams.css": {
-    "radius": 13,
+    "radius": 3,
     "fontSize": 20,
     "hex": 14
   },
@@ -276,21 +275,21 @@
     "hex": 10
   },
   "app/whiteboard-facilitation.css": {
-    "radius": 9,
+    "radius": 6,
     "fontSize": 5,
     "hex": 3
   },
   "app/whiteboard-racks.css": {
-    "radius": 26,
+    "radius": 8,
     "fontSize": 31,
     "hex": 20
   },
   "app/whiteboard-title-card.css": {
-    "radius": 2,
+    "radius": 1,
     "fontSize": 5
   },
   "app/workflow.css": {
-    "radius": 3,
+    "radius": 1,
     "fontSize": 60,
     "hex": 2
   },

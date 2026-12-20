@@ -98,7 +98,7 @@
   height: 40px;
   padding: 0 10px 0 12px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
 }
 .ink-selection-bar .ink-text-menu .ink-panel-fonts button:hover {
@@ -158,7 +158,7 @@
   width: 36px;
   height: 34px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
 }
 .ink-text-size-field button:disabled {
@@ -175,7 +175,7 @@
   height: 34px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--secondary);
   font-size: 13px;
 }
@@ -216,7 +216,7 @@
   height: 34px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
 }
 .ink-toolbar .ink-panel .ink-text-toggle.active,

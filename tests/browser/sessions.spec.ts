@@ -23,6 +23,13 @@ test("signed-in devices are listed and signed out one by one", async ({ page, br
 
   await page.goto("/#settings/account");
   await skipIntro(page);
+  // "Konto" (#1374): the signed-in devices and signing out together, just
+  // above the danger zone and apart from it.
+  const actions = page.locator("section#account-actions");
+  await expect(actions.getByRole("heading", { name: "Konto" })).toBeVisible();
+  await expect(actions.locator(".my-sessions")).toHaveCount(1);
+  await expect(actions.locator("#sign-out").getByRole("button", { name: "Abmelden" })).toBeVisible();
+  await expect(page.locator("section#account-actions + section#danger")).toHaveCount(1);
   const devices = page.locator(".my-sessions");
   await expect(devices.locator("li").filter({ hasText: "dieses Gerät" })).toHaveCount(1);
   const phone = devices.locator("li").filter({ hasText: "Safari auf iPhone" }).first();

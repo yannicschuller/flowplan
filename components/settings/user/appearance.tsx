@@ -23,7 +23,7 @@
 // own section since 0.13.0 (#836, components/settings/user/feature-modules.tsx).
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useInFlowplanApp } from "@/lib/native-app";
-import { CircleHalf, Gift, Keyboard, Moon, Sun } from "@phosphor-icons/react";
+import { CircleHalf, Keyboard, Megaphone, Moon, Sun } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { LANGUAGES, LOCALES, isLocale } from "@/lib/i18n";
 import { clearLocale, setLocale, useT } from "../../i18n";
@@ -56,6 +56,8 @@ import { SidebarToolsSettings } from "./sidebar-tools-settings";
 import { PostponeSettings } from "./postpone-settings";
 import type { MotionPref } from "@/lib/motion-pref";
 import { motionPref, setMotionPrefLocal, useMotionPref } from "@/lib/motion-pref-client";
+import type { Corners } from "@/lib/corners-pref";
+import { cornersPref, setCornersLocal, useCorners } from "@/lib/corners-pref-client";
 import type { TextSize } from "@/lib/text-size-pref";
 import { setTextSizeLocal, textSizePref, useTextSize } from "@/lib/text-size-pref-client";
 import { fullWidthPages, setFullWidthPagesLocal, useFullWidthPages } from "@/lib/page-width-pref-client";
@@ -213,6 +215,21 @@ export default function AppearanceSection() {
         await mutate({ action: "profile.motion", motion: value });
       } catch (e) {
         setMotionPrefLocal(before);
+        throw e;
+      }
+    });
+  };
+  // "Ecken" (#1374, lib/corners-pref.ts): applies at once, back on failure.
+  const corners = useCorners(boot.corners);
+  const [cornersStatus, runCorners] = useSaveState();
+  const chooseCorners = (value: Corners) => {
+    const before = cornersPref();
+    setCornersLocal(value);
+    void runCorners(async () => {
+      try {
+        await mutate({ action: "profile.corners", corners: value });
+      } catch (e) {
+        setCornersLocal(before);
         throw e;
       }
     });
@@ -722,7 +739,7 @@ export default function AppearanceSection() {
                 description={t("Die Versionshinweise der letzten Versionen, unabhängig von der Einstellung darüber.", "The release notes of the latest versions, whatever the setting above.")}
               >
                 <button type="button" className="button" onClick={openWhatsNew}>
-                  <Gift size={16} aria-hidden="true" />
+                  <Megaphone size={16} aria-hidden="true" />
                   {t("Was ist neu anzeigen", "Show what’s new")}
                 </button>
               </SettingRow>
@@ -839,6 +856,34 @@ export default function AppearanceSection() {
                   ).map(([value, label]) => (
                     <label key={value} data-active={motion === value}>
                       <input type="radio" name="motion" checked={motion === value} onChange={() => chooseMotion(value)} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow
+                anchor="corners"
+                label={t("Ecken", "Corners")}
+                description={t(
+                  "Wie rund die Ecken von Knöpfen, Feldern, Karten, Menüs, Dialogen und Einstellungen sind – überall gleich. Mittel ist der Standard. Gilt auf allen Geräten.",
+                  "How round the corners of buttons, fields, cards, menus, dialogs and settings are – the same everywhere. Medium is the default. Applies on all devices.",
+                )}
+              >
+                <SaveState status={cornersStatus} />
+                {/* Preview tiles (#1374): each draws one corner at its radius. */}
+                <div className="corner-tiles" role="radiogroup" aria-label={t("Ecken", "Corners")}>
+                  {(
+                    [
+                      ["sharp", t("Eckig", "Sharp")],
+                      ["medium", t("Mittel", "Medium")],
+                      ["round", t("Rund", "Round")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} className="corner-tile" data-active={corners === value}>
+                      <input type="radio" name="corners" checked={corners === value} onChange={() => chooseCorners(value)} />
+                      <span className="corner-tile-preview" aria-hidden="true" data-corner={value}>
+                        <i />
+                      </span>
+                      <span className="corner-tile-label">{label}</span>
                     </label>
                   ))}
                 </div>

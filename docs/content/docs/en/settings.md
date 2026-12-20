@@ -80,6 +80,8 @@ You choose which symbols sit at the bottom: under **Settings → Appearance & la
 
 Hidden places stay reachable through the [quick search](/search-and-notifications). On a phone they are left out under **More** as well; only **Settings** always stays there. If you hide **Settings**, it shows in the workspace menu at the top left. What the workspace hides for everyone (Study, Graph) stays hidden.
 
+**Install the app:** in the browser, a small **Install the app** card sits at the bottom of the sidebar; it leads to **Settings → Offline & devices → Apps** with the desktop app for Windows, macOS and Linux, the Android app and the app for iPhone and iPad. The **×** closes it until your next visit; after closing it three times it does not come back. Switch it off for good there with **“Install the app” hint in the sidebar**. The desktop app and the phone and tablet apps have no such card. {since=0.15.1}
+
 ## Help and feedback {since=0.13.0}
 
 The **?** at the bottom of the sidebar opens the help menu with **Keyboard shortcuts**, **Documentation** and **Feedback**:
