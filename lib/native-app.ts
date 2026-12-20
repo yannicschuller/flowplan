@@ -195,14 +195,15 @@ type FlowplanDesktop = {
   callActive?: (on: boolean) => void;
   // The window's frame (desktop 1.5.0, its README "Window frame", contract
   // version 1; lib/desktop-chrome.ts): the page opts in on every
-  // load – it leaves room for the traffic lights in its top bar (macOS) and
-  // lets Mica show through its sidebar (Windows 11). The state comes as
-  // attributes on <html> (data-desktop-titlebar="inset",
+  // load – it leaves room for the traffic lights in its top bar (macOS), for
+  // the window buttons over its right end (Windows and Linux, `overlay`,
+  // #1374) and lets Mica show through its sidebar (Windows 11). The state
+  // comes as attributes on <html> (data-desktop-titlebar="inset" | "overlay",
   // data-desktop-material="mica", data-desktop-fullscreen) and the custom
   // properties --desktop-titlebar-inset-left / --desktop-titlebar-height.
   windowChrome?: {
     get?: () => DesktopWindowChrome;
-    optIn: (features: { titleBar?: boolean; material?: boolean }) => void;
+    optIn: (features: { titleBar?: boolean; material?: boolean; overlay?: boolean }) => void;
     onChange?: (callback: (chrome: DesktopWindowChrome) => void) => void;
   };
   // false when the app's setting "Restore windows and tabs" is off: the
@@ -231,7 +232,7 @@ type FlowplanDesktop = {
 };
 export type DesktopWindowChrome = {
   version: 1;
-  titleBar: "inset" | "native";
+  titleBar: "inset" | "overlay" | "native";
   insetLeft: number;
   height: number;
   fullScreen: boolean;
