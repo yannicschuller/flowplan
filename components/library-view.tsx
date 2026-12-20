@@ -9,6 +9,7 @@
 // to the space. Loaded when a library opens.
 import { useEffect, useId, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { ArrowClockwise, ArrowLeft, BookOpen, Books, CaretRight, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree, WarningCircle } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { PageIcon } from "./ui";
@@ -728,7 +729,7 @@ export function WhoCanSee({ space, workspaceOwner, onManage }: { space: Space; w
         <UsersThree size={15} aria-hidden /> {t("Wer sieht dieses Regal?", "Who can see this shelf?")}
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content className="dropdown library-who-menu" align="end" sideOffset={4} collisionPadding={12}>
+        <MenuContent className="dropdown library-who-menu" align="end" sideOffset={4} collisionPadding={12}>
           <p className="library-who-note">
             {space.visibility === "team"
               ? t("Alle Mitglieder des Arbeitsbereichs sehen dieses Regal.", "Every member of the workspace sees this shelf.")
@@ -743,7 +744,7 @@ export function WhoCanSee({ space, workspaceOwner, onManage }: { space: Space; w
               <GearSix /> {t("Zugriff für Gruppen …", "Access for groups …")}
             </Dropdown.Item>
           )}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

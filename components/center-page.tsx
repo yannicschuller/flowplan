@@ -40,7 +40,7 @@ export function CenterPage({
   const t = useT();
   const name = title || t("Ohne Titel", "Untitled");
   return (
-    <Modal
+    <Modal sheet={false}
       open
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}

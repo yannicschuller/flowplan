@@ -132,30 +132,19 @@
     height: min(58dvh, 620px);
     border-left: 0;
     border-top: 1px solid var(--border);
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
     box-shadow: 0 -10px 34px #1d1a1424;
     animation: side-sheet-in var(--motion-slow) var(--ease-standard) backwards;
   }
   .side-panel > .sheet-handle {
     display: block;
+    --sheet-grabber-top: 6px;
     position: relative;
     flex: none;
     height: 16px;
     margin-bottom: -10px;
     touch-action: none;
     cursor: grab;
-  }
-  .side-panel > .sheet-handle::before {
-    content: "";
-    position: absolute;
-    top: 6px;
-    left: 50%;
-    width: 36px;
-    height: 5px;
-    margin-left: -18px;
-    border-radius: 3px;
-    background: var(--muted);
-    opacity: 0.45;
   }
   .side-panel-head {
     height: 50px;

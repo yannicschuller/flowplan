@@ -991,7 +991,7 @@ export function ImageAnnotator({
     );
   }
   return (
-    <Modal open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} onEscapeKeyDown={escape}>
+    <Modal sheet={false} open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} onEscapeKeyDown={escape}>
       <div className="annotator">
         <div className="annotator-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
           <div role="radiogroup" aria-label={t("Werkzeug", "Tool")}>

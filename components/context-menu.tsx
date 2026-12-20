@@ -1,6 +1,15 @@
 "use client";
-import { useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { safeInsets } from "./safe-area";
+import { useMedia } from "./use-media";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
+import { phoneChunk } from "@/lib/phone-chunk";
+
+// The phone's sheet loads when a menu first opens there: the Modal
+// (components/ui.tsx) stays out of the pages that only import this file
+// for its floating menu (the PDF viewer of the shared shell, #1354).
+const loadSheet = phoneChunk(() => import("./context-menu-sheet"), SHEET_MEDIA, { ContextMenuSheet: (() => null) as never });
+const ContextMenuSheet = lazy(() => loadSheet().then((m) => ({ default: m.ContextMenuSheet })));
 
 // `checked`: one of a choice (a colour), as a radio item. `hint`: a quieter
 // text at the right (where a postpone option moves a task, #1031).
@@ -10,9 +19,25 @@ export type ContextMenuItem =
   | { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; checkbox?: boolean; keepOpen?: boolean; hint?: string }
   | "separator";
 
-// A small menu at the pointer (right-click): arrow keys move, Escape,
-// scrolling or a click elsewhere close it.
-export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void }) {
+type ContextMenuProps = { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void };
+
+// A small menu at the pointer (right-click, a long press): on phones the
+// one sheet of dialogs and menus (#1354) – the same items as rows, the
+// menu's label as the sheet's title.
+export function ContextMenu(props: ContextMenuProps) {
+  const sheet = useMedia(SHEET_MEDIA);
+  if (sheet)
+    return (
+      <Suspense fallback={null}>
+        <ContextMenuSheet title={props.label} items={props.items} onClose={props.onClose} />
+      </Suspense>
+    );
+  return <FloatingContextMenu {...props} />;
+}
+
+// At the pointer: arrow keys move, Escape, scrolling or a click elsewhere
+// close it.
+function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;

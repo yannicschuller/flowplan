@@ -12,20 +12,17 @@ import { CaretRight, DotsSixVertical, Lock, LockKey, Plus } from "@phosphor-icon
 import { useT } from "./i18n";
 import { OfflineMark } from "./offline-mark";
 import { PageIcon, SIDEBAR_EMOJI } from "./ui";
+import { haptic } from "@/lib/haptics";
 import { CountBadge } from "./ui-kit";
-import { nativeApp } from "@/lib/native-app";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import type { Page } from "@/lib/types";
 
 /**
- * The app's haptics while pages are dragged in the tree (#777; only in the
- * iPhone/Android app, no vibration in browsers): a light tick for each new
- * drop target, "success" once a page has moved.
+ * The haptics while pages are dragged in the tree (#777, lib/haptics.ts): a
+ * light tick for each new drop target, "success" once a page has moved.
  */
 export function treeHaptic(kind: "light" | "success") {
-  try {
-    nativeApp()?.haptic?.(kind);
-  } catch {}
+  haptic(kind);
 }
 
 // "records": records from a database dropped onto another database.

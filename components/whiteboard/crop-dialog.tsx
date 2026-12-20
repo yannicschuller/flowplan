@@ -69,7 +69,7 @@ export function CropDialog({
   };
   const pct = (v: number) => `${v * 100}%`;
   return (
-    <Modal open={open} onClose={onClose} title={t("Bild zuschneiden", "Crop image")} wide className="wb-crop-dialog">
+    <Modal sheet={false} open={open} onClose={onClose} title={t("Bild zuschneiden", "Crop image")} wide className="wb-crop-dialog">
       <div
         className="wb-crop-stage"
         ref={stage}

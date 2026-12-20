@@ -49,7 +49,6 @@
     "hex": 1
   },
   "app/comment-margin.css": {
-    "radius": 2,
     "fontSize": 11,
     "hex": 11
   },
@@ -91,7 +90,7 @@
     "fontSize": 2
   },
   "app/globals.css": {
-    "radius": 163,
+    "radius": 160,
     "fontSize": 1185,
     "hex": 634
   },
@@ -138,7 +137,7 @@
     "fontSize": 9
   },
   "app/mobile-ux.css": {
-    "radius": 4,
+    "radius": 1,
     "fontSize": 7,
     "hex": 1
   },
@@ -226,7 +225,7 @@
     "fontSize": 8
   },
   "app/side-panel.css": {
-    "radius": 6,
+    "radius": 4,
     "fontSize": 9,
     "hex": 9
   },

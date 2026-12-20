@@ -5,6 +5,7 @@
 // in the account (#97, lib/sidebar-folds.ts: g:collections).
 import { useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { ArrowDown, ArrowUp, Copy, DotsThree, FunnelSimple, PencilSimple, Plus, ShareNetwork, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Collapse } from "./motion";
@@ -101,7 +102,7 @@ export function CollectionsNav({
             <DotsThree size={16} />
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content className="dropdown" align="end">
+            <MenuContent className="dropdown" align="end">
               {c.canEdit && (
                 <Dropdown.Item className="dropdown-item" onSelect={() => onEdit(c)}>
                   <PencilSimple /> {t("Bearbeiten", "Edit")}
@@ -125,7 +126,7 @@ export function CollectionsNav({
                   <Trash /> {t("Löschen", "Delete")}
                 </Dropdown.Item>
               )}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       </div>

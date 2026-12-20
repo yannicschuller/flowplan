@@ -151,7 +151,7 @@ export function StepDialog({
   const primaryLabel = busy && busyLabel ? busyLabel : submits ? (quickHere ? quick!.submitLabel : (current.submitLabel ?? submitLabel ?? t("Fertig", "Done"))) : (current.nextLabel ?? t("Weiter", "Next"));
   const canGoOn = current.canContinue !== false;
   return (
-    <Modal
+    <Modal sheet={false}
       open
       title={title}
       className={`step-dialog ${className}`}

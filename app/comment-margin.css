@@ -382,9 +382,15 @@
   padding: 0 calc(6px + var(--safe-right, 0px)) calc(4px + var(--safe-bottom, 0px)) calc(16px + var(--safe-left, 0px));
   border-width: 1px 0 0;
   border-color: var(--border);
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
   font-size: 14px;
   animation: sheet-in var(--motion-slow, 0.25s) var(--ease-standard, ease) backwards;
+}
+/* "Tastatur ausblenden" (components/hide-keyboard-button.tsx) floats at
+   the right above the keyboard, right where the reply's send button ends
+   the sheet: the sheet keeps a strip free for it while it shows (#1354). */
+html.hide-keyboard-fab-shown .comment-popover-sheet {
+  padding-bottom: calc(var(--control-touch) + var(--space-3));
 }
 .comment-popover-sheet > .sheet-handle {
   display: block;
@@ -397,18 +403,6 @@
   background: var(--bg);
   touch-action: none;
   cursor: grab;
-}
-.comment-popover-sheet > .sheet-handle::before {
-  content: "";
-  position: absolute;
-  top: 7px;
-  left: 50%;
-  width: 36px;
-  height: 5px;
-  margin-left: -18px;
-  border-radius: 3px;
-  background: var(--muted);
-  opacity: 0.45;
 }
 .comment-popover-sheet > .comment-popover-close {
   top: 20px;

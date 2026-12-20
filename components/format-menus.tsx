@@ -11,6 +11,7 @@ import { turnIntoText } from "@/lib/block-turn";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import {
   CaretDown,
   Check,
@@ -156,7 +157,7 @@ function FormatMenu<V extends string>({
       }
     >
       <Dropdown.Portal>
-        <Dropdown.Content
+        <MenuContent
           collisionPadding={safeCollisionPadding()}
           className="dropdown toolbar-format-menu"
           sideOffset={6}
@@ -190,7 +191,7 @@ function FormatMenu<V extends string>({
               );
             })}
           </Dropdown.RadioGroup>
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </ToolbarDropdown>
   );
@@ -358,7 +359,7 @@ export function ToolbarGroupMenu({ editor, label, entries, preview = false }: { 
       }
     >
       <Dropdown.Portal>
-        <Dropdown.Content
+        <MenuContent
           collisionPadding={safeCollisionPadding()}
           className="dropdown toolbar-format-menu"
           sideOffset={6}
@@ -388,7 +389,7 @@ export function ToolbarGroupMenu({ editor, label, entries, preview = false }: { 
               </Dropdown.CheckboxItem>
             ),
           )}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </ToolbarDropdown>
   );

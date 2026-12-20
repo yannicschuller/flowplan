@@ -347,7 +347,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
   const previewTarget = targets.find((target) => target.masks.some((id) => selected.includes(id))) || targets[0];
   const previewIndex = previewTarget ? targets.indexOf(previewTarget) : -1;
   return (
-    <Modal
+    <Modal sheet={false}
       open
       wide
       title={t("Bildverdeckung bearbeiten", "Edit image occlusion")}

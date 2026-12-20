@@ -139,12 +139,12 @@ test("DialogHeader draws the Modal's heading markup; SheetHeader adds the grab h
   assert.match(html(h(DialogHeader, { title: "Filter", closeLabel: "Close filter", onClose: () => {} })), /aria-label="Close filter"/);
   // Without a way to close, no close button.
   assert.doesNotMatch(html(h(DialogHeader, { title: "Filter" })), /icon-button/);
-  // The same markup as the Modal of components/ui.tsx, which it replaces.
+  // The Modal of components/ui.tsx draws its heading with them (#1354):
+  // the sheet's on phones, Radix's Title and Close inside.
   const ui = readFileSync("components/ui.tsx", "utf8");
-  assert.match(ui, /<div className="modal-heading" data-stuck=\{stuck \|\| undefined\}>/);
-  assert.match(ui, /<span className="modal-subtitle" title=\{subtitle\}>/);
-  assert.match(ui, /<Dialog.Close className="icon-button" aria-label=\{t\("Schließen", "Close"\)\}>/);
-  assert.match(ui, /<div className="modal-heading-actions">/);
+  assert.match(ui, /<SheetHeader title=\{title\} subtitle=\{subtitle\} actions=\{actions\} stuck=\{stuck\} titleAs=\{Dialog.Title\} closeAs=\{Dialog.Close\} \/>/);
+  assert.match(ui, /<DialogHeader title=\{title\} subtitle=\{subtitle\} actions=\{actions\} stuck=\{stuck\} titleAs=\{Dialog.Title\} closeAs=\{Dialog.Close\} \/>/);
+  assert.doesNotMatch(ui, /className="modal-heading"/);
   assert.match(html(h(SheetHeader, { title: "Filter", onClose: () => {} })), /^<div class="sheet-handle" aria-hidden="true"><\/div><div class="modal-heading">/);
 });
 
