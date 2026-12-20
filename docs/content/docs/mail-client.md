@@ -6,13 +6,84 @@ keywords: Mail, E-Mail, Mail-Client, Postfach, IMAP, SMTP, Gmail, Outlook, Micro
 
 Mit dem Mail-Client liest und schreibt jede Person ihre eigenen E-Mails in Flowplan – so gebaut, dass der Server und die Admins der Instanz weder Mails noch Zugangsdaten lesen können.
 
-**Mehr zum Thema:** [Die Instanz verwalten](/administration) · [Funktionen der Instanz](/instance-features) · [Verschlüsselte Bereiche](/encrypted-spaces) · [KI](/ai)
+**Mehr zum Thema:** [Aufgaben](/tasks-in-documents) · [Die Instanz verwalten](/administration) · [Funktionen der Instanz](/instance-features) · [Verschlüsselte Bereiche](/encrypted-spaces) · [KI](/ai)
 
 ## Einschalten {since=0.15.1}
 
 Der Mail-Client ist auf jeder Instanz zunächst **aus**. Admins schalten ihn unter **Einstellungen → Instanz → Name & Version → Mail → Mail-Client einschalten** ein. Dann bekommt jede Person einen Tab **Mail** neben **Seiten**, **Chat** und **Kalender** und verbindet dort ihre eigenen Mailkonten. Wer den Tab nicht braucht, blendet ihn im Menü der Tab-Leiste (Rechtsklick oder lange drücken) für sich aus.
 
 Ausgeschaltet gibt es keinen Tab, und der Server beantwortet jede Anfrage an den Mail-Client mit „nicht gefunden“. Die Umgebungsvariable `FLOWPLAN_MAIL_CLIENT=off` schaltet ihn fest aus, auch wenn er in den Einstellungen an ist. Demo-Konten bekommen den Mail-Client nie.
+
+## Mail einrichten {since=0.15.1}
+
+Öffne den Tab **Mail** in der Seitenleiste (oder **Mail öffnen** in der Suche). Beim ersten Mal führt Flowplan durch **Mail einrichten**:
+
+1. Wähle eine **Mail-Passphrase** – mindestens 10 Zeichen, nicht dein Anmeldepasswort. Ein Hinweis unter dem Feld zeigt, wie stark sie ist; ein Satz aus mehreren Wörtern ist gut zu merken und stark.
+2. Flowplan zeigt einmal deinen **Wiederherstellungsschlüssel**. Kopiere ihn oder lade ihn herunter und bewahre ihn sicher auf, dann bestätige und schließe die Einrichtung ab.
+3. Mit **Konto hinzufügen** verbindest du dein erstes Postfach.
+
+Nach dem Neuladen und nach einer Weile ohne Aktivität ist Mail **gesperrt**: Die Schlüssel sind dann aus dem Speicher des Browsers verschwunden. Entsperre mit der Passphrase, einem Passkey oder – bei vergessener Passphrase – mit dem Wiederherstellungsschlüssel und einer neuen Passphrase. Nach wie vielen Minuten Mail sich sperrt, stellst du in den **Mail-Einstellungen** (Zahnrad) ein, Standard sind 30 Minuten. Dort änderst du auch die Passphrase, erzeugst einen neuen Wiederherstellungsschlüssel, fügst einen **Passkey zum Entsperren** hinzu oder löschst den Tresor.
+
+## Konten hinzufügen {since=0.15.1}
+
+Gib deine Mailadresse ein: Flowplan sucht die Servereinstellungen in deinem Browser – in einer eingebauten Liste bekannter Anbieter und in der öffentlichen Anbieterdatenbank von Thunderbird. Findet es nichts, rät es (`imap.` und `smtp.` vor der Domain); mit **Manuell einrichten** trägst du die Server selbst ein.
+
+- **Passwort:** Viele Anbieter (Gmail, iCloud, Yahoo, Fastmail) verlangen für Mailprogramme ein **App-Passwort**, das du in den Sicherheitseinstellungen deines Mailkontos erstellst. Bei GMX und WEB.DE musst du IMAP zuerst einschalten.
+- **Mit Google anmelden / Mit Microsoft anmelden:** nur, wenn die Admins eine Client-ID eingetragen haben (siehe unten). Ein Fenster des Anbieters öffnet sich; Flowplan bekommt nur das Anmeldetoken, nicht dein Passwort.
+
+**Verbindung testen und speichern** meldet sich zur Probe bei IMAP und SMTP an und legt das Konto erst danach in deinen Tresor. Du kannst mehrere Konten verbinden; **Alle Posteingänge** zeigt dann ihre Posteingänge zusammen. Über **…** neben einem Konto bearbeitest du es (eigener Name, Signatur, Passwort) oder entfernst es – die Mails beim Anbieter bleiben.
+
+## Mails lesen {since=0.15.1}
+
+Die Liste zeigt die neuesten Mails zuerst, Antworten zu einer Unterhaltung zusammengefasst, mit Absender, Betreff, Anfang des Textes, Datum, Markierung und Büroklammer für Anhänge. Ungelesene sind fett; ihre Zahl steht am Ordner, am Tab **Mail** und auf dem Handy am Menü. **Ältere laden** holt weitere. Solange Mail entsperrt ist, kommen neue Mails von selbst dazu.
+
+Zum Schutz zeigt Flowplan HTML-Mails bereinigt und in einem abgeschotteten Rahmen: Skripte laufen nie, Formulare gibt es nicht, Links öffnen in einem neuen Tab. **Externe Bilder** sind zunächst blockiert, weil Absender damit sehen könnten, wann du die Mail öffnest. Mit **Einmal laden** oder **Immer für diesen Absender** lässt du sie zu. Anhänge lädst du einzeln herunter, Bilder zeigt Flowplan als Vorschau.
+
+Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. Ob eine geöffnete Mail als gelesen gilt, stellst du in den Mail-Einstellungen ein.
+
+| Taste | |
+| --- | --- |
+| `J` / `K` | Nächste / vorige Mail |
+| `R` / `A` / `F` | Antworten / allen antworten / weiterleiten |
+| `E` / `#` | Archivieren / löschen |
+| `S` / `U` | Markieren / als ungelesen markieren |
+| `C` / `/` | Neue Mail / suchen |
+
+## Schreiben und senden {since=0.15.1}
+
+**Verfassen** öffnet ein Fenster (auf dem Handy den ganzen Bildschirm). Bei **An**, **Cc** und **Bcc** schlägt Flowplan Personen deines Arbeitsbereichs und Adressen vor, an die du schon geschrieben hast. Anhänge ziehst du hinein oder wählst sie aus, zusammen bis 20 MB. Deine Signatur steht schon unten. Während du schreibst, speichert Flowplan den Entwurf im Ordner **Entwürfe** deines Kontos.
+
+Nach **Senden** (`Strg`/`⌘` + `Enter`) wartet die Mail einige Sekunden – Standard 5 – und lässt sich mit **Rückgängig** zurückholen. Dann geht sie über SMTP hinaus, und eine Kopie landet in **Gesendet** (bei Gmail und Microsoft legt der Anbieter sie selbst ab).
+
+## Suchen {since=0.15.1}
+
+Das Suchfeld über der Liste durchsucht den Ordner: sofort die Mails, die schon auf dem Gerät liegen, danach der Mailserver selbst. Die Suche läuft ohne Umweg über Flowplan.
+
+## Mails in Flowplan verwenden {since=0.15.1}
+
+Im Menü **…** einer Mail:
+
+- **Als Aufgabe …** erstellt eine Aufgabe in **Meine Aufgaben** mit dem Betreff als Titel, auf Wunsch mit Fälligkeit. Nur der Titel wird gespeichert.
+- **Als Seite …** erstellt eine Seite mit Absender, Datum und dem Text der Mail als Zitat.
+- **Zu Datensatz …** macht daraus einen Eintrag einer Datenbank deiner Wahl.
+- **In Seite verlinken** kopiert einen Link auf die Mail. Er öffnet sie nur dort, wo das Konto eingerichtet und Mail entsperrt ist.
+
+Was du so in Flowplan speicherst, ist eine **normale Seite oder Aufgabe**: Sie liegt unverschlüsselt auf dem Server und ist für alle sichtbar, die Zugriff auf den Ort haben. Der Dialog sagt das jedes Mal.
+
+## Benachrichtigungen {since=0.15.1}
+
+Schalte in den Mail-Einstellungen **Neue Mails melden** ein, und erlaube dem Browser Benachrichtigungen. Solange Flowplan offen und Mail entsperrt ist, meldet der Browser neue Mails mit Absender und Betreff – zusammengestellt im Browser, nichts davon geht an den Server. Mit **Nicht stören** im Chat bleiben die Meldungen aus.
+
+## KI im Mail-Client {since=0.15.1}
+
+Haben die Admins **KI für Mail** eingeschaltet, stehen über einer geöffneten Mail **Zusammenfassen**, **Aufgaben vorschlagen** (du hakst an, welche erstellt werden) und **Antwort entwerfen** (freundlich, kurz oder förmlich); beim Schreiben hilft **Mit KI schreiben oder verbessern**. Vor der ersten Aktion zu einer Mail erscheint: „Diese Mail wird an den KI-Dienst der Instanz geschickt. Flowplan speichert sie nicht.“ Mit **Nicht mehr fragen** schaltest du den Hinweis ab. Gezählt werden nur die Tokens für das [KI-Kontingent](/ai).
+
+## Grenzen {since=0.15.1}
+
+- Der Mailserver muss **TLS 1.3** können; ältere Server, die nur TLS 1.2 sprechen, lassen sich nicht verbinden.
+- IMAP nur über Port **993** (TLS), SMTP über **465** (TLS) oder **587** (STARTTLS). Unverschlüsselte Verbindungen gibt es nicht.
+- Mails schreibst du als reinen Text; HTML-Mails liest du, beantwortest sie aber als Text.
+- Mail funktioniert nur, solange Flowplan offen ist – es gibt keinen Abruf im Hintergrund und keine Push-Mitteilungen über den Server.
 
 ## Was der Server sieht – und was nicht {since=0.15.1}
 
