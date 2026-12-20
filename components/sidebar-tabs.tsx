@@ -20,6 +20,7 @@ import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { useSidebarTabSwipe } from "./sidebar-tab-swipe";
 import { api } from "./ui";
 import { chatBadgeTotal } from "@/lib/chat-client";
+import { useMailUnread } from "@/lib/mail-unread";
 import {
   meetingStatus,
   mentionTotal,
@@ -291,6 +292,7 @@ export function SidebarTabBar({
               <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
               <span className={`sidebar-tab-name ${active ? "sidebar-tab-label" : "sr-only"}`}>{names[tab]}</span>
               {tab === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
+              {tab === "mail" && !active && <MailTabBadge />}
               {tab === "calendar" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
             </button>
           );
@@ -321,6 +323,21 @@ export function SidebarTabBar({
         />
       )}
     </>
+  );
+}
+
+// Unread mail in the inboxes (docs/specs/mail.md): known only once the mail
+// client is unlocked (lib/mail-unread.ts, written by its chunk).
+function MailTabBadge() {
+  const t = useT();
+  const count = useMailUnread();
+  const text = tabBadgeText(count);
+  if (!text) return null;
+  return (
+    <span className="notification-count sidebar-tab-badge" data-sidebar-tab-badge="">
+      <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{t(`, ${count} ungelesen`, `, ${count} unread`)}</span>
+    </span>
   );
 }
 

@@ -1,0 +1,229 @@
+import { test, expect, type Page } from "@playwright/test";
+import { randomUUID, randomBytes, createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+
+// The mail client end to end (docs/specs/mail.md, components/mail): set up
+// the vault (passphrase, recovery key), add an account by hand, read (HTML
+// in the sandboxed frame, remote images blocked until allowed, open = read),
+// reply with the undo window, archive with a shortcut, search, new mail
+// through IDLE, and unlock after a reload – against a local fake IMAP/SMTP
+// server over TLS 1.3 (tests/helpers/fake-mail-server.ts) that the relay
+// reaches through the e2e build's route for made-up *.test hosts
+// (scripts/e2e-server.mjs, tests/fixtures/mail/e2e-hosts.json) and whose
+// throwaway CA the page trusts in that build only (lib/mail/tls.ts).
+// Needs the specs' production build (`npm run build:e2e`) and openssl.
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const HOSTS = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")) as Record<string, Record<string, number>>;
+const PASSPHRASE = "Pferd Batterie Heftklammer";
+const PASSWORD = "imap-geheim-1";
+const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+const database = () => {
+  const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  db.exec("PRAGMA busy_timeout=5000;");
+  return db;
+};
+
+// A person of their own (the mail client is not for demo accounts) and the
+// mail client switched on for the instance.
+async function signedInPerson(page: Page) {
+  const db = database();
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  try {
+    db.prepare("INSERT INTO instance_settings(key,value) VALUES('mailClient','true') ON CONFLICT(key) DO UPDATE SET value=excluded.value").run();
+    db.prepare("INSERT INTO users(id,subject,name,email,email_verified,onboarded_at) VALUES(?,?,?,?,1,?)").run(uid, `local:${uid}`, "Anna Mail", `${uid.slice(0, 8)}@example.test`, Date.now());
+    db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(sha(token), uid, "[]", Date.now() + 3_600_000);
+  } finally {
+    db.close();
+  }
+  await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
+}
+
+// Off again afterwards: the specs after this one on the same server see
+// the instance as it was (no Mail tab).
+function mailClientOff() {
+  const db = database();
+  try {
+    db.prepare("DELETE FROM instance_settings WHERE key='mailClient'").run();
+  } finally {
+    db.close();
+  }
+}
+
+async function startFake(host: string) {
+  const { FakeMailServer, sampleMessages } = await import("../helpers/fake-mail-server");
+  const ports = HOSTS[host];
+  const fake = await FakeMailServer.start({ host, user: `anna@${host}`, password: PASSWORD, imapPort: ports["993"], smtpPort: ports["465"] });
+  for (const m of sampleMessages({ to: `anna@${host}`, lang: "de", now: new Date() })) fake.deliver(m.path, m.raw, m.flags, m.date);
+  return fake;
+}
+
+async function setUpMail(page: Page, host: string, caPem: string) {
+  // The newsletter's remote picture, once allowed: answered here, never fetched.
+  await page.route("https://tracker.newsletter.test/**", (route) => route.fulfill({ status: 204 }));
+  await page.addInitScript((pem) => {
+    (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+  }, caPem);
+  // The first visit of a new person sets up their workspace on the start page.
+  await page.goto("/");
+  await expect(page.getByRole("tab", { name: "Mail" })).toBeVisible({ timeout: 30_000 });
+  // Once the app listens (after hydration), the address opens the mail screen.
+  await expect(async () => {
+    await page.evaluate(() => {
+      if (location.hash !== "#mail") location.hash = "mail";
+    });
+    await expect(page.getByRole("heading", { name: "Mail einrichten" })).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 40_000 });
+  await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
+  await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await expect(page.getByTestId("mail-recovery-key")).toHaveText(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/, { timeout: 20_000 });
+  const finish = page.getByRole("button", { name: "Einrichtung abschließen" });
+  await expect(finish).toBeDisabled();
+  await page.getByLabel("Ich habe den Wiederherstellungsschlüssel sicher aufbewahrt.").check();
+  await finish.click();
+  await page.getByRole("button", { name: "Konto hinzufügen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Konto hinzufügen" });
+  await dialog.getByLabel("Mailadresse").fill(`anna@${host}`);
+  await dialog.getByRole("button", { name: "Manuell einrichten" }).click();
+  await dialog.getByLabel("IMAP-Server (Port 993, TLS)").fill(host);
+  await dialog.getByLabel("SMTP-Server").fill(host);
+  await dialog.getByLabel("Passwort oder App-Passwort").fill(PASSWORD);
+  await dialog.getByRole("button", { name: "Verbindung testen und speichern" }).click();
+  await expect(dialog).toBeHidden({ timeout: 60_000 });
+}
+
+test("mail: set up, add an account, read safely, reply with undo, archive, search, new mail, unlock again", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The phone has its own test below.");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-desktop.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+
+    // The inbox, newest first, with the conversation of the offer grouped.
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    await expect(list.locator(".mail-row").first()).toContainText("Retro am Donnerstag");
+    await expect(list.locator(".mail-row", { hasText: "Angebot Website-Relaunch" })).toContainText("2");
+
+    // HTML mail: sanitized, in a sandboxed frame with its own policy; the
+    // remote picture is blocked until "Einmal laden"; open = read.
+    await list.locator(".mail-row", { hasText: "Neu im Dezember" }).locator("a").click();
+    const frame = page.locator("iframe.mail-frame");
+    await expect(frame).toHaveAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
+    await expect(page.frameLocator("iframe.mail-frame").getByRole("heading", { name: "Mail ist da" })).toBeVisible();
+    expect(await frame.getAttribute("srcdoc")).not.toContain("<script");
+    expect(await frame.getAttribute("srcdoc")).toContain("default-src 'none'; img-src data: blob:;");
+    await expect(page.getByText("Externe Bilder wurden blockiert")).toBeVisible();
+    await page.getByRole("button", { name: "Einmal laden" }).click();
+    await expect(page.getByText("Externe Bilder wurden blockiert")).toBeHidden();
+    expect(await frame.getAttribute("srcdoc")).toContain("img-src data: blob: https:");
+    await expect.poll(() => fake.mailboxes.get("INBOX")!.messages.find((m) => m.raw.toString().includes("news-1"))?.flags).toContain("\\Seen");
+
+    // Reply (R), take it back, send again; a copy lands in "Gesendet" and
+    // the original is marked answered.
+    await list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a").click();
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
+    // Plain text with its links; R once the mail is loaded.
+    await expect(page.locator(".mail-text")).toContainText("Notizen der letzten Retro");
+    await page.locator("#mail-reader-subject").focus();
+    await page.keyboard.press("r");
+    const compose = page.getByTestId("mail-compose");
+    await expect(compose).toBeVisible();
+    await expect(compose.getByLabel("An", { exact: true })).toHaveValue("Jonas Weber <jonas@team.test>");
+    await expect(compose.getByLabel("Betreff", { exact: true })).toHaveValue("Re: Retro am Donnerstag");
+    await compose.getByLabel("Text der Mail").press("Control+Home");
+    await compose.getByLabel("Text der Mail").pressSequentially("Mache ich, bis morgen. ");
+    await compose.getByRole("button", { name: /Senden/ }).click();
+    await expect(compose).toBeHidden();
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    await expect(compose).toBeVisible();
+    await expect(compose.getByLabel("Text der Mail")).toHaveValue(/^Mache ich, bis morgen\. /);
+    expect(fake.sent).toHaveLength(0);
+    await compose.getByLabel("Text der Mail").press("Control+Enter");
+    await expect(compose).toBeHidden();
+    await expect.poll(() => fake.sent.length, { timeout: 20_000 }).toBe(1);
+    expect(fake.sent[0].to).toEqual(["jonas@team.test"]);
+    expect(fake.sent[0].data).toContain("Mache ich, bis morgen.");
+    expect(fake.sent[0].data).toMatch(/In-Reply-To: <retro-1@fake\.test>/);
+    await expect.poll(() => fake.mailboxes.get("Sent")!.messages.some((m) => m.raw.toString().includes("Mache ich, bis morgen."))).toBe(true);
+    await expect.poll(() => fake.mailboxes.get("INBOX")!.messages.find((m) => m.raw.toString().includes("retro-1"))?.flags).toContain("\\Answered");
+
+    // Archive with E: gone from the inbox, in "Archiv" on the server.
+    await page.locator("#mail-reader-subject").focus();
+    await page.keyboard.press("e");
+    await expect(list.locator(".mail-row", { hasText: "Retro am Donnerstag" })).toHaveCount(0);
+    await expect.poll(() => fake.mailboxes.get("Archive")!.messages.length).toBe(1);
+
+    // Search: the cache at once, then the server.
+    await page.getByRole("searchbox", { name: /suchen/ }).fill("Zeitplan");
+    await page.getByRole("searchbox", { name: /suchen/ }).press("Enter");
+    await expect(page.getByText("1 Treffer")).toBeVisible({ timeout: 20_000 });
+    await expect(list.locator(".mail-row")).toHaveCount(1);
+    await page.getByRole("button", { name: "Suche beenden" }).click();
+
+    // New mail while the inbox is open (IDLE).
+    fake.deliver("INBOX", `From: Mia Klein <mia@team.test>\nTo: anna@${host}\nSubject: Kurze Frage\nDate: ${new Date().toUTCString()}\nMessage-ID: <neu-1@fake.test>\n\nHast du kurz Zeit?\n`);
+    await expect(list.locator(".mail-row", { hasText: "Kurze Frage" }))
+      .toBeVisible({ timeout: 30_000 })
+      .catch((error) => {
+        throw new Error(`${(error as Error).message}\nIMAP: ${fake.log.slice(-25).join(" | ")}`);
+      });
+
+    // After a reload the vault is locked; the passphrase opens it again.
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible({ timeout: 20_000 });
+    await page.getByLabel("Mail-Passphrase").fill("falsche Passphrase");
+    await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+    await expect(page.getByText("Passphrase oder Schlüssel stimmt nicht.")).toBeVisible({ timeout: 20_000 });
+    await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+    await expect(list.locator(".mail-row", { hasText: "Kurze Frage" })).toBeVisible({ timeout: 30_000 });
+    expect(errors, errors.join("\n")).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
+test("mail on a phone: the list, then the reader as its own screen, writing in full screen", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "mobile", "The desktop has its own test above.");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-mobile.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    await list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a").click();
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
+    await expect(list).toBeHidden();
+    const back = page.getByRole("button", { name: "Zurück zur Liste" });
+    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.getByRole("button", { name: /^Antworten/ }).click();
+    const compose = page.getByTestId("mail-compose");
+    await expect(compose).toBeVisible();
+    const box = (await compose.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 1);
+    await compose.getByRole("button", { name: "Schließen (Entwurf behalten)" }).click();
+    await back.click();
+    await expect(list).toBeVisible();
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
