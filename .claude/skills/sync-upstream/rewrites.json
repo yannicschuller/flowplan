@@ -91467,7 +91467,7 @@
       "to": [
         "tests/browser/cursors.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check Tiptap editor access for cursor text, selections, HTML and positions. Preserve the absent cursor sentinel and reject missing text. Wait for a fresh idle observer heartbeat and the rendered peer name, advance the held request clock, and verify each save and peer caret instead of sleeping. Narrow invalid payloads and match the sync action suffix. Count presence fetches synchronously in the editor from the first cursor send through the held interval so delayed Playwright route events cannot hide overlapping sends. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check Tiptap editor access for cursor text, selections, HTML and positions. Preserve the absent cursor sentinel and reject missing text. Wait for a fresh idle observer heartbeat and the rendered peer name, advance the held request clock, and verify each save and peer caret instead of sleeping. Narrow invalid payloads and match the sync action suffix. Count presence fetches synchronously in the editor from the first cursor send through the held interval so delayed Playwright route events cannot hide overlapping sends. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. Allow a full presence heartbeat plus response time for revocation, still below cursor expiry."
     },
     {
       "from": "tests/browser/files-image-viewer.spec.ts",
@@ -91707,7 +91707,7 @@
       "to": [
         "tests/browser/offline-create-record.spec.ts"
       ],
-      "note": "Simulate quota refusal on a genuine IndexedDB open request and stop the upgrade event before aborting, so application migration handlers never observe an aborted upgrade. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "Simulate quota refusal on a genuine IndexedDB open request and stop the upgrade event before aborting, so application migration handlers never observe an aborted upgrade. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. Wait for the offline editor to become editable and focused before typing."
     }
   ]
 }

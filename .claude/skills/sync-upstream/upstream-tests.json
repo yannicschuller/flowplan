@@ -2811,7 +2811,7 @@
     },
     "tests/browser/cursors.spec.ts": {
       "upstream": "cda3ad6906d380700882fbcb5a7e059de9b8033e",
-      "fork": "f461fdeef6c3016ab78edd0bda497b409b60eff0"
+      "fork": "a6e44e892eec029b5bc4e0a103cba92cbc9c29b2"
     },
     "tests/browser/dashboard-ai.spec.ts": {
       "upstream": "b8563aa8141015bf3e74fca400b6da1bda79c599",
@@ -3843,7 +3843,7 @@
     },
     "tests/browser/offline-create-record.spec.ts": {
       "upstream": "46e98e67a2ac5fd810823786f1c78a03f9aa11a1",
-      "fork": "8c50187763ddaae139caab6118b3f6b36214ff02"
+      "fork": "67eb066ce1bd9961b42d7230b4488252a1ff1c79"
     },
     "tests/browser/offline-create.spec.ts": {
       "upstream": "86b913d61016f1f12aefc3e57ac3d13bda73d2eb",
