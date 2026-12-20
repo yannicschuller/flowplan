@@ -195,7 +195,8 @@ test("Navigation: opening and closing the drawer does not render the open docume
 // app's state for the open drawer (the page inert, the focus, "back") and
 // its render come once it has slid in (lib/drawer-settle.ts). Measured in
 // the page: when the drawer first moves after the tap, when it is in place,
-// and the long tasks (over 50 ms) of the main thread in between – none.
+// and the long tasks (over 50 ms) of the main thread in between – none,
+// with the CPU slowed down to a phone's.
 test("Navigation: the drawer moves at once and the slide is free of long tasks", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The drawer is the phone layout's.");
   const doc = await setUp(page);
@@ -208,6 +209,10 @@ test("Navigation: the drawer moves at once and the slide is free of long tasks",
   await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(1000);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // A phone's CPU: the main thread four times slower (Chromium's own
+  // throttling), so work in the slide shows up as long tasks.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
 
   const slide = await page.evaluate(
     () =>
@@ -254,6 +259,7 @@ test("Navigation: the drawer moves at once and the slide is free of long tasks",
         requestAnimationFrame(sample);
       }),
   );
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   console.log(`drawer: first move ${Math.round(slide.firstMove)} ms, in place ${Math.round(slide.inPlace)} ms, long tasks ${JSON.stringify(slide.longTasks)}`);
   // Moving within the first frames (a few at 60 Hz, a slow CI machine).
   expect(slide.firstMove).toBeGreaterThanOrEqual(0);
