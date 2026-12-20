@@ -892,10 +892,15 @@ a.icon-button {
   overflow: auto;
   flex: 1;
   min-height: 0;
-  /* Entries scrolled into view stay below the sticky filter field. */
-  scroll-padding-top: 46px;
   padding-bottom: 12px;
   overscroll-behavior: contain;
+}
+/* Entries scrolled into view stay below the sticky filter field – only
+   while one is there: the pages' field shows once its button opens it
+   (#1374), and without it a click near the top must not move the list
+   (#1100). */
+.sidebar-scroll:has(> .tree-filter, > .sidebar-panel:not([hidden]) > .tree-filter, > .sidebar-panel:not([hidden]) .chat-nav-tools) {
+  scroll-padding-top: 46px;
 }
 .tree-filter {
   position: sticky;
