@@ -16953,7 +16953,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-style-bar button,
 .wb-shape-menu button {
   padding: 7px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   color: var(--text);
 }
 .wb-toolbar button.active,
@@ -18052,7 +18052,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   width: 40px;
   height: 40px;
   padding: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   color: var(--text);
 }
 .wb-corner button {
