@@ -15,6 +15,7 @@ import { Avatar, PageIcon } from "@/modules/ui/ui/ui";
 import { ChipPopover } from "@/modules/ui/ui/chip-popover";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
 
 // What narrows the search besides the words (sent as by, inpage, edited and title).
 export type PaletteNarrow = {
@@ -270,9 +271,9 @@ export function PaletteFilterRow({
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown palette-menu" align="start" sideOffset={4} aria-label={name}>
+        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown palette-menu" align="start" sideOffset={4} aria-label={name}>
           {menu}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );
@@ -308,16 +309,16 @@ export function PaletteFilterRow({
           </button>
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown palette-menu" align="start" sideOffset={4} aria-label={t("Filter hinzufügen", "Add filter")}>
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown palette-menu" align="start" sideOffset={4} aria-label={t("Filter hinzufügen", "Add filter")}>
             <Dropdown.Sub>
               <Dropdown.SubTrigger className="dropdown-item">
                 <Shapes size={16} aria-hidden="true" />
                 <span>{t("Typ", "Type")}</span>
               </Dropdown.SubTrigger>
               <Dropdown.Portal>
-                <Dropdown.SubContent collisionPadding={safeCollisionPadding()} className="dropdown palette-menu">
+                <MenuSubContent collisionPadding={safeCollisionPadding()} className="dropdown palette-menu">
                   <Choices value={kind} onChange={(value) => setKind(KINDS.find(([k]) => k === value)?.[0] ?? "all")} items={kinds} />
-                </Dropdown.SubContent>
+                </MenuSubContent>
               </Dropdown.Portal>
             </Dropdown.Sub>
             <Dropdown.Sub>
@@ -326,9 +327,9 @@ export function PaletteFilterRow({
                 <span>{t("Datum", "Date")}</span>
               </Dropdown.SubTrigger>
               <Dropdown.Portal>
-                <Dropdown.SubContent collisionPadding={safeCollisionPadding()} className="dropdown palette-menu">
+                <MenuSubContent collisionPadding={safeCollisionPadding()} className="dropdown palette-menu">
                   <Choices value={narrow.edited} onChange={(edited) => setNarrow({ edited })} items={editedChoices} />
-                </Dropdown.SubContent>
+                </MenuSubContent>
               </Dropdown.Portal>
             </Dropdown.Sub>
             {spaces.length > 0 && (
@@ -338,9 +339,9 @@ export function PaletteFilterRow({
                   <span>{t("Bereich", "Space")}</span>
                 </Dropdown.SubTrigger>
                 <Dropdown.Portal>
-                  <Dropdown.SubContent collisionPadding={safeCollisionPadding()} className="dropdown palette-menu">
+                  <MenuSubContent collisionPadding={safeCollisionPadding()} className="dropdown palette-menu">
                     <Choices value={space} onChange={setSpace} items={spaceChoices} />
-                  </Dropdown.SubContent>
+                  </MenuSubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
             )}
@@ -353,7 +354,7 @@ export function PaletteFilterRow({
                 </Dropdown.ItemIndicator>
               </Dropdown.CheckboxItem>
             )}
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
       {children}

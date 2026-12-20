@@ -318,7 +318,7 @@ test("the older profile.sidebarTabLayout and the layout stay in step both ways",
   assert.deepEqual(await legacyOrder(), ["pages", "calendar"]);
   assert.equal(
     (await stored(cleo.id))?.sidebar_tab_layout,
-    "calendar,pages,chat,-tasks,-favorites",
+    "calendar,pages,chat,-tasks,-favorites,mail",
     "the older column as it was",
   );
 
@@ -332,7 +332,7 @@ test("the older profile.sidebarTabLayout and the layout stay in step both ways",
   });
   assert.deepEqual(back, {
     sidebarTabLayout: {
-      order: ["calendar", "pages", "chat", "tasks", "favorites"],
+      order: ["calendar", "pages", "chat", "tasks", "favorites", "mail"],
       hidden: ["tasks", "favorites"],
     },
   });

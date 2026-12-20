@@ -4842,7 +4842,7 @@ function DatabaseViewBody({
           </button>
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown group-menu" align="end" sideOffset={4}>
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown group-menu" align="end" sideOffset={4}>
             {viewEditable && !compact && (
               <Dropdown.Item className="dropdown-item" onSelect={() => (phoneLayout ? setGroupChipOpen(true) : openViewSettings("group"))}>
                 <SlidersHorizontal aria-hidden />
@@ -4902,7 +4902,7 @@ function DatabaseViewBody({
                 ))}
               </>
             )}
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
     );
@@ -6061,7 +6061,7 @@ function DatabaseViewBody({
             </button>
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown new-templates-menu" align="end" sideOffset={4}>
+            <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown new-templates-menu" align="end" sideOffset={4}>
               <Dropdown.Label className="view-add-menu-title">{t(`Vorlagen für ${page.title || t("Ohne Titel", "Untitled")}`, `Templates for ${page.title || t("Ohne Titel", "Untitled")}`)}</Dropdown.Label>
               {templates.length === 0 && (
                 <p className="new-templates-hint">{t("Lege eine wiederverwendbare Vorlage für Einträge dieser Datenbank an.", "Create a reusable template for this database's records.")}</p>
@@ -6094,7 +6094,7 @@ function DatabaseViewBody({
                 <SidebarSimple />
                 <span>{t("Verknüpfung in der Seitenleiste", "Add shortcut to sidebar")}</span>
               </Dropdown.Item>
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       </span>
@@ -7233,7 +7233,7 @@ function DatabaseViewBody({
       }}
     >
       {/* Pull to refresh on phones (#1354): a table or list opened as its page. */}
-      {phoneLayout && routeNavigation && !compact && !record && (view.type === "table" || view.type === "list") && <PullToRefresh onRefresh={onRefresh} />}
+      {phoneLayout && routeNavigation && !compact && !record && (view.type === "table" || view.type === "list") && <PullToRefresh onRefresh={async () => { await onRefresh(); }} />}
       {backgroundDrop && (
         <div className="database-drop-hint absolute top-fixed-8 left-[50%] z-5 max-w-[calc(100%-theme(--spacing-fixed-16))] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)] [background:var(--blue-light)] text-foreground [font-size:var(--text-fixed-md)] [font-weight:500] pointer-events-none" aria-hidden="true">
           {backgroundDrop === "page"
@@ -7398,7 +7398,7 @@ function DatabaseViewBody({
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown view-add-menu" align="start" sideOffset={4} aria-label={t("Neue Ansicht", "New view")}>
+              <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown view-add-menu" align="start" sideOffset={4} aria-label={t("Neue Ansicht", "New view")}>
                 <Dropdown.Label className="view-add-menu-title">{t("Neue Ansicht", "Add a new view")}</Dropdown.Label>
                 <input
                   className="view-add-name"
@@ -7439,7 +7439,7 @@ function DatabaseViewBody({
                     );
                   })}
                 </div>
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
         )}

@@ -10,7 +10,7 @@
 // opens the table import straight away, as before.
 import { useRef, type RefObject } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { MenuContent } from "@/modules/ui/ui/menu-sheet";
+import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
 import { CaretRight, Files, Table, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
@@ -98,7 +98,7 @@ export function DatabaseImportSub({ onTable, onFiles, inputRef }: { onTable: () 
         <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
       </Dropdown.SubTrigger>
       <Dropdown.Portal>
-        <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+        <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
           <Dropdown.Item className="dropdown-item" onSelect={onTable}>
             <Table />
             {t("CSV, Excel, Numbers oder Markdown", "CSV, Excel, Numbers or Markdown")}
@@ -114,7 +114,7 @@ export function DatabaseImportSub({ onTable, onFiles, inputRef }: { onTable: () 
             <Files />
             {t("Dateien (je ein Eintrag)", "Files (one record each)")}
           </Dropdown.Item>
-        </Dropdown.SubContent>
+        </MenuSubContent>
       </Dropdown.Portal>
     </Dropdown.Sub>
   );

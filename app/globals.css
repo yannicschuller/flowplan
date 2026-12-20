@@ -810,7 +810,7 @@ a.icon-button {
   outline: none;
 }
 .sidebar-section-compact:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
 .sidebar-sections-customizing .sidebar-section-compact {
@@ -1075,7 +1075,7 @@ a.icon-button {
   }
 }
 .sidebar-tab-add:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
 /* One tab to show: only the "+", at the row's right end. */
@@ -34956,7 +34956,7 @@ html.native-app body {
 }
 .auth-login .login-form input:not([type="checkbox"]):focus-visible {
   border-color: var(--blue);
-  outline: 3px solid var(--focus-ring);
+  outline: 3px solid color-mix(in srgb, var(--blue) 10%, transparent);
   outline-offset: 0;
 }
 .auth-login .login-column .button.wide {

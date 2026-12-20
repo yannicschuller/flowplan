@@ -1333,9 +1333,9 @@ export function MyTasks({
   return (
     <div className={`utility-content my-tasks ${layout === "board" ? " max-w-[90rem]" : ""}${dragging ? " pb-[calc(5rem+100vh)]" : ""}`} ref={list}>
       <PullToRefresh
-        onRefresh={() => {
+        onRefresh={async () => {
           window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
-          return Promise.all([reloadTasks(), reloadRecords()]);
+          await Promise.all([reloadTasks(), reloadRecords()]);
         }}
       />
       <div className="utility-title mb-5">

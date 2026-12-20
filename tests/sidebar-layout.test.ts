@@ -378,6 +378,7 @@ test("the older tab layout both ways: only Home and Meetings carry over", () => 
     "chat",
     "tasks",
     "favorites",
+    "mail",
   ]);
   assert.deepEqual(
     legacyTabLayoutOf(calendarFirst, homeFirst).hidden,

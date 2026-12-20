@@ -16,6 +16,7 @@ import { cn } from "@/modules/ui/cn";
 import type { Comment } from "@/modules/shared/types";
 import type { InlineThread } from "@/modules/document-model/inline-comment-types";
 import { threadsUrl } from "./thread-feed";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 
 const SHOWN = 3;
 type Entry = { id: string; at: string; name: string; text: string; threadId?: string };
@@ -110,7 +111,7 @@ export function DiscussionsButton({
         {openCount > 0 && <span className="absolute top-1 right-1 size-2 rounded-full bg-destructive" aria-hidden />}
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content className="dropdown w-114 max-w-[calc(100vw-1rem)]" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()} aria-label={t("Diskussionen", "Discussions")}>
+        <MenuContent className="dropdown w-114 max-w-[calc(100vw-1rem)]" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()} aria-label={t("Diskussionen", "Discussions")}>
           <div className="flex items-center justify-between px-2.5 pt-1.5 pb-1">
             <h2 className="m-0 text-md font-semibold">{t("Diskussionen", "Discussions")}</h2>
             {onFollow && following !== undefined && (
@@ -127,7 +128,7 @@ export function DiscussionsButton({
             )}
           </div>
           <RecentList pageId={pageId} comments={comments} textComments={textComments} onSeeAll={onSeeAll} close={() => setOpen(false)} />
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

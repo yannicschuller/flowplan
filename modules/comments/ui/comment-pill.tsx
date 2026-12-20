@@ -11,6 +11,7 @@ import { Reactions } from "@/modules/ui/ui/reactions";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { Reaction } from "@/modules/shared/types";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 
 export const COMMENT_HOVER = "group relative -mx-1.5 rounded-control px-1.5 py-1 hover:bg-hover/40 focus-within:bg-hover/40";
 
@@ -53,9 +54,9 @@ export function CommentPill({
             <DotsThree weight="bold" aria-hidden />
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content className="dropdown" align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
+            <MenuContent className="dropdown" align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
               {more}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       )}

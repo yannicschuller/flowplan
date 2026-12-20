@@ -17,7 +17,7 @@
 // (use-sidebar-tabs.ts `editLayout`).
 import { useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { MenuContent } from "@/modules/ui/ui/menu-sheet";
+import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
 import { ArrowDown, ArrowRight, ArrowUp, ArrowsDownUp, Check, CaretRight, DotsSixVertical, ListNumbers, Plus, Rows, SlidersHorizontal, X } from "@phosphor-icons/react";
 import { elementOf } from "@/modules/ui/dom-target";
 import { usePointerDrag } from "@/modules/ui/ui/pointer-drag";
@@ -423,13 +423,13 @@ function RowMenu({
                 <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
               </Dropdown.SubTrigger>
               <Dropdown.Portal>
-                <Dropdown.SubContent className="dropdown page-menu-sub sidebar-row-menu" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                <MenuSubContent className="dropdown page-menu-sub sidebar-row-menu" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                   {sorts.map((s) => (
                     <Dropdown.Item key={s.label} className="dropdown-item" aria-checked={s.value === sort} role="menuitemradio" onSelect={() => editLayout(setSortOp(tab.id, row.id, s.value))}>
                       {s.label}
                     </Dropdown.Item>
                   ))}
-                </Dropdown.SubContent>
+                </MenuSubContent>
               </Dropdown.Portal>
             </Dropdown.Sub>
           )}
@@ -444,7 +444,7 @@ function RowMenu({
                   <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
                 </Dropdown.SubTrigger>
                 <Dropdown.Portal>
-                  <Dropdown.SubContent className="dropdown page-menu-sub sidebar-row-menu" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                  <MenuSubContent className="dropdown page-menu-sub sidebar-row-menu" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                     {[...SECTION_LIMITS, all ?? 0].map((n) => {
                       const value = n === 0 ? undefined : n;
                       const chosen = value === (row.limit ?? sectionDefaultLimit(row.kind));
@@ -454,7 +454,7 @@ function RowMenu({
                         </Dropdown.Item>
                       );
                     })}
-                  </Dropdown.SubContent>
+                  </MenuSubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
               <Dropdown.Separator className="dropdown-separator" />
@@ -475,7 +475,7 @@ function RowMenu({
               <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
             </Dropdown.SubTrigger>
             <Dropdown.Portal>
-              <Dropdown.SubContent className="dropdown page-menu-sub sidebar-row-menu" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+              <MenuSubContent className="dropdown page-menu-sub sidebar-row-menu" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                 {visibleTabs.map((other) => (
                   <Dropdown.Item key={other.id} className="dropdown-item" disabled={other.id === tab.id} onSelect={() => editLayout(moveRowToTabOp(tab.id, row.id, other.id))}>
                     {tabName(other)}
@@ -487,7 +487,7 @@ function RowMenu({
                   <Plus />
                   {t("Neuer Tab", "New tab")}
                 </Dropdown.Item>
-              </Dropdown.SubContent>
+              </MenuSubContent>
             </Dropdown.Portal>
           </Dropdown.Sub>
           {!tabsActive && tabsPossible && (

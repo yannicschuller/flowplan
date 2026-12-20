@@ -11,6 +11,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { useRecordExportItems, type RecordExportProps } from "@/modules/import-export/ui/record-export";
 import type { RecordOpenMode } from "@/modules/database-model/record-layout";
 import { RecordPopover } from "./record-popover";
+import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
 
 export type RecordMenuEntry = {
   id: string;
@@ -77,7 +78,7 @@ export function RecordPeekMenu({
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown record-menu record-peek-menu" align="start" sideOffset={4}>
+        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown record-menu record-peek-menu" align="start" sideOffset={4}>
           <Dropdown.RadioGroup value={mode}>
             {modes.map((m) => (
               <Dropdown.RadioItem key={m.id} value={m.id} className="dropdown-item" onSelect={() => onChoose(m.id)}>
@@ -93,7 +94,7 @@ export function RecordPeekMenu({
               <Entry item={{ id: "default", icon: <SlidersHorizontal />, label: t("Als Ansichtsstandard festlegen", "Set as view default"), run: onSetDefault }} />
             </>
           )}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );
@@ -132,7 +133,7 @@ export function RecordMoreMenu({
           </button>
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content
+          <MenuContent
             collisionPadding={safeCollisionPadding()}
             className="dropdown record-menu record-more-menu"
             align="end"
@@ -159,14 +160,14 @@ export function RecordMoreMenu({
                 <CaretRight size={13} className="dropdown-check" aria-hidden />
               </Dropdown.SubTrigger>
               <Dropdown.Portal>
-                <Dropdown.SubContent className="dropdown record-menu" collisionPadding={safeCollisionPadding()}>
+                <MenuSubContent className="dropdown record-menu" collisionPadding={safeCollisionPadding()}>
                   {formats.map((item) => (
                     <Dropdown.Item key={item.id} className="dropdown-item" disabled={item.disabled} onSelect={item.run}>
                       {item.icon}
                       <span className="dropdown-item-label">{item.label}</span>
                     </Dropdown.Item>
                   ))}
-                </Dropdown.SubContent>
+                </MenuSubContent>
               </Dropdown.Portal>
             </Dropdown.Sub>
             {others.map((item) => (
@@ -184,7 +185,7 @@ export function RecordMoreMenu({
               </>
             )}
             {footer && <div className="dropdown-footer">{footer}</div>}
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
       {panel && (

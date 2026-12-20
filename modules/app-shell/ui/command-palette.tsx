@@ -51,6 +51,7 @@ import { isMacPlatform } from "@/modules/ui/keymap";
 import { useMedia } from "@/modules/ui/ui/use-media";
 import { PalettePreview } from "./palette-preview";
 import "./command-palette.css";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 
 export type CommandAction = {
   label: string;
@@ -762,7 +763,7 @@ function PaletteBody({
                   </button>
                 </Dropdown.Trigger>
                 <Dropdown.Portal>
-                  <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown palette-menu" align="end" sideOffset={4} aria-label={t("Sortierung", "Sort order")}>
+                  <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown palette-menu" align="end" sideOffset={4} aria-label={t("Sortierung", "Sort order")}>
                     <Dropdown.RadioGroup value={sort} onValueChange={(value) => setSort(z.enum(["relevance", "edited", "created"]).parse(value))}>
                       {sortChoices.map(([value, label]) => (
                         <Dropdown.RadioItem key={value} value={value} className="dropdown-item">
@@ -770,7 +771,7 @@ function PaletteBody({
                         </Dropdown.RadioItem>
                       ))}
                     </Dropdown.RadioGroup>
-                  </Dropdown.Content>
+                  </MenuContent>
                 </Dropdown.Portal>
               </Dropdown.Root>
             </div>
@@ -902,14 +903,14 @@ function PaletteBody({
                 </button>
               </Dropdown.Trigger>
               <Dropdown.Portal>
-                <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown palette-menu" side="top" align="end" sideOffset={6} aria-label={t("Sucheinstellungen", "Search options")}>
+                <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown palette-menu" side="top" align="end" sideOffset={6} aria-label={t("Sucheinstellungen", "Search options")}>
                   <Dropdown.CheckboxItem className="dropdown-item" checked={noDays} onCheckedChange={toggleNoDays}>
                     <span>{t("Ohne Journaltage", "Without journal days")}</span>
                     <Dropdown.ItemIndicator className="palette-menu-check">
                       <Check size={14} aria-hidden />
                     </Dropdown.ItemIndicator>
                   </Dropdown.CheckboxItem>
-                </Dropdown.Content>
+                </MenuContent>
               </Dropdown.Portal>
             </Dropdown.Root>
           )}

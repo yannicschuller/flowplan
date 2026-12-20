@@ -173,7 +173,7 @@ export type InboxProps = {
   // As a panel: the head gets its close button and the list scrolls itself.
   onClose?: () => void;
   // Pull to refresh on phones (#1354): loads the notifications again.
-  onRefresh?: () => Promise<unknown>;
+  onRefresh?: () => Promise<void>;
 };
 
 export function Inbox(props: InboxProps) {
@@ -544,7 +544,7 @@ export function Inbox(props: InboxProps) {
             {filtering && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent-strong" aria-hidden />}
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content className={MENU} align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
+            <MenuContent className={MENU} align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
               <div role="presentation" className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{t("Status", "Status")}</div>
               <Dropdown.RadioGroup value={status} onValueChange={(v) => (v === "all" || v === "unread") && setStatus(v)} aria-label={t("Status", "Status")}>
                 <Dropdown.RadioItem value="all" className="dropdown-item" onSelect={keepOpen}>
@@ -566,7 +566,7 @@ export function Inbox(props: InboxProps) {
                   </Dropdown.CheckboxItem>
                 );
               })}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
         <Dropdown.Root modal={false}>
@@ -574,14 +574,14 @@ export function Inbox(props: InboxProps) {
             <DotsThree weight="bold" aria-hidden />
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content className={MENU} align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
+            <MenuContent className={MENU} align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
               <Dropdown.Item className="dropdown-item" disabled={unreadTotal === 0 || loading || markingAll} onSelect={markAll}>
                 <Checks aria-hidden /> {t("Alle als gelesen markieren", "Mark all as read")}
               </Dropdown.Item>
               <Dropdown.Item className="dropdown-item" disabled={!shown.some((i) => !i.unread)} onSelect={removeRead}>
                 <Trash aria-hidden /> {t("Gelesene entfernen", "Remove read")}
               </Dropdown.Item>
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       </header>

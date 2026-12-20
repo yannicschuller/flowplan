@@ -9,6 +9,7 @@ import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { viewIcons } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 
 export type StartViewType = "table" | "board" | "list" | "timeline" | "calendar" | "gallery";
 const VIEW_TYPES: StartViewType[] = ["table", "board", "list", "timeline", "calendar", "gallery"];
@@ -62,7 +63,7 @@ export function EmptyPageStart({
             </button>
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown empty-start-menu" side="top" align="start" sideOffset={6} aria-label={t("Datenbank anlegen", "Create a database")}>
+            <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown empty-start-menu" side="top" align="start" sideOffset={6} aria-label={t("Datenbank anlegen", "Create a database")}>
               {VIEW_TYPES.map((type) => {
                 const Icon = viewIcons[type];
                 return (
@@ -77,7 +78,7 @@ export function EmptyPageStart({
                 <DownloadSimple size={16} aria-hidden />
                 {t("Importieren …", "Import …")}
               </Dropdown.Item>
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>}
       </div>

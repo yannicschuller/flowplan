@@ -23,6 +23,7 @@ import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 
 // The replies and the reply field of a text comment (#450): loaded with the
 // first text comment shown here.
@@ -159,7 +160,7 @@ export function CommentHub({
         <Funnel aria-hidden weight={filtering ? "fill" : "regular"} className={filtering ? "text-accent-strong" : undefined} />
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content className="dropdown w-68 max-h-[min(30rem,80vh)] overflow-y-auto" align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
+        <MenuContent className="dropdown w-68 max-h-[min(30rem,80vh)] overflow-y-auto" align="end" sideOffset={4} loop collisionPadding={safeCollisionPadding()}>
           <div role="presentation" className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{t("Art", "Type")}</div>
           {textComments && (
             <>
@@ -198,7 +199,7 @@ export function CommentHub({
               <span className="min-w-0 truncate">{name}</span>
             </Dropdown.CheckboxItem>
           ))}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

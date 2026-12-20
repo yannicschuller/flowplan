@@ -10,7 +10,7 @@ import type { Screen } from "./screen";
 import type { useFrameTabs } from "./frame-tabs";
 import type { useCenterPage } from "./use-center-page";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { MenuContent } from "@/modules/ui/ui/menu-sheet";
+import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
 import { runWorkspaceAction } from "./background-tasks";
 import {
   CalendarDot,
@@ -326,7 +326,7 @@ export function PageContextMenu({
                         <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
                       </Dropdown.SubTrigger>
                       <Dropdown.Portal>
-                        <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safePadding}>
+                        <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safePadding}>
                           <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setShare(true))}>
                             <ShareNetwork />
                             {t("Teilen", "Share")}
@@ -385,7 +385,7 @@ export function PageContextMenu({
                               </Dropdown.Item>
                             </>
                           )}
-                        </Dropdown.SubContent>
+                        </MenuSubContent>
                       </Dropdown.Portal>
                     </Dropdown.Sub>
                   }
