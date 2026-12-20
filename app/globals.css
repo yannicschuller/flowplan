@@ -769,6 +769,12 @@ a.icon-button {
 .sidebar-panel[hidden] {
   display: none;
 }
+/* A tab's content while it loads (its code or its data): rows in the
+   sidebar's own indent, at once instead of an empty panel. */
+.sidebar-panel .skeleton-list {
+  gap: 10px;
+  padding: 8px 12px;
+}
 /* Unread @mentions on the Chat tab: a dot of its own, below the count. */
 .sidebar-tab-mention {
   position: absolute;

@@ -19,14 +19,11 @@ import { dayOf, meetingListed, meetingLive, monthGrid, shiftMonth, weekdayOrder 
 import { localDay, localZone } from "./home/format";
 import { moveFocus } from "@/lib/date-grid";
 import { meetingHash, type MeetingListItem } from "./scheduling/meeting-format";
+import { todayEvents, weekMeetings, type DayEvent, type WidgetAnswer } from "./sidebar-calendar-data";
+import { ListSkeleton } from "./skeleton";
 import "@/app/sidebar-calendar.css";
 
-type DayEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string };
-type WidgetAnswer = { widgets: { id: string; ok: boolean; data?: { items?: DayEvent[]; calendars?: number } }[] };
-
 const DAY_MS = 86_400_000;
-// The meetings of the next week.
-const MEETING_DAYS = 7;
 const MEETINGS_SHOWN = 6;
 // Shown again after this long: fresh data.
 const STALE_MS = 60_000;
@@ -73,25 +70,17 @@ export default function SidebarCalendar({
   const [pickedData, setPickedData] = useState<{ day: string; items: DayEvent[]; meetings: MeetingListItem[] } | null>(null);
   const loaded = useRef(0);
   const load = useCallback(async () => {
+    // The first load may take what was asked for ahead (the tab hovered).
+    const ahead = !loaded.current;
     loaded.current = Date.now();
     setNow(Date.now());
-    const day = localDay();
     const asks: Promise<unknown>[] = [
-      api<WidgetAnswer>("/api/home/data", {
-        workspaceId,
-        today: day,
-        zone: localZone(),
-        widgets: [{ id: "sidebar-today", kind: "calendar", config: { range: "today", tasks: false, max: 10 } }],
-      }).then((answer) => {
+      todayEvents(workspaceId, ahead).then((answer) => {
         const data = answer.widgets[0]?.ok ? answer.widgets[0].data : undefined;
         setEvents({ items: data?.items ?? [], calendars: data?.calendars ?? 0 });
       }),
     ];
-    if (meetings) {
-      const from = new Date().setHours(0, 0, 0, 0);
-      const q = new URLSearchParams({ workspace: workspaceId, from: String(from), to: String(from + MEETING_DAYS * DAY_MS) });
-      asks.push(api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${q}`).then((answer) => setList(answer.meetings)));
-    }
+    if (meetings) asks.push(weekMeetings(workspaceId, ahead).then((answer) => setList(answer.meetings)));
     const results = await Promise.allSettled(asks);
     setFailed(results.some((r) => r.status === "rejected"));
   }, [workspaceId, meetings]);
@@ -271,7 +260,7 @@ export default function SidebarCalendar({
             </button>
           )}
         </h3>
-        {selected !== today && !pickedShown && !failed && <p className="sidebar-empty">{t("Lädt …", "Loading…")}</p>}
+        {selected !== today && !pickedShown && !failed && <ListSkeleton rows={2} />}
         {pickedShown && !pickedShown.items.length && !pickedShown.meetings.length && <p className="sidebar-empty">{t("An diesem Tag keine Termine.", "No events on this day.")}</p>}
         {pickedShown?.meetings.map((m) => (
           <button key={`${m.id}-${m.start}`} type="button" className="favorite-nav sidebar-event" onClick={() => onNavigate(meetingHash(m.id).slice(1))}>
@@ -285,7 +274,7 @@ export default function SidebarCalendar({
             <span className="sidebar-event-title">{e.title}</span>
           </button>
         ))}
-        {selected === today && !events && !failed && <p className="sidebar-empty">{t("Lädt …", "Loading…")}</p>}
+        {selected === today && !events && !failed && <ListSkeleton rows={2} />}
         {selected === today && events && !events.items.length && (
           <p className="sidebar-empty">
             {events.calendars
@@ -312,7 +301,7 @@ export default function SidebarCalendar({
           <h3 id="sidebar-calendar-meetings" className="collection-nav-heading">
             {t("Meetings", "Meetings")}
           </h3>
-          {!list && !failed && <p className="sidebar-empty">{t("Lädt …", "Loading…")}</p>}
+          {!list && !failed && <ListSkeleton rows={2} />}
           {list && !upcoming.length && <p className="sidebar-empty">{t("Keine Meetings in den nächsten 7 Tagen.", "No meetings in the next 7 days.")}</p>}
           {upcoming.map((m) => {
             const live = meetingLive(m, now);

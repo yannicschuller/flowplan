@@ -1343,7 +1343,7 @@ const pages: Scene[] = [
     id: "sidebar-tab-chat",
     group: "Pages",
     title: "Sidebar – Chat tab with filter and “Unread first”",
-    covers: ["components/chat/chat-nav.tsx"],
+    covers: ["components/chat/chat-nav.tsx", "app/chat.css"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#home");
@@ -1363,6 +1363,34 @@ const pages: Scene[] = [
       await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
       await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
       await page.waitForFunction(() => !document.querySelector("aside.sidebar .sidebar-calendar")?.textContent?.includes("Loading"), undefined, { timeout: 15_000 });
+    },
+  },
+  // A tab while its data still loads: placeholder rows in the list's shape
+  // at once, never an empty panel (today's events held back here).
+  {
+    id: "sidebar-tab-loading",
+    group: "Pages",
+    title: "Sidebar – a tab while it loads",
+    covers: [
+      "components/sidebar-calendar.tsx",
+      "components/sidebar-calendar-data.ts",
+      "components/sidebar-tab-preload.ts",
+      "components/sidebar-tabs.tsx",
+      "components/sidebar-tasks.tsx",
+      "components/skeleton.tsx",
+      "components/mail/mail-sidebar.tsx",
+    ],
+    steps: async (page, ctx) => {
+      await page.route("**/api/home/data", (route) => {
+        const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
+        // Never answered: the placeholder stays for the screenshot.
+        if (!body?.widgets?.some((w) => w.id === "sidebar-today")) return route.continue();
+      });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
+      await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
+      await page.locator("aside.sidebar #sidebar-panel-calendar .skeleton").first().waitFor();
     },
   },
   // The sidebar on the building blocks (#1354): "New" and the search field

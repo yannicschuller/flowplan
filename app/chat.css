@@ -73,8 +73,7 @@
   margin-top: 6px;
 }
 .chat-nav-empty,
-.chat-nav-more,
-.chat-nav-loading {
+.chat-nav-more {
   display: block;
   margin: 2px 22px;
   text-align: left;

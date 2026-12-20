@@ -177,7 +177,8 @@ import { localToday } from "@/lib/task-due";
 import { dueTasksLabel } from "@/lib/task-badge-label";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
 import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
-import { ListSkeleton, viewShapeOf } from "./skeleton";
+import { ListSkeleton, SkeletonBusyScope, viewShapeOf } from "./skeleton";
+import { loadChatNav, loadSidebarCalendar, loadSidebarMail, loadSidebarTasks, preloadSidebarTab } from "./sidebar-tab-preload";
 import { RoutePendingPlaceholder } from "./route-pending";
 import { MeetingsLoading, MyTasksLoading, PageBodyLoading, PageLoading, PageLoadingContent, pageLoadingLayoutClass, SettingsScreenLoading } from "./page-skeleton";
 import { pageSkeletonVariant, rememberPageShape } from "@/lib/page-skeleton";
@@ -595,15 +596,19 @@ const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: fal
 // The chat (#951, components/chat/): the screen and the sidebar section,
 // loaded only while chat is on for the workspace.
 const ChatView = dynamic(() => loadView(() => import("./chat/chat-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-const ChatNav = dynamic(() => import("./chat/chat-nav"), { ssr: false });
+// The sidebar's tab panels show rows in their shape while their code loads
+// (never an empty panel); their chunks are asked for ahead when a tab is
+// hovered or pressed (components/sidebar-tab-preload.ts).
+const SidebarTabLoading = () => <ListSkeleton rows={5} />;
+const ChatNav = dynamic(loadChatNav, { ssr: false, loading: SidebarTabLoading });
 // The sidebar's Calendar tab (#1082): loaded when the tab is first opened.
-const SidebarCalendar = dynamic(() => import("./sidebar-calendar"), { ssr: false });
+const SidebarCalendar = dynamic(loadSidebarCalendar, { ssr: false, loading: SidebarTabLoading });
 // The mail client (docs/specs/mail.md, part 3): everything of it in chunks
 // loaded on demand – the sidebar's Mail tab and the screen #mail/… .
-const SidebarMail = dynamic(() => import("./mail/mail-sidebar"), { ssr: false });
+const SidebarMail = dynamic(loadSidebarMail, { ssr: false, loading: SidebarTabLoading });
 const MailView = dynamic(() => loadView(() => import("./mail/mail-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 // The Aufgaben tab (#1082): a compact My tasks, loaded when first shown.
-const SidebarTasks = dynamic(() => import("./sidebar-tasks"), { ssr: false });
+const SidebarTasks = dynamic(loadSidebarTasks, { ssr: false, loading: SidebarTabLoading });
 const ChatNewDialogs = dynamic(() => import("./chat/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
 // Scheduled meetings (#953, components/scheduling/): the screen (#meetings,
 // #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
@@ -685,11 +690,22 @@ const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
 // One tab's content in the sidebar (#1082): a tabpanel while there are
 // tabs – hidden, not unmounted, when another tab shows (the page tree keeps
 // its state) –, else its content as part of the one list.
+// While a placeholder of its content shows (its code or its data loads,
+// components/skeleton.tsx), the panel is aria-busy.
 function SidebarPanel({ tab, active, shown, children }: { tab: SidebarTab; active: boolean; shown: boolean; children: React.ReactNode }) {
+  const [loading, setLoading] = useState(0);
+  const mark = useCallback((delta: 1 | -1) => setLoading((n) => Math.max(0, n + delta)), []);
   if (!active) return <>{children}</>;
   return (
-    <div className={`sidebar-panel sidebar-panel-${tab}`} role="tabpanel" id={sidebarPanelId(tab)} aria-labelledby={sidebarTabId(tab)} hidden={!shown}>
-      {children}
+    <div
+      className={`sidebar-panel sidebar-panel-${tab}`}
+      role="tabpanel"
+      id={sidebarPanelId(tab)}
+      aria-labelledby={sidebarTabId(tab)}
+      aria-busy={loading > 0 || undefined}
+      hidden={!shown}
+    >
+      <SkeletonBusyScope.Provider value={mark}>{children}</SkeletonBusyScope.Provider>
     </div>
   );
 }
@@ -6817,6 +6833,7 @@ export default function WorkspaceApp({
             onLayout={saveSidebarTabLayout}
             onStacked={() => chooseStacked(true)}
             meetings={meetingsShown}
+            onIntent={(tab) => tab !== sidebarTab && preloadSidebarTab(tab, { workspaceId: boot.workspace.id, meetings: meetingsShown, data: !tabsVisited.has(tab) })}
             list={treeRoot}
             after={
               chipNav ? (
