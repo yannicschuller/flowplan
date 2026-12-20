@@ -46,6 +46,12 @@ export const SavedTemplates = dynamic(() => loadView(() => import("@/modules/tem
 });
 // "Importieren" (the quick search, "Erste Schritte"): the import assistant
 // and the Anki import it hands packages over to, loaded when opened.
+export const PageExportDialog = dynamic(() => loadView(() => import("@/modules/import-export/ui/page-export").then((m) => ({ default: m.PageExportDialog }))), { ssr: false });
+
+export const SpaceExportDialog = dynamic(() => loadView(() => import("@/modules/import-export/ui/space-export").then((m) => ({ default: m.SpaceExportDialog }))), { ssr: false });
+
+export const MovePageDialog = dynamic(() => loadView(() => import("@/modules/documents/ui/move-page-dialog").then((m) => ({ default: m.MovePageDialog }))), { ssr: false });
+
 export const ImportWizard = dynamic(() => loadView(() => import("@/modules/import-export/ui/import-wizard").then((m) => ({ default: m.ImportWizard }))), { ssr: false });
 export const StudyAnkiImport = dynamic(() => loadView(() => import("@/modules/study/ui/anki-import").then((m) => ({ default: m.StudyAnkiImport }))), { ssr: false });
 // The page's QR code (#448): loaded when opened.
