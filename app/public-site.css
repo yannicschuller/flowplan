@@ -68,6 +68,14 @@
   color: var(--text);
   font: inherit;
 }
+/* The box around it shows the focus (above): the field's own ring and
+   border from the global input styles stay off. */
+.public-site-search input:focus,
+.public-site-search input:focus-visible {
+  border: 0;
+  box-shadow: none;
+  outline: 0;
+}
 .public-site-tree,
 .public-site-results ul {
   margin: 0;
