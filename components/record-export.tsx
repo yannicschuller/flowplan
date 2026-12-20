@@ -5,6 +5,7 @@
 // for a record also Print / PDF.
 import { safeCollisionPadding } from "./safe-area";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { Article, BellRinging, Check, DotsThree, DownloadSimple, FileCsv, FileDoc, FilePdf, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
 import { openPageReminder } from "./page-reminder-open";
 import { Fragment, useState, type ReactNode } from "react";
@@ -76,7 +77,7 @@ export function DatabaseExportMenu({
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
           <Dropdown.Item className="dropdown-item" onSelect={() => onCsv(!!contentColumn && withContent)}>
             <FileCsv />
             {t("CSV (aktuelle Ansicht)", "CSV (current view)")}
@@ -133,7 +134,7 @@ export function DatabaseExportMenu({
               </Dropdown.Item>
             </>
           )}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );
@@ -212,7 +213,7 @@ export function RecordExportMenu(props: RecordExportProps) {
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
           {items.map((item) => (
             <Fragment key={item.id}>
               {item.separator && <Dropdown.Separator className="dropdown-separator" />}
@@ -222,7 +223,7 @@ export function RecordExportMenu(props: RecordExportProps) {
               </Dropdown.Item>
             </Fragment>
           ))}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

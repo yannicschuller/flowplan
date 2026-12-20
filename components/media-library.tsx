@@ -1,4 +1,5 @@
 "use client";
+import { haptic } from "@/lib/haptics";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
@@ -140,7 +141,7 @@ export function MediaLibrary({
         opened: false,
         timer: window.setTimeout(() => {
           held.opened = true;
-          navigator.vibrate?.(10);
+          haptic("light");
           setMenu({ x, y, item, element });
         }, 500),
       });

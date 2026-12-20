@@ -17,6 +17,7 @@
 // messages first in each group.
 import "@/app/chat.css";
 import { useState, useSyncExternalStore } from "react";
+import { MenuContent } from "../menu-sheet";
 import { MagnifyingGlass, SortDescending } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -248,7 +249,7 @@ export default function ChatNav({
                 <IconButton size="sm" label={t("Neue Unterhaltung", "New conversation")} icon={<Plus />} />
               </Dropdown.Trigger>
               <Dropdown.Portal>
-                <Dropdown.Content className="dropdown chat-menu" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+                <MenuContent className="dropdown chat-menu" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                   {onNewChannel && (
                     <Dropdown.Item className="dropdown-item" onSelect={onNewChannel}>
                       <Hash /> {t("Neuer Kanal", "New channel")}
@@ -257,7 +258,7 @@ export default function ChatNav({
                   <Dropdown.Item className="dropdown-item" onSelect={onNewDirect}>
                     <At /> {t("Neue Direktnachricht", "New direct message")}
                   </Dropdown.Item>
-                </Dropdown.Content>
+                </MenuContent>
               </Dropdown.Portal>
             </Dropdown.Root>
           </>

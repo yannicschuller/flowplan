@@ -13,10 +13,12 @@ import { createPortal } from "react-dom";
 import { useT } from "./i18n";
 import { typing, useSoftKeyboard } from "./mobile-tab-bar";
 import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
+import { KEYBOARD_SHEETS, sheetReachesFab } from "@/lib/keyboard-fab";
 
 const TOUCH_PHONE = TOUCH_PHONE_MEDIA;
-// The strip a dialog keeps free for the button (app/globals.css,
-// html.hide-keyboard-fab-shown .modal).
+// The strip a dialog or sheet keeps free for the button (app/globals.css,
+// html.hide-keyboard-fab-shown .modal; app/mobile-ux.css and
+// app/comment-margin.css for the other sheets).
 const STRIP = 56;
 
 // Whether a docked toolbar's own "Hide keyboard" is on screen and not under
@@ -39,6 +41,28 @@ function wanted(fab: Element | null) {
   const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
   if (el && "readOnly" in el && el.readOnly) return false;
   return !toolbarButtonShown(fab);
+}
+
+// Scrolls only the sheet's own scrolling part so the focused field's form
+// ends above the strip: scrollIntoView would also scroll the page behind
+// the sheet (the passage a comment's sheet keeps in sight).
+function revealInSheet(active: HTMLElement) {
+  const sheet = active.closest<HTMLElement>(KEYBOARD_SHEETS);
+  if (!sheet) return;
+  const form = active.closest("form");
+  let scroller: HTMLElement | null = active.parentElement;
+  while (scroller && scroller !== sheet && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+  if (!scroller) return;
+  const box = scroller.getBoundingClientRect();
+  const style = getComputedStyle(scroller);
+  const start = box.top + (parseFloat(style.paddingTop) || 0);
+  const end = box.bottom - (parseFloat(style.paddingBottom) || 0);
+  // The whole form (a reply with its send button) when it fits; else only
+  // the field – a long form (the new-page dialog) keeps its top in view.
+  const formBox = form && scroller.contains(form) ? form.getBoundingClientRect() : null;
+  const target = formBox && formBox.height <= end - start ? formBox : active.getBoundingClientRect();
+  const over = target.bottom - end;
+  if (over > 0) scroller.scrollTop += Math.min(over, Math.max(0, target.top - start));
 }
 
 export function HideKeyboardButton() {
@@ -102,30 +126,47 @@ export function HideKeyboardButton() {
     if (!visible || !fab) return;
     const root = document.documentElement;
     let frame = 0;
-    const check = () => {
+    let reveals: ReturnType<typeof setTimeout>[] = [];
+    // `reveal`: after the viewport changed (the keyboard came up, the sheet
+    // got shorter), the focused field's form comes back into view above
+    // the strip – again a moment later, once the sheet has its new height.
+    // Not on the periodic check, so scrolling the thread while typing stays.
+    const check = (reveal = false) => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const dialogs = document.querySelectorAll<HTMLElement>(".modal");
-        const dialog = dialogs[dialogs.length - 1];
+        // Every sheet, not only dialogs (#1354): a comment's reply, a menu.
+        const bottoms = [...document.querySelectorAll<HTMLElement>(KEYBOARD_SHEETS)].map((el) => {
+          const box = el.getBoundingClientRect();
+          return box.width && box.height ? box.bottom : null;
+        });
         const top = fab.getBoundingClientRect().top;
-        const strip = root.classList.contains("hide-keyboard-fab-shown") ? STRIP / 2 : 0;
-        const reaches = !!dialog && dialog.getBoundingClientRect().bottom - strip > top - 8;
+        const before = root.classList.contains("hide-keyboard-fab-shown");
+        const reaches = sheetReachesFab(bottoms, top, before, STRIP);
         root.classList.toggle("hide-keyboard-fab-shown", reaches);
+        if (reaches && (reveal || !before)) {
+          const active = document.activeElement;
+          if (!(active instanceof HTMLElement) || active === document.body) return;
+          for (const timer of reveals) clearTimeout(timer);
+          requestAnimationFrame(() => revealInSheet(active));
+          reveals = [150, 450].map((ms) => setTimeout(() => revealInSheet(active), ms));
+        }
       });
     };
-    check();
-    const observer = new MutationObserver(check);
+    const resized = () => check(true);
+    check(true);
+    const observer = new MutationObserver(() => check());
     observer.observe(document.body, { childList: true });
     const vv = window.visualViewport;
-    vv?.addEventListener("resize", check);
-    window.addEventListener("resize", check);
-    const timer = setInterval(check, 500);
+    vv?.addEventListener("resize", resized);
+    window.addEventListener("resize", resized);
+    const timer = setInterval(() => check(), 500);
     return () => {
       cancelAnimationFrame(frame);
       clearInterval(timer);
+      for (const pending of reveals) clearTimeout(pending);
       observer.disconnect();
-      vv?.removeEventListener("resize", check);
-      window.removeEventListener("resize", check);
+      vv?.removeEventListener("resize", resized);
+      window.removeEventListener("resize", resized);
       root.classList.remove("hide-keyboard-fab-shown");
     };
   }, [visible, fab]);

@@ -19,6 +19,7 @@ import { linkedDatabaseAccess, readingAllows } from "@/lib/embed-access";
 import { unresolvedThisRecord } from "@/lib/this-record";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-options";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { ArrowSquareOut, Check, DotsThree, MagnifyingGlass, Trash } from "@phosphor-icons/react";
 import { safeCollisionPadding } from "./safe-area";
 import { registerLinkedDatabase } from "./linked-database-registry";
@@ -188,7 +189,7 @@ function LinkedDatabaseView({
             </button>
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content
+            <MenuContent
               collisionPadding={safeCollisionPadding()}
               className="dropdown"
               align="end"
@@ -230,7 +231,7 @@ function LinkedDatabaseView({
                 <Trash size={15} aria-hidden />
                 {t("Entfernen", "Remove")}
               </Dropdown.Item>
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       )}

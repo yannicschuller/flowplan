@@ -16578,6 +16578,55 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     animation: none;
   }
 }
+/* Phones (#1354, mobile track): a page change also slides a little – the
+   new page in from the right going forward, from the left going back
+   (data-view-direction, lib/view-direction.ts), the old one a bit the
+   other way. Set only with "Animationen: Normal" and without reduced
+   motion; --motion-move keeps it still otherwise. */
+@media (max-width: 767.98px) {
+  html[data-view-direction="forward"]::view-transition-new(fp-main) {
+    animation: view-push-in var(--motion-base) var(--ease-standard) both;
+  }
+  html[data-view-direction="forward"]::view-transition-old(fp-main) {
+    animation: view-push-out var(--motion-base) var(--ease-standard) both;
+  }
+  html[data-view-direction="back"]::view-transition-new(fp-main) {
+    animation: view-pop-in var(--motion-base) var(--ease-standard) both;
+  }
+  html[data-view-direction="back"]::view-transition-old(fp-main) {
+    animation: view-pop-out var(--motion-base) var(--ease-standard) both;
+  }
+  html[data-view-fade="page"][data-view-direction="forward"] .split-primary > .main-scroll {
+    animation: view-push-in 120ms var(--ease-standard) backwards;
+  }
+  html[data-view-fade="page"][data-view-direction="back"] .split-primary > .main-scroll {
+    animation: view-pop-in 120ms var(--ease-standard) backwards;
+  }
+}
+@keyframes view-push-in {
+  from {
+    opacity: 0;
+    translate: calc(32px * var(--motion-move)) 0;
+  }
+}
+@keyframes view-push-out {
+  to {
+    opacity: 0;
+    translate: calc(-16px * var(--motion-move)) 0;
+  }
+}
+@keyframes view-pop-in {
+  from {
+    opacity: 0;
+    translate: calc(-32px * var(--motion-move)) 0;
+  }
+}
+@keyframes view-pop-out {
+  to {
+    opacity: 0;
+    translate: calc(16px * var(--motion-move)) 0;
+  }
+}
 @keyframes fade-out {
   to {
     opacity: 0;
@@ -25719,6 +25768,15 @@ h3 .block-reactions {
 }
 .text-menu.selection.below {
   transform-origin: top center;
+}
+/* The format bar of a rich-text field (components/rich-text-editor.tsx):
+   moved sideways to stay inside the window (--bar-shift), and below the
+   selection when there is no room above it. */
+.text-menu.selection.rich-text-bar {
+  translate: calc(-50% + var(--bar-shift, 0px)) calc(-100% - 10px);
+}
+.text-menu.selection.rich-text-bar.below {
+  translate: calc(-50% + var(--bar-shift, 0px)) 10px;
 }
 .text-menu.context {
   translate: 2px 2px;
@@ -35181,30 +35239,19 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     padding: 0 calc(14px + var(--safe-right)) 12px calc(14px + var(--safe-left));
     border-left: 0;
     border-top: 1px solid var(--border);
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
     box-shadow: 0 -10px 34px #1d1a1424;
     animation: ask-sheet-in var(--motion-slow) var(--ease-standard) backwards;
   }
   .ask-panel > .sheet-handle {
     display: block;
+    --sheet-grabber-top: 6px;
     position: relative;
     flex: none;
     height: 16px;
     margin: 0 calc(-14px - var(--safe-right)) -12px calc(-14px - var(--safe-left));
     touch-action: none;
     cursor: grab;
-  }
-  .ask-panel > .sheet-handle::before {
-    content: "";
-    position: absolute;
-    top: 6px;
-    left: 50%;
-    width: 36px;
-    height: 5px;
-    margin-left: -18px;
-    border-radius: 3px;
-    background: var(--muted);
-    opacity: 0.45;
   }
   .ask-panel[data-sheet-dragging] > .sheet-handle {
     cursor: grabbing;
@@ -41594,18 +41641,7 @@ label.ws-search input {
   padding: 12px 0;
   cursor: pointer;
 }
-/* Phones: a bottom sheet instead of a centred dialog. */
-@media (max-width: 600px) {
-  .modal.ws-sheet {
-    inset: auto 0 0;
-    margin: 0;
-    width: 100%;
-    max-width: none;
-    max-height: min(92dvh, calc(100dvh - var(--safe-top) - 12px));
-    border-radius: 16px 16px 0 0;
-    padding: 20px calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));
-  }
-}
+/* Phones: the dialogs' bottom sheet (Modal `sheet`, app/mobile-ux.css). */
 @media (max-width: 700px) {
   .ws-item {
     grid-template-columns: auto minmax(0, 1fr);

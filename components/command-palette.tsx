@@ -228,7 +228,7 @@ export function CommandPalette(props: CommandPaletteProps) {
   };
   const t = useT();
   return (
-    <Modal
+    <Modal sheet={false}
       open={open}
       onClose={close}
       title={t("Schnellsuche", "Quick search")}

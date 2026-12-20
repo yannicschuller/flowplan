@@ -9,6 +9,7 @@
 import { clockOptions } from "@/lib/clock";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "../menu-sheet";
 import dynamic from "next/dynamic";
 import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -482,7 +483,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
                 {channel.notify === "muted" ? <BellSlash size={18} /> : channel.notify === "all" ? <BellSimpleRinging size={18} /> : <Bell size={18} />}
               </Dropdown.Trigger>
               <Dropdown.Portal>
-                <Dropdown.Content className="dropdown chat-menu" data-chat-notify-menu="" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+                <MenuContent className="dropdown chat-menu" data-chat-notify-menu="" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                   <Dropdown.Label className="menu-label">{t("Benachrichtigen bei", "Notify me about")}</Dropdown.Label>
                   <Dropdown.RadioGroup value={channel.notify} onValueChange={(v) => setLevel(v as NotifyLevel)}>
                     {(["all", "mentions", "muted"] as const).map((level) => (
@@ -499,7 +500,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
                       </Dropdown.Item>
                     </>
                   )}
-                </Dropdown.Content>
+                </MenuContent>
               </Dropdown.Portal>
             </Dropdown.Root>
           )}

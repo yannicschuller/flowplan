@@ -5427,6 +5427,96 @@ const mobileScenes: Scene[] = [
       await waitDialog(page, "Grouping");
     },
   },
+  // One sheet for dialogs and menus on phones (#1354, mobile track): the
+  // same grab handle and heading (SheetHeader) everywhere.
+  {
+    id: "phone-dialog-sheet",
+    group: "Mobile-only",
+    title: "A dialog as the sheet (Invite member)",
+    path: "#settings/members",
+    devices: ["phone"],
+    covers: ["components/ui.tsx", "components/ui-kit/panels.tsx"],
+    steps: async (page) => {
+      await page.getByRole("button", { name: /Invite member|Invite/ }).first().click();
+      await page.locator(".modal.modal-sheet > .sheet-handle + .modal-heading").last().waitFor();
+    },
+  },
+  {
+    id: "phone-menu-sheet",
+    group: "Mobile-only",
+    title: "A dropdown menu as the sheet (a card's ⋯)",
+    devices: ["phone"],
+    covers: ["components/menu-sheet.tsx"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      await page.locator(".phone-card-more").first().click();
+      await page.locator(".menu-sheet > .sheet-handle + .modal-heading").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "phone-context-menu-sheet",
+    group: "Mobile-only",
+    title: "A view's context menu as the sheet (long press)",
+    devices: ["phone"],
+    covers: ["components/context-menu.tsx", "components/context-menu-sheet.tsx"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      const chip = page.locator('.phone-view-chip[aria-current="true"]');
+      const box = (await chip.boundingBox())!;
+      await touchHold(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      await page.locator(".context-menu-sheet").waitFor();
+    },
+  },
+  // The keyboard never covers a sheet's fields or buttons: the comment's
+  // reply with the keyboard up (the viewport shortened as Android's web
+  // view does) – "Hide keyboard" keeps clear of "Send".
+  {
+    id: "phone-comment-reply-keyboard",
+    group: "Mobile-only",
+    title: "Comment reply above the keyboard",
+    devices: ["phone"],
+    covers: ["components/hide-keyboard-button.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
+      await ctx.open(`#page=${id}`);
+      await documentReady(page);
+      await selectText(page, "We ship the new version in the autumn, after the beta has run for four weeks.");
+      await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
+      const form = page.locator(".inline-comment-new").filter({ visible: true });
+      await form.getByLabel("Comment on the passage", { exact: true }).fill("Four weeks or three?");
+      await button(form, "Send comment").click();
+      const sheet = page.locator(".comment-popover");
+      await sheet.locator(".inline-comment-message").waitFor();
+      await button(sheet, "Reply").click();
+      await sheet.getByRole("textbox", { name: "Reply", exact: true }).fill("Three should be enough.");
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width: size.width, height: Math.round(size.height * 0.58) });
+      await page.locator(".hide-keyboard-fab").waitFor();
+      await ctx.settle();
+    },
+  },
+  // Pull to refresh (#1354): the indicator held down over the inbox, armed.
+  {
+    id: "phone-pull-to-refresh",
+    group: "Mobile-only",
+    title: "Pull to refresh (Inbox)",
+    path: "#inbox",
+    devices: ["phone"],
+    covers: ["components/pull-to-refresh.tsx"],
+    steps: async (page) => {
+      await page.locator(".inbox-header").waitFor();
+      const box = (await page.locator(".inbox-header").boundingBox())!;
+      const from = { x: box.x + box.width / 2, y: box.y + 10 };
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y + (240 * i) / 12 }] });
+        await page.waitForTimeout(16);
+      }
+      await page.locator(".pull-refresh[data-armed]").waitFor();
+    },
+  },
 ];
 
 // An order overview with ticket, order number and customer frozen, in pages

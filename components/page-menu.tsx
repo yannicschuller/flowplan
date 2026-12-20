@@ -10,6 +10,7 @@
 // entries in one list); a Sub is a submenu in the dropdown and a section of
 // its own in the sheet.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent, MenuSubContent } from "./menu-sheet";
 import { Children, createContext, useContext, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CaretRight } from "@phosphor-icons/react";
 import { safeCollisionPadding } from "./safe-area";
@@ -40,9 +41,9 @@ export function Root({
           {icon}
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end">
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end">
             {children}
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
     );
@@ -222,9 +223,9 @@ export function Sub({ label, icon, children }: { label: string; icon: ReactNode;
         <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
       </Dropdown.SubTrigger>
       <Dropdown.Portal>
-        <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+        <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
           {children}
-        </Dropdown.SubContent>
+        </MenuSubContent>
       </Dropdown.Portal>
     </Dropdown.Sub>
   );

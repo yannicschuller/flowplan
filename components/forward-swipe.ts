@@ -16,6 +16,7 @@ import { edgeSwipePref, onEdgeSwipePref } from "@/lib/edge-swipe-pref";
 import { goForward, historySteps, subscribeHistory } from "@/lib/history-nav";
 import { prefersReducedMotion } from "@/lib/motion";
 import { nativeApp } from "@/lib/native-app";
+import { haptic } from "@/lib/haptics";
 import { canScrollForward, sidewaysBoxes } from "@/lib/sideways-scroll";
 
 // Moved this far before deciding: sideways (forward) or not (scroll).
@@ -82,10 +83,7 @@ export function useForwardSwipe(drawerOpen: boolean) {
       if (past !== armed) {
         armed = past;
         chevron.toggleAttribute("data-armed", past);
-        if (past)
-          try {
-            nativeApp()?.haptic?.("light");
-          } catch {}
+        if (past) haptic("light");
       }
     };
     const hide = () => {

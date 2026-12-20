@@ -350,7 +350,7 @@ export function Onboarding({
   const shown = features[feature];
   const stopped = busy || importing;
   return (
-    <Modal
+    <Modal sheet={false}
       open
       wide
       className="onboarding"

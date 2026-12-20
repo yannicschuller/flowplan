@@ -10,6 +10,7 @@
 // muted and crossed out – "Erledigt – Erinnerung pausiert" – and the
 // reminder does not go out; ticking the task open again brings it back.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { Bell, BellRinging, BellSlash, CalendarPlus, Check } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { localeTag } from "@/lib/i18n";
@@ -122,7 +123,7 @@ export function TaskBell({ target, onError, disabled }: { target: BellTarget; on
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content className="dropdown my-task-bell-menu" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()} aria-label={t("Erinnerung", "Reminder")}>
+        <MenuContent className="dropdown my-task-bell-menu" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()} aria-label={t("Erinnerung", "Reminder")}>
           {paused && <p className="dropdown-hint muted">{pausedText(t)}</p>}
           {!target.due && <p className="dropdown-hint muted">{t("Ohne Fälligkeit nur zu einer eigenen Zeit.", "Without a due date only at a time of your own.")}</p>}
           {choicesOf(target).map((choice) => (
@@ -131,7 +132,7 @@ export function TaskBell({ target, onError, disabled }: { target: BellTarget; on
               {choice.label}
             </Dropdown.Item>
           ))}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

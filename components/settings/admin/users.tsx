@@ -8,6 +8,7 @@
 import { formatDateTime } from "@/lib/clock";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "../../menu-sheet";
 import {
   ArrowCounterClockwise,
   ArrowDown,
@@ -1036,7 +1037,7 @@ function UserRow({
             <DotsThree size={18} weight="bold" />
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content className="dropdown" align="end">
+            <MenuContent className="dropdown" align="end">
               <Dropdown.Item className="dropdown-item" onSelect={onOpen}>
                 {t("Details und Einstellungen", "Details and settings")}
               </Dropdown.Item>
@@ -1058,7 +1059,7 @@ function UserRow({
               <Dropdown.Item className={`dropdown-item${u.disabled ? "" : " danger"}`} onSelect={onBlock}>
                 {u.disabled ? <LockOpen size={16} aria-hidden /> : <Prohibit size={16} aria-hidden />} {u.disabled ? t("Entsperren", "Unblock") : t("Sperren …", "Block …")}
               </Dropdown.Item>
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       </td>

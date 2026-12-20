@@ -27,6 +27,7 @@ import { parsePageLocation, pageLocationHash } from "./page-location";
 import { parseSettingsHash, settingsHash } from "./settings-sections";
 import { createBackPreview, type BackEdge, type BackPhase, type BackTarget } from "./back-preview";
 import { browserGo, browserPlaceAt, goForward, historySteps, tabSteps } from "./history-nav";
+import { noteViewDirection } from "./view-direction";
 
 const TOP_SCREENS = ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "study"];
 const MAX_STACK = 50;
@@ -170,6 +171,8 @@ export function installAppBack(): () => void {
       const key = locationKey(location.hash);
       while (stack.length && stack[stack.length - 1] === key) stack.pop();
     }
+    // The page that comes slides in from the left on phones.
+    noteViewDirection("back");
     // The entry before, when it is that place: forward stays possible.
     if (backThroughHistory(step, browserPlaceAt(-1), tabSteps())) {
       browserGo(-1);

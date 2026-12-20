@@ -2,7 +2,7 @@
 // The gesture of a sheet dragged down to close it (components/sheet-drag.ts
 // loads it when a sheet opens; lib/sheet-drag.ts has the arithmetic).
 import { prefersReducedMotion } from "@/lib/motion";
-import { nativeHaptic } from "@/lib/native-app";
+import { haptic } from "@/lib/haptics";
 import { backdropOpacity, dragOffset, eventTime, releaseVelocity, settleDuration, shouldDismiss, type Sample } from "@/lib/sheet-drag";
 import { SHEET_HANDLE, type SheetDragOptions } from "./sheet-drag";
 
@@ -174,7 +174,7 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
             state = "idle";
             clear();
             // Swiped away: a light tick in the app (#777).
-            nativeHaptic("light");
+            haptic("light");
           }
         }),
       );
