@@ -111,6 +111,8 @@ test("shared mailbox: share with a person, encrypted on the server, remove with 
     await sidebar.getByRole("button", { name: `Aktionen für anna@${HOST}` }).click();
     await page.getByRole("menuitem", { name: "Teilen …" }).click();
     const share = page.getByRole("dialog", { name: `„anna@${HOST}“ teilen` });
+    // People show once a name is typed.
+    await share.getByRole("searchbox", { name: "Mit Personen teilen" }).fill("Ben");
     await share.getByRole("checkbox", { name: /Ben Bekommt/ }).check();
     await share.getByRole("button", { name: "Teilen", exact: true }).click();
     await expect(share).toBeHidden({ timeout: 30_000 });
