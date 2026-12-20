@@ -1,6 +1,6 @@
 {
   "section": "fixes",
-  "de": "Zeiten aus der Schnellerfassung in eine Aufgaben-Datenbank wurden um eine Stunde verschoben im Kalender-Abo (Webcal/ICS) angezeigt; sie werden jetzt in der eigenen Zeitzone gespeichert. ",
+  "de": "Zeiten aus der Schnellerfassung in eine Aufgaben-Datenbank wurden um eine Stunde verschoben im Kalender-Abo (Webcal/ICS) angezeigt; sie werden jetzt in der eigenen Zeitzone gespeichert.",
   "en": "Times captured into a task database showed one hour off in the calendar subscription (Webcal/ICS); they are now saved in your own time zone.",
   "issues": [1379]
 }
