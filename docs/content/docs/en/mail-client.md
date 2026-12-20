@@ -38,7 +38,7 @@ Enter your e-mail address: Flowplan looks up the server settings in your browser
 
 The list shows the newest mail first, replies grouped into conversations, with sender, subject, the start of the text, date, flag and a paper clip for attachments. Unread mail is bold; the count shows at the folder, on the **Mail** tab and on phones on the menu. **Load older** fetches more. While mail is unlocked, new mail comes in by itself.
 
-To keep you safe, Flowplan shows HTML mail cleaned up and in a sealed-off frame: scripts never run, there are no forms, links open in a new tab. **External images** are blocked at first, because senders could see when you open the mail. **Load once** or **Always for this sender** allows them. Attachments download one by one; pictures show a preview.
+To keep you safe, Flowplan shows HTML mail cleaned up and in a sealed-off frame: scripts never run, there are no forms, links open in a new tab. **External images** are blocked at first, because senders could see when you open the mail. **Load once** or **Always for this sender** allows them. Attachments download one by one; pictures show a preview. For large mails (over 1 MB) Flowplan first fetches only the text and the embedded pictures, so they open quickly; bigger attachments come from the server when you download or forward them.
 
 The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. Whether an opened mail counts as read is set in the mail settings.
 

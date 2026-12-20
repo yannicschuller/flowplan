@@ -38,7 +38,7 @@ Gib deine Mailadresse ein: Flowplan sucht die Servereinstellungen in deinem Brow
 
 Die Liste zeigt die neuesten Mails zuerst, Antworten zu einer Unterhaltung zusammengefasst, mit Absender, Betreff, Anfang des Textes, Datum, Markierung und Büroklammer für Anhänge. Ungelesene sind fett; ihre Zahl steht am Ordner, am Tab **Mail** und auf dem Handy am Menü. **Ältere laden** holt weitere. Solange Mail entsperrt ist, kommen neue Mails von selbst dazu.
 
-Zum Schutz zeigt Flowplan HTML-Mails bereinigt und in einem abgeschotteten Rahmen: Skripte laufen nie, Formulare gibt es nicht, Links öffnen in einem neuen Tab. **Externe Bilder** sind zunächst blockiert, weil Absender damit sehen könnten, wann du die Mail öffnest. Mit **Einmal laden** oder **Immer für diesen Absender** lässt du sie zu. Anhänge lädst du einzeln herunter, Bilder zeigt Flowplan als Vorschau.
+Zum Schutz zeigt Flowplan HTML-Mails bereinigt und in einem abgeschotteten Rahmen: Skripte laufen nie, Formulare gibt es nicht, Links öffnen in einem neuen Tab. **Externe Bilder** sind zunächst blockiert, weil Absender damit sehen könnten, wann du die Mail öffnest. Mit **Einmal laden** oder **Immer für diesen Absender** lässt du sie zu. Anhänge lädst du einzeln herunter, Bilder zeigt Flowplan als Vorschau. Bei großen Mails (über 1 MB) holt Flowplan zuerst nur den Text und die eingebetteten Bilder, damit sie schnell aufgehen; größere Anhänge kommen erst beim Herunterladen oder Weiterleiten vom Server.
 
 Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. Ob eine geöffnete Mail als gelesen gilt, stellst du in den Mail-Einstellungen ein.
 

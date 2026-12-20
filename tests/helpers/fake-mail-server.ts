@@ -112,14 +112,16 @@ function section(message: FakeMessage, spec: string): Buffer {
   const mime = parseMime(message.raw);
   if (spec.toUpperCase() === "TEXT") return mime.body;
   if (spec.toUpperCase() === "HEADER") return Buffer.from(`${mime.headerText}\r\n\r\n`, "utf8");
+  // A part's own MIME header ("1.MIME", "2.1.MIME").
+  const header = /^(.+)\.MIME$/i.exec(spec);
   let node = mime;
-  for (const n of spec.split(".")) {
+  for (const n of (header ? header[1] : spec).split(".")) {
     const index = Number(n) - 1;
     if (!node.parts.length && index === 0) continue;
     node = node.parts[index];
     if (!node) return Buffer.alloc(0);
   }
-  return node.body;
+  return header ? Buffer.from(`${node.headerText}\r\n\r\n`, "utf8") : node.body;
 }
 const imapDate = (d: Date) => {
   const pad = (n: number) => String(n).padStart(2, "0");
