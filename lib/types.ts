@@ -511,6 +511,10 @@ export type Bootstrap = {
   modules?: import("./feature-modules").FeatureModulesBoot;
   // "Animationen" (#260, lib/motion-pref.ts).
   motion?: import("./motion-pref").MotionPref;
+  // "Ecken" (#1374, lib/corners-pref.ts).
+  corners?: import("./corners-pref").Corners;
+  // "App installieren" in the sidebar: how often it was closed (#1374, lib/install-hint.ts).
+  installHint?: number;
   // "Seiten in voller Breite anzeigen" (#257, lib/page-width-pref.ts).
   fullWidthPages?: boolean;
   // "Textkommentare: am Rand / unter dem Dokument" (#387, lib/comment-margin-pref.ts).

@@ -5875,6 +5875,185 @@ tr:hover .row-open,
 .workspace-menu-sign-out {
   margin-top: 2px;
 }
+/* Signing out in the danger colour (#1374): text, icon and hover. */
+.dropdown .dropdown-item.workspace-menu-sign-out,
+.dropdown .dropdown-item.workspace-menu-sign-out[data-highlighted] {
+  color: var(--danger);
+}
+.dropdown .dropdown-item.workspace-menu-sign-out[data-highlighted] {
+  background: var(--danger-soft);
+}
+/* "Ecken" (#1374, Settings → Darstellung): one tile per choice, each
+   drawing one corner at that mode's --radius-lg, fixed whatever mode is on. */
+.corner-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+label.corner-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 84px;
+  margin: 0;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.corner-tile input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.corner-tile:hover {
+  background: var(--hover);
+}
+.corner-tile[data-active="true"] {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+  color: var(--text);
+  font-weight: 600;
+}
+.corner-tile:has(input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.corner-tile-preview {
+  display: block;
+  width: 44px;
+  height: 32px;
+  overflow: hidden;
+}
+.corner-tile-preview[data-corner="sharp"] {
+  --corner-preview: 2px;
+}
+.corner-tile-preview[data-corner="medium"] {
+  --corner-preview: 12px;
+}
+.corner-tile-preview[data-corner="round"] {
+  --corner-preview: 18px;
+}
+.corner-tile-preview i {
+  display: block;
+  width: 60px;
+  height: 48px;
+  margin: 8px 0 0 8px;
+  border-top: 3px solid currentColor;
+  border-left: 3px solid currentColor;
+  border-top-left-radius: var(--corner-preview);
+}
+/* "App installieren" at the bottom of the sidebar (#1374,
+   components/install-hint.tsx). */
+.install-hint {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0 8px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+.install-hint-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 32px 8px 10px;
+  border-radius: var(--radius-md);
+  color: var(--secondary);
+  text-decoration: none;
+}
+.install-hint-link:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.install-hint-link:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.install-hint-link > svg {
+  flex: none;
+  color: var(--blue);
+}
+.install-hint-link > span {
+  flex: 1;
+  min-width: 0;
+}
+.install-hint-link strong,
+.install-hint-link small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.install-hint-link strong {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.install-hint-link small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.icon-button.install-hint-close {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  translate: 0 -50%;
+}
+/* "Abmelden" in Settings → Konto & Sicherheit → Konto (#1374). */
+.button.account-sign-out {
+  color: var(--danger);
+}
+/* "Arbeitsbereich erstellen" right below the workspaces (#1374): a button
+   in the accent, not one more workspace. */
+.dropdown .dropdown-item.workspace-menu-create {
+  justify-content: center;
+  margin-top: 4px;
+  border: 1px solid var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+  font-weight: 600;
+}
+.dropdown .dropdown-item.workspace-menu-create[data-highlighted] {
+  background: var(--blue);
+  color: var(--on-accent);
+}
+/* Two entries side by side in one row (#1374): "Impressum |
+   Datenschutzerklärung", "Über Flowplan | Was ist neu" (an icon only). */
+.workspace-menu-split {
+  display: flex;
+  gap: 2px;
+}
+.workspace-menu-split > .dropdown-item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.workspace-menu-split > .dropdown-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-menu-split > .dropdown-item.workspace-menu-icon-only {
+  flex: none;
+  justify-content: center;
+  min-width: 36px;
+}
+.dropdown-item svg.workspace-menu-external {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  color: var(--muted);
+}
 /* The own order of the workspaces (#991, components/workspace-menu-list.tsx):
    dragged with a mouse, by the handle in "Anordnen" on touch screens. */
 .workspace-menu-name {
@@ -16029,6 +16208,23 @@ tr.row-sliding > td {
   bottom: -9.5px;
 }
 
+/* Corners (#1374): "Ecken" (Settings → Appearance, lib/corners-pref.ts)
+   sets data-corners on <html> and the app's root. It scales the radius
+   tokens of the scale, so every button, field, card, menu, dialog and
+   settings panel follows at once; "medium" (no attribute) is the scale in
+   :root above. --radius-full (pills, avatars, round buttons) stays. */
+[data-corners="sharp"] {
+  --radius-xs: 0px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+}
+[data-corners="round"] {
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+}
 /* ---------- Motion (#260) ----------
    One standard for the whole app:
    - Opening a page, a record or another screen: a short fade-in of the
@@ -16818,7 +17014,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   height: calc(100dvh - 190px);
   min-height: 420px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   /* Clipped, not a scroll box: with overflow hidden, scrollIntoView or a
      focus scrolled the board inside its frame whenever an overlay reached
      past its edges (the style bar of an element the camera flies away
@@ -16892,7 +17088,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   box-sizing: border-box;
   max-width: 100%;
   padding: 2px 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: #fafbfc;
   line-height: 1.3;
   text-align: center;
@@ -17163,7 +17359,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   padding: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -17179,7 +17375,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   margin-bottom: 8px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--muted);
 }
@@ -17225,7 +17421,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   gap: 10px;
   min-width: 0;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
   font-size: 13px;
   line-height: 1.25;
@@ -17251,7 +17447,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   min-width: 18px;
   padding: 1px 5px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--muted);
   font: 500 11px/1.4 var(--font-ui);
   text-align: center;
@@ -17385,7 +17581,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   resize: none;
   border: 0;
   outline: 2px solid var(--blue);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   line-height: 1.3;
   transform-origin: center;
@@ -17412,7 +17608,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-cursor span {
   margin-top: 12px;
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: #fff;
   font-size: 11px;
   white-space: nowrap;
@@ -17512,7 +17708,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .whiteboard-embed {
   margin: 12px 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: #fafbfc;
 }
@@ -17642,7 +17838,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   display: inline;
   padding: 1px 6px 1px 5px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font-weight: 500;
@@ -17780,7 +17976,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   display: grid;
   gap: 8px;
   padding: 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -17839,7 +18035,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   place-items: center;
   padding: 3px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -17976,7 +18172,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -18235,7 +18431,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -18257,7 +18453,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   flex: none;
   width: 100%;
   padding: 9px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
   text-align: left;
 }
@@ -18290,7 +18486,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .wb-actions-zoom button {
   padding: 7px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
 }
 .wb-zoom .wb-actions-toggle.active {
@@ -24637,7 +24833,7 @@ h3 .block-reactions {
   width: 36px;
   height: 36px;
   padding: 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .notebook-audio-bar .icon-button:hover,
 .notebook-audio-bar .icon-button.active {
@@ -24748,7 +24944,7 @@ h3 .block-reactions {
 .notebook-audio-list li {
   display: flex;
   align-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .notebook-audio-list li.is-current {
   background: var(--blue-light);
@@ -25018,7 +25214,7 @@ h3 .block-reactions {
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
 }
 .wb-connect-picker button:hover,
@@ -25229,7 +25425,7 @@ h3 .block-reactions {
 }
 .wb-row-props span {
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: #f1f3f5;
   color: #495057;
   font-size: 11px;
@@ -25288,7 +25484,7 @@ h3 .block-reactions {
 .wb-media-grid button {
   padding: 0;
   aspect-ratio: 4 / 3;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--surface);
 }
@@ -25329,7 +25525,7 @@ h3 .block-reactions {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .wb-icon-grid button:hover {
   background: var(--hover);
@@ -26778,7 +26974,7 @@ h3 .block-reactions {
   gap: 8px;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -27348,7 +27544,7 @@ h3 .block-reactions {
 .annotator-canvas canvas {
   touch-action: none;
   cursor: crosshair;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 .annotator-canvas canvas[data-tool="text"] {
@@ -27619,7 +27815,7 @@ h3 .block-reactions {
   flex: 1;
   place-items: center;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   color: var(--text);
 }
@@ -27633,7 +27829,7 @@ h3 .block-reactions {
   max-height: 180px;
   margin: 0 auto 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: #fff;
   object-fit: contain;
 }
@@ -27756,7 +27952,7 @@ h3 .block-reactions {
   min-width: 36px;
   height: 36px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--ink-bar-fg);
 }
 .ink-toolbar button:hover:not(:disabled) {
@@ -27791,7 +27987,7 @@ h3 .block-reactions {
 .ink-width {
   display: block;
   width: 18px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: currentColor;
 }
 .ink-size {
@@ -27838,7 +28034,7 @@ h3 .block-reactions {
   gap: 6px;
   width: min(300px, calc(100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)));
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -28134,7 +28330,7 @@ h3 .block-reactions {
   width: 100%;
   height: auto;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .plot-grid {
@@ -41827,7 +42023,7 @@ label.ws-search input {
   height: calc(100dvh - 190px);
   min-height: 420px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--surface);
 }
@@ -41857,7 +42053,7 @@ label.ws-search input {
   width: 36px;
   height: 36px;
   padding: 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .notebook-controls .icon-button:hover {
   background: var(--hover);
@@ -41892,7 +42088,7 @@ label.ws-search input {
   width: 100%;
   min-height: 36px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   text-align: left;
   color: var(--text);
   font-size: 14px;
@@ -41943,7 +42139,7 @@ label.ws-search input {
 }
 .notebook-thumb {
   position: relative;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .notebook-thumb.is-dragging {
   opacity: 0.4;
@@ -41970,7 +42166,7 @@ label.ws-search input {
   gap: 4px;
   width: 100%;
   padding: 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .notebook-thumb-open:hover {
   background: var(--hover);
@@ -42004,7 +42200,7 @@ label.ws-search input {
   width: 28px;
   height: 28px;
   padding: 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   box-shadow: 0 1px 3px #0002;
 }
@@ -42017,7 +42213,7 @@ label.ws-search input {
   margin-top: 14px;
   padding: 8px;
   border: 1px dashed var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--secondary);
   font-size: 13px;
 }
@@ -42140,7 +42336,7 @@ label.ws-search input {
   justify-content: center;
   padding: 7px 14px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--hover);
   font-size: 13px;
   font-weight: 600;
@@ -42305,7 +42501,7 @@ label.ws-search input {
   min-height: 34px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
 }
@@ -42376,7 +42572,7 @@ label.ws-search input {
   gap: 5px;
   min-height: 34px;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
   font-size: 13px;
 }
@@ -42543,7 +42739,7 @@ label.ws-search input {
   position: fixed;
   z-index: 50;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--blue);
   color: #fff;
   font-size: 13px;
@@ -42616,7 +42812,7 @@ label.ws-search input {
   display: flex;
   align-items: center;
   gap: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .notebook-outline-entry.level-1 {
   padding-left: 22px;
@@ -42635,7 +42831,7 @@ label.ws-search input {
   min-width: 0;
   min-height: 40px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   text-align: left;
   color: var(--text);
 }
@@ -42693,7 +42889,7 @@ label.ws-search input {
   padding: 4px;
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   list-style: none;
 }
 .notebook-peers li button {
@@ -42703,7 +42899,7 @@ label.ws-search input {
   width: 100%;
   min-height: 36px;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   text-align: left;
   font-size: 14px;
 }
@@ -42733,7 +42929,7 @@ label.ws-search input {
   gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .notebook-trash-list li > span {
   display: grid;
@@ -42784,7 +42980,7 @@ label.ws-search input {
 .notebook-link-area {
   position: absolute;
   border: 1.5px dashed color-mix(in srgb, var(--blue) 60%, transparent);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--blue) 5.098%, transparent);
 }
 .notebook-link-hit {
@@ -42814,7 +43010,7 @@ label.ws-search input {
   justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   box-shadow: 0 1px 3px #0003;
@@ -43032,7 +43228,7 @@ label.ws-search input {
   gap: 6px;
   height: 32px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--secondary);
   box-shadow: 0 1px 3px #0002;
@@ -43078,7 +43274,7 @@ label.ws-search input {
   max-width: calc(100% - 16px);
   padding: 4px 4px 4px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--secondary);
   box-shadow: 0 2px 8px #0000001a;
@@ -43093,7 +43289,7 @@ label.ws-search input {
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--secondary);
   font-size: 16px;
 }
@@ -43142,7 +43338,7 @@ label.ws-search input {
   height: 36px;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background-color: var(--bg);
   color: var(--text);
   font-size: 13px;
@@ -45122,7 +45318,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   display: inline-block;
   width: 14px;
   height: 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid #0000001f;
 }
 .wb-ai-preview {
@@ -45138,7 +45334,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   display: grid;
   gap: 2px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   font-size: 12.5px;
 }
@@ -46671,7 +46867,7 @@ html.native-app body {
   cursor: ew-resize;
 }
 :is(.ink-image-handle.is-n, .ink-image-handle.is-s, .ink-image-handle.is-e, .ink-image-handle.is-w) {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .is-cropping .ink-image-handle {
   border-radius: 2px;
@@ -46815,7 +47011,7 @@ html.native-app body {
 .notebook-sticker-tabs button {
   flex: 1;
   min-height: 34px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--secondary);
   font-size: 14px;
 }
@@ -46888,7 +47084,7 @@ html.native-app body {
   width: 160px;
   max-height: 240px;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   box-shadow: 0 1px 3px #0003;
 }
 .notebook-template-chosen img,

@@ -21,6 +21,8 @@ import { nextcloudEmbedsAutoSchema } from "./nextcloud-embeds-pref";
 import { formattingToolbarSchema } from "./toolbar-pref";
 import { TOOLBAR_BLOCKS, TOOLBAR_BUTTONS, TOOLBAR_DIVIDER, TOOLBAR_ORDER_MAX, toolbarLayoutSchema } from "./toolbar-layout";
 import { motionPrefSchema } from "./motion-pref";
+import { cornersSchema } from "./corners-pref";
+import { installHintStepSchema } from "./install-hint";
 import { fullWidthPagesSchema } from "./page-width-pref";
 import { commentMarginSchema } from "./comment-margin-pref";
 import { pageCommentsSchema, subpageListSchema } from "./page-layout-prefs";
@@ -137,7 +139,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.subpageList", "profile.pageComments", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto", "profile.nextcloudEmbedsAuto",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.corners", "profile.installHint", "profile.fullWidthPages", "profile.commentMargin", "profile.subpageList", "profile.pageComments", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto", "profile.nextcloudEmbedsAuto",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -829,6 +831,20 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: normal (the default; menus and dialogs fade and scale slightly, side panels slide in), reduced (short fades only) or off (nothing animates). The system's reduce-motion setting always turns animations off.",
     input: z.object({ action: z.literal("profile.motion"), motion: motionPrefSchema }),
     result: z.object({ motion: motionPrefSchema }),
+  },
+  {
+    action: "profile.corners",
+    summary: "How round the interface's corners are: sharp, medium or round",
+    description: "For the caller, on all devices: sharp (square corners), medium (the default) or round (larger corners) – for buttons, fields, cards, menus, dialogs and panels alike. Pills and avatars stay round. The bootstrap returns it as `corners`.",
+    input: z.object({ action: z.literal("profile.corners"), corners: cornersSchema }),
+    result: z.object({ corners: cornersSchema }),
+  },
+  {
+    action: "profile.installHint",
+    summary: "Close, switch off or switch on the \"Install the app\" hint in the sidebar",
+    description: "For the caller, in the web app's sidebar: `dismiss` closes the hint once (after 3 closes it stays away), `never` switches it off for good, `show` switches it on again. The result is how often it was closed (3: off); the bootstrap returns it as `installHint`.",
+    input: z.object({ action: z.literal("profile.installHint"), installHint: installHintStepSchema }),
+    result: z.object({ installHint: z.number().int() }),
   },
   {
     action: "profile.fullWidthPages",

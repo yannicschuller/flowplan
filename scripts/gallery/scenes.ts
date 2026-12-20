@@ -4533,6 +4533,8 @@ const dialogScenes: Scene[] = [
     title: "Workspace switcher",
     path: "#home",
     devices: ["desktop"],
+    // The menu (#1374) and, below, the sidebar's "Install the app" card.
+    covers: ["components/workspace-app.tsx", "components/install-hint.tsx"],
     steps: async (page) => {
       await page.getByRole("button", { name: /My workspace/ }).first().click();
       await menu(page).waitFor();
@@ -5070,6 +5072,29 @@ const dialogScenes: Scene[] = [
       await page.getByRole("radiogroup", { name: "Sub-page list" }).waitFor();
     },
   },
+  // "Corners" (#1374): the whole app sharp and round – the settings' panels,
+  // buttons, fields and the sidebar; "Medium" is every other scene. Set on
+  // the page only, so other scenes of the same account keep the default.
+  ...(["sharp", "round"] as const).map(
+    (corners): Scene => ({
+      id: `corners-${corners}`,
+      group: "Settings",
+      title: `Corners: ${corners}`,
+      path: "#settings/appearance/corners",
+      covers: ["components/settings/user/appearance.tsx", "components/install-hint.tsx"],
+      steps: async (page) => {
+        await page.locator(".corner-tiles").waitFor();
+        // The tile is chosen as a person would, but the choice is not saved:
+        // the other scenes share the account and keep the default corners.
+        await page.route("**/api/command", async (route) => {
+          if (route.request().postDataJSON()?.action === "profile.corners") await route.fulfill({ json: { ok: true } });
+          else await route.fallback();
+        });
+        await page.locator(`.corner-tile:has(.corner-tile-preview[data-corner="${corners}"])`).click();
+        await page.locator(`html[data-corners="${corners}"]`).waitFor({ state: "attached" });
+      },
+    }),
+  ),
   {
     id: "delete-account",
     group: "Dialogs",
@@ -5098,6 +5123,9 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-security": ["components/settings/user/security.tsx"],
   "settings-tags": ["components/settings/user/tags.tsx"],
   "settings-ai": ["components/ai-settings.tsx"],
+  "settings-appearance": ["components/settings/user/appearance.tsx"],
+  "settings-account": ["components/settings/user/account.tsx"],
+  "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx"],
 };
 
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
