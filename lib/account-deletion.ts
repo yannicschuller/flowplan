@@ -161,6 +161,8 @@ const PERSONAL = [
   "workspace_guests",
   "e2ee_space_keys",
   "e2ee_identities",
+  // The mail client's encrypted vault (docs/specs/mail.md).
+  "mail_vault",
   "app_devices",
   "idempotency_keys",
   "push_tests",

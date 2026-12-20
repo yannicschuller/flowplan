@@ -8,6 +8,7 @@ import { hiddenModulesSchema } from "./feature-modules-schema";
 import { isDefaultToolbarLayout, parsedToolbarLayout, toolbarLayoutSchema, type ToolbarLayout } from "./toolbar-layout";
 import { MAX_UPLOAD_MB } from "./upload-limit";
 import { nextcloudServersOf } from "./nextcloud-links";
+import { mailRelayHostEntry } from "./mail-relay-filter";
 
 // The instance's default formatting toolbar, as stored: read leniently
 // (a button a later version drops does not void every setting), saved
@@ -190,6 +191,47 @@ export const instanceSettingsSchema = z.object({
   // service when there is one, lib/calls/transcription.ts).
   callRecordingDays: z.number().int().min(0).max(3650).default(30),
   callTranscription: z.enum(["off", "local", "external"]).nullable().default(null),
+  // The mail client (docs/specs/mail.md, lib/mail-client-config.ts): off
+  // by default. On, every person may add their own mail accounts; the
+  // browser speaks TLS with the mail server itself and this server only
+  // relays the encrypted bytes (lib/mail-relay.ts). FLOWPLAN_MAIL_CLIENT=off
+  // in the environment switches it off regardless.
+  mailClient: z.boolean().default(false),
+  // "KI für Mail": summaries, tasks and drafts from a mail – only when a
+  // person asks, and then the mail's text goes through this server to the
+  // AI provider. Off by default.
+  mailClientAi: z.boolean().default(false),
+  // Public OAuth client ids (PKCE in the browser, no client secret ever):
+  // Google ("….apps.googleusercontent.com") and Microsoft (the
+  // application's GUID). '' = no sign-in with that provider.
+  mailClientGoogleId: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((v) => v === "" || /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v), "Bitte die öffentliche Client-ID von Google angeben (….apps.googleusercontent.com), kein Client-Secret.")
+    .default(""),
+  mailClientMicrosoftId: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine((v) => v === "" || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v), "Bitte die Anwendungs-ID (Client-ID) von Microsoft angeben, kein Client-Secret.")
+    .default(""),
+  // The relay's limits per person: connections at once (in each server
+  // process) and megabytes a day (both directions; 0 = unlimited).
+  mailRelayConnections: z.number().int().min(1).max(50).default(4),
+  mailRelayDailyMb: z.number().int().min(0).max(1_000_000).default(2048),
+  // Mail servers the relay never connects to, and – when not empty – the
+  // only ones it connects to: host names (with their subdomains),
+  // "*.example.org", IP addresses or CIDR ranges (lib/mail-relay-filter.ts).
+  // Internal addresses are refused either way.
+  mailRelayDenyHosts: z
+    .array(z.string().trim().toLowerCase().max(260).refine(mailRelayHostEntry, "Bitte Hostnamen, *.domain, IP-Adressen oder CIDR-Bereiche angeben."))
+    .max(500)
+    .default([]),
+  mailRelayAllowHosts: z
+    .array(z.string().trim().toLowerCase().max(260).refine(mailRelayHostEntry, "Bitte Hostnamen, *.domain, IP-Adressen oder CIDR-Bereiche angeben."))
+    .max(500)
+    .default([]),
   feedback: z.enum(["github", "form", "off"]).default("github"),
   feedbackForm: z
     .object({ pageId: z.string().uuid(), viewId: z.string().regex(/^[\w-]{1,64}$/) })
@@ -249,6 +291,14 @@ const defaults: InstanceSettings = {
   contentReportsContact: "",
   publicMinAgeDays: 0,
   publicDailyLimit: 0,
+  mailClient: false,
+  mailClientAi: false,
+  mailClientGoogleId: "",
+  mailClientMicrosoftId: "",
+  mailRelayConnections: 4,
+  mailRelayDailyMb: 2048,
+  mailRelayDenyHosts: [],
+  mailRelayAllowHosts: [],
   feedback: "github",
   feedbackForm: null,
   callRecordingDays: 30,
