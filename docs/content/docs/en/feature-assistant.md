@@ -62,7 +62,7 @@ One question after the other, as large tiles; the dots at the top show where you
 
 If you choose **On my own**, questions 3 to 5 are skipped, and answers to them no longer count. A no there weighs like a no to AI: the block stays off even when **As a team** would propose it. {since=0.14.0}
 
-With the keyboard: ++tab++ reaches the answers, ++space++ picks one; **Continue** and **Back** change the question. After the last one, **Show proposal** shows the result.
+With the keyboard: ++tab++ reaches the answers, ++space++ picks one; **Next question** {since=0.15.1} and **Back** change the question. After the last one, **Show proposal** shows the result.
 
 ## The proposal {since=0.13.0}
 
@@ -72,9 +72,9 @@ Adjust the proposal with the switches; a card you changed says **Changed by you*
 
 What the administration switched off for the instance or the owners for the workspace is greyed out, names the reason and cannot be switched on; the assistant leaves it as it is.
 
-## In your own words (AI) {since=0.13.0}
+## AI suggestion from your description {since=0.13.0}
 
-If the instance has [AI](/ai) and the AI feature **Feature assistant** is on for you, a field **Describe briefly what you use Flowplan for** sits next to the questions. **Suggest with AI** sends the text (up to 1,000 characters) with the list of building blocks to the instance's AI in one request – nothing else about you or your pages. The AI only picks from that list; its reasons show on the cards with **Suggested by AI**, and your answers to the questions count as well. Here too, nothing changes without **Apply**. The request counts towards your [AI quota](/ai-quotas).
+If the instance has [AI](/ai) and the AI feature **Feature assistant** is on for you, under **AI suggestion from your description** {since=0.15.1} a field **Describe briefly what you use Flowplan for** sits next to the questions. **Suggest with AI** sends the text (up to 1,000 characters) with the list of building blocks to the instance's AI in one request – nothing else about you or your pages. The AI only picks from that list; its reasons show on the cards with **Suggested by AI**, and your answers to the questions count as well. Here too, nothing changes without **Apply**. The request counts towards your [AI quota](/ai-quotas).
 
 Admins switch the feature off under **Settings → Instance → AI**, you yourself under **Settings → AI**. Without AI, if **AI** is off in the workspace or you hid it, the field is missing – the questions always work, also when the AI cannot come up with a usable proposal.
 

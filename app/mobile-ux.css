@@ -306,7 +306,7 @@
   .login-card h1,
   .public-page h1,
   .onboarding-body h2,
-  .onboarding-feature h3,
+  .onboarding-points strong,
   .template-grid strong,
   .record-card > strong,
   .not-found h1
@@ -323,8 +323,7 @@
   .setting-text small,
   .login-card > p,
   .onboarding-body > section > p,
-  .onboarding-feature p,
-  .onboarding-tip,
+  .onboarding-points small,
   .home-unconfigured
 ) {
   text-wrap: pretty;

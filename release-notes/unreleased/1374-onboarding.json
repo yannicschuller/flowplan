@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Einführung überarbeitet: KI gleich am Anfang wählbar („Ohne KI“ schaltet sie für dich aus), „Nächste Frage“ mit Fortschritt je Frage, „Einführung überspringen“ fragt nach, kürzere Übersicht, was Flowplan anders macht, und die Begriffe für Umsteiger jederzeit in den Einstellungen.",
+  "en": "Reworked introduction: choose AI right at the start (“Without AI” switches it off for you), “Next question” with progress per question, “Skip introduction” asks first, a shorter overview of what makes Flowplan different, and the terms for switchers any time in Settings.",
+  "issues": [1374]
+}
