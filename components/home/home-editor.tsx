@@ -1028,7 +1028,7 @@ function HabitFields({ workspaceId, value, onChange }: { workspaceId: string; va
           ))}
         </Select>
       </label>
-      <p className="muted">{t("Eine Datenbank mit einem Datum und Kontrollkästchen: jeder Tag ein Eintrag, jedes Kästchen eine Gewohnheit.", "A database with a date and checkboxes: one record per day, one checkbox per habit.")}</p>
+      <p className="muted">{t("Eine Datenbank mit einem Datum und Checkboxen: jeder Tag ein Eintrag, jedes Kästchen eine Gewohnheit.", "A database with a date and checkboxes: one record per day, one checkbox per habit.")}</p>
     </>
   );
 }

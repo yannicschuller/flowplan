@@ -214,7 +214,7 @@ function AddTemplateDialog({ open, pageId, onClose, onAdded, onError }: { open: 
       <div className="notebook-paper-form">
         <p>
           {t(
-            "Ein Bild oder eine PDF-Seite (z. B. eine Planerseite) wird Papier für Blätter. Alle im Arbeitsbereich können die Vorlage nutzen; wer sie anlegt, kann sie umbenennen und löschen.",
+            "Ein Bild oder eine PDF-Seite (z. B. eine Planerseite) wird Papier für Blätter. Alle im Arbeitsbereich können die Vorlage nutzen; wer sie erstellt, kann sie umbenennen und löschen.",
             "A picture or a PDF page (a planner page, say) becomes paper for sheets. Everyone in the workspace can use the template; whoever adds it can rename and delete it.",
           )}
         </p>

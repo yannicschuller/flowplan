@@ -936,7 +936,7 @@ function ImportDialog({
             </label>
             {!allowedHere && (
               <p className="marketplace-error">
-                {ownerOnly ? t("Das dürfen nur Eigentümer dieses Arbeitsbereichs.", "Only owners of this workspace may do this.") : t("Hier darfst du nichts anlegen.", "You may not create anything here.")}
+                {ownerOnly ? t("Das dürfen nur Eigentümer dieses Arbeitsbereichs.", "Only owners of this workspace may do this.") : t("Hier darfst du nichts erstellen.", "You may not create anything here.")}
               </p>
             )}
             {spaceChoice && (

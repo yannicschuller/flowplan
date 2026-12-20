@@ -259,9 +259,9 @@ export function NewPageDialog({
             {aiDatabase && (
               <div className="np-row">
                 <span className="np-row-label" aria-hidden="true">
-                  {t("Anlegen", "Create")}
+                  {t("Erstellen", "Create")}
                 </span>
-                <div className="segmented np-segmented" role="radiogroup" aria-label={t("Wie anlegen?", "How to create?")}>
+                <div className="segmented np-segmented" role="radiogroup" aria-label={t("Wie erstellen?", "How to create?")}>
                   <label data-active={!aiCreate}>
                     <input type="radio" name="np-ai-create" checked={!aiCreate} onChange={() => onAiCreate(false)} />
                     {t("Vorlage wählen", "Choose a template")}

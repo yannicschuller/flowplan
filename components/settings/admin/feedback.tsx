@@ -99,7 +99,7 @@ export function FeedbackSettings() {
                   "A form view of a database you can see. The form must be enabled; whoever may not fill it in gets a notice. Matching text or select properties (Version, Browser, OS, Area, Type) are filled in ahead.",
                 )
               : t(
-                  "Noch kein Formular zur Auswahl: Lege in einer Datenbank eine Formularansicht an und aktiviere sie unter „Formular teilen“.",
+                  "Noch kein Formular zur Auswahl: Erstelle in einer Datenbank eine Formularansicht und aktiviere sie unter „Formular teilen“.",
                   "No form to choose yet: add a form view to a database and enable it under “Share form”.",
                 )
           }

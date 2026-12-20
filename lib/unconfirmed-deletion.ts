@@ -206,7 +206,7 @@ async function warningMail(c: Pick<Candidate, "id" | "name" | "email">, due: num
         "Beim Löschen werden deine persönlichen Daten entfernt, ebenso Arbeitsbereiche und private Bereiche, die nur dir gehören. Was du in gemeinsamen Arbeitsbereichen geschrieben hast, bleibt dort unter „Gelöschtes Konto“ erhalten.",
         "Deleting removes your personal data and the workspaces and private spaces only you belong to. What you wrote in shared workspaces stays there under “Deleted account”.",
       ),
-      t("Hast du hier kein Konto angelegt, kannst du diese E-Mail ignorieren.", "If you did not create an account here, you can ignore this e-mail."),
+      t("Hast du hier kein Konto erstellt, kannst du diese E-Mail ignorieren.", "If you did not create an account here, you can ignore this e-mail."),
     ],
     label: t("Adresse bestätigen und Konto behalten", "Confirm the address and keep the account"),
     url,

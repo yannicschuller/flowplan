@@ -556,7 +556,7 @@ export function Onboarding({
                   <div className="onboarding-sample">
                     <Flask size={22} weight="duotone" aria-hidden />
                     <span>
-                      <strong>{sample ? t(`„${sample.name}“ ist angelegt`, `“${sample.name}” is ready`) : t("Erst einmal ausprobieren?", "Try things out first?")}</strong>
+                      <strong>{sample ? t(`„${sample.name}“ ist erstellt`, `“${sample.name}” is ready`) : t("Erst einmal ausprobieren?", "Try things out first?")}</strong>
                       <small>
                         {sample
                           ? t("Ein privater Bereich mit Beispielseiten. Entfernen nimmt genau diese Seiten wieder heraus.", "A private space with sample pages. Removing takes out exactly these pages again.")
@@ -564,7 +564,7 @@ export function Onboarding({
                       </small>
                     </span>
                     <button type="button" className="button compact" disabled={busy} onClick={() => void toggleSample()}>
-                      {sample ? t("Beispielbereich entfernen", "Remove sample space") : t("Beispielbereich anlegen", "Create sample space")}
+                      {sample ? t("Beispielbereich entfernen", "Remove sample space") : t("Beispielbereich erstellen", "Create sample space")}
                     </button>
                   </div>
                 )}
@@ -671,7 +671,7 @@ export function Onboarding({
             <h2 id="onboarding-done" tabIndex={-1} ref={heading}>{t("Alles bereit!", "All set!")}</h2>
             {[...created, ...importedPages].length > 0 && (
               <p>
-                {t("Angelegt:", "Created:")}{" "}
+                {t("Erstellt:", "Created:")}{" "}
                 {[...created, ...importedPages].map((page, index) => (
                   <span key={page.id}>
                     {index > 0 && ", "}
@@ -758,7 +758,7 @@ export function Onboarding({
             {current === "done"
               ? t("Los geht's", "Let's go")
               : current === "start" && starters.length
-                ? t(`${starters.length} anlegen und weiter`, `Create ${starters.length} and continue`)
+                ? t(`${starters.length} erstellen und weiter`, `Create ${starters.length} and continue`)
                 : t("Weiter", "Continue")}
           </button>
         )}

@@ -91,9 +91,9 @@ export default function SigninSection() {
             label={t("Registrierung mit E-Mail und Passwort", "Sign-up with e-mail and password")}
             description={
               s.allowSignup
-                ? t("Jede Person kann sich mit E-Mail und Passwort ein Konto anlegen.", "Anyone can create an account with e-mail and password.")
+                ? t("Jede Person kann sich mit E-Mail und Passwort ein Konto erstellen.", "Anyone can create an account with e-mail and password.")
                 : t(
-                    "Aus: Nur eingeladene Adressen legen ein Konto an; der Knopf „Registrieren“ ist ausgeblendet. Das erste Konto einer Instanz verwaltet sie.",
+                    "Aus: Nur eingeladene Adressen erstellen ein Konto; der Knopf „Registrieren“ ist ausgeblendet. Das erste Konto einer Instanz verwaltet sie.",
                     "Off: only invited addresses create an account; the “Sign up” button is hidden. The first account of an instance administers it.",
                   )
             }
@@ -111,7 +111,7 @@ export default function SigninSection() {
             description={
               s.inviteLinks
                 ? t(
-                    "Eigentümer können Links für mehrere Personen erstellen (mit Rolle, Ablauf und Höchstzahl). Wer einen gültigen Link hat, kann sich auch bei geschlossener Registrierung ein Konto anlegen.",
+                    "Eigentümer können Links für mehrere Personen erstellen (mit Rolle, Ablauf und Höchstzahl). Wer einen gültigen Link hat, kann sich auch bei geschlossener Registrierung ein Konto erstellen.",
                     "Owners can create links for several people (with a role, an expiry and a maximum). Whoever has a valid link can create an account even while sign-ups are closed.",
                   )
                 : t("Aus: Niemand kann Einladungslinks erstellen, bestehende Links öffnen sich nicht. Einladungen an einzelne Adressen bleiben möglich.", "Off: nobody can create invite links, existing links do not open. Invitations to single addresses stay possible.")
@@ -120,8 +120,8 @@ export default function SigninSection() {
         )}
         <InstanceSwitch
           field="allowWorkspaceCreation"
-          label={t("Alle dürfen Arbeitsbereiche anlegen", "Everyone may create workspaces")}
-          description={t("Aus: Nur Admins legen neue Arbeitsbereiche an.", "Off: only admins create new workspaces.")}
+          label={t("Alle dürfen Arbeitsbereiche erstellen", "Everyone may create workspaces")}
+          description={t("Aus: Nur Admins erstellen neue Arbeitsbereiche.", "Off: only admins create new workspaces.")}
         />
         <InstanceNumber
           field="inactiveDays"
@@ -164,7 +164,7 @@ export default function SigninSection() {
             description={
               data.mail?.configured
                 ? t(
-                    "Ist die E-Mail-Adresse so viele Tage nach dem Anlegen noch unbestätigt, wird das Konto zur Löschung vorgemerkt (mindestens 7): Die Person bekommt eine E-Mail mit einem Bestätigungslink und 3 Tage vorher eine Erinnerung; ohne Bestätigung wird das Konto nach 14 Tagen gelöscht. Admins, SSO-, LDAP- und SCIM-Konten nie; eine abgebrochene Löschung merkt die Regel nicht erneut vor. Leer = nie.",
+                    "Ist die E-Mail-Adresse so viele Tage nach dem Erstellen noch unbestätigt, wird das Konto zur Löschung vorgemerkt (mindestens 7): Die Person bekommt eine E-Mail mit einem Bestätigungslink und 3 Tage vorher eine Erinnerung; ohne Bestätigung wird das Konto nach 14 Tagen gelöscht. Admins, SSO-, LDAP- und SCIM-Konten nie; eine abgebrochene Löschung merkt die Regel nicht erneut vor. Leer = nie.",
                     "If the e-mail address is still unconfirmed this many days after the account was created, the account is marked for deletion (at least 7): the person gets an e-mail with a confirmation link and a reminder 3 days before; without confirming, the account is deleted after 14 days. Never admins, SSO, LDAP or SCIM accounts; the rule does not mark a cancelled deletion again. Empty = never.",
                   )
                 : t(

@@ -94,12 +94,12 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
     await expect.poll(() => new URL(sheet.url()).searchParams.has("token")).toBe(false);
     await expect(sheet.getByRole("link", { name: "Abbrechen" })).toHaveAttribute("href", `${RETURN}&status=cancelled`);
     await sheet.getByRole("button", { name: "Passkey anlegen" }).click();
-    await expect(sheet.getByRole("heading", { name: "Passkey angelegt" })).toBeVisible({ timeout: 20_000 });
+    await expect(sheet.getByRole("heading", { name: "Passkey erstellt" })).toBeVisible({ timeout: 20_000 });
     await expect(sheet.getByRole("link", { name: "Zurück zur App" })).toHaveAttribute("href", `${RETURN}&status=added`);
 
     // The app reports back; the page reloads its list.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("flowplan:passkey", { detail: { status: "added" } })));
-    await expect(page.getByRole("status").filter({ hasText: "Passkey angelegt" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Passkey erstellt" })).toBeVisible();
     await expect(page.locator(".passkey-list li")).toHaveCount(1);
     await expect(page.locator(".passkey-list li")).toContainText("Passkey · iPhone");
 
@@ -186,12 +186,12 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
     await expect(tab.getByRole("heading", { name: "Passkey hinzufügen" })).toBeVisible();
     await expect(tab.getByRole("link", { name: "Abbrechen" })).toHaveCount(0);
     await tab.getByRole("button", { name: "Passkey anlegen" }).click();
-    await expect(tab.getByRole("heading", { name: "Passkey angelegt" })).toBeVisible({ timeout: 20_000 });
+    await expect(tab.getByRole("heading", { name: "Passkey erstellt" })).toBeVisible({ timeout: 20_000 });
     await expect(tab.getByText("Du kannst dieses Fenster schließen")).toBeVisible();
     await expect(tab.getByRole("link", { name: "Zurück zur App" })).toHaveCount(0);
 
     // The app's window sees it by itself.
-    await expect(page.getByRole("status").filter({ hasText: "Passkey angelegt" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("status").filter({ hasText: "Passkey erstellt" })).toBeVisible({ timeout: 15_000 });
     await expect(page.locator(".passkey-list li")).toHaveCount(1);
     await expect(page.locator(".passkey-list li")).toContainText("Passkey · Mac");
 

@@ -153,7 +153,7 @@ export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"
       </span>
       <small id={hintId} className="limit-source">
         {trimmed && !known
-          ? t(`„${trimmed}“ gibt es noch nicht: wird als SCIM-Gruppe angelegt, die SCIM-Clients (z. B. die Abrechnung) ebenso sehen.`, `“${trimmed}” does not exist yet: created as a SCIM group that SCIM clients (e.g. billing) see as well.`)
+          ? t(`„${trimmed}“ gibt es noch nicht: wird als SCIM-Gruppe erstellt, die SCIM-Clients (z. B. die Abrechnung) ebenso sehen.`, `“${trimmed}” does not exist yet: created as a SCIM group that SCIM clients (e.g. billing) see as well.`)
           : t(
               "SCIM-Gruppen behalten von Hand hinzugefügte Mitglieder (die Abrechnung meldet sie nur). Bei LDAP- und SSO-Gruppen gilt die Mitgliedschaft von Hand zusätzlich und übersteht Abgleich und Anmeldung.",
               "SCIM groups keep members added by hand (billing only reports them). For LDAP and SSO groups the membership by hand applies in addition and survives syncs and sign-ins.",
@@ -218,7 +218,7 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
     <Modal open onClose={() => !busy && onClose()} title={t(`Mitglieder von „${groupName}“`, `Members of “${groupName}”`)} className="dir-members-dialog" wide sheet>
       <p className="muted dir-members-note">
         {info?.scim
-          ? t("SCIM-Gruppe: SCIM-Clients sehen von Hand hinzugefügte Mitglieder, die sie selbst angelegt haben; die Abrechnung meldet sie nur, sie entfernt sie nicht.", "SCIM group: SCIM clients see members added by hand that they provisioned themselves; billing only reports them, it does not remove them.")
+          ? t("SCIM-Gruppe: SCIM-Clients sehen von Hand hinzugefügte Mitglieder, die sie selbst erstellt haben; die Abrechnung meldet sie nur, sie entfernt sie nicht.", "SCIM group: SCIM clients see members added by hand that they provisioned themselves; billing only reports them, it does not remove them.")
           : t("Mitglieder aus LDAP oder der SSO-Anmeldung ändern sich dort; von Hand hinzugefügte gelten zusätzlich und überstehen Abgleich und Anmeldung.", "Members from LDAP or the SSO sign-in change there; members added by hand apply in addition and survive syncs and sign-ins.")}
       </p>
       {!info ? (

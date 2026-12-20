@@ -541,7 +541,7 @@ export function AiWriter({
                     className="button compact"
                     onClick={() =>
                       setActions({
-                        instruction: job?.label || instruction || t("Was lässt sich aus diesem Text anlegen?", "What can be created from this text?"),
+                        instruction: job?.label || instruction || t("Was lässt sich aus diesem Text erstellen?", "What can be created from this text?"),
                         context: request.kind === "transcript" ? `${request.text}\n\n${answer}` : answer,
                         pageId,
                         mode: request.kind === "transcript" ? "transcript" : "general",

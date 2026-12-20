@@ -88,7 +88,7 @@ Passen mehrere, bietet der Chip sie an: Ein Klick nimmt den getippten Text herau
 
 ## Jede Eigenschaft setzen
 
-Neben den Chips listet **+ Eigenschaft** die Eigenschaften der Ziel-Datenbank, die du setzen darfst – Relation, Auswahl, Person, Datum, Zahl, Kontrollkästchen, Text und mehr –, jede mit einer kleinen Auswahl. Der Wert wird ein Chip; **×** entfernt ihn. Wechselst du das Ziel, fallen die Werte weg. ++Esc++ geht zurück, dann schließt es.
+Neben den Chips listet **+ Eigenschaft** die Eigenschaften der Ziel-Datenbank, die du setzen darfst – Relation, Auswahl, Person, Datum, Zahl, Checkbox, Text und mehr –, jede mit einer kleinen Auswahl. Der Wert wird ein Chip; **×** entfernt ihn. Wechselst du das Ziel, fallen die Werte weg. ++Esc++ geht zurück, dann schließt es.
 
 Angeboten werden nur Eigenschaften, die du sehen und ändern darfst – nie der Titel, berechnete oder KI-Eigenschaften und Dateien –, und nur Einträge, die du lesen darfst. Der Server prüft jeden Wert beim Speichern noch einmal mit deinen Rechten; was er nicht übernimmt, nennt die Meldung nach dem Speichern, gespeichert wird die Erfassung trotzdem. {since=0.13.0}
 

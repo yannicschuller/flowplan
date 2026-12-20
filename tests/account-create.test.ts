@@ -156,7 +156,7 @@ test("with e-mail the link goes out, and opening it confirms the address", async
   await mail.flushMailQueue();
   const message = sent.find((m) => m.to === "ada@example.test")!;
   assert.ok(message, "an e-mail went out");
-  assert.match(message.subject, /account was created|Konto wurde angelegt/);
+  assert.match(message.subject, /account was created|Konto wurde erstellt/);
   assert.match(message.text, /7/);
   const link = message.text.match(/https:\/\/\S+/)![0];
   assert.match(link, /\/welcome\?token=/);

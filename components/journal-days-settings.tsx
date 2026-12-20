@@ -91,7 +91,7 @@ export function JournalDaysPanel({
       "auto",
       t("Automatisch", "Automatically"),
       t(
-        "Die Seite für heute entsteht, sobald der Tag beginnt. Ein Tag, an dem nichts geschrieben wurde, verschwindet wieder, wenn der nächste angelegt wird.",
+        "Die Seite für heute entsteht, sobald der Tag beginnt. Ein Tag, an dem nichts geschrieben wurde, verschwindet wieder, wenn der nächste erstellt wird.",
         "Today's page is created as soon as the day starts. A day without anything written disappears again when the next one is created.",
       ),
     ],
@@ -106,11 +106,11 @@ export function JournalDaysPanel({
   ];
   return (
     <>
-      <SettingsGroup labelled title={t("Seite des Tages anlegen", "Create the day's page")}>
+      <SettingsGroup labelled title={t("Seite des Tages erstellen", "Create the day's page")}>
         <SettingsBlock>
           <ChoiceCards
             name="journal-create"
-            label={t("Seite des Tages anlegen", "Create the day's page")}
+            label={t("Seite des Tages erstellen", "Create the day's page")}
             value={mode}
             disabled={busy}
             onPick={(value) => onMode(value)}

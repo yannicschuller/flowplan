@@ -290,7 +290,7 @@ export default function UsersSection() {
           <>
             {" "}
             {t(
-              "Konten mit E-Mail und Passwort sind auf dieser Instanz ausgeschaltet (FLOWPLAN_LOCAL_LOGIN=false): Neue Personen kommen über SSO, deshalb gibt es hier kein „Konto anlegen“.",
+              "Konten mit E-Mail und Passwort sind auf dieser Instanz ausgeschaltet (FLOWPLAN_LOCAL_LOGIN=false): Neue Personen kommen über SSO, deshalb gibt es hier kein „Konto erstellen“.",
               "Accounts with e-mail and password are turned off on this instance (FLOWPLAN_LOCAL_LOGIN=false): new people come through SSO, so there is no “Create account” here.",
             )}
           </>
@@ -314,8 +314,8 @@ export default function UsersSection() {
             </span>
             {/* Icon and label; on phones the icon only (the label stays the accessible name). */}
             {data.localLogin && (
-              <button type="button" className="button compact ux-create" aria-haspopup="dialog" aria-label={t("Konto anlegen", "Create account")} title={t("Konto anlegen", "Create account")} onClick={() => setCreating(true)}>
-                <UserPlus size={16} aria-hidden /> <span className="ux-create-label">{t("Konto anlegen", "Create account")}</span>
+              <button type="button" className="button compact ux-create" aria-haspopup="dialog" aria-label={t("Konto erstellen", "Create account")} title={t("Konto erstellen", "Create account")} onClick={() => setCreating(true)}>
+                <UserPlus size={16} aria-hidden /> <span className="ux-create-label">{t("Konto erstellen", "Create account")}</span>
               </button>
             )}
           </div>
@@ -545,7 +545,7 @@ async function copyLink(url: string, t: (de: string, en: string) => string) {
   }
 }
 
-// "Konto anlegen" (#433, lib/account-create.ts): name, address, role and
+// "Konto erstellen" (#433, lib/account-create.ts): name, address, role and
 // optionally a workspace; afterwards what happens next – the e-mail that
 // went out, or the link to hand over.
 function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => void }) {
@@ -562,13 +562,13 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
   // Follows the name until it is edited.
   const workspaceName = workspace ?? workspaceNameFor(name, t);
   return (
-    <Modal open sheet className="ws-sheet" title={t("Konto anlegen", "Create account")} onClose={() => !busy && onClose()}>
+    <Modal open sheet className="ws-sheet" title={t("Konto erstellen", "Create account")} onClose={() => !busy && onClose()}>
       {created ? (
         <div className="ws-form">
           {created.mailed ? (
             <p className="ws-note" role="status">
               {t(
-                `Konto angelegt. ${created.email} bekommt eine E-Mail mit einem Link zum Festlegen des Passworts. Er gilt 7 Tage und nur einmal; einen neuen gibt es im Konto mit „Link erneut senden“.`,
+                `Konto erstellt. ${created.email} bekommt eine E-Mail mit einem Link zum Festlegen des Passworts. Er gilt 7 Tage und nur einmal; einen neuen gibt es im Konto mit „Link erneut senden“.`,
                 `Account created. ${created.email} gets an e-mail with a link to set the password. It is valid for 7 days and only once; you get a new one in the account with “Resend link”.`,
               )}
             </p>
@@ -578,7 +578,7 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
               <input id="create-account-link" readOnly value={created.url || ""} onFocus={(e) => e.currentTarget.select()} />
               <small>
                 {t(
-                  `Konto angelegt. Diese Instanz versendet keine E-Mails: Gib den Link ${created.email} selbst weiter. Er gilt 7 Tage und nur einmal – wer ihn hat, legt das Passwort fest. Die Adresse bleibt unbestätigt, bis du sie im Konto als bestätigt markierst.`,
+                  `Konto erstellt. Diese Instanz versendet keine E-Mails: Gib den Link ${created.email} selbst weiter. Er gilt 7 Tage und nur einmal – wer ihn hat, legt das Passwort fest. Die Adresse bleibt unbestätigt, bis du sie im Konto als bestätigt markierst.`,
                   `Account created. This instance sends no e-mail: hand the link to ${created.email} yourself. It is valid for 7 days and only once – whoever has it sets the password. The address stays unconfirmed until you mark it as confirmed in the account.`,
                 )}
               </small>
@@ -636,7 +636,7 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
           </div>
           <SettingsGroup className="ws-create-workspace">
             <SettingsToggle
-              label={t("Auch einen Arbeitsbereich für die Person anlegen", "Also create a workspace for this person")}
+              label={t("Auch einen Arbeitsbereich für die Person erstellen", "Also create a workspace for this person")}
               hint={t("Mit den Startinhalten neuer Konten. Ohne ihn bekommt die Person bei der ersten Anmeldung einen eigenen, wenn sie in keinem Mitglied ist.", "With the starter content of new accounts. Without it, the person gets one of their own at the first sign-in unless they are a member of one.")}
               checked={withWorkspace}
               disabled={busy}
@@ -664,7 +664,7 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
               {t("Abbrechen", "Cancel")}
             </button>
             <button className="button primary" disabled={busy || !name.trim() || !email.trim() || (withWorkspace && !workspaceName.trim())}>
-              <UserPlus size={16} aria-hidden /> {t("Konto anlegen", "Create account")}
+              <UserPlus size={16} aria-hidden /> {t("Konto erstellen", "Create account")}
             </button>
           </div>
         </form>
@@ -990,7 +990,7 @@ function UserRow({
               </button>
               {admin && <StatusBadge tone="info">{t("Admin", "Admin")}</StatusBadge>}
               {local?.invited ? (
-                <StatusBadge tone="warn" title={t("Konto angelegt, Passwort noch nicht festgelegt", "Account created, password not set yet")}>
+                <StatusBadge tone="warn" title={t("Konto erstellt, Passwort noch nicht festgelegt", "Account created, password not set yet")}>
                   {t("Eingeladen", "Invited||account")}
                 </StatusBadge>
               ) : (
@@ -1701,7 +1701,7 @@ function UserDrawer({
           <PanelRow label={t("Öffentlich teilen ab", "Public sharing after")} htmlFor={`limit-public-age-${u.id}`} hint={inheritedHint("publicMinAgeDays", defaults.publicAge) ?? t(`Standard: ${defaults.publicAge}`, `Default: ${defaults.publicAge}`)}>
             <NumberField
               id={`limit-public-age-${u.id}`}
-              label={t(`Öffentlich teilen ab Tagen nach dem Anlegen für ${u.name}`, `Public sharing from days after sign-up for ${u.name}`)}
+              label={t(`Öffentlich teilen ab Tagen nach dem Erstellen für ${u.name}`, `Public sharing from days after sign-up for ${u.name}`)}
               value={limits.publicMinAgeDays}
               max={3650}
               unit={t("Tage", "days")}

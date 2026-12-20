@@ -280,8 +280,8 @@ function MonthPicker({
     return {
       className: entry ? "has-entry" : creatable ? "can-create" : undefined,
       disabled: !entry && !creatable,
-      label: entry ? name : creatable ? t(`Eintrag für ${name} anlegen`, `Create an entry for ${name}`) : t(`${name}, kein Eintrag`, `${name}, no entry`),
-      title: creatable ? t("Eintrag anlegen", "Create entry") : undefined,
+      label: entry ? name : creatable ? t(`Eintrag für ${name} erstellen`, `Create an entry for ${name}`) : t(`${name}, kein Eintrag`, `${name}, no entry`),
+      title: creatable ? t("Eintrag erstellen", "Create entry") : undefined,
     };
   };
   return (

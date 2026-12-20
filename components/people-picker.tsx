@@ -241,7 +241,7 @@ export function PeoplePicker({
               if (!focused) setFocused(true);
               if (shown.length) setActive((current + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length);
             } else if (e.key === "Enter") {
-              // Never submits the surrounding form ("Kanal anlegen", "Einladen").
+              // Never submits the surrounding form ("Kanal erstellen", "Einladen").
               e.preventDefault();
               choose(shown[current]);
             } else if ((e.key === "," || e.key === ";") && typed) {

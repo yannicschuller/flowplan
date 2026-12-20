@@ -265,7 +265,7 @@ function roleName(role: string, t: T) {
 function ShareRow({ row, all, act, busy }: { row: SharingRow; all: boolean; act: Act; busy: boolean }) {
   const t = useT();
   const title = row.title || t("Ohne Titel", "Untitled");
-  const where = [row.workspace, row.space, all && row.owner ? t(`angelegt von ${row.owner}`, `created by ${row.owner}`) : ""].filter(Boolean).join(" · ");
+  const where = [row.workspace, row.space, all && row.owner ? t(`erstellt von ${row.owner}`, `created by ${row.owner}`) : ""].filter(Boolean).join(" · ");
   return (
     <li className="sharing-row">
       <div className="sharing-row-head">

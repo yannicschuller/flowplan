@@ -77,9 +77,9 @@ function fieldLabel(t: T, key: FieldKey) {
 // Where the callback address goes at each provider, in one line.
 function callbackWhere(t: T, preset: OidcPresetId) {
   return {
-    keycloak: t("Keycloak: Clients → Client anlegen (OpenID Connect, „Client authentication“ an) → „Valid redirect URIs“.", "Keycloak: Clients → Create client (OpenID Connect, “Client authentication” on) → “Valid redirect URIs”."),
+    keycloak: t("Keycloak: Clients → Client erstellen (OpenID Connect, „Client authentication“ an) → „Valid redirect URIs“.", "Keycloak: Clients → Create client (OpenID Connect, “Client authentication” on) → “Valid redirect URIs”."),
     authentik: t("Authentik: Anwendungen → Provider (OAuth2/OpenID, vertraulich) → „Redirect URIs/Origins“.", "Authentik: Applications → Providers (OAuth2/OpenID, confidential) → “Redirect URIs/Origins”."),
-    entra: t("Entra ID: App-Registrierungen → Neue Registrierung → Umleitungs-URI „Web“; danach unter „Zertifikate & Geheimnisse“ einen geheimen Clientschlüssel anlegen.", "Entra ID: App registrations → New registration → redirect URI “Web”; then create a client secret under “Certificates & secrets”."),
+    entra: t("Entra ID: App-Registrierungen → Neue Registrierung → Umleitungs-URI „Web“; danach unter „Zertifikate & Geheimnisse“ einen geheimen Clientschlüssel erstellen.", "Entra ID: App registrations → New registration → redirect URI “Web”; then create a client secret under “Certificates & secrets”."),
     google: t("Google Cloud Console: APIs & Dienste → Anmeldedaten → OAuth-Client-ID (Webanwendung) → „Autorisierte Weiterleitungs-URIs“.", "Google Cloud Console: APIs & Services → Credentials → OAuth client ID (web application) → “Authorized redirect URIs”."),
     other: t("Beim Anbieter als Redirect- oder Callback-URI eines vertraulichen Clients (Authorization Code) eintragen.", "Enter it at the provider as the redirect or callback URI of a confidential client (authorization code)."),
   }[preset];
@@ -287,7 +287,7 @@ function KindStep({ draft, change }: StepProps) {
         tiles={[
           { value: "oidc", icon: IdentificationCard, label: t("Single Sign-on (OIDC)", "Single sign-on (OIDC)"), description: t("Anmelden über Keycloak, Authentik, Entra ID, Google & Co.", "Sign in through Keycloak, Authentik, Entra ID, Google & co.") },
           { value: "ldap", icon: TreeStructure, label: t("LDAP-Verzeichnis", "LDAP directory"), description: t("Anmelden mit dem Verzeichnis-Passwort (Active Directory, OpenLDAP …).", "Sign in with the directory password (Active Directory, OpenLDAP …).") },
-          { value: "scim", icon: UsersThree, label: "SCIM", description: t("Der Anbieter legt Konten und Gruppen an und deaktiviert sie.", "The provider creates, updates and deactivates accounts and groups.") },
+          { value: "scim", icon: UsersThree, label: "SCIM", description: t("Der Anbieter erstellt Konten und Gruppen und deaktiviert sie.", "The provider creates, updates and deactivates accounts and groups.") },
         ]}
       />
       {draft.kind === "oidc" && (
@@ -681,7 +681,7 @@ function SignInStep({ draft, change, ssoAdminSeen }: StepProps & { ssoAdminSeen:
       <div className="setup-step">
         <p className="wizard-hint">
           {t(
-            "SCIM legt Konten an – anmelden tun sich die Personen über SSO. Richte dafür zusätzlich OIDC ein, falls das noch fehlt (diesen Assistenten noch einmal mit „Single Sign-on“).",
+            "SCIM erstellt Konten – anmelden tun sich die Personen über SSO. Richte dafür zusätzlich OIDC ein, falls das noch fehlt (diesen Assistenten noch einmal mit „Single Sign-on“).",
             "SCIM creates the accounts – people sign in through SSO. Set up OIDC for that as well if it is still missing (this wizard once more with “Single sign-on”).",
           )}
         </p>
@@ -694,10 +694,10 @@ function SignInStep({ draft, change, ssoAdminSeen }: StepProps & { ssoAdminSeen:
         <>
           <div className="setup-switch-row">
             <span>
-              {t("Konten automatisch anlegen", "Create accounts automatically")}
+              {t("Konten automatisch erstellen", "Create accounts automatically")}
               <small>{t("Aus: SSO-Anmeldungen kommen nur in Konten, die es schon gibt (eingeladen, per SCIM oder verbunden).", "Off: SSO sign-ins only reach accounts that exist already (invited, through SCIM or connected).")}</small>
             </span>
-            <Switch checked={draft.newAccounts} label={t("Konten automatisch anlegen", "Create accounts automatically")} onChange={(newAccounts) => change({ newAccounts })} />
+            <Switch checked={draft.newAccounts} label={t("Konten automatisch erstellen", "Create accounts automatically")} onChange={(newAccounts) => change({ newAccounts })} />
           </div>
           <div className="setup-switch-row">
             <span>

@@ -213,8 +213,11 @@ englisch nebeneinander (`t("…", "…")`), deutsch in der Du-Form.
 | Tag | tag | der Tag, die Tags (nicht „Schlagwort“) |
 | Symbol | icon | auch „Seitensymbol“ (nicht „Icon“) |
 | E-Mail | e-mail | |
-| löschen | delete | das Ding ist danach weg (Seite, Eintrag, Kommentar, Datei) |
-| entfernen | remove | das Ding bleibt, nur seine Verknüpfung, Zuordnung oder sein Platz hier geht (Tag von einer Seite, Link aus dem Text, Person aus einer Gruppe, Filter) |
+| Checkbox | checkbox | der Eigenschaftstyp (nicht „Kontrollkästchen“) |
+| URL | URL | der Eigenschaftstyp (nicht „Webadresse“) |
+| erstellen | create | etwas Neues machen: „Seite erstellen“, „Konto erstellt“ (nicht „anlegen“) |
+| löschen | delete | das Ding ist danach weg (Seite, Eintrag, Kommentar, Regel, Datei) |
+| entfernen | remove | das Ding bleibt, nur seine Verknüpfung, Zuordnung oder sein Platz hier geht (Tag von einer Seite, Link aus dem Text, Person aus einer Gruppe, Eigenschaft aus einer Ansicht, Filter); auch das Entfernen eines Kommentars durch die Moderation, das einen Platzhalter stehen lässt |
 
 - Englische Knöpfe und Menüeinträge in Satzschreibung: „New page“, nicht
   „New Page“.

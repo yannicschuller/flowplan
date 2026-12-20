@@ -88,13 +88,13 @@ export default function DatabaseChecklist({
       <div className="empty-state checklist-no-rule" role="note">
         <p>
           {t(
-            "Eine Checkliste hakt Einträge ab: Dafür braucht die Datenbank ein Kontrollkästchen „Erledigt“ oder einen Status mit einer Option wie „Erledigt“.",
+            "Eine Checkliste hakt Einträge ab: Dafür braucht die Datenbank eine Checkbox „Erledigt“ oder einen Status mit einer Option wie „Erledigt“.",
             "A checklist ticks records off: the database needs a checkbox “Done” or a status with an option like “Done”.",
           )}
         </p>
         {onAddDoneProperty && (
           <button type="button" className="button primary compact" onClick={onAddDoneProperty}>
-            {t("Kontrollkästchen „Erledigt“ hinzufügen", "Add a “Done” checkbox")}
+            {t("Checkbox „Erledigt“ hinzufügen", "Add a “Done” checkbox")}
           </button>
         )}
       </div>

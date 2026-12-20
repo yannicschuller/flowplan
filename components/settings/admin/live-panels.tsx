@@ -362,7 +362,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
     body: (
       <BarChart
         title={t("Neue Konten je Tag", "New accounts per day")}
-        description={t("Konten, die an diesem Tag angelegt wurden und noch bestehen, 30 Tage.", "Accounts created on that day that still exist, 30 days.")}
+        description={t("Konten, die an diesem Tag erstellt wurden und noch bestehen, 30 Tage.", "Accounts created on that day that still exist, 30 days.")}
         labels={a.perDay.map((x) => shortDay(x.day))}
         tips={a.perDay.map((x) => longDay(x.day))}
         series={[{ key: "created", label: t("Neue Konten", "New accounts"), values: a.perDay.map((x) => x.created), color: 0 }]}

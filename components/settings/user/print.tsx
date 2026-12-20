@@ -93,7 +93,7 @@ export function WorkspacePrintSection() {
         id="workspace-pdf-templates"
         title={t("PDF-Vorlagen", "PDF templates")}
         description={t(
-          "Eigene Layouts in Typst für „PDF herunterladen“ – mit Logo, Kopf- und Fußzeile, Bedingungen, Schleifen und Tabellen aus den Daten der Seite oder der Einträge. Vorlagen einzelner Datenbanken legst du dort unter Exportieren an.",
+          "Eigene Layouts in Typst für „PDF herunterladen“ – mit Logo, Kopf- und Fußzeile, Bedingungen, Schleifen und Tabellen aus den Daten der Seite oder der Einträge. Vorlagen einzelner Datenbanken erstellst du dort unter Exportieren.",
           "Your own layouts in Typst for “Download PDF” – with a logo, header and footer, conditions, loops and tables from the page's or the records' data. Templates of one database are made there under Export.",
         )}
       >

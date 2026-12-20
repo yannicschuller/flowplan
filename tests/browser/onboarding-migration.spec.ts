@@ -105,7 +105,7 @@ test("moving from Notion: guide, import, terms, starters, sample space and the c
   await expect(dialog.locator(".onboarding-level-hint")).toContainText("„Normal“");
   await expect(dialog.getByRole("button", { name: /^Aufgaben/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: /^Sprint-Board/ }).click();
-  await dialog.getByRole("button", { name: "Beispielbereich anlegen" }).click();
+  await dialog.getByRole("button", { name: "Beispielbereich erstellen" }).click();
   await expect(dialog.getByText("„Beispielbereich“ ist angelegt")).toBeVisible();
   await expect(page.locator(".sidebar").getByText("Beispielbereich").first()).toBeAttached();
   await dialog.getByRole("button", { name: "1 anlegen und weiter" }).click();

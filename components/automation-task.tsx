@@ -74,7 +74,7 @@ function useTaskSchema(id: string, t: T) {
           r.page.kind !== "database"
             ? t("Das ist keine Datenbank.", "This is not a database.")
             : r.role === "viewer" || !r.role
-              ? t("In dieser Datenbank darfst du keine Einträge anlegen – die Regel handelt mit deinen Rechten.", "You may not create records in this database – the rule acts with your rights.")
+              ? t("In dieser Datenbank darfst du keine Einträge erstellen – die Regel handelt mit deinen Rechten.", "You may not create records in this database – the rule acts with your rights.")
               : r.page.locked
                 ? t("Diese Datenbank ist gesperrt.", "This database is locked.")
                 : undefined;

@@ -471,7 +471,7 @@ function MembersSection({
     p.admin === "space"
       ? t("Verwaltet den Bereich", "Manages the space")
       : p.admin === "creator"
-        ? t("Hat den Kanal angelegt", "Created the channel")
+        ? t("Hat den Kanal erstellt", "Created the channel")
         : p.admin === "promoted"
           ? t("Kanal-Admin", "Channel admin")
           : null;
@@ -619,7 +619,7 @@ function MembersSection({
         {isChannel && (
           <p className="cs-foot-note">
             {t(
-              "Kanal-Admins sind, wer den Bereich verwaltet, wer den Kanal angelegt hat, und wen ein Kanal-Admin dazu macht. Sie legen die Rechte fest.",
+              "Kanal-Admins sind, wer den Bereich verwaltet, wer den Kanal erstellt hat, und wen ein Kanal-Admin dazu macht. Sie legen die Rechte fest.",
               "Channel admins are the people who manage the space, whoever created the channel and anyone a channel admin promotes. They set the permissions.",
             )}
           </p>

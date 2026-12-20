@@ -9,7 +9,7 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 ## Karten statt Tabelle {since=0.14.0}
 
 - Jede Karte zeigt den Titel und darunter bis zu vier Eigenschaften als kleine Chips – Status, Fälligkeit, Person und Ähnliches.
-- Flowplan wählt sie selbst, in dieser Reihenfolge: Status oder Auswahl, Datum, Person, Kontrollkästchen, Tags. Eigenschaften, die die Ansicht ausblendet oder die in keinem Eintrag einen Wert haben, lässt es aus.
+- Flowplan wählt sie selbst, in dieser Reihenfolge: Status oder Auswahl, Datum, Person, Checkbox, Tags. Eigenschaften, die die Ansicht ausblendet oder die in keinem Eintrag einen Wert haben, lässt es aus.
 - Selbst wählen: **Ansicht und Eigenschaften** → **Darstellung** → **Auf dem Handy zeigen**. **Automatisch wählen** ausschalten und bis zu vier Eigenschaften ankreuzen. Die Wahl gehört zur Ansicht und gilt für alle.
 - Das Tabellensymbol in der Werkzeugzeile (**Als Tabelle zeigen**) zeigt die echte Tabelle, an derselben Stelle führt **Als Karten zeigen** zurück. Die Tabelle behält die Ansichten als Chips, dieselbe Werkzeugzeile und den runden **+**-Knopf. Flowplan merkt sich das pro Ansicht auf diesem Gerät. {since=0.14.1}
 - Verknüpfte Datenbanken in Dokumenten bleiben Tabellen.
@@ -34,7 +34,7 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 
 ## Wischen auf Karten {since=0.14.0}
 
-- **Nach rechts:** Der Eintrag ist erledigt – das Kontrollkästchen „Erledigt“ wird angehakt (ist es schon angehakt, wird es entfernt). Ohne Kontrollkästchen springt der Status zur nächsten Option. **Rückgängig** in der Meldung nimmt das zurück.
+- **Nach rechts:** Der Eintrag ist erledigt – die Checkbox „Erledigt“ wird angehakt (ist sie schon angehakt, wird der Haken entfernt). Ohne Checkbox springt der Status zur nächsten Option. **Rückgängig** in der Meldung nimmt das zurück.
 - **Nach links:** **Verschieben**, **Duplizieren** und **Löschen** erscheinen hinter der Karte. Gelöschte Einträge holt **Rückgängig** zurück.
 - Nur seitliches Wischen zählt: Wer nach oben oder unten scrollt, löst nichts aus. In den Apps gibt es dazu eine kurze Vibration.
 - Ohne Wischen geht dasselbe über das Menü **⋯** jeder Karte.
@@ -57,7 +57,7 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 
 ## Checkliste {since=0.14.2}
 
-Die Ansicht **Checkliste** macht aus einer Aufgabendatenbank – mit einem Kontrollkästchen „Erledigt“ oder einem Status – eine Liste zum Abhaken: für Einkauf, Packliste oder nächste Schritte. Du findest sie unter **+** neben den Ansichten, nur bei solchen Datenbanken; auf großen Bildschirmen funktioniert sie genauso.
+Die Ansicht **Checkliste** macht aus einer Aufgabendatenbank – mit einer Checkbox „Erledigt“ oder einem Status – eine Liste zum Abhaken: für Einkauf, Packliste oder nächste Schritte. Du findest sie unter **+** neben den Ansichten, nur bei solchen Datenbanken; auf großen Bildschirmen funktioniert sie genauso.
 
 - Jeder Eintrag ist eine Zeile mit einem großen Kästchen; ein Tippen auf den Titel öffnet ihn. Bis zu drei kleine Angaben darunter – Menge, Fälligkeit, Person – wählst du unter **Ansicht konfigurieren** bei **Unter dem Titel zeigen**.
 - **Gruppieren nach** (ebenfalls dort) nimmt eine Auswahl-Eigenschaft, etwa den Gang im Laden oder einen Kontext wie @unterwegs; die Gruppen folgen der Reihenfolge ihrer Optionen. **Leere Gruppen ausblenden** lässt Optionen ohne Einträge weg.
