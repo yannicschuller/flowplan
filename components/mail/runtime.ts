@@ -1,0 +1,1229 @@
+// The mail client's working state in the browser (docs/specs/mail.md,
+// part 3): the vault (locked or unlocked), the accounts' IMAP connections
+// through the relay (TLS in the browser, lib/mail), the encrypted device
+// cache, folder lists, unread counts, IDLE while unlocked, sending with an
+// undo window, drafts and search. One instance per signed-in person; the
+// React side reads its snapshot (useMail in ./use-mail.ts).
+//
+// Privacy: mail content, addresses, passwords and tokens stay in this
+// module's memory and the encrypted cache; the server only gets the
+// encrypted vault and TLS bytes through the relay. Nothing here logs mail
+// content – errors are shown, never written to the console with content.
+import type { MailClientBoot } from "@/lib/mail-client-config";
+import {
+  addPrf,
+  changePassphrase,
+  createVault,
+  decryptVault,
+  DecryptError,
+  newPrfInput,
+  prfInput,
+  renewRecovery,
+  sealContents,
+  unlockWithPassphrase,
+  unlockWithPrf,
+  unlockWithRecovery,
+  type StoredVault,
+  type VaultBody,
+  type VaultKey,
+} from "@/lib/mail-vault";
+import { connectImap, connectSmtp, defaultRelayUrl } from "@/lib/mail/connect";
+import { ImapClient, ImapError, type ImapUpdate } from "@/lib/mail/imap";
+import { SmtpError } from "@/lib/mail/smtp";
+import { buildMessage, parseMessage, type OutgoingMessage, type ParsedMail } from "@/lib/mail/mime";
+import { deriveCacheKeys, IndexedDbBackend, MailCache, MemoryBackend, type CacheBackend, type CacheKeys, type CachedEnvelope } from "@/lib/mail/cache";
+import { refreshAccessToken, needsRefresh, type TokenSet } from "@/lib/mail/oauth";
+import { RelayError } from "@/lib/mail/transport";
+import { setMailUnread } from "@/lib/mail-unread";
+import {
+  emptyContents,
+  normalizeContents,
+  ownAddresses,
+  type MailAccount,
+  type MailSettings,
+  type MailVaultContents,
+} from "@/lib/mail-app/accounts";
+import { rememberRecipients, type Address } from "@/lib/mail-app/addresses";
+import {
+  envelopeKey,
+  folderWithUse,
+  isUnread,
+  mergeUnified,
+  orderFolders,
+  pageOf,
+  snippetOf,
+  toCachedEnvelope,
+  uidSet,
+  withFlag,
+  type FolderEntry,
+  type ListedEnvelope,
+  type SpecialUse,
+} from "@/lib/mail-app/inbox";
+import { INBOX, UNIFIED } from "@/lib/mail-app/route";
+import { UndoSendQueue, type QueuedSend } from "@/lib/mail-app/send-queue";
+
+export type Phase = "loading" | "error" | "none" | "locked" | "unlocked";
+export type ConnectionState = { state: "connecting" | "ready" | "error"; error?: unknown };
+export type ListState = { envelopes: ListedEnvelope[]; loading: boolean; error: unknown; more: boolean };
+
+export type MailSnapshot = {
+  phase: Phase;
+  loadError: unknown;
+  // Passkeys that can unlock (their credential ids).
+  passkeys: string[];
+  accounts: MailAccount[];
+  settings: MailSettings;
+  recents: MailVaultContents["recents"];
+  folders: Record<string, FolderEntry[]>;
+  // `${account}\0${path}` → unread messages.
+  unread: Record<string, number>;
+  connections: Record<string, ConnectionState>;
+  lists: Record<string, ListState>;
+  sending: QueuedSend<SendJob>[];
+  // Asked for from elsewhere (the sidebar, a shortcut), done by the mail
+  // screen once it shows.
+  intent: { kind: "compose" | "settings"; at: number } | null;
+};
+
+export type SendJob = {
+  accountId: string;
+  message: OutgoingMessage;
+  // The draft this mail was written in, removed after sending.
+  draft: { folder: string; uid: number } | null;
+  // Answered mail: gets \Answered.
+  answered: { folder: string; uid: number } | null;
+};
+
+export const listKey = (account: string, folder: string) => (account === UNIFIED ? UNIFIED : `${account}\u0000${folder}`);
+export const unreadKey = (account: string, folder: string) => `${account}\u0000${folder}`;
+
+const PAGE = 50;
+const FETCH_CHUNK = 100;
+const SNIPPET_BYTES = 600;
+// The device cache's salt: one cache per vault key (lib/mail/cache.ts).
+const CACHE_SALT = new TextEncoder().encode("flowplan:mail:device-cache:v1");
+const CACHE_DB = "flowplan-mail";
+
+class VaultConflict extends Error {}
+
+// Errors a connection does not survive: the next use connects anew.
+const connectionLost = (error: unknown) =>
+  error instanceof RelayError ||
+  (error instanceof ImapError && (error.status === "CLOSED" || error.status === "BYE" || error.status === "TIMEOUT" || error.status === "PROTOCOL")) ||
+  (error instanceof Error && error.name === "TlsError");
+
+type VaultAnswer = { vault: StoredVault | null };
+
+async function vaultRequest(method: "GET" | "PUT" | "DELETE", body?: unknown): Promise<Response> {
+  return fetch("/api/mail/vault", {
+    method,
+    cache: "no-store",
+    credentials: "same-origin",
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+async function vaultError(response: Response): Promise<Error> {
+  let message = "";
+  try {
+    message = ((await response.json()) as { error?: string }).error ?? "";
+  } catch {}
+  const error = new Error(message || `HTTP ${response.status}`) as Error & { status?: number };
+  error.status = response.status;
+  return error;
+}
+
+export class MailRuntime {
+  private snapshot: MailSnapshot;
+  private listeners = new Set<() => void>();
+  private body: StoredVault | null = null;
+  private key: VaultKey | null = null;
+  private contents: MailVaultContents = emptyContents();
+  private cacheKeys: CacheKeys | null = null;
+  private caches = new Map<string, MailCache>();
+  private backend: CacheBackend | null = null;
+  private clients = new Map<string, Promise<ImapClient>>();
+  private selected = new Map<string, string | null>();
+  private locks = new Map<string, Promise<unknown>>();
+  private tokens = new Map<string, TokenSet>();
+  private uids = new Map<string, number[]>();
+  private limits = new Map<string, number>();
+  // Bumped on every lock: loops and late answers of an older unlock stop.
+  private generation = 0;
+  private watchAbort: AbortController | null = null;
+  private dirty = new Set<string>();
+  // Which folder each account shows (the watch loop idles there).
+  private viewing = new Map<string, string>();
+  private saving: Promise<unknown> = Promise.resolve();
+  private parsed = new Map<string, ParsedMail>();
+  private lastSeenInbox = new Map<string, number>();
+  readonly sendQueue: UndoSendQueue<SendJob>;
+  onNewMail: ((account: MailAccount, envelopes: CachedEnvelope[]) => void) | null = null;
+  onSendFailed: ((job: SendJob, error: unknown) => void) | null = null;
+  onSent: ((job: SendJob) => void) | null = null;
+
+  constructor(
+    readonly boot: MailClientBoot,
+    readonly userId: string,
+  ) {
+    this.snapshot = {
+      phase: "loading",
+      loadError: null,
+      passkeys: [],
+      accounts: [],
+      settings: emptyContents().settings,
+      recents: [],
+      folders: {},
+      unread: {},
+      connections: {},
+      lists: {},
+      sending: [],
+      intent: null,
+    };
+    this.sendQueue = new UndoSendQueue<SendJob>((job) => this.sendNow(job), { onFailed: (job, error) => this.onSendFailed?.(job, error) });
+    this.sendQueue.subscribe(() => this.set({ sending: this.sendQueue.pending() }));
+  }
+
+  // ---- The store ----
+
+  getSnapshot = () => this.snapshot;
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  private set(patch: Partial<MailSnapshot>) {
+    this.snapshot = { ...this.snapshot, ...patch };
+    if ("unread" in patch || "accounts" in patch || "folders" in patch) setMailUnread(this.inboxUnread());
+    for (const listener of this.listeners) listener();
+  }
+  private setList(key: string, patch: Partial<ListState>) {
+    const before = this.snapshot.lists[key] ?? { envelopes: [], loading: false, error: null, more: false };
+    this.set({ lists: { ...this.snapshot.lists, [key]: { ...before, ...patch } } });
+  }
+  private setConnection(account: string, state: ConnectionState) {
+    this.set({ connections: { ...this.snapshot.connections, [account]: state } });
+  }
+  private setUnread(account: string, folder: string, count: number) {
+    const key = unreadKey(account, folder);
+    if (this.snapshot.unread[key] === count) return;
+    this.set({ unread: { ...this.snapshot.unread, [key]: count } });
+  }
+  // The badge: unread in every account's inbox.
+  inboxUnread() {
+    let total = 0;
+    for (const account of this.snapshot.accounts) total += this.snapshot.unread[unreadKey(account.id, INBOX)] ?? 0;
+    return this.snapshot.phase === "unlocked" ? total : 0;
+  }
+  account(id: string) {
+    return this.snapshot.accounts.find((a) => a.id === id) ?? null;
+  }
+  get unlocked() {
+    return this.snapshot.phase === "unlocked" && !!this.key;
+  }
+
+  request(kind: "compose" | "settings") {
+    this.set({ intent: { kind, at: Date.now() } });
+  }
+  takeIntent() {
+    const intent = this.snapshot.intent;
+    if (intent) this.set({ intent: null });
+    return intent;
+  }
+
+  // ---- The vault ----
+
+  async load() {
+    this.set({ phase: "loading", loadError: null });
+    try {
+      const response = await vaultRequest("GET");
+      if (!response.ok) throw await vaultError(response);
+      const { vault } = (await response.json()) as VaultAnswer;
+      this.body = vault;
+      if (this.key && vault) return this.adopt(vault);
+      this.set({ phase: vault ? "locked" : "none", passkeys: vault?.prf.map((p) => p.credentialId) ?? [] });
+    } catch (error) {
+      this.set({ phase: "error", loadError: error });
+    }
+  }
+
+  // A new vault: the recovery key to show once, then `commit` stores it.
+  async prepareVault(passphrase: string) {
+    const created = await createVault(passphrase, emptyContents());
+    return {
+      recoveryKey: created.recoveryKey,
+      commit: async () => {
+        const response = await vaultRequest("PUT", { baseVersion: null, ...created.body });
+        if (!response.ok) throw await vaultError(response);
+        const stored = (await response.json()) as { version: number; updatedAt: number };
+        this.body = { ...created.body, ...stored };
+        await this.opened(created.key);
+      },
+    };
+  }
+
+  async unlock(passphrase: string) {
+    if (!this.body) throw new DecryptError();
+    await this.opened(await unlockWithPassphrase(this.body, passphrase));
+  }
+  // The recovery key opens it; a new passphrase replaces the forgotten one.
+  async recover(recoveryKey: string, newPassphrase: string) {
+    if (!this.body) throw new DecryptError();
+    const key = await unlockWithRecovery(this.body, recoveryKey);
+    await this.opened(key);
+    await this.storeBody(await changePassphrase(this.body, key, newPassphrase));
+  }
+  async unlockWithPasskey() {
+    if (!this.body?.prf.length) throw new DecryptError();
+    const allow = this.body.prf.map((p) => ({ type: "public-key" as const, id: base64UrlBytes(p.credentialId) }));
+    const inputs: Record<string, { first: BufferSource }> = {};
+    for (const entry of this.body.prf) inputs[entry.credentialId] = { first: prfInput(this.body, entry.credentialId)! as BufferSource };
+    const credential = (await navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        allowCredentials: allow,
+        userVerification: "required",
+        extensions: { prf: { evalByCredential: inputs } } as AuthenticationExtensionsClientInputs,
+      },
+    })) as PublicKeyCredential | null;
+    if (!credential) throw new DecryptError();
+    const output = prfResult(credential);
+    if (!output) throw new Error("prf-unsupported");
+    await this.opened(await unlockWithPrf(this.body, bytesBase64Url(new Uint8Array(credential.rawId)), output));
+  }
+  // "Mit Passkey entsperren" for this device: a new passkey whose PRF
+  // output wraps the vault key (WebAuthn needs no server for that: the
+  // credential only ever unlocks this vault).
+  async addPasskey(label: string) {
+    if (!this.key || !this.body) throw new DecryptError();
+    const input = newPrfInput();
+    const created = (await navigator.credentials.create({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rp: { name: "Flowplan Mail", id: location.hostname },
+        user: { id: new TextEncoder().encode(`mail:${this.userId}`), name: label, displayName: label },
+        pubKeyCredParams: [
+          { type: "public-key", alg: -7 },
+          { type: "public-key", alg: -257 },
+        ],
+        authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
+        extensions: { prf: { eval: { first: input as BufferSource } } } as AuthenticationExtensionsClientInputs,
+      },
+    })) as PublicKeyCredential | null;
+    if (!created) throw new Error("cancelled");
+    const credentialId = bytesBase64Url(new Uint8Array(created.rawId));
+    let output = prfResult(created);
+    if (!output) {
+      // Some authenticators give the PRF output only on a sign-in.
+      const asserted = (await navigator.credentials.get({
+        publicKey: {
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          allowCredentials: [{ type: "public-key", id: new Uint8Array(created.rawId) }],
+          userVerification: "required",
+          extensions: { prf: { eval: { first: input as BufferSource } } } as AuthenticationExtensionsClientInputs,
+        },
+      })) as PublicKeyCredential | null;
+      output = asserted ? prfResult(asserted) : null;
+    }
+    if (!output) throw new Error("prf-unsupported");
+    await this.storeBody(await addPrf(this.body, this.key, credentialId, input, output));
+  }
+  async removePasskeys() {
+    if (!this.body) return;
+    await this.storeBody({ ...this.body, prf: [] });
+  }
+  async changePassphrase(passphrase: string) {
+    if (!this.key || !this.body) throw new DecryptError();
+    await this.storeBody(await changePassphrase(this.body, this.key, passphrase));
+  }
+  async renewRecovery() {
+    if (!this.key || !this.body) throw new DecryptError();
+    const renewed = await renewRecovery(this.body, this.key);
+    await this.storeBody(renewed.body);
+    return renewed.recoveryKey;
+  }
+  // Passphrase and recovery key lost: the vault is deleted (accounts must
+  // be added again), the device cache with it.
+  async reset() {
+    const response = await vaultRequest("DELETE");
+    if (!response.ok) throw await vaultError(response);
+    await this.clearDeviceCache();
+    this.lock();
+    this.body = null;
+    this.set({ phase: "none", passkeys: [] });
+  }
+
+  private async opened(key: VaultKey) {
+    if (!this.body) throw new DecryptError();
+    const contents = normalizeContents(await decryptVault(key, this.body.data));
+    this.key = key;
+    this.contents = contents;
+    const material = await crypto.subtle.importKey("raw", key.raw as BufferSource, "HKDF", false, ["deriveKey"]);
+    this.cacheKeys = await deriveCacheKeys(material, CACHE_SALT);
+    this.generation++;
+    this.set({
+      phase: "unlocked",
+      passkeys: this.body.prf.map((p) => p.credentialId),
+      accounts: contents.accounts,
+      settings: contents.settings,
+      recents: contents.recents,
+    });
+    this.startWatching();
+    for (const account of contents.accounts) void this.refreshFolders(account.id).catch(() => undefined);
+  }
+  // A newer vault from the server while unlocked (another device saved).
+  private async adopt(vault: StoredVault) {
+    if (!this.key) return;
+    this.body = vault;
+    const contents = normalizeContents(await decryptVault(this.key, vault.data));
+    this.contents = contents;
+    this.set({ accounts: contents.accounts, settings: contents.settings, recents: contents.recents, passkeys: vault.prf.map((p) => p.credentialId) });
+  }
+
+  // Locks: keys and contents leave memory, connections close. Mails still
+  // waiting to be sent go out first (they were confirmed already).
+  lock() {
+    this.sendQueue.flush();
+    this.generation++;
+    this.watchAbort?.abort();
+    this.watchAbort = null;
+    for (const client of this.clients.values()) void client.then((c) => c.logout()).catch(() => undefined);
+    this.clients.clear();
+    this.selected.clear();
+    this.locks.clear();
+    this.tokens.clear();
+    this.caches.clear();
+    this.uids.clear();
+    this.limits.clear();
+    this.parsed.clear();
+    this.dirty.clear();
+    this.lastSeenInbox.clear();
+    if (this.key) this.key.raw.fill(0);
+    this.key = null;
+    this.cacheKeys = null;
+    this.contents = emptyContents();
+    if (this.snapshot.phase === "unlocked")
+      this.set({ phase: this.body ? "locked" : "none", accounts: [], settings: emptyContents().settings, recents: [], folders: {}, unread: {}, connections: {}, lists: {} });
+  }
+
+  private async storeBody(body: VaultBody) {
+    if (!this.body) throw new DecryptError();
+    // Exactly the fields the server takes (it refuses any other, strictly).
+    const { format, passphrase, recovery, prf, data } = body;
+    const response = await vaultRequest("PUT", { baseVersion: this.body.version, format, passphrase, recovery, prf, data });
+    if (response.status === 409) throw new VaultConflict();
+    if (!response.ok) throw await vaultError(response);
+    const stored = (await response.json()) as { version: number; updatedAt: number };
+    this.body = { format, passphrase, recovery, prf, data, ...stored };
+    this.set({ passkeys: this.body.prf.map((p) => p.credentialId) });
+  }
+
+  // Changes the vault's contents: sealed in the browser and saved with the
+  // version read; a newer version (another device) is read, the change
+  // applied to it again and saved once more.
+  update(change: (contents: MailVaultContents) => MailVaultContents): Promise<void> {
+    const run = async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (!this.key || !this.body) throw new DecryptError();
+        const next = normalizeContents(change(this.contents));
+        try {
+          await this.storeBody(await sealContents(this.body, this.key, next));
+        } catch (error) {
+          if (!(error instanceof VaultConflict)) throw error;
+          const response = await vaultRequest("GET");
+          if (!response.ok) throw await vaultError(response);
+          const { vault } = (await response.json()) as VaultAnswer;
+          if (!vault) throw new DecryptError();
+          await this.adopt(vault);
+          continue;
+        }
+        this.contents = next;
+        this.set({ accounts: next.accounts, settings: next.settings, recents: next.recents });
+        return;
+      }
+      throw new Error("conflict");
+    };
+    const task = this.saving.then(run, run);
+    this.saving = task.catch(() => undefined);
+    return task;
+  }
+
+  updateSettings(patch: Partial<MailSettings>) {
+    return this.update((c) => ({ ...c, settings: { ...c.settings, ...patch } }));
+  }
+
+  // ---- Accounts ----
+
+  // Signs in to IMAP and SMTP with these settings without saving them: the
+  // step "Verbindung testen".
+  async testAccount(account: MailAccount): Promise<void> {
+    const imap = await this.connectAccount(account);
+    await imap.logout();
+    const smtp = await connectSmtp({ relayUrl: defaultRelayUrl(), host: account.smtp.host, port: account.smtp.port });
+    try {
+      await this.smtpLogin(smtp, account);
+    } finally {
+      await smtp.quit().catch(() => undefined);
+    }
+  }
+
+  async saveAccount(account: MailAccount) {
+    await this.update((c) => {
+      const index = c.accounts.findIndex((a) => a.id === account.id);
+      const accounts = [...c.accounts];
+      if (index >= 0) accounts[index] = account;
+      else accounts.push(account);
+      return { ...c, accounts };
+    });
+    // New sign-in data: the old connection goes.
+    this.dropClient(account.id);
+    void this.refreshFolders(account.id).catch(() => undefined);
+    this.restartWatching();
+  }
+
+  async removeAccount(id: string) {
+    await this.update((c) => ({ ...c, accounts: c.accounts.filter((a) => a.id !== id) }));
+    this.dropClient(id);
+    const cache = await this.cacheFor(id).catch(() => null);
+    await cache?.clear().catch(() => undefined);
+    this.caches.delete(id);
+    const folders = { ...this.snapshot.folders };
+    delete folders[id];
+    this.set({ folders });
+    this.restartWatching();
+  }
+
+  // The OAuth tokens from "Mit Google/Microsoft anmelden" (lib/mail/oauth.ts):
+  // the access token stays in memory, the refresh token goes into the vault
+  // with the account.
+  rememberToken(accountId: string, tokens: TokenSet) {
+    this.tokens.set(accountId, tokens);
+  }
+
+  private async accessToken(account: MailAccount): Promise<string> {
+    if (account.auth.kind !== "oauth") throw new Error("not-oauth");
+    const known = this.tokens.get(account.id);
+    if (known && !needsRefresh(known)) return known.accessToken;
+    const clientId = this.boot.oauth[account.auth.provider];
+    if (!clientId) throw new Error("oauth-off");
+    const fresh = await refreshAccessToken(account.auth.provider, { clientId, refreshToken: account.auth.refreshToken });
+    this.tokens.set(account.id, fresh);
+    if (fresh.refreshToken && fresh.refreshToken !== account.auth.refreshToken) {
+      const refreshToken = fresh.refreshToken;
+      void this.update((c) => ({
+        ...c,
+        accounts: c.accounts.map((a) => (a.id === account.id && a.auth.kind === "oauth" ? { ...a, auth: { ...a.auth, refreshToken } } : a)),
+      })).catch(() => undefined);
+    }
+    return fresh.accessToken;
+  }
+
+  private async connectAccount(account: MailAccount): Promise<ImapClient> {
+    const client = await connectImap(
+      { relayUrl: defaultRelayUrl(), host: account.imap.host },
+      { onUpdate: (update) => this.onUpdate(account.id, update) },
+    );
+    try {
+      if (!client.preauth) {
+        if (account.auth.kind === "password") await client.login(account.imap.user || account.email, account.auth.password);
+        else await client.authenticateXOAuth2(account.imap.user || account.email, await this.accessToken(account));
+      }
+      if (client.has("ENABLE") && client.has("UTF8=ACCEPT")) await client.enable(["UTF8=ACCEPT"]).catch(() => []);
+      return client;
+    } catch (error) {
+      client.close();
+      throw error;
+    }
+  }
+
+  private async smtpLogin(smtp: Awaited<ReturnType<typeof connectSmtp>>, account: MailAccount) {
+    const user = account.smtp.user || account.email;
+    if (account.auth.kind === "password") await smtp.login(user, account.auth.password);
+    else await smtp.authXOAuth2(user, await this.accessToken(account));
+  }
+
+  private imap(accountId: string): Promise<ImapClient> {
+    const existing = this.clients.get(accountId);
+    if (existing) return existing;
+    const account = this.account(accountId);
+    if (!account) return Promise.reject(new Error("no-account"));
+    const generation = this.generation;
+    this.setConnection(accountId, { state: "connecting" });
+    const promise = this.connectAccount(account).then(
+      (client) => {
+        if (generation !== this.generation) {
+          void client.logout();
+          throw new Error("locked");
+        }
+        this.setConnection(accountId, { state: "ready" });
+        return client;
+      },
+      (error) => {
+        if (this.clients.get(accountId) === promise) this.clients.delete(accountId);
+        this.setConnection(accountId, { state: "error", error });
+        throw error;
+      },
+    );
+    this.clients.set(accountId, promise);
+    this.selected.set(accountId, null);
+    return promise;
+  }
+
+  private dropClient(accountId: string) {
+    const client = this.clients.get(accountId);
+    this.clients.delete(accountId);
+    this.selected.delete(accountId);
+    void client?.then((c) => c.close()).catch(() => undefined);
+  }
+
+  // One command sequence of an account at a time (a SELECT of one must not
+  // fall between another's SELECT and FETCH). A lost connection is made
+  // again once.
+  private exclusive<T>(accountId: string, work: (client: ImapClient) => Promise<T>): Promise<T> {
+    const before = this.locks.get(accountId) ?? Promise.resolve();
+    const generation = this.generation;
+    const task = before
+      .catch(() => undefined)
+      .then(async () => {
+        if (generation !== this.generation) throw new Error("locked");
+        for (let attempt = 0; ; attempt++) {
+          const client = await this.imap(accountId);
+          try {
+            return await work(client);
+          } catch (error) {
+            if (attempt === 0 && connectionLost(error) && generation === this.generation) {
+              this.dropClient(accountId);
+              continue;
+            }
+            if (connectionLost(error)) {
+              this.dropClient(accountId);
+              this.setConnection(accountId, { state: "error", error });
+            }
+            throw error;
+          }
+        }
+      });
+    this.locks.set(accountId, task.catch(() => undefined));
+    return task;
+  }
+
+  private async ensureSelected(client: ImapClient, accountId: string, folder: string) {
+    if (this.selected.get(accountId) === folder && client.selected?.path === folder) return client.selected;
+    const status = await client.select(folder);
+    this.selected.set(accountId, folder);
+    return status;
+  }
+
+  private async cacheFor(accountId: string): Promise<MailCache> {
+    const known = this.caches.get(accountId);
+    if (known) return known;
+    if (!this.cacheKeys) throw new DecryptError();
+    // IndexedDB, else (a private window that refuses it) memory only.
+    this.backend ??= typeof indexedDB === "undefined" ? new MemoryBackend() : new IndexedDbBackend(CACHE_DB);
+    const cache = await MailCache.open({ keys: this.cacheKeys, accountId, backend: this.backend });
+    this.caches.set(accountId, cache);
+    return cache;
+  }
+
+  private async clearDeviceCache() {
+    for (const cache of this.caches.values()) await cache.clear().catch(() => undefined);
+    this.caches.clear();
+    try {
+      await new Promise<void>((resolve) => {
+        this.backend = null;
+        // Every record is encrypted under a key that is gone now (and the
+        // records of another person on this browser are only a cache).
+        const request = indexedDB.deleteDatabase(CACHE_DB);
+        request.onsuccess = request.onerror = request.onblocked = () => resolve();
+      });
+    } catch {}
+  }
+
+  // ---- Folders ----
+
+  async refreshFolders(accountId: string) {
+    const folders = await this.exclusive(accountId, async (client) => {
+      const boxes = await client.list();
+      const ordered = orderFolders(boxes);
+      this.set({ folders: { ...this.snapshot.folders, [accountId]: ordered } });
+      // Unread counts: the special folders and up to 30 others.
+      for (const folder of ordered.filter((f) => f.selectable).slice(0, 40)) {
+        if (folder.use === "trash" || folder.use === "junk" || folder.use === "sent" || folder.use === "drafts" || folder.use === "all") continue;
+        try {
+          const status = await client.status(folder.path);
+          if (status.unseen !== null) this.setUnread(accountId, folder.path, status.unseen);
+          if (folder.path === INBOX && status.uidNext && !this.lastSeenInbox.has(accountId)) this.lastSeenInbox.set(accountId, status.uidNext - 1);
+        } catch {
+          // A folder that refuses STATUS keeps no number.
+        }
+      }
+      return ordered;
+    });
+    return folders;
+  }
+
+  folderOf(accountId: string, use: SpecialUse) {
+    return folderWithUse(this.snapshot.folders[accountId] ?? [], use);
+  }
+
+  async createFolder(accountId: string, name: string) {
+    await this.exclusive(accountId, (client) => client.create(client.encodeMailbox(name)));
+    await this.refreshFolders(accountId);
+  }
+
+  // ---- Lists ----
+
+  // Shows a folder (or the unified inbox): what the cache has at once, then
+  // what the server has now.
+  async openList(account: string, folder: string) {
+    if (account === UNIFIED) return this.openUnified();
+    this.viewing.set(account, folder);
+    const key = listKey(account, folder);
+    const current = this.snapshot.lists[key];
+    if (!current) {
+      const cache = await this.cacheFor(account);
+      const cached = await cache.getEnvelopes(folder);
+      this.setList(key, { envelopes: cached.slice(0, PAGE).map((e) => ({ ...e, account, folder })), loading: true, error: null, more: cached.length > PAGE });
+    } else this.setList(key, { loading: true, error: null });
+    try {
+      await this.syncFolder(account, folder);
+    } catch (error) {
+      this.setList(key, { loading: false, error });
+    }
+  }
+
+  private async openUnified() {
+    for (const account of this.snapshot.accounts) this.viewing.set(account.id, INBOX);
+    const lists = await Promise.all(
+      this.snapshot.accounts.map(async (a) => ({ account: a.id, folder: INBOX, envelopes: await (await this.cacheFor(a.id)).getEnvelopes(INBOX) })),
+    );
+    this.setList(UNIFIED, { envelopes: mergeUnified(lists, this.limit(UNIFIED)), loading: true, error: null });
+    const errors: unknown[] = [];
+    await Promise.all(
+      this.snapshot.accounts.map((a) =>
+        this.syncFolder(a.id, INBOX).catch((error) => {
+          errors.push(error);
+        }),
+      ),
+    );
+    await this.rebuildUnified();
+    this.setList(UNIFIED, { loading: false, error: errors.length === this.snapshot.accounts.length && errors.length ? errors[0] : null });
+  }
+
+  private limit(key: string) {
+    return this.limits.get(key) ?? PAGE;
+  }
+
+  async loadMore(account: string, folder: string) {
+    const key = listKey(account, folder);
+    this.limits.set(key, this.limit(key) + PAGE);
+    if (account === UNIFIED) return this.openUnified();
+    this.setList(key, { loading: true });
+    try {
+      await this.syncFolder(account, folder);
+    } catch (error) {
+      this.setList(key, { loading: false, error });
+    }
+  }
+
+  private async rebuildUnified() {
+    const lists = await Promise.all(
+      this.snapshot.accounts.map(async (a) => ({ account: a.id, folder: INBOX, envelopes: await (await this.cacheFor(a.id)).getEnvelopes(INBOX) })),
+    );
+    const total = lists.reduce((n, l) => n + (this.uids.get(listKey(l.account, INBOX))?.length ?? l.envelopes.length), 0);
+    const limit = this.limit(UNIFIED);
+    this.setList(UNIFIED, { envelopes: mergeUnified(lists, limit), more: total > limit });
+  }
+
+  // The folder as the server has it: all UIDs (SEARCH ALL), the newest page
+  // fetched where the cache lacks it, flags of the rest refreshed, removed
+  // ones dropped. New unread mail in the inbox is announced.
+  private async syncFolder(account: string, folder: string) {
+    const key = listKey(account, folder);
+    const cache = await this.cacheFor(account);
+    const limit = this.limit(key);
+    const result = await this.exclusive(account, async (client) => {
+      const status = await this.ensureSelected(client, account, folder);
+      await cache.putSyncState(folder, { uidValidity: status.uidValidity ?? 0, uidNext: status.uidNext, syncedAt: Date.now() });
+      const all = status.exists ? await client.search({ all: true }) : [];
+      this.uids.set(key, all);
+      const present = new Set(all);
+      const cached = await cache.getEnvelopes(folder);
+      const gone = cached.filter((e) => !present.has(e.uid)).map((e) => e.uid);
+      if (gone.length) await cache.removeMessages(folder, gone);
+      const page = pageOf(all, limit);
+      const known = new Set(cached.map((e) => e.uid));
+      const missing = page.filter((uid) => !known.has(uid));
+      const fresh: CachedEnvelope[] = [];
+      for (let i = 0; i < missing.length; i += FETCH_CHUNK) {
+        const fetched = await client.fetchEnvelopes(uidSet(missing.slice(i, i + FETCH_CHUNK)), { bodyStructure: true });
+        const snippets = await this.fetchSnippets(client, fetched);
+        for (const message of fetched) {
+          const envelope = toCachedEnvelope(message, message.uid ? snippets.get(message.uid) : undefined);
+          if (envelope) fresh.push(envelope);
+        }
+      }
+      // Flags of what the list shows and the cache had.
+      const shownKnown = page.filter((uid) => known.has(uid));
+      const flagChanges: { uid: number; flags: string[] }[] = [];
+      for (let i = 0; i < shownKnown.length; i += FETCH_CHUNK) {
+        for (const message of await client.fetch(uidSet(shownKnown.slice(i, i + FETCH_CHUNK)), ["FLAGS"]))
+          if (message.uid && message.flags) flagChanges.push({ uid: message.uid, flags: message.flags });
+      }
+      const unseen = status.exists ? (await client.search({ seen: false })).length : 0;
+      return { all, page, fresh, flagChanges, unseen };
+    });
+    if (result.fresh.length) await cache.putEnvelopes(folder, result.fresh);
+    if (result.flagChanges.length) await cache.updateFlags(folder, result.flagChanges);
+    this.setUnread(account, folder, result.unseen);
+    const envelopes = await cache.getEnvelopes(folder);
+    const pageSet = new Set(result.page);
+    const listed = envelopes.filter((e) => pageSet.has(e.uid)).map((e) => ({ ...e, account, folder }));
+    this.setList(key, { envelopes: listed, loading: false, error: null, more: result.all.length > limit });
+    if (folder === INBOX) {
+      this.announce(account, result.fresh);
+      if (this.snapshot.lists[UNIFIED]) await this.rebuildUnified();
+    }
+  }
+
+  // New unread mail since the last look (not on the first sync after unlock).
+  private announce(accountId: string, fresh: CachedEnvelope[]) {
+    const top = Math.max(0, ...fresh.map((e) => e.uid));
+    const before = this.lastSeenInbox.get(accountId);
+    this.lastSeenInbox.set(accountId, Math.max(before ?? 0, top));
+    if (before === undefined) return;
+    const fresher = fresh.filter((e) => e.uid > before && isUnread(e));
+    const account = this.account(accountId);
+    if (fresher.length && account) this.onNewMail?.(account, fresher);
+  }
+
+  // The first characters of each message's text: the first text part,
+  // its first bytes decoded (quoted-printable or base64, UTF-8 or Latin-1).
+  private async fetchSnippets(client: ImapClient, messages: Awaited<ReturnType<ImapClient["fetchEnvelopes"]>>) {
+    const out = new Map<number, string>();
+    const bySection = new Map<string, { uids: number[]; part: TextPartInfo }[]>();
+    for (const message of messages) {
+      if (!message.uid || !message.bodyStructure) continue;
+      const part = firstTextPart(message.bodyStructure);
+      if (!part) continue;
+      const list = bySection.get(part.section) ?? [];
+      list.push({ uids: [message.uid], part });
+      bySection.set(part.section, list);
+    }
+    for (const [section, entries] of bySection) {
+      const uids = entries.flatMap((e) => e.uids);
+      try {
+        const fetched = await client.fetch(uidSet(uids), [`BODY.PEEK[${section}]<0.${SNIPPET_BYTES}>`]);
+        for (const message of fetched) {
+          const entry = entries.find((e) => e.uids.includes(message.uid ?? -1));
+          const bytes = Object.values(message.bodies)[0];
+          if (message.uid && entry && bytes) out.set(message.uid, snippetOf(decodePartial(bytes, entry.part)));
+        }
+      } catch {
+        // No previews for these; the list still shows.
+      }
+    }
+    return out;
+  }
+
+  // ---- Messages ----
+
+  // A message's parsed content: from the device cache, else fetched (with
+  // BODY.PEEK, so it stays unread until markRead).
+  async message(account: string, folder: string, uid: number): Promise<ParsedMail> {
+    const id = `${account}\u0000${folder}\u0000${uid}`;
+    const known = this.parsed.get(id);
+    if (known) return known;
+    const cache = await this.cacheFor(account);
+    let raw = await cache.getBody(folder, uid);
+    if (!raw) {
+      raw = (await this.exclusive(account, async (client) => {
+        await this.ensureSelected(client, account, folder);
+        return client.fetchBody(uid);
+      })) ?? undefined;
+      if (!raw) throw new Error("gone");
+      await cache.putBody(folder, uid, raw);
+    }
+    const parsed = await parseMessage(raw);
+    this.parsed.set(id, parsed);
+    if (this.parsed.size > 20) this.parsed.delete(this.parsed.keys().next().value!);
+    return parsed;
+  }
+
+  // One message's list entry, when the list does not show it (a link, an
+  // older message): from the cache, else from the server.
+  async envelope(account: string, folder: string, uid: number): Promise<ListedEnvelope | null> {
+    const cache = await this.cacheFor(account);
+    const cached = (await cache.getEnvelopes(folder)).find((e) => e.uid === uid);
+    if (cached) return { ...cached, account, folder };
+    const fetched = await this.exclusive(account, async (client) => {
+      await this.ensureSelected(client, account, folder);
+      return client.fetchEnvelopes(String(uid), { bodyStructure: true });
+    });
+    const envelope = fetched[0] ? toCachedEnvelope(fetched[0]) : null;
+    if (!envelope) return null;
+    await cache.putEnvelopes(folder, [envelope]);
+    return { ...envelope, account, folder };
+  }
+
+  // The raw message (for "Herunterladen" as .eml).
+  async raw(account: string, folder: string, uid: number) {
+    const cache = await this.cacheFor(account);
+    return (await cache.getBody(folder, uid)) ?? null;
+  }
+
+  private patchEnvelopes(account: string, folder: string, uids: number[], change: (e: ListedEnvelope) => ListedEnvelope | null) {
+    const set = new Set(uids);
+    const lists: Record<string, ListState> = {};
+    for (const [key, list] of Object.entries(this.snapshot.lists)) {
+      if (key !== listKey(account, folder) && key !== UNIFIED) continue;
+      lists[key] = {
+        ...list,
+        envelopes: list.envelopes.flatMap((e) => (e.account === account && e.folder === folder && set.has(e.uid) ? (change(e) ?? []) : [e])),
+      };
+    }
+    this.set({ lists: { ...this.snapshot.lists, ...lists } });
+  }
+
+  async setFlag(account: string, folder: string, uids: number[], flag: "\\Seen" | "\\Flagged" | "\\Answered", on: boolean) {
+    if (!uids.length) return;
+    const before = new Map<number, string[]>();
+    for (const list of Object.values(this.snapshot.lists)) for (const e of list.envelopes) if (e.account === account && e.folder === folder && uids.includes(e.uid)) before.set(e.uid, e.flags);
+    this.patchEnvelopes(account, folder, uids, (e) => ({ ...e, flags: withFlag(e.flags, flag, on) }));
+    if (flag === "\\Seen") {
+      const delta = [...before.values()].filter((flags) => flags.some((f) => f.toLowerCase() === "\\seen") === on).length;
+      const key = unreadKey(account, folder);
+      if (delta) this.setUnread(account, folder, Math.max(0, (this.snapshot.unread[key] ?? 0) + (on ? -delta : delta)));
+    }
+    try {
+      await this.exclusive(account, async (client) => {
+        await this.ensureSelected(client, account, folder);
+        await client.store(uidSet(uids), on ? "+" : "-", [flag], { silent: true });
+      });
+      const cache = await this.cacheFor(account);
+      await cache.updateFlags(folder, uids.map((uid) => ({ uid, flags: withFlag(before.get(uid) ?? [], flag, on) })));
+    } catch (error) {
+      this.patchEnvelopes(account, folder, uids, (e) => ({ ...e, flags: before.get(e.uid) ?? e.flags }));
+      throw error;
+    }
+  }
+
+  // Moves messages to another folder (archive, trash, junk, a folder of
+  // one's own). Returns false when the account has no such folder.
+  async move(account: string, folder: string, uids: number[], target: string) {
+    if (!uids.length || target === folder) return;
+    const removed: ListedEnvelope[] = [];
+    this.patchEnvelopes(account, folder, uids, (e) => {
+      removed.push(e);
+      return null;
+    });
+    try {
+      await this.exclusive(account, async (client) => {
+        await this.ensureSelected(client, account, folder);
+        await client.move(uidSet(uids), target);
+      });
+      const cache = await this.cacheFor(account);
+      await cache.removeMessages(folder, uids);
+      this.uids.set(listKey(account, folder), (this.uids.get(listKey(account, folder)) ?? []).filter((u) => !uids.includes(u)));
+      const unread = removed.filter(isUnread).length;
+      if (unread) this.setUnread(account, folder, Math.max(0, (this.snapshot.unread[unreadKey(account, folder)] ?? 0) - unread));
+      // The target's list is read again when it is opened.
+      const targetKey = listKey(account, target);
+      if (this.snapshot.lists[targetKey]) {
+        const lists = { ...this.snapshot.lists };
+        delete lists[targetKey];
+        this.set({ lists });
+      }
+    } catch (error) {
+      await this.openList(account, folder).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  // Delete: into the trash; in the trash (or without one) for good.
+  async remove(account: string, folder: string, uids: number[]) {
+    const trash = this.folderOf(account, "trash");
+    if (trash && trash.path !== folder) return this.move(account, folder, uids, trash.path);
+    this.patchEnvelopes(account, folder, uids, () => null);
+    await this.exclusive(account, async (client) => {
+      await this.ensureSelected(client, account, folder);
+      await client.store(uidSet(uids), "+", ["\\Deleted"], { silent: true });
+      await client.expunge(uidSet(uids));
+    });
+    await (await this.cacheFor(account)).removeMessages(folder, uids);
+  }
+
+  // ---- Search ----
+
+  // The cache's matches at once (onLocal), then the server's SEARCH in the
+  // folder; envelopes the cache lacks are fetched.
+  async search(account: string, folder: string, query: string, onLocal: (hits: ListedEnvelope[]) => void): Promise<ListedEnvelope[]> {
+    const accounts = account === UNIFIED ? this.snapshot.accounts.map((a) => a.id) : [account];
+    const local: ListedEnvelope[] = [];
+    for (const id of accounts) {
+      const cache = await this.cacheFor(id);
+      for (const hit of await cache.search(query, { folder, limit: 100 })) local.push({ ...hit.envelope, account: id, folder: hit.folder });
+    }
+    local.sort((a, b) => b.date - a.date);
+    onLocal(local);
+    const found = new Map(local.map((e) => [envelopeKey(e), e]));
+    for (const id of accounts) {
+      const cache = await this.cacheFor(id);
+      const fresh = await this.exclusive(id, async (client) => {
+        await this.ensureSelected(client, id, folder);
+        const uids = pageOf(await client.search({ text: query }), 100);
+        const cached = new Map((await cache.getEnvelopes(folder)).map((e) => [e.uid, e]));
+        const missing = uids.filter((uid) => !cached.has(uid));
+        const fetched: CachedEnvelope[] = [];
+        if (missing.length)
+          for (const message of await client.fetchEnvelopes(uidSet(missing), { bodyStructure: true })) {
+            const envelope = toCachedEnvelope(message);
+            if (envelope) fetched.push(envelope);
+          }
+        return [...uids.flatMap((uid) => (cached.get(uid) ? [cached.get(uid)!] : [])), ...fetched];
+      });
+      for (const e of fresh) found.set(envelopeKey({ account: id, folder, uid: e.uid }), { ...e, account: id, folder });
+    }
+    return [...found.values()].sort((a, b) => b.date - a.date);
+  }
+
+  // ---- Sending and drafts ----
+
+  // Queues a mail: it goes after the undo time (Settings → Mail).
+  send(job: SendJob) {
+    const seconds = this.snapshot.settings.undoSeconds;
+    return this.sendQueue.enqueue(job, seconds * 1000);
+  }
+
+  private async sendNow(job: SendJob) {
+    const account = this.account(job.accountId);
+    if (!account) throw new Error("no-account");
+    const built = buildMessage({ ...job.message, date: new Date() });
+    if (!built.envelope.to.length) throw new SmtpError("recipient", "No recipients");
+    const smtp = await connectSmtp({ relayUrl: defaultRelayUrl(), host: account.smtp.host, port: account.smtp.port });
+    try {
+      await this.smtpLogin(smtp, account);
+      const result = await smtp.send(built.envelope.from, built.envelope.to, built.raw);
+      if (!result.accepted.length) throw new SmtpError("recipient", result.rejected.map((r) => r.message).join("; ") || "Rejected");
+    } finally {
+      await smtp.quit().catch(() => undefined);
+    }
+    // After the mail went out: a copy in "Gesendet", the draft gone, the
+    // original marked answered, the recipients remembered. Failures here
+    // do not make the sent mail unsent.
+    const sent = this.folderOf(account.id, "sent");
+    if (sent && !account.sentSavedByServer)
+      await this.exclusive(account.id, (client) => client.append(sent.path, built.raw, { flags: ["\\Seen"] })).catch(() => undefined);
+    if (job.draft) await this.discardDraft(account.id, job.draft).catch(() => undefined);
+    if (job.answered) await this.setFlag(account.id, job.answered.folder, [job.answered.uid], "\\Answered", true).catch(() => undefined);
+    const recipients: Address[] = [...(job.message.to ?? []), ...(job.message.cc ?? []), ...(job.message.bcc ?? [])].map((a) => ({ name: a.name ?? "", address: a.address }));
+    void this.update((c) => ({ ...c, recents: rememberRecipients(c.recents, recipients) })).catch(() => undefined);
+    if (sent && this.snapshot.lists[listKey(account.id, sent.path)]) void this.openList(account.id, sent.path).catch(() => undefined);
+    this.onSent?.(job);
+  }
+
+  // A draft in the account's Drafts folder (APPEND); the previous version
+  // of the same draft is removed. Returns where it is now.
+  async saveDraft(accountId: string, message: OutgoingMessage, previous: { folder: string; uid: number } | null) {
+    const drafts = this.folderOf(accountId, "drafts");
+    if (!drafts) return null;
+    const built = buildMessage({ ...message, date: new Date() });
+    const appended = await this.exclusive(accountId, (client) => client.append(drafts.path, built.raw, { flags: ["\\Draft", "\\Seen"] }));
+    if (previous) await this.discardDraft(accountId, previous).catch(() => undefined);
+    const listed = this.snapshot.lists[listKey(accountId, drafts.path)];
+    if (listed) void this.openList(accountId, drafts.path).catch(() => undefined);
+    return appended ? { folder: drafts.path, uid: appended.uid } : null;
+  }
+
+  async discardDraft(accountId: string, draft: { folder: string; uid: number }) {
+    await this.exclusive(accountId, async (client) => {
+      await this.ensureSelected(client, accountId, draft.folder);
+      await client.store(String(draft.uid), "+", ["\\Deleted"], { silent: true });
+      await client.expunge(String(draft.uid));
+    });
+    await (await this.cacheFor(accountId)).removeMessages(draft.folder, [draft.uid]).catch(() => undefined);
+    this.patchEnvelopes(accountId, draft.folder, [draft.uid], () => null);
+  }
+
+  ownAddresses() {
+    return ownAddresses(this.snapshot.accounts);
+  }
+
+  // ---- Staying up to date ----
+
+  private onUpdate(accountId: string, update: ImapUpdate) {
+    if (update.type === "exists" || update.type === "expunge" || update.type === "vanished") this.dirty.add(accountId);
+    else if (update.type === "fetch" && update.message.uid && update.message.flags) {
+      const folder = this.selected.get(accountId);
+      const uid = update.message.uid,
+        flags = update.message.flags;
+      if (folder) this.patchEnvelopes(accountId, folder, [uid], (e) => ({ ...e, flags }));
+    }
+  }
+
+  private startWatching() {
+    this.watchAbort?.abort();
+    const abort = new AbortController();
+    this.watchAbort = abort;
+    for (const account of this.snapshot.accounts) void this.watch(account.id, this.generation, abort.signal);
+  }
+  private restartWatching() {
+    if (this.unlocked) this.startWatching();
+  }
+
+  // While unlocked: IDLE in the folder the person looks at (else the
+  // inbox); on news the folder is synced. Not in the inbox, the inbox is
+  // asked with STATUS every two minutes, for the badge and notifications.
+  private async watch(accountId: string, generation: number, signal: AbortSignal) {
+    let failures = 0;
+    while (generation === this.generation && !signal.aborted && this.account(accountId)) {
+      try {
+        const folder = this.viewing.get(accountId) ?? INBOX;
+        const client = await this.exclusive(accountId, async (c) => {
+          await this.ensureSelected(c, accountId, folder);
+          return c;
+        });
+        // News that came with other commands first (new mail can arrive
+        // while syncing, too).
+        for (let round = 0; round < 5 && this.dirty.delete(accountId); round++) await this.syncFolder(accountId, folder);
+        // Ends with news, also news that arrives between here and the
+        // server's "+" (ImapClient counts it).
+        await client.idle({ timeoutMs: folder === INBOX ? 20 * 60_000 : 2 * 60_000, returnOnUpdate: true, signal });
+        if (signal.aborted || generation !== this.generation) return;
+        for (let round = 0; round < 5 && this.dirty.delete(accountId); round++) await this.syncFolder(accountId, folder);
+        if (folder !== INBOX) await this.checkInbox(accountId);
+        failures = 0;
+      } catch {
+        if (signal.aborted || generation !== this.generation) return;
+        failures++;
+        await sleep(Math.min(120_000, 2000 * 2 ** Math.min(failures, 6)), signal);
+      }
+    }
+  }
+
+  private async checkInbox(accountId: string) {
+    const status = await this.exclusive(accountId, (client) => client.status(INBOX));
+    if (status.unseen !== null) this.setUnread(accountId, INBOX, status.unseen);
+    const seen = this.lastSeenInbox.get(accountId);
+    if (status.uidNext && seen !== undefined && status.uidNext - 1 > seen) await this.syncFolder(accountId, INBOX);
+  }
+
+  // Pull to refresh, the "Aktualisieren" button.
+  async refresh(account: string, folder: string) {
+    if (account === UNIFIED) {
+      await Promise.all(this.snapshot.accounts.map((a) => this.refreshFolders(a.id).catch(() => undefined)));
+      return this.openUnified();
+    }
+    await this.refreshFolders(account).catch(() => undefined);
+    return this.openList(account, folder);
+  }
+}
+
+// ---- Helpers ----
+
+function sleep(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+type TextPartInfo = { section: string; encoding: string; charset: string; html: boolean };
+
+// The first text/plain part (else text/html) of a BODYSTRUCTURE, not an
+// attachment.
+function firstTextPart(part: import("@/lib/mail/imap").BodyPart): TextPartInfo | null {
+  const walk = (p: import("@/lib/mail/imap").BodyPart, html: boolean): TextPartInfo | null => {
+    if (p.children.length) {
+      for (const child of p.children) {
+        const found = walk(child, html);
+        if (found) return found;
+      }
+      return null;
+    }
+    if (p.disposition === "attachment") return null;
+    const wanted = html ? "text/html" : "text/plain";
+    if (p.type !== wanted) return null;
+    return { section: p.part || "1", encoding: (p.encoding ?? "7bit").toLowerCase(), charset: (p.params.charset ?? "utf-8").toLowerCase(), html };
+  };
+  return walk(part, false) ?? walk(part, true);
+}
+
+// The start of a part, decoded as far as it goes.
+function decodePartial(bytes: Uint8Array, part: TextPartInfo): string {
+  let data = bytes;
+  if (part.encoding === "base64") {
+    const text = new TextDecoder("latin1").decode(bytes).replace(/[^A-Za-z0-9+/]/g, "");
+    const usable = text.slice(0, text.length - (text.length % 4));
+    try {
+      const binary = atob(usable);
+      data = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    } catch {
+      return "";
+    }
+  } else if (part.encoding === "quoted-printable") {
+    const text = new TextDecoder("latin1").decode(bytes).replace(/=\r?\n/g, "");
+    const out: number[] = [];
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === "=" && /^[0-9A-F]{2}$/i.test(text.slice(i + 1, i + 3))) {
+        out.push(parseInt(text.slice(i + 1, i + 3), 16));
+        i += 2;
+      } else out.push(text.charCodeAt(i) & 0xff);
+    }
+    data = new Uint8Array(out);
+  }
+  let decoded: string;
+  try {
+    decoded = new TextDecoder(part.charset, { fatal: false }).decode(data);
+  } catch {
+    decoded = new TextDecoder("utf-8").decode(data);
+  }
+  if (part.html)
+    decoded = decoded
+      .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<[^>]*>?/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'");
+  // A cut multi-byte character at the end.
+  return decoded.replace(/\uFFFD$/, "");
+}
+
+function prfResult(credential: PublicKeyCredential): Uint8Array | null {
+  const results = credential.getClientExtensionResults() as { prf?: { results?: { first?: ArrayBuffer | ArrayBufferView } } };
+  const first = results.prf?.results?.first;
+  if (!first) return null;
+  return first instanceof ArrayBuffer ? new Uint8Array(first) : new Uint8Array(first.buffer, first.byteOffset, first.byteLength);
+}
+function bytesBase64Url(bytes: Uint8Array) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function base64UrlBytes(text: string) {
+  const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((text.length + 3) % 4));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
+// Whether passkeys with the PRF extension can work in this browser at all
+// (the final answer comes from the authenticator).
+export const passkeysPossible = () => typeof window !== "undefined" && !!window.PublicKeyCredential && !!navigator.credentials;
+
+let instance: MailRuntime | null = null;
+// The one runtime of the signed-in person (a new one after a switch of
+// account; the old one is locked first).
+export function mailRuntime(boot: MailClientBoot, userId: string): MailRuntime {
+  if (instance && instance.userId === userId) return instance;
+  instance?.lock();
+  instance = new MailRuntime(boot, userId);
+  void instance.load();
+  return instance;
+}
+export const currentMailRuntime = () => instance;

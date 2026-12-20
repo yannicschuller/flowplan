@@ -383,9 +383,11 @@ import { templateCategories, templateKindLabel } from "@/lib/template-categories
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
-import { Archive, ArrowsDownUp, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, FilePdf, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { Archive, ArrowsDownUp, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, EnvelopeSimple, FilePdf, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
 import { ARRANGE_BLOCKS_EVENT } from "@/lib/block-arrange";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
+import { parseMailHash, samePlace, type MailPlace } from "@/lib/mail-app/route";
+import { useMailUnread } from "@/lib/mail-unread";
 import { knownConversation as knownChat } from "./chat/chat-store";
 import { useActivityReport } from "./activity-report";
 import { parseMeetingHash, parseMeetingJoinHash } from "./scheduling/meeting-format";
@@ -594,6 +596,10 @@ const ChatView = dynamic(() => loadView(() => import("./chat/chat-view")), { ssr
 const ChatNav = dynamic(() => import("./chat/chat-nav"), { ssr: false });
 // The sidebar's Calendar tab (#1082): loaded when the tab is first opened.
 const SidebarCalendar = dynamic(() => import("./sidebar-calendar"), { ssr: false });
+// The mail client (docs/specs/mail.md, part 3): everything of it in chunks
+// loaded on demand – the sidebar's Mail tab and the screen #mail/… .
+const SidebarMail = dynamic(() => import("./mail/mail-sidebar"), { ssr: false });
+const MailView = dynamic(() => loadView(() => import("./mail/mail-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 // The Aufgaben tab (#1082): a compact My tasks, loaded when first shown.
 const SidebarTasks = dynamic(() => import("./sidebar-tasks"), { ssr: false });
 const ChatNewDialogs = dynamic(() => import("./chat/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
@@ -717,7 +723,9 @@ type Screen =
   // The chat (#951, components/chat/): #chat, #chat/<conversation>[/<message>].
   | "chat"
   // Scheduled meetings (#953, components/scheduling/): #meetings, #meeting/<id>.
-  | "meetings";
+  | "meetings"
+  // The mail client (docs/specs/mail.md, components/mail/): #mail, #mail/<account>/<folder>[/<uid>].
+  | "mail";
 // Quick capture: in the iPhone/Android app its own capture sheet – the one
 // of the widgets (flowplan#1042, lib/native-app.ts nativeQuickCapture) –,
 // in browsers and older apps the dialog (components/quick-capture.tsx).
@@ -1447,6 +1455,8 @@ export default function WorkspaceApp({
   // on the library's start (#library).
   const [libraryPlace, setLibraryPlace] = useState<ReturnType<typeof parseLibraryHash>>(null);
   const [chatPlace, setChatPlace] = useState<ChatPlace | null>(null);
+  // The mail client's place (#mail/…, lib/mail-app/route.ts).
+  const [mailPlace, setMailPlace] = useState<MailPlace | null>(null);
   const [meetingId, setMeetingId] = useState<string | null>(null);
   const [planning, setPlanning] = useState<PlanMeeting | null>(null);
   const [connectingCalendar, setConnectingCalendar] = useState<ConnectCalendar | null>(null);
@@ -2802,6 +2812,19 @@ export default function WorkspaceApp({
             { kind: "page" },
           );
         } else if (!keepNav) closeNav();
+      } else if (parseMailHash(fragment)) {
+        const next = parseMailHash(fragment);
+        setMailPlace((before) => (samePlace(before, next) ? before : next));
+        if (screenRef.current !== "mail") {
+          screenRef.current = "mail";
+          transitionView(
+            () => {
+              setScreen("mail");
+              if (!keepNav) closeNav();
+            },
+            { kind: "page" },
+          );
+        } else if (!keepNav) closeNav();
       } else if (parseChatHash(fragment)) {
         setChatPlace(parseChatHash(fragment));
         if (screenRef.current !== "chat") {
@@ -3377,6 +3400,7 @@ export default function WorkspaceApp({
     if (base === "tags" && id) return { title: kept?.title || t("Tag", "Tag"), detail: t("Tags", "Tags"), icon: <TagIcon size={16} /> };
     if (base === "meetings" || base === "meeting")
       return { title: kept?.title || t("Meetings", "Meetings"), detail: id ? t("Meetings", "Meetings") : undefined, icon: <CalendarCheck size={16} /> };
+    if (base === "mail") return { title: kept?.title || t("Mail", "Mail"), icon: <EnvelopeSimple size={16} /> };
     if (base === "chat") {
       const conversation = id ? knownChat(id) : undefined;
       const name = conversation ? conversationTitle(conversation, boot.user.id, { general: t("Allgemein", "General"), self: t("Nur du", "Just you") }) : "";
@@ -3501,6 +3525,8 @@ export default function WorkspaceApp({
         return view(t("Papierkorb", "Trash"));
       case "chat":
         return view(t("Chat", "Chat"));
+      case "mail":
+        return view(t("Mail", "Mail"));
       case "meetings":
         return view(t("Meetings", "Meetings"));
       case "home":
@@ -3741,7 +3767,42 @@ export default function WorkspaceApp({
   const calendarShown = (featureShown("calendar") || meetingsShown) && !boot.workspace.guest;
   // The Aufgaben tab while My tasks is a place of this workspace (#564).
   const tasksTabShown = placeShown("tasks");
-  const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown }), [chatShown, calendarShown, tasksTabShown]);
+  // The Mail tab while the instance offers the mail client to this person
+  // (docs/specs/mail.md: boot.instance.mailClient, absent while off).
+  const mailBoot = boot.instance?.mailClient ?? null;
+  const mailShown = !!mailBoot && !boot.workspace.guest;
+  // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts).
+  const mailUnread = useMailUnread();
+  const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown, mail: mailShown }), [chatShown, calendarShown, tasksTabShown, mailShown]);
+  // What the mail client gets from the workspace (components/mail/use-mail.ts):
+  // who is signed in, the people for address suggestions, where a mail can
+  // become a page, task or record, and how to go somewhere.
+  const mailCtx = useMemo(
+    () =>
+      mailBoot
+        ? {
+            boot: mailBoot,
+            userId: boot.user.id,
+            userName: boot.user.name,
+            workspaceId: boot.workspace.id,
+            members: boot.members.filter((m) => !m.disabled).map((m) => ({ name: m.name, email: m.email })),
+            spaces: boot.workspace.role === "viewer" ? [] : boot.spaces.filter((sp) => !sp.deleted_at && (!writableSpaces || writableSpaces.has(sp.id))).map((sp) => ({ id: sp.id, name: sp.name })),
+            databases: calendarTargets.databases,
+            phone,
+            dark,
+            navigate: (hash: string) => {
+              closeNav();
+              location.hash = hash;
+            },
+            openPage: (pageId: string, rowId?: string | null) => {
+              location.hash = pageLocationHash(rowId ? { pageId, rowId } : { pageId });
+            },
+            notifyError,
+          }
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mailBoot, boot.user.id, boot.user.name, boot.workspace.id, boot.workspace.role, boot.members, boot.spaces, writableSpaces, calendarTargets, phone, dark],
+  );
   const sidebarTabs = useMemo(
     () => sidebarTabsShown({ on: sidebarTabsOn, layout: sidebarTabLayout, ...tabsAvailable }),
     [sidebarTabsOn, sidebarTabLayout, tabsAvailable],
@@ -5825,6 +5886,7 @@ export default function WorkspaceApp({
       },
       { label: t("Posteingang öffnen", "Open inbox"), keywords: "inbox benachrichtigungen", icon: Bell, run: () => go("inbox") },
       ...(chatShown ? [{ label: t("Chat öffnen", "Open chat"), keywords: "chat kanal channel nachricht message", icon: ChatsCircle, module: "chat" as const, run: () => go("chat") }] : []),
+      ...(mailShown ? [{ label: t("Mail öffnen", "Open mail"), keywords: "mail e-mail email posteingang inbox imap", icon: EnvelopeSimple, run: () => go("mail") }] : []),
       ...(meetingsShown
         ? [
             { label: t("Meetings öffnen", "Open meetings"), keywords: t("meetings termine besprechung kalender", "meetings termine appointments calendar"), icon: CalendarCheck, module: "scheduling" as const, run: () => go("meetings") },
@@ -7188,6 +7250,11 @@ export default function WorkspaceApp({
               />
             </SidebarPanel>
           )}
+          {tabsActive && mailShown && mailCtx && tabsVisited.has("mail") && (
+            <SidebarPanel tab="mail" active shown={sidebarTab === "mail"}>
+              <SidebarMail ctx={mailCtx} current={screen === "mail" ? mailPlace : null} />
+            </SidebarPanel>
+          )}
           {/* On a phone in the hand "Mehr" is an entry of the list, right
               below the spaces – no bar of its own above the tab bar (#629);
               "Erste Schritte" follows it. */}
@@ -7396,6 +7463,7 @@ export default function WorkspaceApp({
                     inbox: t("Posteingang", "Inbox"),
                     tasks: t("Meine Aufgaben", "My tasks"),
                     chat: t("Chat", "Chat"),
+                    mail: t("Mail", "Mail"),
                     meetings: t("Meetings", "Meetings"),
                     tags: t("Tags", "Tags"),
                     collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
@@ -8637,6 +8705,10 @@ export default function WorkspaceApp({
             />
           )}
           {screen === "chat" && chatPlace && (chatShown || chatPlace.channelId) && <ChatView ctx={chatCtx} place={chatPlace} />}
+          {screen === "mail" && mailPlace && mailCtx && <MailView ctx={mailCtx} place={mailPlace} />}
+          {screen === "mail" && !mailCtx && (
+            <div className="loading-content">{t("Der Mail-Client ist auf dieser Instanz ausgeschaltet.", "The mail client is switched off on this instance.")}</div>
+          )}
           {screen === "meetings" && (meetingsShown || meetingId) && (
             <MeetingScreen
               ctx={meetingCtx}
@@ -10230,6 +10302,7 @@ export default function WorkspaceApp({
         active={screen === "home" ? "home" : screen === "inbox" ? "inbox" : null}
         unread={unreadNotifications}
         newTasks={screen === "tasks" ? 0 : boot.newTasks || 0}
+        mailUnread={screen === "mail" ? 0 : mailUnread}
         hidden={keyboardOpen || (focusMode && screen === "page")}
         onHome={() => go("home")}
         onSearch={() => {

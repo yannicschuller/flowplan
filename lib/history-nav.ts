@@ -26,6 +26,7 @@ import { parsePageLocation, pageLocationHash } from "./page-location";
 import { parseSettingsHash, settingsHash } from "./settings-sections";
 import { HISTORY_TITLES_KEY, RECENT_PLACES_KEY } from "./tab-storage";
 import { noteViewDirection } from "./view-direction";
+import { mailHash, parseMailHash } from "./mail-app/route";
 
 // At most this many places in the list of a long press or right click.
 export const LIST_SIZE = 10;
@@ -66,6 +67,11 @@ export function stepOf(fragment: string): string | null {
   // the list and a meeting (#meeting/<id>, also written #meetings/<id>).
   if ((base === "meetings" || base === "meeting") && !id) return "meetings";
   if ((base === "meetings" || base === "meeting") && UUID.test(id) && !rest.length) return `meeting/${id.toLowerCase()}`;
+  // The mail client (docs/specs/mail.md, lib/mail-app/route.ts): a folder or a message.
+  if (base === "mail") {
+    const place = parseMailHash(hash);
+    return place ? mailHash(place) : null;
+  }
   return null;
 }
 

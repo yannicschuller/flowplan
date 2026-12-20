@@ -1,6 +1,7 @@
-# Mail client – server side
+# Mail client
 
-Status: part 1 (server) implemented. Code: `lib/mail-client-config.ts`
+Status: part 1 (server), part 2 (browser engine) and part 3 (interface)
+implemented. Part 1: Code: `lib/mail-client-config.ts`
 (switch, policy, bootstrap), `lib/mail-relay.ts` + `lib/mail-relay-install.ts`
 (the relay), `lib/mail-relay-filter.ts` (where it may connect),
 `lib/mail-vault.ts` (vault cryptography, shared with the browser),
@@ -180,12 +181,85 @@ add it to).
 ## Content Security Policy
 
 Pages get `connect-src 'self'` plus, while the mail client is on, the relay
-as `ws(s)://<host>` (for browsers whose `'self'` does not cover WebSockets)
-and the OAuth token endpoints of the providers with a client id:
-`https://oauth2.googleapis.com`, `https://login.microsoftonline.com`
+as `ws(s)://<host>` (for browsers whose `'self'` does not cover WebSockets),
+Thunderbird's ISPDB `https://autoconfig.thunderbird.net` (server settings
+looked up from the browser; a domain's own `autoconfig.<domain>` cannot be
+listed ahead, so the client skips it and uses its built-in table, the ISPDB
+and guesses) and the OAuth token endpoints of the providers with a client
+id: `https://oauth2.googleapis.com`, `https://login.microsoftonline.com`
 (`mailClientConnectOrigins`, `proxy.ts`, cached for 10 s).
 
 ## Operations
 
 A reverse proxy must pass WebSocket upgrades on `/api/mail/relay`. The relay
 logs nothing per connection; errors are answered to the browser only.
+
+## Interface (part 3)
+
+Code: `components/mail/` (all in chunks loaded on demand: the sidebar's Mail
+tab and the screen `#mail…`; the shell only has `lib/mail-unread.ts` for the
+badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
+`lib/mail-ai.ts` + `app/api/mail/ai/handler.ts` (`tests/mail-ai.test.ts`),
+`app/mail.css`, `app/mail/oauth` (the OAuth return page). Browser spec:
+`tests/browser/mail.spec.ts` with a local fake IMAP/SMTP server
+(`tests/helpers/fake-mail-server.ts`).
+
+- **Addresses:** `#mail` (unified inbox), `#mail/<account>/<folder>[/<uid>]`,
+  `#mail/all/INBOX/<account>-<uid>` (`lib/mail-app/route.ts`). Never sent to
+  the server.
+- **Vault contents** (`lib/mail-app/accounts.ts`): accounts (IMAP 993, SMTP
+  465/587, password or OAuth refresh token, signature, whether the provider
+  files sent mail itself), settings with personal data (senders whose images
+  load, "KI-Hinweis nicht mehr zeigen", open = read, undo seconds,
+  notifications) and the recent recipients. Settings without personal data
+  that must work while locked (auto-lock, conversations) are kept per person
+  in `localStorage` (`lib/mail-app/prefs.ts`).
+- **Runtime** (`components/mail/runtime.ts`): one IMAP connection per account
+  (commands serialized per account, reconnect once on a lost connection),
+  the encrypted device cache (`lib/mail/cache.ts`, keys derived from the vault
+  key with HKDF), SEARCH ALL + the newest 50 per page, snippets from the
+  first 600 bytes of the first text part, IDLE in the folder shown (else the
+  inbox; STATUS of the inbox every two minutes), sending through the undo
+  queue (`lib/mail-app/send-queue.ts`), a copy appended to Sent unless the
+  provider files it, drafts appended to Drafts while writing. Locking clears
+  the key, contents, tokens and connections; the mails waiting in their undo
+  time go out first.
+- **Reading:** HTML through `sanitizeMailHtml` and then in an iframe with
+  `sandbox="allow-popups allow-popups-to-escape-sandbox"` (no scripts, no same
+  origin) and its own CSP (`default-src 'none'; img-src data: blob:` plus
+  `https:` only after "Bilder laden"); embedded `cid:` pictures become data
+  URLs (an opaque origin cannot read the page's blob URLs).
+- **Flowplan links:** "Als Aufgabe" (`task.add`, title only), "Als Seite"
+  (`page.import` Markdown: sender, date, quoted text), "Zu Datensatz" (that
+  page, then `page.toRecord`), "In Seite verlinken" (a Markdown link to the
+  mail's address, copied). Only on a click, each dialog says what is stored.
+- **AI** (`POST /api/mail/ai`, `requireMailClientAi`): summarize, tasks,
+  reply, compose, improve through `aiComplete` (features `summarize` and
+  `write`: the instance's provider, quotas, rate limits and rules). The text
+  is data in a block with a random boundary; nothing is stored or logged,
+  the statistics keep tokens only. The notice appears before the first
+  action per mail unless "Nicht mehr fragen".
+- **OAuth:** a popup to the provider, back to `/mail/oauth` on this origin,
+  which hands code and state to the tab over a `BroadcastChannel` and closes;
+  the code is exchanged in the browser with the PKCE verifier. The code
+  passes the server once as a query parameter of `/mail/oauth`, useless
+  without the verifier. Google needs a "Web application" client that allows
+  PKCE without a secret for `https://<host>/mail/oauth` – Google's token
+  endpoint may still ask for a client secret for web clients; Microsoft's
+  "single-page application" platform works as a public client.
+
+### Test hooks (never in production)
+
+Two hooks let the browser specs and the pull requests' screenshots use a
+local fake mail server. Both need the build-time constant `e2eBuild`
+(`lib/e2e-build.ts`): `next.config.ts` inlines it as `""` in every normal
+build (the Docker image builds with `FLOWPLAN_E2E_BUILD=` emptied and refuses
+it together with `FLOWPLAN_CHANNEL`), so both branches are dead code there.
+
+- Server (`lib/mail-relay.ts`, `e2eMailRoutes`): with `e2eBuild`,
+  `FLOWPLAN_E2E_DEMO=1` (the specs' servers only) and
+  `FLOWPLAN_E2E_MAIL_RELAY={"<name>.test":{"993":…,"465":…,"587":…},…}`,
+  those `.test` hosts go to 127.0.0.1 on those ports.
+- Browser (`lib/mail/tls.ts`): with `e2eBuild`, a PEM in
+  `window.__FLOWPLAN_E2E_MAIL_ROOTS__` (put there by the spec before the page
+  loads) is trusted instead of the bundled roots.

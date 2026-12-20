@@ -160,3 +160,10 @@ test("the iPad's key commands take ⌘[ but leave ⌥← to the text", () => {
     ],
   );
 });
+
+test("the mail client's places are steps of the history; broken ones are not", () => {
+  assert.equal(stepOf("#mail"), "mail");
+  assert.equal(stepOf("#mail/acc1/Archiv%2F2026/12"), "mail/acc1/Archiv%2F2026/12");
+  assert.equal(stepOf("mail/all/INBOX/acc1-7"), "mail/all/INBOX/acc1-7");
+  assert.equal(stepOf("mail/ACC"), null);
+});
