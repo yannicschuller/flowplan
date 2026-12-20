@@ -162,6 +162,8 @@
 }
 .option-picker > input {
   width: 100%;
+  /* A narrow column cuts the search's long placeholder with an ellipsis. */
+  text-overflow: ellipsis;
 }
 .inline-cell .option-picker > input {
   max-width: none;
@@ -169,7 +171,7 @@
 .fp-select-list.option-picker-list {
   top: var(--option-list-top, 0);
   left: var(--option-list-left, 0);
-  min-width: max(var(--option-list-width, 0px), 220px);
+  min-width: max(var(--option-list-width, 0px), 240px);
   max-width: min(360px, calc(100vw - 24px));
   /* On a touch screen no taller than the room to the visible edge, the
      on-screen keyboard's included (modules/databases/ui/option-picker.tsx, #625). */

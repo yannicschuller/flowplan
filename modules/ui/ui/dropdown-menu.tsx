@@ -410,6 +410,10 @@ export const Content = forwardRef<HTMLDivElement, DropdownMenuContentProps>(func
   const initialFocus = useCallback(() => {
     const el = popup.current;
     const highlighted = el?.querySelector<HTMLElement>(":scope [data-highlighted]");
+    // A field of the menu marked data-menu-autofocus (the add-view name)
+    // takes the focus of a key opening instead of the first item.
+    const field = el?.querySelector<HTMLElement>(":scope [data-menu-autofocus]");
+    if (field && (highlighted || radixUsingKeyboard())) return field;
     if (highlighted || !el) return highlighted ?? null;
     // Radix: with the keyboard in use the first item takes the focus however
     // the menu opened (a shortcut, the context menu key, a state change).

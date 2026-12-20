@@ -139,7 +139,7 @@ export function DatabaseToolbarChips<Result, FilterResult>({
     sort = sortChipLabel(view, fields, t),
     group = groupChipLabel(view, fields, t),
     properties = propertiesChipLabel(view, fields, t);
-  const groupable = ["table", "list", "board"].includes(view.type);
+  const groupable = ["table", "list", "board", "gallery"].includes(view.type);
   const propertiesShown = ["table", "board", "gallery", "list", "calendar", "timeline"].includes(view.type);
   // A study view orders its cards by the schedule and studies its filtered
   // rows whatever is searched: sorting and searching do nothing there.
@@ -1011,7 +1011,8 @@ export function GroupChipBody<Result>({
       {groupField && (
         <div className="chip-panel group-chip-more">
           <div className="chip-options-separator h-fixed-1 m-[theme(--spacing-fixed-6)_theme(--spacing-fixed-2)] [background:var(--border)]" role="presentation" />
-          <label>
+          {/* A gallery's sections have no second level. */}
+          {view.type !== "gallery" && <label>
             {view.type === "board" ? t("Swimlanes nach", "Swimlanes by") : t("Untergruppen nach", "Sub-groups by")}
             <Select
               aria-label={view.type === "board" ? t("Swimlanes nach", "Swimlanes by") : t("Untergruppen nach", "Sub-groups by")}
@@ -1040,7 +1041,7 @@ export function GroupChipBody<Result>({
                   </option>
                 ))}
             </Select>
-          </label>
+          </label>}
           <label className="checkbox-label">
             <input
               type="checkbox"

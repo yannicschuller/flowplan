@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 import { CalendarCheck, ChatsCircle, ClockCounterClockwise, Database, FolderSimple, FunnelSimple, LockSimple, Plus, Stack, Star, Users } from "@phosphor-icons/react";
 import { rootSpaces, spaceAncestors } from "@/modules/workspaces/subspace-tree";
 import { CollectionsNav } from "@/modules/search/ui/collections-nav";
-import { sectionKindAvailable, shownLimit, stackedSidebarTabs, type SidebarLayoutTab, type SidebarRow, type SidebarSection } from "@/modules/shared/sidebar-layout";
+import { sectionKindAvailable, sectionSortOf, shownLimit, stackedSidebarTabs, type SidebarLayoutTab, type SidebarRow, type SidebarSection } from "@/modules/shared/sidebar-layout";
 import { ownPrivateSpace } from "@/modules/document-model/library";
 import { ChatNav, SidebarCalendar } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
@@ -42,7 +42,7 @@ const treeOnly = (shell: ShellModel) => !!shell.spaceTree.filterMatches || !!she
 function FavoritesBlock({ shell, section }: SectionProps) {
   "use no memo";
   const { favoritesSection, hasFavorites } = shell.sidebarModel;
-  return !treeOnly(shell) && hasFavorites ? favoritesSection(false, section.limit) : null;
+  return !treeOnly(shell) && hasFavorites ? favoritesSection(false, section.limit, sectionSortOf(section)) : null;
 }
 function CollectionsBlock({ shell, section }: SectionProps) {
   "use no memo";
@@ -296,7 +296,7 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
         return boot.spaces.find((space) => space.id === section.spaceId)?.name ?? "";
     }
   };
-  const editable: EditableRow[] = listed.map((section) => ({ id: section.id, kind: section.kind, label: labelOf(section), limit: section.limit }));
+  const editable: EditableRow[] = listed.map((section) => ({ id: section.id, kind: section.kind, label: labelOf(section), limit: section.limit, sort: section.sort }));
   const { editable: editableTab, customizing, listProps, rowProps, tools, rowMenu, openFor } = useRowEditing({ shell, tab, list: "sections", rows: editable, shown: shownRow });
   return (
     <>

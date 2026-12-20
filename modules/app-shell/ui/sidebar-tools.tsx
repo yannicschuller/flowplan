@@ -17,7 +17,7 @@ import { Fragment, useRef, useState, type ReactElement, type ReactNode, type Key
 import { createPortal } from "react-dom";
 import { Popover } from "@base-ui/react/popover";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { CaretRight, DotsThree, EyeSlash, SlidersHorizontal, Toolbox, type Icon } from "@phosphor-icons/react";
+import { CaretRight, DotsNine, EyeSlash, SlidersHorizontal, Toolbox, type Icon } from "@phosphor-icons/react";
 import { Modal } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEscapeLayer } from "@/modules/ui/ui/escape-layers";
@@ -61,7 +61,7 @@ export function SidebarToolsPopover(props: ToolProps) {
       }}
     >
       <Popover.Trigger ref={trigger} className="icon-button sidebar-tools-toggle" aria-label={title} title={title}>
-        <DotsThree size={22} aria-hidden />
+        <DotsNine size={20} aria-hidden />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
@@ -98,8 +98,8 @@ export function SidebarToolsPopover(props: ToolProps) {
   );
 }
 
-// Settings is a single icon in the footer. In the popover each button also
-// shows its name. Both keep the same right-click and long-press actions.
+// Settings and Help are single icons in the footer. In the popover each
+// button also shows its name. Both keep the same right-click and long-press actions.
 export function SidebarToolRow({ tools, onHide, onCustomize, onChoose }: ToolProps & { onChoose?: () => void }) {
   const t = useT();
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);

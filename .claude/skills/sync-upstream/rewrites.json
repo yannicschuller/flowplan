@@ -4815,7 +4815,7 @@
       "to": [
         "tests/css-tokens.test.ts"
       ],
-      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The view settings panel's top edge (--view-settings-top) is set from script. The compact comment composer sets --comment-placeholder while empty."
+      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The view settings panel's top edge (--view-settings-top) is set from script. The compact comment composer sets --comment-placeholder while empty. The calendar grid sets --calendar-span at runtime for multi-day entries."
     },
     {
       "from": "modules/workflows/engine.ts",
@@ -42873,7 +42873,7 @@
       "to": [
         "tests/browser/copy-refused.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. no-test-doubles: Chromium refuses the clipboard for real – the app page's own answer gets clipboard-write=() added to its Permissions-Policy – instead of a replaced navigator.clipboard. Notion parity: Kalenderoptionen is opened before Abonnieren."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. no-test-doubles: Chromium refuses the clipboard for real – the app page's own answer gets clipboard-write=() added to its Permissions-Policy – instead of a replaced navigator.clipboard. Notion parity: Kalenderoptionen is opened before Abonnieren. \"Abonnieren\" sits in the calendar header on desktop and in \"Kalenderoptionen\" on a phone; the spec opens the options only when the button is hidden."
     },
     {
       "from": "tests/browser/database-windows.spec.ts",
@@ -42929,7 +42929,7 @@
       "to": [
         "tests/browser/integrations.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Notion parity: Kalenderoptionen is opened before Abonnieren. Open the notification kinds section before checking the mention email switch in the desktop settings dialog."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. \"Abonnieren\" sits in the calendar header on desktop and in \"Kalenderoptionen\" on a phone; the spec opens the options only when the button is hidden. Open the notification kinds section before checking the mention email switch in the desktop settings dialog."
     },
     {
       "from": "tests/browser/journal-today-online.spec.ts",
@@ -43541,7 +43541,7 @@
       "to": [
         "tests/browser/calendar-options.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Notion parity: the calendar options live in a header popover."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Notion parity: the calendar options live in a header popover. The view select (\"Kalender: Ansicht\") moved into \"Kalenderoptionen\" as well, so the helper opens the options for every label."
     },
     {
       "from": "tests/browser/calendar-touch.spec.ts",
@@ -77176,7 +77176,7 @@
       "to": [
         "tests/browser/timeline.spec.ts"
       ],
-      "note": "Locate prefilled timeline dates despite the ISO overlay inside the label, and check their exact accessible names. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars."
+      "note": "Locate prefilled timeline dates despite the ISO overlay inside the label, and check their exact accessible names. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars. A desktop month day number is no longer a button, so the drag finds its days by data-day."
     },
     {
       "from": "tests/browser/notebook.spec.ts",
@@ -78631,7 +78631,7 @@
       "to": [
         "tests/browser/caldav.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: Kalenderoptionen is opened before Abonnieren."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: Kalenderoptionen is opened before Abonnieren. \"Abonnieren\" sits in the calendar header on desktop and in \"Kalenderoptionen\" on a phone; the spec opens the options only when the button is hidden."
     },
     {
       "from": "tests/browser/calendar-event-text.spec.ts",
@@ -78647,7 +78647,7 @@
       "to": [
         "tests/browser/calendar-time.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: time zone and week start sit in the calendar options popover. The fork closes the calendar options panel before setting the zone back, because a zone other than the device's moves to its own row below the header, which the open panel covers on a phone."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The view selector and week start are in Calendar options. Close the popover after choosing a date or view before interacting with events or editing the time zone. Both Berlin and New York differ from the test browser’s UTC zone, so their field is below the header, behind the popover on phones."
     },
     {
       "from": "tests/browser/chat-dm-avatar.spec.ts",
@@ -87353,7 +87353,7 @@
       "to": [
         "tests/browser/motion.spec.ts"
       ],
-      "note": "The fork updates motion.spec to narrow DOM elements and event targets. Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio. The fork's compact text panel is anchored at the selection's end and unfolds from that corner (its right edge, its top when below), not from a bottom centre. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The fork's compact text panel is anchored at the selection's end and unfolds from that corner (its right edge, its top when below), not from a bottom centre."
+      "note": "The fork updates motion.spec to narrow DOM elements and event targets. Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The fork's compact text panel is anchored at the selection's end and unfolds from that corner (its right edge, its top when below), not from a bottom centre. Check the 200 ms opening duration of both selection and right-click text menus against the motion-menu timing in DESIGN.md."
     },
     {
       "from": "tests/browser/move-list-items.spec.ts",
@@ -90786,7 +90786,7 @@
       "to": [
         "tests/visual/__screenshots__/database-board-dark.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps."
     },
     {
       "from": "tests/visual/__screenshots__/database-board.png",
@@ -90794,7 +90794,7 @@
       "to": [
         "tests/visual/__screenshots__/database-board.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps."
     },
     {
       "from": "tests/visual/__screenshots__/database-table-fr.png",
@@ -90802,7 +90802,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table-fr.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility."
     },
     {
       "from": "tests/visual/__screenshots__/database-table.png",
@@ -90810,7 +90810,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility."
     },
     {
       "from": "tests/visual/__screenshots__/document-en.png",
@@ -91604,6 +91604,22 @@
         "tests/browser/chrome-cursor.spec.ts"
       ],
       "note": "The pages filter is folded until \"Seiten filtern\" in a space's menu opens it (tests/browser/sidebar-filter.ts `showPagesFilter`), so the spec opens it before it reads its cursor."
+    },
+    {
+      "from": "tests/browser/sidebar-more.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-more.spec.ts"
+      ],
+      "note": "Help & Feedback (\"?\") is pinned in the footer beside Settings (Notion parity round 3), so the desktop popup lists the other places without it."
+    },
+    {
+      "from": "tests/browser/sidebar-tabs-arrange.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tabs-arrange.spec.ts"
+      ],
+      "note": "The tab menu has one switch, \"Tabnamen ausblenden\" (icons only, saved in the layout), so it holds one menuitemcheckbox."
     }
   ]
 }

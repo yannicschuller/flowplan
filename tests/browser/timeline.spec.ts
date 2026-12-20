@@ -592,12 +592,10 @@ test("linked timelines keep independent zoom and update source dates while calen
       page.locator(".calendar-event").filter({ hasText: "Plan" }),
     ).toHaveCount(3, { timeout: 15000 });
     const source = page
-        .locator(".calendar-day")
-        .filter({ has: page.getByRole("button", { name: "11", exact: true }) })
+        .locator(`.calendar-day[data-day="${month}-11"]`)
         .locator(".calendar-event"),
       target = page
-        .locator(".calendar-day")
-        .filter({ has: page.getByRole("button", { name: "14", exact: true }) });
+        .locator(`.calendar-day[data-day="${month}-14"]`);
     if (info.project.name === "mobile") return;
     await source.dragTo(target);
     await expect

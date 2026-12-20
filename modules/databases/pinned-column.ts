@@ -7,8 +7,10 @@
 // the variable is not set and the column keeps its own width.
 
 export const SELECTION_COLUMN = "var(--selection-column, 76px)";
-// The add-property column at the end of an editable table.
+// The add-property column at the end of an editable table: "+" alone, or
+// "+" and "…" (the visible properties) where the view has its toolbar.
 const ADD_COLUMN = 42;
+export const ADD_COLUMN_WITH_MORE = 66;
 
 /** The CSS width of the pinned column whose own width is `width` px. */
 export function pinnedColumnWidth(width: number): string {
@@ -21,10 +23,10 @@ export function pinnedColumnWidth(width: number): string {
  * while it is pinned), the other columns and, when the table is editable,
  * the selection column in front and the add-property column at the end.
  */
-export function tableWidth(widths: number[], editable: boolean, pinned = true): string {
+export function tableWidth(widths: number[], editable: boolean, pinned = true, addColumn = ADD_COLUMN): string {
   const [first, ...rest] = pinned ? widths : [undefined, ...widths];
   const fixed =
-    rest.reduce<number>((sum, width) => sum + (width ?? 0), 0) + (editable ? ADD_COLUMN : 0);
+    rest.reduce<number>((sum, width) => sum + (width ?? 0), 0) + (editable ? addColumn : 0);
   const parts = [`${fixed}px`];
   if (editable) parts.push(SELECTION_COLUMN);
   if (first !== undefined) parts.push(pinnedColumnWidth(first));

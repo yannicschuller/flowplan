@@ -8,6 +8,10 @@ export const calendarSchema = z.object({
   // Monday) and whether Sat/Sun are shown.
   weekStart: z.enum(["monday", "sunday"]).optional(),
   showWeekends: z.boolean().optional(),
+  // Entries show their record's icon (default on) and wrap long titles
+  // instead of cutting them (default off).
+  showIcons: z.boolean().optional(),
+  wrapTitles: z.boolean().optional(),
 });
 
 export type CalendarConfig = z.infer<typeof calendarSchema>;

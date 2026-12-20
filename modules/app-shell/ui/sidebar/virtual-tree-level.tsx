@@ -169,6 +169,7 @@ export function VirtualTreeLevel<T extends { id: string }>({
     // whole level would fit into the window and render at once.
     measureElement: (el) => el.getBoundingClientRect().height || ROW_HEIGHT,
     initialRect: SERVER_RECT,
+    initialOffset: () => scroller.current?.scrollTop ?? 0,
     overscan: 12,
     scrollMargin: margin,
     rangeExtractor,
