@@ -67,6 +67,8 @@ The misses that came back in review and CI again and again:
 
 - New CSS uses the scale tokens (`--radius-*`, `--text-*`, colour tokens, `--control-*`,
   `--space-*`); the css-scale allow-list (`tests/fixtures/css-scale-allowlist.json`) may only shrink.
+- Buttons have the small corner radius (`--radius-sm`, 6 px) everywhere, whiteboard tools included;
+  floating panels `--radius-lg`.
 
 ## Docs
 

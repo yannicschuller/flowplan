@@ -839,10 +839,10 @@
   margin-top: auto;
   border-top: 1px solid var(--border);
   border-bottom: 0;
-  background: color-mix(in srgb, #c43a3a 5%, var(--bg));
+  background: color-mix(in srgb, var(--danger) 5%, var(--bg));
 }
 .ux-danger .ux-row-item {
-  border-top-color: color-mix(in srgb, #c43a3a 14%, var(--border));
+  border-top-color: color-mix(in srgb, var(--danger) 14%, var(--border));
 }
 .ux-danger .button:disabled {
   opacity: var(--disabled-opacity);
@@ -994,9 +994,6 @@
   justify-content: space-between;
   gap: 12px;
   margin: 0 0 8px;
-  color: var(--secondary);
-  font-size: 13px;
-  font-weight: 500;
 }
 .dir-groups-head strong {
   color: var(--text);

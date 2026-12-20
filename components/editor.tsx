@@ -138,7 +138,7 @@ import { showsFormattingToolbar } from "@/lib/toolbar-pref";
 import { useToolbarLayout } from "@/lib/toolbar-layout-client";
 import { moduleShownIn, SLASH_MODULE } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
-import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem } from "@/lib/toolbar-layout";
+import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, phoneToolbarLayout, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem } from "@/lib/toolbar-layout";
 import { toolbarGroupLabel } from "@/lib/toolbar-layout-labels";
 import { collaborationCursors } from "@/lib/collaboration-cursors";
 import { registerSave, takeRide, type Ride } from "@/lib/cursor-ride";
@@ -460,8 +460,10 @@ function DocumentEditor({
     else if ((event.type === "focus" || event.type === "focusin") && performance.now() - lastPointer.current < 600) return;
     setToolbarResting(!!target.closest(".linked-database"));
   };
-  // Its buttons as the person chose them (#292, lib/toolbar-layout.ts).
-  const layout = useToolbarLayout();
+  // Its buttons as the person chose them (#292, lib/toolbar-layout.ts); on
+  // a touch phone the default starts with what is used most there.
+  const chosenLayout = useToolbarLayout();
+  const layout = useMemo(() => (touchPhone ? phoneToolbarLayout(chosenLayout) : chosenLayout), [touchPhone, chosenLayout]);
   // With the keyboard open a record's toolbar docks above it (and offers the
   // button) only while one writes in that record (app/globals.css,
   // .row-document … :focus-within, .record-toolbar); a document's is docked
