@@ -6,6 +6,14 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // The mail client (docs/specs/mail.md, lib/mail-client-config.ts, lib/mail-vault-server.ts).
+  "Der Mail-Client ist für dieses Konto nicht verfügbar.": "The mail client is not available for this account.",
+  "KI für Mail ist auf dieser Instanz ausgeschaltet.": "AI for mail is switched off on this instance.",
+  "Der Mail-Tresor ist zu groß.": "The mail vault is too large.",
+  "Der Mail-Tresor wurde inzwischen geändert.": "The mail vault was changed in the meantime.",
+  "Bitte die öffentliche Client-ID von Google angeben (….apps.googleusercontent.com), kein Client-Secret.": "Please enter Google's public client ID (….apps.googleusercontent.com), not a client secret.",
+  "Bitte die Anwendungs-ID (Client-ID) von Microsoft angeben, kein Client-Secret.": "Please enter Microsoft's application (client) ID, not a client secret.",
+  "Bitte Hostnamen, *.domain, IP-Adressen oder CIDR-Bereiche angeben.": "Please enter host names, *.domain, IP addresses or CIDR ranges.",
   // Flowlets (#1318, lib/flowlets.ts, lib/flowlet-bundle.ts).
   "Das Flowlet-Paket darf höchstens 5 MB groß sein.": "The Flowlet bundle may be at most 5 MB.",
   "Das entpackte Flowlet-Paket ist größer als 10 MB.": "The unpacked Flowlet bundle is larger than 10 MB.",

@@ -20,7 +20,9 @@ export function sidebarTabsOf(value: unknown): boolean {
 // SidebarTabLayout): every tab id at most once in `order`, `hidden` a part
 // of them. Stored per person in users.sidebar_tab_layout (NULL: the
 // default), delivered with the bootstrap as `sidebarTabLayout`.
-const tabIdSchema = z.enum(["pages", "chat", "calendar", "tasks", "favorites"]);
+// The same ids as SIDEBAR_TABS (lib/sidebar-tabs.ts; tests/sidebar-tabs-1082.test.ts).
+const TAB_IDS = ["pages", "chat", "calendar", "mail", "tasks", "favorites"] as const;
+const tabIdSchema = z.enum(TAB_IDS);
 export const sidebarTabLayoutSchema = z
-  .object({ order: z.array(tabIdSchema).max(5), hidden: z.array(tabIdSchema).max(5) })
+  .object({ order: z.array(tabIdSchema).max(TAB_IDS.length), hidden: z.array(tabIdSchema).max(TAB_IDS.length) })
   .refine((l) => new Set(l.order).size === l.order.length && new Set(l.hidden).size === l.hidden.length, "Each tab once");

@@ -271,6 +271,7 @@ import type { Filter } from "./types";
 import { captureTemplateFiles } from "./template-files";
 import { detachOccurrence } from "./recurrence-detach";
 import { instanceSettings, saveInstanceSettings } from "./instance-settings";
+import { mailClientBoot } from "./mail-client-config";
 import { adminBrandingView, createBrandingProfile, deleteBrandingProfile, removeBrandingAsset, saveBranding, workspaceBrand, workspaceBrandingView } from "./branding";
 import { starterSettingsInput } from "./starter-content";
 import { feedbackFor, feedbackSettingsInput } from "./feedback-target";
@@ -698,6 +699,10 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       // instance (#386): diagrams stay as pictures, the editor does not open.
       drawio: (await moduleOffIn("drawio", workspace.id)) ? null : drawioServerConfig(),
       mail: !!mailConfig(),
+      // The mail client (docs/specs/mail.md, lib/mail-client-config.ts):
+      // the relay's address, "KI für Mail", the public OAuth client ids and
+      // the limits; left out while it is off or not for this account.
+      ...(await mailClientBoot(user).then((mailClient) => (mailClient ? { mailClient } : {}))),
       // Invitation links (#320): for the configurator of a new workspace.
       inviteLinks: await inviteLinksEnabled(),
       // Google Drive and Docs as click-to-load embeds (#1095, lib/embed-providers.ts).

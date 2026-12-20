@@ -1,5 +1,13 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // The mail client's relay (lib/mail-relay.ts, docs/specs/mail.md): a
+    // WebSocket at /api/mail/relay, taken from the HTTP server's `upgrade`
+    // events before Next.js sees them. Installed before the peer stamp
+    // below, so the stamp (which wraps it) runs first.
+    {
+      const [{ installMailRelay }, http] = await Promise.all([import("./lib/mail-relay-install"), import("node:http")]);
+      installMailRelay(http.Server);
+    }
     // Sign-in through a reverse proxy (AUTH_PROXY_USER_HEADER): the address
     // of each request's connection, which Next.js does not pass on, is
     // stamped into the request (lib/proxy-auth-config.ts). As early as
