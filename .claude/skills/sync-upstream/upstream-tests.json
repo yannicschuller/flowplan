@@ -3159,7 +3159,7 @@
     },
     "tests/browser/formatting-toolbar-setting.spec.ts": {
       "upstream": "89de1b4cfe0234ad01484089d893a3a2892d7c17",
-      "fork": "7cd556db2c58faccc7154868a5d7410cf7b12f9a"
+      "fork": "8853cf1977cead122d654a7b727e5419fe8d2453"
     },
     "tests/browser/formula-link.spec.ts": {
       "upstream": "179e21317aba5afe6b085a7ac7dc8ef6be333363",

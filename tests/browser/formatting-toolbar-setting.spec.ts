@@ -90,7 +90,10 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
     await format.getByLabel("Text- und Hintergrundfarbe", { exact: true }).click();
     await page.getByRole("menuitem", { name: "Textfarbe Rot" }).click();
     await expect(first.locator("span[style*='color']")).toHaveText("Wort");
-    // Clearing takes both off again.
+    // The colour action can leave the word selected. Collapse it first so
+    // dragging selects text instead of starting a drag of the marked word.
+    await first.click({ position: { x: 10, y: 8 } });
+    await expect.poll(() => page.evaluate(() => document.getSelection()?.isCollapsed)).toBe(true);
     await selectWord(page, first, "Wort");
     await expect(menu).toBeVisible();
     await format.getByLabel("Formatierung entfernen", { exact: true }).click();
