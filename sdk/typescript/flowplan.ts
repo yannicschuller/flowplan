@@ -9386,7 +9386,7 @@ export class FlowplanClient {
   }>("POST", `/api/workflow-approvals/${encodeURIComponent(approvalId)}`, { json: body }, options);
   }
 
-  /** Bring a calendar of a phone or Mac into a database — Since 0.15.1. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only within `range`. The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync) */
+  /** Bring a calendar of a phone or Mac into a database — Since 0.15.1. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync) */
   async deviceCalendarSync(body: {
     workspaceId: string;
     source: {
@@ -9413,8 +9413,11 @@ export class FlowplanClient {
       /** ISO 8601; all-day as YYYY-MM-DD, exclusive */
       end: string;
       allDay?: boolean;
+      /** Cut at 500 characters */
       location?: string | null;
+      /** Cut at 10,000 characters */
       notes?: string | null;
+      /** Only http(s), at most 2000 characters; anything else is dropped */
       url?: string | null;
       /** IANA zone of a start or end without an offset */
       timeZone?: string | null;

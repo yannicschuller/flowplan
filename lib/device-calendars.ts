@@ -13,8 +13,8 @@
 //   the server writes the records) with a calendar view as its default.
 //   Every sync upserts the records by `uid` (the client's id of the event
 //   and occurrence) and removes the records of that calendar whose uid is
-//   missing – only within the range sent, so a split list removes nothing
-//   of the other parts.
+//   missing – only those that start within the range sent, so a split
+//   list removes nothing of the other parts.
 // - The synced properties (title, start, end, location, notes, URL) of
 //   those records are read-only in Flowplan (assertDeviceCalendarWritable,
 //   called by rowChanged for every write path; the database view locks the
@@ -91,9 +91,11 @@ const eventSchema = z.object({
   start: instantText,
   end: instantText,
   allDay: z.boolean().default(false),
-  location: text(1000).nullish(),
-  notes: text(20_000).nullish(),
-  url: text(2000).nullish(),
+  location: text(500).nullish(),
+  notes: text(10_000).nullish(),
+  // Only http(s) links of at most 2000 characters; anything else is dropped
+  // (never a javascript: link, whatever the client sends).
+  url: z.string().max(20_000).nullish().transform((value) => safeUrl(value)),
   timeZone: z.string().max(100).nullish(),
 });
 export const syncInput = z.object({
@@ -116,6 +118,16 @@ export const syncInput = z.object({
 export const unlinkInput = z.object({ deviceId: deviceIdSchema, calendarId: calendarIdSchema });
 
 const invalid = () => new HttpError(400, "Ungültige Anfrage.");
+export function safeUrl(value: string | null | undefined): string {
+  const text = (value || "").trim();
+  if (!text || text.length > 2000) return "";
+  try {
+    const url = new URL(text);
+    return url.protocol === "http:" || url.protocol === "https:" ? text : "";
+  } catch {
+    return "";
+  }
+}
 // An instant: with an offset or Z; a local time in `zone` (else UTC); a day
 // as its midnight in UTC.
 function instantOf(value: string, zone?: string | null): Temporal.Instant {
@@ -343,9 +355,11 @@ export async function syncDeviceCalendar(user: Identity, raw: unknown): Promise<
       );
       result.created++;
     }
-    // Gone from the device: only what lies within the range sent.
+    // Gone from the device: only events that start within the range sent
+    // (a split list sends each part with the events starting in it, so an
+    // event across the cut is never removed by the part it only reaches).
     for (const item of items.values()) {
-      if (events.has(item.uid) || item.end_ms <= from || item.start_ms >= to) continue;
+      if (events.has(item.uid) || item.start_ms < from || item.start_ms >= to) continue;
       await run("DELETE FROM device_calendar_items WHERE link_id=? AND uid=?", link.id, item.uid);
       if (await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", item.row_id, database.id)) {
         await trashRow(writer, database, item.row_id);

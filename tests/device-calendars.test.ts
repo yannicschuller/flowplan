@@ -17,7 +17,7 @@ const { id, one, all, run } = await import("../lib/db");
 const { command, database, pageData } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { registerMobileDevice } = await import("../lib/mobile-devices");
-const { syncDeviceCalendar, deviceCalendarLinks, unlinkDeviceCalendar, eventTimes } = await import("../lib/device-calendars");
+const { syncDeviceCalendar, deviceCalendarLinks, unlinkDeviceCalendar, eventTimes, safeUrl } = await import("../lib/device-calendars");
 const { withContentLocale } = await import("../lib/content-locale");
 const route = await import("../app/api/device-calendars/[[...path]]/handler");
 
@@ -62,6 +62,13 @@ test("times: all-day with its last day, timed as UTC minutes, local times in the
   assert.throws(() => eventTimes({ start: "gestern", end: "heute", allDay: false }), /Ungültige Anfrage/);
 });
 
+test("links: only http(s), at most 2000 characters", () => {
+  assert.equal(safeUrl("https://example.test/a?b=1"), "https://example.test/a?b=1");
+  assert.equal(safeUrl("http://example.test"), "http://example.test");
+  for (const bad of ["javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,x", "file:///etc/passwd", "ftp://example.test", "not a url", `https://example.test/${"a".repeat(2000)}`, null, undefined, ""])
+    assert.equal(safeUrl(bad), "");
+});
+
 let databaseId = "";
 test("the first sync makes a calendar database in the private space; later ones update by uid", async () => {
   const first = await sync(anna.user, [dentist, holiday, standup]);
@@ -99,6 +106,12 @@ test("the first sync makes a calendar database in the private space; later ones 
   assert.equal(after.title, "Zahnarzt (verschoben)");
   assert.equal(after.start, "2031-03-11T08:00Z");
   assert.equal((await rowsOf(databaseId)).length, 3);
+  // A link that is not http(s) is dropped.
+  const moved2 = { ...dentist, title: "Zahnarzt (verschoben)", start: "2031-03-11T09:00:00+01:00", end: "2031-03-11T09:30:00+01:00" };
+  await sync(anna.user, [{ ...holiday, url: "https://example.test/urlaub" }, moved2, standup]);
+  assert.equal((await rowsOf(databaseId)).find((r) => r.title === "Urlaub")!.url, "https://example.test/urlaub");
+  await sync(anna.user, [{ ...holiday, url: "javascript:alert(1)" }, moved2, standup]);
+  assert.equal((await rowsOf(databaseId)).find((r) => r.title === "Urlaub")!.url, "");
   // The person's links.
   const links = await deviceCalendarLinks(anna.user);
   assert.equal(links.length, 1);
@@ -132,6 +145,10 @@ test("a split list: an event across both halves stays, each half removes only it
   assert.deepEqual([a.created, a.removed], [1, 0]);
   const b = await sync(anna.user, [holiday, across], { range: halfB });
   assert.deepEqual([b.created, b.updated, b.removed, b.unchanged], [0, 0, 0, 2]);
+  // The desktop sends each part only with the events starting in it: the
+  // second half without it removes nothing (it starts in the first).
+  const onlyB = await sync(anna.user, [holiday], { range: halfB });
+  assert.equal(onlyB.removed, 0);
   assert.equal((await rowsOf(databaseId)).filter((r) => r.title === "Messe").length, 1);
   // Gone from the device: the first half that no longer has it removes it.
   const gone = await sync(anna.user, [tooth], { range: halfA });
