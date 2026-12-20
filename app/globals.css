@@ -30360,6 +30360,9 @@ h3 .block-reactions {
 }
 .caldav-profile .checkbox-row {
   display: flex;
+  /* A row, not the global label's column with its gap below. */
+  flex-direction: row;
+  margin-bottom: 0;
   align-items: flex-start;
   gap: 8px;
   font-size: 14px;

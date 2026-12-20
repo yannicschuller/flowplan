@@ -5444,7 +5444,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-features": ["components/settings/user/feature-modules.tsx"],
   "settings-account": ["components/settings/user/account.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx"],
-  "settings-connections": ["components/settings/user/connections.tsx", "components/device-calendars-settings.tsx"],
+  "settings-connections": ["components/settings/user/connections.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx"],
 };
 
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
